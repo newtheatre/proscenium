@@ -17,6 +17,7 @@ import { log } from './log'
 import { refuseTokens } from './tokens'
 import { useSetting } from './settings-store'
 import { enabledModules } from './modules-store'
+import { unitRecord } from './audit-units'
 
 export type RecordRef = { type: string, id: string } | readonly [string, string]
 export const AUDIT_ACTIONS = ['create', 'update', 'delete', 'state', 'grant', 'sign-in', 'export', 'erase', 'read'] as const
@@ -306,8 +307,8 @@ export class UnitOfWork implements UnitView {
       const delay = item.options.delay ?? 0
       const verb = item.options.dedupeKey ? 'INSERT OR IGNORE' : 'INSERT'
       statements.push({
-        sql: `${verb} INTO core_jobs (id, kind, name, module_id, lane, payload, dedupe_key, state, attempts, max_attempts, run_after, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'queued', 0, ?, ?, ?)`,
-        params: [item.id, item.jobKind ?? 'job', item.name, item.module ?? declared?.module ?? null, lane, JSON.stringify(item.payload ?? null), item.options.dedupeKey ?? null, declared?.decl.retries ?? maxAttempts, at + delay * 1000, at], // not-policy: seconds to milliseconds
+        sql: `${verb} INTO core_jobs (id, kind, name, module_id, lane, payload, dedupe_key, state, attempts, max_attempts, run_after, created_at, origin_unit_id) VALUES (?, ?, ?, ?, ?, ?, ?, 'queued', 0, ?, ?, ?, ?)`,
+        params: [item.id, item.jobKind ?? 'job', item.name, item.module ?? declared?.module ?? null, lane, JSON.stringify(item.payload ?? null), item.options.dedupeKey ?? null, declared?.decl.retries ?? maxAttempts, at + delay * 1000, at, this.id], // not-policy: seconds to milliseconds
       })
       jobs.push({ index: statements.length - 1, id: item.id, lane, delay })
     }
@@ -391,8 +392,8 @@ export class UnitOfWork implements UnitView {
             const param = setParam(jobRows)
             sets.push({ rows: jobRows.length, param })
             statements.push({
-              sql: `INSERT OR IGNORE INTO core_jobs (id, kind, name, module_id, lane, payload, dedupe_key, state, attempts, max_attempts, run_after, created_at) SELECT ${at_(0)}, 'listener', ?, ?, 'prompt', ${at_(1)}, ${at_(2)}, 'queued', 0, ?, ?, ? FROM json_each(?)`,
-              params: [name, listener.module, maxAttempts, at, at, param],
+              sql: `INSERT OR IGNORE INTO core_jobs (id, kind, name, module_id, lane, payload, dedupe_key, state, attempts, max_attempts, run_after, created_at, origin_unit_id) SELECT ${at_(0)}, 'listener', ?, ?, 'prompt', ${at_(1)}, ${at_(2)}, 'queued', 0, ?, ?, ?, ? FROM json_each(?)`,
+              params: [name, listener.module, maxAttempts, at, at, this.id, param],
             })
             // Event ids are new, so no listener job here can meet an unfinished duplicate. Every
             // job gets its message; a message for a row that is not queued is ignored (J1).
@@ -405,6 +406,10 @@ export class UnitOfWork implements UnitView {
           break
       }
     }
+
+    // The unit record counts against the limit like any statement: it is a real write (U10).
+    const record = unitRecord(this.id, at, context, added.map(i => statements[i]!))
+    if (record) statements.push(record)
 
     const limit = await useSetting('core.units.statement-limit') as number
     if (statements.length > limit) {
