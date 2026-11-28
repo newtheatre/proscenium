@@ -70,7 +70,7 @@ test.describe('the department\'s lead', () => {
     const dialog = page.getByRole('dialog')
     await dialog.getByLabel('What was done').fill('Leg glued and clamped')
     await dialog.getByRole('button', { name: 'Mark repaired' }).click()
-    await expect(page.getByText('Done, and back in service')).toBeVisible()
+    await expect(page.getByText('Done, and back in service', { exact: true })).toBeVisible()
     await expect(page.getByText('Repaired', { exact: true }).first()).toBeVisible()
   })
 })
