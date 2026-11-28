@@ -1,6 +1,6 @@
 <!-- K2 A course (training-records part 5, "Console"): the state as a badge, the live version, how long
      training lasts, holders, those lapsing soon and the next session above the tabs Steps, Versions,
-     Sessions, Trainers and the forms its quizzes and declarations use. Publish while a version is in preparation; otherwise "Edit steps" starts the next. -->
+     Sessions, People, Trainers and the forms its quizzes and declarations use. Publish while a version is in preparation; otherwise "Edit steps" starts the next. -->
 <script setup lang="ts">
 import type { CourseView } from '../../../../../composables/useCourseRecord'
 
@@ -17,6 +17,7 @@ const tabs = computed(() => [
   { id: 'steps', label: t('training.course-record.tab.steps') },
   { id: 'versions', label: t('training.course-record.tab.versions') },
   ...(data.value?.actions.manage ? [{ id: 'sessions', label: t('training.course-record.tab.sessions') }] : []),
+  ...(data.value?.actions.people ? [{ id: 'people', label: t('training.course-record.tab.people') }] : []),
   { id: 'trainers', label: t('training.course-record.tab.trainers') },
   ...(data.value?.actions.manage ? [{ id: 'forms', label: t('training.course-record.tab.forms') }] : []),
 ])
@@ -78,6 +79,9 @@ const shown = computed(() => data.value?.preparing
             :live="d.course.status === 'live'"
             :manage="d.actions.manage"
           />
+        </template>
+        <template #tab-people>
+          <TrainingCoursePeopleTab :course-id="d.course.id" />
         </template>
         <template #tab-trainers>
           <TrainingTrainers
