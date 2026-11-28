@@ -188,12 +188,23 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
   that opens a report in place. The facts reach a production's performances, so stage management
   write and submit by fact.
 
+## The show report on the night (PD-30)
+
+- `/live/show-report` lists tonight's performances whose report the person writes;
+  `/live/show-report/<performance>` is S20. Taps and notes go through live mode's queue, each with its
+  own id as the idempotency key, so a batch sent twice writes once; a write the server refuses is
+  said once and dropped, so one refusal never holds the rest back. Submit waits until nothing is queued.
+- Practice: scenario `productions.show-report` with sample set `productions.show-report` (curtain up
+  from front of house and two notes, one an action) and checks for the act times and the submit.
+- The offline replay test of part 8 is an end-to-end test and waits for the gallery build to carry
+  Productions.
+
 ## Not built yet
 
 - PD-07 (offer credited people), PD-08 (contact sheet), the PD-09 daily job, PD-10 (telling the
   person) and PD-42 (training requirements: the column exists, nothing reads it).
 - The preset roles of part 6 (`production-lead`, `technical-manager`, `committee-member`).
-- PD-18 (closing from Governance and Rehearsals); PD-30, the show report on the night in live mode.
+- PD-18 (closing from Governance and Rehearsals).
 - Reminders for returns and materials due back, and
   overdue materials on the health check (PD-25). The `productions.licensing-return` report (PD-26)
   waits on Reports' `reports.report` point.

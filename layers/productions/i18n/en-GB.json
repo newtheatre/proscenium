@@ -513,5 +513,15 @@
   "productions.report.timings.show-resume": "Show resumed",
   "productions.abilities.report.view.label": "Read show reports",
   "productions.abilities.report.write.label": "Write show reports: times, notes and addenda",
-  "productions.abilities.report.submit.label": "Submit and send round show reports"
+  "productions.abilities.report.submit.label": "Submit and send round show reports",
+  "productions.practice.show-report": "Write a show report",
+  "productions.practice.show-report-summary": "Tonight's practice performance: front of house has called curtain up, and you have two notes already. Record the act times, add a note and submit.",
+  "productions.practice.timings": "Record the act times to the last act down",
+  "productions.practice.submit": "Submit the report",
+  "productions.practice.note-house": "A warm house; the front row laughed at everything.",
+  "productions.practice.note-action": "Stage left blue light flickered in act 1; check the cable.",
+  "productions.report.house-is": "House: {count}",
+  "productions.report.waiting": "Waiting to send",
+  "productions.report.action-for-next-show": "Action for next show",
+  "productions.navigation.live-report.label": "Show report"
 }

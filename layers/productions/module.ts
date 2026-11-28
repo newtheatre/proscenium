@@ -114,6 +114,7 @@ export default defineModule({
     'core.navigation': [
       { id: 'productions.mine', menu: 'members', to: '/members/productions', match: '/members/productions', icon: 'i-lucide-drama', ability: 'productions.team.view', order: 35 },
       { id: 'productions.templates', menu: 'console', group: 'programme', section: 'setup', to: '/console/programme/templates', match: '/console/programme/templates', icon: 'i-lucide-list-checks', ability: 'productions.template.manage', order: 41 },
+      { id: 'productions.live-report', menu: 'live', to: '/live/show-report', match: '/live/show-report', icon: 'i-lucide-clipboard-pen', ability: 'productions.report.write', order: 14 },
       { id: 'productions.show-reports', menu: 'console', group: 'programme', to: '/console/programme/show-reports', match: '/console/programme/show-reports', icon: 'i-lucide-clipboard-list', ability: 'productions.report.view', order: 37 },
       { id: 'productions.licences', menu: 'console', group: 'programme', to: '/console/programme/licences', match: '/console/programme/licences', icon: 'i-lucide-scroll-text', ability: 'productions.licence.view', order: 36 },
       { id: 'productions.rights-holders', menu: 'console', group: 'programme', section: 'setup', to: '/console/programme/rights-holders', match: '/console/programme/rights-holders', icon: 'i-lucide-building-2', ability: 'productions.licence.manage', order: 42 },
@@ -122,6 +123,24 @@ export default defineModule({
     'productions.schedule-entry': [{ id: 'performances', file: 'performances' }, { id: 'materials', file: 'materials' }],
     'core.public-lines': [{ id: 'productions.billing', file: 'billing' }],
     'core.change-guard': [{ id: 'rights' }],
+    'core.practice-scenario': [{
+      id: 'productions.show-report',
+      version: 1,
+      label: 'productions.practice.show-report',
+      summary: 'productions.practice.show-report-summary',
+      minutes: 10,
+      needs: ['productions'],
+      samples: ['core.tonight', 'productions.show-report'],
+      start: '/live/show-report/{tonight}',
+      routes: ['/live/show-report'],
+      abilities: ['productions.report.submit'],
+      tasks: [
+        { id: 'timings', label: 'productions.practice.timings' },
+        { id: 'submit', label: 'productions.practice.submit' },
+      ],
+    }],
+    'core.practice-sample': [{ id: 'productions.show-report', file: 'show-report' }],
+    'core.practice-check': [{ id: 'productions.show-report', file: 'show-report' }],
     'core.record-check': [{ id: 'productions.rights-secured', file: 'rights-secured' }],
     'core.notification-type': [{
       id: 'productions.task.reminder',

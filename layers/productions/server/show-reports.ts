@@ -1,6 +1,6 @@
 // Show reports (part 3): reading a performance's report, and the lists of performances and their
 // reports. Writes are in show-report-writes.ts; submitting and sending round in show-report-submit.ts.
-import { all, can, first, nowMs, refuse, useSetting } from '#kit'
+import { all, can, first, nowMs, refuse, today, useSetting } from '#kit'
 import type { Actor } from '#kit'
 import { accountLabel, listTerms, readMeasure } from '#modules/core'
 import { DEPARTMENT_VOCABULARY } from '../shared/productions'
@@ -122,4 +122,12 @@ export async function outstandingReports(actor: Actor): Promise<ReportListRow[]>
     if (allowed.get(r.productionId)) out.push(r)
   }
   return out.sort((a, b) => Number(b.late) - Number(a.late))
+}
+
+/** S20's start: tonight's performances whose report the person may write. */
+export async function tonightsReports(actor: Actor): Promise<ReportListRow[]> {
+  const rows = await all<ListStored>(`${LIST} WHERE f.operating_day = ? AND f.state IN ('scheduled', 'completed') ORDER BY f.starts_at, f.id`, await dueAfterMs(), nowMs(), await today())
+  const out: ReportListRow[] = []
+  for (const r of rows.map(listRow)) if ((await can(actor, 'productions.report.write', ['core.performance', r.performanceId])).allowed) out.push(r)
+  return out
 }
