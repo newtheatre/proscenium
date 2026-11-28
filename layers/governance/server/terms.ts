@@ -2,15 +2,16 @@
 // is a row in governance_term_ends. The last day is the earlier of the planned end and an early end;
 // a term is in office from the start of its first day to the end of its last, in the theatre's dates.
 import { z } from 'zod'
-import { all, first, newId, nowMs, ownRecordExempt, refuse, requirements, today, useSetting } from '#kit'
+import { all, first, newId, nowMs, ownRecordExempt, refuse, requirements, siteUrl, today, useSetting } from '#kit'
 import type { Actor, UnitView } from '#kit'
 import { previousDate } from '#kit/clock'
-import { accountLabel, canonicalAccount } from '#modules/core'
+import { accountLabel, canonicalAccount, notify } from '#modules/core'
 import { CAPACITIES, END_REASONS, LIMITS } from '../shared/governance'
 import type { EndReason, PostRow, TermRow } from '../shared/governance'
 import { optionalText } from './patch'
 import { addDays, defaultEnd } from './term-dates'
 import { requirePost } from './posts'
+import { requireBody } from './bodies'
 
 export const LAST_DAY = 'CASE WHEN e.ended_on IS NOT NULL AND (t.ends_on IS NULL OR e.ended_on < t.ends_on) THEN e.ended_on ELSE t.ends_on END'
 const FOREVER = '\'9999-12-31\''
@@ -91,7 +92,14 @@ export async function recordTerm(unit: UnitView, actor: Actor, post: PostRow, in
     unit.add({ sql: 'INSERT INTO governance_term_listings (term_id, show_name, created_at, updated_at) VALUES (?, 1, ?, ?)', params: [id, nowMs(), nowMs()] })
   unit.audit({ action: 'create', record: ['governance.term', id], detail: { postId: post.id, capacity: input.capacity, startsOn: input.startsOn, endsOn, source: options.source ?? null } })
   unit.announce('governance.term.started', { termId: id, postId: post.id, bodyId: post.bodyId, capacity: input.capacity, startsOn: input.startsOn }, { record: ['governance.post', post.id] })
+  await tellHolder(unit, post, id, accountId)
   return id
+}
+
+/** GV-06.1: the new holder is told, and asked how they are listed on the public page. */
+async function tellHolder(unit: UnitView, post: PostRow, termId: string, accountId: string): Promise<void> {
+  const body = await requireBody(post.bodyId)
+  await notify(unit, 'governance.term-started', { to: accountId, variables: { post: post.name, body: body.name, link: await siteUrl('/account/posts') }, subject: ['governance.term', termId], dedupeKey: `term-started:${termId}` })
 }
 
 export interface Term { id: string, postId: string, accountId: string, startsOn: string, endsOn: string | null, endedOn: string | null }

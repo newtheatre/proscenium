@@ -83,20 +83,12 @@ async function save() {
       </UForm>
     </template>
     <template #footer>
-      <div class="flex w-full justify-end gap-2">
-        <UButton
-          color="neutral"
-          variant="ghost"
-          :label="t('governance.form.cancel')"
-          @click="open = false"
-        />
-        <UButton
-          type="submit"
-          form="governance-term-form"
-          :loading="busy"
-          :label="t('governance.term-form.record')"
-        />
-      </div>
+      <GovernanceDialogFooter
+        form="governance-term-form"
+        :busy="busy"
+        :label="t('governance.term-form.record')"
+        @cancel="open = false"
+      />
     </template>
   </UModal>
 </template>

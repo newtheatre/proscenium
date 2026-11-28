@@ -18,6 +18,9 @@ export default defineModule({
   // Part 6. Every number is a proposed default for the workshops; settings land with their stories.
   settings: defineSettings('governance', {
     'committee.listing-default': setting.choice({ default: 'ask', options: [...LISTING_DEFAULTS], change, audience: 'staff' }),
+    // GV-05.3: the public page says it may be out of date once a new committee year is this far in with no term of it recorded.
+    'handover.grace': setting.duration({ default: '1mo', min: '0d', max: '3mo', units: ['day', 'week', 'month'], change, audience: 'staff' }),
+    'committee.out-of-date-notice': setting.boolean({ default: true, change, audience: 'staff' }),
   }),
 
   records: defineRecords('governance', {
@@ -56,7 +59,32 @@ export default defineModule({
   contributes: {
     'core.navigation': [
       { id: 'governance.committee', menu: 'console', group: 'governance', section: 'everyday', to: '/console/governance', match: '/console/governance', icon: 'i-lucide-landmark', ability: 'governance.term.view', order: 10 },
+      { id: 'governance.mine', menu: 'account', group: 'theatre', to: '/account/posts', icon: 'i-lucide-landmark', ability: 'signed-in', order: 38, count: 'governance.mine', hideEmpty: true },
     ],
+    'core.public-component': [
+      { id: 'committee', component: 'GovernanceCommittee', alias: 'committee', description: 'Who runs the theatre: every listed body with its posts in order, each post\'s address, and its holders named only with their agreement.' },
+      { id: 'post', component: 'GovernancePost', alias: 'post', description: 'One post inline, by its key (of="treasurer"): who holds it (field="holder", the default), its name (field="name") or its address (field="address").' },
+    ],
+    'core.account-section': [
+      { id: 'governance.mine', target: 'account' as const, side: 'members' as const, ability: 'signed-in', component: 'GovernanceMine', order: 38, to: '/account/posts', icon: 'i-lucide-landmark', count: 'governance.mine', hideEmpty: true },
+    ],
+    'core.count': [{ id: 'governance.mine', file: 'mine' }],
+    // A holder who has not yet said whether they are named publicly is asked on My account (GV-06.1).
+    'core.account-notice': [{ id: 'governance.listing', file: 'listing' }],
+    'core.notification-type': [{
+      id: 'governance.term-started',
+      category: 'transactional' as const,
+      side: 'members' as const,
+      channels: ['email' as const, 'inbox' as const],
+      variables: { post: 'text' as const, body: 'text' as const, link: 'text' as const },
+      link: '/account/posts',
+      wording: {
+        'en-GB': {
+          subject: 'You hold the post of {{ post }}',
+          body: '{{ theatre }} has recorded you as **{{ post }}** on the {{ body }}.\n\nYou can choose whether your name is shown on the public committee page, and how it is written.\n\n[See my posts]({{ link }})',
+        },
+      },
+    }],
     'core.record-resolver': [
       { id: 'governance.body', file: 'body' },
       { id: 'governance.post', file: 'post' },

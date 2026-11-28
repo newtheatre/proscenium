@@ -67,3 +67,24 @@ export interface TermRow {
   source: string | null
   showName: boolean
 }
+
+/** A holder on the public page: `name` is null until they agree to be named, and the post's name stands in. */
+export interface PublicHolder { name: string | null, bio: string | null }
+export interface PublicPost { key: string, name: string, description: string | null, roleAddress: string | null, holders: PublicHolder[], vacant: boolean }
+export interface PublicBody { id: string, name: string, description: string | null, posts: PublicPost[], outOfDate: boolean }
+export interface PublicCommittee { bodies: PublicBody[], lastChanged: string | null }
+
+/** One of the signed-in person's own terms, on Your posts (GV-22). `answered`: they have chosen a listing. */
+export interface MyTerm {
+  id: string
+  postName: string
+  bodyName: string
+  capacity: Capacity
+  startsOn: string
+  lastDay: string | null
+  state: TermRow['state']
+  showName: boolean
+  displayName: string | null
+  bio: string | null
+  answered: boolean
+}

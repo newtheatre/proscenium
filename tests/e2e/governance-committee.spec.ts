@@ -1,5 +1,5 @@
 // Governance's console (part 5, GV-01 to GV-03): a body and a post made on the Committee screen, a term
-// recorded, the post's screen showing it, and the term ended, each screen passing axe.
+// recorded, the post's screen showing it, and the term ended; then Your posts (GV-06, GV-22). Each passes axe.
 import { test, expect, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
@@ -79,5 +79,40 @@ test.describe('as a committee manager', () => {
     await noViolations(page)
     await page.getByRole('dialog').getByRole('button', { name: 'Remove term' }).click()
     await expect(page.getByText('Nobody has held this post yet')).toBeVisible()
+  })
+})
+
+test.describe('as a holder', () => {
+  test('is asked how they are shown, chooses on Your posts, and can resign', async ({ page, playwright }) => {
+    const api = await playwright.request.newContext({ baseURL: 'http://localhost:8788', extraHTTPHeaders: as(manager) })
+    const send = async (url: string, data: object) => {
+      const response = await api.post(url, { data, headers: { 'idempotency-key': crypto.randomUUID() } })
+      expect(response.ok(), `${url}: ${await response.text()}`).toBe(true)
+      return response.json()
+    }
+    const { id: bodyId } = await send('/api/governance/bodies', { name: `Board ${stamp}` })
+    const { id: postId } = await send(`/api/governance/bodies/${bodyId}/posts`, { key: `secretary-${stamp}`, name: 'Secretary', termRule: 'open' })
+    await send(`/api/governance/posts/${postId}/terms`, { accountId: holderId, capacity: 'elected', startsOn: '2026-08-01' })
+    await api.dispose()
+
+    await page.setExtraHTTPHeaders(as({ kind: 'person', accountId: holderId, name: holder, assurance: 'strong', reassertedAt: stamp, grants: [] }))
+    await visit(page, '/account')
+    await expect(page.getByText('Choose how you are shown as Secretary')).toBeVisible()
+    await visit(page, '/account/posts')
+    await expect(page.getByRole('heading', { name: 'Your posts', level: 1 })).toBeVisible()
+    await expect(page.getByText('You have not said yet whether your name is shown')).toBeVisible()
+    await noViolations(page)
+
+    await page.getByRole('button', { name: 'Change how you are shown as Secretary' }).click()
+    await page.getByRole('dialog').getByLabel('Show my name on the public committee page').check()
+    await page.getByRole('dialog').getByLabel('Name to show').fill('H. Holder')
+    await noViolations(page)
+    await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+    await expect(page.getByText('The public committee page shows you as H. Holder.')).toBeVisible()
+
+    await page.getByRole('button', { name: 'Resign as Secretary' }).click()
+    await noViolations(page)
+    await page.getByRole('dialog').getByRole('button', { name: 'Resign' }).click()
+    await expect(page.getByText('You have resigned as Secretary')).toBeVisible()
   })
 })

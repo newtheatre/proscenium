@@ -11,3 +11,15 @@ export function defaultEnd(post: Pick<PostRow, 'termRule' | 'termDays'>, startsO
   const thisYear = `${startsOn.slice(0, 4)}-${yearEnd}`
   return thisYear >= startsOn ? thisYear : `${Number(startsOn.slice(0, 4)) + 1}-${yearEnd}` // not-policy: the next calendar year
 }
+
+/** The latest committee year end before `on`; a year end is `MM-DD`. */
+export function lastYearEnd(on: string, yearEnd: string): string {
+  const thisYear = `${on.slice(0, 4)}-${yearEnd}`
+  return thisYear < on ? thisYear : `${Number(on.slice(0, 4)) - 1}-${yearEnd}` // not-policy: the previous calendar year
+}
+
+/** GV-05.3, pure: whether a body's list may be out of date: past the grace after the last year end, with no term of the new year. */
+export function mayBeOutOfDate(on: string, yearEnd: string, graceDays: number, latestStart: string | null): boolean {
+  const ended = lastYearEnd(on, yearEnd)
+  return on > addDays(ended, graceDays) && !(latestStart && latestStart > ended)
+}

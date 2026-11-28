@@ -45,8 +45,6 @@ The module `governance` is switchable. It has five tables, all from part 2: `gov
 
 **Not yet built.**
 
-- the public committee page and the term-started message that asks for consent (GV-05, GV-06)
-- "Your posts" (GV-22)
 - everything from the document register onwards
 
 ## The console's Committee, Body and Post screens (part 5)
@@ -78,3 +76,36 @@ Routes added: `GET /api/governance/committee` (`{ bodies, mayManageBodies }`), `
 /api/governance/bodies/:id` (one body's view and `mayManageBody`) and the people picker above. A
 member of one body, holding `governance.term.view` through **Member of a body**, sees only that body
 on the Committee screen and is refused another's Body screen.
+
+## The public committee page, listing consent and Your posts (GV-05, GV-06, GV-22)
+
+**Public components.** A theatre's own page shows who runs it with `::committee`: every listed,
+live body, its listed posts in order, each post's own address as a link, and its holders. A holder
+is named only once they agree; until then the post's name stands alone, never a blank. A post with
+no holder says "Vacant". The page ends with the date a listed term last changed (recorded, ended or
+its listing chosen). `:post{of="treasurer"}` puts one post inline: its holders (the default, or the
+post's name while none is named), `field="name"` the post's name, `field="address"` its address.
+Both read `GET /api/governance/committee/listed` (public), which never carries an account id or a
+personal address.
+
+**Out of date.** With `governance.committee.out-of-date-notice` on (the default), a body's list says
+"This list may be out of date" from `governance.handover.grace` (1 month, 0 to 3 months) after the
+latest committee year end until a term of that body starting after the year end is recorded. With no
+year end set it never says so.
+
+**Consent.** Recording a term sends the holder the `governance.term-started` message (email and
+inbox), which says they can choose how they are shown. While `governance.committee.listing-default`
+is "ask", a current or upcoming term whose holder has not chosen puts a notice on My account until
+they do. "Named unless they say no" records the choice as made; "Not named unless they say yes"
+asks nothing.
+
+**Your posts** (`/account/posts`, on My account for anybody who has held a post): every term,
+current and upcoming first, with its body, capacity and dates. A term not yet over says how the
+public page shows the holder, with **Change how you are shown** (shown or not, the name to show, a
+line about them) and **Resign** (from today, or a later last day). `GET /api/governance/mine`
+answers the page.
+
+**Deviations.** The spec writes `:post{key}`; Vue keeps `key` for itself, so the attribute is `of`.
+The spec also asks CI to refuse an unknown key, but post keys are the theatre's data, made in the
+console, so nothing at build time knows them: an unknown or unlisted key shows nothing. The handover
+pack on Your posts waits for the handover slice.

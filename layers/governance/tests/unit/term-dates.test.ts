@@ -1,6 +1,6 @@
 // year-end-term-dates (test plan, terms and seats): the planned last day a new term takes (T4).
 import { describe, expect, it } from 'vitest'
-import { defaultEnd } from '../../server/term-dates'
+import { defaultEnd, lastYearEnd, mayBeOutOfDate } from '../../server/term-dates'
 
 const yearEnd = { termRule: 'year_end' as const, termDays: null }
 
@@ -25,5 +25,20 @@ describe('a new term\'s planned last day (T4)', () => {
 
   it('leaves an open term without an end', () => {
     expect(defaultEnd({ termRule: 'open', termDays: null }, '2026-10-24', '07-31')).toBeNull()
+  })
+})
+
+describe('whether the public page may be out of date (GV-05.3)', () => {
+  it('finds the latest year end before the day', () => {
+    expect(lastYearEnd('2026-08-15', '07-31')).toBe('2026-07-31')
+    expect(lastYearEnd('2026-07-31', '07-31')).toBe('2025-07-31')
+    expect(lastYearEnd('2026-03-01', '07-31')).toBe('2025-07-31')
+  })
+
+  it('says so only past the grace, and only until a term of the new year is recorded', () => {
+    expect(mayBeOutOfDate('2026-08-30', '07-31', 30, '2025-08-01')).toBe(false)
+    expect(mayBeOutOfDate('2026-08-31', '07-31', 30, '2025-08-01')).toBe(true)
+    expect(mayBeOutOfDate('2026-08-31', '07-31', 30, '2026-08-01')).toBe(false)
+    expect(mayBeOutOfDate('2026-08-31', '07-31', 30, null)).toBe(true)
   })
 })

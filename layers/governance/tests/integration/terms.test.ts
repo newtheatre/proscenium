@@ -19,6 +19,10 @@ import listingPut from '../../server/api/governance/terms/[id]/listing.put'
 import committeeGet from '../../server/api/governance/committee.get'
 import bodyGet from '../../server/api/governance/bodies/[id].get'
 import peopleGet from '../../server/api/governance/posts/[id]/people.get'
+import listedGet from '../../server/api/governance/committee/listed.get'
+import mineGet from '../../server/api/governance/mine.get'
+import listingNotice from '../../server/contributions/core.account-notice/listing'
+import mineCount from '../../server/contributions/core.count/mine'
 import { currentTerms, nextTerm } from '../../server/services'
 
 const handle = server({
@@ -35,6 +39,8 @@ const handle = server({
   'GET /api/governance/committee': committeeGet,
   'GET /api/governance/bodies/:id': bodyGet,
   'GET /api/governance/posts/:id/people': peopleGet,
+  'GET /api/governance/committee/listed': listedGet,
+  'GET /api/governance/mine': mineGet,
 })
 const MANAGE = ['governance.body.manage', 'governance.post.manage', 'governance.term.view', 'governance.term.manage']
 const AUG_1 = Date.parse('2026-08-01T11:00:00Z')
@@ -332,5 +338,86 @@ describe('the console\'s Committee screen (part 5)', () => {
     const found = await req('GET', `/api/governance/posts/${p}/people?q=Findable`)
     expect(found.status).toBe(200)
     expect(found.body.people.map((x: { label: string }) => x.label)).toContain('Findable Person')
+  })
+})
+
+describe('the public committee page (GV-05)', () => {
+  const listed = async (bodyId: string) => (await req('GET', '/api/governance/committee/listed', undefined, person([]))).body.bodies.find((x: { id: string }) => x.id === bodyId)
+
+  it('lists listed posts in order with their address, naming holders only once they agree', async () => {
+    const b = await body()
+    const chair = await post(b, { name: 'Chair', roleAddress: 'chair@example.org' })
+    await post(b, { name: 'Hidden post', listed: false })
+    await post(b, { name: 'Secretary' })
+    const holder = await someone([], 'Private Person')
+    const term = (await record(chair, holder.accountId!)).body.id
+    const page = await req('GET', '/api/governance/committee/listed', undefined, person([]))
+    expect(page.status).toBe(200)
+    expect(JSON.stringify(page.body)).not.toContain(holder.accountId!)
+    expect((await listed(b)).posts).toMatchObject([
+      { name: 'Chair', roleAddress: 'chair@example.org', vacant: false, holders: [{ name: null, bio: null }] },
+      { name: 'Secretary', vacant: true, holders: [] },
+    ])
+    setClock(Date.parse('2027-01-10T11:00:00Z'))
+    await req('PUT', `/api/governance/terms/${term}/listing`, { showName: true, displayName: 'P. Person', bio: 'Chairs the committee.' }, holder)
+    expect((await listed(b)).posts[0].holders).toEqual([{ name: 'P. Person', bio: 'Chairs the committee.' }])
+    expect((await req('GET', '/api/governance/committee/listed', undefined, person([]))).body.lastChanged).toBe('2027-01-10')
+  })
+
+  it('leaves off an unlisted body', async () => {
+    const b = await body()
+    await req('PATCH', `/api/governance/bodies/${b}`, { listed: false })
+    expect(await listed(b)).toBeUndefined()
+  })
+
+  it('says it may be out of date past the grace after a year end, until a term of the new year is recorded', async () => {
+    setClock(Date.parse('2026-09-15T11:00:00Z'))
+    const b = await body()
+    const p = await post(b, { termRule: 'open' })
+    await record(p, await account('Last Year'), { startsOn: '2025-08-01' })
+    expect((await listed(b)).outOfDate).toBe(true)
+    await setting('governance.committee.out-of-date-notice', false)
+    expect((await listed(b)).outOfDate).toBe(false)
+    await setting('governance.committee.out-of-date-notice', null)
+    await record(await post(b, { termRule: 'open' }), await account('This Year'), { startsOn: '2026-08-01' })
+    expect((await listed(b)).outOfDate).toBe(false)
+  })
+})
+
+describe('listing consent and Your posts (GV-06, GV-22)', () => {
+  it('tells a new holder, asks them on My account until they choose, and lists their terms', async () => {
+    const b = await body()
+    const p = await post(b, { name: 'Treasurer' })
+    const holder = await someone([], 'New Holder')
+    const term = (await record(p, holder.accountId!)).body.id
+    const gone = (await record(await post(b), holder.accountId!)).body.id
+    await req('POST', `/api/governance/terms/${gone}/end`, { reason: 'recorded-in-error', endedOn: '2026-07-31' })
+    expect(await rows('SELECT 1 FROM core_notifications WHERE type_key = \'governance.term-started\' AND account_id = ?', holder.accountId)).toHaveLength(2)
+    expect((await inContext(() => listingNotice.notices(holder))).map(x => x.id)).toEqual([term])
+    expect(await inContext(() => mineCount.value(holder))).toBe(1)
+    const mine = (await req('GET', '/api/governance/mine', undefined, holder)).body.terms
+    expect(mine).toMatchObject([{ id: term, postName: 'Treasurer', state: 'in-office', answered: false, showName: false }])
+    await req('PUT', `/api/governance/terms/${term}/listing`, { showName: false }, holder)
+    expect(await inContext(() => listingNotice.notices(holder))).toEqual([])
+    expect((await req('GET', '/api/governance/mine', undefined, holder)).body.terms[0]).toMatchObject({ answered: true, showName: false })
+  })
+
+  it('does not ask while new terms start named or unnamed', async () => {
+    await setting('governance.committee.listing-default', 'hidden')
+    try {
+      const holder = await someone([], 'Quiet Holder')
+      await record(await post(await body()), holder.accountId!)
+      expect(await inContext(() => listingNotice.notices(holder))).toEqual([])
+    }
+    finally {
+      await setting('governance.committee.listing-default', null)
+    }
+  })
+
+  it('lets the holder resign from Your posts', async () => {
+    const holder = await someone([], 'Leaving Holder')
+    const term = (await record(await post(await body()), holder.accountId!)).body.id
+    expect((await req('POST', `/api/governance/terms/${term}/resign`, {}, holder)).status).toBe(200)
+    expect((await req('GET', '/api/governance/mine', undefined, holder)).body.terms[0]).toMatchObject({ lastDay: '2026-08-01' })
   })
 })
