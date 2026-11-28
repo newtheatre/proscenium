@@ -25,6 +25,7 @@ export default defineRoute({
       manage: manages,
       signOff: (await can(actor, 'training.sign-off.record', record)).allowed,
       award: (await can(actor, 'training.record.award', record)).allowed,
+      people: (await can(actor, 'training.record.view')).allowed,
     },
   }
 })
