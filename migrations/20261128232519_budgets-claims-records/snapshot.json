@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "ca7a8ca6-4e53-4e06-a784-2fdc2d4e180d",
+  "id": "1f7674ed-3aec-4a28-8f96-a17639424bc6",
   "prevIds": [
-    "60d39ced-beb0-401b-8a21-171d8681fdfb"
+    "43ad724d-819c-4d40-b87e-abfbc25253f6"
   ],
   "ddl": [
     {
@@ -1060,6 +1060,10 @@
     },
     {
       "name": "reports_definitions",
+      "entityType": "tables"
+    },
+    {
+      "name": "reports_person_rows",
       "entityType": "tables"
     },
     {
@@ -29973,6 +29977,66 @@
       "entityType": "columns"
     },
     {
+      "table": "reports_person_rows",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_person_rows",
+      "name": "run_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_person_rows",
+      "name": "account_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_person_rows",
+      "name": "measure",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_person_rows",
+      "name": "breakdown_value",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_person_rows",
+      "name": "value",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "reports_runs",
       "name": "id",
       "type": "text",
@@ -40369,6 +40433,38 @@
       "entityType": "indexes"
     },
     {
+      "table": "reports_person_rows",
+      "name": "reports_person_rows_run",
+      "columns": [
+        {
+          "value": "run_id",
+          "isExpression": false
+        },
+        {
+          "value": "account_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "reports_person_rows",
+      "name": "reports_person_rows_account",
+      "columns": [
+        {
+          "value": "account_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "reports_runs",
       "name": "reports_runs_requested",
       "columns": [
@@ -46188,6 +46284,21 @@
       "entityType": "fks"
     },
     {
+      "table": "reports_person_rows",
+      "name": "fk_reports_person_rows_run_id_reports_runs_id_fk",
+      "columns": [
+        "run_id"
+      ],
+      "tableTo": "reports_runs",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "reports_runs",
       "name": "fk_reports_runs_definition_id_reports_definitions_id_fk",
       "columns": [
@@ -49420,6 +49531,15 @@
     {
       "table": "reports_definitions",
       "name": "reports_definitions_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "reports_person_rows",
+      "name": "reports_person_rows_pk",
       "columns": [
         "id"
       ],
@@ -53477,6 +53597,12 @@
       "table": "reports_definitions",
       "name": "reports_definitions_name",
       "value": "length(\"name\") BETWEEN 1 AND 80",
+      "entityType": "checks"
+    },
+    {
+      "table": "reports_person_rows",
+      "name": "reports_person_rows_value",
+      "value": "\"value\" >= 0",
       "entityType": "checks"
     },
     {
