@@ -4,13 +4,13 @@ import { advanceClock, can, fact, factHolders, requirements, type Actor } from '
 import { setAccessProvider } from '#kit/access'
 import { inContext, rows, testAccess } from '../../../../tests/integration/helpers'
 import { pinnedFactAbilityMap } from '../../../core/server/identity/grants'
-import { DAY, liveCourse, MANAGER, ready, req, someone, today } from './stage'
+import { DAY, liveCourse, MANAGER, NOV_24, ready, req, someone, today } from './stage'
 
 beforeEach(ready)
 
 /** A learner given a training record for a course by direct award, lasting the days given. */
 async function trained(manager: Actor, learner: Actor, courseId: string, days = 30): Promise<string> {
-  const expiresOn = new Date(Date.now() + days * DAY).toISOString().slice(0, 10)
+  const expiresOn = new Date(NOV_24 + days * DAY).toISOString().slice(0, 10)
   const made = await req(manager, 'POST', `/api/training/courses/${courseId}/awards`, { accountId: learner.accountId, reason: 'Trained elsewhere', expiresOn })
   expect(made.status, JSON.stringify(made.body)).toBe(200)
   return made.body.recordId
@@ -113,15 +113,15 @@ describe('the verdict hosts ask for (TR-23, TR-36; R2 to R5, R11)', () => {
     ])
     const [now] = await check([learner.accountId!], [`training:${id}`])
     expect(now).toMatchObject({ verdict: 'met', unavailable: false })
-    const lastOfB = Date.parse(`${new Date(Date.now() + 40 * DAY).toISOString().slice(0, 10)}T23:59:59.999Z`)
+    const lastOfB = Date.parse(`${new Date(NOV_24 + 40 * DAY).toISOString().slice(0, 10)}T23:59:59.999Z`)
     expect(now!.until).toBe(lastOfB)
     expect(now!.summary).toContain('through our First aid course')
 
     // After a lapses, b and c still hold it through route two.
-    const [later] = await check([learner.accountId!], [`training:${id}`], Date.now() + 20 * DAY)
+    const [later] = await check([learner.accountId!], [`training:${id}`], NOV_24 + 20 * DAY)
     expect(later).toMatchObject({ verdict: 'met' })
     expect(later!.summary).toContain('through both refreshers')
-    const [after] = await check([learner.accountId!], [`training:${id}`], Date.now() + 50 * DAY)
+    const [after] = await check([learner.accountId!], [`training:${id}`], NOV_24 + 50 * DAY)
     expect(after!.verdict).toBe('not-met')
     // The nearer route (one of two items held) is offered first, with what lapsed.
     expect(after!.reason).toMatch(/^Not met\. You could hold First aider by: both refreshers \(Course \d+ lapsed on .+\); or our First aid course \(Course \d+ lapsed on .+\)\.$/)
@@ -133,7 +133,7 @@ describe('the verdict hosts ask for (TR-23, TR-36; R2 to R5, R11)', () => {
     const learner = await someone()
     const a = await liveCourse(manager)
     const id = await competency(manager, 'Box office', [{ label: 'Course', items: [{ kind: 'course', courseId: a.courseId }] }])
-    const before = Date.now() - DAY
+    const before = NOV_24 - DAY
     await trained(manager, learner, a.courseId)
     expect((await check([learner.accountId!], [`training:${id}`], before))[0]!.verdict).toBe('not-met')
     expect((await check([learner.accountId!], [`training:${id}`]))[0]!.verdict).toBe('met')
