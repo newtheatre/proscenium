@@ -46,6 +46,12 @@ test('inspection kinds start from the usual four, and a new one is added from th
     await use.click()
     await expect(page.getByText('4 inspection kinds added', { exact: true }).first()).toBeVisible()
   }
+  // As with departments below: an earlier file may have made a kind first.
+  if (!await page.getByText('PAT test', { exact: true }).isVisible()) {
+    const made = await page.request.post('/api/inventory/inspection-kinds', { data: { name: 'PAT test', description: null, intervalDays: 365, certificate: 'optional', contractorAllowed: true, blocksWhenOverdue: true, inspectorRequirements: [] }, headers: { 'idempotency-key': `e2e-pat-${stamp}` } })
+    expect(made.ok(), await made.text()).toBe(true)
+    await visit(page, '/admin/modules/inventory/inspection-kinds')
+  }
   await expect(page.getByText('PAT test', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Add inspection kind' }).click()
   const dialog = page.getByRole('dialog')
@@ -67,6 +73,12 @@ test('departments start from the usual four, and a category takes its inspection
     await expect(page.getByText('4 departments added', { exact: true }).first()).toBeVisible()
   }
   const technical = page.getByRole('region', { name: 'Technical' })
+  // Files before this one may have made departments first, so the starting four were never offered.
+  if (!await technical.isVisible()) {
+    const made = await page.request.post('/api/inventory/departments', { data: { name: 'Technical', tagPrefix: 'TQ', lendsTo: 'productions' }, headers: { 'idempotency-key': `e2e-technical-${stamp}` } })
+    expect(made.ok(), await made.text()).toBe(true)
+    await visit(page, '/admin/modules/inventory/departments')
+  }
   await expect(technical).toBeVisible()
   await technical.getByRole('button', { name: 'Actions for Technical' }).click()
   await page.getByRole('menuitem', { name: 'Add category' }).click()
