@@ -16,6 +16,14 @@ export function useItemFilters(list: Ref<ItemsList | null | undefined>) {
   const locationItems = computed(() => [{ value: ALL, label: t('inventory.items.all-locations') }, ...locationTree(list.value?.locations ?? []).map(r => ({ value: r.location.id, label: r.path }))])
   const stateItems = computed(() => [{ value: ALL, label: t('inventory.items.all-states') }, ...ITEM_STATES.map(s => ({ value: s, label: t(`inventory.item-states.${s}`) }))])
   watch(() => filters.departmentId, () => { filters.categoryId = ALL })
+  // A filter's name holds what it shows, so the words a person reads are the words a screen reader says.
+  const named = (key: string, items: { value: string, label: string }[], value: string) => `${t(key)}: ${items.find(i => i.value === value)?.label ?? ''}`
+  const labels = computed(() => ({
+    department: named('inventory.items.filter-department', departmentItems.value, filters.departmentId),
+    category: named('inventory.items.filter-category', categoryItems.value, filters.categoryId),
+    location: named('inventory.items.filter-location', locationItems.value, filters.locationId),
+    state: named('inventory.items.filter-state', stateItems.value, filters.state),
+  }))
 
   const inside = computed(() => filters.locationId === ALL ? null : insideOf(list.value?.locations ?? [], filters.locationId))
   const words = computed(() => q.value.trim().toLowerCase())
@@ -34,5 +42,5 @@ export function useItemFilters(list: Ref<ItemsList | null | undefined>) {
   // The whole tag, as on a label: opening it saves a click when scanning.
   const exact = computed(() => (list.value?.items ?? []).find(i => i.tag.toLowerCase() === words.value))
 
-  return { filters, q, departmentItems, categoryItems, locationItems, stateItems, current, disposed, narrowed, exact, isDue }
+  return { filters, q, labels, departmentItems, categoryItems, locationItems, stateItems, current, disposed, narrowed, exact, isDue }
 }
