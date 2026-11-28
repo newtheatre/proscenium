@@ -22,13 +22,14 @@ export async function listCompanies(): Promise<CompanyRow[]> {
 
 /** One company for its record page, with what the viewer may do. Contacts' addresses and phones only for someone who manages contacts. */
 export async function companyDetail(actor: Actor, id: string): Promise<CompanyDetail> {
-  const company = await first<Omit<CompanyDetail, 'archived' | 'individual' | 'canManage' | 'canOpenEngagement' | 'canManageContacts' | 'contacts' | 'engagements'> & { archivedAt: number | null, individual: number }>(`
+  const company = await first<Omit<CompanyDetail, 'archived' | 'individual' | 'canManage' | 'canMerge' | 'canOpenEngagement' | 'canManageContacts' | 'contacts' | 'engagements'> & { archivedAt: number | null, individual: number }>(`
     SELECT id, name, public_name AS publicName, legal_name AS legalName, registration, tax_number AS taxNumber, address, postcode,
       invoice_email AS invoiceEmail, website, description, notes, individual, archived_at AS archivedAt, created_at AS createdAt
     FROM companies_companies WHERE id = ? AND merged_into_id IS NULL`, id)
   if (!company) refuse('core.not-found', 'There is no such company.', { status: 404 })
-  const [canManage, canOpenEngagement, manage, contacts, engagements] = await Promise.all([
+  const [canManage, canMerge, canOpenEngagement, manage, contacts, engagements] = await Promise.all([
     can(actor, 'companies.company.manage', ['companies.company', id]).then(d => d.allowed),
+    can(actor, 'companies.company.merge', ['companies.company', id]).then(d => !!d.allowed),
     can(actor, 'companies.engagement.manage', ['companies.company', id]).then(d => d.allowed),
     can(actor, 'companies.contact.manage', ['companies.company', id]).then(d => d.allowed),
     contactsOf(id),
@@ -42,6 +43,7 @@ export async function companyDetail(actor: Actor, id: string): Promise<CompanyDe
     archived: archivedAt !== null,
     individual: !!individual,
     canManage,
+    canMerge,
     canOpenEngagement,
     canManageContacts: manage,
     contacts: contacts.map(c => ({ ...c, email: emails.get(c.accountId) ?? null, dayPhone: manage ? c.dayPhone : null })),

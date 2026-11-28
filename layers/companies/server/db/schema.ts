@@ -396,7 +396,28 @@ export const settlementPayments = defineTable('companies_settlement_payments', {
   ],
 })
 
+/** One merge of a company into another (G5), with what moved, so it can be undone within the period. */
+export const merges = defineTable('companies_merges', {
+  id: col.id(),
+  survivorId: col.ref('companies_companies'),
+  mergedId: col.ref('companies_companies'),
+  moved: col.internal(text('moved', { mode: 'json' }).notNull().$type<{ engagements: string[], contacts: string[], ended: string[], primaryId: string | null, wasArchivedAt: number | null }>()),
+  mergedBy: col.account('merged_by', { role: 'actor', nullable: true }),
+  undoneAt: col.timestamp('undone_at'),
+  undoneBy: col.account('undone_by', { role: 'actor', nullable: true }),
+  createdAt: col.createdAt(),
+}, {
+  id: 'cpm',
+  realm: 'operational',
+  subject: 'none',
+  appendOnly: { except: ['undone_at', 'undone_by'] },
+  extra: t => [
+    index('companies_merges_merged').on(t.mergedId),
+    check('companies_merges_two', sql`${t.survivorId} <> ${t.mergedId}`),
+  ],
+})
+
 export const tables = {
   companies, contacts, engagements, engagementEvents, agreements, agreementResponses, calls, people,
-  allocations, guests, settlements, settlementLines, settlementPayments,
+  allocations, guests, settlements, settlementLines, settlementPayments, merges,
 }

@@ -46,6 +46,7 @@ export default defineModule({
   abilities: defineAbilities('companies', {
     'company.view': ability({ on: 'companies.company', audit: false }),
     'company.manage': ability({ on: 'companies.company', implies: ['company.view', 'core.account.find'] }),
+    'company.merge': ability({ on: 'companies.company', risk: 'privileged', implies: ['company.manage'] }),
     'contact.manage': ability({ on: 'companies.company', implies: ['company.view'] }),
     'engagement.view': ability({ on: 'companies.engagement', implies: ['company.view'] }),
     'engagement.manage': ability({ on: 'companies.engagement', implies: ['engagement.view'] }),
@@ -86,6 +87,7 @@ export default defineModule({
 
   events: {
     announces: {
+      'companies.company.merged': event({ version: 1, payload: z.object({ mergeId: z.string(), survivorId: z.string(), mergedId: z.string(), undone: z.boolean() }), internal: false }),
       'companies.contact.changed': event({ version: 1, payload: z.object({ companyId: z.string(), contactId: z.string() }), internal: true }),
       'companies.call.changed': event({ version: 1, payload: z.object({ engagementId: z.string(), callId: z.string() }), internal: false }),
       'companies.engagement.changed': event({ version: 1, payload: engagementMoved, internal: false }),

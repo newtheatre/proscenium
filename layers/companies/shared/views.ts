@@ -43,6 +43,7 @@ export interface CompanyDetail {
   archived: boolean
   createdAt: number
   canManage: boolean
+  canMerge: boolean
   canOpenEngagement: boolean
   canManageContacts: boolean
   contacts: ContactRow[]
@@ -202,3 +203,6 @@ export interface SettlementPage {
   canAnswer: boolean
   invoicing: boolean
 }
+
+/** What merging one company into another would move (G5). */
+export interface MergePreview { engagements: number, contacts: number, ended: number }

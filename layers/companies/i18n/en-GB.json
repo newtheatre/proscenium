@@ -443,5 +443,15 @@
   "companies.forms.hire-enquiry.what": "What the hire is for",
   "companies.forms.hire-enquiry.preview.engagement": "Hire enquiry",
   "companies.forms.hire-enquiry.preview.company": "Company",
-  "companies.forms.hire-enquiry.preview.contact": "Contact"
+  "companies.forms.hire-enquiry.preview.contact": "Contact",
+  "companies.abilities.company.merge.label": "Merge companies, and undo a merge",
+  "companies.merge.action": "Merge into another company",
+  "companies.merge.title": "Merge {name} into another company",
+  "companies.merge.description": "Its engagements and contacts move to the company you keep, and it is archived. You can undo this for a while afterwards.",
+  "companies.merge.into": "Company to keep",
+  "companies.merge.pick": "Choose a company",
+  "companies.merge.preview": "{engagements} engagements and {contacts} contacts will move to {name}.",
+  "companies.merge.preview-ended": "{count} people already act for both, so they stay as they are at the company kept.",
+  "companies.merge.button": "Merge",
+  "companies.merge.done": "{name} merged into {into}"
 }
