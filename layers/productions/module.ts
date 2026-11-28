@@ -20,6 +20,7 @@ export default defineModule({
   // Part 6. Every number is a proposed default for the workshops.
   settings: defineSettings('productions', {
     'team.offer-credits': setting.boolean({ default: true, change, audience: 'staff' }),
+    'rights.publish-without-licence': setting.choice({ default: 'warn', options: ['warn', 'refuse'], change, audience: 'staff' }),
     'rights.return-due-after': setting.duration({ default: '14d', min: '0d', max: '90d', units: ['day'], change, audience: 'staff' }),
     'tasks.remind-before': setting.duration({ default: '3d', min: '0d', max: '30d', units: ['day'], change, audience: 'staff' }),
     'tasks.digest': setting.choice({ default: 'weekly', options: ['off', 'daily', 'weekly'], change, audience: 'staff' }),
@@ -107,6 +108,8 @@ export default defineModule({
     ],
     'productions.schedule-entry': [{ id: 'performances', file: 'performances' }, { id: 'materials', file: 'materials' }],
     'core.public-lines': [{ id: 'productions.billing', file: 'billing' }],
+    'core.change-guard': [{ id: 'rights' }],
+    'core.record-check': [{ id: 'productions.rights-secured', file: 'rights-secured' }],
     'core.notification-type': [{
       id: 'productions.task.reminder',
       category: 'transactional' as const,

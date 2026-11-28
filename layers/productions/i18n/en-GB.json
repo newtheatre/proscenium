@@ -416,5 +416,9 @@
   "productions.return.total": "Royalty due: {amount}",
   "productions.return.figures-needed": "Type the takings the box office cannot give to see the total.",
   "productions.return.mark-sent": "Mark the return as sent",
-  "productions.return.sent-toast": "Return for {title} marked as sent"
+  "productions.return.sent-toast": "Return for {title} marked as sent",
+  "productions.settings.rights.publish-without-licence.label": "Publishing an own production before its rights are secured",
+  "productions.settings.rights.publish-without-licence.help": "Warn lets it be published and keeps \"Rights not secured\" on its readiness list. Refuse stops publishing until every licence is granted or not needed. Visiting companies and hires are never stopped.",
+  "productions.settings.rights.publish-without-licence.options.warn": "Warn",
+  "productions.settings.rights.publish-without-licence.options.refuse": "Refuse"
 }

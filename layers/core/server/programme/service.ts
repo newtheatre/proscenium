@@ -8,7 +8,7 @@ import { all, first, newId, nowMs, refuse, useSetting } from '#kit'
 import type { Actor, UnitView } from '#kit'
 import { assertTerm } from '../vocabularies/service'
 import { orderWarnings, type WarningLevel } from './guidance'
-import { changeImpact, firstRefusal, syncProductionDates } from './performances'
+import { changeImpact, firstRefusal, runGuards, syncProductionDates } from './performances'
 import { sellsHere } from './booking'
 import { missingToPublish, type PublishingNeed } from './readiness'
 import type { LatecomerRule } from '../../shared/latecomers'
@@ -484,12 +484,13 @@ export async function publishingNeeds(id: string): Promise<PublishingNeed[]> {
 }
 
 /** Draft or withdrawn to published (part 3). Does not publish its dates. */
-export async function publishProduction(unit: UnitView, id: string): Promise<void> {
+export async function publishProduction(unit: UnitView, id: string, actor: Actor): Promise<void> {
   const row = await productionRow(id)
   if (row.state === 'published') return
   if (row.state === 'cancelled') refuse('core.production.cancelled', 'A cancelled production cannot be published.', { status: 409, remedy: 'Undo the cancellation first.' })
   const needs = await publishingNeeds(id)
   if (needs.length) refuse('core.production.not-ready', needs.length === 1 ? 'This production needs 1 more thing before it can be published.' : `This production needs ${needs.length} more things before it can be published.`, { status: 422, remedy: `Still to do: ${needs.map(n => n.sentence.charAt(0).toLowerCase() + n.sentence.slice(1)).join('; ')}.` })
+  await runGuards({ record: { type: 'core.production', id }, kind: 'publish' }, actor)
   unit.add(sql`UPDATE core_productions SET state = 'published', published_at = coalesce(published_at, ${nowMs()})
     WHERE id = ${id} AND state = ${row.state} AND summary IS NOT NULL AND category_term_id IS NOT NULL
       AND (effects_confirmed_none = 1 OR EXISTS (SELECT 1 FROM core_production_effects WHERE production_id = ${id}))

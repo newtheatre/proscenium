@@ -143,13 +143,21 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
 - **Billing wording** (PD-27) reaches the public page through core's `core.public-lines` point, at the
   placement the licence names.
 
+## The publish guard (PD-23)
+
+- Core's publish now runs `core.change-guard` with the change `publish`, after its own rules pass
+  (agreed with Integration, 28 November). Productions refuses only an own production, only when
+  `productions.rights.publish-without-licence` is refuse, naming each licence not granted, or saying
+  none is recorded, with a link to the Rights tab. Visiting, hire and event productions are never stopped.
+- The "Rights secured" readiness line shows on every own production and is needed in both modes, as
+  the story says; part 5's "needed when refuse" is read as the refusal itself.
+
 ## Not built yet
 
 - PD-07 (offer credited people), PD-08 (contact sheet), the PD-09 daily job, PD-10 (telling the
   person) and PD-42 (training requirements: the column exists, nothing reads it).
 - The preset roles of part 6 (`production-lead`, `technical-manager`, `committee-member`).
 - PD-18 (closing from Governance and Rehearsals) and show reports.
-- PD-23's refuse mode: core's publish has no guard a module can add to (`core.change-guard` has no
-  publish kind), so it waits on a core change. Reminders for returns and materials due back, and
+- Reminders for returns and materials due back, and
   overdue materials on the health check (PD-25). The `productions.licensing-return` report (PD-26)
   waits on Reports' `reports.report` point.

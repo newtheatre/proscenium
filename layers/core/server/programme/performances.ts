@@ -13,7 +13,7 @@ import { instantOfLocal } from '#kit/clock'
 import { dayRule, operatingDayOf } from '../calendar'
 import { latecomerRule, type LatecomerRule } from '../../shared/latecomers'
 
-export { assertSpaceFree, changeImpact, firstRefusal, isSpaceFree, noClash, spaceFits, turnaroundMs, whyNotFree } from './performances-checks'
+export { assertSpaceFree, changeImpact, firstRefusal, isSpaceFree, runGuards, noClash, spaceFits, turnaroundMs, whyNotFree } from './performances-checks'
 
 export type PerformanceState = 'draft' | 'scheduled' | 'cancelled' | 'completed'
 /** Timed, or drop-in: open from its start until its end, with no doors or intervals (C-62). */
