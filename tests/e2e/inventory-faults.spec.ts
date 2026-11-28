@@ -52,7 +52,7 @@ test.describe('a volunteer', () => {
     await expect(page.getByText(`${tag} · Chaise ${stamp}`)).toBeVisible()
     await page.getByLabel('What is wrong').fill('A leg has snapped off')
     await page.getByRole('button', { name: 'Report a fault' }).click()
-    await expect(page.getByText('Fault reported. The department has been told.')).toBeVisible()
+    await expect(page.getByText('Fault reported. The department has been told.', { exact: true })).toBeVisible()
   })
 })
 
