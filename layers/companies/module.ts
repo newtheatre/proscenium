@@ -2,7 +2,7 @@
 // first enquiry to a settled account. The gate declares the module whole (CO-01); the routes, the fact
 // and the moves so far are companies, contacts and engagements. Later slices add to this file.
 import { z } from 'zod'
-import { ability, defineAbilities, defineFacts, defineModule, defineRecords, defineSettings, event, factDecl, point, setting } from '#kit'
+import { ability, defineAbilities, defineFacts, defineModule, defineRecords, defineSettings, event, factDecl, point, setting, task } from '#kit'
 import { tables } from './server/db/schema'
 import { ENGAGEMENT_STATES } from './shared/companies'
 
@@ -16,6 +16,7 @@ export default defineModule({
   stability: 'experimental',
   switchable: true,
   requires: ['finance', 'payments'],
+  uses: ['forms'],
 
   // Part 6. Every number is a proposed default for the workshops (part 9, Q6).
   settings: defineSettings('companies', {
@@ -76,6 +77,11 @@ export default defineModule({
   points: {
     // BO-75: the selling module that issues a company's guests their tickets (part 4).
     'companies.guest-issuer': point({ kind: 'code', contract: 'guest-issuer' }),
+  },
+
+  tasks: {
+    // E4 (CO-17): engagements whose last date has ended complete, with a draft settlement.
+    'companies.complete-engagements': task({ dailyAt: '04:30' }),
   },
 
   events: {
@@ -177,6 +183,8 @@ export default defineModule({
         },
       },
     }],
+    // CO-15: a form's hire enquiry becomes an enquiry hire engagement.
+    'forms.outcome-action': [{ id: 'companies.hire-enquiry', file: 'hire-enquiry' }],
     'core.record-resolver': [
       { id: 'companies.company', file: 'company' },
       { id: 'companies.engagement', file: 'engagement' },

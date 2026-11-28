@@ -36,9 +36,10 @@ export const contactChangeInput = z.object({
 })
 
 /** Adds a contact. The first live contact of a company is its primary unless another is named (G4). */
-export async function addContact(unit: UnitOfWork, actor: Actor, company: Company, input: z.infer<typeof contactInput>): Promise<string> {
+/** `input.known` is an account already found or made in this unit, which a second lookup could not see yet. */
+export async function addContact(unit: UnitOfWork, actor: Actor, company: Company, input: z.infer<typeof contactInput> & { known?: { accountId: string, madeWith?: { address: string } | null } }): Promise<string> {
   if (company.archivedAt !== null) refuse('companies.company.archived', 'This company is archived.', { status: 409, remedy: 'Restore it first.' })
-  const { accountId, madeWith } = await contactAccount(unit, input)
+  const { accountId, madeWith } = input.known ?? await contactAccount(unit, input)
   const id = newId('cpc')
   const at = nowMs()
   const primary = await first<{ id: string }>('SELECT id FROM companies_contacts WHERE company_id = ? AND ended_at IS NULL AND is_primary = 1', company.id)

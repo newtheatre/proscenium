@@ -435,5 +435,13 @@
   "companies.settlements.states.void": "Void",
   "companies.settlements.version": "Version {version}",
   "companies.settlements.you-agreed": "You agreed the settlement",
-  "companies.settlements.you-queried": "Your question has been sent"
+  "companies.settlements.you-queried": "Your question has been sent",
+  "companies.forms.hire-enquiry.label": "Make a hire enquiry in Companies",
+  "companies.forms.hire-enquiry.name": "Their name",
+  "companies.forms.hire-enquiry.email": "Their email address",
+  "companies.forms.hire-enquiry.organisation": "Their organisation, if any",
+  "companies.forms.hire-enquiry.what": "What the hire is for",
+  "companies.forms.hire-enquiry.preview.engagement": "Hire enquiry",
+  "companies.forms.hire-enquiry.preview.company": "Company",
+  "companies.forms.hire-enquiry.preview.contact": "Contact"
 }

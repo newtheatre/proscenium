@@ -3,7 +3,7 @@
 // minor units; a share rounds down to the penny in the theatre's favour, and the line keeps what it was of.
 import { z } from 'zod'
 import { all, first, newId, nowMs, refuse } from '#kit'
-import type { Actor, UnitOfWork } from '#kit'
+import type { Actor, UnitView } from '#kit'
 import { productionTakings } from '#modules/finance'
 import type { Taking } from '#modules/finance'
 import { LIMITS } from '../shared/companies'
@@ -78,7 +78,7 @@ async function nextVersion(engagementId: string): Promise<number> {
 }
 
 /** CO-30 and CO-31: a new draft version, read from the ledger as it stood at `statementAsOf`. */
-export async function prepareSettlement(unit: UnitOfWork, actor: Actor, engagement: Engagement, input: z.infer<typeof prepareInput>): Promise<{ settlementId: string, balanceMinor: number }> {
+export async function prepareSettlement(unit: UnitView, actor: Actor, engagement: Engagement, input: z.infer<typeof prepareInput>): Promise<{ settlementId: string, balanceMinor: number }> {
   if (!engagement.productionId) refuse('companies.settlement.no-production', 'This engagement has no production, so there is no statement to settle.', { status: 409, remedy: 'Link the production first.' })
   if (['cancelled', 'settled'].includes(engagement.state)) refuse('companies.engagement.wrong-state', `This engagement is ${engagement.state}.`, { status: 409 })
   const at = nowMs()
