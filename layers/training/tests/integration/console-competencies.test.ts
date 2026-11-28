@@ -3,7 +3,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { inContext, rows } from '../../../../tests/integration/helpers'
 import waitingCount from '../../server/contributions/core.count/evidence-waiting'
-import type { Actor } from '#kit'
+import { nowMs, type Actor } from '#kit'
 import { DAY, MANAGER, liveCourse, ready, req, someone } from './stage'
 
 beforeEach(ready)
@@ -19,7 +19,7 @@ async function competency(manager: Actor, title: string, courseIds: string[]): P
 
 async function award(manager: Actor, courseId: string, name: string) {
   const who = await someone(['training.course.view'], name)
-  const expiresOn = new Date(Date.now() + 90 * DAY).toISOString().slice(0, 10)
+  const expiresOn = new Date(nowMs() + 90 * DAY).toISOString().slice(0, 10)
   expect((await req(manager, 'POST', `/api/training/courses/${courseId}/awards`, { accountId: who.accountId, reason: 'Trained before the system', expiresOn })).status).toBe(200)
 }
 
