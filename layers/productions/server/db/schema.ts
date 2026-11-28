@@ -60,4 +60,100 @@ export const teamMembers = defineTable('productions_team_members', {
   ],
 })
 
-export const tables = { positions, teamMembers }
+const KINDS = sql`'own', 'visiting', 'hire', 'event'`
+const ANCHORS = sql`'created', 'first-performance', 'last-performance'`
+
+export const templates = defineTable('productions_templates', {
+  id: col.id(),
+  name: col.internal(text('name').notNull()),
+  description: col.internal(text('description')),
+  // Applied by itself to a new production of this kind (PD-12).
+  defaultForKind: col.internal(text('default_for_kind')),
+  seedKey: col.internal(text('seed_key')),
+  archivedAt: col.timestamp('archived_at'),
+  createdBy: col.account('created_by', { role: 'actor', onMerge: 'alias', nullable: true }),
+  createdAt: col.createdAt(),
+  updatedAt: col.updatedAt(),
+}, {
+  id: 'ptpl',
+  realm: 'operational',
+  subject: 'none',
+  extra: t => [
+    uniqueIndex('productions_templates_default').on(t.defaultForKind).where(sql`default_for_kind IS NOT NULL AND archived_at IS NULL`),
+    uniqueIndex('productions_templates_seed').on(t.seedKey),
+    check('productions_templates_name', sql`length(${t.name}) BETWEEN 1 AND 80`),
+    check('productions_templates_description', sql`${t.description} IS NULL OR length(${t.description}) <= 500`),
+    check('productions_templates_kind', sql`${t.defaultForKind} IS NULL OR ${t.defaultForKind} IN (${KINDS})`),
+  ],
+})
+
+export const templateItems = defineTable('productions_template_items', {
+  id: col.id(),
+  templateId: col.ref('productions_templates'),
+  kind: col.internal(text('kind').notNull()),
+  title: col.internal(text('title').notNull()),
+  detail: col.internal(text('detail')),
+  departmentTermId: col.ref('core_terms', { nullable: true }),
+  ownerPositionId: col.ref('productions_positions', { nullable: true }),
+  anchor: col.internal(text('anchor').notNull()),
+  offsetDays: col.internal(integer('offset_days').notNull().default(0)),
+  closesWhen: col.internal(text('closes_when')),
+  sort: col.internal(integer('sort').notNull().default(0)),
+}, {
+  id: 'ptpi',
+  realm: 'operational',
+  subject: 'none',
+  extra: t => [
+    index('productions_template_items_template').on(t.templateId, t.sort),
+    check('productions_template_items_kind', sql`${t.kind} IN ('task', 'milestone')`),
+    check('productions_template_items_title', sql`length(${t.title}) BETWEEN 1 AND 120`),
+    check('productions_template_items_detail', sql`${t.detail} IS NULL OR length(${t.detail}) <= 1000`),
+    check('productions_template_items_anchor', sql`${t.anchor} IN (${ANCHORS})`),
+    check('productions_template_items_offset', sql`${t.offsetDays} BETWEEN -365 AND 365`),
+  ],
+})
+
+export const tasks = defineTable('productions_tasks', {
+  id: col.id(),
+  productionId: col.ref('core_productions'),
+  templateItemId: col.ref('productions_template_items', { nullable: true }),
+  kind: col.internal(text('kind').notNull()),
+  title: col.internal(text('title').notNull()),
+  detail: col.freeText(text('detail')),
+  departmentTermId: col.ref('core_terms', { nullable: true }),
+  ownerPositionId: col.ref('productions_positions', { nullable: true }),
+  ownerAccountId: col.account('owner_account_id', { role: 'actor', onMerge: 'alias', nullable: true }),
+  dueOn: col.localDate('due_on'),
+  duePinned: col.internal(integer('due_pinned', { mode: 'boolean' }).notNull().default(false)),
+  state: col.internal(text('state').notNull().default('open')),
+  closesWhen: col.internal(text('closes_when')),
+  closedByRule: col.internal(integer('closed_by_rule', { mode: 'boolean' }).notNull().default(false)),
+  // The licence, call or document that closed it, so its going away reopens the right task.
+  ruleSourceId: col.internal(text('rule_source_id')),
+  doneAt: col.timestamp('done_at'),
+  doneBy: col.account('done_by', { role: 'actor', onMerge: 'alias', nullable: true }),
+  notNeededReason: col.freeText(text('not_needed_reason')),
+  sort: col.internal(integer('sort').notNull().default(0)),
+  // Whoever wrote the task's words: the subject, so erasing them redacts what they wrote.
+  createdBy: col.account('created_by', { role: 'subject', onMerge: 'alias', nullable: true }),
+  createdAt: col.createdAt(),
+}, {
+  id: 'ptsk',
+  realm: 'operational',
+  subject: { account: 'created_by', unlinked: 'staff' },
+  extra: t => [
+    index('productions_tasks_production').on(t.productionId, t.state, t.dueOn),
+    index('productions_tasks_owner').on(t.ownerAccountId, t.state),
+    uniqueIndex('productions_tasks_from_item').on(t.productionId, t.templateItemId),
+    check('productions_tasks_kind', sql`${t.kind} IN ('task', 'milestone')`),
+    check('productions_tasks_title', sql`length(${t.title}) BETWEEN 1 AND 120`),
+    check('productions_tasks_detail', sql`${t.detail} IS NULL OR length(${t.detail}) <= 2000`),
+    check('productions_tasks_state', sql`${t.state} IN ('open', 'done', 'not-needed')`),
+    check('productions_tasks_done', sql`(${t.state} = 'done') = (${t.doneAt} IS NOT NULL)`),
+    check('productions_tasks_not_needed', sql`(${t.state} = 'not-needed') = (${t.notNeededReason} IS NOT NULL)`),
+    check('productions_tasks_reason', sql`${t.notNeededReason} IS NULL OR length(${t.notNeededReason}) BETWEEN 1 AND 200`),
+    check('productions_tasks_one_owner', sql`${t.ownerPositionId} IS NULL OR ${t.ownerAccountId} IS NULL`),
+  ],
+})
+
+export const tables = { positions, teamMembers, templates, templateItems, tasks }

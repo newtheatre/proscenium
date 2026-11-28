@@ -14,6 +14,7 @@ export default defineModule({
   since: '0.1.0',
   stability: 'experimental',
   switchable: true,
+  uses: ['box-office'],
 
   // Part 6. Every number is a proposed default for the workshops.
   settings: defineSettings('productions', {
@@ -23,6 +24,7 @@ export default defineModule({
   records: defineRecords('productions', {
     'team-member': { table: 'productions_team_members', parent: 'core.production', owner: 'account_id' },
     'position': { table: 'productions_positions' },
+    'template': { table: 'productions_templates' },
   }),
 
   // Part 6. Declared as the routes that need them land.
@@ -31,13 +33,16 @@ export default defineModule({
     'team.manage': ability({ on: 'core.production', implies: ['team.view', 'core.account.find'] }),
     'position.manage': ability({}),
     'task.view': ability({ on: 'core.production', audit: false }),
+    'task.work': ability({ on: 'core.production', implies: ['task.view'] }),
+    'task.manage': ability({ on: 'core.production', implies: ['task.view', 'task.work'] }),
+    'template.manage': ability({}),
     'settings.manage': ability({ risk: 'privileged' }),
   }),
 
   // Part 3: worked out from stored dates, so two screens cannot disagree; they grant by default (part 6).
   facts: defineFacts('productions', {
-    'team-member': factDecl({ on: 'core.production', standing: true, defaults: ['productions.team.view', 'productions.task.view'] }),
-    'team-lead': factDecl({ on: 'core.production', standing: true, defaults: ['productions.team.manage'] }),
+    'team-member': factDecl({ on: 'core.production', standing: true, defaults: ['productions.team.view', 'productions.task.work'] }),
+    'team-lead': factDecl({ on: 'core.production', standing: true, defaults: ['productions.team.manage', 'productions.task.manage'] }),
     'stage-management': factDecl({ on: 'core.production', standing: true, defaults: [] }),
   }),
 
@@ -58,17 +63,28 @@ export default defineModule({
       'productions.team-member.added': event({ version: 1, payload: member, internal: true }),
       'productions.team-member.left': event({ version: 1, payload: member, internal: true }),
     },
-    listens: { 'core.module.enabled': 'positions' },
+    listens: {
+      'core.module.enabled': 'positions',
+      'core.performance.scheduled': 'follow-performances',
+      'core.performance.rescheduled': 'follow-performances',
+      'core.performance.cancelled': 'follow-performances',
+      'core.production.published': 'follow-production',
+      'core.production.withdrawn': 'follow-production',
+      'core.production.updated': 'follow-production',
+      'box-office.performance.opened': 'follow-sales',
+    },
   },
 
   contributes: {
     'core.navigation': [
       { id: 'productions.mine', menu: 'members', to: '/members/productions', match: '/members/productions', icon: 'i-lucide-drama', ability: 'productions.team.view', order: 35 },
+      { id: 'productions.templates', menu: 'console', group: 'programme', section: 'setup', to: '/console/programme/templates', match: '/console/programme/templates', icon: 'i-lucide-list-checks', ability: 'productions.template.manage', order: 41 },
       { id: 'productions.positions', menu: 'console', group: 'programme', section: 'setup', to: '/console/programme/positions', match: '/console/programme/positions', icon: 'i-lucide-id-card', ability: 'productions.position.manage', order: 40 },
     ],
     'productions.schedule-entry': [{ id: 'performances', file: 'performances' }],
     'core.record-tab': [
       { id: 'productions.team', record: 'core.production', ability: 'productions.team.view', component: 'ProductionsTeamTab', order: 20 },
+      { id: 'productions.tasks', record: 'core.production', ability: 'productions.task.view', component: 'ProductionsTasksTab', order: 21 },
     ],
   },
 })

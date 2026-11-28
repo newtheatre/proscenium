@@ -10,6 +10,7 @@ import { accountLabel, addCredit, canonicalAccount, listTerms, removeCredit, upd
 import { LIMITS } from '../shared/productions'
 import type { PositionRow, TeamRow } from '../shared/productions'
 import { requirePosition } from './positions'
+import { closeByRule, reopenByRule } from './rules'
 
 const character = z.string().trim().min(1).max(LIMITS.character)
 
@@ -87,6 +88,7 @@ export async function addMember(unit: UnitView, actor: Actor, productionId: stri
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     params: [id, productionId, input.accountId, position.id, characterName, input.joinedOn ?? await today(), creditId, actor.accountId ?? null, nowMs()],
   })
+  closeByRule(unit, productionId, `team:${position.id}`, id)
   unit.audit({ action: 'create', record: ['productions.team-member', id], detail: { productionId, positionId: position.id, credited } })
   unit.announce('productions.team-member.added', payload({ id, productionId, accountId: input.accountId, positionId: position.id }), { record: ['core.production', productionId] })
   return { teamMemberId: id, creditId }
@@ -102,12 +104,17 @@ export async function changeMember(unit: UnitView, member: Member, input: z.infe
     sql: 'UPDATE productions_team_members SET position_id = ?, character_name = ? WHERE id = ? AND position_id = ? AND left_on IS NULL',
     params: [position.id, characterName, member.id, member.positionId],
   }).expect(1, CHANGED)
+  if (position.id !== member.positionId) {
+    closeByRule(unit, member.productionId, `team:${position.id}`, member.id)
+    if (!await otherHolder(member)) reopenByRule(unit, member.productionId, `team:${member.positionId}`)
+  }
   if (input.updateCredit && member.creditId && await creditExists(member.creditId))
     await updateCredit(unit, member.creditId, await creditWords(position, characterName))
   unit.audit({ action: 'update', record: ['productions.team-member', member.id], detail: { positionId: position.id } })
 }
 
 const creditExists = async (id: string) => !!await first('SELECT 1 FROM core_production_credits WHERE id = ?', id)
+const otherHolder = async (m: Member) => !!await first('SELECT 1 FROM productions_team_members WHERE production_id = ? AND position_id = ? AND left_on IS NULL AND id <> ?', m.productionId, m.positionId, m.id)
 
 /** Leaving keeps the row and, unless asked, the credit. Returns whether the team still has a lead. */
 export async function leaveTeam(unit: UnitView, member: Member, input: z.infer<typeof leaveInput>): Promise<{ noLead: boolean }> {
@@ -119,6 +126,7 @@ export async function leaveTeam(unit: UnitView, member: Member, input: z.infer<t
     params: [leftOn, removing ? null : member.creditId, member.id],
   }).expect(1, { code: 'productions.team.left', reason: 'This person has already left the team.', remedy: 'Reload the page.' })
   if (removing) await removeCredit(unit, member.creditId!)
+  if (!await otherHolder(member)) reopenByRule(unit, member.productionId, `team:${member.positionId}`)
   unit.audit({ action: 'update', record: ['productions.team-member', member.id], detail: { left: true, creditRemoved: removing } })
   unit.announce('productions.team-member.left', payload(member), { record: ['core.production', member.productionId] })
   const lead = await first(`SELECT 1 FROM productions_team_members m JOIN productions_positions p ON p.id = m.position_id

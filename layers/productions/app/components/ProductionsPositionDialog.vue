@@ -9,18 +9,10 @@ const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ saved: [] }>()
 const { t } = useT()
 const { $api } = useNuxtApp()
-const { toRefusal, fieldErrors } = useRefusal()
 const toast = useToast()
-const formEl = useFormRef('formEl')
-const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 const form = reactive({ name: '', departmentTermId: undefined as string | undefined, lead: false, creditRole: '', creditSectionTermId: undefined as string | undefined, perCharacter: false })
 const items = (list: Choice[]) => list.map(c => ({ value: c.id, label: c.label }))
-let idempotency = ''
-
-watch(open, (now) => {
-  if (!now) return
-  refusal.value = null
-  idempotency = crypto.randomUUID()
+const { formEl, refusal, submit } = useDialogForm(open, () => {
   const p = props.position
   Object.assign(form, {
     name: p?.name ?? '',
@@ -32,21 +24,13 @@ watch(open, (now) => {
   })
 })
 
-async function save() {
-  refusal.value = null
+const save = () => submit(async (key) => {
   const body = { name: form.name.trim(), departmentTermId: form.departmentTermId, lead: form.lead, creditRole: form.creditRole.trim() || null, creditSectionTermId: form.creditSectionTermId ?? null, perCharacter: form.perCharacter }
-  try {
-    if (props.position) await $api(`/api/productions/positions/${props.position.id}` as string, { method: 'PATCH', body })
-    else await $api('/api/productions/positions', { method: 'POST', headers: { 'idempotency-key': idempotency }, body })
-    open.value = false
-    toast.add({ title: t('productions.positions.saved', { name: body.name }), color: 'success' })
-    emit('saved')
-  }
-  catch (e) {
-    refusal.value = toRefusal(e)
-    formEl.value?.setErrors(fieldErrors(refusal.value))
-  }
-}
+  if (props.position) await $api(`/api/productions/positions/${props.position.id}` as string, { method: 'PATCH', body })
+  else await $api('/api/productions/positions', { method: 'POST', headers: { 'idempotency-key': key }, body })
+  toast.add({ title: t('productions.positions.saved', { name: body.name }), color: 'success' })
+  emit('saved')
+})
 </script>
 
 <template>

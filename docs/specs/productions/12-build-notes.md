@@ -48,9 +48,38 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
 - The Overview shows the leads as "who to ask" and the next three schedule entries; tasks and the
   latest show report join with their stories. The Team tab has no contact sheet until PD-08.
 
+## Templates and tasks (PD-11 to PD-17)
+
+- **Seeded template.** "Main house play" (seed key `main-house-play`) seeds once, after the
+  positions, as the default for the theatre's own productions. Its twelve items are part 3's,
+  owned by seeded positions where part 3 names one. The theatre edits it like any other.
+- **Applying.** A template applies once per item: a second apply skips the items a production
+  already has (unique on production and template item), so applying again after adding items adds
+  only the new ones. Core announces no production being made, so a kind's default template applies
+  itself when a production with no tasks gains its first scheduled performance (PD-12).
+- **Dates.** An item's due date is its anchor's show day plus its offset: the first or last
+  performance's operating day, or the day it was applied. Without performances, performance-anchored
+  tasks wait undated. When performances are scheduled, moved or cancelled, every open task made from
+  an item re-dates in one set-wise statement; a task whose date was typed (pinned), or that is done or
+  not needed, stays put (PD-13).
+- **Ticking.** The owner (the person, or anyone holding the owning position on this production)
+  and the production's leads may tick. Two ticks at once record one; the second is refused as
+  already closed. Reopening is for leads (PD-14, PD-15).
+- **Closes when.** A reference names something a module knows (part 3). Productions and core close
+  `team:<position>`, `core:published`, `core:poster` (on `core.production.updated`) and
+  `box-office:on-sale` (on `box-office.performance.opened`). A reference is refused if it matches no
+  pattern; one whose module is off is kept and shown as not available, and closes nothing.
+  `licence:*`, `reports:*`, `document:*` and `call:*` are accepted and wait for their stories or
+  modules. A task closed by a reference reopens if it stops holding (the last holder leaves, the
+  production is withdrawn), unless it was reopened by hand (PD-16, PD-17).
+- **Screens.** Production templates are under Programme (`/console/programme/templates`); a
+  template's items reorder by drag or with the handle and the arrow keys. A production's Tasks tab
+  (record tab and workspace) has the Open, Mine, Milestones and Done views, a search, a square box to
+  tick with Undo, and a menu (also on right click) for not needed, reopen and edit.
+
 ## Not built yet
 
 - PD-07 (offer credited people), PD-08 (contact sheet), the PD-09 daily job, PD-10 (telling the
   person) and PD-42 (training requirements: the column exists, nothing reads it).
 - The preset roles of part 6 (`production-lead`, `technical-manager`, `committee-member`).
-- Tasks and templates, rights and licences, show reports.
+- PD-18 and PD-19 (reminders and the digest), rights and licences, show reports.

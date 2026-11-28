@@ -1,4 +1,4 @@
-<!-- A production's workspace (S14, PD-05): Overview, Team and Schedule by ability, then every tab another
+<!-- A production's workspace (S14, PD-05): Overview, Team, Tasks and Schedule by ability, then every tab another
      module adds through productions.workspace-tab. The tab is in the address so a link opens the right one. -->
 <script setup lang="ts">
 import type { Workspace } from '../../../../shared/productions'
@@ -21,6 +21,7 @@ const contributed = computed(() => (data.value?.tabs ?? []).flatMap((c) => {
 const tabs = computed(() => [
   { value: 'overview', label: t('productions.workspace.overview'), icon: 'i-lucide-layout-dashboard' },
   { value: 'team', label: t('productions.workspace.team'), icon: 'i-lucide-users' },
+  ...(data.value?.canSchedule ? [{ value: 'tasks', label: t('productions.workspace.tasks'), icon: 'i-lucide-list-checks' }] : []),
   ...(data.value?.canSchedule ? [{ value: 'schedule', label: t('productions.workspace.schedule'), icon: 'i-lucide-calendar-days' }] : []),
   ...contributed.value.map(c => ({ value: c.id, label: t(c.labelKey) })),
 ])
@@ -60,6 +61,10 @@ const open = computed(() => contributed.value.find(c => c.id === view.value))
           <ProductionsWorkspaceTeam
             v-else-if="view === 'team'"
             :team="d.team"
+          />
+          <ProductionsTasks
+            v-else-if="view === 'tasks'"
+            :production-id="d.production.id"
           />
           <ProductionsSchedule
             v-else-if="view === 'schedule'"

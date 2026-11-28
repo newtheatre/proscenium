@@ -4,7 +4,19 @@ export const LIMITS = {
   creditRole: 120,
   character: 120,
   requirements: 5,
+  templateName: 80,
+  templateDescription: 500,
+  itemTitle: 120,
+  itemDetail: 1000,
+  taskDetail: 2000,
+  reason: 200,
+  offsetDays: 365,
 } as const
+
+export const PRODUCTION_KINDS = ['own', 'visiting', 'hire', 'event'] as const
+export const ANCHORS = ['created', 'first-performance', 'last-performance'] as const
+export const TASK_KINDS = ['task', 'milestone'] as const
+export const TASK_STATES = ['open', 'done', 'not-needed'] as const
 
 export const DEPARTMENT_VOCABULARY = 'core.department'
 
@@ -61,3 +73,52 @@ export interface Workspace {
 
 export interface ScheduleEntry { source: string, at: number, endsAt?: number, title: string, kind: string, to?: string }
 export interface ScheduleUnavailable { source: string, label: string }
+
+export interface TemplateItemRow {
+  id: string
+  kind: typeof TASK_KINDS[number]
+  title: string
+  detail: string | null
+  departmentTermId: string | null
+  ownerPositionId: string | null
+  anchor: typeof ANCHORS[number]
+  offsetDays: number
+  closesWhen: string | null
+  ruleAvailable: boolean
+  sort: number
+}
+
+export interface TemplateRow { id: string, name: string, description: string | null, defaultForKind: typeof PRODUCTION_KINDS[number] | null, archived: boolean, items: number }
+export interface TemplateDetail extends TemplateRow { itemList: TemplateItemRow[] }
+
+export interface TaskRow {
+  id: string
+  kind: typeof TASK_KINDS[number]
+  title: string
+  detail: string | null
+  departmentTermId: string | null
+  ownerPositionId: string | null
+  ownerPositionName: string | null
+  ownerAccountId: string | null
+  ownerName: string | null
+  dueOn: string | null
+  duePinned: boolean
+  state: typeof TASK_STATES[number]
+  closesWhen: string | null
+  closedByRule: boolean
+  ruleAvailable: boolean
+  doneAt: number | null
+  notNeededReason: string | null
+  mine: boolean
+  canWork: boolean
+}
+
+export interface TaskPage {
+  tasks: TaskRow[]
+  canManage: boolean
+  templates: { id: string, name: string }[]
+  positions: { id: string, name: string }[]
+  team: { accountId: string, name: string }[]
+  datedByPerformances: boolean
+  today: string
+}
