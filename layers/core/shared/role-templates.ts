@@ -54,7 +54,7 @@ export const ROLE_TEMPLATES: RoleTemplate[] = [
       'bar.sale.view',
       'reports.report.view', 'reports.run.export',
       'budgets.budget.view', 'budgets.budget.manage', 'budgets.budget.approve', 'budgets.category.manage',
-      'invoicing.export.manage', 'invoicing.settings.manage',
+      'invoicing.export.manage', 'invoicing.settings.manage', 'invoicing.invoice.issue', 'invoicing.payment.record',
       'fundraising.donation.view', 'fundraising.fund.manage', 'fundraising.settings.manage',
     ],
   },
