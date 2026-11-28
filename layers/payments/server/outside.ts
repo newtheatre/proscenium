@@ -2,10 +2,9 @@
 // "A payment taken outside the site"), such as a card taken in the provider's own app when the till
 // could not reach the reader. It is recorded as an Other payment and kept: the owner books the income
 // through its `kept` handler, the record itself staying as it is, all in the caller's unit.
-import { all, nowMs, Refusal, useSetting, type UnitView } from '#kit'
-import { addAttempt } from './answers'
-import { attestSucceeded, postAttested } from './attested'
-import { createIntent, settlements } from './intents'
+import { all, Refusal, type UnitView } from '#kit'
+import { postAttested, startAttested } from './attested'
+import { settlements } from './intents'
 import { methodsFor } from './providers'
 
 export interface OutsideInput {
@@ -35,11 +34,7 @@ export async function recordTakenOutside(unit: UnitView, input: OutsideInput): P
     'SELECT id FROM payments_intent_parts WHERE owner_module = ? AND owner_record = ? AND settled_at IS NOT NULL AND refunded_minor < amount_minor', input.owner.module, input.owner.record)
   if (paid.length) throw new Refusal(ALREADY.code, ALREADY.reason, { status: 409 })
 
-  const at = nowMs()
-  const currency = await useSetting('core.locale.currency') as string
-  const { intentId, partIds } = await createIntent(unit, { parts: [{ owner: input.owner, amountMinor: input.amountMinor }], currency, channel: 'desk', expiresAt: at })
-  const attempt = addAttempt(unit, { intentId, providerAccountId: input.providerAccountId, method: 'other_attested', amountMinor: input.amountMinor, note })
-  attestSucceeded(unit, attempt.id, input.by, at)
+  const { at, currency, intentId, partId, attemptId } = await startAttested(unit, { ...input, note })
   // Another payment for the same record settled since the read: this one is refused whole.
   unit.add({
     sql: `UPDATE payments_intents SET state = 'succeeded', settled_at = ?, updated_at = ? WHERE id = ? AND state = 'open'
@@ -48,8 +43,8 @@ export async function recordTakenOutside(unit: UnitView, input: OutsideInput): P
   }).expect(1, ALREADY)
   unit.add({ sql: 'UPDATE payments_intent_parts SET settled_at = ? WHERE intent_id = ?', params: [at, intentId] }).expect(1, ALREADY)
 
-  const part = { id: partIds[0]!, intentId, record: input.owner.record, amountMinor: input.amountMinor, currency }
+  const part = { id: partId, intentId, record: input.owner.record, amountMinor: input.amountMinor, currency }
   const own = await handler.kept(unit, part)
   await postAttested(unit, { intentId, owner: input.owner, amountMinor: input.amountMinor, currency, providerAccountId: input.providerAccountId, by: input.by, detail: { outside: input.amountMinor } }, own)
-  return { intentId, attemptId: attempt.id }
+  return { intentId, attemptId }
 }
