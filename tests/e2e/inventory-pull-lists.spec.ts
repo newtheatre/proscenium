@@ -69,7 +69,7 @@ test('a stage manager starts a pull list, matches a wanted line and sends it to 
   await page.getByRole('button', { name: 'Actions for Samovar' }).click()
   await page.getByRole('menuitem', { name: 'Match to an item' }).click()
   const match = page.getByRole('dialog')
-  await match.getByRole('combobox').click()
+  await match.getByRole('button', { name: /^Item\*?$/ }).click()
   await page.getByRole('option', { name: new RegExp(`Samovar ${stamp}`) }).click()
   await match.getByRole('button', { name: 'Match to an item' }).click()
   await expect(page.getByText('Listed', { exact: true })).toBeVisible()

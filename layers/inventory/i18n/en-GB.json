@@ -348,5 +348,6 @@
   "inventory.loan.match": "Match to an item",
   "inventory.loan.match-title": "Match: {wanted}",
   "inventory.loan.match-item": "Item",
-  "inventory.loan.match-help": "This department's kit, each saying whether it is free for these dates."
+  "inventory.loan.match-help": "This department's kit, each saying whether it is free for these dates.",
+  "inventory.navigation.loan.label": "Loan"
 }
