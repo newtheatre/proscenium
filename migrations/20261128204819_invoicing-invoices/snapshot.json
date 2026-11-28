@@ -1,11 +1,15 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "024309f4-91d9-4274-8b90-4ccab289f854",
+  "id": "95a7bd40-5e54-4f5b-a54b-43d5f17dbd3d",
   "prevIds": [
-    "63556b12-bfc6-4604-a5e1-14f4e4268d69"
+    "14764c72-00f4-4320-a5f7-ae942b0c4f9c"
   ],
   "ddl": [
+    {
+      "name": "availability_calendar_connections",
+      "entityType": "tables"
+    },
     {
       "name": "availability_exceptions",
       "entityType": "tables"
@@ -24,6 +28,10 @@
     },
     {
       "name": "availability_finds",
+      "entityType": "tables"
+    },
+    {
+      "name": "availability_imported_blocks",
       "entityType": "tables"
     },
     {
@@ -1019,6 +1027,14 @@
       "entityType": "tables"
     },
     {
+      "name": "reports_definitions",
+      "entityType": "tables"
+    },
+    {
+      "name": "reports_runs",
+      "entityType": "tables"
+    },
+    {
       "name": "spaces_bookable_purposes",
       "entityType": "tables"
     },
@@ -1113,6 +1129,146 @@
     {
       "name": "training_videos",
       "entityType": "tables"
+    },
+    {
+      "table": "availability_calendar_connections",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "availability_calendar_connections",
+      "name": "account_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "availability_calendar_connections",
+      "name": "kind",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "availability_calendar_connections",
+      "name": "label",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "availability_calendar_connections",
+      "name": "ics_url",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "availability_calendar_connections",
+      "name": "token",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "availability_calendar_connections",
+      "name": "provider_subject",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "availability_calendar_connections",
+      "name": "tentative_as",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'maybe'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "availability_calendar_connections",
+      "name": "state",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'active'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "availability_calendar_connections",
+      "name": "last_synced_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "availability_calendar_connections",
+      "name": "last_tried_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "availability_calendar_connections",
+      "name": "failures",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "availability_calendar_connections",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "availability_calendar_connections",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
     },
     {
       "table": "availability_exceptions",
@@ -1578,6 +1734,56 @@
       "table": "availability_finds",
       "name": "updated_at",
       "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "availability_imported_blocks",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "availability_imported_blocks",
+      "name": "connection_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "availability_imported_blocks",
+      "name": "starts_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "availability_imported_blocks",
+      "name": "ends_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "availability_imported_blocks",
+      "name": "level",
+      "type": "text",
       "notNull": true,
       "autoincrement": false,
       "default": null,
@@ -9631,6 +9837,16 @@
       "notNull": true,
       "autoincrement": false,
       "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "companies_companies",
+      "name": "name_key",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
       "generated": null,
       "entityType": "columns"
     },
@@ -28625,6 +28841,336 @@
       "entityType": "columns"
     },
     {
+      "table": "reports_definitions",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "name",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "description",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "kind",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'figures'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "based_on",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "columns",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "rows_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "across_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "filters",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "scope_kind",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "scope_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "period_rule",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "chart",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "share_role",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "made_by",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "state",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'active'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "definition_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "report_key",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "question",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "requested_by",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "state",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'queued'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "rows_count",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "unavailable",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'[]'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "headline",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "file_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "data_file_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "failure",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "started_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "finished_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "spaces_bookable_purposes",
       "name": "bookable_id",
       "type": "text",
@@ -31655,6 +32201,38 @@
       "entityType": "columns"
     },
     {
+      "table": "availability_calendar_connections",
+      "name": "availability_calendar_connections_account",
+      "columns": [
+        {
+          "value": "account_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "availability_calendar_connections",
+      "name": "availability_calendar_connections_due",
+      "columns": [
+        {
+          "value": "state",
+          "isExpression": false
+        },
+        {
+          "value": "last_tried_at",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "availability_exceptions",
       "name": "availability_exceptions_account",
       "columns": [
@@ -31760,6 +32338,24 @@
       "columns": [
         {
           "value": "created_by",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "availability_imported_blocks",
+      "name": "availability_imported_blocks_connection",
+      "columns": [
+        {
+          "value": "connection_id",
+          "isExpression": false
+        },
+        {
+          "value": "starts_at",
           "isExpression": false
         }
       ],
@@ -33935,6 +34531,20 @@
       ],
       "isUnique": true,
       "where": "archived_at IS NULL",
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "companies_companies",
+      "name": "companies_companies_name_key",
+      "columns": [
+        {
+          "value": "name_key",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
       "origin": "manual",
       "entityType": "indexes"
     },
@@ -38489,6 +39099,60 @@
       "entityType": "indexes"
     },
     {
+      "table": "reports_definitions",
+      "name": "reports_definitions_state",
+      "columns": [
+        {
+          "value": "state",
+          "isExpression": false
+        },
+        {
+          "value": "name",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "reports_runs",
+      "name": "reports_runs_requested",
+      "columns": [
+        {
+          "value": "requested_by",
+          "isExpression": false
+        },
+        {
+          "value": "created_at",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "reports_runs",
+      "name": "reports_runs_state",
+      "columns": [
+        {
+          "value": "state",
+          "isExpression": false
+        },
+        {
+          "value": "finished_at",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "spaces_bookables",
       "name": "spaces_bookables_space",
       "columns": [
@@ -39322,6 +39986,21 @@
         "slot_id"
       ],
       "tableTo": "availability_find_slots",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "availability_imported_blocks",
+      "name": "fk_availability_imported_blocks_connection_id_availability_calendar_connections_id_fk",
+      "columns": [
+        "connection_id"
+      ],
+      "tableTo": "availability_calendar_connections",
       "columnsTo": [
         "id"
       ],
@@ -44092,6 +44771,21 @@
       "entityType": "fks"
     },
     {
+      "table": "reports_runs",
+      "name": "fk_reports_runs_definition_id_reports_definitions_id_fk",
+      "columns": [
+        "definition_id"
+      ],
+      "tableTo": "reports_definitions",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "spaces_bookable_purposes",
       "name": "fk_spaces_bookable_purposes_bookable_id_spaces_bookables_id_fk",
       "columns": [
@@ -45263,6 +45957,15 @@
       "entityType": "pks"
     },
     {
+      "table": "availability_calendar_connections",
+      "name": "availability_calendar_connections_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
       "table": "availability_exceptions",
       "name": "availability_exceptions_pk",
       "columns": [
@@ -45292,6 +45995,15 @@
     {
       "table": "availability_finds",
       "name": "availability_finds_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "availability_imported_blocks",
+      "name": "availability_imported_blocks_pk",
       "columns": [
         "id"
       ],
@@ -47216,6 +47928,24 @@
       "entityType": "pks"
     },
     {
+      "table": "reports_definitions",
+      "name": "reports_definitions_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "reports_runs",
+      "name": "reports_runs_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
       "table": "spaces_bookables",
       "name": "spaces_bookables_pk",
       "columns": [
@@ -47396,6 +48126,36 @@
       "entityType": "uniques"
     },
     {
+      "table": "availability_calendar_connections",
+      "name": "availability_calendar_connections_label",
+      "value": "length(\"label\") BETWEEN 1 AND 40",
+      "entityType": "checks"
+    },
+    {
+      "table": "availability_calendar_connections",
+      "name": "availability_calendar_connections_kind",
+      "value": "\"kind\" IN ('ics', 'google', 'microsoft')",
+      "entityType": "checks"
+    },
+    {
+      "table": "availability_calendar_connections",
+      "name": "availability_calendar_connections_tentative",
+      "value": "\"tentative_as\" IN ('maybe', 'busy', 'ignore')",
+      "entityType": "checks"
+    },
+    {
+      "table": "availability_calendar_connections",
+      "name": "availability_calendar_connections_state",
+      "value": "\"state\" IN ('active', 'failing', 'broken')",
+      "entityType": "checks"
+    },
+    {
+      "table": "availability_calendar_connections",
+      "name": "availability_calendar_connections_source",
+      "value": "(\"kind\" = 'ics' AND \"ics_url\" IS NOT NULL) OR (\"kind\" != 'ics' AND \"token\" IS NOT NULL)",
+      "entityType": "checks"
+    },
+    {
       "table": "availability_exceptions",
       "name": "availability_exceptions_dates",
       "value": "\"last_date\" >= \"first_date\" AND julianday(\"last_date\") - julianday(\"first_date\") <= 366",
@@ -47447,6 +48207,18 @@
       "table": "availability_finds",
       "name": "availability_finds_state_values",
       "value": "\"state\" IN ('polling', 'decided', 'abandoned')",
+      "entityType": "checks"
+    },
+    {
+      "table": "availability_imported_blocks",
+      "name": "availability_imported_blocks_times",
+      "value": "\"ends_at\" > \"starts_at\"",
+      "entityType": "checks"
+    },
+    {
+      "table": "availability_imported_blocks",
+      "name": "availability_imported_blocks_level",
+      "value": "\"level\" IN ('busy', 'maybe')",
       "entityType": "checks"
     },
     {
@@ -51035,6 +51807,42 @@
       "table": "promotions_targets",
       "name": "promotions_targets_quantity",
       "value": "\"quantity\" >= 1",
+      "entityType": "checks"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "reports_definitions_kind",
+      "value": "\"kind\" IN ('figures', 'people')",
+      "entityType": "checks"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "reports_definitions_state_values",
+      "value": "\"state\" IN ('active', 'archived')",
+      "entityType": "checks"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "reports_definitions_name",
+      "value": "length(\"name\") BETWEEN 1 AND 80",
+      "entityType": "checks"
+    },
+    {
+      "table": "reports_runs",
+      "name": "reports_runs_state_values",
+      "value": "\"state\" IN ('queued', 'running', 'done', 'failed', 'expired', 'stale')",
+      "entityType": "checks"
+    },
+    {
+      "table": "reports_runs",
+      "name": "reports_runs_one_report",
+      "value": "(\"definition_id\" IS NULL) <> (\"report_key\" IS NULL)",
+      "entityType": "checks"
+    },
+    {
+      "table": "reports_runs",
+      "name": "reports_runs_rows",
+      "value": "\"rows_count\" IS NULL OR \"rows_count\" >= 0",
       "entityType": "checks"
     },
     {
