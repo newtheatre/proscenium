@@ -28,7 +28,8 @@ const filterOptions = computed(() => ({
   module: (options.value?.modules ?? []).map(id => ({ value: id, label: words.moduleName(id) })).sort((a, b) => a.label.localeCompare(b.label, 'en-GB')),
 }))
 
-const rowLabel = (c: Activity) => t('audit.log.row', { what: words.headline(c), who: words.who(c), when: dateTime(c.at) })
+// A card on a phone is titled by this, so it says what happened; who and when follow beneath.
+const rowLabel = (c: Activity) => words.headline(c)
 const more = (c: Activity) => Math.max(0, c.entries.filter(e => e.recordType).length - 1)
 </script>
 

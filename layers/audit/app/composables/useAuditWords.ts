@@ -11,7 +11,8 @@ export function useAuditWords() {
   const action = (code: string) => label(`audit.actions.${code}`, code)
   const recordType = (type: string) => {
     const [module, ...rest] = type.split('.')
-    return label(`${module}.records.${rest.join('.')}`, rest.join(' ') || type)
+    const plain = rest.join(' ') || type
+    return label(`${module}.records.${rest.join('.')}`, plain.charAt(0).toUpperCase() + plain.slice(1))
   }
   const ability = (code: string) => {
     const [module, ...rest] = code.split('.')

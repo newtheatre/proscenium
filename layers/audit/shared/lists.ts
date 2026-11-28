@@ -15,7 +15,7 @@ export const activityList = defineList('audit.activity', {
   },
   columns: {
     who: { label: 'Who', always: true, card: true },
-    what: { label: 'What', always: true, card: true },
+    what: { label: 'What', always: true },
     when: { label: 'When', sort: 'when', card: true },
     allowed: { label: 'Allowed by' },
   },

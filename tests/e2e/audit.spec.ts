@@ -33,8 +33,8 @@ test('lists a change with who made it, what it did and what allowed it, and open
   await expect(page.getByRole('heading', { level: 1, name: 'Audit log' })).toBeVisible()
   const row = page.getByRole('row').filter({ hasText: title })
   await expect(row).toContainText('Priya Producer')
-  await expect(row).toContainText('Their role')
-  await expect(page.getByRole('button', { name: /Export/ })).toBeVisible()
+  await expect(row).toContainText('Start a production')
+  await expect(page.getByRole('link', { name: /^Export .* as CSV$/ })).toBeVisible()
   await noViolations(page)
 
   await row.getByRole('link').first().click()
