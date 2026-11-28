@@ -64,7 +64,7 @@ test.describe('the department', () => {
     await expect(page.getByText(/More time asked for/)).toBeVisible()
     await noViolations(page)
     await page.getByRole('button', { name: /^Extend to/ }).click()
-    await expect(page.getByText('Due date changed')).toBeVisible()
+    await expect(page.getByText('Due date changed', { exact: true })).toBeVisible()
     await expect(page.getByText(/More time asked for/)).toHaveCount(0)
   })
 })
