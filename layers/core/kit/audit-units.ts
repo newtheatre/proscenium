@@ -45,7 +45,7 @@ export function unitRecord(unitId: string, at: number, context: KitContext, stat
   const actor = context.actor
   const source = context.source ?? { kind: 'kit' }
   return {
-    sql: 'INSERT INTO core_audit_units (unit_id, at, actor_account_id, actor_kind, source_kind, source, module_id, ability, allowed_by, writes, origin_unit_id, request_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    sql: 'INSERT INTO core_audit_units (id, at, actor_account_id, actor_kind, source_kind, source, module_id, ability, allowed_by, writes, origin_unit_id, request_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     params: [unitId, at, actor.accountId ?? null, actor.kind === 'anonymous' ? 'person' : actor.kind, source.kind, source.name ?? null, context.module ?? null, context.ability ?? null, context.allowedBy ?? null, JSON.stringify(writes), context.originUnitId ?? null, context.requestId],
   }
 }

@@ -9,8 +9,8 @@ import { call, deliver, inContext, performance, person, rows, sent, server } fro
 
 const handle = server({ 'POST /api/seats/:id/sell': sell })
 
-interface UnitRecord { unit_id: string, actor_account_id: string | null, actor_kind: string, source_kind: string, source: string | null, module_id: string | null, ability: string | null, allowed_by: string | null, writes: string, origin_unit_id: string | null }
-const record = async (unitId: string) => (await rows<UnitRecord>('SELECT * FROM core_audit_units WHERE unit_id = ?', unitId))[0]
+interface UnitRecord { id: string, actor_account_id: string | null, actor_kind: string, source_kind: string, source: string | null, module_id: string | null, ability: string | null, allowed_by: string | null, writes: string, origin_unit_id: string | null }
+const record = async (unitId: string) => (await rows<UnitRecord>('SELECT * FROM core_audit_units WHERE id = ?', unitId))[0]
 
 beforeEach(() => {
   sent.length = 0
@@ -32,7 +32,7 @@ describe('the unit record (U10)', () => {
 
   it('writes nothing when the unit is refused', async () => {
     const id = await performance(1)
-    const before = await rows('SELECT unit_id FROM core_audit_units')
+    const before = await rows('SELECT id FROM core_audit_units')
     const result = inContext(async () => {
       const unit = createUnit()
       unit.add(sql`INSERT INTO seats_ledger (id, performance_id, quantity, buyer_id, created_at) VALUES (${newId('sl')}, ${id}, 1, 'acc_x', ${Date.now()})`)
@@ -40,7 +40,7 @@ describe('the unit record (U10)', () => {
       return unit.commit()
     })
     await expect(result).rejects.toMatchObject({ status: 409 })
-    expect(await rows('SELECT unit_id FROM core_audit_units')).toHaveLength(before.length)
+    expect(await rows('SELECT id FROM core_audit_units')).toHaveLength(before.length)
   })
 
   it('leaves no record for a unit that writes only the kit\'s bookkeeping', async () => {
@@ -60,9 +60,9 @@ describe('the unit record (U10)', () => {
       return unit.commit()
     })
     expect(await deliver()).toEqual(['done'])
-    const [job] = await rows<{ unit_id: string }>("SELECT unit_id FROM core_audit_units WHERE origin_unit_id = ? AND source_kind = 'job'", queued.unitId)
-    expect(await record(job!.unit_id)).toMatchObject({ actor_kind: 'job', source: 'seats.wait-a-while', module_id: 'seats', origin_unit_id: queued.unitId })
-    expect(JSON.parse((await record(job!.unit_id))!.writes)).toEqual({ seats_performances: 'i' })
+    const [job] = await rows<{ id: string }>("SELECT id FROM core_audit_units WHERE origin_unit_id = ? AND source_kind = 'job'", queued.unitId)
+    expect(await record(job!.id)).toMatchObject({ actor_kind: 'job', source: 'seats.wait-a-while', module_id: 'seats', origin_unit_id: queued.unitId })
+    expect(JSON.parse((await record(job!.id))!.writes)).toEqual({ seats_performances: 'i' })
   })
 
   it('is append-only', async () => {
@@ -71,7 +71,7 @@ describe('the unit record (U10)', () => {
       unit.add(sql`UPDATE seats_performances SET sold = sold WHERE id = 'sp_none'`)
       return unit.commit()
     })
-    await expect(rows('DELETE FROM core_audit_units WHERE unit_id = ?', committed.unitId)).rejects.toThrow(/append-only: core_audit_units/)
-    await expect(rows("UPDATE core_audit_units SET source = 'x' WHERE unit_id = ?", committed.unitId)).rejects.toThrow(/append-only: core_audit_units/)
+    await expect(rows('DELETE FROM core_audit_units WHERE id = ?', committed.unitId)).rejects.toThrow(/append-only: core_audit_units/)
+    await expect(rows("UPDATE core_audit_units SET source = 'x' WHERE id = ?", committed.unitId)).rejects.toThrow(/append-only: core_audit_units/)
   })
 })
