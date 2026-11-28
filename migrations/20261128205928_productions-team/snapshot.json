@@ -1,11 +1,15 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "1106b5e5-44c5-465e-9436-0acd09160794",
+  "id": "b9456fbd-d096-4bc6-9ac9-d4597c7c6cde",
   "prevIds": [
-    "63556b12-bfc6-4604-a5e1-14f4e4268d69"
+    "95a7bd40-5e54-4f5b-a54b-43d5f17dbd3d"
   ],
   "ddl": [
+    {
+      "name": "availability_calendar_connections",
+      "entityType": "tables"
+    },
     {
       "name": "availability_exceptions",
       "entityType": "tables"
@@ -24,6 +28,10 @@
     },
     {
       "name": "availability_finds",
+      "entityType": "tables"
+    },
+    {
+      "name": "availability_imported_blocks",
       "entityType": "tables"
     },
     {
@@ -875,6 +883,10 @@
       "entityType": "tables"
     },
     {
+      "name": "invoicing_allocations",
+      "entityType": "tables"
+    },
+    {
       "name": "invoicing_export_codes",
       "entityType": "tables"
     },
@@ -884,6 +896,22 @@
     },
     {
       "name": "invoicing_export_runs",
+      "entityType": "tables"
+    },
+    {
+      "name": "invoicing_invoices",
+      "entityType": "tables"
+    },
+    {
+      "name": "invoicing_lines",
+      "entityType": "tables"
+    },
+    {
+      "name": "invoicing_parties",
+      "entityType": "tables"
+    },
+    {
+      "name": "invoicing_series",
       "entityType": "tables"
     },
     {
@@ -1007,6 +1035,14 @@
       "entityType": "tables"
     },
     {
+      "name": "reports_definitions",
+      "entityType": "tables"
+    },
+    {
+      "name": "reports_runs",
+      "entityType": "tables"
+    },
+    {
       "name": "spaces_bookable_purposes",
       "entityType": "tables"
     },
@@ -1101,6 +1137,146 @@
     {
       "name": "training_videos",
       "entityType": "tables"
+    },
+    {
+      "table": "availability_calendar_connections",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "availability_calendar_connections",
+      "name": "account_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "availability_calendar_connections",
+      "name": "kind",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "availability_calendar_connections",
+      "name": "label",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "availability_calendar_connections",
+      "name": "ics_url",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "availability_calendar_connections",
+      "name": "token",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "availability_calendar_connections",
+      "name": "provider_subject",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "availability_calendar_connections",
+      "name": "tentative_as",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'maybe'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "availability_calendar_connections",
+      "name": "state",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'active'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "availability_calendar_connections",
+      "name": "last_synced_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "availability_calendar_connections",
+      "name": "last_tried_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "availability_calendar_connections",
+      "name": "failures",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "availability_calendar_connections",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "availability_calendar_connections",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
     },
     {
       "table": "availability_exceptions",
@@ -1566,6 +1742,56 @@
       "table": "availability_finds",
       "name": "updated_at",
       "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "availability_imported_blocks",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "availability_imported_blocks",
+      "name": "connection_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "availability_imported_blocks",
+      "name": "starts_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "availability_imported_blocks",
+      "name": "ends_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "availability_imported_blocks",
+      "name": "level",
+      "type": "text",
       "notNull": true,
       "autoincrement": false,
       "default": null,
@@ -9619,6 +9845,16 @@
       "notNull": true,
       "autoincrement": false,
       "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "companies_companies",
+      "name": "name_key",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
       "generated": null,
       "entityType": "columns"
     },
@@ -23783,6 +24019,126 @@
       "entityType": "columns"
     },
     {
+      "table": "invoicing_allocations",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_allocations",
+      "name": "invoice_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_allocations",
+      "name": "kind",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_allocations",
+      "name": "amount_minor",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_allocations",
+      "name": "reverses_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_allocations",
+      "name": "intent_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_allocations",
+      "name": "disbursement_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_allocations",
+      "name": "credit_note_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_allocations",
+      "name": "posting_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_allocations",
+      "name": "on_date",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_allocations",
+      "name": "by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_allocations",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "invoicing_export_codes",
       "name": "id",
       "type": "text",
@@ -24145,6 +24501,816 @@
     {
       "table": "invoicing_export_runs",
       "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "direction",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "kind",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "credits_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "series_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "number",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "party_module",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "party_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "party_account_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "bill_to_name",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "bill_to_address",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "bill_to_email",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "tax_number",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "seller_tax_number",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "reference",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "issue_on",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "due_on",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "supplied_on",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "currency",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "net_minor",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "tax_minor",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "total_minor",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "allocated_minor",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "state",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'draft'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "notes",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "internal_note",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "source_module",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "source_type",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "source_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "owner_module",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "pdf_file_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "posting_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "pay_token_hash",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "pay_token_expires_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "reminders_on",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "true",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "version",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "created_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "issued_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "issued_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_lines",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_lines",
+      "name": "invoice_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_lines",
+      "name": "position",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_lines",
+      "name": "description",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_lines",
+      "name": "quantity_milli",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_lines",
+      "name": "unit_minor",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_lines",
+      "name": "net_minor",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_lines",
+      "name": "tax_code",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'none'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_lines",
+      "name": "tax_minor",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_lines",
+      "name": "tax_rate_bp",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_lines",
+      "name": "account_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_lines",
+      "name": "owner_key",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_lines",
+      "name": "production_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_lines",
+      "name": "performance_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_lines",
+      "name": "budget_line_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_lines",
+      "name": "budget_request_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_lines",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_parties",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_parties",
+      "name": "party_module",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_parties",
+      "name": "party_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_parties",
+      "name": "account_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_parties",
+      "name": "terms_days",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_parties",
+      "name": "standing_reference",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_parties",
+      "name": "default_account_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_parties",
+      "name": "default_tax_code",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_parties",
+      "name": "send_reminders",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "true",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_parties",
+      "name": "address",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_parties",
+      "name": "note",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_parties",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_parties",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_series",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_series",
+      "name": "name",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_series",
+      "name": "kind",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_series",
+      "name": "prefix",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_series",
+      "name": "pad",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "4",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_series",
+      "name": "next_number",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "1",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_series",
+      "name": "is_default",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "false",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_series",
+      "name": "archived_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_series",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_series",
+      "name": "updated_at",
       "type": "integer",
       "notNull": true,
       "autoincrement": false,
@@ -27923,6 +29089,336 @@
       "entityType": "columns"
     },
     {
+      "table": "reports_definitions",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "name",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "description",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "kind",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'figures'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "based_on",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "columns",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "rows_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "across_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "filters",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "scope_kind",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "scope_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "period_rule",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "chart",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "share_role",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "made_by",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "state",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'active'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "definition_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "report_key",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "question",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "requested_by",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "state",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'queued'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "rows_count",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "unavailable",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'[]'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "headline",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "file_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "data_file_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "failure",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "started_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "finished_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "spaces_bookable_purposes",
       "name": "bookable_id",
       "type": "text",
@@ -30953,6 +32449,38 @@
       "entityType": "columns"
     },
     {
+      "table": "availability_calendar_connections",
+      "name": "availability_calendar_connections_account",
+      "columns": [
+        {
+          "value": "account_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "availability_calendar_connections",
+      "name": "availability_calendar_connections_due",
+      "columns": [
+        {
+          "value": "state",
+          "isExpression": false
+        },
+        {
+          "value": "last_tried_at",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "availability_exceptions",
       "name": "availability_exceptions_account",
       "columns": [
@@ -31058,6 +32586,24 @@
       "columns": [
         {
           "value": "created_by",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "availability_imported_blocks",
+      "name": "availability_imported_blocks_connection",
+      "columns": [
+        {
+          "value": "connection_id",
+          "isExpression": false
+        },
+        {
+          "value": "starts_at",
           "isExpression": false
         }
       ],
@@ -33233,6 +34779,20 @@
       ],
       "isUnique": true,
       "where": "archived_at IS NULL",
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "companies_companies",
+      "name": "companies_companies_name_key",
+      "columns": [
+        {
+          "value": "name_key",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
       "origin": "manual",
       "entityType": "indexes"
     },
@@ -36679,6 +38239,38 @@
       "entityType": "indexes"
     },
     {
+      "table": "invoicing_allocations",
+      "name": "invoicing_allocations_invoice",
+      "columns": [
+        {
+          "value": "invoice_id",
+          "isExpression": false
+        },
+        {
+          "value": "created_at",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "invoicing_allocations",
+      "name": "invoicing_allocations_reverses",
+      "columns": [
+        {
+          "value": "reverses_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "invoicing_export_codes",
       "name": "invoicing_export_codes_account",
       "columns": [
@@ -36729,6 +38321,196 @@
       ],
       "isUnique": false,
       "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "invoicing_invoices_number",
+      "columns": [
+        {
+          "value": "direction",
+          "isExpression": false
+        },
+        {
+          "value": "number",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": "direction = 'out' AND number IS NOT NULL",
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "invoicing_invoices_supplier_number",
+      "columns": [
+        {
+          "value": "party_module",
+          "isExpression": false
+        },
+        {
+          "value": "party_id",
+          "isExpression": false
+        },
+        {
+          "value": "number",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": "direction = 'in' AND number IS NOT NULL",
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "invoicing_invoices_posting",
+      "columns": [
+        {
+          "value": "posting_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": "posting_id IS NOT NULL",
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "invoicing_invoices_state",
+      "columns": [
+        {
+          "value": "state",
+          "isExpression": false
+        },
+        {
+          "value": "due_on",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "invoicing_invoices_source",
+      "columns": [
+        {
+          "value": "source_module",
+          "isExpression": false
+        },
+        {
+          "value": "source_type",
+          "isExpression": false
+        },
+        {
+          "value": "source_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "invoicing_invoices_party",
+      "columns": [
+        {
+          "value": "party_module",
+          "isExpression": false
+        },
+        {
+          "value": "party_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "invoicing_invoices_credits",
+      "columns": [
+        {
+          "value": "credits_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "invoicing_lines",
+      "name": "invoicing_lines_position",
+      "columns": [
+        {
+          "value": "invoice_id",
+          "isExpression": false
+        },
+        {
+          "value": "position",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "invoicing_parties",
+      "name": "invoicing_parties_party",
+      "columns": [
+        {
+          "value": "party_module",
+          "isExpression": false
+        },
+        {
+          "value": "party_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "invoicing_parties",
+      "name": "invoicing_parties_account",
+      "columns": [
+        {
+          "value": "account_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "invoicing_series",
+      "name": "invoicing_series_default",
+      "columns": [
+        {
+          "value": "kind",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": "is_default = 1",
       "origin": "manual",
       "entityType": "indexes"
     },
@@ -37647,6 +39429,60 @@
       "entityType": "indexes"
     },
     {
+      "table": "reports_definitions",
+      "name": "reports_definitions_state",
+      "columns": [
+        {
+          "value": "state",
+          "isExpression": false
+        },
+        {
+          "value": "name",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "reports_runs",
+      "name": "reports_runs_requested",
+      "columns": [
+        {
+          "value": "requested_by",
+          "isExpression": false
+        },
+        {
+          "value": "created_at",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "reports_runs",
+      "name": "reports_runs_state",
+      "columns": [
+        {
+          "value": "state",
+          "isExpression": false
+        },
+        {
+          "value": "finished_at",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "spaces_bookables",
       "name": "spaces_bookables_space",
       "columns": [
@@ -38480,6 +40316,21 @@
         "slot_id"
       ],
       "tableTo": "availability_find_slots",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "availability_imported_blocks",
+      "name": "fk_availability_imported_blocks_connection_id_availability_calendar_connections_id_fk",
+      "columns": [
+        "connection_id"
+      ],
+      "tableTo": "availability_calendar_connections",
       "columnsTo": [
         "id"
       ],
@@ -42515,6 +44366,21 @@
       "entityType": "fks"
     },
     {
+      "table": "invoicing_allocations",
+      "name": "fk_invoicing_allocations_invoice_id_invoicing_invoices_id_fk",
+      "columns": [
+        "invoice_id"
+      ],
+      "tableTo": "invoicing_invoices",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "invoicing_export_codes",
       "name": "fk_invoicing_export_codes_profile_id_invoicing_export_profiles_id_fk",
       "columns": [
@@ -42566,6 +44432,81 @@
         "file_id"
       ],
       "tableTo": "core_files",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "fk_invoicing_invoices_series_id_invoicing_series_id_fk",
+      "columns": [
+        "series_id"
+      ],
+      "tableTo": "invoicing_series",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "fk_invoicing_invoices_pdf_file_id_core_files_id_fk",
+      "columns": [
+        "pdf_file_id"
+      ],
+      "tableTo": "core_files",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "invoicing_lines",
+      "name": "fk_invoicing_lines_invoice_id_invoicing_invoices_id_fk",
+      "columns": [
+        "invoice_id"
+      ],
+      "tableTo": "invoicing_invoices",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "invoicing_lines",
+      "name": "fk_invoicing_lines_account_id_finance_accounts_id_fk",
+      "columns": [
+        "account_id"
+      ],
+      "tableTo": "finance_accounts",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "invoicing_parties",
+      "name": "fk_invoicing_parties_default_account_id_finance_accounts_id_fk",
+      "columns": [
+        "default_account_id"
+      ],
+      "tableTo": "finance_accounts",
       "columnsTo": [
         "id"
       ],
@@ -43211,6 +45152,21 @@
         "promotion_id"
       ],
       "tableTo": "promotions_promotions",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "reports_runs",
+      "name": "fk_reports_runs_definition_id_reports_definitions_id_fk",
+      "columns": [
+        "definition_id"
+      ],
+      "tableTo": "reports_definitions",
       "columnsTo": [
         "id"
       ],
@@ -44391,6 +46347,15 @@
       "entityType": "pks"
     },
     {
+      "table": "availability_calendar_connections",
+      "name": "availability_calendar_connections_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
       "table": "availability_exceptions",
       "name": "availability_exceptions_pk",
       "columns": [
@@ -44420,6 +46385,15 @@
     {
       "table": "availability_finds",
       "name": "availability_finds_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "availability_imported_blocks",
+      "name": "availability_imported_blocks_pk",
       "columns": [
         "id"
       ],
@@ -46029,6 +48003,15 @@
       "entityType": "pks"
     },
     {
+      "table": "invoicing_allocations",
+      "name": "invoicing_allocations_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
       "table": "invoicing_export_codes",
       "name": "invoicing_export_codes_pk",
       "columns": [
@@ -46049,6 +48032,42 @@
     {
       "table": "invoicing_export_runs",
       "name": "invoicing_export_runs_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "invoicing_invoices_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "invoicing_lines",
+      "name": "invoicing_lines_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "invoicing_parties",
+      "name": "invoicing_parties_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "invoicing_series",
+      "name": "invoicing_series_pk",
       "columns": [
         "id"
       ],
@@ -46317,6 +48336,24 @@
       "entityType": "pks"
     },
     {
+      "table": "reports_definitions",
+      "name": "reports_definitions_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "reports_runs",
+      "name": "reports_runs_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
       "table": "spaces_bookables",
       "name": "spaces_bookables_pk",
       "columns": [
@@ -46497,6 +48534,36 @@
       "entityType": "uniques"
     },
     {
+      "table": "availability_calendar_connections",
+      "name": "availability_calendar_connections_label",
+      "value": "length(\"label\") BETWEEN 1 AND 40",
+      "entityType": "checks"
+    },
+    {
+      "table": "availability_calendar_connections",
+      "name": "availability_calendar_connections_kind",
+      "value": "\"kind\" IN ('ics', 'google', 'microsoft')",
+      "entityType": "checks"
+    },
+    {
+      "table": "availability_calendar_connections",
+      "name": "availability_calendar_connections_tentative",
+      "value": "\"tentative_as\" IN ('maybe', 'busy', 'ignore')",
+      "entityType": "checks"
+    },
+    {
+      "table": "availability_calendar_connections",
+      "name": "availability_calendar_connections_state",
+      "value": "\"state\" IN ('active', 'failing', 'broken')",
+      "entityType": "checks"
+    },
+    {
+      "table": "availability_calendar_connections",
+      "name": "availability_calendar_connections_source",
+      "value": "(\"kind\" = 'ics' AND \"ics_url\" IS NOT NULL) OR (\"kind\" != 'ics' AND \"token\" IS NOT NULL)",
+      "entityType": "checks"
+    },
+    {
       "table": "availability_exceptions",
       "name": "availability_exceptions_dates",
       "value": "\"last_date\" >= \"first_date\" AND julianday(\"last_date\") - julianday(\"first_date\") <= 366",
@@ -46548,6 +48615,18 @@
       "table": "availability_finds",
       "name": "availability_finds_state_values",
       "value": "\"state\" IN ('polling', 'decided', 'abandoned')",
+      "entityType": "checks"
+    },
+    {
+      "table": "availability_imported_blocks",
+      "name": "availability_imported_blocks_times",
+      "value": "\"ends_at\" > \"starts_at\"",
+      "entityType": "checks"
+    },
+    {
+      "table": "availability_imported_blocks",
+      "name": "availability_imported_blocks_level",
+      "value": "\"level\" IN ('busy', 'maybe')",
       "entityType": "checks"
     },
     {
@@ -49359,6 +51438,24 @@
       "entityType": "checks"
     },
     {
+      "table": "invoicing_allocations",
+      "name": "invoicing_allocations_kind",
+      "value": "\"kind\" IN ('payment', 'credit', 'write_off', 'reversal')",
+      "entityType": "checks"
+    },
+    {
+      "table": "invoicing_allocations",
+      "name": "invoicing_allocations_amount",
+      "value": "\"amount_minor\" <> 0 AND (\"amount_minor\" > 0) = (\"kind\" <> 'reversal')",
+      "entityType": "checks"
+    },
+    {
+      "table": "invoicing_allocations",
+      "name": "invoicing_allocations_one_source",
+      "value": "(\"intent_id\" IS NOT NULL) + (\"disbursement_id\" IS NOT NULL) + (\"credit_note_id\" IS NOT NULL) + (\"posting_id\" IS NOT NULL) + (\"reverses_id\" IS NOT NULL) = 1",
+      "entityType": "checks"
+    },
+    {
       "table": "invoicing_export_codes",
       "name": "invoicing_export_codes_code",
       "value": "\"code\" IS NULL OR length(\"code\") BETWEEN 1 AND 50",
@@ -49422,6 +51519,198 @@
       "table": "invoicing_export_runs",
       "name": "invoicing_export_runs_order",
       "value": "\"to_on\" >= \"from_on\"",
+      "entityType": "checks"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "invoicing_invoices_direction",
+      "value": "\"direction\" IN ('out', 'in')",
+      "entityType": "checks"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "invoicing_invoices_kind",
+      "value": "\"kind\" IN ('invoice', 'credit_note')",
+      "entityType": "checks"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "invoicing_invoices_credits_kind",
+      "value": "(\"kind\" = 'credit_note') = (\"credits_id\" IS NOT NULL)",
+      "entityType": "checks"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "invoicing_invoices_series_out",
+      "value": "\"direction\" = 'in' OR \"series_id\" IS NOT NULL",
+      "entityType": "checks"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "invoicing_invoices_state",
+      "value": "\"state\" IN ('draft', 'submitted', 'open', 'closed')",
+      "entityType": "checks"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "invoicing_invoices_issued",
+      "value": "\"state\" IN ('draft', 'submitted') OR (\"number\" IS NOT NULL AND \"issue_on\" IS NOT NULL AND \"due_on\" IS NOT NULL AND \"posting_id\" IS NOT NULL)",
+      "entityType": "checks"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "invoicing_invoices_due",
+      "value": "\"due_on\" IS NULL OR \"issue_on\" IS NULL OR \"due_on\" >= \"issue_on\"",
+      "entityType": "checks"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "invoicing_invoices_party_pair",
+      "value": "(\"party_module\" IS NULL) = (\"party_id\" IS NULL)",
+      "entityType": "checks"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "invoicing_invoices_name",
+      "value": "length(\"bill_to_name\") BETWEEN 1 AND 120",
+      "entityType": "checks"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "invoicing_invoices_address",
+      "value": "length(\"bill_to_address\") <= 400",
+      "entityType": "checks"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "invoicing_invoices_tax_number",
+      "value": "length(\"tax_number\") <= 30",
+      "entityType": "checks"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "invoicing_invoices_reference",
+      "value": "length(\"reference\") <= 60",
+      "entityType": "checks"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "invoicing_invoices_notes",
+      "value": "length(\"notes\") <= 1000 AND length(\"internal_note\") <= 1000",
+      "entityType": "checks"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "invoicing_invoices_amounts",
+      "value": "\"net_minor\" >= 0 AND \"tax_minor\" >= 0 AND \"total_minor\" = \"net_minor\" + \"tax_minor\"",
+      "entityType": "checks"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "invoicing_invoices_allocated",
+      "value": "\"allocated_minor\" BETWEEN 0 AND \"total_minor\"",
+      "entityType": "checks"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "invoicing_invoices_source_set",
+      "value": "(\"source_module\" IS NULL) = (\"source_id\" IS NULL) AND (\"source_type\" IS NULL) = (\"source_id\" IS NULL)",
+      "entityType": "checks"
+    },
+    {
+      "table": "invoicing_lines",
+      "name": "invoicing_lines_description",
+      "value": "length(\"description\") BETWEEN 1 AND 300",
+      "entityType": "checks"
+    },
+    {
+      "table": "invoicing_lines",
+      "name": "invoicing_lines_quantity",
+      "value": "\"quantity_milli\" BETWEEN 1 AND 1000000000",
+      "entityType": "checks"
+    },
+    {
+      "table": "invoicing_lines",
+      "name": "invoicing_lines_amounts",
+      "value": "\"unit_minor\" >= 0 AND \"net_minor\" >= 0 AND \"tax_minor\" >= 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "invoicing_lines",
+      "name": "invoicing_lines_none",
+      "value": "\"tax_code\" <> 'none' OR \"tax_minor\" = 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "invoicing_lines",
+      "name": "invoicing_lines_rate",
+      "value": "\"tax_rate_bp\" BETWEEN 0 AND 10000",
+      "entityType": "checks"
+    },
+    {
+      "table": "invoicing_lines",
+      "name": "invoicing_lines_account",
+      "value": "\"owner_key\" IS NOT NULL OR \"account_id\" IS NOT NULL",
+      "entityType": "checks"
+    },
+    {
+      "table": "invoicing_parties",
+      "name": "invoicing_parties_module",
+      "value": "\"party_module\" IN ('companies', 'core')",
+      "entityType": "checks"
+    },
+    {
+      "table": "invoicing_parties",
+      "name": "invoicing_parties_terms",
+      "value": "\"terms_days\" IS NULL OR \"terms_days\" BETWEEN 0 AND 120",
+      "entityType": "checks"
+    },
+    {
+      "table": "invoicing_parties",
+      "name": "invoicing_parties_reference",
+      "value": "length(\"standing_reference\") <= 60",
+      "entityType": "checks"
+    },
+    {
+      "table": "invoicing_parties",
+      "name": "invoicing_parties_address",
+      "value": "length(\"address\") <= 400",
+      "entityType": "checks"
+    },
+    {
+      "table": "invoicing_parties",
+      "name": "invoicing_parties_note",
+      "value": "length(\"note\") <= 500",
+      "entityType": "checks"
+    },
+    {
+      "table": "invoicing_series",
+      "name": "invoicing_series_name",
+      "value": "length(\"name\") BETWEEN 1 AND 60",
+      "entityType": "checks"
+    },
+    {
+      "table": "invoicing_series",
+      "name": "invoicing_series_kind",
+      "value": "\"kind\" IN ('invoice', 'credit_note')",
+      "entityType": "checks"
+    },
+    {
+      "table": "invoicing_series",
+      "name": "invoicing_series_prefix",
+      "value": "length(\"prefix\") <= 12 AND \"prefix\" NOT GLOB '*[^A-Za-z0-9/-]*'",
+      "entityType": "checks"
+    },
+    {
+      "table": "invoicing_series",
+      "name": "invoicing_series_pad",
+      "value": "\"pad\" BETWEEN 1 AND 8",
+      "entityType": "checks"
+    },
+    {
+      "table": "invoicing_series",
+      "name": "invoicing_series_next",
+      "value": "\"next_number\" >= 1",
       "entityType": "checks"
     },
     {
@@ -49956,6 +52245,42 @@
       "table": "promotions_targets",
       "name": "promotions_targets_quantity",
       "value": "\"quantity\" >= 1",
+      "entityType": "checks"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "reports_definitions_kind",
+      "value": "\"kind\" IN ('figures', 'people')",
+      "entityType": "checks"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "reports_definitions_state_values",
+      "value": "\"state\" IN ('active', 'archived')",
+      "entityType": "checks"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "reports_definitions_name",
+      "value": "length(\"name\") BETWEEN 1 AND 80",
+      "entityType": "checks"
+    },
+    {
+      "table": "reports_runs",
+      "name": "reports_runs_state_values",
+      "value": "\"state\" IN ('queued', 'running', 'done', 'failed', 'expired', 'stale')",
+      "entityType": "checks"
+    },
+    {
+      "table": "reports_runs",
+      "name": "reports_runs_one_report",
+      "value": "(\"definition_id\" IS NULL) <> (\"report_key\" IS NULL)",
+      "entityType": "checks"
+    },
+    {
+      "table": "reports_runs",
+      "name": "reports_runs_rows",
+      "value": "\"rows_count\" IS NULL OR \"rows_count\" >= 0",
       "entityType": "checks"
     },
     {
