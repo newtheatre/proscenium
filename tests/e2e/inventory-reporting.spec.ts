@@ -1,0 +1,49 @@
+// The insurance schedule in a real browser (INV-42): a finance officer downloads it from the items
+// list's menu and it holds the item with its value. The list has no accessibility violations.
+import { test, expect, type APIRequestContext } from '@playwright/test'
+import AxeBuilder from '@axe-core/playwright'
+
+const grant = (ability: string) => ({ ability, via: 'test' })
+const person = (accountId: string, name: string, abilities: string[]) => ({ kind: 'person', accountId, name, assurance: 'strong', reassertedAt: Date.now(), grants: abilities.map(grant) })
+const lead = person('acc_schedulelead', 'Schedule Lead', ['core.settings.manage', 'core.modules.manage', 'inventory.setup.manage', 'inventory.item.edit'])
+const officer = person('acc_scheduleofficer', 'Finance Officer', ['inventory.item.export'])
+const as = (actor: object) => ({ extraHTTPHeaders: { 'x-test-actor': JSON.stringify(actor) } })
+const stamp = Date.now() % 17_576
+const letters = (n: number) => [Math.floor(n / 676), Math.floor(n / 26) % 26, n % 26].map(i => String.fromCharCode(65 + i)).join('')
+const write = async (api: APIRequestContext, path: string, data: object) => {
+  const response = await api.post(path, { data, headers: { 'idempotency-key': `e2e-${path}-${stamp}-${JSON.stringify(data).length}` } })
+  expect(response.ok(), await response.text()).toBe(true)
+  return response.json()
+}
+
+test.beforeAll(async ({ playwright }) => {
+  const api = await playwright.request.newContext({ baseURL: 'http://localhost:8788', ...as(lead) })
+  await api.put('/api/core/settings', { data: { changes: [{ key: 'core.rate-limits.default', value: 10000 }] } })
+  expect((await api.put('/api/core/modules/inventory', { data: { on: true } })).ok()).toBe(true)
+  const { departmentId } = await write(api, '/api/inventory/departments', { name: `Sound ${stamp}`, tagPrefix: `S${letters(stamp)}`, lendsTo: 'anyone' })
+  const { categoryId } = await write(api, '/api/inventory/categories', { departmentId, name: `Desks ${stamp}` })
+  const { locationId } = await write(api, '/api/inventory/locations', { name: `Sound store ${stamp}` })
+  await write(api, `/api/inventory/categories/${categoryId}/items`, { homeLocationId: locationId, condition: 'good', lendable: true, ownership: 'owned', tracking: 'individual', name: `Mixing desk ${stamp}`, replacementValue: 240000 })
+  await api.dispose()
+})
+
+test.use(as(officer))
+
+test('a finance officer downloads the insurance schedule from the items list', async ({ page }) => {
+  await page.goto('/console/inventory')
+  await page.waitForFunction(() => (window as unknown as { useNuxtApp?: () => { isHydrating: boolean } }).useNuxtApp?.().isHydrating === false)
+  await expect(page.getByRole('heading', { name: 'Items', level: 1 })).toBeVisible()
+  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
+  expect(results.violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(' | ')}`)).toEqual([])
+  await expect(async () => {
+    await page.getByRole('button', { name: 'More actions', exact: true }).click()
+    await expect(page.getByRole('menuitem', { name: 'Download insurance schedule' })).toBeVisible({ timeout: 1000 })
+  }).toPass()
+  const download = page.waitForEvent('download')
+  await page.getByRole('menuitem', { name: 'Download insurance schedule' }).click()
+  const file = await download
+  expect(file.suggestedFilename()).toBe('inventory-schedule.csv')
+  const text = await (await file.createReadStream()).toArray().then(chunks => Buffer.concat(chunks).toString('utf8'))
+  expect(text).toContain(`Mixing desk ${stamp}`)
+  expect(text).toContain('2400.00')
+})

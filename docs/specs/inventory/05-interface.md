@@ -14,7 +14,7 @@ Inventory requires only core and reaches every other module softly: through core
 | Tables | Fourteen (part 2) |
 | Settings, abilities | 13 settings, 16 abilities (part 6) |
 | Tasks | `inventory.remind-loans` (daily 09:00), `inventory.remind-inspections` (weekly, Monday 09:00), `inventory.sweep-retention` (daily 04:40, R5) |
-| Jobs | `inventory.recalculate-due-dates` (prompt lane, from L9's listener), `inventory.export-schedule` (bulk lane, the insurance schedule) |
+| Jobs | `inventory.recalculate-due-dates` (prompt lane, from L9's listener), and the insurance schedule as a download, `GET /api/inventory/items/schedule.csv` (as built: no job, see part 12) |
 
 ## Record types
 

@@ -32,7 +32,7 @@ Shortening either keep-for asks for confirmation and states how many records the
 | `inventory.loan.request` |  | normal |  | `catalogue.browse` | Ask to borrow kit for oneself | Every member |
 | `inventory.item.view` | `inventory.department` | normal |  | `catalogue.browse` | See every item of a department, its history, inspections and faults | Technical manager; department leads; production leads |
 | `inventory.item.edit` | `inventory.department` | normal |  | `item.view` | Add, change, move, tag and withdraw items; see replacement values | Technical manager; department leads |
-| `inventory.item.export` | `inventory.department` | normal |  | `item.view` | Download the item list as a spreadsheet (job `inventory.export-schedule`) | Technical manager; finance officer |
+| `inventory.item.export` | `inventory.department` | normal |  | `item.view` | Download the item list as a spreadsheet (`/api/inventory/items/schedule.csv`) | Technical manager; finance officer |
 | `inventory.loan.view` | `inventory.loan` | privileged, `fresh: false`, `audit: 'read'` | grants | `item.view` on the loan's department | See loans and the borrower's name and contact | Department leads; the borrower, by ownership |
 | `inventory.loan.approve` | `inventory.loan` | normal | refuses | `loan.view` | Approve or decline a requested loan, promising its lines | Department leads |
 | `inventory.loan.issue` | `inventory.department` | normal |  | `loan.view` | Work the kit desk: check out and return | Department leads; store volunteers |

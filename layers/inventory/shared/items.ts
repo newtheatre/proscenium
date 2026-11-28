@@ -55,6 +55,8 @@ export interface ItemsList extends DueWindow {
   departments: Named[]
   // The departments this person may add items to and change items in.
   editable: string[]
+  // Whether they may download the insurance schedule (INV-42).
+  exportable: boolean
   categories: (Named & { departmentId: string })[]
   locations: Place[]
 }

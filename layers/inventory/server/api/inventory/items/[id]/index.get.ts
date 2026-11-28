@@ -15,7 +15,7 @@ export default defineRoute({
   const id = getRouterParam(event, 'id')!
   const editable = (await can(actor, 'inventory.item.edit', ['inventory.item', id])).allowed
   const inspecting = (await can(actor, 'inventory.inspection.record', ['inventory.item', id])).allowed
-  const item = await itemDetail(id, editable)
+  const item = await itemDetail(id, editable || (await can(actor, 'inventory.item.export', ['inventory.item', id])).allowed)
   const reporting = (await can(actor, 'inventory.fault.report')).allowed
   const managing = (await can(actor, 'inventory.fault.manage', ['inventory.item', id])).allowed
   return { item, editable, inspecting, inspections: await itemInspections(id), reporting, managing, faults: await itemFaults(id), disposal: await itemDisposal(id, actor), ...await dueWindow() } satisfies ItemPage
