@@ -8,7 +8,7 @@ const { t } = useT()
 const route = useRoute()
 const id = computed(() => String(route.params.id))
 const { data, status, error, refresh } = await useAPI<ItemPage>(() => `/api/inventory/items/${encodeURIComponent(id.value)}`, { key: `inventory:item:${id.value}` })
-const { summary, details, dues, history } = useItemPage(data)
+const { summary, details, history } = useItemPage(data)
 const moving = ref<{ id: string, tag: string, homeLocationId: string }[]>([])
 
 const editable = computed(() => !!data.value?.editable && data.value.item.state !== 'disposed')
@@ -81,28 +81,10 @@ const tabs = computed(() => [
           </div>
         </template>
         <template #tab-inspections>
-          <EmptyState
-            v-if="!dues.length"
-            icon="i-lucide-clipboard-check"
-            :title="t('inventory.item.no-inspections')"
+          <InventoryItemInspections
+            :page="d"
+            @changed="refresh()"
           />
-          <RecordList
-            v-else
-            :label="t('inventory.item.tab.inspections')"
-          >
-            <RecordListItem
-              v-for="u in dues"
-              :key="u.kindId"
-              icon="i-lucide-clipboard-check"
-              :name="u.kind"
-              :muted="!u.applies"
-            >
-              <StatusBadge
-                :tone="u.tone"
-                :label="u.when"
-              />
-            </RecordListItem>
-          </RecordList>
         </template>
         <template #tab-history>
           <RecordList :label="t('inventory.item.tab.history')">

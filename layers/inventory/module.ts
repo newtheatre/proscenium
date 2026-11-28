@@ -8,6 +8,7 @@ import { tables } from './server/db/schema'
 
 const change = 'inventory.settings.manage'
 const loan = z.object({ loanId: z.string(), departmentId: z.string() })
+const item = z.object({ itemId: z.string() })
 
 export default defineModule({
   id: 'inventory',
@@ -59,6 +60,7 @@ export default defineModule({
     'pull-list.edit': ability({ on: 'core.production', implies: ['catalogue.browse'] }),
     'loan.issue': ability({ on: 'inventory.department', implies: ['loan.view'] }),
     'requirement.override': ability({ on: 'inventory.department', risk: 'privileged', implies: ['loan.issue'] }),
+    'inspection.record': ability({ on: 'inventory.department', implies: ['item.view'] }),
   }),
 
   tables,
@@ -68,6 +70,8 @@ export default defineModule({
     'inventory.remind-loans': task({ dailyAt: '09:00' }),
     // Erases borrowers' details and fault notes past their periods (R5).
     'inventory.sweep-retention': task({ dailyAt: '04:40' }),
+    // Each department's inspectors hear what is overdue and what falls due soon (R2).
+    'inventory.remind-inspections': task({ weeklyOn: { day: 'monday', at: '09:00' } }),
   },
 
   contributes: {
@@ -77,6 +81,7 @@ export default defineModule({
       { id: 'inventory.items', menu: 'console', group: 'inventory', section: 'everyday', to: '/console/inventory', match: '/console/inventory', icon: 'i-lucide-package-search', ability: 'inventory.item.view', order: 10 },
       { id: 'inventory.loans', menu: 'console', group: 'inventory', section: 'everyday', to: '/console/inventory/loans', match: '/console/inventory/loans', icon: 'i-lucide-hand-helping', ability: 'inventory.loan.view', order: 20 },
       { id: 'inventory.desk', menu: 'console', group: 'inventory', section: 'everyday', to: '/console/inventory/desk', match: '/console/inventory/desk', icon: 'i-lucide-scan-barcode', ability: 'inventory.loan.issue', order: 30 },
+      { id: 'inventory.inspections', menu: 'console', group: 'inventory', section: 'everyday', to: '/console/inventory/inspections', match: '/console/inventory/inspections', icon: 'i-lucide-clipboard-check', ability: 'inventory.inspection.record', order: 40 },
       { id: 'inventory.borrow', menu: 'members', to: '/members/kit', match: '/members/kit', icon: 'i-lucide-hand-helping', ability: 'inventory.loan.request', order: 60 },
       { id: 'inventory.departments', menu: 'admin', group: 'modules', to: '/admin/modules/inventory/departments', icon: 'i-lucide-boxes', ability: 'inventory.setup.manage', order: 80 },
       { id: 'inventory.locations', menu: 'admin', group: 'modules', to: '/admin/modules/inventory/locations', icon: 'i-lucide-warehouse', ability: 'inventory.setup.manage', order: 81 },
@@ -107,6 +112,10 @@ export default defineModule({
       'inventory.loan.approved': event({ version: 1, payload: loan, internal: true }),
       'inventory.loan.declined': event({ version: 1, payload: loan, internal: true }),
       'inventory.loan.cancelled': event({ version: 1, payload: loan, internal: true }),
+      'inventory.item.withdrawn': event({ version: 1, payload: item.extend({ reason: z.enum(['out-of-service', 'missing', 'disposed']) }) }),
+      'inventory.item.restored': event({ version: 1, payload: item }),
+      'inventory.inspection.recorded': event({ version: 1, payload: item.extend({ inspectionId: z.string(), kindId: z.string(), result: z.enum(['pass', 'fail']) }) }),
+      'inventory.fault.reported': event({ version: 1, payload: item.extend({ faultId: z.string() }) }),
     },
     // Messages about a loan go once its change has committed; production loans follow the production (L9).
     listens: {

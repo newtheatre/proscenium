@@ -106,4 +106,14 @@ export const notificationTypes = [{
     body: '**{{ kit }}** must go back to {{ owner }} by **{{ due }}**. Return it, or arrange a longer hire and change the date on the item.',
     action: 'See the item',
   } },
+}, {
+  ...base,
+  id: 'inventory.inspections-due',
+  link: '/console/inventory/inspections',
+  variables: { department: text, overdue: text, due: text, by: text },
+  wording: { 'en-GB': {
+    subject: 'Inspections for {{ department }}: {{ overdue }} overdue, {{ due }} due soon',
+    body: 'In **{{ department }}**, {{ overdue }} inspections are overdue and {{ due }} more fall due by **{{ by }}**. Plan a session before they block lending.',
+    action: 'See what is due',
+  } },
 }]

@@ -1,5 +1,6 @@
 // What the catalogue routes answer (S1, S2), shared by the server and the screens.
 import type { Condition, ItemState, OWNERSHIP, Tracking } from './states'
+import type { InspectionRow } from './inspections'
 
 export interface ItemRow {
   id: string
@@ -35,7 +36,7 @@ export interface ItemDetail extends ItemRow {
   ownerDueBackOn: string | null
   // I9: only for holders of inventory.item.edit or inventory.item.export.
   staff: { serialNumber: string | null, replacementValue: number | null, currency: string, ownerName: string | null } | null
-  dues: { kindId: string, kind: string, applies: boolean, nextDueOn: string | null, blocks: boolean }[]
+  dues: { kindId: string, kind: string, applies: boolean, nextDueOn: string | null, blocks: boolean, source: 'category' | 'item', failed: boolean, contractorAllowed: boolean }[]
   tags: { id: string, label: string }[]
   contents: { id: string, tag: string, name: string }[]
   history: { id: string, kind: string, at: number, condition: string | null, from: string | null, to: string | null }[]
@@ -56,7 +57,7 @@ export interface ItemsList extends DueWindow {
   locations: Place[]
 }
 
-export interface ItemPage extends DueWindow { item: ItemDetail, editable: boolean }
+export interface ItemPage extends DueWindow { item: ItemDetail, editable: boolean, inspecting: boolean, inspections: InspectionRow[] }
 
 export interface ItemOptions {
   departments: Named[]

@@ -1,11 +1,8 @@
 // Loans as the screens and routes see them (S4, S5): the lending form's schema, shared so the form
 // refuses what the server would, and what the loan routes answer.
 import { z } from 'zod'
+import { id, localDate, text } from './fields'
 import type { LineState, LoanKind, LoanState } from './states'
-
-const id = z.string().min(1).max(40) // not-policy: shape bound
-const localDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/) // not-policy: the shape of YYYY-MM-DD
-const text = (max: number) => z.string().trim().max(max).nullish().transform(v => v || null)
 
 // Lending straight from the department (INV-21): to a member by their account, or to an outside
 // borrower by name and email; production loans start as pull lists (INV-17).
