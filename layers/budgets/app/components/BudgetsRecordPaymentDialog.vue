@@ -10,40 +10,24 @@ const emit = defineEmits<{ recorded: [] }>()
 
 const { t } = useT()
 const { $api } = useNuxtApp()
-const { toRefusal, fieldErrors } = useRefusal()
-const { toLocal } = useDates()
 const text = useBudgetText()
 const METHOD_OF = { 'bank-transfer': 'bank-transfer', 'parent-body': 'parent-body', 'cash': 'petty-cash', 'cheque': 'cheque' } as const
 const methods = ['bank-transfer', 'cheque', 'theatre-card', 'petty-cash', 'parent-body'] as const
 const methodItems = computed(() => methods.map(m => ({ value: m, label: t(`budgets.screens.to-pay.methods.${m}`) })))
-const today = () => toLocal(Date.now()).slice(0, 10) // not-policy: the date part of a local date and time
 const form = reactive({ method: 'bank-transfer' as typeof methods[number], paidOn: '', reference: '' })
 const formEl = useFormRef('formEl')
-const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
-let idempotency = ''
-watch(open, (now) => {
-  if (!now || !props.group) return
-  Object.assign(form, { method: METHOD_OF[props.group.route], paidOn: today(), reference: '' })
-  refusal.value = null
-  idempotency = crypto.randomUUID()
+const { refusal, attempt, today } = useRecordDialog(open, formEl, () => {
+  if (props.group) Object.assign(form, { method: METHOD_OF[props.group.route], paidOn: today(), reference: '' })
 })
 const total = computed(() => props.claims.reduce((sum, c) => sum + c.owedMinor, 0))
 
 async function save() {
-  refusal.value = null
-  try {
-    await $api('/api/payments/disbursements', {
-      method: 'POST',
-      headers: { 'idempotency-key': idempotency },
-      body: { owner: 'budgets', parts: props.claims.map(c => ({ record: c.id, amountMinor: c.owedMinor })), method: form.method, paidOn: form.paidOn, reference: form.reference.trim() || null },
-    })
-    open.value = false
-    emit('recorded')
-  }
-  catch (e) {
-    refusal.value = toRefusal(e)
-    formEl.value?.setErrors(fieldErrors(refusal.value))
-  }
+  const done = await attempt(key => $api('/api/payments/disbursements', {
+    method: 'POST',
+    headers: { 'idempotency-key': key },
+    body: { owner: 'budgets', parts: props.claims.map(c => ({ record: c.id, amountMinor: c.owedMinor })), method: form.method, paidOn: form.paidOn, reference: form.reference.trim() || null },
+  }))
+  if (done) emit('recorded')
 }
 </script>
 
