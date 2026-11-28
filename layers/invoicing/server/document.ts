@@ -15,11 +15,8 @@ const PERCENT = 100 // not-policy: basis points to a percentage
 const text = async (key: Parameters<typeof useSetting>[0]) => ((await useSetting(key)) as string | null)?.trim() || null
 const rateOf = (bp: number) => `${bp / PERCENT}%`
 
-/** The document's content, from the frozen row only. */
-export async function documentOf(invoice: Invoice, lines: Line[]): Promise<PdfInvoice> {
-  const vat = invoice.sellerTaxNumber !== null
-  const credit = invoice.kind === 'credit_note'
-  const against = credit ? (await first<{ number: string | null }>('SELECT number FROM invoicing_invoices WHERE id = ?', invoice.creditsId))?.number ?? null : null
+/** The totals block: net, VAT by rate and VAT total while registered, then the total. */
+async function totalsOf(invoice: Invoice, lines: Line[], vat: boolean, credit: boolean): Promise<PdfInvoice['totals']> {
   const money = (minor: number) => formatMoney(minor, invoice.currency)
   const totals: PdfInvoice['totals'] = []
   if (vat) {
@@ -30,6 +27,25 @@ export async function documentOf(invoice: Invoice, lines: Line[]): Promise<PdfIn
     totals.push({ label: say('invoicing.pdf.vat-total'), value: await money(invoice.taxMinor) })
   }
   totals.push({ label: say(credit ? 'invoicing.pdf.total-credited' : 'invoicing.pdf.total'), value: await money(invoice.totalMinor), strong: true })
+  return totals
+}
+
+async function sellerOf(invoice: Invoice): Promise<PdfInvoice['seller']> {
+  return {
+    name: await text('core.organisation.legal-name') ?? await text('core.site.name') ?? '',
+    address: await text('core.organisation.address') ?? '',
+    taxNumber: invoice.sellerTaxNumber,
+    charityNumber: await text('core.organisation.charity-number'),
+    companyNumber: await text('core.organisation.company-number'),
+  }
+}
+
+/** The document's content, from the frozen row only. */
+export async function documentOf(invoice: Invoice, lines: Line[]): Promise<PdfInvoice> {
+  const vat = invoice.sellerTaxNumber !== null
+  const credit = invoice.kind === 'credit_note'
+  const against = credit ? (await first<{ number: string | null }>('SELECT number FROM invoicing_invoices WHERE id = ?', invoice.creditsId))?.number ?? null : null
+  const money = (minor: number) => formatMoney(minor, invoice.currency)
   return {
     title: say(credit ? 'invoicing.pdf.credit-note' : vat ? 'invoicing.pdf.vat-invoice' : 'invoicing.pdf.invoice'),
     number: invoice.number!,
@@ -39,13 +55,7 @@ export async function documentOf(invoice: Invoice, lines: Line[]): Promise<PdfIn
     dueOn: credit ? null : await formatDay(invoice.dueOn!),
     suppliedOn: invoice.suppliedOn && invoice.suppliedOn !== invoice.issueOn ? await formatDay(invoice.suppliedOn) : null,
     reference: invoice.reference,
-    seller: {
-      name: await text('core.organisation.legal-name') ?? await text('core.site.name') ?? '',
-      address: await text('core.organisation.address') ?? '',
-      taxNumber: invoice.sellerTaxNumber,
-      charityNumber: await text('core.organisation.charity-number'),
-      companyNumber: await text('core.organisation.company-number'),
-    },
+    seller: await sellerOf(invoice),
     party: { name: invoice.billToName, address: invoice.billToAddress, taxNumber: invoice.taxNumber },
     lines: await Promise.all(lines.map(async l => ({
       description: l.description,
@@ -55,7 +65,7 @@ export async function documentOf(invoice: Invoice, lines: Line[]): Promise<PdfIn
       tax: vat ? await money(l.taxMinor) : null,
       net: await money(l.netMinor),
     }))),
-    totals,
+    totals: await totalsOf(invoice, lines, vat, credit),
     bankDetails: credit ? null : await text('invoicing.pay.bank-details'),
     notes: invoice.notes,
   }
