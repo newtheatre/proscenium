@@ -130,7 +130,7 @@ export const audit = defineTable('core_audit', {
   appendOnly: true,
   retention: 'core.retention.audit',
   audit: { housekeeping: 'the audit trail itself' },
-  extra: t => [index('core_audit_record').on(t.recordType, t.recordId, t.at), index('core_audit_actor').on(t.actorAccountId, t.at)],
+  extra: t => [index('core_audit_record').on(t.recordType, t.recordId, t.at), index('core_audit_actor').on(t.actorAccountId, t.at), index('core_audit_unit').on(t.unitId)],
 })
 
 export const credentials = defineTable('core_credentials', {

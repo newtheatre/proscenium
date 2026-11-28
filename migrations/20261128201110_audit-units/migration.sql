@@ -14,6 +14,7 @@ CREATE TABLE `core_audit_units` (
 );
 --> statement-breakpoint
 ALTER TABLE `core_jobs` ADD `origin_unit_id` text;--> statement-breakpoint
+CREATE INDEX `core_audit_unit` ON `core_audit` (`unit_id`);--> statement-breakpoint
 CREATE INDEX `core_audit_units_at` ON `core_audit_units` (`at`);--> statement-breakpoint
 CREATE INDEX `core_audit_units_actor` ON `core_audit_units` (`actor_account_id`,`at`);--> statement-breakpoint
 CREATE INDEX `core_audit_units_origin` ON `core_audit_units` (`origin_unit_id`);
