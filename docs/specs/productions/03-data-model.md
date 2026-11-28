@@ -122,7 +122,7 @@ Checks: state done if and only if `done_at` is set; state not-needed if and only
 
 ## Rights and licences
 
-**`productions_rights_holders`**: realm operational; subject none.
+**`productions_rights_holders`**: realm operational; subject the licensing address (`{ email: 'licensing_email' }`).
 
 | Column | Type | Constraints | Class | On erasure | Notes |
 | --- | --- | --- | --- | --- | --- |
@@ -162,6 +162,7 @@ Checks: state done if and only if `done_at` is set; state not-needed if and only
 | `royalty_measure` | text | null; one of box-office.gross, box-office.net, box-office.net-of-vat | internal | keep | Which figure the royalty is a share of; default net-of-vat (question 5) |
 | `currency` | text | not null, ISO 4217 | internal | keep | The theatre's currency unless the holder bills in another |
 | `return_due_on` | local date | null | internal | keep | Last performance plus `productions.rights.return-due-after`, editable |
+| `return_due_pinned` | boolean | not null, default false | internal | keep | Set when a date is typed, so moving performances leaves it |
 | `return_sent_on` | local date | null | internal | keep |  |
 | `return_snapshot` | text (JSON) | null | internal | keep | Performances, tickets, the figure and the royalty, fixed when the return is marked sent |
 | `created_by` | account, role actor, on merge alias | null | internal | keep |  |

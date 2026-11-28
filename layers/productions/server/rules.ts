@@ -1,7 +1,8 @@
 // "Closes when" (part 3, PD-16 to PD-18): a reference names something another module (or this one) knows,
 // and a task or milestone carrying it closes itself when that becomes true, and reopens only what it closed.
-import { first, isEnabled, nowMs, refuse } from '#kit'
+import { all, first, isEnabled, nowMs, refuse } from '#kit'
 import type { UnitView } from '#kit'
+import { isSecured } from './licences'
 
 interface Pattern { test: RegExp, module: string }
 
@@ -40,9 +41,19 @@ export async function ruleHoldsNow(productionId: string, ref: string): Promise<{
   if (ref === 'core:published') return yes(await first<{ id: string }>('SELECT id FROM core_productions WHERE id = ? AND state = \'published\'', productionId))
   if (ref === 'core:poster')
     return yes(await first<{ id: string }>('SELECT id FROM core_files WHERE owner_type = \'core.production\' AND owner_id = ? AND slot = \'core.production-poster\' AND state = \'ready\' AND attached_at IS NOT NULL', productionId))
+  if (ref === 'licence:secured' || ref === 'licence:return-sent') return licenceRuleHolds(productionId, ref)
   if (ref === 'box-office:on-sale' && await isEnabled('box-office'))
     return yes(await first<{ id: string }>('SELECT s.performance_id AS id FROM box_office_performance_sales s JOIN core_performances p ON p.id = s.performance_id WHERE p.production_id = ? AND s.state = \'on_sale\'', productionId))
   return null
+}
+
+/** licence:secured: a licence exists and every one standing is secured; licence:return-sent: and every royalty return is sent. */
+async function licenceRuleHolds(productionId: string, ref: string): Promise<{ holds: boolean, sourceId: string | null }> {
+  const rows = await all<{ id: string, state: string, royalty: number, sent: number }>(
+    'SELECT id, state, fee_basis IN (\'royalty\', \'royalty-with-minimum\') AS royalty, return_sent_on IS NOT NULL AS sent FROM productions_licences WHERE production_id = ? ORDER BY sort', productionId)
+  const secured = isSecured(rows.map(r => r.state))
+  const holds = ref === 'licence:secured' ? secured : secured && rows.every(r => r.state !== 'granted' || !r.royalty || r.sent)
+  return { holds, sourceId: holds ? rows[0]?.id ?? null : null }
 }
 
 /** Closes every open task of the production carrying the reference; one someone reopened by hand waits for the next event. */

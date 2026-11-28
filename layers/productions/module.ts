@@ -4,6 +4,7 @@
 import { z } from 'zod'
 import { ability, defineAbilities, defineFacts, defineModule, defineRecords, defineSettings, event, factDecl, point, setting, task } from '#kit'
 import { tables } from './server/db/schema'
+import { LICENCE_STATES } from './shared/rights'
 
 const change = 'productions.settings.manage'
 const member = z.object({ teamMemberId: z.string(), productionId: z.string(), accountId: z.string(), positionId: z.string() })
@@ -19,6 +20,7 @@ export default defineModule({
   // Part 6. Every number is a proposed default for the workshops.
   settings: defineSettings('productions', {
     'team.offer-credits': setting.boolean({ default: true, change, audience: 'staff' }),
+    'rights.return-due-after': setting.duration({ default: '14d', min: '0d', max: '90d', units: ['day'], change, audience: 'staff' }),
     'tasks.remind-before': setting.duration({ default: '3d', min: '0d', max: '30d', units: ['day'], change, audience: 'staff' }),
     'tasks.digest': setting.choice({ default: 'weekly', options: ['off', 'daily', 'weekly'], change, audience: 'staff' }),
     'tasks.digest-day': setting.choice({ default: 'monday', options: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'], change, audience: 'staff' }),
@@ -28,6 +30,8 @@ export default defineModule({
     'team-member': { table: 'productions_team_members', parent: 'core.production', owner: 'account_id' },
     'position': { table: 'productions_positions' },
     'template': { table: 'productions_templates' },
+    'licence': { table: 'productions_licences', parent: 'core.production' },
+    'rights-holder': { table: 'productions_rights_holders' },
   }),
 
   // Part 6. Declared as the routes that need them land.
@@ -39,13 +43,15 @@ export default defineModule({
     'task.work': ability({ on: 'core.production', implies: ['task.view'] }),
     'task.manage': ability({ on: 'core.production', implies: ['task.view', 'task.work'] }),
     'template.manage': ability({}),
+    'licence.view': ability({ on: 'core.production', audit: false }),
+    'licence.manage': ability({ on: 'core.production', implies: ['licence.view'] }),
     'settings.manage': ability({ risk: 'privileged' }),
   }),
 
   // Part 3: worked out from stored dates, so two screens cannot disagree; they grant by default (part 6).
   facts: defineFacts('productions', {
     'team-member': factDecl({ on: 'core.production', standing: true, defaults: ['productions.team.view', 'productions.task.work'] }),
-    'team-lead': factDecl({ on: 'core.production', standing: true, defaults: ['productions.team.manage', 'productions.task.manage'] }),
+    'team-lead': factDecl({ on: 'core.production', standing: true, defaults: ['productions.team.manage', 'productions.task.manage', 'productions.licence.view'] }),
     'stage-management': factDecl({ on: 'core.production', standing: true, defaults: [] }),
   }),
 
@@ -71,12 +77,15 @@ export default defineModule({
     announces: {
       'productions.team-member.added': event({ version: 1, payload: member, internal: true }),
       'productions.team-member.left': event({ version: 1, payload: member, internal: true }),
+      'productions.licence.state-changed': event({ version: 1, payload: z.object({ licenceId: z.string(), productionId: z.string(), state: z.enum(LICENCE_STATES) }) }),
     },
     listens: {
       'core.module.enabled': 'positions',
       'core.performance.scheduled': 'follow-performances',
       'core.performance.rescheduled': 'follow-performances',
       'core.performance.cancelled': 'follow-performances',
+      'core.performance.moved': 'follow-performances',
+      'productions.licence.state-changed': 'follow-licences',
       'core.production.published': 'follow-production',
       'core.production.withdrawn': 'follow-production',
       'core.production.updated': 'follow-production',
@@ -88,6 +97,8 @@ export default defineModule({
     'core.navigation': [
       { id: 'productions.mine', menu: 'members', to: '/members/productions', match: '/members/productions', icon: 'i-lucide-drama', ability: 'productions.team.view', order: 35 },
       { id: 'productions.templates', menu: 'console', group: 'programme', section: 'setup', to: '/console/programme/templates', match: '/console/programme/templates', icon: 'i-lucide-list-checks', ability: 'productions.template.manage', order: 41 },
+      { id: 'productions.licences', menu: 'console', group: 'programme', to: '/console/programme/licences', match: '/console/programme/licences', icon: 'i-lucide-scroll-text', ability: 'productions.licence.view', order: 36 },
+      { id: 'productions.rights-holders', menu: 'console', group: 'programme', section: 'setup', to: '/console/programme/rights-holders', match: '/console/programme/rights-holders', icon: 'i-lucide-building-2', ability: 'productions.licence.manage', order: 42 },
       { id: 'productions.positions', menu: 'console', group: 'programme', section: 'setup', to: '/console/programme/positions', match: '/console/programme/positions', icon: 'i-lucide-id-card', ability: 'productions.position.manage', order: 40 },
     ],
     'productions.schedule-entry': [{ id: 'performances', file: 'performances' }],
@@ -123,6 +134,7 @@ export default defineModule({
     'core.record-tab': [
       { id: 'productions.team', record: 'core.production', ability: 'productions.team.view', component: 'ProductionsTeamTab', order: 20 },
       { id: 'productions.tasks', record: 'core.production', ability: 'productions.task.view', component: 'ProductionsTasksTab', order: 21 },
+      { id: 'productions.rights', record: 'core.production', ability: 'productions.licence.view', component: 'ProductionsRightsTab', order: 22 },
     ],
   },
 })

@@ -68,6 +68,7 @@ export interface Workspace {
   production: { id: string, slug: string, title: string, moved: boolean }
   team: TeamRow[]
   canSchedule: boolean
+  canRights: boolean
   tabs: { id: string, labelKey: string, component: string, order: number }[]
 }
 

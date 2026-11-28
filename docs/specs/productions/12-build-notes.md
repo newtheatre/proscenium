@@ -93,9 +93,39 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
 - `productions.tasks.digest-day` is always shown on the settings page; the kit has no way yet to
   show a setting only for one value of another.
 
+## Rights holders and licences (PD-20 to PD-22)
+
+- **Rights holders** (`/console/programme/rights-holders`) take `productions.licence.manage` held
+  across the site or the module: the kit answers an ability on `core.production` with no record only
+  from such a grant, so a lead whose licence.manage comes from one production does not see the list.
+  The table's subject is its licensing address (`{ email: 'licensing_email' }`), so staff find it
+  for a data request by the address, as part 2 says; the address is cleared on erasure.
+- **Life cycle.** Each step is claimed on the state it starts from, so two presses record one and
+  the second is told the licence has moved on. Apply runs from to apply or refused; grant from to
+  apply or applied (an unrecorded application date takes the decision's); refuse from applied;
+  withdraw from any state but not needed; not needed from to apply. Granting checks the fee
+  columns the basis needs and names the missing ones. Fee lines, the publish guard and the return
+  come with PD-23 to PD-26.
+- **Return due date.** A granted royalty licence's `return_due_on` is the last scheduled or completed
+  performance's show day plus `productions.rights.return-due-after`, set on grant, on a terms change
+  and whenever performances change. A typed date pins it (`return_due_pinned`, a column part 2 does
+  not list, added so a typed date survives).
+- **Term checks** are read live for granted licences: more performances than licensed, any outside
+  the licensed dates, any over the seat limit. They show on the licence; the readiness line comes
+  with PD-34.
+- **licence:secured** holds when a licence stands (not withdrawn) and every standing one is granted,
+  not needed or held by the company; **licence:return-sent** also needs every granted royalty licence's
+  return sent. Productions announces `productions.licence.state-changed` and hears it itself, so
+  the tasks settle from the committed state.
+- **Screens.** The Rights tab (record tab and workspace) has one card per licence with its state,
+  next step, terms, warnings and the billing line as the public will see it. Licences
+  (`/console/programme/licences`) lists every licence, needing action first, by state or with a
+  return outstanding.
+
 ## Not built yet
 
 - PD-07 (offer credited people), PD-08 (contact sheet), the PD-09 daily job, PD-10 (telling the
   person) and PD-42 (training requirements: the column exists, nothing reads it).
 - The preset roles of part 6 (`production-lead`, `technical-manager`, `committee-member`).
-- PD-18 (closing from Governance and Rehearsals), rights and licences, show reports.
+- PD-18 (closing from Governance and Rehearsals), PD-23 to PD-27 (publish guard, fees, materials,
+  the return, billing wording), show reports.
