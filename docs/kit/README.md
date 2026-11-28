@@ -580,6 +580,10 @@ break-glass `CORE_OWNER_RECOVERY` are secrets; every other key is a credential (
 and nothing the site can hold is set on the Worker (Matt, 19 November). A new module declares no
 secret unless the app cannot run, or cannot be recovered, without it.
 
+The Deploy to Cloudflare button asks for every secret that is not `optional`, so each one is listed
+in `.dev.vars.example` (with no value) and described under `cloudflare.bindings` in `package.json`.
+The conformance check refuses a needed secret missing from either, and a name no module declares.
+
 ```ts
 credentials: {
   MEMBERSHIP_LIST_KEY: credentialDecl({ needed: 'when-used', manage: 'membership.verification-list.manage', confirm: true }),
