@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "9dc06398-1db6-4e04-9f00-f2c7248df147",
+  "id": "14764c72-00f4-4320-a5f7-ae942b0c4f9c",
   "prevIds": [
-    "63556b12-bfc6-4604-a5e1-14f4e4268d69"
+    "e4e933d1-ba82-4e7e-9c9b-3c5bb61baa59"
   ],
   "ddl": [
     {
@@ -1004,6 +1004,14 @@
     },
     {
       "name": "promotions_targets",
+      "entityType": "tables"
+    },
+    {
+      "name": "reports_definitions",
+      "entityType": "tables"
+    },
+    {
+      "name": "reports_runs",
       "entityType": "tables"
     },
     {
@@ -9809,6 +9817,16 @@
       "notNull": true,
       "autoincrement": false,
       "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "companies_companies",
+      "name": "name_key",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
       "generated": null,
       "entityType": "columns"
     },
@@ -27873,6 +27891,336 @@
       "entityType": "columns"
     },
     {
+      "table": "reports_definitions",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "name",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "description",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "kind",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'figures'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "based_on",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "columns",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "rows_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "across_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "filters",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "scope_kind",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "scope_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "period_rule",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "chart",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "share_role",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "made_by",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "state",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'active'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "definition_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "report_key",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "question",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "requested_by",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "state",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'queued'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "rows_count",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "unavailable",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'[]'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "headline",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "file_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "data_file_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "failure",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "started_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "finished_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "spaces_bookable_purposes",
       "name": "bookable_id",
       "type": "text",
@@ -33237,6 +33585,20 @@
       "entityType": "indexes"
     },
     {
+      "table": "companies_companies",
+      "name": "companies_companies_name_key",
+      "columns": [
+        {
+          "value": "name_key",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "companies_contacts",
       "name": "companies_contacts_live",
       "columns": [
@@ -37556,6 +37918,60 @@
       "columns": [
         {
           "value": "promotion_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "reports_definitions_state",
+      "columns": [
+        {
+          "value": "state",
+          "isExpression": false
+        },
+        {
+          "value": "name",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "reports_runs",
+      "name": "reports_runs_requested",
+      "columns": [
+        {
+          "value": "requested_by",
+          "isExpression": false
+        },
+        {
+          "value": "created_at",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "reports_runs",
+      "name": "reports_runs_state",
+      "columns": [
+        {
+          "value": "state",
+          "isExpression": false
+        },
+        {
+          "value": "finished_at",
           "isExpression": false
         }
       ],
@@ -43093,6 +43509,21 @@
       "entityType": "fks"
     },
     {
+      "table": "reports_runs",
+      "name": "fk_reports_runs_definition_id_reports_definitions_id_fk",
+      "columns": [
+        "definition_id"
+      ],
+      "tableTo": "reports_definitions",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "spaces_bookable_purposes",
       "name": "fk_spaces_bookable_purposes_bookable_id_spaces_bookables_id_fk",
       "columns": [
@@ -46183,6 +46614,24 @@
     {
       "table": "promotions_targets",
       "name": "promotions_targets_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "reports_definitions_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "reports_runs",
+      "name": "reports_runs_pk",
       "columns": [
         "id"
       ],
@@ -49841,6 +50290,42 @@
       "table": "promotions_targets",
       "name": "promotions_targets_quantity",
       "value": "\"quantity\" >= 1",
+      "entityType": "checks"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "reports_definitions_kind",
+      "value": "\"kind\" IN ('figures', 'people')",
+      "entityType": "checks"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "reports_definitions_state_values",
+      "value": "\"state\" IN ('active', 'archived')",
+      "entityType": "checks"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "reports_definitions_name",
+      "value": "length(\"name\") BETWEEN 1 AND 80",
+      "entityType": "checks"
+    },
+    {
+      "table": "reports_runs",
+      "name": "reports_runs_state_values",
+      "value": "\"state\" IN ('queued', 'running', 'done', 'failed', 'expired', 'stale')",
+      "entityType": "checks"
+    },
+    {
+      "table": "reports_runs",
+      "name": "reports_runs_one_report",
+      "value": "(\"definition_id\" IS NULL) <> (\"report_key\" IS NULL)",
+      "entityType": "checks"
+    },
+    {
+      "table": "reports_runs",
+      "name": "reports_runs_rows",
+      "value": "\"rows_count\" IS NULL OR \"rows_count\" >= 0",
       "entityType": "checks"
     },
     {
