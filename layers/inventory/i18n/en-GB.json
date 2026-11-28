@@ -437,5 +437,6 @@
   "inventory.borrow.ask-more-time": "Ask for more time",
   "inventory.borrow.ask-more-time-help": "The department checks the kit is free until then and tells you.",
   "inventory.borrow.more-time-asked": "Asked for more time",
-  "inventory.borrow.more-time-waiting": "You asked to keep it until {day}. The department will tell you."
+  "inventory.borrow.more-time-waiting": "You asked to keep it until {day}. The department will tell you.",
+  "inventory.navigation.loan.label": "Loan"
 }
