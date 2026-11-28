@@ -9,20 +9,24 @@ import { CAPACITIES, END_REASONS, LIMITS, TERM_RULES } from '../../shared/govern
 const inList = (values: readonly string[]) => sql.raw(values.map(v => `'${v}'`).join(', '))
 const DAY = sql.raw('\'[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]\'')
 
-export const bodies = defineTable('governance_bodies', {
-  id: col.id(),
-  name: col.public(text('name').notNull()),
-  description: col.public(text('description')),
+// Bodies and posts: the theatre's own setup, ordered, listed publicly or not, archived not deleted.
+const listing = () => ({
   listed: col.internal(integer('listed', { mode: 'boolean' }).notNull().default(true)),
   sort: col.internal(integer('sort_order').notNull().default(0)),
   archivedAt: col.timestamp('archived_at'),
   createdAt: col.createdAt(),
   updatedAt: col.updatedAt(),
+})
+const SETUP = { realm: 'operational', subject: 'none', practice: 'copy' } as const
+
+export const bodies = defineTable('governance_bodies', {
+  id: col.id(),
+  name: col.public(text('name').notNull()),
+  description: col.public(text('description')),
+  ...listing(),
 }, {
   id: 'gvb',
-  realm: 'operational',
-  subject: 'none',
-  practice: 'copy',
+  ...SETUP,
   extra: t => [
     uniqueIndex('governance_bodies_name').on(t.name).where(sql`archived_at IS NULL`),
     check('governance_bodies_name_length', sql`length(${t.name}) BETWEEN 1 AND ${sql.raw(String(LIMITS.bodyName))}`),
@@ -44,16 +48,10 @@ export const posts = defineTable('governance_posts', {
   termDays: col.internal(integer('term_days')),
   // core.requirement references a holder must meet when a term is recorded (T2).
   requirements: col.internal(text('requirements', { mode: 'json' }).notNull().$type<string[]>().default(sql`'[]'`)),
-  listed: col.internal(integer('listed', { mode: 'boolean' }).notNull().default(true)),
-  sort: col.internal(integer('sort_order').notNull().default(0)),
-  archivedAt: col.timestamp('archived_at'),
-  createdAt: col.createdAt(),
-  updatedAt: col.updatedAt(),
+  ...listing(),
 }, {
   id: 'gvp',
-  realm: 'operational',
-  subject: 'none',
-  practice: 'copy',
+  ...SETUP,
   extra: t => [
     uniqueIndex('governance_posts_key').on(t.key),
     index('governance_posts_body').on(t.bodyId, t.sort),
