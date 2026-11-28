@@ -392,5 +392,6 @@
   "inventory.desk.how-many": "How many of {name} came back",
   "inventory.desk.lost": "Lost",
   "inventory.desk.what-is-wrong": "What is wrong with it?",
-  "inventory.desk.what-is-wrong-with": "What is wrong with {name}"
+  "inventory.desk.what-is-wrong-with": "What is wrong with {name}",
+  "inventory.navigation.loan.label": "Loan"
 }
