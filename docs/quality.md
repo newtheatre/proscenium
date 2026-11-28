@@ -37,6 +37,11 @@ The ESLint rules apply to `layers/`, `site/` and `scripts/`, not to tests.
 - **Coverage.** When coverage rises, raise the thresholds in `vitest.config.ts`. They never go down.
 - **Bundles.** A feature may grow the Worker. If it grows more than 5%, run `bun run build`, then
   `bun run metrics worker --update`, and say in the PR why it grew.
+- **Build memory.** Workers Builds gives the build 8 GB. `bun run build` sets Node's heap to 5 GB
+  (in `package.json`), because Node's default on an 8 GB machine is too small for this build and,
+  unbounded, the build passes 8 GB. On 28 November the build needed more than 3 GB of heap and
+  peaked at 7.7 GB in all under an 8 GB cap. If a change makes the build run out of heap, make the
+  bundle smaller rather than raising the limit: there is no room left above it.
 
 ## Splitting code that breaks a limit
 
