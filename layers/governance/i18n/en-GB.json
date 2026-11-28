@@ -1,0 +1,18 @@
+{
+  "governance.module.name": "Governance",
+  "governance.module.description": "Who runs the theatre: its committee or board, the posts in it and who holds each one, with the authority holding a post brings.",
+  "governance.settings-sections.committee": "Committee",
+  "governance.settings.committee.listing-default.label": "Whether a new post holder is named on the public committee page",
+  "governance.settings.committee.listing-default.help": "\"Ask\" shows the post's name until the holder agrees to be named. The post and its address always show.",
+  "governance.settings.committee.listing-default.options.ask": "Ask each holder",
+  "governance.settings.committee.listing-default.options.shown": "Named unless they say no",
+  "governance.settings.committee.listing-default.options.hidden": "Not named unless they say yes",
+  "governance.abilities.body.manage.label": "Add, edit and archive the theatre's governing bodies",
+  "governance.abilities.post.manage.label": "Add and edit a body's posts",
+  "governance.abilities.term.view.label": "See who holds each post, including names not shown publicly, and past holders",
+  "governance.abilities.term.manage.label": "Record and end terms of office",
+  "governance.abilities.settings.manage.label": "Change the governance settings",
+  "governance.facts.member-of.label": "Holds a post on the body",
+  "governance.facts.post-holder.label": "Holds the post",
+  "governance.navigation.groups.governance.label": "Governance"
+}

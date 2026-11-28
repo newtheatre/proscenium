@@ -1,0 +1,136 @@
+// Governance (third round, spec 6; docs/specs/governance), part 2: bodies, their posts and terms of
+// office. A term is append-only and ends by a row in governance_term_ends, so history says who held
+// what on any date. The register, handover, feedback and meetings add their tables with their stories.
+import { integer, text, check, index, primaryKey, uniqueIndex } from 'drizzle-orm/sqlite-core'
+import { sql } from 'drizzle-orm'
+import { col, defineTable } from '#kit/db'
+import { CAPACITIES, END_REASONS, LIMITS, TERM_RULES } from '../../shared/governance'
+
+const inList = (values: readonly string[]) => sql.raw(values.map(v => `'${v}'`).join(', '))
+const DAY = sql.raw('\'[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]\'')
+
+export const bodies = defineTable('governance_bodies', {
+  id: col.id(),
+  name: col.public(text('name').notNull()),
+  description: col.public(text('description')),
+  listed: col.internal(integer('listed', { mode: 'boolean' }).notNull().default(true)),
+  sort: col.internal(integer('sort_order').notNull().default(0)),
+  archivedAt: col.timestamp('archived_at'),
+  createdAt: col.createdAt(),
+  updatedAt: col.updatedAt(),
+}, {
+  id: 'gvb',
+  realm: 'operational',
+  subject: 'none',
+  practice: 'copy',
+  extra: t => [
+    uniqueIndex('governance_bodies_name').on(t.name).where(sql`archived_at IS NULL`),
+    check('governance_bodies_name_length', sql`length(${t.name}) BETWEEN 1 AND ${sql.raw(String(LIMITS.bodyName))}`),
+    check('governance_bodies_description', sql`${t.description} IS NULL OR length(${t.description}) <= ${sql.raw(String(LIMITS.bodyDescription))}`),
+  ],
+})
+
+export const posts = defineTable('governance_posts', {
+  id: col.id(),
+  bodyId: col.ref('governance_bodies'),
+  key: col.internal(text('key').notNull()),
+  name: col.public(text('name').notNull()),
+  description: col.public(text('description')),
+  // A post's own address, never a person's; shown publicly.
+  roleAddress: col.public(text('role_address')),
+  seats: col.internal(integer('seats').notNull().default(1)),
+  electable: col.internal(integer('electable', { mode: 'boolean' }).notNull().default(false)),
+  termRule: col.internal(text('term_rule', { enum: TERM_RULES }).notNull()),
+  termDays: col.internal(integer('term_days')),
+  // core.requirement references a holder must meet when a term is recorded (T2).
+  requirements: col.internal(text('requirements', { mode: 'json' }).notNull().$type<string[]>().default(sql`'[]'`)),
+  listed: col.internal(integer('listed', { mode: 'boolean' }).notNull().default(true)),
+  sort: col.internal(integer('sort_order').notNull().default(0)),
+  archivedAt: col.timestamp('archived_at'),
+  createdAt: col.createdAt(),
+  updatedAt: col.updatedAt(),
+}, {
+  id: 'gvp',
+  realm: 'operational',
+  subject: 'none',
+  practice: 'copy',
+  extra: t => [
+    uniqueIndex('governance_posts_key').on(t.key),
+    index('governance_posts_body').on(t.bodyId, t.sort),
+    check('governance_posts_key_shape', sql`length(${t.key}) BETWEEN 1 AND ${sql.raw(String(LIMITS.postKey))} AND ${t.key} NOT GLOB '*[^a-z0-9-]*'`),
+    check('governance_posts_name_length', sql`length(${t.name}) BETWEEN 1 AND ${sql.raw(String(LIMITS.postName))}`),
+    check('governance_posts_description', sql`${t.description} IS NULL OR length(${t.description}) <= ${sql.raw(String(LIMITS.postDescription))}`),
+    check('governance_posts_role_address', sql`${t.roleAddress} IS NULL OR length(${t.roleAddress}) <= ${sql.raw(String(LIMITS.roleAddress))}`),
+    check('governance_posts_seats', sql`${t.seats} BETWEEN 1 AND ${sql.raw(String(LIMITS.seats))}`),
+    check('governance_posts_rule', sql`${t.termRule} IN (${inList(TERM_RULES)})`),
+    check('governance_posts_days', sql`(${t.termRule} = 'days') = (${t.termDays} IS NOT NULL) AND (${t.termDays} IS NULL OR ${t.termDays} BETWEEN 1 AND ${sql.raw(String(LIMITS.termDays))})`),
+    check('governance_posts_requirements', sql`json_array_length(${t.requirements}) <= ${sql.raw(String(LIMITS.requirements))}`),
+  ],
+})
+
+export const terms = defineTable('governance_terms', {
+  id: col.id(),
+  postId: col.ref('governance_posts'),
+  accountId: col.account('account_id', { role: 'subject', onMerge: 'alias' }),
+  capacity: col.internal(text('capacity', { enum: CAPACITIES }).notNull()),
+  startsOn: col.localDate('starts_on').notNull(),
+  // The planned last day; null only for a post whose rule is open.
+  endsOn: col.localDate('ends_on'),
+  // Opaque `<record type>:<id>`, such as an election result.
+  source: col.internal(text('source')),
+  recordedBy: col.account('recorded_by', { role: 'actor', onMerge: 'alias' }),
+  createdAt: col.createdAt(),
+}, {
+  id: 'gvt',
+  realm: 'members',
+  subject: 'account_id',
+  appendOnly: true,
+  extra: t => [
+    index('governance_terms_post').on(t.postId, t.startsOn),
+    index('governance_terms_account').on(t.accountId),
+    index('governance_terms_ends').on(t.endsOn),
+    check('governance_terms_capacity', sql`${t.capacity} IN (${inList(CAPACITIES)})`),
+    check('governance_terms_starts', sql`${t.startsOn} GLOB ${DAY}`),
+    check('governance_terms_ends_after', sql`${t.endsOn} IS NULL OR (${t.endsOn} GLOB ${DAY} AND ${t.endsOn} >= ${t.startsOn})`),
+    check('governance_terms_source', sql`${t.source} IS NULL OR length(${t.source}) <= ${sql.raw(String(LIMITS.source))}`),
+  ],
+})
+
+export const termEnds = defineTable('governance_term_ends', {
+  termId: col.ref('governance_terms'),
+  endedOn: col.localDate('ended_on').notNull(),
+  // No free text: a reason is never a personal note.
+  reason: col.internal(text('reason', { enum: END_REASONS }).notNull()),
+  endedBy: col.account('ended_by', { role: 'actor', onMerge: 'alias', nullable: true }),
+  createdAt: col.createdAt(),
+}, {
+  realm: 'members',
+  subject: { via: 'term_id' },
+  appendOnly: true,
+  extra: t => [
+    primaryKey({ columns: [t.termId] }),
+    check('governance_term_ends_reason', sql`${t.reason} IN (${inList(END_REASONS)})`),
+    check('governance_term_ends_day', sql`${t.endedOn} GLOB ${DAY}`),
+  ],
+})
+
+export const termListings = defineTable('governance_term_listings', {
+  termId: col.ref('governance_terms'),
+  // The holder's agreement to be named publicly (T8).
+  showName: col.internal(integer('show_name', { mode: 'boolean' }).notNull().default(false)),
+  displayName: col.personal(text('display_name')),
+  bio: col.freeText(text('bio')),
+  agreedBy: col.account('agreed_by', { role: 'actor', onMerge: 'alias', nullable: true }),
+  createdAt: col.createdAt(),
+  updatedAt: col.updatedAt(),
+}, {
+  realm: 'members',
+  subject: { via: 'term_id' },
+  extra: t => [
+    primaryKey({ columns: [t.termId] }),
+    check('governance_term_listings_name', sql`${t.displayName} IS NULL OR length(${t.displayName}) BETWEEN 1 AND ${sql.raw(String(LIMITS.displayName))}`),
+    check('governance_term_listings_bio', sql`${t.bio} IS NULL OR length(${t.bio}) <= ${sql.raw(String(LIMITS.bio))}`),
+  ],
+})
+
+export const tables = { bodies, posts, terms, termEnds, termListings }
