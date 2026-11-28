@@ -83,3 +83,9 @@ What the build settled that the parts above leave open, and where it differs fro
 - **Out (HC3).** Out is offered while `box-office.door.count-out` is on. Drop-in performances (C-62) are not on `next` yet; when they land, `countsOut` in `headcount.ts` also answers true for them, and the counter's heading reads Inside for them.
 - **Night report.** Box office's attendance section adds "Walk-ups counted in", "Counted out" (when any) and "Most inside at once" when the counter was used.
 - **Left for BO-74.** The `festival.*` contributions wait for Festival's points, and `core.measure` for Reports'; the Tonight hub's "Inside now" figure waits for drop-in performances.
+
+## FH-53 (with Productions' show reports)
+
+- `front-of-house.timing.recorded` { performanceId, timingId, kind, at } is announced on each record and
+  correction of a timing; the id is the stored row's, so a correction carries the same one. Clearing a
+  timing announces nothing.

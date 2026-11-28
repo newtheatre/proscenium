@@ -4,6 +4,7 @@
 import { integer, text, check, index, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import { sql } from 'drizzle-orm'
 import { col, defineTable } from '#kit/db'
+import { NOTE_KINDS, REPORT_STATES, REPORT_TIMING_KINDS, TIMING_SOURCES } from '../../shared/show-reports'
 
 export const positions = defineTable('productions_positions', {
   id: col.id(),
@@ -130,6 +131,8 @@ export const tasks = defineTable('productions_tasks', {
   closedByRule: col.internal(integer('closed_by_rule', { mode: 'boolean' }).notNull().default(false)),
   // The licence, call or document that closed it, so its going away reopens the right task.
   ruleSourceId: col.internal(text('rule_source_id')),
+  // The show report note an action came from (PD-31).
+  fromNoteId: col.ref('productions_report_notes', { nullable: true }),
   doneAt: col.timestamp('done_at'),
   doneBy: col.account('done_by', { role: 'actor', onMerge: 'alias', nullable: true }),
   notNeededReason: col.freeText(text('not_needed_reason')),
@@ -298,4 +301,84 @@ export const licenceMaterials = defineTable('productions_licence_materials', {
   ],
 })
 
-export const tables = { positions, teamMembers, templates, templateItems, tasks, rightsHolders, licences, licenceFees, licenceMaterials }
+const list = (values: readonly string[]) => sql.raw(values.map(v => `'${v}'`).join(', '))
+
+/** One stage manager's record of one performance (part 2). Fixed once submitted, but for distributed_at. */
+export const showReports = defineTable('productions_show_reports', {
+  id: col.id(),
+  performanceId: col.ref('core_performances'),
+  productionId: col.ref('core_productions'),
+  state: col.internal(text('state', { enum: REPORT_STATES }).notNull().default('draft')),
+  summary: col.internal(text('summary')),
+  showStopped: col.internal(integer('show_stopped', { mode: 'boolean' }).notNull().default(false)),
+  // Null when a Front of house timing started it.
+  startedBy: col.account('started_by', { role: 'actor', onMerge: 'alias', nullable: true }),
+  submittedAt: col.timestamp('submitted_at'),
+  submittedBy: col.account('submitted_by', { role: 'actor', onMerge: 'alias', nullable: true }),
+  snapshot: col.internal(text('snapshot', { mode: 'json' })),
+  distributedAt: col.timestamp('distributed_at'),
+  createdAt: col.createdAt(),
+  updatedAt: col.updatedAt(),
+}, {
+  id: 'pshr',
+  realm: 'operational',
+  subject: 'none',
+  extra: t => [
+    uniqueIndex('productions_show_reports_performance').on(t.performanceId),
+    index('productions_show_reports_production').on(t.productionId, t.state),
+    check('productions_show_reports_state', sql`${t.state} IN (${list(REPORT_STATES)})`),
+    check('productions_show_reports_summary', sql`${t.summary} IS NULL OR length(${t.summary}) <= 2000`),
+    check('productions_show_reports_submitted', sql`(${t.state} = 'submitted') = (${t.submittedAt} IS NOT NULL AND ${t.snapshot} IS NOT NULL)`),
+  ],
+})
+
+/** A moment of the performance: typed, prefilled from Front of house, or from the show call (later). */
+export const reportTimings = defineTable('productions_report_timings', {
+  id: col.id(),
+  reportId: col.ref('productions_show_reports'),
+  kind: col.internal(text('kind', { enum: REPORT_TIMING_KINDS }).notNull()),
+  act: col.internal(integer('act')),
+  at: col.timestamp('at').notNull(),
+  source: col.internal(text('source', { enum: TIMING_SOURCES }).notNull()),
+  frontOfHouseTimingId: col.internal(text('front_of_house_timing_id')),
+  recordedBy: col.account('recorded_by', { role: 'actor', onMerge: 'alias', nullable: true }),
+  createdAt: col.createdAt(),
+  updatedAt: col.updatedAt(),
+}, {
+  id: 'prtm',
+  realm: 'operational',
+  subject: 'none',
+  extra: t => [
+    uniqueIndex('productions_report_timings_once').on(t.reportId, t.kind, t.act).where(sql`${t.kind} NOT IN ('hold-start', 'hold-end')`),
+    index('productions_report_timings_report').on(t.reportId, t.at),
+    check('productions_report_timings_kind', sql`${t.kind} IN (${list(REPORT_TIMING_KINDS)})`),
+    check('productions_report_timings_source', sql`${t.source} IN (${list(TIMING_SOURCES)})`),
+    check('productions_report_timings_act', sql`(${t.kind} IN ('act-up', 'act-down')) = (${t.act} IS NOT NULL) AND (${t.act} IS NULL OR ${t.act} BETWEEN 1 AND 9)`),
+  ],
+})
+
+/** Notes by department, about the show and never a person. A correction replaces a note before submit; after it, addenda. */
+export const reportNotes = defineTable('productions_report_notes', {
+  id: col.id(),
+  reportId: col.ref('productions_show_reports'),
+  kind: col.internal(text('kind', { enum: NOTE_KINDS }).notNull()),
+  replacesId: col.ref('productions_report_notes', { nullable: true }),
+  departmentTermId: col.ref('core_terms', { nullable: true }),
+  body: col.internal(text('body').notNull()),
+  action: col.internal(integer('action', { mode: 'boolean' }).notNull().default(false)),
+  authorId: col.account('author_id', { role: 'actor', onMerge: 'alias' }),
+  createdAt: col.createdAt(),
+}, {
+  id: 'prnt',
+  realm: 'operational',
+  subject: 'none',
+  appendOnly: true,
+  extra: t => [
+    index('productions_report_notes_report').on(t.reportId, t.createdAt),
+    check('productions_report_notes_kind', sql`${t.kind} IN (${list(NOTE_KINDS)})`),
+    check('productions_report_notes_replaces', sql`(${t.kind} = 'correction') = (${t.replacesId} IS NOT NULL)`),
+    check('productions_report_notes_body', sql`length(${t.body}) BETWEEN 1 AND 2000`),
+  ],
+})
+
+export const tables = { positions, teamMembers, templates, templateItems, tasks, rightsHolders, licences, licenceFees, licenceMaterials, showReports, reportTimings, reportNotes }

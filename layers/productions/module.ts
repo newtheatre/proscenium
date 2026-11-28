@@ -15,7 +15,7 @@ export default defineModule({
   since: '0.1.0',
   stability: 'experimental',
   switchable: true,
-  uses: ['box-office'],
+  uses: ['box-office', 'front-of-house'],
 
   // Part 6. Every number is a proposed default for the workshops.
   settings: defineSettings('productions', {
@@ -25,6 +25,9 @@ export default defineModule({
     'tasks.remind-before': setting.duration({ default: '3d', min: '0d', max: '30d', units: ['day'], change, audience: 'staff' }),
     'tasks.digest': setting.choice({ default: 'weekly', options: ['off', 'daily', 'weekly'], change, audience: 'staff' }),
     'tasks.digest-day': setting.choice({ default: 'monday', options: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'], change, audience: 'staff' }),
+    'reports.due-after': setting.duration({ default: '12h', min: '1h', max: '7d', units: ['hour', 'day'], change, audience: 'staff' }),
+    'reports.auto-distribute': setting.boolean({ default: true, change, audience: 'staff' }),
+    'reports.visible-to-team': setting.choice({ default: 'all-team', options: ['all-team', 'leads-and-stage-management'], change, audience: 'staff' }),
   }),
 
   records: defineRecords('productions', {
@@ -33,6 +36,7 @@ export default defineModule({
     'template': { table: 'productions_templates' },
     'licence': { table: 'productions_licences', parent: 'core.production' },
     'rights-holder': { table: 'productions_rights_holders' },
+    'show-report': { table: 'productions_show_reports', parent: 'core.performance' },
   }),
 
   // Part 6. Declared as the routes that need them land.
@@ -46,14 +50,17 @@ export default defineModule({
     'template.manage': ability({}),
     'licence.view': ability({ on: 'core.production', audit: false }),
     'licence.manage': ability({ on: 'core.production', implies: ['licence.view'] }),
+    'report.view': ability({ on: 'core.performance', audit: false }),
+    'report.write': ability({ on: 'core.performance', implies: ['report.view'] }),
+    'report.submit': ability({ on: 'core.performance', implies: ['report.write'] }),
     'settings.manage': ability({ risk: 'privileged' }),
   }),
 
   // Part 3: worked out from stored dates, so two screens cannot disagree; they grant by default (part 6).
   facts: defineFacts('productions', {
-    'team-member': factDecl({ on: 'core.production', standing: true, defaults: ['productions.team.view', 'productions.task.work'] }),
+    'team-member': factDecl({ on: 'core.production', standing: true, defaults: ['productions.team.view', 'productions.task.work', 'productions.report.view'] }),
     'team-lead': factDecl({ on: 'core.production', standing: true, defaults: ['productions.team.manage', 'productions.task.manage', 'productions.licence.view'] }),
-    'stage-management': factDecl({ on: 'core.production', standing: true, defaults: [] }),
+    'stage-management': factDecl({ on: 'core.production', standing: true, defaults: ['productions.report.submit'] }),
   }),
 
   tables,
@@ -74,6 +81,8 @@ export default defineModule({
     'productions.send-digest': task({ dailyAt: '08:00' }),
     // Part 3 "Estimate the royalty" (PD-26), after the show night rolls over.
     'productions.estimate-royalties': task({ dailyAt: '04:30' }),
+    // Part 3 "Chase" (PD-33).
+    'productions.chase-reports': task({ dailyAt: '10:00' }),
   },
 
   events: {
@@ -82,6 +91,7 @@ export default defineModule({
       'productions.team-member.left': event({ version: 1, payload: member, internal: true }),
       'productions.licence.state-changed': event({ version: 1, payload: z.object({ licenceId: z.string(), productionId: z.string(), state: z.enum(LICENCE_STATES) }) }),
       'productions.licence.fee-due': event({ version: 1, internal: true, payload: z.object({ feeId: z.string(), licenceId: z.string(), productionId: z.string(), kind: z.enum(FEE_KINDS), amountMinor: z.number().int(), currency: z.enum(Intl.supportedValuesOf('currency') as [string, ...string[]]), dueOn: code(), estimated: z.boolean() }) }),
+      'productions.show-report.submitted': event({ version: 1, payload: z.object({ reportId: z.string(), performanceId: z.string(), productionId: z.string() }) }),
       'productions.licence.fee-withdrawn': event({ version: 1, internal: true, payload: z.object({ feeId: z.string(), licenceId: z.string(), productionId: z.string() }) }),
     },
     listens: {
@@ -95,6 +105,8 @@ export default defineModule({
       'core.production.withdrawn': 'follow-production',
       'core.production.updated': 'follow-production',
       'box-office.performance.opened': 'follow-sales',
+      'front-of-house.timing.recorded': 'prefill-report',
+      'productions.show-report.submitted': 'follow-reports',
     },
   },
 
@@ -102,6 +114,7 @@ export default defineModule({
     'core.navigation': [
       { id: 'productions.mine', menu: 'members', to: '/members/productions', match: '/members/productions', icon: 'i-lucide-drama', ability: 'productions.team.view', order: 35 },
       { id: 'productions.templates', menu: 'console', group: 'programme', section: 'setup', to: '/console/programme/templates', match: '/console/programme/templates', icon: 'i-lucide-list-checks', ability: 'productions.template.manage', order: 41 },
+      { id: 'productions.show-reports', menu: 'console', group: 'programme', to: '/console/programme/show-reports', match: '/console/programme/show-reports', icon: 'i-lucide-clipboard-list', ability: 'productions.report.view', order: 37 },
       { id: 'productions.licences', menu: 'console', group: 'programme', to: '/console/programme/licences', match: '/console/programme/licences', icon: 'i-lucide-scroll-text', ability: 'productions.licence.view', order: 36 },
       { id: 'productions.rights-holders', menu: 'console', group: 'programme', section: 'setup', to: '/console/programme/rights-holders', match: '/console/programme/rights-holders', icon: 'i-lucide-building-2', ability: 'productions.licence.manage', order: 42 },
       { id: 'productions.positions', menu: 'console', group: 'programme', section: 'setup', to: '/console/programme/positions', match: '/console/programme/positions', icon: 'i-lucide-id-card', ability: 'productions.position.manage', order: 40 },
@@ -138,11 +151,40 @@ export default defineModule({
           action: 'See my productions',
         },
       },
+    }, {
+      id: 'productions.show-report.submitted',
+      category: 'transactional' as const,
+      side: 'members' as const,
+      channels: ['email' as const, 'inbox' as const],
+      link: '/members/productions',
+      variables: { production: 'text' as const, summary: 'text' as const, notes: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: 'Show report: {{ production }}',
+          body: 'The show report for {{ production }} is in.\n\n{{ summary }}\n\n{{ notes }}',
+          action: 'Read the show report',
+        },
+      },
+    }, {
+      id: 'productions.show-report.chase',
+      category: 'transactional' as const,
+      side: 'members' as const,
+      channels: ['email' as const, 'inbox' as const],
+      link: '/members/productions',
+      variables: { production: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: 'Show report still to submit: {{ production }}',
+          body: 'The show report for a performance of {{ production }} has not been submitted yet. Write it up and submit it from the production\'s workspace.',
+          action: 'Open my productions',
+        },
+      },
     }],
     'core.record-tab': [
       { id: 'productions.team', record: 'core.production', ability: 'productions.team.view', component: 'ProductionsTeamTab', order: 20 },
       { id: 'productions.tasks', record: 'core.production', ability: 'productions.task.view', component: 'ProductionsTasksTab', order: 21 },
       { id: 'productions.rights', record: 'core.production', ability: 'productions.licence.view', component: 'ProductionsRightsTab', order: 22 },
+      { id: 'productions.show-reports', record: 'core.production', ability: 'productions.report.view', component: 'ProductionsShowReportsTab', order: 23 },
     ],
   },
 })

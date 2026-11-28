@@ -69,6 +69,7 @@ export interface Workspace {
   team: TeamRow[]
   canSchedule: boolean
   canRights: boolean
+  canReports: boolean
   tabs: { id: string, labelKey: string, component: string, order: number }[]
 }
 

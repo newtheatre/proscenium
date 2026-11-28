@@ -208,13 +208,13 @@ Checks: the fee columns match the basis (flat and per-performance need `flat_min
 | `state` | text | not null, default draft; draft or submitted | internal | keep |  |
 | `summary` | text | null, at most 2,000 | internal | keep | How the show went. About the show, not a person |
 | `show_stopped` | boolean | not null, default false | internal | keep | Set when a show-stop timing exists |
-| `started_by` | account, role actor, on merge alias | not null | internal | keep |  |
+| `started_by` | account, role actor, on merge alias | null | internal | keep | Null when a Front of house timing started it |
 | `submitted_at` | timestamp | null; set if and only if submitted | internal | keep |  |
 | `submitted_by` | account, role actor, on merge alias | null | internal | keep |  |
 | `snapshot` | text (JSON) | null; set at submit | internal | keep | House count and the act running times, as numbers, so the report never changes |
 | `distributed_at` | timestamp | null | internal | keep |  |
 
-A trigger refuses any change to a submitted row except setting `distributed_at`.
+Every write is claimed on the report still being a draft, so a submitted row changes only by setting `distributed_at` (as Front of house's night report; see the build notes).
 
 **`productions_report_timings`**: realm operational; subject none.
 
@@ -229,7 +229,7 @@ A trigger refuses any change to a submitted row except setting `distributed_at`.
 | `front_of_house_timing_id` | text | null | internal | keep | Front of house's id, so its correction updates the prefill until someone types over it |
 | `recorded_by` | account, role actor, on merge alias | null | internal | keep | Null for a prefill |
 
-Unique on (`report_id`, `kind`, `act`) for every kind but the two hold kinds. A trigger refuses inserts, updates and deletes once the report is submitted.
+Unique on (`report_id`, `kind`, `act`) for every kind but the two hold kinds. Inserts, updates and deletes are claimed on the report still being a draft.
 
 **`productions_report_notes`**: realm operational; subject none; append-only.
 

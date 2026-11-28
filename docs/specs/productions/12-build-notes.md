@@ -152,12 +152,48 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
 - The "Rights secured" readiness line shows on every own production and is needed in both modes, as
   the story says; part 5's "needed when refuse" is read as the refusal itself.
 
+## Show reports (PD-28 to PD-33)
+
+- **One per performance**, made by the first write (a time, the summary or a note) or the first Front
+  of house timing heard; a second start changes nothing. Never for a cancelled performance.
+  `started_by` is nullable, a column part 2 says is not null: a report Front of house's timing started
+  has no writer yet.
+- **Fixed after submit** by conditional writes rather than triggers, as Front of house's night report
+  does: every write to a report, its timings or its notes is claimed on the report still being a draft,
+  so a submitted one refuses with `productions.report.submitted`. The kit's migration generator writes
+  append-only triggers but no others, and a trigger written by hand would be lost the next time a
+  stacked migration is regenerated. Notes are append-only by trigger, as part 2 says.
+- **Timings.** The report screens record act up and down, holds and a show stop; the first five kinds
+  wait for the show call. Each moment is once per act (holds repeat). The next expected one is a tap
+  away. Changing a time makes it typed.
+- **Front of house's timings (PD-29, with FH-53).** Front of house now announces
+  `front-of-house.timing.recorded` { performanceId, timingId, kind, at } on record and correction.
+  Curtain up fills act 1 up, the interval act 1 down and act 2 up, curtain down the last act up's down;
+  a correction moves a prefill only while it is still Front of house's.
+- **Submit** needs act 1 up and the last act down, or a show stop, and says what is missing. It fixes
+  the snapshot: the house count (Box office's `admitted`, or typed), each act's running time less
+  holds, and each interval. Each action note becomes a task for its department with no owner, due on
+  the next performance's show day or the day after the last, pointing back at its note.
+  `reports:all-submitted` closes once every performance is over and each has a submitted report.
+- **Sending round.** On submit when `productions.reports.auto-distribute` is on, else by hand once.
+  Everyone holding `productions.report.view` on the performance is told, each with their own
+  departments' notes first; with `visible-to-team` set to leads and stage management, plain team
+  members are left out and refused on reading.
+- **The chase** (daily 10:00) tells a report's writer, or the production's stage management when no one
+  has started it, once, on the day it falls due after `productions.reports.due-after`. The console list
+  keeps showing it as late.
+- **Screens.** Core has no performance page, so S6 is Productions' own page,
+  `/console/programme/show-reports/<performance>`, reached from the production's Show reports tab
+  (S5) and from Show reports (S8, outstanding and late). The workspace has a Show reports tab (S18)
+  that opens a report in place. The facts reach a production's performances, so stage management
+  write and submit by fact.
+
 ## Not built yet
 
 - PD-07 (offer credited people), PD-08 (contact sheet), the PD-09 daily job, PD-10 (telling the
   person) and PD-42 (training requirements: the column exists, nothing reads it).
 - The preset roles of part 6 (`production-lead`, `technical-manager`, `committee-member`).
-- PD-18 (closing from Governance and Rehearsals) and show reports.
+- PD-18 (closing from Governance and Rehearsals); PD-30, the show report on the night in live mode.
 - Reminders for returns and materials due back, and
   overdue materials on the health check (PD-25). The `productions.licensing-return` report (PD-26)
   waits on Reports' `reports.report` point.

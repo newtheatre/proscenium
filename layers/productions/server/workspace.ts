@@ -42,6 +42,7 @@ export async function workspaceOf(actor: Actor, slug: string): Promise<Workspace
     team: await teamOf(production.id),
     canSchedule: !!(await can(actor, 'productions.task.view', record)).allowed,
     canRights: !!(await can(actor, 'productions.licence.view', record)).allowed,
+    canReports: !!(await can(actor, 'productions.report.view', record)).allowed,
     tabs: tabs.sort((a, b) => a.order - b.order),
   }
 }
