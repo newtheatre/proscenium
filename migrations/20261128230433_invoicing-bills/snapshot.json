@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "18af2824-bc87-4713-90d7-25dca53d9331",
+  "id": "c41a5786-9b83-4312-8b8a-d6a6581ae3f0",
   "prevIds": [
-    "75c489cc-ef16-434c-9c44-a9f5219cacfb"
+    "832d39d6-6318-4893-9f4b-53cbf38a067c"
   ],
   "ddl": [
     {
@@ -24158,16 +24158,6 @@
     },
     {
       "table": "invoicing_allocations",
-      "name": "reason_term",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "invoicing_allocations",
       "name": "on_date",
       "type": "text",
       "notNull": true,
@@ -44565,21 +44555,6 @@
         "invoice_id"
       ],
       "tableTo": "invoicing_invoices",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
-      "table": "invoicing_allocations",
-      "name": "fk_invoicing_allocations_reason_term_core_terms_id_fk",
-      "columns": [
-        "reason_term"
-      ],
-      "tableTo": "core_terms",
       "columnsTo": [
         "id"
       ],
