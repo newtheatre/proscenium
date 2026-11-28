@@ -2,9 +2,9 @@
      dialogue to change. Drag a step by its handle or use its menu to move it. Nothing is saved until
      "Save steps"; publishing stays on the course. -->
 <script setup lang="ts">
-import type { CourseView } from '../../../../../composables/useCourseRecord'
-import { newDraft, useStepEditor, type StepDraft } from '../../../../../composables/useStepEditor'
-import type { StepChoices } from '../../../../../components/TrainingStepDialog.vue'
+import type { CourseView } from '../../../../../../composables/useCourseRecord'
+import { newDraft, useStepEditor, type StepDraft } from '../../../../../../composables/useStepEditor'
+import type { StepChoices } from '../../../../../../components/TrainingStepDialog.vue'
 
 definePageMeta({ layout: 'console' })
 
@@ -47,6 +47,7 @@ async function saveAll() {
 const rowActions = (d: StepDraft, i: number) => [
   [
     { label: t('training.step-editor.edit'), icon: 'i-lucide-pencil', onSelect: () => { editing.value = d } },
+    ...(d.kind === 'lesson' && d.id ? [{ label: t('training.lesson-editor.write'), icon: 'i-lucide-monitor-play', to: `${coursePath.value}/steps/${encodeURIComponent(d.id)}/lesson` }] : []),
     { label: t('training.step-editor.up'), icon: 'i-lucide-arrow-up', disabled: i === 0, onSelect: () => move(i, i - 1) },
     { label: t('training.step-editor.down'), icon: 'i-lucide-arrow-down', disabled: i === drafts.value.length - 1, onSelect: () => move(i, i + 1) },
   ],
