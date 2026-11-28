@@ -28,7 +28,7 @@ const choices = computed<StepChoices>(() => ({
   sources: sources.data.value?.sources ?? [],
 }))
 const steps = computed(() => data.value?.preparing?.steps ?? [])
-const { drafts, refusal, saving, editing, put, move, remove, save } = useStepEditor(id, steps)
+const { drafts, refusal, saving, editing, put, move, menu, save } = useStepEditor(id, steps)
 const trail = computed(() => [
   { label: t('training.navigation.courses.label'), to: '/console/training/courses' },
   { label: data.value?.course.title ?? '', to: coursePath.value },
@@ -44,15 +44,10 @@ async function saveAll() {
   await refresh()
   await navigateTo(coursePath.value)
 }
-const rowActions = (d: StepDraft, i: number) => [
-  [
-    { label: t('training.step-editor.edit'), icon: 'i-lucide-pencil', onSelect: () => { editing.value = d } },
-    ...(d.kind === 'lesson' && d.id ? [{ label: t('training.lesson-editor.write'), icon: 'i-lucide-monitor-play', to: `${coursePath.value}/steps/${encodeURIComponent(d.id)}/lesson` }] : []),
-    { label: t('training.step-editor.up'), icon: 'i-lucide-arrow-up', disabled: i === 0, onSelect: () => move(i, i - 1) },
-    { label: t('training.step-editor.down'), icon: 'i-lucide-arrow-down', disabled: i === drafts.value.length - 1, onSelect: () => move(i, i + 1) },
-  ],
-  [{ label: t('training.step-editor.remove'), icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => remove(d.key) }],
-]
+const rowActions = (d: StepDraft, i: number) => menu(i, [
+  { label: t('training.step-editor.edit'), icon: 'i-lucide-pencil', onSelect: () => { editing.value = d } },
+  ...(d.kind === 'lesson' && d.id ? [{ label: t('training.lesson-editor.write'), icon: 'i-lucide-monitor-play', to: `${coursePath.value}/steps/${encodeURIComponent(d.id)}/lesson` }] : []),
+])
 </script>
 
 <template>

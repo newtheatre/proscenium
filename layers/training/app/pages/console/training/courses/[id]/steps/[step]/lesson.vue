@@ -11,7 +11,7 @@ const route = useRoute()
 const id = computed(() => String(route.params.id))
 const stepId = computed(() => String(route.params.step))
 const coursePath = computed(() => `/console/training/courses/${encodeURIComponent(id.value)}`)
-const { lesson, drafts, refusal, saving, editing, previewing, preview, put, move, remove, save } = useLessonEditor(id, stepId)
+const { lesson, drafts, refusal, saving, editing, previewing, preview, put, move, menu, save } = useLessonEditor(id, stepId)
 const { data, status, error, refresh } = lesson
 await lesson
 const MAX_SECTIONS = 30 // not-policy: the schema's limit (part 2)
@@ -26,15 +26,10 @@ function done(section: SectionDraft) {
   previewing.value = section.key
   editing.value = null
 }
-const rowActions = (d: SectionDraft, i: number) => [
-  [
-    { label: t('training.lesson-editor.edit'), icon: 'i-lucide-pencil', onSelect: () => { editing.value = d } },
-    { label: t('training.lesson-editor.preview'), icon: 'i-lucide-smartphone', onSelect: () => { previewing.value = d.key } },
-    { label: t('training.step-editor.up'), icon: 'i-lucide-arrow-up', disabled: i === 0, onSelect: () => move(i, i - 1) },
-    { label: t('training.step-editor.down'), icon: 'i-lucide-arrow-down', disabled: i === drafts.value.length - 1, onSelect: () => move(i, i + 1) },
-  ],
-  [{ label: t('training.step-editor.remove'), icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => remove(d.key) }],
-]
+const rowActions = (d: SectionDraft, i: number) => menu(i, [
+  { label: t('training.lesson-editor.edit'), icon: 'i-lucide-pencil', onSelect: () => { editing.value = d } },
+  { label: t('training.lesson-editor.preview'), icon: 'i-lucide-smartphone', onSelect: () => { previewing.value = d.key } },
+])
 const describe = (d: SectionDraft) => [t(`training.section-kinds.${d.kind}`), d.videoUrl.trim() ? t('training.lesson-editor.has-video') : null, d.changed ? t('training.lesson-editor.marked-changed') : null].filter(Boolean).join(' · ')
 </script>
 

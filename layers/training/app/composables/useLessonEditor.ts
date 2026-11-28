@@ -43,7 +43,7 @@ export function useLessonEditor(courseId: MaybeRefOrGetter<string>, stepId: Mayb
   const { toRefusal } = useRefusal()
   const path = computed(() => `/api/training/courses/${encodeURIComponent(toValue(courseId))}/steps/${encodeURIComponent(toValue(stepId))}/sections`)
   const lesson = useAPI<LessonDraftView>(() => path.value, { key: `training:lesson-editor:${toValue(stepId)}` })
-  const { drafts, put, move, remove } = useDraftList<SectionDraft>()
+  const { drafts, put, move, remove, menu } = useDraftList<SectionDraft>()
   watch(() => lesson.data.value, (v) => { if (v) drafts.value = v.sections.map(draftOf) }, { immediate: true })
   const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
   const saving = ref(false)
@@ -69,5 +69,5 @@ export function useLessonEditor(courseId: MaybeRefOrGetter<string>, stepId: Mayb
     }
   }
 
-  return { lesson, drafts, refusal, saving, editing, previewing, preview, put, move, remove, save }
+  return { lesson, drafts, refusal, saving, editing, previewing, preview, put, move, remove, menu, save }
 }
