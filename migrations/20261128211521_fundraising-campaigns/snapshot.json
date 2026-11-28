@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "1e69e55c-85fc-43ec-bab8-16d7fda5377e",
+  "id": "db88fd5a-5dfb-4f92-98c5-cbd2ce0f7d36",
   "prevIds": [
-    "95a7bd40-5e54-4f5b-a54b-43d5f17dbd3d"
+    "834ae57e-6f61-4ee8-be60-b026a2d9e166"
   ],
   "ddl": [
     {
@@ -296,6 +296,10 @@
     },
     {
       "name": "budgets_categories",
+      "entityType": "tables"
+    },
+    {
+      "name": "budgets_holders",
       "entityType": "tables"
     },
     {
@@ -1000,6 +1004,14 @@
     },
     {
       "name": "payments_webhook_events",
+      "entityType": "tables"
+    },
+    {
+      "name": "productions_positions",
+      "entityType": "tables"
+    },
+    {
+      "name": "productions_team_members",
       "entityType": "tables"
     },
     {
@@ -9117,6 +9129,46 @@
     {
       "table": "budgets_categories",
       "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_holders",
+      "name": "budget_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_holders",
+      "name": "account_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_holders",
+      "name": "added_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_holders",
+      "name": "added_at",
       "type": "integer",
       "notNull": true,
       "autoincrement": false,
@@ -28035,6 +28087,246 @@
       "entityType": "columns"
     },
     {
+      "table": "productions_positions",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "productions_positions",
+      "name": "name",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "productions_positions",
+      "name": "department_term_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "productions_positions",
+      "name": "lead",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "false",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "productions_positions",
+      "name": "credit_role",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "productions_positions",
+      "name": "credit_section_term_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "productions_positions",
+      "name": "per_character",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "false",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "productions_positions",
+      "name": "requirements",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'[]'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "productions_positions",
+      "name": "sort",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "productions_positions",
+      "name": "seed_key",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "productions_positions",
+      "name": "archived_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "productions_positions",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "productions_positions",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "productions_team_members",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "productions_team_members",
+      "name": "production_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "productions_team_members",
+      "name": "account_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "productions_team_members",
+      "name": "position_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "productions_team_members",
+      "name": "character_name",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "productions_team_members",
+      "name": "joined_on",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "productions_team_members",
+      "name": "left_on",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "productions_team_members",
+      "name": "credit_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "productions_team_members",
+      "name": "share_contact",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "false",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "productions_team_members",
+      "name": "added_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "productions_team_members",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "programme_planning_entries",
       "name": "id",
       "type": "text",
@@ -34615,6 +34907,20 @@
       "entityType": "indexes"
     },
     {
+      "table": "budgets_holders",
+      "name": "budgets_holders_account",
+      "columns": [
+        {
+          "value": "account_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "budgets_line_amounts",
       "name": "budgets_line_amounts_line",
       "columns": [
@@ -39195,6 +39501,88 @@
       "entityType": "indexes"
     },
     {
+      "table": "productions_positions",
+      "name": "productions_positions_name",
+      "columns": [
+        {
+          "value": "name",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": "archived_at IS NULL",
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "productions_positions",
+      "name": "productions_positions_seed",
+      "columns": [
+        {
+          "value": "seed_key",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "productions_team_members",
+      "name": "productions_team_members_current",
+      "columns": [
+        {
+          "value": "production_id",
+          "isExpression": false
+        },
+        {
+          "value": "account_id",
+          "isExpression": false
+        },
+        {
+          "value": "position_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": "left_on IS NULL",
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "productions_team_members",
+      "name": "productions_team_members_account",
+      "columns": [
+        {
+          "value": "account_id",
+          "isExpression": false
+        },
+        {
+          "value": "left_on",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "productions_team_members",
+      "name": "productions_team_members_production",
+      "columns": [
+        {
+          "value": "production_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "programme_planning_entries",
       "name": "programme_planning_entries_plan",
       "columns": [
@@ -41961,6 +42349,21 @@
         "department_term_id"
       ],
       "tableTo": "core_terms",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "budgets_holders",
+      "name": "fk_budgets_holders_budget_id_budgets_budgets_id_fk",
+      "columns": [
+        "budget_id"
+      ],
+      "tableTo": "budgets_budgets",
       "columnsTo": [
         "id"
       ],
@@ -44916,6 +45319,66 @@
       "entityType": "fks"
     },
     {
+      "table": "productions_positions",
+      "name": "fk_productions_positions_department_term_id_core_terms_id_fk",
+      "columns": [
+        "department_term_id"
+      ],
+      "tableTo": "core_terms",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "productions_positions",
+      "name": "fk_productions_positions_credit_section_term_id_core_terms_id_fk",
+      "columns": [
+        "credit_section_term_id"
+      ],
+      "tableTo": "core_terms",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "productions_team_members",
+      "name": "fk_productions_team_members_production_id_core_productions_id_fk",
+      "columns": [
+        "production_id"
+      ],
+      "tableTo": "core_productions",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "productions_team_members",
+      "name": "fk_productions_team_members_position_id_productions_positions_id_fk",
+      "columns": [
+        "position_id"
+      ],
+      "tableTo": "productions_positions",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "programme_planning_entries",
       "name": "fk_programme_planning_entries_plan_id_programme_planning_plans_id_fk",
       "columns": [
@@ -45885,6 +46348,16 @@
       "columns": [
         "stock_item_id",
         "location_id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "budgets_holders",
+      "name": "budgets_holders_pk",
+      "columns": [
+        "budget_id",
+        "account_id"
       ],
       "nameExplicit": false,
       "entityType": "pks"
@@ -48171,6 +48644,24 @@
     {
       "table": "payments_webhook_events",
       "name": "payments_webhook_events_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "productions_positions",
+      "name": "productions_positions_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "productions_team_members",
+      "name": "productions_team_members_pk",
       "columns": [
         "id"
       ],
@@ -51973,6 +52464,36 @@
       "table": "payments_till_splits",
       "name": "payments_till_splits_one_receipt",
       "value": "\"receipt_account_id\" IS NULL OR \"receipt_to\" IS NULL",
+      "entityType": "checks"
+    },
+    {
+      "table": "productions_positions",
+      "name": "productions_positions_name_length",
+      "value": "length(\"name\") BETWEEN 1 AND 60",
+      "entityType": "checks"
+    },
+    {
+      "table": "productions_positions",
+      "name": "productions_positions_credit_role",
+      "value": "\"credit_role\" IS NULL OR length(\"credit_role\") BETWEEN 1 AND 120",
+      "entityType": "checks"
+    },
+    {
+      "table": "productions_positions",
+      "name": "productions_positions_requirements",
+      "value": "json_array_length(\"requirements\") <= 5",
+      "entityType": "checks"
+    },
+    {
+      "table": "productions_team_members",
+      "name": "productions_team_members_character",
+      "value": "\"character_name\" IS NULL OR length(\"character_name\") BETWEEN 1 AND 120",
+      "entityType": "checks"
+    },
+    {
+      "table": "productions_team_members",
+      "name": "productions_team_members_left",
+      "value": "\"left_on\" IS NULL OR \"left_on\" >= \"joined_on\"",
       "entityType": "checks"
     },
     {
