@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "48465537-4caa-4fee-895f-b138c4c14232",
+  "id": "099e8614-4a7f-40a2-8b9f-60b811f9a47c",
   "prevIds": [
-    "8b67650a-0d01-4633-a0ab-5a1a9cc12101"
+    "e4e933d1-ba82-4e7e-9c9b-3c5bb61baa59"
   ],
   "ddl": [
     {
@@ -9623,6 +9623,16 @@
       "notNull": true,
       "autoincrement": false,
       "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "companies_companies",
+      "name": "name_key",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
       "generated": null,
       "entityType": "columns"
     },
@@ -33387,6 +33397,20 @@
       ],
       "isUnique": true,
       "where": "archived_at IS NULL",
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "companies_companies",
+      "name": "companies_companies_name_key",
+      "columns": [
+        {
+          "value": "name_key",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
       "origin": "manual",
       "entityType": "indexes"
     },
