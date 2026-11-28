@@ -11,14 +11,7 @@ const toast = useToast()
 const { day } = useDates()
 const { data, status, error, refresh } = await useAPI<TeamPage>(() => `/api/productions/${encodeURIComponent(props.recordId)}/team`, { key: `productions:team:${props.recordId}` })
 
-const groups = computed(() => {
-  const out: { id: string, label: string, members: TeamRow[] }[] = []
-  for (const m of data.value?.current ?? []) {
-    const group = out.find(g => g.id === m.departmentTermId) ?? out[out.push({ id: m.departmentTermId, label: m.departmentLabel, members: [] }) - 1]!
-    group.members.push(m)
-  }
-  return out
-})
+const groups = computed(() => teamByDepartment(data.value?.current ?? []))
 const position = (m: TeamRow) => m.characterName ? t('productions.team.as-character', { position: m.positionName, character: m.characterName }) : m.positionName
 const describe = (m: TeamRow) => [position(m), m.leftOn ? t('productions.team.joined-left', { joined: day(m.joinedOn), left: day(m.leftOn) }) : t('productions.team.joined-on', { date: day(m.joinedOn) })].join(' · ')
 const credit = (m: TeamRow) => m.creditVisibility === null ? t('productions.team.credit-none') : t(`productions.team.credit-${m.creditVisibility}`)
