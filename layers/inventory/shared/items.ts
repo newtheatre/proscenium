@@ -1,6 +1,7 @@
 // What the catalogue routes answer (S1, S2), shared by the server and the screens.
 import type { Condition, ItemState, OWNERSHIP, Tracking } from './states'
 import type { InspectionRow } from './inspections'
+import type { FaultRow } from './faults'
 
 export interface ItemRow {
   id: string
@@ -57,7 +58,15 @@ export interface ItemsList extends DueWindow {
   locations: Place[]
 }
 
-export interface ItemPage extends DueWindow { item: ItemDetail, editable: boolean, inspecting: boolean, inspections: InspectionRow[] }
+export interface ItemPage extends DueWindow {
+  item: ItemDetail
+  editable: boolean
+  inspecting: boolean
+  inspections: InspectionRow[]
+  reporting: boolean
+  managing: boolean
+  faults: FaultRow[]
+}
 
 export interface ItemOptions {
   departments: Named[]

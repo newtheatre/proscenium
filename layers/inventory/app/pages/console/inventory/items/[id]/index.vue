@@ -16,11 +16,13 @@ const primary = computed(() => editable.value ? { label: t('inventory.item.edit'
 const actions = computed(() => [
   [{ label: t('inventory.labels.print-one'), icon: 'i-lucide-qr-code', to: `/console/inventory/labels?items=${encodeURIComponent(id.value)}` }],
   editable.value && data.value ? [{ label: t('inventory.items.move'), icon: 'i-lucide-move', onSelect: () => { moving.value = [data.value!.item] } }] : [],
+  data.value?.reporting && data.value.item.state !== 'disposed' ? [{ label: t('inventory.fault.report'), icon: 'i-lucide-triangle-alert', to: `/console/inventory/faults/new?item=${encodeURIComponent(id.value)}` }] : [],
 ].filter(group => group.length))
 const trail = computed(() => [{ label: t('inventory.navigation.items.label'), to: '/console/inventory' }])
 const tabs = computed(() => [
   { id: 'details', label: t('inventory.item.tab.details') },
   { id: 'inspections', label: t('inventory.item.tab.inspections') },
+  { id: 'faults', label: t('inventory.item.tab.faults') },
   { id: 'history', label: t('inventory.item.tab.history') },
 ])
 </script>
@@ -85,6 +87,9 @@ const tabs = computed(() => [
             :page="d"
             @changed="refresh()"
           />
+        </template>
+        <template #tab-faults>
+          <InventoryItemFaults :page="d" />
         </template>
         <template #tab-history>
           <RecordList :label="t('inventory.item.tab.history')">

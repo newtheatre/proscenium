@@ -61,6 +61,8 @@ export default defineModule({
     'loan.issue': ability({ on: 'inventory.department', implies: ['loan.view'] }),
     'requirement.override': ability({ on: 'inventory.department', risk: 'privileged', implies: ['loan.issue'] }),
     'inspection.record': ability({ on: 'inventory.department', implies: ['item.view'] }),
+    'fault.report': ability(),
+    'fault.manage': ability({ on: 'inventory.department', implies: ['fault.report', 'item.view'] }),
   }),
 
   tables,
@@ -84,6 +86,9 @@ export default defineModule({
       { id: 'inventory.loan', menu: 'console', group: 'inventory', section: 'everyday', to: '/console/inventory/loans', match: '/console/inventory/loans/', icon: 'i-lucide-hand-helping', ability: ['inventory.loan.view', 'inventory.pull-list.edit'], unlisted: true },
       { id: 'inventory.desk', menu: 'console', group: 'inventory', section: 'everyday', to: '/console/inventory/desk', match: '/console/inventory/desk', icon: 'i-lucide-scan-barcode', ability: 'inventory.loan.issue', order: 30 },
       { id: 'inventory.inspections', menu: 'console', group: 'inventory', section: 'everyday', to: '/console/inventory/inspections', match: '/console/inventory/inspections', icon: 'i-lucide-clipboard-check', ability: 'inventory.inspection.record', order: 40 },
+      { id: 'inventory.faults', menu: 'console', group: 'inventory', section: 'everyday', to: '/console/inventory/faults', match: '/console/inventory/faults', icon: 'i-lucide-triangle-alert', ability: 'inventory.fault.manage', order: 50 },
+      // Anyone who may report reaches the form, from the item page, a show report or the quick action (S8).
+      { id: 'inventory.fault-new', menu: 'console', group: 'inventory', section: 'everyday', to: '/console/inventory/faults/new', match: '/console/inventory/faults/new', icon: 'i-lucide-triangle-alert', ability: 'inventory.fault.report', unlisted: true },
       { id: 'inventory.borrow', menu: 'members', to: '/members/kit', match: '/members/kit', icon: 'i-lucide-hand-helping', ability: 'inventory.loan.request', order: 60 },
       { id: 'inventory.departments', menu: 'admin', group: 'modules', to: '/admin/modules/inventory/departments', icon: 'i-lucide-boxes', ability: 'inventory.setup.manage', order: 80 },
       { id: 'inventory.locations', menu: 'admin', group: 'modules', to: '/admin/modules/inventory/locations', icon: 'i-lucide-warehouse', ability: 'inventory.setup.manage', order: 81 },
@@ -105,7 +110,12 @@ export default defineModule({
       { id: 'inventory.inspection-kind', file: 'inspection-kind' },
       { id: 'inventory.item', file: 'item' },
       { id: 'inventory.loan', file: 'loan' },
+      { id: 'inventory.fault', file: 'fault' },
     ],
+    'core.quick-action': [{ id: 'inventory.report-fault', to: '/console/inventory/faults/new', icon: 'i-lucide-triangle-alert', ability: 'inventory.fault.report', keywords: 'inventory.quick-actions.report-fault.keywords', order: 60 }],
+    // Photos of the damage go with the fault's words (R5), seen only by its department.
+    'core.file-slot': [{ id: 'inventory.fault-photo', owner: 'inventory.fault', ability: 'inventory.fault.report', many: true, accepts: ['png' as const, 'jpeg' as const, 'webp' as const], limit: 'core.files.image-limit', access: 'record' as const, textClass: 'internal' as const, clean: true }],
+    'core.file-access': [{ id: 'inventory.fault', file: 'fault' }],
   },
 
   events: {
@@ -118,6 +128,7 @@ export default defineModule({
       'inventory.item.restored': event({ version: 1, payload: item }),
       'inventory.inspection.recorded': event({ version: 1, payload: item.extend({ inspectionId: z.string(), kindId: z.string(), result: z.enum(['pass', 'fail']) }) }),
       'inventory.fault.reported': event({ version: 1, payload: item.extend({ faultId: z.string() }) }),
+      'inventory.fault.closed': event({ version: 1, payload: item.extend({ faultId: z.string(), outcome: z.enum(['repaired', 'written-off']) }) }),
     },
     // Messages about a loan go once its change has committed; production loans follow the production (L9).
     listens: {
@@ -129,6 +140,7 @@ export default defineModule({
       'core.performance.moved': 'follow-production',
       'core.performance.cancelled': 'follow-production',
       'core.production.cancelled': 'cancel-production-loans',
+      'inventory.fault.reported': 'tell-fault',
     },
   },
 })

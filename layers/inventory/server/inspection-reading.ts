@@ -32,6 +32,7 @@ export async function dueCounts(departmentId: string, today: string, dueBy: stri
 
 // A label's QR code holds the item's address; a typed tag is the tag.
 const ADDRESS = /\/console\/inventory\/items\/([\w-]+)\/?$/
+export const labelledId = (code: string): string => ADDRESS.exec(code.trim())?.[1] ?? ''
 
 /** A scan in a session: the item with this tag or label and its due for the session's kind. */
 export async function sessionItem(code: string, kindId: string): Promise<Omit<SessionItem, 'needs' | 'canOverride'> & { refs: string[] }> {
@@ -40,7 +41,7 @@ export async function sessionItem(code: string, kindId: string): Promise<Omit<Se
     `SELECT i.id AS item_id, i.tag, i.name, u.next_due_on, n.result, u.applies, k.inspector_requirements AS refs FROM inventory_items i
       LEFT JOIN inventory_inspection_dues u ON u.item_id = i.id AND u.kind_id = ? LEFT JOIN inventory_inspections n ON n.id = u.last_inspection_id
       LEFT JOIN inventory_inspection_kinds k ON k.id = u.kind_id
-      WHERE (i.id = ? OR lower(i.tag) = lower(?)) AND i.state IN ('active', 'out-of-service') LIMIT 1`, kindId, ADDRESS.exec(typed)?.[1] ?? '', typed)
+      WHERE (i.id = ? OR lower(i.tag) = lower(?)) AND i.state IN ('active', 'out-of-service') LIMIT 1`, kindId, labelledId(typed), typed)
   if (!r) return refuse('inventory.item.no-tag', 'No item has that tag.', { status: 404, remedy: 'Check the tag and try again.' })
   if (r.applies === null) refuse('inventory.inspection.not-due', `${r.tag} does not take this kind of inspection.`, { status: 409 })
   if (!r.applies) refuse('inventory.inspection.excused', `${r.tag} is excused from this kind of inspection.`, { status: 409 })

@@ -6,6 +6,7 @@ import { all, first, newId, nowMs, refuse, requireAbility, type Actor, type Unit
 import { operatingDayOf } from '#modules/core'
 import type { ExcuseInput, RecordInput, RecordResult, StillOut } from '../shared/inspections'
 import { needsFor } from './desk-reading'
+import { itemEvent as event } from './item-events'
 
 interface Due {
   applies: number
@@ -65,11 +66,6 @@ export async function stillOut(itemId: string, reason: string | null, passedKind
     ...failed.map(f => ({ reason: 'inspection' as const, id: f.kind_id, kind: f.name })),
     ...reason === 'by-hand' ? [{ reason: 'by-hand' as const }] : [],
   ]
-}
-
-function event(unit: UnitView, row: { itemId: string, kind: string, inspectionId?: string, faultId?: string, reason?: string, actorId: string | null }): void {
-  unit.add(sql`INSERT INTO inventory_item_events (id, item_id, kind, inspection_id, fault_id, reason, actor, at)
-    VALUES (${newId('kev')}, ${row.itemId}, ${row.kind}, ${row.inspectionId ?? null}, ${row.faultId ?? null}, ${row.reason ?? null}, ${row.actorId}, ${nowMs()})`)
 }
 
 /** N6: out of service at once, with a fault from the inspection, in the same unit. */
