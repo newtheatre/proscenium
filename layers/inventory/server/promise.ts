@@ -15,8 +15,11 @@ export interface Window {
   startDay: string
 }
 
+/** A window whose ends may be columns of the statement, for re-dating loans set-wise (L9). */
+export interface WindowSql { from: number | SQL, to: number | SQL, startDay: string | SQL }
+
 /** What a promise leaves out of its count: the line itself, or every line of a loan being re-dated. */
-export type Except = { lineId: string } | { loanId: string }
+export type Except = { lineId: string } | { loanId: string | SQL }
 
 const except = (e: Except): SQL => 'lineId' in e ? sql`l.id <> ${e.lineId}` : sql`l.loan_id <> ${e.loanId}`
 
@@ -25,7 +28,7 @@ const except = (e: Except): SQL => 'lineId' in e ? sql`l.id <> ${e.lineId}` : sq
  * overlaps it, an Out line past its due time counting to the right end (C3), and only what is not
  * yet back of a counted line returned in part.
  */
-export function heldSql(itemId: SQL | string, w: Window, e: Except, at = nowMs()): SQL {
+export function heldSql(itemId: SQL | string, w: WindowSql, e: Except, at = nowMs()): SQL {
   return sql`coalesce((SELECT sum(l.quantity - coalesce(l.returned_quantity, 0)) FROM inventory_loan_lines l JOIN inventory_loans o ON o.id = l.loan_id
     WHERE l.item_id = ${itemId} AND l.state IN ('promised', 'out') AND ${except(e)} AND o.starts_at < ${w.to}
       AND (o.due_back_at > ${w.from} OR (l.state = 'out' AND o.due_back_at <= ${at}))), 0)`
@@ -36,7 +39,7 @@ export function heldSql(itemId: SQL | string, w: Window, e: Except, at = nowMs()
  * (L2), not proposed for disposal (D1), and not overdue on a blocking inspection before the window
  * starts (N7).
  */
-export function usableSql(itemId: SQL | string, departmentId: SQL | string, w: Window): SQL {
+export function usableSql(itemId: SQL | string, departmentId: SQL | string, w: WindowSql): SQL {
   return sql`EXISTS (SELECT 1 FROM inventory_items i JOIN inventory_categories c ON c.id = i.category_id
       WHERE i.id = ${itemId} AND i.state = 'active' AND i.lendable = 1 AND c.department_id = ${departmentId})
     AND NOT EXISTS (SELECT 1 FROM inventory_disposals d WHERE d.item_id = ${itemId} AND d.state IN ('proposed', 'approved'))

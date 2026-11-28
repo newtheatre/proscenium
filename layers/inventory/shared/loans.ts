@@ -32,6 +32,10 @@ export const lineInput = z.object({
 
 export const declineInput = z.object({ note: text(500) }).strict() // not-policy: as the table's CHECK
 
+// L10: a new due date set by the department, or the later one a borrower asks for.
+export const dueBackInput = z.object({ dueBackOn: localDate }).strict()
+export type DueBackInput = z.infer<typeof dueBackInput>
+
 export interface LoanRow {
   id: string
   kind: LoanKind
@@ -63,6 +67,8 @@ export interface LoanDetail extends LoanRow {
   purpose: string | null
   borrowerEmail: string | null
   declineNote: string | null
+  // The later date asked for (L10), until the department answers.
+  moreTimeOn: string | null
   lineList: LoanLine[]
-  can: { approve: boolean, edit: boolean, cancel: boolean, submit: boolean }
+  can: { approve: boolean, edit: boolean, cancel: boolean, submit: boolean, extend: boolean, askMoreTime: boolean }
 }

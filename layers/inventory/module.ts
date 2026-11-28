@@ -2,7 +2,8 @@
 // thing is, who has it, whether it is safe, and when it leaves (docs/specs/inventory). Staff read
 // "Inventory"; members read "Borrow kit". This file grows with the build.
 import { z } from 'zod'
-import { ability, defineAbilities, defineModule, defineRecords, defineSettings, event, setting } from '#kit'
+import { ability, defineAbilities, defineModule, defineRecords, defineSettings, event, setting, task } from '#kit'
+import { notificationTypes } from './notifications'
 import { tables } from './server/db/schema'
 
 const change = 'inventory.settings.manage'
@@ -62,7 +63,15 @@ export default defineModule({
 
   tables,
 
+  tasks: {
+    // Loans due back soon or overdue, and hired-in kit going back to its owner (R1, R3, R4).
+    'inventory.remind-loans': task({ dailyAt: '09:00' }),
+    // Erases borrowers' details and fault notes past their periods (R5).
+    'inventory.sweep-retention': task({ dailyAt: '04:40' }),
+  },
+
   contributes: {
+    'core.notification-type': notificationTypes,
     // Set-up screens are Admin tabs of the module (S10); tags are its Lists tab.
     'core.navigation': [
       { id: 'inventory.items', menu: 'console', group: 'inventory', section: 'everyday', to: '/console/inventory', match: '/console/inventory', icon: 'i-lucide-package-search', ability: 'inventory.item.view', order: 10 },
@@ -98,6 +107,17 @@ export default defineModule({
       'inventory.loan.approved': event({ version: 1, payload: loan, internal: true }),
       'inventory.loan.declined': event({ version: 1, payload: loan, internal: true }),
       'inventory.loan.cancelled': event({ version: 1, payload: loan, internal: true }),
+    },
+    // Messages about a loan go once its change has committed; production loans follow the production (L9).
+    listens: {
+      'inventory.loan.requested': 'tell-department',
+      'inventory.loan.approved': 'tell-borrower',
+      'inventory.loan.declined': 'tell-borrower',
+      'inventory.loan.cancelled': 'tell-borrower',
+      'core.performance.rescheduled': 'follow-production',
+      'core.performance.moved': 'follow-production',
+      'core.performance.cancelled': 'follow-production',
+      'core.production.cancelled': 'cancel-production-loans',
     },
   },
 })

@@ -1,0 +1,1 @@
+ALTER TABLE `inventory_loans` ADD `more_time_on` text;

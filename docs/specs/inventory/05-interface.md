@@ -13,7 +13,7 @@ Inventory requires only core and reaches every other module softly: through core
 | `switchable` | yes; off at setup. `switchOff.impact()` reports items out on loan and loans waiting: "23 items are out on 6 loans; borrowers will get no more reminders" |
 | Tables | Fourteen (part 2) |
 | Settings, abilities | 13 settings, 16 abilities (part 6) |
-| Tasks | `inventory.remind-loans` (daily 09:00), `inventory.remind-inspections` (weekly, Monday 09:00) |
+| Tasks | `inventory.remind-loans` (daily 09:00), `inventory.remind-inspections` (weekly, Monday 09:00), `inventory.sweep-retention` (daily 04:40, R5) |
 | Jobs | `inventory.recalculate-due-dates` (prompt lane, from L9's listener), `inventory.export-schedule` (bulk lane, the insurance schedule) |
 
 ## Record types
@@ -73,7 +73,7 @@ A switched-off contributor adds nothing, so with Spaces off an item lends as if 
 | `core.file-slot` | `inventory.item-photo` (images, 8), `inventory.item-document` (PDF, 5), `inventory.inspection-certificate` (PDF or image, 1), `inventory.fault-photo` (images, 4). The last two have `access: 'record'` |
 | `core.file-access` | Certificates and fault photos only for viewers holding `inventory.item.view` on the item's department |
 | `core.vocabulary` | `inventory.tag`, starting empty |
-| `core.notification-type` | Eight types, below |
+| `core.notification-type` | Twelve types, below |
 | `core.erasure-hold` | Loans still out hold their personal columns until returned |
 | `core.change-guard` | Archiving a venue or space that a location names warns with the count of items stored there |
 | `core.setup-step` | "Kit departments and stores", shown when the module is first switched on |
@@ -137,7 +137,11 @@ All transactional, email and inbox, except where an outside borrower has no acco
 | `inventory.loan-decided` | The responsible person, or the outside borrower | Approved, with dates and guidance; or declined, with the note |
 | `inventory.loan-due` | The same | Due back on a date, with the department's contact |
 | `inventory.loan-overdue` | The same | Overdue since a date; repeated by R1 |
-| `inventory.loan-cancelled` | The same, and the department | Cancelled, and why |
+| `inventory.loan-cancelled` | The same | Cancelled, and why |
+| `inventory.request-cancelled` | Holders of `inventory.loan.approve` on the loan | A loan was cancelled by its borrower or its production |
+| `inventory.loan-more-time` | The same | The borrower asks to keep the kit until a later date (L10) |
+| `inventory.loan-more-time-answered` | The responsible person, or the outside borrower | Yes, some of it, or no, with the due date |
+| `inventory.loan-dates-kept` | Holders of `inventory.loan.approve` on the loan | The production moved but the loan cannot follow (L9) |
 | `inventory.inspections-due` | Holders of `inventory.inspection.record` on the department | The weekly digest (R2) |
 | `inventory.fault-reported` | Holders of `inventory.fault.manage` on the department | A fault on an item, whether it is out of service |
 | `inventory.hired-in-due` | Holders of `inventory.item.edit` on the department | Hired-in kit going back to its owner soon (R4) |

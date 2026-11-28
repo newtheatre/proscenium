@@ -424,5 +424,18 @@
   "inventory.borrow.sent.other": "{count} requests sent",
   "inventory.borrow.no-loans": "You have not borrowed any kit yet",
   "inventory.borrow.cancel": "Cancel request",
-  "inventory.borrow.cancelled": "Request cancelled"
+  "inventory.borrow.cancelled": "Request cancelled",
+  "inventory.loan.change-due-back": "Change due date",
+  "inventory.loan.change-due-back-help": "Everything on the loan must be free until then.",
+  "inventory.loan.due-back-changed": "Due date changed",
+  "inventory.loan.more-time-asked": "More time asked for, until {day}",
+  "inventory.loan.extend-to": "Extend to {day}",
+  "inventory.loan.say-no": "Say no",
+  "inventory.loan.more-time-refused": "The borrower has been told no",
+  "inventory.loan.date-needed": "Choose a date.",
+  "inventory.loan.date-later": "Choose a date after the one it is due back.",
+  "inventory.borrow.ask-more-time": "Ask for more time",
+  "inventory.borrow.ask-more-time-help": "The department checks the kit is free until then and tells you.",
+  "inventory.borrow.more-time-asked": "Asked for more time",
+  "inventory.borrow.more-time-waiting": "You asked to keep it until {day}. The department will tell you."
 }
