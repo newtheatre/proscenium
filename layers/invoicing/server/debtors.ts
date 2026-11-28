@@ -1,6 +1,6 @@
 // Who owes the theatre what, and for how long (IE-18, rule I-34): open invoices out, a row per party
 // with its invoices beneath, the amounts in ageing bands by days past due in the theatre's time zone,
-// most overdue first.
+// most overdue first. Bills not yet paid follow, by due date.
 import { all, today } from '#kit'
 import { daysBetween } from './invoices'
 
@@ -43,4 +43,21 @@ export async function debtors(): Promise<{ currency: string | null, totals: Reco
   }
   const list = [...byParty.values()].sort((a, b) => b.daysOverdue - a.daysOverdue || b.owedMinor - a.owedMinor)
   return { currency: rows[0]?.currency ?? null, totals, debtors: list }
+}
+
+export interface Creditor { id: string, number: string, name: string, dueOn: string, owedMinor: number, daysOverdue: number }
+
+/** We owe (S5's second tab): approved bills not yet paid, soonest due first. */
+export async function creditors(): Promise<{ currency: string | null, owedMinor: number, overdueMinor: number, bills: Creditor[] }> {
+  const rows = await all<{ id: string, number: string, name: string, dueOn: string, owedMinor: number, currency: string }>(
+    `SELECT id, number, bill_to_name AS name, due_on AS dueOn, total_minor - allocated_minor AS owedMinor, currency
+      FROM invoicing_invoices WHERE direction = 'in' AND kind = 'invoice' AND state = 'open' ORDER BY due_on, created_at`)
+  const on = await today()
+  const bills = rows.map(r => ({ id: r.id, number: r.number, name: r.name, dueOn: r.dueOn, owedMinor: r.owedMinor, daysOverdue: r.dueOn < on ? daysBetween(r.dueOn, on) : 0 }))
+  return {
+    currency: rows[0]?.currency ?? null,
+    owedMinor: bills.reduce((n, b) => n + b.owedMinor, 0),
+    overdueMinor: bills.filter(b => b.daysOverdue > 0).reduce((n, b) => n + b.owedMinor, 0),
+    bills,
+  }
 }

@@ -1,5 +1,5 @@
-<!-- Owed to us (IE-18, wireframe S5): each customer with open invoices, most overdue first, with what
-     they owe in each ageing band; a row opens to their invoices. The bands' totals sit above. -->
+<!-- Debtors and creditors (IE-18, wireframe S5). Owed to us: each customer with open invoices, most
+     overdue first, in ageing bands. We owe, for those who see bills: bills not yet paid, by due date. -->
 <script setup lang="ts">
 type Band = 'current' | '1-30' | '31-60' | '61-90' | 'over-90'
 interface Debtor { key: string, name: string, owedMinor: number, daysOverdue: number, bands: Record<Band, number>, invoices: { id: string, number: string, dueOn: string, owedMinor: number, daysOverdue: number }[] }
@@ -8,7 +8,9 @@ const BANDS: Band[] = ['current', '1-30', '31-60', '61-90', 'over-90']
 const { t } = useT()
 const { day } = useDates()
 const text = useInvoiceText()
-const { data, status, error, refresh } = await useAPI<{ currency: string | null, totals: Record<Band, number>, debtors: Debtor[] }>('/api/invoicing/debtors', { key: 'invoicing:debtors' })
+const { data, status, error, refresh } = await useAPI<{ currency: string | null, totals: Record<Band, number>, debtors: Debtor[], canSeeBills: boolean }>('/api/invoicing/debtors', { key: 'invoicing:debtors' })
+const tab = ref<'to-us' | 'we-owe'>('to-us')
+const tabs = computed(() => [{ value: 'to-us', label: t('invoicing.screens.owed.to-us') }, { value: 'we-owe', label: t('invoicing.screens.owed.we-owe') }])
 const money = (minor: number) => text.money(minor, data.value?.currency ?? 'GBP')
 const facts = computed(() => BANDS.map(b => ({ label: t(`invoicing.screens.owed.bands.${b}`), value: money(data.value?.totals[b] ?? 0) })))
 const describe = (d: Debtor) => [
@@ -23,7 +25,17 @@ const invoiceLine = (i: Debtor['invoices'][number]) => [t('invoicing.screens.inv
     :title="t('invoicing.navigation.owed.label')"
     :description="t('invoicing.screens.owed.help')"
   >
+    <UTabs
+      v-if="data?.canSeeBills"
+      v-model="tab"
+      :items="tabs"
+      :content="false"
+      class="mb-6"
+      :aria-label="t('invoicing.navigation.owed.label')"
+    />
+    <InvoicingCreditors v-if="tab === 'we-owe'" />
     <DataBoundary
+      v-else
       :data="data"
       :status="status"
       :error="error"

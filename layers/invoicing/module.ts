@@ -72,6 +72,8 @@ export default defineModule({
     // Writes off what is outstanding; never by whoever issued it, an Owner included (I-26).
     'invoice.write-off': ability({ on: 'invoicing.invoice', risk: 'privileged', implies: ['invoice.view'] }),
     'bill.approve': ability({ on: 'invoicing.invoice', risk: 'privileged', implies: ['bill.view'] }),
+    // Records that bad debt relief on a written-off VAT invoice was claimed, so the report lists it once (I-45).
+    'vat.claim': ability({ on: 'invoicing.invoice', risk: 'privileged', implies: ['invoice.view'] }),
   }),
 
   tables,
@@ -107,6 +109,8 @@ export default defineModule({
       { id: 'other-income', name: 'Other income', kind: 'income' },
       { id: 'general-expenses', name: 'General expenses', kind: 'expense' },
     ],
+    // I-40: the receivable and payable agree with what is outstanding; and no profile leaves an account with entries uncoded.
+    'core.health-check': [{ id: 'invoicing.ledger-agrees', file: 'ledger-agrees' }, { id: 'invoicing.unmapped-accounts', file: 'unmapped-accounts' }],
     'core.record-resolver': [{ id: 'invoicing.export-profile', file: 'export-profile' }, { id: 'invoicing.invoice', file: 'invoice' }, { id: 'invoicing.series', file: 'series' }],
     // Money received against an invoice: the receivable is credited and the payment allocated (I-20, I-21).
     'payments.settlement': [{ id: 'invoicing' }],
@@ -142,6 +146,19 @@ export default defineModule({
           body: 'This is a reminder that **{{ amount }}** is still to pay on invoice **{{ number }}** from {{ theatre }}, due by {{ due }}.\n\n[See the invoice and how to pay]({{ link }})\n\nIf you have paid in the last few days, thank you, and please ignore this message.',
         },
       },
+    }, {
+      // A bill submitted for approval, to everyone who may approve it but whoever logged it (IE-20).
+      id: 'invoicing.bill-waiting',
+      category: 'transactional' as const,
+      side: 'members' as const,
+      channels: ['email' as const, 'inbox' as const],
+      variables: { supplier: 'text' as const, amount: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: 'A bill from {{ supplier }} is waiting for approval',
+          body: 'A bill from **{{ supplier }}** for **{{ amount }}** has been submitted and is waiting for someone to approve it or send it back.',
+        },
+      },
     }],
     'core.vocabulary': [{
       id: 'invoicing.write-off-reason',
@@ -157,6 +174,7 @@ export default defineModule({
       { id: 'invoicing.invoices', menu: 'console', group: 'money', section: 'everyday', to: '/console/invoicing/invoices', icon: 'i-lucide-receipt-text', ability: 'invoicing.invoice.view', order: 88 },
       { id: 'invoicing.bills', menu: 'console', group: 'money', section: 'everyday', to: '/console/invoicing/bills', icon: 'i-lucide-file-input', ability: 'invoicing.bill.view', order: 89 },
       { id: 'invoicing.owed', menu: 'console', group: 'money', section: 'everyday', to: '/console/invoicing/owed', icon: 'i-lucide-hourglass', ability: 'invoicing.invoice.view', order: 89 },
+      { id: 'invoicing.vat', menu: 'console', group: 'money', section: 'everyday', to: '/console/invoicing/vat', icon: 'i-lucide-percent', ability: 'invoicing.invoice.view', order: 90 },
       { id: 'invoicing.series', menu: 'admin', group: 'modules', to: '/admin/modules/invoicing/series', icon: 'i-lucide-list-ordered', ability: 'invoicing.settings.manage', order: 31 },
       { id: 'invoicing.exports', menu: 'console', group: 'money', section: 'everyday', to: '/console/invoicing/exports', icon: 'i-lucide-file-spreadsheet', ability: 'invoicing.export.take', order: 90 },
       { id: 'invoicing.export-profiles', menu: 'admin', group: 'modules', to: '/admin/modules/invoicing/exports', icon: 'i-lucide-file-cog', ability: 'invoicing.export.manage', order: 30 },

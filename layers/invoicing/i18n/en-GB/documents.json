@@ -28,5 +28,15 @@
   "invoicing.pdf.page": "Page {n} of {of}",
   "invoicing.pdf.credit-note": "Credit note",
   "invoicing.pdf.against": "Against invoice",
-  "invoicing.pdf.total-credited": "Total credited"
+  "invoicing.pdf.total-credited": "Total credited",
+  "invoicing.vat-csv.section": "Section",
+  "invoicing.vat-csv.code": "VAT code",
+  "invoicing.vat-csv.net": "Net",
+  "invoicing.vat-csv.vat": "VAT",
+  "invoicing.vat-csv.sales": "VAT on sales",
+  "invoicing.vat-csv.purchases": "VAT on purchases",
+  "invoicing.vat-csv.other": "Other VAT entries",
+  "invoicing.vat-csv.output": "Output VAT",
+  "invoicing.vat-csv.input": "Input VAT",
+  "invoicing.vat-csv.due": "To pay (negative to reclaim)"
 }

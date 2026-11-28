@@ -1,7 +1,9 @@
 // Bills in (Invoices and exports, IE-19 and IE-20; rules I-10, I-11, I-43, I-44): a supplier's bill
 // logged with its file, submitted, sent back or approved by someone else, and posted once.
 import { beforeAll, describe, expect, it } from 'vitest'
-import { changeSetting, createUnit, nowMs, setClock } from '#kit'
+import { changeSetting, createUnit, newId, nowMs, setClock } from '#kit'
+import { setAccessProvider } from '#kit/access'
+import { identityAccess } from '../../../core/server/identity/access'
 import { ensureSystemAccounts } from '#modules/finance'
 import upload from '../../../core/server/api/core/files/index.post'
 import listGet from '../../server/api/invoicing/bills/index.get'
@@ -13,8 +15,10 @@ import oneDelete from '../../server/api/invoicing/bills/[id].delete'
 import filePost from '../../server/api/invoicing/bills/[id]/file.post'
 import submitPost from '../../server/api/invoicing/bills/[id]/submit.post'
 import approvePost from '../../server/api/invoicing/bills/[id]/approve.post'
+import creditorsGet from '../../server/api/invoicing/creditors.get'
+import vatGet from '../../server/api/invoicing/vat/index.get'
 import returnPost from '../../server/api/invoicing/bills/[id]/return.post'
-import { call, deliver, env, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
+import { call, deliver, env, inContext, person, rows, server, setModule, testAccess } from '../../../../tests/integration/helpers'
 
 const NOV_24 = Date.UTC(2026, 10, 24, 12)
 const handle = server({
@@ -29,6 +33,8 @@ const handle = server({
   'POST /api/invoicing/bills/:id/submit': submitPost,
   'POST /api/invoicing/bills/:id/approve': approvePost,
   'POST /api/invoicing/bills/:id/return': returnPost,
+  'GET /api/invoicing/creditors': creditorsGet,
+  'GET /api/invoicing/vat': vatGet,
 })
 const logger = person(['invoicing.bill.log'])
 // Holds every bill ability, as an Owner would; still never approves a bill they logged.
@@ -68,6 +74,17 @@ async function uploadPdf(billId: string, actor = logger): Promise<string> {
   return body.id
 }
 
+/** An account in the database with a site-wide role of these abilities, as the live site would find it. */
+async function account(name: string, abilities: string[]): Promise<ReturnType<typeof person>> {
+  const id = newId('acc')
+  const roleId = newId('rol')
+  await env.DB.prepare("INSERT INTO core_accounts (id, name, origin, created_at, first_signed_in_at) VALUES (?, ?, 'invite', ?, ?)").bind(id, name, NOV_24, NOV_24).run()
+  await env.DB.prepare("INSERT INTO core_roles (id, key, name, fixed, opens_members_area, needs_managed_identity, expiry_rule, created_at) VALUES (?, ?, 'Test role', 0, 1, 0, 'none', ?)").bind(roleId, `role-${roleId.slice(-10)}`, NOV_24).run()
+  for (const a of abilities) await env.DB.prepare('INSERT INTO core_role_abilities (role_id, ability) VALUES (?, ?)').bind(roleId, a).run()
+  await env.DB.prepare("INSERT INTO core_grants (id, account_id, role_id, scope, starts_at, granted_by, granted_at) VALUES (?, ?, ?, 'site', ?, 'acc_testgranter', ?)").bind(newId('gra'), id, roleId, NOV_24 - 1000, NOV_24 - 1000).run()
+  return person([], { accountId: id, reassertedAt: NOV_24 })
+}
+
 let expense: string
 let n = 0
 const line = (extra: Record<string, unknown> = {}) => ({ description: 'Timber for the set', quantityMilli: 1000, unitMinor: 12000, accountId: expense, ...extra })
@@ -87,7 +104,7 @@ async function submitted(options: Parameters<typeof logged>[0] = {}): Promise<st
   const id = await logged(options)
   const fileId = await uploadPdf(id, options.actor ?? logger)
   expect((await json('POST', `/api/invoicing/bills/${id}/file`, { fileId }, options.actor ?? logger)).status).toBe(200)
-  const { version } = (await bill(id)).bill
+  const { version } = (await bill(id, options.actor ?? viewer)).bill
   const done = await json('POST', `/api/invoicing/bills/${id}/submit`, { version }, options.actor ?? logger)
   expect(done.status, JSON.stringify(done.body)).toBe(200)
   return id
@@ -217,7 +234,43 @@ describe('VAT on bills', () => {
       { key: 'invoicing.general-expenses', amount: 500, code: 'zero', tax: 0, forModule: null },
       { key: 'invoicing.payable', amount: -12501, code: 'none', tax: 0, forModule: null },
     ])
+    const report = (await json('GET', '/api/invoicing/vat?from=2026-11-01&to=2026-11-30', undefined, person(['invoicing.invoice.view', 'invoicing.bill.view']))).body.report
+    expect(report.purchases.map((r: { code: string, netMinor: number, taxMinor: number }) => [r.code, r.netMinor, r.taxMinor])).toEqual([['standard', 10000, 2001], ['zero', 500, 0]])
+    expect(report.inputMinor).toBe(2001)
     await set('finance.tax.registered', false)
+  })
+})
+
+describe('telling approvers, and what we owe', () => {
+  it('tells everyone who may approve a submitted bill but whoever logged it, once per submission (IE-20)', async () => {
+    // Approvers are found the way the live site finds them, from grants in the database.
+    const both = await account('Treasurer', ['invoicing.bill.log', 'invoicing.bill.approve'])
+    const second = await account('Second', ['invoicing.bill.approve', 'invoicing.bill.view'])
+    setAccessProvider({ ...identityAccess, actor: testAccess.actor })
+    try {
+      const id = await submitted({ actor: both })
+      const told = async () => (await rows<{ account: string }>("SELECT account_id AS account FROM core_notifications WHERE type_key = 'invoicing.bill-waiting' AND subject_id = ?", id)).map(r => r.account)
+      expect(await told()).toEqual([second.accountId])
+      const shown = (await bill(id, second)).bill
+      expect((await json('POST', `/api/invoicing/bills/${id}/return`, { version: shown.version, note: 'Wrong date.' }, second)).status).toBe(200)
+      expect((await json('POST', `/api/invoicing/bills/${id}/submit`, { version: (await bill(id, both)).bill.version }, both)).status).toBe(200)
+      expect(await told()).toEqual([second.accountId, second.accountId])
+    }
+    finally {
+      setAccessProvider(testAccess)
+    }
+  })
+
+  it('lists approved bills not yet paid, soonest due first, and needs the right to see bills (S5)', async () => {
+    const id = await submitted({ name: 'Nottingham Lighting' })
+    const { bill: shown } = await bill(id)
+    await json('POST', `/api/invoicing/bills/${id}/approve`, { version: shown.version, expectedTotalMinor: shown.totalMinor }, approver)
+    const owed = (await json('GET', '/api/invoicing/creditors', undefined, viewer)).body
+    expect(owed.bills.find((b: { id: string }) => b.id === id)).toMatchObject({ name: 'Nottingham Lighting', owedMinor: 12000, daysOverdue: 0 })
+    const dues = owed.bills.map((b: { dueOn: string }) => b.dueOn)
+    expect(dues).toEqual([...dues].sort())
+    expect(owed.owedMinor).toBe(owed.bills.reduce((n: number, b: { owedMinor: number }) => n + b.owedMinor, 0))
+    expect((await json('GET', '/api/invoicing/creditors', undefined, person(['invoicing.invoice.view']))).status).toBe(403)
   })
 })
 

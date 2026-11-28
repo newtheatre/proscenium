@@ -4,7 +4,7 @@
 // gross. An approver may send it back with a note instead.
 import { all, can, first, newId, nowMs, refuse, useSetting, type Actor, type UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
-import { attachFile } from '#modules/core'
+import { attachFile, holdersOf, notify } from '#modules/core'
 import { ledgerAccounts, listTaxCodes, postEntries, type EntryInput } from '#modules/finance'
 import { billFields, type BillInput } from '../shared/invoices'
 import { COLUMNS, dueFrom, lineRules, linesOf, partyOf, workedOf, workLine, writeLines, type Invoice, type Worked } from './invoices'
@@ -126,6 +126,15 @@ export async function submitBill(unit: UnitView, bill: Invoice, version: number)
     params: [dueOn < bill.issueOn! ? bill.issueOn : dueOn, nowMs(), bill.id, version],
   }).expect(1, changed)
   unit.audit({ action: 'state', record: ['invoicing.invoice', bill.id], detail: { from: 'draft', to: 'submitted' } })
+  await tellApprovers(unit, bill, version + 1)
+}
+
+/** IE-20: everyone who may approve the bill hears it is waiting, but whoever logged it. */
+async function tellApprovers(unit: UnitView, bill: Invoice, version: number): Promise<void> {
+  const to = (await holdersOf('invoicing.bill.approve', ['invoicing.invoice', bill.id])).filter(id => id !== bill.createdBy)
+  if (!to.length) return
+  const variables = { supplier: bill.billToName, amount: await formatMoney(bill.totalMinor, bill.currency) }
+  await notify(unit, 'invoicing.bill-waiting', { to, variables, dedupeKey: `${bill.id}:${version}`, subject: ['invoicing.invoice', bill.id] })
 }
 
 /** Refuses whoever logged the bill, under any of their merged accounts (I-10: four eyes, Owners included). */

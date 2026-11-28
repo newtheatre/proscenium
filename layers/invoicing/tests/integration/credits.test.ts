@@ -12,6 +12,11 @@ import issuePost from '../../server/api/invoicing/invoices/[id]/issue.post'
 import creditPost from '../../server/api/invoicing/invoices/[id]/credit.post'
 import writeOffPost from '../../server/api/invoicing/invoices/[id]/write-off.post'
 import paymentsPost from '../../server/api/invoicing/invoices/[id]/payments.post'
+import vatGet from '../../server/api/invoicing/vat/index.get'
+import vatCsvGet from '../../server/api/invoicing/vat/report.csv.get'
+import reliefPost from '../../server/api/invoicing/vat/relief/[id].post'
+import ledgerAgrees from '../../server/contributions/core.health-check/ledger-agrees'
+import unmappedAccounts from '../../server/contributions/core.health-check/unmapped-accounts'
 import { call, deliver, env, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
 
 const NOV_24 = Date.UTC(2026, 10, 24, 12)
@@ -23,6 +28,9 @@ const handle = server({
   'POST /api/invoicing/invoices/:id/credit': creditPost,
   'POST /api/invoicing/invoices/:id/write-off': writeOffPost,
   'POST /api/invoicing/invoices/:id/payments': paymentsPost,
+  'GET /api/invoicing/vat': vatGet,
+  'GET /api/invoicing/vat/report.csv': vatCsvGet,
+  'POST /api/invoicing/vat/relief/:id': reliefPost,
 })
 // Issues invoices and could credit them, but never one they issued.
 const issuer = person(['invoicing.invoice.issue', 'invoicing.payment.record', 'invoicing.invoice.credit', 'invoicing.invoice.write-off'])
@@ -47,8 +55,8 @@ const view = async (id: string, actor = issuer) => (await json('GET', `/api/invo
 
 let income: string
 let bank: string
-async function issued(lines: Record<string, unknown>[]): Promise<{ id: string, lines: { id: string, netMinor: number, taxMinor: number }[] }> {
-  const made = await json('POST', '/api/invoicing/invoices', { party: { kind: 'one-off' }, billToName: 'Lakeside Players', lines: lines.map(l => ({ description: 'Hire of the studio', quantityMilli: 1000, accountId: income, ...l })) })
+async function issued(lines: Record<string, unknown>[], extra: Record<string, unknown> = {}): Promise<{ id: string, lines: { id: string, netMinor: number, taxMinor: number }[] }> {
+  const made = await json('POST', '/api/invoicing/invoices', { party: { kind: 'one-off' }, billToName: 'Lakeside Players', ...extra, lines: lines.map(l => ({ description: 'Hire of the studio', quantityMilli: 1000, accountId: income, ...l })) })
   expect(made.status, JSON.stringify(made.body)).toBe(200)
   const { invoice } = await view(made.body.invoiceId)
   const done = await json('POST', `/api/invoicing/invoices/${invoice.id}/issue`, { version: invoice.version, expectedTotalMinor: invoice.totalMinor, send: false })
@@ -169,5 +177,86 @@ describe('write-offs', () => {
       { key: 'invoicing.receivable', amount: -7000, code: 'none', tax: 0 },
     ])
     expect((await json('POST', `/api/invoicing/invoices/${id}/write-off`, { reasonTermId: reason, expectedOutstandingMinor: 7000 }, chair)).body.code).toBe('invoicing.write-off.not-open')
+  })
+})
+
+describe('the VAT report (IE-41)', () => {
+  const reader = person(['invoicing.invoice.view', 'invoicing.bill.view'])
+  const claimer = person(['invoicing.vat.claim', 'invoicing.bill.view'])
+  const day = () => new Date(nowMs()).toISOString().slice(0, 10)
+  const report = async (from: string, to: string) => (await json('GET', `/api/invoicing/vat?from=${from}&to=${to}`, undefined, reader)).body.report
+  const vatOutputPosted = async (from: number, to: number) => (await rows<{ n: number | null }>(
+    "SELECT sum(-e.amount_minor) AS n FROM finance_entries e JOIN finance_accounts a ON a.id = e.account_id JOIN finance_postings p ON p.id = e.posting_id WHERE a.system_key = 'finance.vat-output' AND p.source_module = 'invoicing' AND p.occurred_at >= ? AND p.occurred_at < ?", from, to))[0]!.n ?? 0
+
+  it('needs the right to see bills as well as invoices', async () => {
+    expect((await json('GET', '/api/invoicing/vat', undefined, person(['invoicing.invoice.view']))).status).toBe(403)
+  })
+
+  it('counts output VAT by time of supply, less credit notes, agreeing with the VAT account (V-report-agrees)', async () => {
+    await set('finance.tax.number', 'GB123456789')
+    await set('finance.tax.registered', true)
+    const on = day()
+    const started = nowMs()
+    const { id, lines } = await issued([{ unitMinor: 10000, taxCode: 'standard' }])
+    expect((await json('POST', `/api/invoicing/invoices/${id}/credit`, { lines: [{ lineId: lines[0]!.id, netMinor: 5000 }], expectedTotalMinor: 6000 }, second)).status).toBe(200)
+    const today = await report(on, on)
+    expect(today.sales).toEqual([expect.objectContaining({ code: 'standard', netMinor: 5000, taxMinor: 1000 })])
+    expect(today.outputMinor).toBe(1000)
+    expect(today.outputMinor).toBe(await vatOutputPosted(started, nowMs() + 1))
+    const csv = await (await call(handle, 'GET', `/api/invoicing/vat/report.csv?from=${on}&to=${on}`, { actor: reader })).text()
+    expect(csv.split('\r\n')).toEqual(expect.arrayContaining(['VAT on sales,Standard rate,50.00,10.00', 'Output VAT,,,10.00', 'To pay (negative to reclaim),,,10.00']))
+    // Supplied earlier, it counts on the day of supply, not the day it was issued.
+    await issued([{ unitMinor: 3000, taxCode: 'standard' }], { suppliedOn: '2026-11-02' })
+    expect((await report(on, on)).outputMinor).toBe(1000)
+    expect((await report('2026-11-02', '2026-11-02')).sales).toEqual([expect.objectContaining({ code: 'standard', netMinor: 3000, taxMinor: 600 })])
+  })
+
+  it('under cash accounting counts a part-paid invoice\'s VAT in proportion to the money received', async () => {
+    await set('finance.tax.scheme', 'cash')
+    advanceClock(DAY)
+    const on = day()
+    const { id } = await issued([{ unitMinor: 10000, taxCode: 'standard' }])
+    expect((await report(on, on)).sales).toEqual([])
+    expect((await json('POST', `/api/invoicing/invoices/${id}/payments`, { amountMinor: 6000, providerAccountId: bank, receivedOn: on, reference: 'HALF' }, second)).status).toBe(200)
+    const paid = await report(on, on)
+    expect(paid.sales).toEqual([expect.objectContaining({ code: 'standard', netMinor: 5000, taxMinor: 1000 })])
+    expect(paid).toMatchObject({ scheme: 'cash', outputMinor: 1000, relief: [] })
+    await set('finance.tax.scheme', 'standard')
+  })
+
+  it('lists a written-off VAT invoice as bad debt relief once six months have passed, until the claim is recorded (V-bad-debt-relief)', async () => {
+    const { id } = await issued([{ unitMinor: 10000, taxCode: 'standard' }])
+    advanceClock(121 * DAY)
+    const reason = (await rows<{ id: string }>("SELECT id FROM core_terms WHERE vocabulary_key = 'invoicing.write-off-reason' AND slug = 'customer-gone'"))[0]!.id
+    expect((await json('POST', `/api/invoicing/invoices/${id}/write-off`, { reasonTermId: reason, expectedOutstandingMinor: 12000 }, chair)).status).toBe(200)
+    const listed = async () => (await report(day(), day())).relief.filter((r: { invoiceId: string }) => r.invoiceId === id)
+    expect(await listed()).toEqual([])
+    advanceClock(100 * DAY)
+    expect(await listed()).toEqual([expect.objectContaining({ writtenOffMinor: 12000, vatMinor: 2000 })])
+    await set('finance.tax.scheme', 'cash')
+    expect(await listed()).toEqual([])
+    await set('finance.tax.scheme', 'standard')
+    expect((await json('POST', `/api/invoicing/vat/relief/${id}`, {}, reader)).status).toBe(403)
+    expect((await json('POST', `/api/invoicing/vat/relief/${id}`, {}, claimer)).status).toBe(200)
+    expect(await listed()).toEqual([])
+    expect((await json('POST', `/api/invoicing/vat/relief/${id}`, {}, claimer)).body.code).toBe('invoicing.vat.no-relief')
+    await set('finance.tax.registered', false)
+  })
+})
+
+describe('health checks', () => {
+  it('finds Debtors in the ledger agreeing with what is outstanding, and names a difference (I-40)', async () => {
+    expect((await inContext(() => ledgerAgrees.check())).state).toBe('ok')
+    const [open] = await rows<{ id: string }>("SELECT id FROM invoicing_invoices WHERE direction = 'out' AND kind = 'invoice' AND state = 'open' AND allocated_minor < total_minor LIMIT 1")
+    await env.DB.prepare('UPDATE invoicing_invoices SET allocated_minor = allocated_minor + 1 WHERE id = ?').bind(open!.id).run()
+    const found = await inContext(() => ledgerAgrees.check())
+    expect(found.state).toBe('failing')
+    expect(found.sentence).toContain('Debtors')
+    await env.DB.prepare('UPDATE invoicing_invoices SET allocated_minor = allocated_minor - 1 WHERE id = ?').bind(open!.id).run()
+  })
+
+  it('names an export profile with accounts that have entries and no code', async () => {
+    const found = await inContext(() => unmappedAccounts.check())
+    expect(found.state).toBe('failing')
   })
 })

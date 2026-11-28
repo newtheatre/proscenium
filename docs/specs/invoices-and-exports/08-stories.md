@@ -190,3 +190,36 @@ Credit notes out and writing off a debt. Where the build differs from the parts 
 - An invoice's shown state gains Credited and Written off, from the last allocation that settled it.
 - Supplier credit notes (bill credit notes, approved like a bill) follow with paying bills.
 - The treasurer's role template gains `invoicing.invoice.credit`; write-off is left to the Owner.
+
+## As built: the VAT report, health checks and what we owe, slice 5 (IE-41, IE-28, S5)
+
+The VAT report, the two health checks, the notice to approvers that slice 3 left out, and S5's We owe
+tab. Where the build differs from the parts above:
+
+- The report reads this module's own invoices, credit notes and bills from its own rows, because only
+  it knows their time of supply and which payment met which invoice; every other module's coded
+  entries come through Finance's `taxTotals`, leaving this module out. Under the standard scheme a
+  line counts on its invoice's `supplied_on`, else `issue_on`; under cash accounting each payment (and
+  reversal) counts on its allocation date for its share of the invoice's lines, rounded per code.
+  Credit allocations are not money, so under cash accounting a credit note changes nothing until
+  money moves.
+- Other modules' VAT on Finance's two VAT accounts that no coded entry accounts for (a journal, such
+  as a bad debt relief claim) is shown as "Other VAT entries" and counts in the totals, so the totals
+  always equal the accounts' movement.
+- Bad debt relief (I-45) lists a written-off VAT invoice once six months have passed since the later
+  of its due date and time of supply, with the written-off share of its VAT, under the standard
+  scheme only. "Mark as claimed" records `relief_claimed_on` and `relief_claimed_by` on the invoice
+  (two columns added by ALTER TABLE) under the new ability `invoicing.vat.claim`, which the
+  treasurer's role template gains; the journal itself is the treasurer's in Finance, since Finance
+  has no prefilled journal screen yet.
+- The screen and its download need `invoice.view` and `bill.view` together; the download is the same
+  figures as a CSV, amounts in pounds as plain numbers. The screen says so when the theatre is not
+  registered rather than hiding the menu entry, since navigation cannot follow a setting.
+- `invoicing.ledger-agrees` compares Debtors with open invoices out less open credit notes' money to
+  give back, and Creditors with open bills; `invoicing.unmapped-accounts` runs each unarchived
+  profile's coverage over the whole ledger.
+- `invoicing.bill-waiting` (email and inbox) goes on each submission to every holder of
+  `bill.approve` for the bill but its logger, deduplicated per submission, so a bill sent back and
+  submitted again is announced again. There is no bulk lane in core's notifications yet.
+- S5 gains tabs, Owed to us and We owe, the second for holders of `bill.view`: approved bills not yet
+  paid, soonest due first, with the total and what is overdue.

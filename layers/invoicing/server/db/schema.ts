@@ -196,6 +196,9 @@ export const invoices = defineTable('invoicing_invoices', {
   payTokenHash: col.internal(text('pay_token_hash')),
   payTokenExpiresAt: col.timestamp('pay_token_expires_at'),
   remindersOn: col.internal(integer('reminders_on', { mode: 'boolean' }).notNull().default(true)),
+  // Bad debt relief on a written-off VAT invoice, recorded once it is claimed so it is listed once (I-45).
+  reliefClaimedOn: col.localDate('relief_claimed_on'),
+  reliefClaimedBy: col.account('relief_claimed_by', { role: 'actor', onMerge: 'alias', nullable: true }),
   // Raised by every change to a draft and by issue, so a stale screen cannot overwrite a newer one.
   version: col.internal(integer('version').notNull().default(0)),
   createdBy: col.account('created_by', { role: 'actor', onMerge: 'alias', nullable: true }),
