@@ -478,5 +478,14 @@
   "spaces.requests.bumps-help": "Each booker is told at once, with the reason and who to talk to.",
   "spaces.requests.bumps-line": "{title}, booked by {name}, {when}",
   "spaces.requests.override-help": "Only if you may override: say why the booking in the way should still be moved aside. It is recorded.",
-  "spaces.displace.note.higher-tier": "A booking with a higher priority needs the room at that time."
+  "spaces.displace.note.higher-tier": "A booking with a higher priority needs the room at that time.",
+  "spaces.displace.note.origin-removed": "This kit is no longer available for booking.",
+  "spaces.origin.check.bookable": "Bookable in Spaces",
+  "spaces.origin.check.paused": "Bookable in Spaces, paused while it is out of use",
+  "spaces.origin.check.not-bookable": "Not bookable in Spaces",
+  "spaces.origin.booked": "Booked in Spaces",
+  "spaces.origin.offer.title": "Make {name} bookable",
+  "spaces.origin.offer.description": "Members can then book it as they book a room. Its name, home venue and requirements come from where it is kept, and it is never booked while it is lent out.",
+  "spaces.origin.offer.action": "Make bookable",
+  "spaces.origin.made": "{name} is now bookable"
 }

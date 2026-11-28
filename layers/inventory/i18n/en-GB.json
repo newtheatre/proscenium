@@ -317,6 +317,7 @@
   "inventory.loan.free": "Free then",
   "inventory.loan.unfree.taken": "Promised elsewhere then",
   "inventory.loan.unfree.not-usable": "Cannot be lent",
+  "inventory.loan.unfree.booked": "Booked for something else then",
   "inventory.loan.remove-line": "Take off",
   "inventory.loan.actions-for": "Actions for {name}",
   "inventory.loan.decline-note": "Note to the borrower",

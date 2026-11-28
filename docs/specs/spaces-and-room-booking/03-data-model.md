@@ -38,6 +38,7 @@ All five prefixes are time-sorted. None is a secret, and nothing in this module 
 | `always_open` | boolean | not null, default false | internal | keep | True ignores opening hours |
 | `max_length_minutes` | integer | nullable, greater than 0 | internal | keep | Tightens the purpose's limit. Null means no tighter limit |
 | `guidance` | text | markdown | internal | keep | House rules shown on the request form |
+| `origin` | text | nullable, unique where set; resources only | internal | keep | Another module's record this resource is, such as `inventory.item:kit_…` (SP-49). Its name, home venue and requirements are copied from the origin when it is made |
 | `colour` | text | nullable, one of calendar-1 to calendar-8, Interface's eight named calendar colours | internal | keep |  |
 | requirements | JSON | not null, default empty list | internal | keep | Requirement references as plain text, \<source>:\<id> or fact:\<name>. No foreign key, and Spaces never reads inside one. Rule P13 |
 | `state` | text | not null, default `active`, one of `active`, `paused`, `archived` | internal | keep | Paused takes no new requests and keeps what is booked |
