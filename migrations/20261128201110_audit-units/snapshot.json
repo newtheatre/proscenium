@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "231aa479-1c80-4619-a771-d257849ea63a",
+  "id": "2cc8c95c-6676-4384-a268-7908d67babef",
   "prevIds": [
     "63556b12-bfc6-4604-a5e1-14f4e4268d69"
   ],
@@ -33522,6 +33522,20 @@
         },
         {
           "value": "at",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "core_audit",
+      "name": "core_audit_unit",
+      "columns": [
+        {
+          "value": "unit_id",
           "isExpression": false
         }
       ],
