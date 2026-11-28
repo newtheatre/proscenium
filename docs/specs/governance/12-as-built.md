@@ -45,7 +45,36 @@ The module `governance` is switchable. It has five tables, all from part 2: `gov
 
 **Not yet built.**
 
-- the console screens (next slice)
 - the public committee page and the term-started message that asks for consent (GV-05, GV-06)
 - "Your posts" (GV-22)
 - everything from the document register onwards
+
+## The console's Committee, Body and Post screens (part 5)
+
+The Committee screen (`/console/governance`, menu Governance > Committee, ability
+`governance.term.view`) lists every live body the reader may see, in order, each with its posts in
+constitution order. A post's row says who holds it and until when, and shows **Vacant** or how many
+seats are free; **Name hidden** marks a holder who has not agreed to be named publicly. Whoever
+records terms sees **Record a term** on a row with a free seat; right-clicking a row, or its menu,
+offers recording, ending each holder's term and editing the post.
+
+- **New body** (ability `governance.body.manage`) opens a dialog: name, description and whether it
+  shows on the public page. **New post** opens a side panel: name, key (filled from the name until
+  edited), what the post does, the post's own address, seats, how long a term lasts (number of days
+  only when the rule asks for it), whether it is filled by election, and whether it is listed.
+- The Body screen (`/console/governance/bodies/:id`) shows one body, archived or not, with its
+  posts, posts count, free seats and whether it is public. Edit body and Archive or Restore are in
+  its menu; archiving offers Undo.
+- The Post screen (`/console/governance/posts/:id`) shows every term of the post, newest first,
+  with its state (Starts later, In office, Ended), capacity, dates and end reason. **Record a term**
+  is the main action; a term not yet ended can be ended from its row.
+- Record a term picks the person from `GET /api/governance/posts/:id/people` (ability
+  `governance.term.manage` on the post, at least three letters), so recording terms does not need
+  the site-wide people search. The end date is left empty to follow the post's rule.
+- End a term asks why and the last day in office. **Recorded in error** asks no date: the term is
+  removed from history (its last day becomes the day before it started).
+
+Routes added: `GET /api/governance/committee` (`{ bodies, mayManageBodies }`), `GET
+/api/governance/bodies/:id` (one body's view and `mayManageBody`) and the people picker above. A
+member of one body, holding `governance.term.view` through **Member of a body**, sees only that body
+on the Committee screen and is refused another's Body screen.

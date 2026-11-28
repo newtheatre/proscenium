@@ -1,7 +1,7 @@
 // Governance's gate, part one (GV-01 to GV-04; test plan "Terms and seats", "Facts and authority"):
 // bodies and posts, terms guarded by seats, requirements and the not-yourself rule, ending and
 // resigning, and the two facts that bring authority from the first to the last day, London time.
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished } from 'vitest'
 import { can, changeSetting, createUnit, fact, factHolders, newId, setAccessProvider, setClock } from '#kit'
 import { resetRateLimits } from '#kit/ratelimit'
 import { pinnedFactAbilityMap } from '../../../core/server/identity/grants'
@@ -16,6 +16,9 @@ import termsPost from '../../server/api/governance/posts/[id]/terms.post'
 import endPost from '../../server/api/governance/terms/[id]/end.post'
 import resignPost from '../../server/api/governance/terms/[id]/resign.post'
 import listingPut from '../../server/api/governance/terms/[id]/listing.put'
+import committeeGet from '../../server/api/governance/committee.get'
+import bodyGet from '../../server/api/governance/bodies/[id].get'
+import peopleGet from '../../server/api/governance/posts/[id]/people.get'
 import { currentTerms, nextTerm } from '../../server/services'
 
 const handle = server({
@@ -29,6 +32,9 @@ const handle = server({
   'POST /api/governance/terms/:id/end': endPost,
   'POST /api/governance/terms/:id/resign': resignPost,
   'PUT /api/governance/terms/:id/listing': listingPut,
+  'GET /api/governance/committee': committeeGet,
+  'GET /api/governance/bodies/:id': bodyGet,
+  'GET /api/governance/posts/:id/people': peopleGet,
 })
 const MANAGE = ['governance.body.manage', 'governance.post.manage', 'governance.term.view', 'governance.term.manage']
 const AUG_1 = Date.parse('2026-08-01T11:00:00Z')
@@ -280,5 +286,51 @@ describe('services and listing (GV-06, part 4)', () => {
     expect((await req('PUT', `/api/governance/terms/${term}/listing`, { showName: true, displayName: 'S. Person' }, holder)).status).toBe(200)
     expect((await inContext(() => currentTerms({ postId: p })))[0]).toMatchObject({ showName: true, name: 'S. Person' })
     expect(await inContext(() => nextTerm(p))).toEqual({ from: '2027-08-01', to: '2028-07-31' })
+  })
+})
+
+describe('the console\'s Committee screen (part 5)', () => {
+  const rowOf = (view: any, bodyId: string, postId: string) =>
+    view.bodies.find((x: any) => x.body.id === bodyId).posts.find((x: any) => x.post.id === postId)
+
+  it('shows each post\'s holders and empty seats, and leaves archived bodies off', async () => {
+    const b = await body()
+    const shared = await post(b, { seats: 2 })
+    const single = await post(b)
+    await record(shared, await account('First Holder'))
+    const gone = await body()
+    await req('PATCH', `/api/governance/bodies/${gone}`, { archived: true })
+    const view = (await req('GET', '/api/governance/committee')).body
+    expect(view.mayManageBodies).toBe(true)
+    expect(rowOf(view, b, shared)).toMatchObject({ vacancies: 1, holders: [{ name: 'First Holder', showName: false }] })
+    expect(rowOf(view, b, single)).toMatchObject({ vacancies: 1, holders: [] })
+    expect(view.bodies.find((x: any) => x.body.id === b)).toMatchObject({ mayEditPosts: true, mayManageTerms: true })
+    expect(view.bodies.some((x: any) => x.body.id === gone)).toBe(false)
+    expect((await req('GET', `/api/governance/bodies/${gone}`)).body).toMatchObject({ body: { archived: true }, mayManageBody: true })
+  })
+
+  it('lets a body\'s members read it but not change it', async () => {
+    setAccessProvider({ ...testAccess, factAbilities: async () => ({ 'governance.member-of': ['governance.term.view'] }) })
+    onTestFinished(() => setAccessProvider(testAccess))
+    const b = await body()
+    const other = await body()
+    const p = await post(b)
+    const member = await someone([], 'Member')
+    await record(p, member.accountId!)
+    const view = (await req('GET', '/api/governance/committee', undefined, member)).body
+    expect(view.mayManageBodies).toBe(false)
+    expect(view.bodies.find((x: any) => x.body.id === b)).toMatchObject({ mayEditPosts: false, mayManageTerms: false })
+    expect(view.bodies.some((x: any) => x.body.id === other)).toBe(false)
+    expect((await req('GET', `/api/governance/bodies/${other}`, undefined, member)).status).toBe(403)
+    expect((await req('GET', '/api/governance/committee', undefined, await someone())).status).toBe(403)
+    expect((await req('GET', `/api/governance/posts/${p}/people?q=Member`, undefined, member)).status).toBe(403)
+  })
+
+  it('finds people for a term only for whoever records terms of the post', async () => {
+    const p = await post(await body())
+    await account('Findable Person')
+    const found = await req('GET', `/api/governance/posts/${p}/people?q=Findable`)
+    expect(found.status).toBe(200)
+    expect(found.body.people.map((x: { label: string }) => x.label)).toContain('Findable Person')
   })
 })

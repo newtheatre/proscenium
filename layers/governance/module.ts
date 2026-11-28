@@ -54,6 +54,9 @@ export default defineModule({
   },
 
   contributes: {
+    'core.navigation': [
+      { id: 'governance.committee', menu: 'console', group: 'governance', section: 'everyday', to: '/console/governance', match: '/console/governance', icon: 'i-lucide-landmark', ability: 'governance.term.view', order: 10 },
+    ],
     'core.record-resolver': [
       { id: 'governance.body', file: 'body' },
       { id: 'governance.post', file: 'post' },
