@@ -37,6 +37,8 @@ export default defineNuxtConfig({
   srcDir: 'site/app',
   serverDir: 'site/server',
   compatibilityDate: COMPATIBILITY_DATE,
+  // Off: the Worker's maps are never uploaded, and making them took the build past its 4 GB heap.
+  sourcemap: { server: false, client: false },
 
   nitro: {
     preset: 'cloudflare_module',
