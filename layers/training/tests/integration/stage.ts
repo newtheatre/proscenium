@@ -75,6 +75,12 @@ import routeOptions from '../../server/api/training/competencies/route-options.g
 import consoleSessions from '../../server/api/training/console/sessions.get'
 import sessionOptions from '../../server/api/training/console/session-options.get'
 import sessionPeople from '../../server/api/training/sessions/[id]/people.get'
+import consoleRecords from '../../server/api/training/console/records/index.get'
+import recordOptions from '../../server/api/training/console/records/options.get'
+import exportRecords from '../../server/api/training/console/records/export.get'
+import consoleMatrix from '../../server/api/training/console/matrix/index.get'
+import exportMatrix from '../../server/api/training/console/matrix/export.get'
+import personTraining from '../../server/api/training/people/[id]/training.get'
 
 export const training = server({
   'GET /api/training/courses': listCourses,
@@ -148,6 +154,12 @@ export const training = server({
   'GET /api/training/competencies/route-options': routeOptions,
   'GET /api/training/console/session-options': sessionOptions,
   'GET /api/training/sessions/:id/people': sessionPeople,
+  'GET /api/training/console/records': consoleRecords,
+  'GET /api/training/console/records/options': recordOptions,
+  'GET /api/training/console/records/export': exportRecords,
+  'GET /api/training/console/matrix': consoleMatrix,
+  'GET /api/training/console/matrix/export': exportMatrix,
+  'GET /api/training/people/:id/training': personTraining,
 })
 
 /** 24 November 2026, 10:00 in London. */
@@ -174,6 +186,12 @@ export interface Answer<T = Body> { status: number, body: T }
 export async function req<T = Body>(actor: Actor, method: string, path: string, body?: unknown): Promise<Answer<T>> {
   const response = await call(training, method, path, { actor, body, headers: { 'idempotency-key': newId('req') } })
   return { status: response.status, body: await response.json() as T }
+}
+
+/** A route's answer as text, for a file such as an export. */
+export async function text(actor: Actor, path: string): Promise<{ status: number, text: string }> {
+  const response = await call(training, 'GET', path, { actor })
+  return { status: response.status, text: await response.text() }
 }
 
 /** A person with an account row, holding these abilities site-wide. */
