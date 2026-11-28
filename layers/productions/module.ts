@@ -2,7 +2,7 @@
 // The gate is the team: positions in core.department, team members credited in core, and the three facts
 // that give leads and stage management their authority (PD-01 to PD-04). Later slices add to this file.
 import { z } from 'zod'
-import { ability, defineAbilities, defineFacts, defineModule, defineRecords, defineSettings, event, factDecl, point, setting } from '#kit'
+import { ability, defineAbilities, defineFacts, defineModule, defineRecords, defineSettings, event, factDecl, point, setting, task } from '#kit'
 import { tables } from './server/db/schema'
 
 const change = 'productions.settings.manage'
@@ -19,6 +19,9 @@ export default defineModule({
   // Part 6. Every number is a proposed default for the workshops.
   settings: defineSettings('productions', {
     'team.offer-credits': setting.boolean({ default: true, change, audience: 'staff' }),
+    'tasks.remind-before': setting.duration({ default: '3d', min: '0d', max: '30d', units: ['day'], change, audience: 'staff' }),
+    'tasks.digest': setting.choice({ default: 'weekly', options: ['off', 'daily', 'weekly'], change, audience: 'staff' }),
+    'tasks.digest-day': setting.choice({ default: 'monday', options: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'], change, audience: 'staff' }),
   }),
 
   records: defineRecords('productions', {
@@ -58,6 +61,12 @@ export default defineModule({
     }),
   },
 
+  tasks: {
+    // Part 3 "Remind" (PD-19): owners' reminders, and the leads' digest on the setting's days.
+    'productions.remind-tasks': task({ dailyAt: '08:00' }),
+    'productions.send-digest': task({ dailyAt: '08:00' }),
+  },
+
   events: {
     announces: {
       'productions.team-member.added': event({ version: 1, payload: member, internal: true }),
@@ -82,6 +91,35 @@ export default defineModule({
       { id: 'productions.positions', menu: 'console', group: 'programme', section: 'setup', to: '/console/programme/positions', match: '/console/programme/positions', icon: 'i-lucide-id-card', ability: 'productions.position.manage', order: 40 },
     ],
     'productions.schedule-entry': [{ id: 'performances', file: 'performances' }],
+    'core.notification-type': [{
+      id: 'productions.task.reminder',
+      category: 'transactional' as const,
+      side: 'members' as const,
+      channels: ['email' as const, 'inbox' as const],
+      link: '/members/productions',
+      variables: { list: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: 'Production tasks due soon',
+          body: 'These production tasks are yours and due soon:\n\n{{ list }}\n\nTick each one off in the production\'s workspace when it is done.',
+          action: 'See my productions',
+        },
+      },
+    }, {
+      id: 'productions.task.digest',
+      category: 'transactional' as const,
+      side: 'members' as const,
+      channels: ['email' as const, 'inbox' as const],
+      link: '/members/productions',
+      variables: { list: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: 'Your productions: overdue and coming tasks',
+          body: 'Here is where the productions you lead stand:\n\n{{ list }}',
+          action: 'See my productions',
+        },
+      },
+    }],
     'core.record-tab': [
       { id: 'productions.team', record: 'core.production', ability: 'productions.team.view', component: 'ProductionsTeamTab', order: 20 },
       { id: 'productions.tasks', record: 'core.production', ability: 'productions.task.view', component: 'ProductionsTasksTab', order: 21 },

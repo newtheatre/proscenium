@@ -14,7 +14,8 @@ const NARROW: Record<TeamFact, SQL> = {
   'stage-management': sql` AND d.slug = 'stage-management'`,
 }
 
-async function currentRows(kind: TeamFact, productionId?: string): Promise<SQL> {
+/** The FROM and WHERE of current team rows (aliases m, pos, d and p), for callers that select from them. */
+export async function currentRows(kind: TeamFact, productionId?: string): Promise<SQL> {
   const standing = (await useSetting('core.programme.team-standing-after') as number) * 1000 // not-policy: seconds to milliseconds
   const on = await today()
   return sql`FROM productions_team_members m

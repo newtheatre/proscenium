@@ -77,9 +77,25 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
   (record tab and workspace) has the Open, Mine, Milestones and Done views, a search, a square box to
   tick with Undo, and a menu (also on right click) for not needed, reopen and edit.
 
+## Reminders and the digest (PD-19)
+
+- **Reminders.** `productions.remind-tasks` runs daily at 08:00. Each owner (the person named, or
+  everyone holding the owning position on the production now) gets one `productions.task.reminder`
+  listing every open dated task of theirs due by today plus `productions.tasks.remind-before`,
+  overdue ones included, so an overdue task is mentioned each day until it is ticked. The dedupe
+  key is the day, so a second run that day writes nothing. A setting of 0 days sends none.
+- **Digest.** `productions.send-digest` also runs daily at 08:00 and sends only on the settings'
+  days (every day, the weekly day, or never). Each lead of a current production gets one
+  `productions.task.digest` covering all the productions they lead: per production, what is
+  overdue and what is coming before the next digest plus the reminder period. A lead with nothing
+  to report gets nothing.
+- Only productions whose team is still current (core's standing period) are reminded of.
+- `productions.tasks.digest-day` is always shown on the settings page; the kit has no way yet to
+  show a setting only for one value of another.
+
 ## Not built yet
 
 - PD-07 (offer credited people), PD-08 (contact sheet), the PD-09 daily job, PD-10 (telling the
   person) and PD-42 (training requirements: the column exists, nothing reads it).
 - The preset roles of part 6 (`production-lead`, `technical-manager`, `committee-member`).
-- PD-18 and PD-19 (reminders and the digest), rights and licences, show reports.
+- PD-18 (closing from Governance and Rehearsals), rights and licences, show reports.
