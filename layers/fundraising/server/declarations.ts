@@ -4,7 +4,7 @@
 import { z } from 'zod'
 import { first, linkTokens, newId, nowMs, refuse, siteUrl, today, useSetting, type UnitView } from '#kit'
 import { currentPolicyVersion, notify, notifyAddress } from '#modules/core'
-import { declarationsOf, giftAidOn, onReceipt, pastFourYears, refreshDonor, type Covering, type Donor, type Reason } from './gift-aid'
+import { declarationById, declarationsOf, giftAidOn, onReceipt, pastFourYears, refreshDonor, type Change, type Covering, type Donor, type Reason } from './gift-aid'
 import { amountWords } from './words'
 
 export const declarationFields = z.object({
@@ -37,7 +37,17 @@ function postcodeOf(fields: DeclarationFields): string | null {
   return `${match![1]} ${match![2]}`
 }
 
-interface Making { donor: Donor, fields: DeclarationFields, donationId: string | null, method: 'online' | 'paper', recordedBy?: string | null }
+export interface Making {
+  donor: Donor
+  fields: DeclarationFields
+  donationId: string | null
+  method: 'online' | 'paper'
+  recordedBy?: string | null
+  // Staff entering a paper form give the day it was signed; superseding names the one replaced.
+  madeOn?: string
+  coversFrom?: string
+  supersedes?: string
+}
 
 /** The wording the donor was shown, still current, and the postcode as HMRC takes it. */
 async function checked(making: Making): Promise<{ charity: string, versionId: string, postcode: string | null }> {
@@ -49,18 +59,28 @@ async function checked(making: Making): Promise<{ charity: string, versionId: st
   return { charity: wording!.charity, versionId: (await currentPolicyVersion('gift-aid'))!.id, postcode }
 }
 
+/** G7: the enduring declaration a new one ends: the one named, or the donor's in force. */
+async function replaced(making: Making): Promise<Covering | undefined> {
+  if (making.fields.scope === 'single') return undefined
+  if (making.supersedes) return await declarationById(making.supersedes) ?? undefined
+  return (await declarationsOf(making.donor)).find(d => d.kind === 'enduring' && d.endsOn === null)
+}
+
 /** Adds a declaration to the unit, ending the enduring one it supersedes, and tells the donor. */
-export async function declare(unit: UnitView, making: Making): Promise<Covering> {
+export async function declare(unit: UnitView, making: Making): Promise<{ made: Covering, change: Change }> {
   const { donor, fields } = making
   const { charity, versionId, postcode } = await checked(making)
-  const madeOn = await today()
+  const madeOn = making.madeOn ?? await today()
   const at = nowMs()
   const id = newId('gdc')
   const single = fields.scope === 'single'
   const by = making.recordedBy ?? null
-  const superseded = single ? undefined : (await declarationsOf(donor)).find(d => d.kind === 'enduring' && d.endsOn === null)
-  if (superseded) unit.add({ sql: "INSERT INTO fundraising_declaration_ends (declaration_id, ends_on, reason, recorded_by, created_at) VALUES (?, ?, 'superseded', ?, ?)", params: [superseded.id, madeOn, by, at] })
-  const coversFrom = single ? madeOn : pastFourYears(madeOn)
+  const superseded = await replaced(making)
+  if (superseded) {
+    unit.add({ sql: "INSERT INTO fundraising_declaration_ends (declaration_id, ends_on, reason, recorded_by, created_at) SELECT ?, ?, 'superseded', ?, ? WHERE NOT EXISTS (SELECT 1 FROM fundraising_declaration_ends WHERE declaration_id = ?)", params: [superseded.id, madeOn, by, at, superseded.id] })
+      .expect(1, { code: 'fundraising.declaration.ended', reason: 'That declaration has already ended.' })
+  }
+  const coversFrom = making.coversFrom ?? (single ? madeOn : pastFourYears(madeOn))
   const donationId = single ? making.donationId : null
   unit.add({
     sql: `INSERT INTO fundraising_declarations (id, account_id, contact_email, title, first_name, last_name, house, postcode, address, overseas, kind, donation_id, covers_from, made_on, method, wording_version_id, supersedes_id, recorded_by, created_at)
@@ -70,7 +90,8 @@ export async function declare(unit: UnitView, making: Making): Promise<Covering>
   })
   unit.audit({ action: 'create', record: ['fundraising.declaration', id], detail: { kind: fields.scope, method: making.method } })
   await confirm(unit, donor, { id, scope: fields.scope, charity })
-  return { id, kind: fields.scope, donationId, coversFrom, madeOn, createdAt: at, endsOn: null }
+  const made: Covering = { id, kind: fields.scope, donationId, coversFrom, madeOn, createdAt: at, endsOn: null }
+  return { made, change: { add: [made], end: superseded ? { id: superseded.id, endsOn: madeOn } : undefined } }
 }
 
 async function confirm(unit: UnitView, donor: Donor, made: { id: string, scope: 'single' | 'enduring', charity: string }): Promise<void> {
@@ -99,8 +120,8 @@ export async function declareForGift(unit: UnitView, gift: GiftForGiftAid, field
   // Claims the gift first, so a second declaration made at the same moment finds it taken.
   unit.add({ sql: "UPDATE fundraising_donations SET gift_aid_link_hash = NULL WHERE id = ? AND gift_aid = 'ineligible' AND gift_aid_reason = 'no-declaration'", params: [gift.id] })
     .expect(1, { code: 'fundraising.gift-aid.not-needed', reason: 'Gift Aid was added to this gift a moment ago.' })
-  const made = await declare(unit, { donor, fields, donationId: gift.id, method: 'online' })
-  await refreshDonor(unit, donor, [made])
+  const { change } = await declare(unit, { donor, fields, donationId: gift.id, method: 'online' })
+  await refreshDonor(unit, donor, change)
 }
 
 /**
