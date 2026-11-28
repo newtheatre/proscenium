@@ -32,6 +32,16 @@
     "search:make": "bun scripts/search-indexes.ts make",
     "verify": "bun run check && bun run test && bun run test:browser"
   },
+  "cloudflare": {
+    "bindings": {
+      "CORE_ENCRYPTION_KEY": {
+        "description": "Seals stored keys and personal details. Any long random string: generate one with `openssl rand -hex 32` and keep a copy in your password manager. **If it is lost or changed, what it sealed cannot be read.**"
+      },
+      "CORE_SESSION_KEY": {
+        "description": "Signs sign-in links, codes and sessions. Any long random string, different from the one above: generate one with `openssl rand -hex 32`. Changing it later signs everyone out."
+      }
+    }
+  },
   "dependencies": {
     "@dnd-kit/abstract": "^0.5.3",
     "@dnd-kit/collision": "^0.5.3",
