@@ -115,6 +115,17 @@ const actions = (m: TeamRow): DropdownMenuItem[][] => data.value?.canManage
                     color="neutral"
                     variant="outline"
                   />
+                  <UTooltip
+                    v-if="d.training[m.teamMemberId]"
+                    :text="d.training[m.teamMemberId]!.map(g => g.reason ?? g.label).join(' ')"
+                  >
+                    <UBadge
+                      :label="t('productions.team.training-needed')"
+                      color="warning"
+                      variant="subtle"
+                      icon="i-lucide-graduation-cap"
+                    />
+                  </UTooltip>
                   <RowActions
                     :items="actions(m)"
                     :label="t('productions.team.actions', { name: m.name })"

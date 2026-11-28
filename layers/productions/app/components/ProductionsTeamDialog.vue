@@ -1,5 +1,6 @@
 <!-- Adding someone to the team, or changing their position (S1, PD-02, PD-09): the person, the position,
-     the character when it is credited by character, and whether the credit is public or follows. -->
+     the character when it is credited by character, and whether the credit is public or follows. A position's
+     training it needs warns under the position field and never stops the save (PD-42). -->
 <script setup lang="ts">
 import type { CreditedRow, PositionRow, TeamRow } from '../../shared/productions'
 
@@ -12,6 +13,7 @@ const form = reactive({ accountId: undefined as string | undefined, positionId: 
 const picked = ref<string>('')
 const base = computed(() => `/api/productions/${encodeURIComponent(props.productionId)}/team`)
 const position = computed(() => props.positions.find(p => p.id === form.positionId))
+const gaps = useTrainingWarning(() => props.productionId, toRef(form, 'accountId'), position)
 const positionItems = computed(() => props.positions.map(p => ({ value: p.id, label: p.name, description: p.departmentLabel })))
 const { formEl, refusal, submit } = useDialogForm(open, () => {
   const m = props.member
@@ -80,6 +82,31 @@ const save = () => submit(async (key) => {
             value-key="value"
           />
         </UFormField>
+        <UAlert
+          v-if="gaps.length"
+          color="warning"
+          variant="subtle"
+          icon="i-lucide-graduation-cap"
+          :title="t('productions.team.training-warning', { position: position?.name ?? '' })"
+        >
+          <template #description>
+            <ul class="space-y-1">
+              <li
+                v-for="g in gaps"
+                :key="g.ref"
+              >
+                {{ g.reason ?? g.label }}
+                <ULink
+                  v-if="g.remedy"
+                  :to="g.remedy.to"
+                  class="underline"
+                >
+                  {{ g.remedy.label }}
+                </ULink>
+              </li>
+            </ul>
+          </template>
+        </UAlert>
         <UFormField
           v-if="position?.perCharacter"
           name="characterName"

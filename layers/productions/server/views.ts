@@ -5,6 +5,7 @@ import { canonicalAccount, getProduction, listCredits } from '#modules/core'
 import type { CreditedRow, PositionRow, TeamPage, TeamRow } from '../shared/productions'
 import { listPositions } from './positions'
 import { teamOf } from './team'
+import { teamGaps } from './training'
 
 const words = (s: string) => s.trim().toLowerCase()
 
@@ -34,6 +35,7 @@ export async function teamPage(actor: Actor, productionId: string): Promise<Team
   const current = team.filter(m => m.leftOn === null)
   return {
     credited: canManage ? await creditedNotOnTeam(productionId, current, positions.filter(p => !p.archived)) : [],
+    training: canManage ? await teamGaps(productionId, current, positions) : {},
     production: { id: production.id, title: production.title, slug: production.slug },
     current,
     left: team.filter(m => m.leftOn !== null),

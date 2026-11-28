@@ -1,5 +1,5 @@
 <!-- Positions (S10, PD-01): the theatre's jobs on a production, by department in the vocabulary's order,
-     each marked lead or credited by character. Archived ones sit below a divider and stay on old teams. -->
+     each marked lead or credited by character, with any training it needs (PD-42). Archived ones sit below a divider and stay on old teams. -->
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
 import type { PositionRow } from '../../../../shared/productions'
@@ -10,7 +10,7 @@ const { $api } = useNuxtApp()
 const { toRefusal } = useRefusal()
 const { offer } = useUndo()
 const toast = useToast()
-const { data, status, error, refresh } = await useAPI<{ positions: PositionRow[], departments: Choice[], sections: Choice[] }>('/api/productions/positions', { key: 'productions:positions' })
+const { data, status, error, refresh } = await useAPI<{ positions: PositionRow[], departments: Choice[], sections: Choice[], requirementOptions: { value: string, label: string }[], requirementLabels: Record<string, string> }>('/api/productions/positions', { key: 'productions:positions' })
 const live = computed(() => (data.value?.positions ?? []).filter(p => !p.archived))
 const archived = computed(() => (data.value?.positions ?? []).filter(p => p.archived))
 const groups = computed(() => (data.value?.departments ?? [])
@@ -20,6 +20,7 @@ const describe = (p: PositionRow) => [
   p.lead ? t('productions.positions.lead') : null,
   p.perCharacter ? t('productions.positions.per-character') : null,
   p.creditRole ? t('productions.positions.credited-as', { role: p.creditRole }) : null,
+  p.requirements.length ? t('productions.positions.requires', { what: p.requirements.map(r => data.value?.requirementLabels[r] ?? r).join(', ') }) : null,
 ].filter(Boolean).join(' · ') || undefined
 
 const editing = ref<PositionRow | null>(null)
@@ -120,6 +121,8 @@ const actions = (p: PositionRow): DropdownMenuItem[] => [
       :position="editing"
       :departments="data?.departments ?? []"
       :sections="data?.sections ?? []"
+      :requirement-options="data?.requirementOptions ?? []"
+      :requirement-labels="data?.requirementLabels ?? {}"
       @saved="refresh()"
     />
   </PageFrame>

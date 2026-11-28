@@ -52,6 +52,9 @@ export interface TeamRow {
   creditVisibility: 'public' | 'members' | 'hidden' | null
 }
 
+/** PD-42: one requirement a person does not meet for a position, in the source's words. */
+export interface TrainingGap { ref: string, label: string, reason: string | null, remedy: { label: string, to: string } | null }
+
 /** PD-07: someone credited on the production who holds no team position, with the position their role words match. */
 export interface CreditedRow { creditId: string, accountId: string, name: string, role: string, positionId: string | null }
 
@@ -67,6 +70,8 @@ export interface TeamPage {
   offerCredits: boolean
   noLead: boolean
   credited: CreditedRow[]
+  /** PD-42: for leads, what each current member's position needs that they lack, by team member id. */
+  training: Record<string, TrainingGap[]>
 }
 
 export interface MyProduction { id: string, slug: string, title: string, firstStartsAt: number | null, lastEndsAt: number | null, positions: string[] }

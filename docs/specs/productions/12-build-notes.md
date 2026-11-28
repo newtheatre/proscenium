@@ -216,9 +216,23 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
 - **Telling the person (PD-10).** Adding someone sends `productions.team.added` (email and inbox),
   unless they added themselves. The events `productions.team-member.added` and `.left` carry ids only.
 
+## Training needed for a position (PD-42)
+
+- S10's position dialog has "Requires training" (up to five), offered from Training's
+  `core.requirement` options; with Training off the field is hidden and stored refs read "Not checked".
+- The check runs as it is drawn, not stored: the team read asks `requirements.check` for every current
+  member of a position with refs, at the later of now and the production's first performance, with
+  `whenUnavailable: 'met'`, and leads see "Training needed" with the source's reasons. Because nothing
+  is stored, Training's record events need no listener: the next read is the re-check. The first
+  rehearsal call joins the "later of" once Rehearsals exists.
+- The add and change forms ask `GET /api/productions/<id>/team/training` when the person or position
+  changes and warn under the position field with the reasons and the source's remedy link. The save
+  is never refused.
+- A fix found on the way: the position patch no longer carries the create defaults, so archiving or
+  sorting a position leaves its lead, per-character and requirements as they were.
+
 ## Not built yet
 
-- PD-42 (training requirements: the column exists, nothing reads it).
 - The preset roles of part 6 (`production-lead`, `technical-manager`, `committee-member`).
 - PD-18 (closing from Governance and Rehearsals).
 - Reminders for returns and materials due back, and
