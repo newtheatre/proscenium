@@ -55,8 +55,8 @@ Seeded by the module's defaults, all editable: Producer (production, lead), Dire
 | `character_name` | text | null, 1 to 120; required when the position is per character | public | keep | "Lady Macbeth". A part, not a person's detail |
 | `joined_on` | local date | not null | internal | keep |  |
 | `left_on` | local date | null, not before `joined_on` | internal | keep | Leaving keeps the row: the team's history stays |
-| `credit_id` | ref `core_production_credits` | null, on delete set null | internal | keep | The credit Productions keeps for every current member: public when credited, hidden otherwise, so core.production-team holds. Null only until the daily job re-creates one removed in core |
-| `share_contact` | boolean | not null, default false | personal | clear (to false) | The person's own choice to show email and phone on the contact sheet. Only they change it |
+| `credit_id` | text, the id of a `core_production_credits` row (not a foreign key) | null | internal | keep | The credit Productions keeps for every current member: public when credited, hidden otherwise, so core.production-team holds. Null only until the daily job re-creates one removed in core |
+| `share_contact` | boolean | not null, default false | internal | keep (a switch, never words about the person) | The person's own choice to show email and phone on the contact sheet. Only they change it |
 | `added_by` | account, role actor, on merge alias | null | internal | keep | Null when added by a listener (an accepted entry, a casting offer) |
 | `created_at` | timestamp | not null | internal | keep |  |
 
