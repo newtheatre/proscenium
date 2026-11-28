@@ -35,9 +35,6 @@ watch(data, (d) => {
   if (d.accounts.length === 1) form.providerAccountId = d.accounts[0]!.id
 }, { immediate: true })
 
-const toItems = computed(() => (['fund', 'campaign'] as const).map(value => ({ value, label: t(`fundraising.correct.to.${value}`) })))
-const fundItems = computed(() => (data.value?.funds ?? []).map(f => ({ value: f.id, label: f.name })))
-const campaignItems = computed(() => (data.value?.campaigns ?? []).map(c => ({ value: c.id, label: c.title, description: c.fund })))
 const howItems = computed(() => ['cheque', 'bank-transfer', 'elsewhere'].map(value => ({ value, label: t(`fundraising.how.${value}`) })))
 const accountItems = computed(() => (data.value?.accounts ?? []).map(a => ({ value: a.id, label: a.label })))
 const byAccount = computed(() => form.by === 'account' && !!data.value?.canSearch)
@@ -115,37 +112,13 @@ async function save() {
               :min="1"
             />
           </UFormField>
-          <UFormField name="to">
-            <URadioGroup
-              v-model="form.to"
-              :items="toItems"
-              orientation="horizontal"
-            />
-          </UFormField>
-          <UFormField
-            v-if="form.to === 'fund'"
-            name="fundId"
-            :label="t('fundraising.correct.fund')"
-            required
-          >
-            <USelect
-              v-model="form.fundId"
-              :items="fundItems"
-            />
-          </UFormField>
-          <UFormField
-            v-else
-            name="campaignId"
-            :label="t('fundraising.correct.campaign')"
-            :help="t('fundraising.correct.campaign-help')"
-            required
-          >
-            <USelectMenu
-              v-model="form.campaignId"
-              :items="campaignItems"
-              value-key="value"
-            />
-          </UFormField>
+          <FundraisingDestinationFields
+            v-model:to="form.to"
+            v-model:fund-id="form.fundId"
+            v-model:campaign-id="form.campaignId"
+            :funds="data?.funds ?? []"
+            :campaigns="data?.campaigns ?? []"
+          />
           <UFormField
             name="acknowledgeAs"
             :label="t('fundraising.donation.acknowledge')"
