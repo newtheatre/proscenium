@@ -23,7 +23,7 @@ Where the build departs from, or is narrower than, this specification and the se
 - **Saving routes** sends every route in order. A route sent with its id keeps it; one sent without an id is new; a route left out is retired and kept after the others, never deleted (R9). A route's items are replaced whole. Course items must name existing courses.
 - **Holders before and after** are both in the answer to the save, not shown before it: the screen shows the count beside the routes, and the save's answer says what it became. Counting holders reads people with a current record for a course of the competency, so a person holding it only through a recognised item is not counted.
 - **References** of recognised items must look like `<source>:<id>`; a `training:` or `fact:training.` reference is refused `training.route.self-reference` (R7), as the table's check also does.
-- **The learner's page** (`GET /api/training/me/competencies/<slug>`) lists active routes with progress per item. The next session and the next action per item come with sessions.
+- **The learner's page** (`GET /api/training/me/competencies/<slug>`) lists active routes with progress per item; each course item also carries its `slug` and, when not held, its next session open for sign-up (see M13 below).
 - **The fact `training.competent`** is declared `pin: true` with no default abilities, as part 4 says. It is judged by the same verdict as the source, now.
 
 ## Sessions (TR-09 to TR-14), 24 November 2026
@@ -143,3 +143,10 @@ Where the build departs from, or is narrower than, this specification and the se
 - **Practice.** A practice section offers "Try it in practice" into `/practice/<scenario>` and back, when practice mode is on and the scenario is open to the person; otherwise it says "This practice isn't available at the moment. You can carry on."
 - **M11 A quiz** fills the pinned form with the forms engine and sends it with "Send answers". The result shows the score, passed or not, and each question by its label with feedback where the step's `show_answers` allows; the quiz result now carries each question's `label`, and the quiz read carries `today` for the form's context. After a fail, "Try again" opens a fresh form while the limit allows; once the tries are used the screen says "You've used your 3 tries. You can try again from <when>, or ask a trainer for <course>." A quiz already passed says so.
 - **Not yet:** M1's cards for a lesson in progress and a quiz that opens again later, and a declaration with its own questions on M12.
+
+## The members' area: a competency (M13), 28 November 2026
+
+- **M13 A competency** (`/members/training/competencies/<slug>`) is titled "How to become a <competency>", with its description, "Held" beside the title when the person holds it, and a line saying they hold it (until when) or that any one way is enough. Each active way is a card in order with "1 of 2" (or "Held") and its items: a tick for what the person has, "Held until <date>", the next session open for sign-up, or "Not recorded yet" for something another module records. A course not held has "Open", to its course page.
+- **The main action** opens the next course of the nearest way: the one with the largest share already held, the earlier on a tie (`app/utils/nearest-way.ts`). It is absent once the competency is held.
+- **My training** (M5) gains "What you can do": the competencies the person holds, each with until when and the way held by, linking to M13. `GET /api/training/me/competencies` now carries each competency's `title` and `slug`.
+- **Not yet:** a host's refusal linking to M13 (the `how-to-get-it` journey) waits for the hosts that ask for competencies.
