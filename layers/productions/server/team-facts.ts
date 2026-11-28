@@ -36,3 +36,13 @@ export async function teamFactHolders(kind: TeamFact, productionId?: string): Pr
   const rows = await useDb().all<{ id: string }>(sql`SELECT DISTINCT m.account_id AS id ${await currentRows(kind, productionId)}`)
   return [...new Set(await Promise.all(rows.map(r => canonicalAccount(r.id))))].sort()
 }
+
+export interface MyTeamRow { productionId: string, slug: string, title: string, firstStartsAt: number | null, lastEndsAt: number | null, positionName: string, characterName: string | null }
+
+/** S13: the person's current team rows, on productions still current for their team. */
+export async function myTeamRows(accountId: string): Promise<MyTeamRow[]> {
+  return useDb().all<MyTeamRow>(sql`SELECT m.production_id AS productionId, p.slug, p.title, p.first_starts_at AS firstStartsAt, p.last_ends_at AS lastEndsAt,
+      pos.name AS positionName, m.character_name AS characterName
+    ${await currentRows('member')} AND ${inAccountScope('m.account_id', accountId)}
+    ORDER BY d.sort, pos.sort`)
+}
