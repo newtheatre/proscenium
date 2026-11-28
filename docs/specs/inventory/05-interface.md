@@ -145,6 +145,7 @@ All transactional, email and inbox, except where an outside borrower has no acco
 | `inventory.inspections-due` | Holders of `inventory.inspection.record` on the department | The weekly digest (R2) |
 | `inventory.fault-reported` | Holders of `inventory.fault.manage` on the department | A fault on an item, whether it is out of service |
 | `inventory.hired-in-due` | Holders of `inventory.item.edit` on the department | Hired-in kit going back to its owner soon (R4) |
+| `inventory.kit-withdrawn` | Holders of `inventory.loan.approve` on the loan | A disposed item came off a loan it was promised to (D3) |
 
 ## Routes
 
@@ -179,4 +180,4 @@ Every route is `/api/inventory/...`, names an ability and a rate-limit class (`d
 | File slots | `inventory.item-photo`, `.item-document`, `.inspection-certificate`, `.fault-photo` |
 | Measures | `inventory.items`, `.inspections-due`, `.inspections-overdue`, `.inspections-done`, `.loans-out` |
 | Document kinds | `inventory.risk-assessment`, `inventory.item-risk-assessment` |
-| Refusal codes | `inventory.loan.clash`, `.not-lendable`, `.out-of-service`, `.inspection-overdue`, `.requirement-unmet`, `.wrong-department`, `.state-changed`, `inventory.item.in-use`, `.moved`, `inventory.inspection.not-due`, `.excused`, `.item-gone`, `.future`, `.no-contractor`, `.not-found`, `.superseded`, `inventory.fault.not-found`, `.closed`, `.state-changed`, `.not-reopenable`, `.item-gone`, `.no-production`, `inventory.disposal.own-proposal` |
+| Refusal codes | `inventory.loan.clash`, `.not-lendable`, `.out-of-service`, `.inspection-overdue`, `.requirement-unmet`, `.wrong-department`, `.state-changed`, `inventory.item.in-use`, `.moved`, `inventory.inspection.not-due`, `.excused`, `.item-gone`, `.future`, `.no-contractor`, `.not-found`, `.superseded`, `inventory.fault.not-found`, `.closed`, `.state-changed`, `.not-reopenable`, `.item-gone`, `.no-production`, `inventory.disposal.not-found`, `.exists`, `.quantity`, `.not-hired`, `.police-reference`, `.item-gone`, `.state-changed`, `.needs-approval` (a proposer approving their own is refused as `core.access.own-record`) |

@@ -1,6 +1,7 @@
 // What the catalogue routes answer (S1, S2), shared by the server and the screens.
 import type { Condition, ItemState, OWNERSHIP, Tracking } from './states'
 import type { InspectionRow } from './inspections'
+import type { ItemDisposal } from './disposals'
 import type { FaultRow } from './faults'
 
 export interface ItemRow {
@@ -66,6 +67,7 @@ export interface ItemPage extends DueWindow {
   reporting: boolean
   managing: boolean
   faults: FaultRow[]
+  disposal: ItemDisposal | null
 }
 
 export interface ItemOptions {

@@ -45,6 +45,7 @@ export type FaultSource = typeof FAULT_SOURCES[number]
 export const DISPOSAL_STATES = ['proposed', 'approved', 'declined', 'done'] as const
 export type DisposalState = typeof DISPOSAL_STATES[number]
 export const DISPOSAL_METHODS = ['sold', 'donated', 'recycled', 'scrapped', 'lost', 'stolen', 'returned-to-owner'] as const
+export type DisposalMethod = typeof DISPOSAL_METHODS[number]
 
 type Moves<S extends string> = Readonly<Record<S, readonly S[]>>
 
