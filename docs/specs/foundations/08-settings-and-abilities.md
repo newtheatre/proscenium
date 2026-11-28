@@ -51,7 +51,7 @@ Kit limits that are not a theatre's business (statements per unit, bound paramet
 | `core.update.apply` | site | privileged |  | `core.health.view` | Apply migrations | Owner |
 | `core.signing-key.retire` | site | privileged |  | `core.health.view` | Retire a signing key at once | Owner |
 | `core.audit.view` | site | privileged, `fresh: false`, `audit: 'read'` |  |  | Search the audit trail; every search is itself recorded | Owner, administrator |
-| `core.audit.export` | site | privileged |  | `core.audit.view` | Download audit entries | Owner |
+| `audit.log.export` | site | privileged, `fresh: false`, `audit: 'read'` |  | `core.audit.view` | Download the audit log; declared by the `audit` module | Owner |
 
 Risk is `normal` or `privileged`, as the abilities registry defines. A privileged ability needs a strong session, and a fresh sign-in unless it only reads. None of these record types has an owner column, so the Owner column is empty throughout. The suggested holders are identity's preset roles; there is no data-protection role, so the administrator preset is the suggested second holder of the audit trail. None of these abilities can be reached through a fact: system authority is never derived from a shift or a training record.
 
