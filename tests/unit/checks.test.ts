@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { publicComponentProblems } from '../../scripts/checks/site'
+import { deployButtonProblems, exampleNames } from '../../scripts/checks/deploy'
 import { parseRoute, RESERVED_PREFIXES } from '../../scripts/checks/routes'
 import { checkAccountComparisons } from '../../scripts/checks/source'
 import { ROOT } from '../../scripts/lib/paths'
@@ -252,5 +253,29 @@ describe('practice coverage (PM-20)', () => {
     expect(uncoveredLivePages(pages, ['/live/door', '/live/till'])).toEqual(['/live/bar'])
     expect(uncoveredLivePages(['/live/tilling'], ['/live/till'])).toEqual(['/live/tilling'])
     expect(uncoveredLivePages(['/console/bar'], [])).toEqual([])
+  })
+})
+
+describe('the deploy button check', () => {
+  const described = { CORE_SESSION_KEY: { description: 'Any long random string.' } }
+  it('reads the names a dotenv file sets', () => {
+    expect(exampleNames('# a comment\n\nCORE_SESSION_KEY=\nexport OTHER=x # note\n')).toEqual(['CORE_SESSION_KEY', 'OTHER'])
+  })
+  it('passes when every needed secret is listed and described', () => {
+    expect(deployButtonProblems(['CORE_SESSION_KEY'], 'CORE_SESSION_KEY=\n', described)).toEqual([])
+  })
+  it('notices a missing example file', () => {
+    expect(deployButtonProblems(['CORE_SESSION_KEY'], null, described)[0]).toContain('.dev.vars.example is missing')
+  })
+  it('notices a needed secret the button would not ask for', () => {
+    expect(deployButtonProblems(['CORE_SESSION_KEY', 'CORE_ENCRYPTION_KEY'], 'CORE_SESSION_KEY=\n', { ...described, CORE_ENCRYPTION_KEY: { description: 'x' } }))
+      .toEqual(['.dev.vars.example: add CORE_ENCRYPTION_KEY= so the deploy button asks for it'])
+  })
+  it('notices a secret with no description', () => {
+    expect(deployButtonProblems(['CORE_SESSION_KEY'], 'CORE_SESSION_KEY=\n', {})[0]).toContain('cloudflare.bindings.CORE_SESSION_KEY.description')
+  })
+  it('notices a listed name no module needs', () => {
+    expect(deployButtonProblems(['CORE_SESSION_KEY'], 'CORE_SESSION_KEY=\nSTRAY=\n', described))
+      .toEqual(['.dev.vars.example: STRAY is not a secret any module needs; remove it, or declare it in a module\'s secrets'])
   })
 })
