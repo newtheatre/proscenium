@@ -6,8 +6,8 @@ import { all, can, first, newId, nowMs, refuse, useSetting, type Actor, type Uni
 import { accountScopeSql } from '#kit/accounts'
 import { attachFile } from '#modules/core'
 import { ledgerAccounts, listTaxCodes, postEntries, type EntryInput } from '#modules/finance'
-import { billFields, lineNet, lineTax, type BillInput } from '../shared/invoices'
-import { COLUMNS, dueFrom, linesOf, partyOf, writeLines, type Invoice, type Worked } from './invoices'
+import { billFields, type BillInput } from '../shared/invoices'
+import { COLUMNS, dueFrom, lineRules, linesOf, partyOf, workedOf, workLine, writeLines, type Invoice, type Worked } from './invoices'
 import { formatMoney } from './money'
 
 export const BILL_FILE_SLOT = 'invoicing.bill-file'
@@ -37,23 +37,13 @@ export async function billChoices() {
 
 /** Each line's net, and its VAT as typed (I-43): the code's worked figure when none was typed. */
 async function workBill(input: BillInput, partyTaxCode: string | null): Promise<Worked> {
-  const choices = await billChoices()
-  const accounts = new Set(choices.accounts.map(a => a.id))
-  const rates = new Map(choices.taxCodes.map(c => [c.code, c.rateBp]))
-  const lines = input.lines.map((line, position) => {
-    if (!accounts.has(line.accountId)) refuse('invoicing.line.account', 'Choose one of the expense accounts bills post to.', { status: 422, fields: { [`lines.${position}.accountId`]: 'invoicing.line.account' } })
-    let taxCode = 'none'
-    if (choices.registered) {
-      taxCode = line.taxCode ?? partyTaxCode ?? choices.defaultTaxCode
-      if (!rates.has(taxCode)) refuse('invoicing.tax-code-needed', 'Choose a VAT rate for every line.', { status: 422, fields: { [`lines.${position}.taxCode`]: 'invoicing.tax-code-needed' } })
-    }
-    const taxRateBp = rates.get(taxCode) ?? 0
-    const netMinor = lineNet(line.quantityMilli, line.unitMinor)
-    const taxMinor = choices.registered ? (line.taxMinor ?? lineTax(netMinor, taxRateBp)) : 0
-    if (taxCode === 'none' && taxMinor) refuse('invoicing.bill.vat-without-code', 'A line with VAT needs a VAT rate.', { status: 422, fields: { [`lines.${position}.taxMinor`]: 'invoicing.bill.vat-without-code' } })
-    return { position, description: line.description, quantityMilli: line.quantityMilli, unitMinor: line.unitMinor, netMinor, taxCode, taxRateBp, taxMinor, accountId: line.accountId, productionId: line.productionId ?? null }
-  })
-  return { lines, netMinor: lines.reduce((n, l) => n + l.netMinor, 0), taxMinor: lines.reduce((n, l) => n + l.taxMinor, 0) }
+  const rules = lineRules(await billChoices(), partyTaxCode, 'Choose one of the expense accounts bills post to.')
+  return workedOf(input.lines.map((line, position) => {
+    const worked = workLine(rules, line, position)
+    const taxMinor = rules.registered ? (line.taxMinor ?? worked.taxMinor) : 0
+    if (worked.taxCode === 'none' && taxMinor) refuse('invoicing.bill.vat-without-code', 'A line with VAT needs a VAT rate.', { status: 422, fields: { [`lines.${position}.taxMinor`]: 'invoicing.bill.vat-without-code' } }) // not-policy: HTTP status
+    return { ...worked, taxMinor }
+  }))
 }
 
 const partyInput = (input: BillInput) => ({ party: input.party, billToName: input.billToName, billToAddress: '', billToEmail: null })

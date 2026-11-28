@@ -1,6 +1,7 @@
 <!-- A new draft invoice (IE-08). Saving keeps it as a draft to check before it is issued. -->
 <script setup lang="ts">
-import type { DraftBody, DraftChoices } from '../../../../composables/useInvoiceDraft'
+import type { DraftChoices } from '../../../../composables/useDraftLines'
+import type { DraftBody } from '../../../../composables/useInvoiceDraft'
 
 const { t } = useT()
 const { $api } = useNuxtApp()

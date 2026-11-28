@@ -13,34 +13,10 @@ const props = defineProps<{
   submit: (body: BillBody) => Promise<void>
 }>()
 
-const { t } = useT()
-const { toRefusal, fieldErrors } = useRefusal()
-const text = useInvoiceText()
 const { form, worked, totals, load, addLine, removeLine, body, missing } = useBillDraft(toRef(props, 'choices'))
 watch(() => props.saved, (now) => { if (now) load(now.bill, now.lines) }, { immediate: true })
 const formEl = useFormRef('formEl')
-const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
-async function save() {
-  refusal.value = null
-  try {
-    await props.submit(body())
-  }
-  catch (e) {
-    refusal.value = toRefusal(e)
-    formEl.value?.setErrors(fieldErrors(refusal.value))
-  }
-}
-
-const accountItems = computed(() => props.choices.accounts.map(a => ({ value: a.id, label: a.name, description: a.code })))
-const taxItems = computed(() => props.choices.taxCodes.map(c => ({ value: c.code, label: c.label })))
-const money = (minor: number) => text.money(minor, props.currency)
-const facts = computed(() => props.choices.registered
-  ? [
-      { label: t('invoicing.screens.invoices.net'), value: money(totals.value.netMinor) },
-      { label: t('invoicing.screens.invoices.vat'), value: money(totals.value.taxMinor) },
-      { label: t('invoicing.screens.invoices.total'), value: money(totals.value.totalMinor) },
-    ]
-  : [{ label: t('invoicing.screens.invoices.total'), value: money(totals.value.totalMinor) }])
+const { t, refusal, save, accountItems, taxItems, money, facts } = useDraftEditor(props, totals, body, formEl)
 </script>
 
 <template>
