@@ -81,7 +81,7 @@ function badge(i: CatalogueItem) {
                   variant="ghost"
                   icon="i-lucide-check"
                   :label="t('inventory.borrow.added')"
-                  :aria-label="t('inventory.borrow.remove-named', { name: i.name })"
+                  :aria-label="t('inventory.borrow.added-named', { name: i.name })"
                   @click="remove(i.id)"
                 />
                 <UButton

@@ -51,7 +51,7 @@ test('a member asks to borrow a gown, sees it under My loans and cancels it', as
   await page.keyboard.type(`${typed(10)}${typed(12)}`)
   await expect(page.getByText('Free then').first()).toBeVisible()
   await noViolations(page)
-  await page.getByRole('button', { name: `Add Ball gown ${stamp} to the request` }).click()
+  await page.getByRole('button', { name: `Add to request: Ball gown ${stamp}` }).click()
   await page.getByRole('link', { name: 'Request 1 item' }).click()
 
   await expect(page.getByRole('heading', { name: 'Request kit', level: 1 })).toBeVisible()
