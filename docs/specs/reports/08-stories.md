@@ -23,7 +23,7 @@ Forty-five stories, REP-01 to REP-45 (a new prefix, REP, unused elsewhere): 5 ga
 | REP-09 | I download a report as a CSV | Makes a run through the bulk job; idempotent; the file has the question in words in its first rows and a note row for each unavailable figure; audited as `export`; rate class `export` |
 | REP-10 | I keep a copy and open it later | Saved copies lists runs I may open; a copy shows the figures as they stood and its question; opening checks today's abilities (R6) |
 | REP-11 | Copies do not pile up | `reports.expire-runs` deletes files past `reports.runs.keep-for`, set-wise, keeping the row as expired |
-| REP-12 | I build and save my own report | Figures from those I may read, grouped by module; one breakdown every figure allows; scope kind and period rule; at most `reports.builder.max-figures`; inline validation |
+| REP-12 | I build and save my own report | Figures from those I may read, grouped by module; one breakdown every figure allows; scope kind and period rule; at most `reports.builder.max-columns`; inline validation |
 | REP-13 | I share a saved report with my role, and archive it | Shared reports appear in that role's list; archiving says which schedules and pins it affects and pauses those schedules; Undo in the toast |
 | REP-14 | A report runs itself every week | Weekly, monthly, season end, committee year end; a slot runs once under two concurrent ticks (S2); a missed slot runs once (S3); at most `reports.schedules.per-owner` |
 | REP-15 | The people who need it get it by email | Email with up to six headline figures and a link; never the table or a file (S8); optional notification type, so a recipient can switch it off |
@@ -122,3 +122,52 @@ breakdown and again as a total, in parallel, and writes nothing. Box office cont
 attendance (scope production, breakdown performance, seven figures, a bar chart). The page offers the
 breakdowns its figures share among performance, production, season, venue, day and month; module keys
 such as channel wait for the builder. See `layers/reports/tests/integration/ready-made.test.ts`.
+
+REP-09 to REP-11 are built in Reports. "Keep a copy" and "Download CSV" on a report page post to
+`POST /api/reports/runs`, which works out the question (figures the reader may see, breakdown,
+scope and dates) and stores it on a `reports_runs` row with the job `reports.run-report` on the bulk
+lane. The job claims the run with `WHERE state = 'queued'` and `expect(1)` (R3), reads every figure
+as the person who asked, lays the table out with the same function the page uses
+(`layers/reports/shared/table.ts`, B7) and stores the CSV and the page's JSON with `storeFile` in
+the slots `reports.run-csv` and `reports.run-data`, expiring after `reports.runs.keep-for`; past
+`reports.runs.row-limit` rows it fails with `reports.run.too-large`. The CSV starts with the
+report's name, the question in words and a "Not available" row for each figure that could not
+answer, then the table and a totals row; money is in major units with a column per currency. Saved
+copies (`/console/reports/runs`) lists the copies a person may open today, and a copy's page shows
+its figures as they stood and checks again every few seconds while it is being made. Opening a copy
+or its files needs `reports.run.view` on it (its requester holds that as owner) and, today, every
+figure's own ability on its scope (R6); downloading needs `reports.run.export` and is audited as
+`export`. The daily task `reports.expire-runs` marks copies past `reports.runs.keep-for` expired
+in one statement and clears their file ids; core's files sweep removes the files themselves. The
+server words a copy through the kit's new `siteWords()`, which reads every module's catalogue.
+Deviations: a run keeps no `job_id`, and its file columns are plain ids rather than references,
+because the files sweep deletes expired files. `reports_definitions` is created now for the
+builder. See `layers/reports/tests/integration/copies.test.ts`.
+
+
+REP-12, REP-13, REP-33, REP-42 and REP-43 are built in Reports. `/console/reports/new` (or "Save a copy
+to change" on a ready-made report, which starts from its figures, K2) and `/console/reports/<id>/edit`
+build a report from figures in the catalogue and formula columns, in an order set by dragging or the
+row menu; moving a column renumbers the formulas that name it. A report has one key down the side, an
+optional key across the top (a shared key every figure allows), one filter on a key every figure
+declares, a scope kind with an optional usual record, a period rule, a chart and an optional role to
+share with. `POST` and `PUT /api/reports/definitions` check every rule at once (B1 to B6, D1) and
+refuse `reports.definition.invalid` with each fault under its field (`columns.<i>`, `rowsBy`,
+`acrossBy`, `filter`); a name already used by an active report refuses `reports.definition.name-taken`.
+Formulas are parsed and their units checked by `layers/reports/shared/formula.ts` on save, and worked
+out by the same module in `layOut` in the browser and in a copy: count over count is a percent,
+money over count stays money, and division by nought or two currencies is a dash. A saved report is
+seen by its maker, by holders of the role it is shared with and by holders of `reports.report.manage`
+(D4); its maker may change or archive it while they hold `reports.report.create`, and archiving
+offers Undo. A figure a saved report names that is no longer offered keeps its place (so C-numbers
+hold) and is counted under the table. A pivot whose copy would be wider than
+`reports.builder.max-columns` is refused with `reports.run.too-wide`. Module keys (Box office's
+ticket type and where it was sold) are named and listed through a new point, `reports.key`, which a
+module contributes to for each key it breaks down or filters by. It only names a key and lists its
+values: which keys a figure honours is still declared once, on the figure's own `by` and `filters` in
+`core.measure`, which core enforces. A key whose values are account ids or email addresses is refused
+with `reports.key.lists-people`, because figures per person go only through `core.person-measure`
+(R3-27). Deviations: the filter on a shared
+record key (venue, production) takes one record; archiving says nothing of schedules or pins, which
+do not exist yet; the builder has no live preview, as the saved report opens straight after saving.
+See `layers/reports/tests/integration/builder.test.ts` and `layers/reports/tests/unit/formula.test.ts`.
