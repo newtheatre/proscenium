@@ -56,7 +56,7 @@ test.describe('the borrower', () => {
     await page.keyboard.type(typed(9))
     await noViolations(page)
     await dialog.getByRole('button', { name: 'Ask for more time' }).click()
-    await expect(page.getByText('The department will tell you.')).toBeVisible()
+    await expect(page.getByText('The department will tell you.', { exact: true })).toBeVisible()
     await noViolations(page)
   })
 })
