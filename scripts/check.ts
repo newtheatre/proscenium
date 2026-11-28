@@ -9,6 +9,7 @@ import { checkPolicies } from './checks/policies.ts'
 import { checkInterface } from './checks/interface.ts'
 import { checkPracticeCoverage } from './checks/practice.ts'
 import { checkOutsideUnitWrites } from './checks/audit.ts'
+import { checkDeployButton } from './checks/deploy.ts'
 
 let failed = 0
 function report(name: string, problems: string[]) {
@@ -47,6 +48,7 @@ report('Navigation coverage', checkNavigation(modules, registry))
 report('Every live page can be practised', checkPracticeCoverage(modules))
 report('Screens are built from the kit', checkInterface(modules))
 report('Migrations', await checkMigrations(modules, registry))
+report('The deploy button asks for every secret the site needs', checkDeployButton(modules))
 
 console.log('\nNot yet checked (they need modules that do not exist yet): the erasure scan, soft-dependency switching, and owned paths (fork CI only: bun run check:paths).')
 console.log(failed ? `\n${failed} problem${failed === 1 ? '' : 's'} found.` : '\nEverything conforms.')
