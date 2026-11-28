@@ -500,5 +500,6 @@
   "inventory.inspections.override-help": "You may record it anyway as an override; it is noted against the result.",
   "inventory.inspections.no-override": "Ask someone trained, or someone who may override.",
   "inventory.inspections.done.one": "{count} done this session",
-  "inventory.inspections.done.other": "{count} done this session"
+  "inventory.inspections.done.other": "{count} done this session",
+  "inventory.navigation.loan.label": "Loan"
 }
