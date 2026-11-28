@@ -42,7 +42,7 @@ export default class AuditReporter implements Reporter {
     const { added, stale } = judge(seen, baseline)
     if (process.env.AUDIT_BASELINE === 'write') {
       const bare = [...new Set([...baseline.bare.filter(s => !stale.includes(s)), ...added])].sort()
-      writeFileSync(FILE, `${JSON.stringify({ bare }, null, 2)}\n`)
+      writeFileSync(FILE, `${JSON.stringify({ ...baseline, bare }, null, 2)}\n`)
       console.log(`\naudit-baseline.json: ${added.length} added, ${stale.length} taken off, ${bare.length} listed.`)
       return
     }
