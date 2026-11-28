@@ -83,8 +83,10 @@ describe('deciding a request (INV-19, L7, L17)', () => {
     const refused = await req('POST', `/api/inventory/loans/${loan.id}/approve`, {})
     expect(code(refused)).toBe('inventory.loan.clash')
     const lines = ok(await req('GET', `/api/inventory/loans/${loan.id}`)).loan.lineList
-    expect(lines.map((l: any) => [l.itemId, l.free])).toEqual([[a, { free: true }], [b, { free: false, reason: 'taken' }]])
-    ok(await req('DELETE', `/api/inventory/loans/${loan.id}/lines/${lines[1].id}`))
+    // Lines added together share a sort, so they are matched by item rather than by position.
+    const lineOf = (itemId: string) => lines.find((l: any) => l.itemId === itemId)
+    expect([lineOf(a).free, lineOf(b).free]).toEqual([{ free: true }, { free: false, reason: 'taken' }])
+    ok(await req('DELETE', `/api/inventory/loans/${loan.id}/lines/${lineOf(b).id}`))
     ok(await req('POST', `/api/inventory/loans/${loan.id}/approve`, {}))
     expect(await states(loan.id)).toEqual([{ item_id: a, state: 'promised' }, { item_id: b, state: 'cancelled' }])
   })
