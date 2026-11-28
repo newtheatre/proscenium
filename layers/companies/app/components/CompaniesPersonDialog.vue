@@ -7,32 +7,18 @@ const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ saved: [message: string] }>()
 const { t } = useT()
 const { $api } = useNuxtApp()
-const { toRefusal, fieldErrors } = useRefusal()
-const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 const form = reactive({ name: '', role: '', under18: false })
-const formRef = useTemplateRef<{ setErrors: (errors: { name: string, message: string }[]) => void }>('formEl')
-
-watch(open, (now) => {
-  if (!now) return
-  refusal.value = null
+const { formEl, refusal, submit: send } = useDialogForm(open, () => {
   const p = props.person
   Object.assign(form, p ? { name: p.name, role: p.role ?? '', under18: p.under18 } : { name: '', role: '', under18: false })
 })
 
-async function submit() {
-  refusal.value = null
-  try {
-    const base = `/api/companies/engagements/${props.engagementId}/people`
-    if (props.person) await $api(`${base}/${props.person.id}` as string, { method: 'PATCH', body: { ...form } })
-    else await $api(base as string, { method: 'POST', body: { ...form } })
-    emit('saved', t(props.person ? 'companies.people.changed' : 'companies.people.added', { name: form.name }))
-    open.value = false
-  }
-  catch (e) {
-    refusal.value = toRefusal(e)
-    formRef.value?.setErrors(fieldErrors(refusal.value))
-  }
-}
+const submit = () => send(async () => {
+  const base = `/api/companies/engagements/${props.engagementId}/people`
+  if (props.person) await $api(`${base}/${props.person.id}` as string, { method: 'PATCH', body: { ...form } })
+  else await $api(base as string, { method: 'POST', body: { ...form } })
+  emit('saved', t(props.person ? 'companies.people.changed' : 'companies.people.added', { name: form.name }))
+})
 </script>
 
 <template>
