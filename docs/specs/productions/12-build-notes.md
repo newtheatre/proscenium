@@ -122,10 +122,34 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
   (`/console/programme/licences`) lists every licence, needing action first, by state or with a
   return outstanding.
 
+## Licence money: fees, materials, the return and billing (PD-24 to PD-27)
+
+- **Fees.** Granting makes the fee lines: a flat fee due on the date typed in the grant dialog (the
+  grant date when none is typed), and for a performance-based basis one estimated royalty line due
+  with the return. Deposits, advances, materials hire and other fees are typed by hand. A line is
+  settled, unsettled or withdrawn from its row menu; withdrawing the licence withdraws its open
+  lines. An estimated line cannot be retyped: it follows the box office until the return is sent.
+  `productions.licence.fee-due` and `fee-withdrawn` are announced for Budgets and Invoicing to hear.
+- **Royalty.** Per performance: the figure times the rate, rounded half up to the penny, raised to the
+  minimum for `royalty-with-minimum`; `per-performance` is the flat amount for each one. The
+  `estimate-royalties` task (04:30 daily) refreshes every open estimate from the live figures and
+  announces only when an amount or due date changes.
+- **The return** shows after the last performance: tickets (Box office's `tickets-sold`), the
+  figure the licence names and the royalty for each one. Where the box office has no figure (it is
+  off, or the performance was sold elsewhere) the figure is typed. Marking it sent fixes the snapshot,
+  makes the royalty line final at the true amount and closes `licence:return-sent`.
+- **Materials.** Hired scripts and scores with how many, received, due back, returned and deposit.
+  Those not yet returned show on the production's schedule on the day they are due back.
+- **Billing wording** (PD-27) reaches the public page through core's `core.public-lines` point, at the
+  placement the licence names.
+
 ## Not built yet
 
 - PD-07 (offer credited people), PD-08 (contact sheet), the PD-09 daily job, PD-10 (telling the
   person) and PD-42 (training requirements: the column exists, nothing reads it).
 - The preset roles of part 6 (`production-lead`, `technical-manager`, `committee-member`).
-- PD-18 (closing from Governance and Rehearsals), PD-23 to PD-27 (publish guard, fees, materials,
-  the return, billing wording), show reports.
+- PD-18 (closing from Governance and Rehearsals) and show reports.
+- PD-23's refuse mode: core's publish has no guard a module can add to (`core.change-guard` has no
+  publish kind), so it waits on a core change. Reminders for returns and materials due back, and
+  overdue materials on the health check (PD-25). The `productions.licensing-return` report (PD-26)
+  waits on Reports' `reports.report` point.

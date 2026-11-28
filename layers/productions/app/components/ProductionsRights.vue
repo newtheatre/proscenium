@@ -65,9 +65,12 @@ async function saved(message: string) {
           <ProductionsLicenceCard
             v-for="l in d.licences"
             :key="l.id"
+            :production-id="productionId"
             :licence="l"
             :can-manage="d.canManage"
+            :today="d.today"
             @edit="edit(l)"
+            @changed="refresh()"
             @move="to => step(l, to)"
           />
         </div>

@@ -1,13 +1,13 @@
 <!-- One licence on the Rights tab (S4): the work and its holder, its state, the next step, and once granted its
-     terms, any warning, and the billing line as the public page shows it. -->
+     terms, warnings, the billing line as the public page shows it, fees, materials and the return. -->
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
 import { SECURED_STATES } from '../../shared/rights'
 import type { LicenceMove, LicenceRow, LicenceState } from '../../shared/rights'
 
 interface Fact { label: string, value: string | number }
-const props = defineProps<{ licence: LicenceRow, canManage: boolean }>()
-const emit = defineEmits<{ edit: [], move: [to: LicenceMove] }>()
+const props = defineProps<{ productionId: string, licence: LicenceRow, canManage: boolean, today: string }>()
+const emit = defineEmits<{ edit: [], move: [to: LicenceMove], changed: [] }>()
 const { t } = useT()
 const { day } = useDates()
 const { money } = useMoneyText()
@@ -108,6 +108,28 @@ const subtitle = computed(() => [l.value.authors, l.value.rightsHolderName, t(`p
         {{ l.billingWording }}
       </p>
     </div>
+    <template v-if="l.state === 'granted'">
+      <ProductionsLicenceFees
+        :production-id="productionId"
+        :licence="l"
+        :can-manage="canManage"
+        :today="today"
+        @changed="emit('changed')"
+      />
+      <ProductionsLicenceMaterials
+        :production-id="productionId"
+        :licence="l"
+        :can-manage="canManage"
+        :today="today"
+        @changed="emit('changed')"
+      />
+      <ProductionsLicenceReturn
+        :production-id="productionId"
+        :licence="l"
+        :can-manage="canManage"
+        @changed="emit('changed')"
+      />
+    </template>
     <div
       v-if="canManage && next"
       class="flex"

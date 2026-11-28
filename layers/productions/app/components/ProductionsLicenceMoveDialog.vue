@@ -8,14 +8,15 @@ const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ saved: [message: string] }>()
 const { t } = useT()
 const { $api } = useNuxtApp()
-const form = reactive({ on: '', reason: undefined as typeof NOT_NEEDED_REASONS[number] | undefined })
-const { formEl, refusal, submit } = useDialogForm(open, () => Object.assign(form, { on: props.today, reason: undefined }))
+const form = reactive({ on: '', feeDueOn: '', reason: undefined as typeof NOT_NEEDED_REASONS[number] | undefined })
+const { formEl, refusal, submit } = useDialogForm(open, () => Object.assign(form, { on: props.today, feeDueOn: '', reason: undefined }))
+const flatFee = computed(() => props.move === 'grant' && props.licence?.feeBasis === 'flat')
 const dated = computed(() => props.move === 'apply' || props.move === 'grant' || props.move === 'refuse')
 const reasons = computed(() => NOT_NEEDED_REASONS.map(value => ({ value, label: t(`productions.licences.reasons.${value}`) })))
 const required = () => needs(dated.value ? { on: form.on } : props.move === 'not-needed' ? { reason: form.reason } : {})
 
 const save = () => submit(async (key) => {
-  const body = { to: props.move, ...(dated.value ? { on: form.on } : {}), ...(props.move === 'not-needed' ? { reason: form.reason } : {}) }
+  const body = { to: props.move, ...(dated.value ? { on: form.on } : {}), ...(props.move === 'not-needed' ? { reason: form.reason } : {}), ...(flatFee.value && form.feeDueOn ? { feeDueOn: form.feeDueOn } : {}) }
   await $api(`/api/productions/${encodeURIComponent(props.productionId)}/licences/${props.licence!.id}/move` as string, { method: 'POST', headers: { 'idempotency-key': key }, body })
   emit('saved', t(`productions.licences.moved.${props.move}`, { title: props.licence!.workTitle }))
 })
@@ -53,6 +54,14 @@ const save = () => submit(async (key) => {
             v-model="form.on"
             :max="today"
           />
+        </UFormField>
+        <UFormField
+          v-if="flatFee"
+          name="feeDueOn"
+          :label="t('productions.licences.fee-due-on')"
+          :help="t('productions.licences.fee-due-on-help')"
+        >
+          <FieldDate v-model="form.feeDueOn" />
         </UFormField>
         <UFormField
           v-if="move === 'not-needed'"

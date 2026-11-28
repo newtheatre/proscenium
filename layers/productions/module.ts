@@ -2,9 +2,9 @@
 // The gate is the team: positions in core.department, team members credited in core, and the three facts
 // that give leads and stage management their authority (PD-01 to PD-04). Later slices add to this file.
 import { z } from 'zod'
-import { ability, defineAbilities, defineFacts, defineModule, defineRecords, defineSettings, event, factDecl, point, setting, task } from '#kit'
+import { ability, code, defineAbilities, defineFacts, defineModule, defineRecords, defineSettings, event, factDecl, point, setting, task } from '#kit'
 import { tables } from './server/db/schema'
-import { LICENCE_STATES } from './shared/rights'
+import { FEE_KINDS, LICENCE_STATES } from './shared/rights'
 
 const change = 'productions.settings.manage'
 const member = z.object({ teamMemberId: z.string(), productionId: z.string(), accountId: z.string(), positionId: z.string() })
@@ -71,6 +71,8 @@ export default defineModule({
     // Part 3 "Remind" (PD-19): owners' reminders, and the leads' digest on the setting's days.
     'productions.remind-tasks': task({ dailyAt: '08:00' }),
     'productions.send-digest': task({ dailyAt: '08:00' }),
+    // Part 3 "Estimate the royalty" (PD-26), after the show night rolls over.
+    'productions.estimate-royalties': task({ dailyAt: '04:30' }),
   },
 
   events: {
@@ -78,6 +80,8 @@ export default defineModule({
       'productions.team-member.added': event({ version: 1, payload: member, internal: true }),
       'productions.team-member.left': event({ version: 1, payload: member, internal: true }),
       'productions.licence.state-changed': event({ version: 1, payload: z.object({ licenceId: z.string(), productionId: z.string(), state: z.enum(LICENCE_STATES) }) }),
+      'productions.licence.fee-due': event({ version: 1, internal: true, payload: z.object({ feeId: z.string(), licenceId: z.string(), productionId: z.string(), kind: z.enum(FEE_KINDS), amountMinor: z.number().int(), currency: z.enum(Intl.supportedValuesOf('currency') as [string, ...string[]]), dueOn: code(), estimated: z.boolean() }) }),
+      'productions.licence.fee-withdrawn': event({ version: 1, internal: true, payload: z.object({ feeId: z.string(), licenceId: z.string(), productionId: z.string() }) }),
     },
     listens: {
       'core.module.enabled': 'positions',
@@ -101,7 +105,8 @@ export default defineModule({
       { id: 'productions.rights-holders', menu: 'console', group: 'programme', section: 'setup', to: '/console/programme/rights-holders', match: '/console/programme/rights-holders', icon: 'i-lucide-building-2', ability: 'productions.licence.manage', order: 42 },
       { id: 'productions.positions', menu: 'console', group: 'programme', section: 'setup', to: '/console/programme/positions', match: '/console/programme/positions', icon: 'i-lucide-id-card', ability: 'productions.position.manage', order: 40 },
     ],
-    'productions.schedule-entry': [{ id: 'performances', file: 'performances' }],
+    'productions.schedule-entry': [{ id: 'performances', file: 'performances' }, { id: 'materials', file: 'materials' }],
+    'core.public-lines': [{ id: 'productions.billing', file: 'billing' }],
     'core.notification-type': [{
       id: 'productions.task.reminder',
       category: 'transactional' as const,

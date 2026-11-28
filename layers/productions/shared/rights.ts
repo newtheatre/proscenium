@@ -17,8 +17,17 @@ export const RECORDING = ['no', 'archive-only', 'allowed'] as const
 export const FEE_BASES = ['none', 'flat', 'per-performance', 'royalty', 'royalty-with-minimum'] as const
 export const ROYALTY_MEASURES = ['box-office.gross', 'box-office.net', 'box-office.net-of-vat'] as const
 export const LICENCE_MOVES = ['apply', 'grant', 'refuse', 'withdraw', 'not-needed'] as const
+export const FEE_KINDS = ['deposit', 'advance', 'flat', 'royalty', 'materials-hire', 'other'] as const
+/** Bases whose amount depends on the performances, so a return is sent after the last one. */
+export const RETURN_BASES = ['per-performance', 'royalty', 'royalty-with-minimum'] as const
 
 export type LicenceState = typeof LICENCE_STATES[number]
+
+/** True when the production has a licence and every one still standing is secured. */
+export function isSecured(states: readonly string[]): boolean {
+  const standing = states.filter(s => s !== 'withdrawn')
+  return standing.length > 0 && standing.every(s => (SECURED_STATES as readonly string[]).includes(s))
+}
 export type LicenceMove = typeof LICENCE_MOVES[number]
 
 export interface HolderRow {
@@ -54,6 +63,29 @@ export type LicenceWarning
     | { code: 'outside-dates', count: number }
     | { code: 'over-capacity', count: number, limit: number }
 
+export interface FeeRow {
+  id: string
+  kind: typeof FEE_KINDS[number]
+  amountMinor: number
+  estimated: boolean
+  dueOn: string
+  settledOn: string | null
+  withdrawn: boolean
+}
+
+export interface MaterialRow {
+  id: string
+  description: string
+  quantity: number
+  receivedOn: string | null
+  dueBackOn: string | null
+  returnedOn: string | null
+  depositMinor: number | null
+}
+
+export interface ReturnLine { performanceId: string, startsAt: number, label: string | null, tickets: number | null, figure: number | null, royalty: number | null }
+export interface ReturnPanel { lines: ReturnLine[], totalMinor: number | null, complete: boolean, sent: boolean }
+
 export interface LicenceRow extends LicenceTerms {
   id: string
   productionId: string
@@ -69,6 +101,8 @@ export interface LicenceRow extends LicenceTerms {
   returnDueOn: string | null
   returnSentOn: string | null
   warnings: LicenceWarning[]
+  fees: FeeRow[]
+  materials: MaterialRow[]
 }
 
 export interface RightsPage {

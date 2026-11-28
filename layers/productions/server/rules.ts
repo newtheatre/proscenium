@@ -2,7 +2,7 @@
 // and a task or milestone carrying it closes itself when that becomes true, and reopens only what it closed.
 import { all, first, isEnabled, nowMs, refuse } from '#kit'
 import type { UnitView } from '#kit'
-import { isSecured } from './licences'
+import { isSecured } from '../shared/rights'
 
 interface Pattern { test: RegExp, module: string }
 
@@ -50,7 +50,7 @@ export async function ruleHoldsNow(productionId: string, ref: string): Promise<{
 /** licence:secured: a licence exists and every one standing is secured; licence:return-sent: and every royalty return is sent. */
 async function licenceRuleHolds(productionId: string, ref: string): Promise<{ holds: boolean, sourceId: string | null }> {
   const rows = await all<{ id: string, state: string, royalty: number, sent: number }>(
-    'SELECT id, state, fee_basis IN (\'royalty\', \'royalty-with-minimum\') AS royalty, return_sent_on IS NOT NULL AS sent FROM productions_licences WHERE production_id = ? ORDER BY sort', productionId)
+    'SELECT id, state, fee_basis IN (\'per-performance\', \'royalty\', \'royalty-with-minimum\') AS royalty, return_sent_on IS NOT NULL AS sent FROM productions_licences WHERE production_id = ? ORDER BY sort', productionId)
   const secured = isSecured(rows.map(r => r.state))
   const holds = ref === 'licence:secured' ? secured : secured && rows.every(r => r.state !== 'granted' || !r.royalty || r.sent)
   return { holds, sourceId: holds ? rows[0]?.id ?? null : null }

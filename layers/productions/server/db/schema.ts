@@ -250,4 +250,52 @@ export const licences = defineTable('productions_licences', {
   ],
 })
 
-export const tables = { positions, teamMembers, templates, templateItems, tasks, rightsHolders, licences }
+export const licenceFees = defineTable('productions_licence_fees', {
+  id: col.id(),
+  licenceId: col.ref('productions_licences'),
+  kind: col.internal(text('kind').notNull()),
+  amountMinor: col.minor('amount_minor').notNull(),
+  // A royalty is estimated until its return is sent.
+  estimated: col.internal(integer('estimated', { mode: 'boolean' }).notNull().default(false)),
+  dueOn: col.localDate('due_on').notNull(),
+  // Typed by whoever pays it; the payment itself is Budgets'.
+  settledOn: col.localDate('settled_on'),
+  withdrawnAt: col.timestamp('withdrawn_at'),
+  createdAt: col.createdAt(),
+  updatedAt: col.updatedAt(),
+}, {
+  id: 'plfe',
+  realm: 'operational',
+  subject: 'none',
+  extra: t => [
+    index('productions_licence_fees_licence').on(t.licenceId, t.dueOn),
+    check('productions_licence_fees_kind', sql`${t.kind} IN ('deposit', 'advance', 'flat', 'royalty', 'materials-hire', 'other')`),
+    check('productions_licence_fees_amount', sql`${t.amountMinor} >= 0`),
+  ],
+})
+
+export const licenceMaterials = defineTable('productions_licence_materials', {
+  id: col.id(),
+  licenceId: col.ref('productions_licences'),
+  description: col.internal(text('description').notNull()),
+  quantity: col.internal(integer('quantity').notNull().default(1)),
+  receivedOn: col.localDate('received_on'),
+  dueBackOn: col.localDate('due_back_on'),
+  returnedOn: col.localDate('returned_on'),
+  depositMinor: col.minor('deposit_minor'),
+  createdAt: col.createdAt(),
+  updatedAt: col.updatedAt(),
+}, {
+  id: 'plmt',
+  realm: 'operational',
+  subject: 'none',
+  extra: t => [
+    index('productions_licence_materials_licence').on(t.licenceId),
+    index('productions_licence_materials_due').on(t.returnedOn, t.dueBackOn),
+    check('productions_licence_materials_description', sql`length(${t.description}) BETWEEN 1 AND 120`),
+    check('productions_licence_materials_quantity', sql`${t.quantity} >= 1`),
+    check('productions_licence_materials_deposit', sql`${t.depositMinor} IS NULL OR ${t.depositMinor} >= 0`),
+  ],
+})
+
+export const tables = { positions, teamMembers, templates, templateItems, tasks, rightsHolders, licences, licenceFees, licenceMaterials }

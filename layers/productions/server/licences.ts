@@ -4,9 +4,12 @@ import { z } from 'zod'
 import { all, can, first, newId, nowMs, refuse, today, useSetting } from '#kit'
 import type { Actor, UnitView } from '#kit'
 import { getProduction } from '#modules/core'
-import { FEE_BASES, LICENCE_KINDS, LICENCE_MOVES, NOT_NEEDED_REASONS, RECORDING, RIGHTS_LIMITS, ROYALTY_MEASURES, SECURED_STATES } from '../shared/rights'
+import { FEE_BASES, LICENCE_KINDS, LICENCE_MOVES, NOT_NEEDED_REASONS, RECORDING, RIGHTS_LIMITS, ROYALTY_MEASURES, isSecured } from '../shared/rights'
 import type { LicenceListRow, LicenceRow, LicenceState, RightsPage } from '../shared/rights'
 import { setsFrom } from './patch'
+import { feesByLicence, feesOnGrant, withdrawFees } from './licence-fees'
+import { materialsByLicence } from './licence-materials'
+import { estimateOf } from './licence-return'
 import { termWarnings } from './licence-terms'
 
 const text = (max: number) => z.string().trim().max(max).transform(v => v || null).nullable().optional()
@@ -54,6 +57,8 @@ export const moveInput = z.object({
   to: z.enum(LICENCE_MOVES),
   on: z.iso.date().optional(),
   reason: z.enum(NOT_NEEDED_REASONS).optional(),
+  // When a flat fee falls due; the decision's date when left out.
+  feeDueOn: z.iso.date().optional(),
 })
 
 type Row = Omit<LicenceRow, 'warnings'>
@@ -67,20 +72,15 @@ const SELECT = `SELECT l.id, l.production_id AS productionId, l.work_title AS wo
 
 export async function licencesOf(productionId: string): Promise<LicenceRow[]> {
   const rows = await all<Row>(`${SELECT} WHERE l.production_id = ? ORDER BY l.sort, l.created_at`, productionId)
-  const warn = await termWarnings(productionId)
-  return rows.map(r => ({ ...r, warnings: r.state === 'granted' ? warn(r) : [] }))
+  const [warn, fees, materials] = await Promise.all([termWarnings(productionId), feesByLicence(productionId), materialsByLicence(productionId)])
+  return rows.map(r => ({ ...r, warnings: r.state === 'granted' ? warn(r) : [], fees: fees.get(r.id) ?? [], materials: materials.get(r.id) ?? [] }))
 }
 
 export async function requireLicence(id: string, productionId: string): Promise<LicenceRow> {
   const row = await first<Row>(`${SELECT} WHERE l.id = ? AND l.production_id = ?`, id, productionId)
   if (!row) refuse('core.not-found', 'There is no such licence on this production.', { status: 404 })
-  return { ...row!, warnings: [] }
-}
-
-/** True when the production has a licence and every one still standing is secured. */
-export const isSecured = (states: readonly string[]) => {
-  const standing = states.filter(s => s !== 'withdrawn')
-  return standing.length > 0 && standing.every(s => (SECURED_STATES as readonly string[]).includes(s))
+  const [fees, materials] = await Promise.all([feesByLicence(productionId), materialsByLicence(productionId)])
+  return { ...row!, warnings: [], fees: fees.get(id) ?? [], materials: materials.get(id) ?? [] }
 }
 
 export async function rightsPage(actor: Actor, productionId: string): Promise<RightsPage> {
@@ -127,13 +127,21 @@ export async function addLicence(unit: UnitView, actor: Actor, productionId: str
   return id
 }
 
+const returnDays = async () => Math.round((await useSetting('productions.rights.return-due-after') as number) / 86_400) // not-policy: seconds in a day
+
+/** The default return date: the setting's days after the last performance's show day. */
+async function returnDueFor(productionId: string): Promise<string | null> {
+  const row = await first<{ due: string | null }>('SELECT date(max(operating_day), ?) AS due FROM core_performances WHERE production_id = ? AND state IN (\'scheduled\', \'completed\')', `+${await returnDays()} days`, productionId)
+  return row?.due ?? null
+}
+
 /** A royalty return falls due the setting's days after the last performance, unless a date was typed. */
 export async function redateReturns(unit: UnitView, productionId: string): Promise<void> {
-  const days = Math.round((await useSetting('productions.rights.return-due-after') as number) / 86_400) // not-policy: seconds in a day
+  const days = await returnDays()
   unit.add({
     sql: `UPDATE productions_licences SET return_due_on = (SELECT date(max(operating_day), ?) FROM core_performances
             WHERE production_id = productions_licences.production_id AND state IN ('scheduled', 'completed')), updated_at = ?
-          WHERE production_id = ? AND return_due_pinned = 0 AND return_sent_on IS NULL AND state = 'granted' AND fee_basis IN ('royalty', 'royalty-with-minimum')`,
+          WHERE production_id = ? AND return_due_pinned = 0 AND return_sent_on IS NULL AND state = 'granted' AND fee_basis IN ('per-performance', 'royalty', 'royalty-with-minimum')`,
     params: [`+${days} days`, nowMs(), productionId],
   })
 }
@@ -186,7 +194,12 @@ export async function moveLicence(unit: UnitView, licence: LicenceRow, input: z.
   }).expect(1, { code: 'productions.licence.state', reason: 'The licence is not in a state that allows this.', remedy: 'Refresh the page to see where it stands.' })
   unit.audit({ action: 'update', record: ['productions.licence', licence.id], detail: { state: move.to } })
   changed(unit, licence.id, licence.productionId, move.to)
-  if (move.to === 'granted') await redateReturns(unit, licence.productionId)
+  if (move.to === 'granted') {
+    await redateReturns(unit, licence.productionId)
+    const granted = { ...licence, state: move.to, returnDueOn: licence.returnDueOn ?? await returnDueFor(licence.productionId) }
+    feesOnGrant(unit, granted, { dueOn: input.feeDueOn ?? input.on!, estimateMinor: await estimateOf(granted) })
+  }
+  if (move.to === 'withdrawn') await withdrawFees(unit, licence)
   return move.to
 }
 
