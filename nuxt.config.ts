@@ -36,6 +36,8 @@ export default defineNuxtConfig({
   dir: { public: 'site/public' },
   srcDir: 'site/app',
   serverDir: 'site/server',
+  // Off: the Worker's maps are never uploaded, and making them took the build past its 4 GB heap.
+  sourcemap: { server: false, client: false },
   compatibilityDate: COMPATIBILITY_DATE,
 
   nitro: {
