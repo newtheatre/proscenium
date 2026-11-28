@@ -143,3 +143,26 @@ export interface Schedule {
   canManagePeople: boolean
   started: boolean
 }
+
+/** A guest named on one performance's places (L2). */
+export interface GuestRow { id: string, name: string, places: number, state: 'named' | 'issued' | 'withdrawn' }
+
+/** One performance's guest places for an engagement (L1). */
+export interface AllocationRow {
+  id: string
+  performanceId: string
+  startsAt: number
+  places: number
+  named: number
+  state: 'open' | 'closed' | 'released'
+  namesDueAt: number
+  guests: GuestRow[]
+}
+
+/** An engagement's guest places, with what the viewer may do. */
+export interface GuestPlaces {
+  allocations: AllocationRow[]
+  canName: boolean
+  canManage: boolean
+  issuer: boolean
+}

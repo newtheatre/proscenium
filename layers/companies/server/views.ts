@@ -3,7 +3,7 @@ import { all, can, first, refuse } from '#kit'
 import type { Actor } from '#kit'
 import { addressesFor } from '#modules/core'
 import type { EngagementKind, Receives } from '../shared/companies'
-import type { CompanyDetail, CompanyRow, ContactRow, EngagementDetail, EngagementListRow, EngagementRow } from '../shared/views'
+import type { AllocationRow, CompanyDetail, CompanyRow, ContactRow, EngagementDetail, EngagementListRow, EngagementRow, GuestRow } from '../shared/views'
 
 const LAST_DATE = '(SELECT max(p.starts_at) FROM core_performances p WHERE p.production_id = e.production_id)'
 const PERSON = 'CASE WHEN a.anonymised_at IS NOT NULL THEN \'Former member\' ELSE coalesce(nullif(a.name, \'\'), \'Unnamed person\') END'
@@ -85,4 +85,16 @@ export async function engagementDetail(actor: Actor, id: string): Promise<Engage
 export async function liveContactNames(companyId: string): Promise<{ accountId: string, name: string }[]> {
   return all(`SELECT k.account_id AS accountId, ${PERSON} AS name FROM companies_contacts k JOIN core_accounts a ON a.id = k.account_id
     WHERE k.company_id = ? AND k.ended_at IS NULL ORDER BY k.is_primary DESC, name COLLATE NOCASE`, companyId)
+}
+
+/** An engagement's guest places by performance, soonest first, with the guests named on each (L1 to L4). */
+export async function guestPlaces(engagementId: string): Promise<AllocationRow[]> {
+  const [allocations, guests] = await Promise.all([
+    all<Omit<AllocationRow, 'guests'>>(`SELECT a.id, a.performance_id AS performanceId, p.starts_at AS startsAt, a.places, a.named, a.state, a.names_due_at AS namesDueAt
+      FROM companies_allocations a JOIN core_performances p ON p.id = a.performance_id WHERE a.engagement_id = ? ORDER BY p.starts_at, a.id`, engagementId),
+    all<GuestRow & { allocationId: string }>(`SELECT g.id, g.allocation_id AS allocationId, ${PERSON} AS name, g.places, g.state
+      FROM companies_guests g JOIN companies_allocations al ON al.id = g.allocation_id JOIN core_accounts a ON a.id = g.account_id
+      WHERE al.engagement_id = ? AND g.state <> 'withdrawn' ORDER BY g.created_at, g.id`, engagementId),
+  ])
+  return allocations.map(a => ({ ...a, guests: guests.filter(g => g.allocationId === a.id).map(({ allocationId: _, ...g }) => g) }))
 }

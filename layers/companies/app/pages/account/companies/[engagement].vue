@@ -1,6 +1,6 @@
 <!-- Your engagement (part 5, CO-19 and the start of CO-20): what a company's contact sees of one
-     engagement on their phone: its dates, the agreement to read and answer once, the calls, and who
-     from the company is coming. Guests join it with their slice. -->
+     engagement on their phone: its dates, the agreement to read and answer once, the calls, who from
+     the company is coming, and the guests they name. -->
 <script setup lang="ts">
 import type { AgreementVersion } from '../../../../shared/views'
 
@@ -105,6 +105,10 @@ async function answer(v: AgreementVersion, choice: 'accepted' | 'declined') {
           v-if="engagement"
           :engagement-id="engagement.id"
           :closed="['cancelled', 'settled'].includes(engagement.state)"
+        />
+        <CompaniesGuests
+          v-if="engagement"
+          :engagement-id="engagement.id"
         />
       </div>
     </DataBoundary>
