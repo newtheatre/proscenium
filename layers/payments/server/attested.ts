@@ -1,11 +1,23 @@
 // The two halves shared by money a person attests to after the fact (taken outside the site, or
 // received in the bank): the Other attempt marked succeeded, and the owner's entries posted against
 // that payment-method account's clearing, with the intent announced.
-import { newId, Refusal, type UnitView } from '#kit'
+import { newId, nowMs, Refusal, useSetting, type UnitView } from '#kit'
 import { postEntries, type EntryInput } from '#modules/finance'
+import { addAttempt } from './answers'
+import { createIntent } from './intents'
 import type { OwnerEntry } from './points/settlement'
 import { clearingFor } from './providers'
 import { ownerEntries } from './owner-entries'
+
+/** An intent of one part for the owner, with an Other attempt for it already marked succeeded. */
+export async function startAttested(unit: UnitView, input: { owner: { module: string, record: string }, amountMinor: number, providerAccountId: string, note: string, by: string }) {
+  const at = nowMs()
+  const currency = await useSetting('core.locale.currency') as string
+  const { intentId, partIds } = await createIntent(unit, { parts: [{ owner: input.owner, amountMinor: input.amountMinor }], currency, channel: 'desk', expiresAt: at })
+  const attempt = addAttempt(unit, { intentId, providerAccountId: input.providerAccountId, method: 'other_attested', amountMinor: input.amountMinor, note: input.note })
+  attestSucceeded(unit, attempt.id, input.by, at)
+  return { at, currency, intentId, partId: partIds[0]!, attemptId: attempt.id }
+}
 
 /** The attempt has its answer: succeeded, from the person who recorded it. */
 export function attestSucceeded(unit: UnitView, attemptId: string, by: string, at: number): void {
