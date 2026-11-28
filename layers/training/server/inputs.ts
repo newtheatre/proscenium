@@ -1,6 +1,7 @@
 // What Training's routes accept. Limits are the schema's (part 2); a step kind is accepted here once
 // the slice that delivers it is built.
 import { z } from 'zod'
+import { LAPSING_WITHIN } from '../shared/lists'
 import { EVIDENCE_EXPIRY, EVIDENCE_FILE, NEEDED_FOR, REVOKE_CODES, ROUTE_STATES, SECTION_KINDS, SHOW_ANSWERS, SIGN_UP } from '../shared/states'
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/ // not-policy: the shape of a date
@@ -196,3 +197,10 @@ export const rejectInput = z.object({ reason: z.string().trim().min(1).max(300) 
 
 /** A route that takes no body. */
 export const noInput = z.object({}).strict()
+
+export const matrixQuery = z.object({
+  q: z.string().max(200).optional(), // not-policy: a sane length for a search
+  competency: z.string().max(40).optional(), // not-policy: the length of an id
+  within: z.enum(LAPSING_WITHIN).optional(),
+  page: z.coerce.number().int().min(1).max(200).default(1), // not-policy: the deepest a matrix pages
+})
