@@ -166,3 +166,39 @@ export interface GuestPlaces {
   canManage: boolean
   issuer: boolean
 }
+
+/** One line of a settlement version (S2); a split line keeps the rate and what it was of (S4). */
+export interface SettlementLineRow { id: string, kind: string, label: string, amountMinor: number, rateBp: number | null, ofMinor: number | null }
+
+/** A payment recorded against an approved settlement while Invoices is off (M4). */
+export interface SettlementPaymentRow { id: string, direction: 'out' | 'in', amountMinor: number, method: string, reference: string | null, createdAt: number }
+
+/** One version of an engagement's settlement as the screens show it. */
+export interface SettlementVersion {
+  id: string
+  version: number
+  state: 'draft' | 'proposed' | 'agreed' | 'queried' | 'approved' | 'paid' | 'superseded' | 'void'
+  statementAsOf: number
+  grossMinor: number
+  refundsMinor: number
+  feesMinor: number
+  basisMinor: number
+  balanceMinor: number
+  currency: string
+  proposedAt: number | null
+  answeredAt: number | null
+  queryNote: string | null
+  preparer: string | null
+  lines: SettlementLineRow[]
+  payments: SettlementPaymentRow[]
+  outstandingMinor: number
+  canApprove: boolean
+  canRecordPayment: boolean
+}
+
+export interface SettlementPage {
+  versions: SettlementVersion[]
+  canPrepare: boolean
+  canAnswer: boolean
+  invoicing: boolean
+}

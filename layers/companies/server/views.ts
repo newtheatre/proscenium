@@ -6,7 +6,7 @@ import type { EngagementKind, Receives } from '../shared/companies'
 import type { AllocationRow, CompanyDetail, CompanyRow, ContactRow, EngagementDetail, EngagementListRow, EngagementRow, GuestRow } from '../shared/views'
 
 const LAST_DATE = '(SELECT max(p.starts_at) FROM core_performances p WHERE p.production_id = e.production_id)'
-const PERSON = 'CASE WHEN a.anonymised_at IS NOT NULL THEN \'Former member\' ELSE coalesce(nullif(a.name, \'\'), \'Unnamed person\') END'
+export const PERSON = 'CASE WHEN a.anonymised_at IS NOT NULL THEN \'Former member\' ELSE coalesce(nullif(a.name, \'\'), \'Unnamed person\') END'
 
 /** Every company, archived ones last, with what the list shows of each. */
 export async function listCompanies(): Promise<CompanyRow[]> {

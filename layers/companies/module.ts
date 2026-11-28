@@ -53,6 +53,9 @@ export default defineModule({
     'agreement.record': ability({ on: 'companies.agreement', owner: 'refuses', implies: ['agreement.manage'] }),
     'agreement.answer': ability({ on: 'companies.engagement', implies: ['engagement.view-own'] }),
     'settlement.view': ability({ on: 'companies.engagement', implies: ['engagement.view'] }),
+    'settlement.prepare': ability({ on: 'companies.engagement', implies: ['settlement.view'] }),
+    'settlement.record-payment': ability({ on: 'companies.settlement', risk: 'privileged', implies: ['settlement.view'] }),
+    'settlement.answer': ability({ on: 'companies.engagement', implies: ['engagement.view-own'] }),
     'settlement.approve': ability({ on: 'companies.settlement', risk: 'privileged', owner: 'refuses', implies: ['settlement.view'] }),
     'settings.manage': ability({ risk: 'privileged' }),
     'engagement.view-own': ability({ on: 'companies.engagement', audit: false }),
@@ -64,7 +67,7 @@ export default defineModule({
   facts: defineFacts('companies', {
     'contact-of': factDecl({
       on: 'companies.engagement',
-      defaults: ['companies.engagement.view-own', 'companies.guest.name', 'companies.people.manage-own', 'companies.agreement.answer'],
+      defaults: ['companies.engagement.view-own', 'companies.guest.name', 'companies.people.manage-own', 'companies.agreement.answer', 'companies.settlement.answer'],
     }),
   }),
 
@@ -143,6 +146,20 @@ export default defineModule({
         'en-GB': {
           subject: 'An agreement for {{ title }} is waiting for your answer',
           body: '{{ theatre }} has sent **{{ company }}** the terms for **{{ title }}** (version {{ version }}).\n\nRead them and accept or decline them under Your companies. Nothing is settled until you answer.\n\n[Open Your companies]({{ link }})',
+        },
+      },
+    }, {
+      // S5: a proposed settlement for the contacts who receive settlements to agree or query.
+      id: 'companies.settlement-proposed',
+      category: 'transactional' as const,
+      side: 'audience' as const,
+      channels: ['email' as const, 'inbox' as const],
+      variables: { title: 'text' as const, balance: 'text' as const, owed: 'text' as const },
+      link: '/account/companies',
+      wording: {
+        'en-GB': {
+          subject: 'The settlement for {{ title }} is ready to check',
+          body: '{{ theatre }} has worked out the settlement for **{{ title }}**: {{ balance }} owed {{ owed }}.\n\nCheck the figures under Your companies, then agree them or ask a question. Nothing is paid until you answer.\n\n[Open Your companies]({{ link }})',
         },
       },
     }, {
