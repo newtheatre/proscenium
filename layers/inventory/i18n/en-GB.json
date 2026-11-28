@@ -424,5 +424,6 @@
   "inventory.borrow.sent.other": "{count} requests sent",
   "inventory.borrow.no-loans": "You have not borrowed any kit yet",
   "inventory.borrow.cancel": "Cancel request",
-  "inventory.borrow.cancelled": "Request cancelled"
+  "inventory.borrow.cancelled": "Request cancelled",
+  "inventory.navigation.loan.label": "Loan"
 }
