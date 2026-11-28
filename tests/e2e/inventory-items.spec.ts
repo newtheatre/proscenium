@@ -15,7 +15,7 @@ const lead = {
 }
 const as = (actor: object) => ({ extraHTTPHeaders: { 'x-test-actor': JSON.stringify(actor) } })
 const stamp = Date.now() % 1_000_000
-const write = (api: APIRequestContext, path: string, data: object) => api.post(path, { data, headers: { 'idempotency-key': `e2e-${path}-${stamp}` } })
+const write = (api: APIRequestContext, path: string, data: object) => api.post(path, { data, headers: { 'idempotency-key': `e2e-${path}-${stamp}-${JSON.stringify(data)}` } })
 
 test.beforeAll(async ({ playwright }) => {
   const api = await playwright.request.newContext({ baseURL: 'http://localhost:8788', ...as(lead) })
