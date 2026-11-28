@@ -10,7 +10,7 @@ const { day } = useDates()
 const { $api } = useNuxtApp()
 const { toRefusal } = useRefusal()
 const { data, status, error, refresh } = await useAPI<ItemsList>('/api/inventory/items', { key: 'inventory:items' })
-const { filters, q, departmentItems, categoryItems, locationItems, stateItems, current, disposed, narrowed, exact, isDue } = useItemFilters(data)
+const { filters, q, labels, departmentItems, categoryItems, locationItems, stateItems, current, disposed, narrowed, exact, isDue } = useItemFilters(data)
 const searching = ref(false)
 const moving = ref<ItemRow[]>([])
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
@@ -77,27 +77,27 @@ const rowActions = (i: ItemRow): DropdownMenuItem[][] => [
         v-model="filters.departmentId"
         value-key="value"
         :items="departmentItems"
-        :aria-label="t('inventory.items.filter-department')"
+        :aria-label="labels.department"
         class="min-w-40"
       />
       <USelectMenu
         v-model="filters.categoryId"
         value-key="value"
         :items="categoryItems"
-        :aria-label="t('inventory.items.filter-category')"
+        :aria-label="labels.category"
         class="min-w-40"
       />
       <USelectMenu
         v-model="filters.locationId"
         value-key="value"
         :items="locationItems"
-        :aria-label="t('inventory.items.filter-location')"
+        :aria-label="labels.location"
         class="min-w-40"
       />
       <USelect
         v-model="filters.state"
         :items="stateItems"
-        :aria-label="t('inventory.items.filter-state')"
+        :aria-label="labels.state"
         class="min-w-36"
       />
       <UCheckbox
