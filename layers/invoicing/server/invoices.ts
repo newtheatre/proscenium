@@ -107,23 +107,32 @@ export async function draftChoices() {
 
 export interface Worked { lines: (Omit<Line, 'id' | 'ownerKey'>)[], netMinor: number, taxMinor: number }
 
+interface LineRules { registered: boolean, defaultTaxCode: string, accounts: Set<string>, rates: Map<string, number>, partyTaxCode: string | null, accountReason: string }
+interface LineIn { description: string, quantityMilli: number, unitMinor: number, accountId: string, taxCode?: string, productionId?: string | null }
+
+export function lineRules(choices: { registered: boolean, defaultTaxCode: string, accounts: { id: string }[], taxCodes: { code: string, rateBp: number }[] }, partyTaxCode: string | null, accountReason: string): LineRules {
+  return { registered: choices.registered, defaultTaxCode: choices.defaultTaxCode, accounts: new Set(choices.accounts.map(a => a.id)), rates: new Map(choices.taxCodes.map(c => [c.code, c.rateBp])), partyTaxCode, accountReason }
+}
+
+/** A line's account and VAT code checked (I-05, I-06, I-07), and its net and the rate's VAT worked out. */
+export function workLine(rules: LineRules, line: LineIn, position: number) {
+  if (!rules.accounts.has(line.accountId)) refuse('invoicing.line.account', rules.accountReason, { status: 422, fields: { [`lines.${position}.accountId`]: 'invoicing.line.account' } }) // not-policy: HTTP status
+  let taxCode = 'none'
+  if (rules.registered) {
+    taxCode = line.taxCode ?? rules.partyTaxCode ?? rules.defaultTaxCode
+    if (!rules.rates.has(taxCode)) refuse('invoicing.tax-code-needed', 'Choose a VAT rate for every line.', { status: 422, fields: { [`lines.${position}.taxCode`]: 'invoicing.tax-code-needed' } }) // not-policy: HTTP status
+  }
+  const taxRateBp = rules.rates.get(taxCode) ?? 0
+  const netMinor = lineNet(line.quantityMilli, line.unitMinor)
+  return { position, description: line.description, quantityMilli: line.quantityMilli, unitMinor: line.unitMinor, netMinor, taxCode, taxRateBp, taxMinor: lineTax(netMinor, taxRateBp), accountId: line.accountId, productionId: line.productionId ?? null }
+}
+
+export const workedOf = (lines: Worked['lines']): Worked => ({ lines, netMinor: lines.reduce((n, l) => n + l.netMinor, 0), taxMinor: lines.reduce((n, l) => n + l.taxMinor, 0) })
+
 /** Works out each line's net and VAT on the server, checking accounts and codes (I-05, I-06, I-07, I-42). */
 async function work(input: DraftInput, partyTaxCode: string | null): Promise<Worked> {
-  const choices = await draftChoices()
-  const accounts = new Set(choices.accounts.map(a => a.id))
-  const rates = new Map(choices.taxCodes.map(c => [c.code, c.rateBp]))
-  const lines = input.lines.map((line, position) => {
-    if (!accounts.has(line.accountId)) refuse('invoicing.line.account', 'Choose one of the income accounts invoices post to.', { status: 422, fields: { [`lines.${position}.accountId`]: 'invoicing.line.account' } })
-    let taxCode = 'none'
-    if (choices.registered) {
-      taxCode = line.taxCode ?? partyTaxCode ?? choices.defaultTaxCode
-      if (!rates.has(taxCode)) refuse('invoicing.tax-code-needed', 'Choose a VAT rate for every line.', { status: 422, fields: { [`lines.${position}.taxCode`]: 'invoicing.tax-code-needed' } })
-    }
-    const taxRateBp = rates.get(taxCode) ?? 0
-    const netMinor = lineNet(line.quantityMilli, line.unitMinor)
-    return { position, description: line.description, quantityMilli: line.quantityMilli, unitMinor: line.unitMinor, netMinor, taxCode, taxRateBp, taxMinor: lineTax(netMinor, taxRateBp), accountId: line.accountId, productionId: line.productionId ?? null }
-  })
-  return { lines, netMinor: lines.reduce((n, l) => n + l.netMinor, 0), taxMinor: lines.reduce((n, l) => n + l.taxMinor, 0) }
+  const rules = lineRules(await draftChoices(), partyTaxCode, 'Choose one of the income accounts invoices post to.')
+  return workedOf(input.lines.map((line, position) => workLine(rules, line, position)))
 }
 
 /** The party's columns: a person's account (their name, the party row's address) or a one-off name. */

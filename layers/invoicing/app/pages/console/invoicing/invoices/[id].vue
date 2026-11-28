@@ -2,7 +2,8 @@
      menu. An issued one shows who it is to, its lines, what has been paid and when, and Record a
      payment while anything is owed. -->
 <script setup lang="ts">
-import type { DraftBody, DraftChoices, SavedLine } from '../../../../composables/useInvoiceDraft'
+import type { DraftChoices } from '../../../../composables/useDraftLines'
+import type { DraftBody, SavedLine } from '../../../../composables/useInvoiceDraft'
 import type { InvoiceShown } from '../../../../composables/useInvoiceText'
 
 interface InvoiceView {
