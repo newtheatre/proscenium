@@ -51,6 +51,8 @@ export default defineModule({
     // D6, D7: never on one's own gift.
     'donation.refund': ability({ on: 'fundraising.donation', risk: 'privileged', owner: 'refuses', implies: ['donation.view'] }),
     'donation.correct': ability({ on: 'fundraising.donation', risk: 'privileged', owner: 'refuses', implies: ['donation.view'] }),
+    // FR-16: a cheque, a transfer or a gift made elsewhere, received at once.
+    'donation.record': ability({ risk: 'privileged', implies: ['donation.view'] }),
     'fund.manage': ability({ risk: 'privileged' }),
     'campaign.manage': ability({ on: 'fundraising.campaign' }),
     'settings.manage': ability({ risk: 'privileged' }),
