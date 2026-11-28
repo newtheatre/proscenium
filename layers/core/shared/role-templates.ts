@@ -14,6 +14,7 @@ export const ROLE_TEMPLATES: RoleTemplate[] = [
       'box-office.performance.manage', 'box-office.pricing.manage', 'box-office.order.view', 'box-office.report.view', 'box-office.comp.approve',
       'front-of-house.shift.view', 'front-of-house.night-report.view',
       'invoicing.bill.log',
+      'reports.report.view', 'reports.run.export',
     ],
   },
   {
@@ -54,6 +55,9 @@ export const ROLE_TEMPLATES: RoleTemplate[] = [
       'bar.sale.view',
       'budgets.budget.view', 'budgets.budget.manage', 'budgets.budget.approve', 'budgets.category.manage',
       'invoicing.export.manage', 'invoicing.settings.manage', 'invoicing.invoice.issue', 'invoicing.payment.record', 'invoicing.invoice.credit',
+      'reports.report.view', 'reports.run.export',
+      'budgets.budget.view', 'budgets.budget.manage', 'budgets.budget.approve', 'budgets.budget.hold', 'budgets.category.manage', 'budgets.settings.manage',
+      'invoicing.export.manage', 'invoicing.settings.manage', 'invoicing.invoice.issue', 'invoicing.payment.record',
       'invoicing.bill.log', 'invoicing.bill.approve',
       'fundraising.donation.view', 'fundraising.fund.manage', 'fundraising.settings.manage',
     ],
