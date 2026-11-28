@@ -5,7 +5,7 @@ import AxeBuilder from '@axe-core/playwright'
 
 const grant = (ability: string) => ({ ability, via: 'test' })
 const stamp = Date.now()
-const manager = { kind: 'person', accountId: `acc_governance_${stamp}`, name: 'Gov Manager', assurance: 'strong', reassertedAt: stamp, grants: ['core.settings.manage', 'core.modules.manage', 'core.account.create', 'governance.body.manage', 'governance.post.manage', 'governance.term.view', 'governance.term.manage'].map(grant) }
+const manager = { kind: 'person', accountId: `acc_governance_${stamp}`, name: 'Gov Manager', assurance: 'strong', reassertedAt: stamp, grants: ['core.settings.manage', 'core.organisation.edit', 'core.modules.manage', 'core.account.create', 'governance.body.manage', 'governance.post.manage', 'governance.term.view', 'governance.term.manage'].map(grant) }
 const as = (actor: object) => ({ 'x-test-actor': JSON.stringify(actor) })
 const bodyName = `Committee ${stamp}`
 const holder = `Hollie Holder ${stamp}`
