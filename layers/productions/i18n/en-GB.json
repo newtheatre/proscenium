@@ -523,5 +523,20 @@
   "productions.report.house-is": "House: {count}",
   "productions.report.waiting": "Waiting to send",
   "productions.report.action-for-next-show": "Action for next show",
-  "productions.navigation.live-report.label": "Show report"
+  "productions.navigation.live-report.label": "Show report",
+  "productions.team.credited-title.one": "{count} person is credited but not on the team",
+  "productions.team.credited-title.other": "{count} people are credited but not on the team",
+  "productions.team.credited-help": "Credited on the production page, for example from an accepted proposal. Add them to give them the team's workspace; nothing is added until you do.",
+  "productions.team.credited-label": "Credited but not on the team",
+  "productions.team.adding-credited": "Adding {name}, credited as {role}. Their credit stays as it is.",
+  "productions.team.add-short": "Add",
+  "productions.contacts.title": "Contact sheet",
+  "productions.contacts.help": "Email and phone for everyone on the team who has chosen to share them. Each person decides for themselves, for this production only.",
+  "productions.contacts.share": "Share my contact details with the team",
+  "productions.contacts.share-help": "Your email and phone from your account, shown to people on this production's team until you turn this off or leave.",
+  "productions.contacts.shared": "Your contact details are on the sheet",
+  "productions.contacts.unshared": "Your contact details are off the sheet",
+  "productions.contacts.empty": "Nobody has shared their contact details yet.",
+  "productions.settings.team.contact-sheet.label": "Team contact sheet",
+  "productions.settings.team.contact-sheet.help": "Shows a contact sheet on each production's workspace. Each person still chooses whether to appear on it."
 }

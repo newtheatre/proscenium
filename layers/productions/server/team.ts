@@ -11,6 +11,7 @@ import { LIMITS } from '../shared/productions'
 import type { PositionRow, TeamRow } from '../shared/productions'
 import { requirePosition } from './positions'
 import { closeByRule, reopenByRule } from './rules'
+import { tellAdded } from './team-follow'
 
 const character = z.string().trim().min(1).max(LIMITS.character)
 
@@ -20,6 +21,8 @@ export const addInput = z.object({
   characterName: character.optional(),
   joinedOn: z.iso.date().optional(),
   credit: z.boolean().optional(),
+  // PD-07: someone already credited joins on that credit rather than a second one.
+  creditId: z.string().optional(),
 })
 export const changeInput = z.object({
   positionId: z.string().min(1).optional(),
@@ -70,18 +73,28 @@ async function creditWords(position: PositionRow, characterName: string | null):
 
 const payload = (m: Pick<Member, 'id' | 'productionId' | 'accountId' | 'positionId'>) => ({ teamMemberId: m.id, productionId: m.productionId, accountId: m.accountId, positionId: m.positionId })
 
+/** A credit of this person's on this production that no team row holds yet. */
+async function adoptCredit(productionId: string, accountId: string, creditId: string): Promise<string> {
+  const row = await useDb().get(sql`SELECT 1 FROM core_production_credits c WHERE c.id = ${creditId} AND c.production_id = ${productionId} AND ${inAccountScope('c.account_id', accountId)}
+    AND NOT EXISTS (SELECT 1 FROM productions_team_members m WHERE m.credit_id = c.id AND m.left_on IS NULL)`)
+  if (!row) refuse('productions.team.credit-taken', 'That credit is not this person\'s, or someone on the team already holds it.', { status: 409, remedy: 'Add them with a new credit instead.' })
+  return creditId
+}
+
 export async function addMember(unit: UnitView, actor: Actor, productionId: string, input: z.infer<typeof addInput>): Promise<{ teamMemberId: string, creditId: string }> {
   const position = await usablePosition(input.positionId, input.characterName)
   await refuseIfOnTeam(productionId, input.accountId, position)
   const characterName = position.perCharacter ? input.characterName ?? null : null
   const credited = input.credit ?? (await useSetting('productions.team.offer-credits') as boolean)
-  const creditId = await addCredit(unit, {
-    productionId,
-    creditedName: await accountLabel(input.accountId),
-    ...await creditWords(position, characterName),
-    accountId: input.accountId,
-    ...(credited ? {} : { visibility: 'hidden' as const }),
-  })
+  const creditId = input.creditId
+    ? await adoptCredit(productionId, input.accountId, input.creditId)
+    : await addCredit(unit, {
+        productionId,
+        creditedName: await accountLabel(input.accountId),
+        ...await creditWords(position, characterName),
+        accountId: input.accountId,
+        ...(credited ? {} : { visibility: 'hidden' as const }),
+      })
   const id = newId('ptm')
   unit.add({
     sql: `INSERT INTO productions_team_members (id, production_id, account_id, position_id, character_name, joined_on, credit_id, added_by, created_at)
@@ -91,6 +104,7 @@ export async function addMember(unit: UnitView, actor: Actor, productionId: stri
   closeByRule(unit, productionId, `team:${position.id}`, id)
   unit.audit({ action: 'create', record: ['productions.team-member', id], detail: { productionId, positionId: position.id, credited } })
   unit.announce('productions.team-member.added', payload({ id, productionId, accountId: input.accountId, positionId: position.id }), { record: ['core.production', productionId] })
+  await tellAdded(unit, actor, { productionId, accountId: input.accountId, teamMemberId: id, position: characterName ?? position.name })
   return { teamMemberId: id, creditId }
 }
 

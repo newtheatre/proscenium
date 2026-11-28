@@ -20,6 +20,7 @@ export default defineModule({
   // Part 6. Every number is a proposed default for the workshops.
   settings: defineSettings('productions', {
     'team.offer-credits': setting.boolean({ default: true, change, audience: 'staff' }),
+    'team.contact-sheet': setting.boolean({ default: true, change, audience: 'staff' }),
     'rights.publish-without-licence': setting.choice({ default: 'warn', options: ['warn', 'refuse'], change, audience: 'staff' }),
     'rights.return-due-after': setting.duration({ default: '14d', min: '0d', max: '90d', units: ['day'], change, audience: 'staff' }),
     'tasks.remind-before': setting.duration({ default: '3d', min: '0d', max: '30d', units: ['day'], change, audience: 'staff' }),
@@ -83,6 +84,8 @@ export default defineModule({
     'productions.estimate-royalties': task({ dailyAt: '04:30' }),
     // Part 3 "Chase" (PD-33).
     'productions.chase-reports': task({ dailyAt: '10:00' }),
+    // Part 3 "Keep the credit" (PD-09).
+    'productions.restore-credits': task({ dailyAt: '04:45' }),
   },
 
   events: {
@@ -143,6 +146,20 @@ export default defineModule({
     'core.practice-check': [{ id: 'productions.show-report', file: 'show-report' }],
     'core.record-check': [{ id: 'productions.rights-secured', file: 'rights-secured' }],
     'core.notification-type': [{
+      id: 'productions.team.added',
+      category: 'transactional' as const,
+      side: 'members' as const,
+      channels: ['email' as const, 'inbox' as const],
+      link: '/members/productions',
+      variables: { production: 'text' as const, position: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: 'You are on the team for {{ production }}',
+          body: 'You have been added to the team for {{ production }} as {{ position }}. The production\'s workspace has its tasks, schedule and team.',
+          action: 'Open my productions',
+        },
+      },
+    }, {
       id: 'productions.task.reminder',
       category: 'transactional' as const,
       side: 'members' as const,

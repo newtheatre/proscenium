@@ -1,9 +1,9 @@
 <!-- Adding someone to the team, or changing their position (S1, PD-02, PD-09): the person, the position,
      the character when it is credited by character, and whether the credit is public or follows. -->
 <script setup lang="ts">
-import type { PositionRow, TeamRow } from '../../shared/productions'
+import type { CreditedRow, PositionRow, TeamRow } from '../../shared/productions'
 
-const props = defineProps<{ productionId: string, member: TeamRow | null, positions: PositionRow[], offerCredits: boolean }>()
+const props = defineProps<{ productionId: string, member: TeamRow | null, positions: PositionRow[], offerCredits: boolean, credited?: CreditedRow | null }>()
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ saved: [message: string] }>()
 const { t } = useT()
@@ -15,8 +15,9 @@ const position = computed(() => props.positions.find(p => p.id === form.position
 const positionItems = computed(() => props.positions.map(p => ({ value: p.id, label: p.name, description: p.departmentLabel })))
 const { formEl, refusal, submit } = useDialogForm(open, () => {
   const m = props.member
-  Object.assign(form, { accountId: m?.accountId, positionId: m?.positionId, characterName: m?.characterName ?? '', joinedOn: undefined, credit: props.offerCredits, updateCredit: true })
-  picked.value = m?.name ?? ''
+  const c = m ? null : props.credited
+  Object.assign(form, { accountId: m?.accountId ?? c?.accountId, positionId: m?.positionId ?? c?.positionId ?? undefined, characterName: m?.characterName ?? '', joinedOn: undefined, credit: props.offerCredits, updateCredit: true })
+  picked.value = m?.name ?? c?.name ?? ''
 })
 
 const required = () => needs({ ...(props.member ? {} : { accountId: form.accountId }), positionId: form.positionId, ...(position.value?.perCharacter ? { characterName: form.characterName.trim() } : {}) })
@@ -28,7 +29,7 @@ const save = () => submit(async (key) => {
     emit('saved', t('productions.team.changed', { name: props.member.name }))
   }
   else {
-    await $api(base.value as string, { method: 'POST', headers: { 'idempotency-key': key }, body: { accountId: form.accountId, positionId: form.positionId, characterName, joinedOn: form.joinedOn, credit: form.credit } })
+    await $api(base.value as string, { method: 'POST', headers: { 'idempotency-key': key }, body: { accountId: form.accountId, positionId: form.positionId, characterName, joinedOn: form.joinedOn, ...(props.credited ? { creditId: props.credited.creditId } : { credit: form.credit }) } })
     emit('saved', t('productions.team.added', { name: picked.value, position: position.value?.name ?? '' }))
   }
 })
@@ -50,8 +51,14 @@ const save = () => submit(async (key) => {
         @submit="save"
       >
         <RefusalNotice :refusal="refusal" />
+        <p
+          v-if="!member && credited"
+          class="text-sm"
+        >
+          {{ t('productions.team.adding-credited', { name: credited.name, role: credited.role }) }}
+        </p>
         <UFormField
-          v-if="!member"
+          v-if="!member && !credited"
           name="accountId"
           :label="t('productions.team.person')"
           required
@@ -93,6 +100,7 @@ const save = () => submit(async (key) => {
             <FieldDate v-model="form.joinedOn" />
           </UFormField>
           <UFormField
+            v-if="!credited"
             name="credit"
             :help="t('productions.team.credit-help')"
           >

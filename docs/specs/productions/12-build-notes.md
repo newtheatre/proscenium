@@ -199,10 +199,26 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
 - The offline replay test of part 8 is an end-to-end test and waits for the gallery build to carry
   Productions.
 
+## The team's extras (PD-07 to PD-10)
+
+- **Credited people (PD-07).** The Team tab lists accounts with a core credit on the production and no
+  current team row, matching a position whose credit words or name equal the credit's role (never a
+  per-character one). Add opens the team dialog with that position; the add sends `creditId`, and the
+  team row adopts that credit rather than writing a second. A credit another current row holds, or one
+  that is not this person's, refuses `productions.team.credit-taken`.
+- **The contact sheet (PD-08).** `PUT /api/productions/<id>/team/sharing` sets `share_contact` on the
+  caller's own current rows only; someone not on the team is refused. `GET .../team/contacts` reads
+  email (`addressesFor`, members side) and phone (core's new `phonesFor`) as it is drawn, for sharers
+  only. The setting `productions.team.contact-sheet` (on by default) off hides every contact.
+- **Keeping the credit (PD-09).** The daily task `productions.restore-credits` (04:45) gives each
+  current member whose core credit is gone a hidden one, worded as their position reads, and points
+  the row at it. Outside a request it needs the site address recorded, as every core credit does.
+- **Telling the person (PD-10).** Adding someone sends `productions.team.added` (email and inbox),
+  unless they added themselves. The events `productions.team-member.added` and `.left` carry ids only.
+
 ## Not built yet
 
-- PD-07 (offer credited people), PD-08 (contact sheet), the PD-09 daily job, PD-10 (telling the
-  person) and PD-42 (training requirements: the column exists, nothing reads it).
+- PD-42 (training requirements: the column exists, nothing reads it).
 - The preset roles of part 6 (`production-lead`, `technical-manager`, `committee-member`).
 - PD-18 (closing from Governance and Rehearsals).
 - Reminders for returns and materials due back, and

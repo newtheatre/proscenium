@@ -52,6 +52,12 @@ export interface TeamRow {
   creditVisibility: 'public' | 'members' | 'hidden' | null
 }
 
+/** PD-07: someone credited on the production who holds no team position, with the position their role words match. */
+export interface CreditedRow { creditId: string, accountId: string, name: string, role: string, positionId: string | null }
+
+/** PD-08: the team's contact sheet as drawn now; my own switch, and whether the theatre shows one at all. */
+export interface ContactSheet { enabled: boolean, onTeam: boolean, sharing: boolean, contacts: { accountId: string, name: string, positions: string[], email: string | null, phone: string | null }[] }
+
 export interface TeamPage {
   production: { id: string, title: string, slug: string }
   current: TeamRow[]
@@ -60,6 +66,7 @@ export interface TeamPage {
   canManage: boolean
   offerCredits: boolean
   noLead: boolean
+  credited: CreditedRow[]
 }
 
 export interface MyProduction { id: string, slug: string, title: string, firstStartsAt: number | null, lastEndsAt: number | null, positions: string[] }
