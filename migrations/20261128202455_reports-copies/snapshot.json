@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "1106b5e5-44c5-465e-9436-0acd09160794",
+  "id": "e4e933d1-ba82-4e7e-9c9b-3c5bb61baa59",
   "prevIds": [
-    "63556b12-bfc6-4604-a5e1-14f4e4268d69"
+    "6bdca9d1-39e2-4f62-9fad-e7f3da0ccf60"
   ],
   "ddl": [
     {
@@ -971,14 +971,6 @@
       "entityType": "tables"
     },
     {
-      "name": "productions_positions",
-      "entityType": "tables"
-    },
-    {
-      "name": "productions_team_members",
-      "entityType": "tables"
-    },
-    {
       "name": "programme_planning_entries",
       "entityType": "tables"
     },
@@ -1004,6 +996,14 @@
     },
     {
       "name": "promotions_targets",
+      "entityType": "tables"
+    },
+    {
+      "name": "reports_definitions",
+      "entityType": "tables"
+    },
+    {
+      "name": "reports_runs",
       "entityType": "tables"
     },
     {
@@ -9619,6 +9619,16 @@
       "notNull": true,
       "autoincrement": false,
       "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "companies_companies",
+      "name": "name_key",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
       "generated": null,
       "entityType": "columns"
     },
@@ -26643,246 +26653,6 @@
       "entityType": "columns"
     },
     {
-      "table": "productions_positions",
-      "name": "id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_positions",
-      "name": "name",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_positions",
-      "name": "department_term_id",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_positions",
-      "name": "lead",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "false",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_positions",
-      "name": "credit_role",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_positions",
-      "name": "credit_section_term_id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_positions",
-      "name": "per_character",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "false",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_positions",
-      "name": "requirements",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "'[]'",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_positions",
-      "name": "sort",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "0",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_positions",
-      "name": "seed_key",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_positions",
-      "name": "archived_at",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_positions",
-      "name": "created_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_positions",
-      "name": "updated_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_team_members",
-      "name": "id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_team_members",
-      "name": "production_id",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_team_members",
-      "name": "account_id",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_team_members",
-      "name": "position_id",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_team_members",
-      "name": "character_name",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_team_members",
-      "name": "joined_on",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_team_members",
-      "name": "left_on",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_team_members",
-      "name": "credit_id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_team_members",
-      "name": "share_contact",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "false",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_team_members",
-      "name": "added_by",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_team_members",
-      "name": "created_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
       "table": "programme_planning_entries",
       "name": "id",
       "type": "text",
@@ -27915,6 +27685,336 @@
     {
       "table": "promotions_targets",
       "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "name",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "description",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "kind",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'figures'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "based_on",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "columns",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "rows_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "across_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "filters",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "scope_kind",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "scope_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "period_rule",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "chart",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "share_role",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "made_by",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "state",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'active'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "definition_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "report_key",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "question",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "requested_by",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "state",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'queued'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "rows_count",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "unavailable",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'[]'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "headline",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "file_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "data_file_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "failure",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "started_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "finished_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
+      "name": "created_at",
       "type": "integer",
       "notNull": true,
       "autoincrement": false,
@@ -33237,6 +33337,20 @@
       "entityType": "indexes"
     },
     {
+      "table": "companies_companies",
+      "name": "companies_companies_name_key",
+      "columns": [
+        {
+          "value": "name_key",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "companies_contacts",
       "name": "companies_contacts_live",
       "columns": [
@@ -37381,88 +37495,6 @@
       "entityType": "indexes"
     },
     {
-      "table": "productions_positions",
-      "name": "productions_positions_name",
-      "columns": [
-        {
-          "value": "name",
-          "isExpression": false
-        }
-      ],
-      "isUnique": true,
-      "where": "archived_at IS NULL",
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "productions_positions",
-      "name": "productions_positions_seed",
-      "columns": [
-        {
-          "value": "seed_key",
-          "isExpression": false
-        }
-      ],
-      "isUnique": true,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "productions_team_members",
-      "name": "productions_team_members_current",
-      "columns": [
-        {
-          "value": "production_id",
-          "isExpression": false
-        },
-        {
-          "value": "account_id",
-          "isExpression": false
-        },
-        {
-          "value": "position_id",
-          "isExpression": false
-        }
-      ],
-      "isUnique": true,
-      "where": "left_on IS NULL",
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "productions_team_members",
-      "name": "productions_team_members_account",
-      "columns": [
-        {
-          "value": "account_id",
-          "isExpression": false
-        },
-        {
-          "value": "left_on",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "productions_team_members",
-      "name": "productions_team_members_production",
-      "columns": [
-        {
-          "value": "production_id",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
       "table": "programme_planning_entries",
       "name": "programme_planning_entries_plan",
       "columns": [
@@ -37638,6 +37670,60 @@
       "columns": [
         {
           "value": "promotion_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "reports_definitions_state",
+      "columns": [
+        {
+          "value": "state",
+          "isExpression": false
+        },
+        {
+          "value": "name",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "reports_runs",
+      "name": "reports_runs_requested",
+      "columns": [
+        {
+          "value": "requested_by",
+          "isExpression": false
+        },
+        {
+          "value": "created_at",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "reports_runs",
+      "name": "reports_runs_state",
+      "columns": [
+        {
+          "value": "state",
+          "isExpression": false
+        },
+        {
+          "value": "finished_at",
           "isExpression": false
         }
       ],
@@ -43010,66 +43096,6 @@
       "entityType": "fks"
     },
     {
-      "table": "productions_positions",
-      "name": "fk_productions_positions_department_term_id_core_terms_id_fk",
-      "columns": [
-        "department_term_id"
-      ],
-      "tableTo": "core_terms",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
-      "table": "productions_positions",
-      "name": "fk_productions_positions_credit_section_term_id_core_terms_id_fk",
-      "columns": [
-        "credit_section_term_id"
-      ],
-      "tableTo": "core_terms",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
-      "table": "productions_team_members",
-      "name": "fk_productions_team_members_production_id_core_productions_id_fk",
-      "columns": [
-        "production_id"
-      ],
-      "tableTo": "core_productions",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
-      "table": "productions_team_members",
-      "name": "fk_productions_team_members_position_id_productions_positions_id_fk",
-      "columns": [
-        "position_id"
-      ],
-      "tableTo": "productions_positions",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
       "table": "programme_planning_entries",
       "name": "fk_programme_planning_entries_plan_id_programme_planning_plans_id_fk",
       "columns": [
@@ -43211,6 +43237,21 @@
         "promotion_id"
       ],
       "tableTo": "promotions_promotions",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "reports_runs",
+      "name": "fk_reports_runs_definition_id_reports_definitions_id_fk",
+      "columns": [
+        "definition_id"
+      ],
+      "tableTo": "reports_definitions",
       "columnsTo": [
         "id"
       ],
@@ -46245,24 +46286,6 @@
       "entityType": "pks"
     },
     {
-      "table": "productions_positions",
-      "name": "productions_positions_pk",
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "table": "productions_team_members",
-      "name": "productions_team_members_pk",
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
       "table": "programme_planning_entries",
       "name": "programme_planning_entries_pk",
       "columns": [
@@ -46310,6 +46333,24 @@
     {
       "table": "promotions_targets",
       "name": "promotions_targets_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "reports_definitions_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "reports_runs",
+      "name": "reports_runs_pk",
       "columns": [
         "id"
       ],
@@ -49743,36 +49784,6 @@
       "entityType": "checks"
     },
     {
-      "table": "productions_positions",
-      "name": "productions_positions_name_length",
-      "value": "length(\"name\") BETWEEN 1 AND 60",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_positions",
-      "name": "productions_positions_credit_role",
-      "value": "\"credit_role\" IS NULL OR length(\"credit_role\") BETWEEN 1 AND 120",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_positions",
-      "name": "productions_positions_requirements",
-      "value": "json_array_length(\"requirements\") <= 5",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_team_members",
-      "name": "productions_team_members_character",
-      "value": "\"character_name\" IS NULL OR length(\"character_name\") BETWEEN 1 AND 120",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_team_members",
-      "name": "productions_team_members_left",
-      "value": "\"left_on\" IS NULL OR \"left_on\" >= \"joined_on\"",
-      "entityType": "checks"
-    },
-    {
       "table": "programme_planning_entries",
       "name": "programme_planning_entries_source",
       "value": "\"source\" IN ('call', 'manual', 'companies', 'import')",
@@ -49956,6 +49967,42 @@
       "table": "promotions_targets",
       "name": "promotions_targets_quantity",
       "value": "\"quantity\" >= 1",
+      "entityType": "checks"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "reports_definitions_kind",
+      "value": "\"kind\" IN ('figures', 'people')",
+      "entityType": "checks"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "reports_definitions_state_values",
+      "value": "\"state\" IN ('active', 'archived')",
+      "entityType": "checks"
+    },
+    {
+      "table": "reports_definitions",
+      "name": "reports_definitions_name",
+      "value": "length(\"name\") BETWEEN 1 AND 80",
+      "entityType": "checks"
+    },
+    {
+      "table": "reports_runs",
+      "name": "reports_runs_state_values",
+      "value": "\"state\" IN ('queued', 'running', 'done', 'failed', 'expired', 'stale')",
+      "entityType": "checks"
+    },
+    {
+      "table": "reports_runs",
+      "name": "reports_runs_one_report",
+      "value": "(\"definition_id\" IS NULL) <> (\"report_key\" IS NULL)",
+      "entityType": "checks"
+    },
+    {
+      "table": "reports_runs",
+      "name": "reports_runs_rows",
+      "value": "\"rows_count\" IS NULL OR \"rows_count\" >= 0",
       "entityType": "checks"
     },
     {
