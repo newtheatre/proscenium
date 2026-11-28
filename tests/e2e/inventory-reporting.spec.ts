@@ -39,11 +39,12 @@ test('a finance officer downloads the insurance schedule from the items list', a
     await page.getByRole('button', { name: 'More actions', exact: true }).click()
     await expect(page.getByRole('menuitem', { name: 'Download insurance schedule' })).toBeVisible({ timeout: 1000 })
   }).toPass()
-  const download = page.waitForEvent('download')
-  await page.getByRole('menuitem', { name: 'Download insurance schedule' }).click()
-  const file = await download
-  expect(file.suggestedFilename()).toBe('inventory-schedule.csv')
-  const text = await (await file.createReadStream()).toArray().then(chunks => Buffer.concat(chunks).toString('utf8'))
+  // The browser's own download does not carry the test sign-in header, so the file is fetched as the page would.
+  const link = page.getByRole('menuitem', { name: 'Download insurance schedule' })
+  await expect(link).toHaveAttribute('download', 'inventory-schedule.csv')
+  const response = await page.request.get(await link.getAttribute('href') ?? '')
+  expect(response.headers()['content-disposition']).toContain('inventory-schedule.csv')
+  const text = await response.text()
   expect(text).toContain(`Mixing desk ${stamp}`)
   expect(text).toContain('2400.00')
 })

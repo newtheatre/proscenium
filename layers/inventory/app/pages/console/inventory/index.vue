@@ -23,7 +23,7 @@ const SHEET = 200 // not-policy: the labels route's shape bound
 const menu = computed(() => [
   ...current.value.length ? [{ label: t('inventory.labels.print-these', { count: Math.min(current.value.length, SHEET) }), icon: 'i-lucide-qr-code', to: labelsFor(current.value.slice(0, SHEET).map(i => i.id)) }] : [],
   // The schedule is a file, so the browser downloads it rather than the app opening it.
-  ...data.value?.exportable ? [{ label: t('inventory.items.schedule'), icon: 'i-lucide-download', to: '/api/inventory/items/schedule.csv', external: true, download: true }] : [],
+  ...data.value?.exportable ? [{ label: t('inventory.items.schedule'), icon: 'i-lucide-download', to: '/api/inventory/items/schedule.csv', external: true, download: 'inventory-schedule.csv' }] : [],
 ])
 const open = (id: string) => navigateTo(`/console/inventory/items/${encodeURIComponent(id)}`)
 watch(exact, (item) => { if (item) void open(item.id) })
