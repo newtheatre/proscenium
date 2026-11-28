@@ -26,6 +26,10 @@ A Worker of its own, `proscenium-website`, connected to this repository in Worke
 as its production branch. Build command `bun run build`; deploy command `bunx wrangler deploy`.
 `wrangler.jsonc` serves `.output/public` as static assets, so there is no server code.
 
+The address is a placeholder, `https://proscenium.dev` (`app/utils/site.ts`). Once the domain is held
+on the Cloudflare account, add `"routes": [{ "pattern": "proscenium.dev", "custom_domain": true }]`
+to `wrangler.jsonc`.
+
 ## Licence
 
 GNU Affero General Public License v3.0. See [LICENSE](LICENSE).

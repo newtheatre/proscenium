@@ -4,8 +4,10 @@ useSeoMeta({
   description: 'Box office, bar, front of house, membership and your public website in one free, open-source app that runs on your own Cloudflare account.',
   ogType: 'website',
   ogSiteName: 'Proscenium',
-  ogImage: '/shots/console.webp',
+  ogImage: `${site.url}/shots/console.webp`,
+  ogUrl: site.url,
 })
+useHead({ link: [{ rel: 'canonical', href: `${site.url}/` }] })
 </script>
 
 <template>

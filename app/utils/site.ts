@@ -3,6 +3,8 @@ const repo = 'https://github.com/newtheatre/proscenium'
 
 export const site = {
   name: 'Proscenium',
+  // A placeholder until the domain is chosen; used for the canonical address and sharing previews.
+  url: 'https://proscenium.dev',
   repo,
   // The button copies the repository's default branch; point it at the release branch once there is one.
   deploy: `https://deploy.workers.cloudflare.com/?url=${repo}`,
