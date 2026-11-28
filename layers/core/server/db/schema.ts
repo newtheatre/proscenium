@@ -186,7 +186,7 @@ export const guard = defineTable('core_guard', {
 // The unit record (U10): one row per unit of work that wrote a tracked table, written by the kit at
 // commit. core_audit's entries say what a change meant; this says that it happened, who and how.
 export const auditUnits = defineTable('core_audit_units', {
-  unitId: col.internal(text('unit_id').primaryKey()),
+  id: col.id(),
   at: col.timestamp('at').notNull(),
   actorAccountId: col.account('actor_account_id', { role: 'actor', onMerge: 'alias', nullable: true }),
   actorKind: col.internal(text('actor_kind').notNull()),
@@ -199,6 +199,7 @@ export const auditUnits = defineTable('core_audit_units', {
   originUnitId: col.internal(text('origin_unit_id')),
   requestId: col.internal(text('request_id')),
 }, {
+  id: 'unt',
   realm: 'system',
   appendOnly: true,
   retention: 'core.retention.audit',

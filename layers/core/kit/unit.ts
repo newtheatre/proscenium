@@ -162,7 +162,7 @@ export function insertSetStatement(table: unknown, rows: readonly Record<string,
 }
 
 export class UnitOfWork implements UnitView {
-  readonly id = crypto.randomUUID()
+  readonly id = newId('unt')
   private items: Item[] = []
   private hooks: (() => unknown)[] = []
   private state: 'open' | 'committing' | 'committed' = 'open'

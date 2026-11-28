@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "cbb2127f-baa3-4581-9b88-6898db17f48a",
+  "id": "231aa479-1c80-4619-a771-d257849ea63a",
   "prevIds": [
     "63556b12-bfc6-4604-a5e1-14f4e4268d69"
   ],
@@ -11760,7 +11760,7 @@
     },
     {
       "table": "core_audit_units",
-      "name": "unit_id",
+      "name": "id",
       "type": "text",
       "notNull": false,
       "autoincrement": false,
@@ -44976,7 +44976,7 @@
       "table": "core_audit_units",
       "name": "core_audit_units_pk",
       "columns": [
-        "unit_id"
+        "id"
       ],
       "nameExplicit": false,
       "entityType": "pks"

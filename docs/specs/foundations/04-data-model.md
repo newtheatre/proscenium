@@ -100,7 +100,7 @@ Written by the kit at commit, never by a module (U10). It holds no name: a scree
 
 | Column | Class | Notes |
 | --- | --- | --- |
-| `unit_id` | internal | Primary key: the unit's id, the same one `core_audit.unit_id` and `core_events.unit_id` carry |
+| `id` | internal | Primary key: the unit's id (`unt_`, so records sort by time), the same one `core_audit.unit_id` and `core_events.unit_id` carry |
 | `at` | internal | When the unit committed |
 | `actor_account_id` | personal | `col.account`, role actor, on merge alias. Null for a job, the system or a guest |
 | `actor_kind` | internal | `person`, `system`, `job`, `setup` |
