@@ -10,7 +10,7 @@ export interface CourseView {
   versions: Version[]
   trainers: (Trainer & { name: string | null })[]
   overview: CourseOverview | null
-  actions: { manage: boolean, signOff: boolean, award: boolean }
+  actions: { manage: boolean, signOff: boolean, award: boolean, people: boolean }
 }
 
 const TONE = { unpublished: 'neutral', live: 'success', retired: 'neutral' } as const
