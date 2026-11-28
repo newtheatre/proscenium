@@ -6,7 +6,8 @@ import AxeBuilder from '@axe-core/playwright'
 const grant = (ability: string) => ({ ability, via: 'test' })
 const actor = (accountId: string, name: string, abilities: string[]) => ({ kind: 'person', accountId, name, assurance: 'strong', reassertedAt: Date.now(), grants: abilities.map(grant) })
 const lead = actor('acc_kitlender', 'Props Lead', ['core.settings.manage', 'core.modules.manage', 'inventory.setup.manage', 'inventory.item.edit', 'inventory.loan.approve'])
-const borrower = actor('acc_kitkeeper', 'Kit Keeper', ['inventory.loan.request'])
+// The members' area opens only to a member; with Membership on, that is the fact, not a sign-in.
+const borrower = { ...actor('acc_kitkeeper', 'Kit Keeper', ['inventory.loan.request']), facts: ['core.member'] }
 const as = (who: object) => ({ extraHTTPHeaders: { 'x-test-actor': JSON.stringify(who) } })
 const stamp = Date.now() % 17_576
 const letters = (n: number) => [Math.floor(n / 676), Math.floor(n / 26) % 26, n % 26].map(i => String.fromCharCode(65 + i)).join('')
