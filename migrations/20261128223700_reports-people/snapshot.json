@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "72b74166-1b3c-443a-98e1-dc4ec22c78a9",
+  "id": "e4c3f603-50a6-4ef7-9204-e843ba1c18fc",
   "prevIds": [
-    "b9456fbd-d096-4bc6-9ac9-d4597c7c6cde"
+    "834ae57e-6f61-4ee8-be60-b026a2d9e166"
   ],
   "ddl": [
     {
@@ -296,6 +296,10 @@
     },
     {
       "name": "budgets_categories",
+      "entityType": "tables"
+    },
+    {
+      "name": "budgets_holders",
       "entityType": "tables"
     },
     {
@@ -9125,6 +9129,46 @@
     {
       "table": "budgets_categories",
       "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_holders",
+      "name": "budget_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_holders",
+      "name": "account_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_holders",
+      "name": "added_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_holders",
+      "name": "added_at",
       "type": "integer",
       "notNull": true,
       "autoincrement": false,
@@ -34693,6 +34737,20 @@
       "entityType": "indexes"
     },
     {
+      "table": "budgets_holders",
+      "name": "budgets_holders_account",
+      "columns": [
+        {
+          "value": "account_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "budgets_line_amounts",
       "name": "budgets_line_amounts_line",
       "columns": [
@@ -42116,6 +42174,21 @@
       "entityType": "fks"
     },
     {
+      "table": "budgets_holders",
+      "name": "fk_budgets_holders_budget_id_budgets_budgets_id_fk",
+      "columns": [
+        "budget_id"
+      ],
+      "tableTo": "budgets_budgets",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "budgets_line_amounts",
       "name": "fk_budgets_line_amounts_line_id_budgets_lines_id_fk",
       "columns": [
@@ -46091,6 +46164,16 @@
       "columns": [
         "stock_item_id",
         "location_id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "budgets_holders",
+      "name": "budgets_holders_pk",
+      "columns": [
+        "budget_id",
+        "account_id"
       ],
       "nameExplicit": false,
       "entityType": "pks"
