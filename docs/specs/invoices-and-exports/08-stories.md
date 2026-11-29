@@ -116,5 +116,146 @@ the parts above:
 - Lines post to Invoices' own income accounts (`accountsOf('invoicing', 'income')`); choosing any
   income account in the ledger waits for Finance to offer one list for every module.
 - The treasurer's role template gains `invoicing.invoice.issue` and `invoicing.payment.record`.
-- Not yet: the PDF, sending, the public pay page, reminders, debtors and the over-payment give-back
-  (slice 2), and bills, credit notes and write-offs after it.
+- Not yet: card payment on the public page (IE-12) and the over-payment give-back, then bills,
+  credit notes and write-offs.
+
+## As built: sending, slice 2 (IE-10, IE-11, IE-17, IE-18)
+
+The PDF, the email and its public page, reminders, and Owed to us (S5's debtors half). Where the build
+differs from the parts above:
+
+- The PDF is made by the job `invoicing.after-issue`, queued in the issuing batch, rather than in the
+  issuing request; the queue retries it, and the email waits for it. It is drawn with `pdf-lib` and
+  the standard Helvetica, so a letter outside Windows-1252 loses its accent or prints as a question
+  mark. The theatre's name, address and numbers come from the organisation settings when it is made,
+  not from the frozen row; no logo yet.
+- The email carries the link to the page, not the PDF: core's email has no attachments yet. The page
+  offers the PDF.
+- The link's token is derived from the invoice and the link's expiry with the kit's keyed hash, and
+  only its hash is stored, so each message sent while the link lasts carries the same link (I-32). A
+  send after it lapses makes a new one, and the old dies. Paying the invoice keeps the link, so the
+  page can say nothing is owed.
+- `invoicing_reminders` records the first send as step `sent` as well as the reminder steps, each
+  unique per invoice, so a retried job never sends twice. Only an invoice whose first email went is
+  chased; one marked to send by hand waits for a person, who can send it from S2.
+- Reminders run hourly and send once the theatre's local time passes `reminders.send-at`. Core has
+  no closed days yet, so I-33's closed-day rule waits for it.
+- Ageing adds a "Not yet due" band before I-34's four. S5's creditors tab follows with bills.
+- `/invoice` joins the reserved address prefixes.
+
+## As built: bills, slice 3 (IE-19, IE-20)
+
+Logging a supplier's bill with their invoice, submitting it, and approving or sending it back. Where
+the build differs from the parts above:
+
+- A bill is a row of `invoicing_invoices` with direction `in`, no series, and the supplier's own
+  invoice number in `number`. The supplier is a one-off name for now; a supplier as a party (an
+  account or a company) follows with Companies.
+- I-11's duplicate check matches a party's bills by party and a one-off supplier's by name, ignoring
+  case, and runs when the bill is saved as well as when it is submitted, so the unique index never
+  refuses first. The refusal names the earlier bill.
+- The supplier's file goes into the file slot `invoicing.bill-file` (PDF, PNG or JPEG, cleaned) and
+  is checked before it can be attached; the screen waits for the check. Submitting needs the file,
+  the supplier's number and date, and a line with an amount. With no due date given, the bill falls
+  due after the usual terms.
+- Lines take any active expense account in the ledger, from every module. While VAT-registered each
+  line keeps the VAT typed from the supplier's invoice (I-43); with none typed it takes the rate's.
+- I-10 is a guard in the service over the logger's merged accounts, so it binds an Owner too. A send
+  back needs a reason, which is kept in `returned_note` and shown on the draft until it is submitted
+  again.
+- Approval posts at the moment of approval, with purpose `bill`: Dr each line's account its net with
+  the line's code and VAT, Dr `finance.vat-input` the VAT (for Finance), Cr `invoicing.payable` the
+  gross. It announces `invoicing.bill.approved` with the total rather than a source.
+- `invoicing.bill.log` implies `invoicing.bill.view`, as part 7 says, so whoever logs bills sees them
+  all. The treasurer's role template gains log and approve; the producer's gains log.
+- Not yet: the `invoicing.bill-waiting` notification to approvers, paying a bill (IE-22, which needs
+  Budgets' disbursement route), budget lines on bill lines (IE-24) and S5's creditors tab.
+
+## As built: credit notes and write-offs, slice 4 (IE-15, IE-27)
+
+Credit notes out and writing off a debt. Where the build differs from the parts above:
+
+- A credit note out has no draft: making one numbers it from the default credit note series, posts
+  it and allocates it in one batch. Its lines name the original's lines, each whole or for part of
+  its net; a part takes VAT at the rate copied onto the original line (a code's rate cannot change
+  once used, so the original rate and today's are the same). A predicate on the insert keeps credit
+  notes together within the original's total.
+- The posting is the reverse of issue with purpose `credit_note`. What is allocated is the least of
+  the credit and what is outstanding; a credit note with money left over stays `open`, shown "To give
+  back". Giving it back (IE-16) waits for Payments' refund and disbursement routes. Its PDF is made
+  by the after-issue job, titled "Credit note" with the invoice it is against; it is not emailed.
+- Line owners' credit handlers wait until another module raises invoices with owned lines.
+- A write-off records its reason as a term of `invoicing.write-off-reason` on the allocation
+  (`reason_term`, added by ALTER TABLE). It posts at once with purpose `write_off`.
+- An invoice's shown state gains Credited and Written off, from the last allocation that settled it.
+- Supplier credit notes (bill credit notes, approved like a bill) follow with paying bills.
+- The treasurer's role template gains `invoicing.invoice.credit`; write-off is left to the Owner.
+
+## As built: the VAT report, health checks and what we owe, slice 5 (IE-41, IE-28, S5)
+
+The VAT report, the two health checks, the notice to approvers that slice 3 left out, and S5's We owe
+tab. Where the build differs from the parts above:
+
+- The report reads this module's own invoices, credit notes and bills from its own rows, because only
+  it knows their time of supply and which payment met which invoice; every other module's coded
+  entries come through Finance's `taxTotals`, leaving this module out. Under the standard scheme a
+  line counts on its invoice's `supplied_on`, else `issue_on`; under cash accounting each payment (and
+  reversal) counts on its allocation date for its share of the invoice's lines, rounded per code.
+  Credit allocations are not money, so under cash accounting a credit note changes nothing until
+  money moves.
+- Other modules' VAT on Finance's two VAT accounts that no coded entry accounts for (a journal, such
+  as a bad debt relief claim) is shown as "Other VAT entries" and counts in the totals, so the totals
+  always equal the accounts' movement.
+- Bad debt relief (I-45) lists a written-off VAT invoice once six months have passed since the later
+  of its due date and time of supply, with the written-off share of its VAT, under the standard
+  scheme only. "Mark as claimed" records `relief_claimed_on` and `relief_claimed_by` on the invoice
+  (two columns added by ALTER TABLE) under the new ability `invoicing.vat.claim`, which the
+  treasurer's role template gains; the journal itself is the treasurer's in Finance, since Finance
+  has no prefilled journal screen yet.
+- The screen and its download need `invoice.view` and `bill.view` together; the download is the same
+  figures as a CSV, amounts in pounds as plain numbers. The screen says so when the theatre is not
+  registered rather than hiding the menu entry, since navigation cannot follow a setting.
+- `invoicing.ledger-agrees` compares Debtors with open invoices out less open credit notes' money to
+  give back, and Creditors with open bills; `invoicing.unmapped-accounts` runs each unarchived
+  profile's coverage over the whole ledger.
+- `invoicing.bill-waiting` (email and inbox) goes on each submission to every holder of
+  `bill.approve` for the bill but its logger, deduplicated per submission, so a bill sent back and
+  submitted again is announced again. There is no bulk lane in core's notifications yet.
+- S5 gains tabs, Owed to us and We owe, the second for holders of `bill.view`: approved bills not yet
+  paid, soonest due first, with the total and what is overdue.
+
+## As built: paying bills, slice 6 (IE-22, IE-23)
+
+Recording what was paid against an approved bill. Where the build differs from the parts above:
+
+- A holder of `payments.disbursement.record` records a payment on the bill's screen (S4): the amount
+  (starting at what is still owed), how it was paid, the day and an optional reference. Payments
+  records the disbursement (P-A1) and credits the method's account: `payments.bank` for a bank
+  transfer, cheque or the theatre's card, `payments.cash` for petty cash, `payments.parent-body` for
+  a bill the parent body paid. This module's `payments.disbursement` handler allocates it against
+  the bill's gross (I-30), debits Creditors and closes the bill once nothing is owed; more than is
+  owed is refused. A payment reversed through Payments adds a reversal allocation and reopens the bill.
+- The bill's supplier, where it is a known party, is the payee: its bank details, masked, are shown
+  and the payment is made to them when they are on file.
+- With the students' union export starter, "Paid by the parent body" is the first method offered.
+- S5's We owe gains a "Paid by the parent body" view: each payment the parent body made for a bill,
+  newest first, leaving out reversed ones, so a society can give the union one list.
+- The allocation's date is the day the payment is recorded; the disbursement keeps the day it was paid.
+- Not yet: budget lines on bill lines (IE-24).
+
+## As built: credit notes from suppliers, slice 7 (IE-15, I-29)
+
+The rest of IE-15. Where the build differs from the parts above:
+
+- A holder of `invoicing.bill.log` logs a supplier's credit note from an approved bill's screen: the
+  lines it credits, each whole or for part of its net (VAT at the line's rate, as for credit notes
+  out), the supplier's own credit note number and its date. It waits as `submitted`, listed among
+  the bills, and is approved by a holder of `invoicing.bill.approve` other than whoever logged it
+  (I-10), Owners included. Credit notes together never come to more than the bill (I-27), and the
+  same number is refused twice on one bill.
+- It is never sent back: one logged in error, or not accepted, is discarded while it waits.
+- Approval posts with purpose `credit_note`: Dr Creditors the total, Cr each line's account its net
+  with its code and VAT, Cr input VAT. It is allocated against the bill up to what the bill still
+  owes. Whatever is left (a bill already paid) is money the supplier owes back: the credit note
+  stays open and records it as a payment received, through Payments' office channel, crediting
+  Creditors (I-29). The ledger check (I-40) already counts it.
