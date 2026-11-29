@@ -211,3 +211,11 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **The sweep.** The daily `fundraising.sweep-retention` task now clears a donor's details on a gift (name, email, how they asked to be thanked, their message and whether the amount shows) once `fundraising.retention.donations` (seven years) has passed since the gift was received, or since it was made for a gift never received. The amount, fund, campaign, dates, channel and Gift Aid status stay (E1), and one audit entry counts the gifts cleared.
 - **Gift Aid hold.** A gift claimed for Gift Aid (claimed or adjusted) keeps its details until `fundraising.retention.gift-aid` has also passed after the end of the accounting year it was received in, as its declaration is kept (E2).
 - **Not changed.** The gift's link to the donor's account stays: the account's own erasure anonymises it (E1). A declaration is not swept by this; only an erased donor's kept declaration is (slice 10).
+
+## Files on a grant application: FR-49 (29 November 2026)
+
+- **The slot.** `fundraising.grant-file` holds many files per application: PDF, PNG, JPEG or WebP, cleaned, within `core.files.document-limit`, with `record` access. A `core.file-access` contribution lets whoever has `fundraising.grant.view` on the application read them, and nobody else (GR7). This replaces the grants deviation note's "attached files are not offered yet".
+- **Adding and removing.** `POST /api/fundraising/grants/<id>/files?name=<name>` takes the file's bytes, and `DELETE /api/fundraising/grants/<id>/files/<fileId>` removes one; both need `fundraising.grant.manage`. Core checks each upload before it is served. An application holds at most twenty files (`fundraising.grant.files-full`). Each addition and removal is audited on the application.
+- **Showing them.** The application's GET returns `files` (name, state, kind), shown on a new Files tab, where a manager adds or removes them.
+- **Retention.** The daily sweep removes a finished application's files once `fundraising.retention.grants` has passed since it ended, alongside its contact.
+
