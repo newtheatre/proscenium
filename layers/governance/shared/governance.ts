@@ -54,6 +54,8 @@ export interface BodyRow {
   listed: boolean
   sort: number
   archived: boolean
+  quorum: number | null
+  minutesPostId: string | null
 }
 
 export interface PostRow {
@@ -121,3 +123,57 @@ export type HandoverBlock
   = | { kind: 'text', text: string }
     | { kind: 'figures', rows: { label: string, value: number | string, unit?: string }[] }
     | { kind: 'links', rows: { label: string, href: string }[] }
+
+// Meetings (GV-23, M1 to M8): a body's meeting from draft to approved minutes.
+export const MEETING_KINDS = ['ordinary', 'annual', 'extraordinary'] as const
+export const MEETING_STATES = ['draft', 'agenda_sent', 'held', 'minutes_approved', 'cancelled'] as const
+export const STANDARD_ITEMS = ['apologies', 'last_minutes', 'matters_arising'] as const
+export const ATTENDANCE = ['expected', 'apologies', 'present', 'absent'] as const
+export const MEETING_LIMITS = { title: 200, place: 200, link: 500, reason: 500, notes: 4000, items: 50, quorum: 50 } as const // not-policy: the data model's column limits
+export type MeetingKind = typeof MEETING_KINDS[number]
+export type MeetingState = typeof MEETING_STATES[number]
+export type StandardItem = typeof STANDARD_ITEMS[number]
+export type AttendanceStatus = typeof ATTENDANCE[number]
+
+export interface MeetingRow {
+  id: string
+  bodyId: string
+  bodyName: string
+  kind: MeetingKind
+  title: string
+  startsAt: number
+  endsAt: number
+  spaceId: string | null
+  place: string | null
+  onlineLink: string | null
+  state: MeetingState
+  lateNoticeReason: string | null
+  quorumMet: boolean | null
+  minutesDocumentId: string | null
+  cancelReason: string | null
+  agendaSentAt: number | null
+  expected: number
+  present: number
+}
+
+export interface MeetingItem {
+  id: string
+  position: number
+  standard: StandardItem | null
+  title: string
+  presenterPostId: string | null
+  presenterAccountId: string | null
+  presenter: string | null
+  notes: string | null
+  reserved: boolean
+}
+
+export interface AttendanceRow { accountId: string, name: string, expected: boolean, status: AttendanceStatus, updatedAt: number }
+
+export interface MeetingDetail {
+  meeting: MeetingRow & { where: string | null, quorum: number | null }
+  items: MeetingItem[]
+  attendance: AttendanceRow[]
+  /** What the reader may do: manage is the body's meeting.manage; mine is their own attendance row. */
+  access: { manage: boolean, mine: AttendanceStatus | null }
+}

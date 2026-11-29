@@ -35,12 +35,13 @@ export async function officeHolders(office: Office): Promise<string[]> {
   return [...new Set(await Promise.all(rows.map(r => canonicalAccount(r.id))))].sort()
 }
 
-/** The body a record belongs to, for member-of: a body itself, or a post or a term in it. */
+/** The body a record belongs to, for member-of: a body itself, or a post, a term or a meeting of it. */
 export async function bodyOf(record?: { type: string, id: string }): Promise<string | null | undefined> {
   if (!record) return undefined
   if (record.type === 'governance.body') return record.id
   if (record.type === 'governance.post') return (await first<{ id: string }>('SELECT body_id AS id FROM governance_posts WHERE id = ?', record.id))?.id ?? null
   if (record.type === 'governance.term') return (await first<{ id: string }>('SELECT p.body_id AS id FROM governance_terms t JOIN governance_posts p ON p.id = t.post_id WHERE t.id = ?', record.id))?.id ?? null
+  if (record.type === 'governance.meeting') return (await first<{ id: string }>('SELECT body_id AS id FROM governance_meetings WHERE id = ?', record.id))?.id ?? null
   return null
 }
 

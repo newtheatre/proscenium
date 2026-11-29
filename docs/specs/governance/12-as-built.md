@@ -306,3 +306,53 @@ with axe on each screen.
 **Not yet:** an incoming holder whose term has not started and who holds nothing else in the console
 cannot reach the console, so cannot open the pack until their term starts; a link from Your posts
 (GV-22) and a home card ("Your handover") come next. Attachments are not built.
+
+## Meetings, server side (GV-23; M1 to M8)
+
+Three tables: `governance_meetings` (`gvm`), `governance_meeting_items` (`gva`) and
+`governance_meeting_attendance` (keyed by meeting and account). Bodies gain `quorum` and
+`minutes_post_id`, both set through `PATCH /api/governance/bodies/[id]`; a quorum larger than the body's
+seats in total is refused. Two settings, `governance.meetings.agenda-notice` (7 days) and
+`governance.meetings.minutes-due` (14 days); two abilities on a body, `governance.meeting.view` (given
+by `governance.member-of`) and `governance.meeting.manage` (implies view and finding people).
+
+Routes, all under `/api/governance/meetings`:
+
+| Route | Who | What it does |
+| --- | --- | --- |
+| `GET /` | signed in | The meetings of every body the reader may see, upcoming first; drafts only for managers |
+| `POST /` | `meeting.manage` on the body | A draft with "Apologies", "Minutes of the last meeting" and "Matters arising" |
+| `GET /[id]` | `meeting.view` | The meeting, its agenda (reserved items only for members and managers, M8), attendance for managers, and the reader's own status |
+| `PATCH /[id]` | `meeting.manage` | M1: changes until held; once the agenda is out, moving the time, place or link tells everyone sent it |
+| `POST /[id]/items`, `PATCH` and `DELETE /[id]/items/[itemId]`, `PUT /[id]/items/order` | `meeting.manage` | The agenda, until held. Each change after sending tells those sent it, naming a reserved item only as "a members-only item" |
+| `POST /[id]/agenda` | `meeting.manage` | M2, M3: refuses without a reason inside the notice, never otherwise; fixes who is expected (the body's holders today, by subquery) and sends each the agenda |
+| `POST /[id]/apologies` | the expected person | M4: until the start; `{ apologies: false }` takes them back |
+| `PUT /[id]/attendance`, `POST /[id]/attendees` | `meeting.manage` | M4: from the start until the minutes are approved; someone added later is expected only if they hold a post of the body on the day |
+| `POST /[id]/held` | `meeting.manage` | M5, M6: from the start; sets `quorum_met` from present holders (null with no quorum, never refused) and opens the minutes |
+| `POST /[id]/cancel` | `meeting.manage` | M7: from draft or agenda sent, with a reason; tells everyone sent the agenda |
+| `GET /[id]/minutes-draft` | `meeting.manage` | A Markdown draft of the minutes from the agenda, attendance and quorum line |
+| `GET /[id]/calendar.ics?k=` | anyone with the link | The meeting as a calendar file, from the agenda email |
+
+**Minutes.** The `governance.minutes` kind now attaches to `governance.meeting`, and meeting managers
+may create one. Marking held creates it, owned by the body's minutes post or else by whoever marked it
+held. Approving its latest version by ordinary sign-off (`governance.document.sign-off`, checked on the
+meeting, so a grant on the body reaches it) moves the meeting to minutes approved in the same batch and
+announces `governance.minutes.approved`; a later correction leaves it there. The health check
+`governance.minutes-unwritten` warns of a held meeting with no version `minutes-due` after it ended.
+
+**Events and messages.** `governance.meeting.agenda-sent`, `.cancelled`, `.held` and
+`governance.minutes.approved`, webhook-eligible, with ids only. Notifications `governance.agenda-sent`,
+`governance.meeting-changed` and `governance.meeting-cancelled`.
+
+**Calendars.** `core.calendar-feed` `governance.meetings` (C-70) lists the meetings of anyone sent the
+agenda or holding a post of the body today, from sending, titled with the body and kind only;
+cancelled ones show cancelled and apologies show free. `core.person-busy` `governance` (C-66) holds the
+expected at live meetings unless they sent apologies.
+
+**Deviations.** Busy time is read from attendance when asked, not written as rows, so cancelling frees
+it with no rows to remove. The agenda email links the calendar file rather than attaching it.
+Document versions are files, so the minutes draft is offered as Markdown to write up and upload as
+the first version, not stored as one. Agenda notes are classed internal, since agenda papers are the
+committee's business; a matter about a person belongs in a reserved item. Guests with no account are
+a line in the minutes. Actions (GV-29), "Matters arising" listing them, the screens, Your meetings
+and the Availability "Committee meeting" target come next.

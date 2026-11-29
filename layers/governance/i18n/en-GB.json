@@ -374,5 +374,13 @@
   "governance.checklist.add": "Add a line",
   "governance.checklist.save": "Save checklist",
   "governance.checklist.saved": "Checklist saved",
-  "governance.committee.open-handover": "Open handover"
+  "governance.committee.open-handover": "Open handover",
+  "governance.settings-sections.meetings": "Meetings",
+  "governance.settings.meetings.agenda-notice.label": "Agenda notice",
+  "governance.settings.meetings.agenda-notice.help": "How long before a meeting its agenda should go out. Sending it later still works, but asks for a reason that is shown on the agenda.",
+  "governance.settings.meetings.minutes-due.label": "Time to write up a meeting",
+  "governance.settings.meetings.minutes-due.help": "How long after a meeting its written record should be uploaded. A meeting still without one after this shows on the health screen.",
+  "governance.abilities.meeting.view.label": "See a body's meetings",
+  "governance.abilities.meeting.manage.label": "Run a body's meetings",
+  "governance.person-busy.meeting": "Committee meeting"
 }

@@ -3,7 +3,7 @@
 import { z } from 'zod'
 import { all, first, newId, nowMs, refuse } from '#kit'
 import type { UnitView } from '#kit'
-import { LIMITS } from '../shared/governance'
+import { LIMITS, MEETING_LIMITS } from '../shared/governance'
 import type { BodyRow } from '../shared/governance'
 import { optionalText, patchSets } from './patch'
 
@@ -15,10 +15,12 @@ export const bodyInput = z.object({
 export const bodyPatch = bodyInput.partial().extend({
   sort: z.number().int().min(0).optional(),
   archived: z.boolean().optional(),
+  quorum: z.number().int().min(1).max(MEETING_LIMITS.quorum).nullable().optional(),
+  minutesPostId: z.string().min(1).nullable().optional(),
 })
 
 type Row = Omit<BodyRow, 'listed' | 'archived'> & { listed: number, archivedAt: number | null }
-const SELECT = 'SELECT id, name, description, listed, sort_order AS sort, archived_at AS archivedAt FROM governance_bodies'
+const SELECT = 'SELECT id, name, description, listed, sort_order AS sort, archived_at AS archivedAt, quorum, minutes_post_id AS minutesPostId FROM governance_bodies'
 const shape = ({ listed, archivedAt, ...r }: Row): BodyRow => ({ ...r, listed: !!listed, archived: archivedAt !== null })
 
 export async function listBodies(): Promise<BodyRow[]> {
@@ -46,9 +48,20 @@ export async function addBody(unit: UnitView, input: z.infer<typeof bodyInput>):
   return id
 }
 
-const COLUMNS = { name: 'name', description: 'description', listed: 'listed', sort: 'sort_order' } as const
+const COLUMNS = { name: 'name', description: 'description', listed: 'listed', sort: 'sort_order', quorum: 'quorum', minutesPostId: 'minutes_post_id' } as const
+
+/** M5, M6: a quorum no larger than the body's seats, and a minutes post of this body. */
+async function checkMeetingFields(body: BodyRow, patch: z.infer<typeof bodyPatch>): Promise<void> {
+  if (patch.quorum) {
+    const seats = (await first<{ n: number | null }>('SELECT sum(seats) AS n FROM governance_posts WHERE body_id = ? AND archived_at IS NULL', body.id))?.n ?? 0
+    if (patch.quorum > seats) refuse('governance.body.quorum-too-large', `The quorum cannot be more than the body's ${seats} seats.`, { status: 422, fields: { quorum: 'Fewer than the seats in total.' } })
+  }
+  if (patch.minutesPostId && !await first('SELECT 1 FROM governance_posts WHERE id = ? AND body_id = ? AND archived_at IS NULL', patch.minutesPostId, body.id))
+    refuse('governance.body.no-post', 'There is no such post in this body.', { status: 422, fields: { minutesPostId: 'Choose one of its posts.' } })
+}
 
 export async function changeBody(unit: UnitView, body: BodyRow, patch: z.infer<typeof bodyPatch>): Promise<void> {
+  await checkMeetingFields(body, patch)
   const { sets, params } = patchSets(patch, COLUMNS)
   if (!sets.length) return
   unit.add({

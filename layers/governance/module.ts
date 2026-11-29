@@ -15,6 +15,8 @@ export default defineModule({
   since: '0.1.0',
   stability: 'experimental',
   switchable: true,
+  // Meetings write busy time and calendar events (C-66, C-70).
+  requires: ['calendar-feed', 'person-busy'],
 
   // Part 6. Every number is a proposed default for the workshops; settings land with their stories.
   settings: defineSettings('governance', {
@@ -29,6 +31,9 @@ export default defineModule({
     'feedback.shells': setting.list({ of: 'choice', default: ['console', 'live'], options: [...FEEDBACK_SHELLS], change, audience: 'staff' }),
     'feedback.per-day': setting.integer({ default: 10, min: 1, max: 100, change, audience: 'staff' }),
     'feedback.keep-for': setting.duration({ default: '2y', min: '1mo', max: '7y', units: ['month', 'year'], change, audience: 'staff', onChange: 'confirm' }),
+    // M2: sending the agenda later than this before the start asks for a reason; GV-23.6: minutes unwritten after this show on health.
+    'meetings.agenda-notice': setting.duration({ default: '7d', min: '0d', max: '1mo', units: ['day', 'week'], change, audience: 'staff' }),
+    'meetings.minutes-due': setting.duration({ default: '14d', min: '1d', max: '3mo', units: ['day', 'week', 'month'], change, audience: 'staff' }),
   }),
 
   records: defineRecords('governance', {
@@ -38,6 +43,7 @@ export default defineModule({
     'document': { table: 'governance_documents' },
     'feedback': { table: 'governance_feedback', owner: 'reporter_id' },
     'handover-pack': { table: 'governance_handover_packs', parent: 'governance.post', owner: 'outgoing_account_id' },
+    'meeting': { table: 'governance_meetings', parent: 'governance.body' },
   }),
 
   // Part 6. No preset role (R-03): these map onto Identity's existing keys and onto the two facts.
@@ -59,11 +65,14 @@ export default defineModule({
     // GV-12 to GV-14: holders write their post's pack through the two facts; managers see every pack.
     'handover.write': ability({ on: 'governance.post' }),
     'handover.manage': ability({ grantAt: ['site'], implies: ['handover.write'] }),
+    // GV-23: members of a body read its meetings; managers run them (NNT maps manage to the Secretary).
+    'meeting.view': ability({ on: 'governance.body', audit: false }),
+    'meeting.manage': ability({ on: 'governance.body', implies: ['meeting.view', 'core.account.find'] }),
   }),
 
   // Part 3, "Authority". Both open the members' area and may be pinned to one body or one post.
   facts: defineFacts('governance', {
-    'member-of': factDecl({ on: 'governance.body', standing: true, pin: true, defaults: ['governance.term.view', 'governance.document.view'] }),
+    'member-of': factDecl({ on: 'governance.body', standing: true, pin: true, defaults: ['governance.term.view', 'governance.document.view', 'governance.meeting.view'] }),
     'post-holder': factDecl({ on: 'governance.post', standing: true, pin: true, defaults: ['governance.handover.write'] }),
     // H5: the outgoing holder, from the pack opening to the grace period's end after their last day.
     'handing-over': factDecl({ on: 'governance.post', defaults: ['governance.handover.write'] }),
@@ -110,6 +119,11 @@ export default defineModule({
       // F3: carries no words or path; a receiver reads the report through the API under feedback.triage.
       'governance.handover.ready': event({ version: 1, payload: z.object({ packId: z.string(), postId: z.string() }), internal: true }),
       'governance.handover.received': event({ version: 1, payload: z.object({ packId: z.string(), postId: z.string() }), internal: true }),
+      // Webhook-eligible; none carries names, agenda words or action words.
+      'governance.meeting.agenda-sent': event({ version: 1, payload: z.object({ meetingId: z.string(), bodyId: z.string(), startsAt: z.number().int() }), internal: false }),
+      'governance.meeting.cancelled': event({ version: 1, payload: z.object({ meetingId: z.string(), bodyId: z.string() }), internal: false }),
+      'governance.meeting.held': event({ version: 1, payload: z.object({ meetingId: z.string(), bodyId: z.string(), quorumMet: z.boolean().nullable() }), internal: false }),
+      'governance.minutes.approved': event({ version: 1, payload: z.object({ meetingId: z.string(), documentId: z.string() }), internal: false }),
       'governance.feedback.received': event({ version: 1, payload: z.object({ feedbackId: z.string(), kind: z.enum(FEEDBACK_KINDS), shell: z.enum(FEEDBACK_SHELLS), module: code().nullable() }), internal: false }),
     },
     // H3, H4: a term recorded for the year a pack hands over into makes its holder the incoming one.
@@ -130,7 +144,7 @@ export default defineModule({
     ],
     'governance.document-kind': [
       { id: 'governance.policy', label: 'governance.kinds.policy', reviewEvery: 'governance.documents.default-review', signOffAbility: 'governance.document.sign-off', separateSigner: true, required: false, mayBePublic: true },
-      { id: 'governance.minutes', label: 'governance.kinds.minutes', reviewEvery: null, signOffAbility: 'governance.document.sign-off', separateSigner: false, required: false, mayBePublic: true },
+      { id: 'governance.minutes', label: 'governance.kinds.minutes', attachesTo: 'governance.meeting', createAbility: 'governance.meeting.manage', reviewEvery: null, signOffAbility: 'governance.document.sign-off', separateSigner: false, required: false, mayBePublic: true },
       { id: 'governance.constitution', label: 'governance.kinds.constitution', reviewEvery: null, signOffAbility: 'governance.document.sign-off', separateSigner: true, required: false, mayBePublic: true },
       { id: 'governance.other', label: 'governance.kinds.other', reviewEvery: null, separateSigner: false, required: false, mayBePublic: false },
     ],
@@ -153,9 +167,53 @@ export default defineModule({
       { id: 'governance.mine', target: 'account' as const, side: 'members' as const, ability: 'signed-in', component: 'GovernanceMine', order: 38, to: '/account/posts', icon: 'i-lucide-landmark', count: 'governance.mine', hideEmpty: true },
     ],
     'core.count': [{ id: 'governance.mine', file: 'mine' }],
+    'core.calendar-feed': [{ id: 'governance.meetings', file: 'meetings', from: ['governance_bodies.name', 'governance_meetings.kind', 'governance_meetings.place', 'core_spaces.name', 'core_venues.name'] }],
+    'core.person-busy': [{ id: 'governance' }],
+    'core.health-check': [{ id: 'governance.minutes-unwritten', file: 'minutes-unwritten' }],
     // A holder who has not yet said whether they are named publicly is asked on My account (GV-06.1).
     'core.account-notice': [{ id: 'governance.listing', file: 'listing' }],
     'core.notification-type': [{
+      id: 'governance.agenda-sent',
+      category: 'transactional' as const,
+      side: 'members' as const,
+      channels: ['email' as const, 'inbox' as const],
+      link: '/account/meetings',
+      variables: { title: 'text' as const, body: 'text' as const, agenda: 'text' as const, when: 'text' as const, where: 'text' as const, calendar: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: 'Agenda: {{ title }}, {{ when }}',
+          body: 'The {{ body }} meets on **{{ when }}**, in {{ where }}.\n\n{{ agenda }}\n\nIf you cannot come, send your apologies from Your meetings before it starts.\n\n[Add it to your calendar]({{ calendar }})',
+          action: 'Open Your meetings',
+        },
+      },
+    }, {
+      id: 'governance.meeting-changed',
+      category: 'transactional' as const,
+      side: 'members' as const,
+      channels: ['email' as const, 'inbox' as const],
+      link: '/account/meetings',
+      variables: { title: 'text' as const, body: 'text' as const, changes: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: '{{ title }} has changed',
+          body: 'A meeting of the {{ body }} you were sent the agenda for has changed. {{ changes }}',
+          action: 'Open Your meetings',
+        },
+      },
+    }, {
+      id: 'governance.meeting-cancelled',
+      category: 'transactional' as const,
+      side: 'members' as const,
+      channels: ['email' as const, 'inbox' as const],
+      link: '/account/meetings',
+      variables: { title: 'text' as const, body: 'text' as const, when: 'text' as const, reason: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: 'Cancelled: {{ title }}, {{ when }}',
+          body: 'The meeting of the {{ body }} on {{ when }} has been cancelled.\n\n{{ reason }}',
+        },
+      },
+    }, {
       id: 'governance.term-started',
       category: 'transactional' as const,
       side: 'members' as const,
@@ -245,6 +303,7 @@ export default defineModule({
       { id: 'governance.term', file: 'term' },
       { id: 'governance.document', file: 'document' },
       { id: 'governance.handover-pack', file: 'handover-pack' },
+      { id: 'governance.meeting', file: 'meeting' },
     ],
   },
 })

@@ -7,6 +7,7 @@ import { previousDate } from '#kit/clock'
 import { attachFile, canonicalAccount } from '#modules/core'
 import { DOCUMENT_LIMITS, LIMITS } from '../../shared/governance'
 import type { SignOffKind } from '../../shared/governance'
+import { minutesSignedOff } from '../meetings/minutes'
 import { postsHeld } from '../office'
 import { optionalText } from '../patch'
 import { requireKind, reviewDays } from './kinds'
@@ -77,6 +78,7 @@ export async function signOff(unit: UnitView, actor: Actor, doc: DocumentRow, in
     .expect(1, { code: 'governance.document.retired', reason: 'This document is retired.' })
   unit.audit({ action: 'update', record: ['governance.document', doc.id], detail: { signOff: input.kind, version: input.number } })
   unit.announce('governance.document.signed-off', { documentId: doc.id, versionId: version.id, kind: doc.kind, recordType: doc.recordType, recordId: doc.recordId, signedAt: at }, { record: ['governance.document', doc.id] })
+  minutesSignedOff(unit, doc, input.kind)
   return { nextReviewOn }
 }
 
