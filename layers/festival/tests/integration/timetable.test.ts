@@ -1,7 +1,7 @@
 // TT-1 to TT-5: the public timetable, before and after announcement, what appears on it, the
 // columns performances fall under, and what is on now and next.
 import { describe, expect, it } from 'vitest'
-import { setClock } from '#kit'
+import { newId, setClock } from '#kit'
 import { rows } from '../../../../tests/integration/helpers'
 import { director, made, NOV_29, previewer, production, req, season, setting, showing, space, stranger } from './stage'
 import { OTHER } from '../../shared/timetable'
@@ -96,5 +96,26 @@ describe('now and next (TT-5)', () => {
     expect(res.body.columns.map((c: { column: { id: string }, now: { id: string }[], next: { id: string }[] }) => [c.column.id, c.now.map(e => e.id), c.next.map(e => e.id)]))
       .toEqual([[studio.spaceId, [now], [next]]])
     setClock(NOV_29)
+  })
+})
+
+describe('what a day says for its filters (TT-6, TT-7)', () => {
+  it('gives each performance its published collections, access, public line-up and how to get in', async () => {
+    const f = await festival()
+    await req(director, 'POST', `/api/festival/festivals/${f.festivalId}/announce`, {})
+    const studio = await space('Filter studio')
+    const act = await production(f.id, { title: 'Filter act' })
+    const elsewhere = await showing(act.id, studio, { startsAt: EVENING, endsAt: EVENING + HOUR, day: '2027-06-12' })
+    const off = await showing(act.id, studio, { startsAt: EVENING + 2 * HOUR, endsAt: EVENING + 3 * HOUR, day: '2027-06-12', state: 'cancelled' })
+    await rows('UPDATE core_performances SET external_booking_url = \'https://tickets.example.org/act\' WHERE id = ?', elsewhere)
+    const collection = newId('cln')
+    await rows('INSERT INTO core_collections (id, slug, name, colour, state, sort, created_at) VALUES (?, ?, \'Family\', \'#336699\', \'published\', 0, 0)', collection, collection)
+    await rows('INSERT INTO core_collection_productions (collection_id, production_id, sort) VALUES (?, ?, 0)', collection, act.id)
+    await rows('INSERT INTO core_performance_line_ups (id, performance_id, name, announced, sort, created_at, updated_at) VALUES (?, ?, \'Jo Horn\', 1, 0, 0, 0), (?, ?, \'Secret guest\', 0, 1, 0, 0)', newId('lup'), elsewhere, newId('lup'), elsewhere)
+    const day = await req(stranger, 'GET', `/api/festival/public/${f.slug}/day/2027-06-12`)
+    expect(day.status, JSON.stringify(day.body)).toBe(200)
+    const [first, second] = day.body.entries
+    expect(first).toMatchObject({ id: elsewhere, getIn: 'elsewhere', lineUp: ['Jo Horn'], collections: [{ id: collection, name: 'Family' }], access: [] })
+    expect(second).toMatchObject({ id: off, getIn: null })
   })
 })

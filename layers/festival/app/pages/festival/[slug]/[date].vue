@@ -1,6 +1,8 @@
 <!-- A festival day's timetable (P2, FE-02): a list on a phone and a grid on a wide screen, or either
      by choice; the choice and the day live in the address, so a view can be shared. -->
 <script setup lang="ts">
+import { filtersFromQuery, filtersToQuery, matches } from '../../../../shared/filters'
+import type { TimetableFilters } from '../../../../shared/filters'
 import type { TimetableEntry } from '../../../../shared/timetable'
 
 const { t } = useT()
@@ -14,6 +16,16 @@ if (!data.value) throw createError({ statusCode: 404, statusMessage: t('festival
 const plan = useFestivalPlan(() => home.value.id, () => home.value.state === 'announced')
 const day = computed(() => home.value.days.find(d => d.operatingDay === date.value))
 const view = computed(() => route.query.view === 'grid' || route.query.view === 'list' ? route.query.view : null)
+const router = useRouter()
+const FILTER_KEYS = Object.keys(filtersToQuery(filtersFromQuery({})))
+const filters = computed<TimetableFilters>({
+  get: () => filtersFromQuery(route.query),
+  set: (f) => {
+    const rest = Object.fromEntries(Object.entries(route.query).filter(([k]) => !FILTER_KEYS.includes(k)))
+    router.replace({ query: { ...rest, ...filtersToQuery(f) } })
+  },
+})
+const shown = computed(() => (data.value?.entries ?? []).filter(e => matches(e, filters.value)))
 const views = computed(() => [
   { label: t('festival.public.view.list'), value: 'list', to: { query: { ...route.query, view: 'list' } } },
   { label: t('festival.public.view.grid'), value: 'grid', to: { query: { ...route.query, view: 'grid' } } },
@@ -65,19 +77,27 @@ useSeoMeta({ title: () => `${day.value?.label ?? dayNamed(date.value)} · ${home
         class="ms-auto"
       />
     </div>
+    <FestivalFilters
+      v-if="data?.entries.length"
+      v-model="filters"
+      :entries="data.entries"
+      :columns="home.columns"
+      :shown="shown.length"
+    />
     <FestivalTimetableList
       v-if="data"
-      :class="view === 'grid' ? 'hidden' : view === 'list' ? '' : 'lg:hidden'"
-      :entries="data.entries"
+      :class="!shown.length || view === 'list' ? '' : view === 'grid' ? 'hidden' : 'lg:hidden'"
+      :entries="shown"
       :columns="home.columns"
       :show-path="showPath"
       :star-of="plan.starOf"
+      :filtered="shown.length < data.entries.length"
       @star="plan.toggle"
     />
     <FestivalTimetableGrid
-      v-if="data && data.entries.length"
+      v-if="data && shown.length"
       :class="view === 'grid' ? '' : view === 'list' ? 'hidden' : 'hidden lg:block'"
-      :entries="data.entries"
+      :entries="shown"
       :columns="home.columns"
       :day="day"
       :show-path="showPath"

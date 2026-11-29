@@ -2,6 +2,10 @@
 // is on now and next, shared by the server and the pages.
 import type { FestivalDay, FestivalState } from './festival'
 
+/** TT-7: how to get in, from the booking answer for the performance. */
+export const GET_IN = ['turn-up', 'free', 'tickets', 'full', 'elsewhere'] as const
+export type GetIn = typeof GET_IN[number]
+
 /** The column a performance in no shown column falls under (TT-3). */
 export const OTHER = 'other'
 
@@ -22,6 +26,11 @@ export interface TimetableEntry {
   venueId: string
   /** The operating day it is on (TT-4). */
   day: string
+  /** Read for one day's timetable only, for its filters (TT-6, TT-7). */
+  collections?: { id: string, name: string }[]
+  access?: { id: string, label: string }[]
+  lineUp?: string[]
+  getIn?: GetIn | null
   /** Minutes from the operating day's midnight, past 1,440 after midnight (TT-4); for drawing the grid. */
   from?: number
   until?: number

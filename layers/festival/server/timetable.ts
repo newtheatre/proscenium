@@ -4,6 +4,7 @@ import { all, can, first, nowMs, refuse, theatreTimeZone, today, useSetting } fr
 import { localParts } from '#kit/clock'
 import type { Actor } from '#kit'
 import { publicWordingFor } from '#modules/core'
+import { withDetails } from './details'
 import { daysOf } from './festivals'
 import { timing } from '../shared/festival'
 import type { FestivalState } from '../shared/festival'
@@ -76,7 +77,7 @@ export async function dayOf(f: Found, date: string): Promise<{ day: string, entr
     const day = `${p.year}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`
     return (day === date ? 0 : DAY_MINUTES) + p.hour * HOUR + p.minute
   }
-  const entries = (await entriesOn(f, [date])).map(e => ({ ...e, from: minute(e.startsAt), until: minute(e.endsAt) }))
+  const entries = await withDetails((await entriesOn(f, [date])).map(e => ({ ...e, from: minute(e.startsAt), until: minute(e.endsAt) })))
   return { day: date, entries }
 }
 

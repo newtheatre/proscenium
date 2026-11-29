@@ -3,7 +3,7 @@
 <script setup lang="ts">
 import type { TimetableColumn, TimetableEntry } from '../../shared/timetable'
 
-const props = defineProps<{ entries: TimetableEntry[], columns: TimetableColumn[], showPath: (slug: string) => string, starOf?: (e: TimetableEntry) => boolean | null }>()
+const props = defineProps<{ entries: TimetableEntry[], columns: TimetableColumn[], showPath: (slug: string) => string, starOf?: (e: TimetableEntry) => boolean | null, filtered?: boolean }>()
 defineEmits<{ star: [id: string] }>()
 const { t } = useT()
 const dropIn = computed(() => props.entries.filter(e => e.dropIn))
@@ -62,8 +62,8 @@ const where = (e: TimetableEntry) => props.columns.find(c => c.id === e.column)?
     <EmptyState
       v-if="!entries.length"
       icon="i-lucide-calendar"
-      :title="t('festival.public.empty.title')"
-      :description="t('festival.public.empty.description')"
+      :title="t(filtered ? 'festival.filters.none.title' : 'festival.public.empty.title')"
+      :description="t(filtered ? 'festival.filters.none.description' : 'festival.public.empty.description')"
     />
   </div>
 </template>

@@ -41,3 +41,22 @@ What the build has settled that the parts above leave open, slice by slice.
 - **PL-8.** Task `festival.prune-plans`, daily at 03:30, deletes a festival's plans once `festival.plan.keep-for` has passed since its last day.
 - **Still to come.** A1 (`/account/plan`, every festival) and the account menu entry, telling planners of changes (PL-5, FE-19, with BO-74), and the merge handler should the double count above matter.
 - **Tests.** `layers/festival/tests/integration/plan.test.ts` (PL-1, PL-2, PL-4, PL-7, PL-8) and `layers/festival/tests/unit/plan.test.ts` (PL-3).
+
+## Filters and how to get in
+
+- **Where it lives.** `shared/filters.ts` (the filters, reading and writing the address, and `matches`), `server/details.ts` (what one day adds for them) and `FestivalFilters` on P2.
+- **TT-6.** A search box for titles and public line-ups, where every word must appear, and a Filters sheet for the kinds:
+  - Category, collection, venue (the columns) and access, each as a multiple choice.
+  - How to get in, timed or drop-in, and length (under half an hour, half an hour to an hour, over an hour), as checkboxes.
+  - A time of day.
+  Each kind offers only the choices the day has. Any choice within a kind matches; every kind must match. The filters are in the address (`category`, `collection`, `column`, `access`, `in`, `kind`, `length`, `from`, `until`, `q`), so a filtered view can be shared, and they apply to the list and the grid alike. The time of day keeps a timed event that starts within it and a drop-in one open at some point in it; a "until" at or before "from" is after midnight.
+- **TT-7.** How to get in comes from core's `bookingActions` and `priceSummaries`, never Box office's tables:
+  - No answer: "Just turn up".
+  - The theatre's own link: "Book elsewhere".
+  - Sold out: "Full".
+  - A production whose every open price is nothing: "Free, reserve a place".
+  - Otherwise: "Tickets".
+  A cancelled event, one past booking or one whose sales have closed says nothing. It shows beside each event on the list.
+- **Only for a day.** The day's route reads collections, access, line-ups and booking for the whole day in a few statements. Now and next and My plan do not, so they stay light.
+- **Still to come.** The same filters on `/events` with the festival shape (TT-11).
+- **Tests.** `layers/festival/tests/unit/filters.test.ts` (matching, lengths, the time of day, search, the address both ways) and the last part of `layers/festival/tests/integration/timetable.test.ts` (what a day says, TT-7).
