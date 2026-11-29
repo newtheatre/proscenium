@@ -27,7 +27,7 @@ export async function placedFacts(planId: string): Promise<Map<string, PlacedFac
   const windows = await all<{ entryId: string, id: string, kind: WindowKind, from: number, to: number }>(`SELECT entry_id AS entryId, id, kind, starts_at AS "from", ends_at AS "to"
     FROM programme_planning_entry_windows WHERE entry_id IN (${inPlan}) ORDER BY starts_at`, planId)
   const needs = await all<{ entryId: string, termId: string, level: NeedLevel, label: string }>(`SELECT n.entry_id AS entryId, n.term_id AS termId, n.level, t.label
-    FROM programme_planning_entry_needs n JOIN core_terms t ON t.id = n.term_id WHERE n.entry_id IN (${inPlan})`, planId)
+    FROM programme_planning_entry_needs n JOIN core_terms t ON t.id = n.term_id WHERE n.entry_id IN (${inPlan}) ORDER BY n.level DESC, lower(t.label)`, planId)
   const of = <T extends { entryId: string }>(list: T[], entryId: string) => list.filter(x => x.entryId === entryId)
   return new Map(rows.map(r => [r.performanceId, {
     entryId: r.entryId,

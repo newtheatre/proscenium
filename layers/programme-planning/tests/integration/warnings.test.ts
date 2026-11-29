@@ -102,7 +102,7 @@ describe('soft warnings (PP-13 to PP-16)', () => {
     expect((await ask(programmer, 'PATCH', entry, { getInMinutes: 60 })).status).toBe(200)
     expect((await ask(programmer, 'PUT', `${entry}/windows`, { windows: [
       { kind: 'can', startsAt: JAN_26 + 18 * HOUR, endsAt: JAN_26 + 23 * HOUR },
-      { kind: 'prefer', startsAt: JAN_26 + 17 * HOUR, endsAt: JAN_26 + 22 * HOUR },
+      { kind: 'prefer', startsAt: JAN_26 + 18 * HOUR, endsAt: JAN_26 + 22 * HOUR },
     ] })).status).toBe(200)
     expect((await ask(programmer, 'PUT', `${entry}/needs`, { needs: [{ termId: piano, level: 'required' }, { termId: haze, level: 'preferred' }] })).status).toBe(200)
 
