@@ -159,7 +159,7 @@ export async function partyOf(input: Pick<DraftInput, 'party' | 'billToName' | '
 export function writeLines(unit: UnitView, invoiceId: string, worked: Worked): void {
   unit.add({ sql: "DELETE FROM invoicing_lines WHERE invoice_id IN (SELECT id FROM invoicing_invoices WHERE id = ? AND state = 'draft')", params: [invoiceId] })
   if (!worked.lines.length) return
-  unit.insertSet(lineTable, worked.lines.map(l => ({ invoiceId, budgetLineId: null, budgetRequestId: null, ...l, ownerKey: l.ownerKey ?? null, performanceId: null })))
+  unit.insertSet(lineTable, worked.lines.map(l => ({ invoiceId, ...l, ownerKey: l.ownerKey ?? null, performanceId: null })))
 }
 
 /** A new draft invoice on the default series (IE-08). */
