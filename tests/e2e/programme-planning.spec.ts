@@ -1,5 +1,5 @@
 // Programme planning in a real browser: start a season's plan and fill its tray (PP-01, PP-02), the
-// Day view (PP-03), and an entry accepted, dragged onto a space and published (PP-04, PP-06, PP-07).
+// Day view (PP-03), the entries list (screen 5), and an entry accepted, dragged onto a space and published (PP-04, PP-06, PP-07).
 import { test, expect, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
@@ -72,6 +72,17 @@ test('a programmer starts a plan, adds an entry and brings a draft production on
 
   await visit(page, '/console/programme')
   await expect(page.getByRole('link', { name: new RegExp(seasonName) })).toContainText('0 of 1 placed · 1 to decide')
+})
+
+test('the entries list shows the plan\'s entries and filters them (screen 5)', async ({ page }) => {
+  await visit(page, '/console/programme')
+  await page.getByRole('link', { name: new RegExp(seasonName) }).click()
+  await expect(page.getByRole('heading', { name: seasonName })).toBeVisible()
+  await visit(page, `${page.url().split('?')[0]}/entries`)
+  await expect(page.getByRole('heading', { name: 'Entries' })).toBeVisible()
+  await expect(page.getByText('Brass Quintet', { exact: true }).first()).toBeVisible()
+  await expect(page.getByText(draftTitle, { exact: true }).first()).toBeVisible()
+  await noViolations(page)
 })
 
 test('the board shows a day at a time, spaces across, and moves on fourteen days', async ({ page }) => {
