@@ -78,13 +78,19 @@ function openFault(unit: UnitView, loan: Loan, line: DeskLine, fault: { descript
 
 type Returned = ReturnInput['lines'][number]
 
-/** L13: an individual item lost is missing; a counted line lost waits for disposals (INV-34). */
+/** L13: an individual item lost is missing; the lost part of a counted line is proposed for disposal as lost (D1). */
 function markLost(unit: UnitView, line: DeskLine, at: number, by: string | null): void {
   unit.add(sql`UPDATE inventory_loan_lines SET state = 'lost', returned_at = ${at}, returned_by = ${by}, updated_at = ${at} WHERE (id = ${line.id} OR with_line_id = ${line.id}) AND state = 'out'`)
   if (line.tracking === 'individual') {
     unit.add(sql`UPDATE inventory_items SET state = 'missing', out_of_service_reason = NULL, updated_at = ${at}
       WHERE (id = ${line.itemId} OR container_id = ${line.itemId}) AND state IN ('active', 'out-of-service')`)
+    return
   }
+  const lost = line.quantity - line.returnedQuantity
+  if (lost < 1 || !by) return
+  unit.add(sql`INSERT OR IGNORE INTO inventory_disposals (id, item_id, quantity, state, method, value_at_disposal, proposed_by, created_at, updated_at)
+    SELECT ${newId('kdis')}, i.id, ${lost}, 'proposed', 'lost', CASE WHEN i.replacement_value IS NULL THEN NULL ELSE i.replacement_value * ${lost} / max(i.quantity, 1) END, ${by}, ${at}, ${at}
+    FROM inventory_items i WHERE i.id = ${line.itemId}`)
 }
 
 /** L13: so many come back; the line is Returned once all have, its contents with it. */

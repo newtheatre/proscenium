@@ -169,7 +169,7 @@ the build differs from the parts above:
 - `invoicing.bill.log` implies `invoicing.bill.view`, as part 7 says, so whoever logs bills sees them
   all. The treasurer's role template gains log and approve; the producer's gains log.
 - Not yet: the `invoicing.bill-waiting` notification to approvers, paying a bill (IE-22, which needs
-  Budgets' disbursement route), budget lines on bill lines (IE-24) and S5's creditors tab.
+  Budgets' disbursement route), budget lines on bill lines (IE-24, slice 8) and S5's creditors tab.
 
 ## As built: credit notes and write-offs, slice 4 (IE-15, IE-27)
 
@@ -241,7 +241,7 @@ Recording what was paid against an approved bill. Where the build differs from t
 - S5's We owe gains a "Paid by the parent body" view: each payment the parent body made for a bill,
   newest first, leaving out reversed ones, so a society can give the union one list.
 - The allocation's date is the day the payment is recorded; the disbursement keeps the day it was paid.
-- Not yet: budget lines on bill lines (IE-24).
+- Budget lines on bill lines came with slice 8.
 
 ## As built: credit notes from suppliers, slice 7 (IE-15, I-29)
 
@@ -259,3 +259,46 @@ The rest of IE-15. Where the build differs from the parts above:
   owes. Whatever is left (a bill already paid) is money the supplier owes back: the credit note
   stays open and records it as a payment received, through Payments' office channel, crediting
   Creditors (I-29). The ledger check (I-40) already counts it.
+
+## As built: budget lines on bill lines, slice 8 (IE-24)
+
+Charging a bill line to a budget line. Where the build differs from the parts above:
+
+- This module declares the point `invoicing.cost-coding` (contract `server/points/cost-coding.ts`)
+  and Budgets answers it. The contract is three functions rather than a picker component: `lines()`
+  lists the spending lines of approved budgets with what is left on each and the approved requests
+  still open on them; `check(lineId, { amountMinor, requestId })` says whether the line is offered,
+  whether the request is open on it, and how far over the line the spend would take it, counting
+  only what the request does not already hold; `fulfil(unit, requestId, by)` fulfils a request in
+  the caller's unit. The editor draws its own picker from `lines()`, so Invoicing serves the choices
+  and Budgets keeps no route for them.
+- While Budgets is on, each bill line offers a budget line and, where that line has open requests,
+  the request it fulfils. A line no longer offered, or a request not open on it, is refused as the
+  bill is saved; a request needs its line. Going over warns inline, on the editor as it is typed and
+  on the bill's screen while it waits for approval, and never blocks.
+- Approval carries each line's budget line onto its expense entry, so the spend shows against the
+  budget, and fulfils each named request by the line's net in the same unit, up to the request's
+  amount; Budgets audits that against the request. A request closed in the meantime is left alone.
+- A credit note from a supplier carries the credited line's budget line onto its entry, so the
+  budget's spend falls with it.
+
+## As built: invoices raised by other modules, slice 9 (IE-26; I-04, I-19, I-36 to I-39)
+
+The mechanism for line owners, first used by Fundraising's sponsorships. Where the build differs from
+the parts above:
+
+- This module declares `invoicing.line-owner` (`server/points/line-owner.ts`) and
+  `invoicing.counterparty` (`server/points/counterparty.ts`). It listens for
+  `fundraising.sponsorship.agreed` and drafts an invoice out, once per source record, with the
+  source and owner on the invoice and each line's `owner_key` set and no account. Only invoices out
+  are raised so far; a bill raised by an owner (Companies' share) waits for Companies.
+- A raised draft cannot be edited (`invoicing.invoice.owned`), only deleted; the screen shows it
+  read-only with Issue. Issuing asks the owner again, and if it has nothing left to invoice (the
+  record was withdrawn) the issue is refused with a remedy to delete the draft, rather than the draft
+  being deleted in the same refused unit.
+- Issue and credit post the owner's entries for each owned line, on the owner's behalf
+  (`for_module`), checked to total the line's net exactly, with the line's VAT on the first entry. An
+  owner switched off refuses the issue or credit, naming the module (I-38).
+- `invoicing.invoice.issued` and `.credited` gain the source record, as `.paid` already had (I-39).
+- The counterparty is a name, an address and an email; the spec's address lines, postcode and country
+  wait for Companies' answer.

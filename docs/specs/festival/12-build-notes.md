@@ -109,3 +109,11 @@ FE-23, with AT-2 and AT-3 (29 November 2026).
 - **Funder return.** `reports.report` `festival.attendance-return` (season scope, by day: counted in, walk-ups, stars) when Reports is on; Festival now `uses` Reports. Reports has no festival area, so it sits under Box office's.
 - **Presets.** Front of house manager and committee member get `attendance.view`. The spec's finance officer and programmer presets get it once those presets exist with Festival on.
 - **Tests.** `layers/festival/tests/integration/attendance.test.ts`: the tables and totals from door counts and stars, refusal, the CSV and its audit entry, Box office off, and the stars figure.
+
+## The board's days
+
+FE-27 (29 November 2026). Programme planning now declares `programme-planning.board-days` (PP-29), and Festival answers it: a festival season's board offers the festival's days inside the season, with their labels on the tabs, unless the festival is archived; Festival `uses` Programme planning for it. With Festival off the board runs over the plan's own dates again. Tested in `layers/programme-planning/tests/integration/board.test.ts`.
+
+## The season's page
+
+`/seasons/<slug>` goes to the festival's home, `/festival/<slug>`, while the season's festival is announced or archived (a 302 on a first load, a replaced navigation in the browser). A route middleware in Festival's layer asks the public festival home; a draft festival, no festival, or Festival switched off leaves the season's page alone.

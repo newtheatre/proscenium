@@ -1,18 +1,19 @@
 <!-- One loan (S5; wireframe 2): who has it, its window and its lines, each saying whether its item is
      free then, as approval will ask. Approval promises every listed line or none (L7); a line in the
-     way is named and can be taken off. -->
+     way is named and can be taken off. The department moves the due date, or answers an ask for more time (L10). -->
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
 import type { LoanDetail, LoanLine } from '../../../../../shared/loans'
 
 const { t } = useT()
-const { range } = useDates()
+const { range, day } = useDates()
 const route = useRoute()
 const id = computed(() => String(route.params.id))
 const { data, status, error, refresh } = await useAPI<{ loan: LoanDetail }>(() => `/api/inventory/loans/${encodeURIComponent(id.value)}`, { key: `inventory:loan:${id.value}` })
 const loan = computed(() => data.value?.loan)
-const { refusal, decline, cancel, addLine, removeLine, open, primary, matchable } = useLoanPage(loan, refresh)
+const { refusal, decline, cancel, addLine, removeLine, changeDueBack, refuseMoreTime, open, primary, matchable } = useLoanPage(loan, refresh)
 const declining = ref(false)
+const redating = ref(false)
 const matching = ref<LoanLine | null>(null)
 const note = ref('')
 const wanted = ref('')
@@ -23,6 +24,7 @@ const actions = computed((): DropdownMenuItem[][] => {
   if (!l) return []
   return [
     l.can.approve && l.state === 'requested' ? [{ label: t('inventory.loan.decline'), icon: 'i-lucide-x', onSelect: () => { declining.value = true } }] : [],
+    l.can.extend ? [{ label: t('inventory.loan.change-due-back'), icon: 'i-lucide-calendar-clock', onSelect: () => { redating.value = true } }] : [],
     l.can.cancel && ['draft', 'requested', 'approved'].includes(l.state) ? [{ label: t('inventory.loan.cancel'), icon: 'i-lucide-ban', color: 'error' as const, onSelect: () => { void cancel() } }] : [],
   ].filter(g => g.length)
 })
@@ -49,6 +51,9 @@ const lineActions = (line: LoanLine) => [
 const removable = (line: LoanLine) => !!loan.value?.can.edit && !line.withLineId && ['wanted', 'listed', 'promised'].includes(line.state) && loan.value.state !== 'out'
 async function sendDecline() {
   if (await decline(note.value)) declining.value = false
+}
+async function pickDueBack(dueBackOn: string) {
+  if (await changeDueBack(dueBackOn)) redating.value = false
 }
 async function addWanted() {
   if (wanted.value.trim() && await addLine({ wanted: wanted.value.trim() })) wanted.value = ''
@@ -84,6 +89,17 @@ async function addWanted() {
             >
               {{ d.loan.purpose }}
             </p>
+            <UAlert
+              v-if="d.loan.moreTimeOn && d.loan.can.extend"
+              color="warning"
+              variant="subtle"
+              icon="i-lucide-calendar-clock"
+              :title="t('inventory.loan.more-time-asked', { day: day(d.loan.moreTimeOn) })"
+              :actions="[
+                { label: t('inventory.loan.extend-to', { day: day(d.loan.moreTimeOn) }), color: 'neutral', variant: 'outline', onClick: () => { void changeDueBack(d.loan.moreTimeOn!) } },
+                { label: t('inventory.loan.say-no'), color: 'neutral', variant: 'ghost', onClick: () => { void refuseMoreTime() } },
+              ]"
+            />
             <UAlert
               v-if="d.loan.declineNote"
               color="neutral"
@@ -157,6 +173,14 @@ async function addWanted() {
         v-model:line="matching"
         :loan-id="d.loan.id"
         @matched="refresh()"
+      />
+      <InventoryDueBackDialog
+        v-model:open="redating"
+        :title="t('inventory.loan.change-due-back')"
+        :help="t('inventory.loan.change-due-back-help')"
+        :action="t('inventory.loan.change-due-back')"
+        :due-back-on="d.loan.dueBackOn"
+        @pick="pickDueBack"
       />
       <UModal
         v-model:open="declining"

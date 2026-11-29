@@ -1,5 +1,5 @@
-// What the loan page (S5) does: approve, decline with a note, cancel, submit a pull list, and add
-// or take off lines, each a write that keeps its refusal for the page to show and reloads the loan.
+// What the loan page (S5) does: approve, decline with a note, cancel, submit a pull list, add or take
+// off lines and move the due date (L10), each a write that keeps its refusal and reloads the loan.
 import type { LoanDetail, LoanLine } from '../../shared/loans'
 
 export function useLoanPage(loan: Ref<LoanDetail | null | undefined>, refresh: () => Promise<unknown>) {
@@ -31,6 +31,8 @@ export function useLoanPage(loan: Ref<LoanDetail | null | undefined>, refresh: (
   const submit = () => write('/submit', {}, t('inventory.loan.submitted'))
   const addLine = (line: { itemId?: string, wanted?: string }) => write('/lines', line, t('inventory.loan.line-added'))
   const removeLine = (line: LoanLine) => write(`/lines/${line.id}`, {}, t('inventory.loan.line-removed'), 'DELETE')
+  const changeDueBack = (dueBackOn: string) => write('/due-back', { dueBackOn }, t('inventory.loan.due-back-changed'))
+  const refuseMoreTime = () => write('/more-time', {}, t('inventory.loan.more-time-refused'), 'DELETE')
 
   const open = computed(() => !!loan.value && ['draft', 'requested'].includes(loan.value.state))
   // The department approves a request, or a pull list straight from its draft; the production submits its draft.
@@ -42,5 +44,5 @@ export function useLoanPage(loan: Ref<LoanDetail | null | undefined>, refresh: (
   })
   // A wanted line is matched before the loan goes out: listed, or promised once approved (L6).
   const matchable = (line: LoanLine) => !!loan.value?.can.edit && line.state === 'wanted'
-  return { refusal, approve, decline, cancel, addLine, removeLine, open, primary, matchable }
+  return { refusal, approve, decline, cancel, addLine, removeLine, changeDueBack, refuseMoreTime, open, primary, matchable }
 }

@@ -106,13 +106,18 @@ A series announces one event per occurrence, so a listener never needs to know s
 | `core.closure.created` | Core | Rule L2 |
 | `core.space.archived`, `core.venue.archived` | Core | Rule L4 |
 | core.space.managed-changed | Core | Rule C6: the space's bookable turns external when the theatre stops running the space, own when it starts. No booking is cancelled |
+| `inventory.item.withdrawn` | Inventory | Its rule B4 (SP-52): the item's bookable has its bookings ahead cancelled with reason `origin-removed` and its requests declined, then is paused, or archived when the item was disposed of |
 | `core.account.merged` | Identity | Nothing: every account column here is declared alias (part 2), so a merge rewrites no row. Listed so the dependency is visible |
 
 Each listener is safe to run twice: it acts only on bookings still Confirmed or Requested.
 
 ## Points Spaces offers
 
-None. A check that belongs to another module, such as "this room needs an induction", is a requirement held on a bookable or a purpose and judged through core's point `core.requirement` (rule P13). Foundations requires this of every module: none declares its own point for a condition on a person. So Training and Membership are named nowhere in this module and are not in `uses`.
+| Point | Kind | Contract |
+| --- | --- | --- |
+| `spaces.resource-origin` | code | `{ recordType, describe(ids), freePredicate(originId) }` (SP-50). A module whose records can be booked as resources describes one (name, home venue, requirements, usable) and builds the test that it is free of its own uses over a window; Spaces puts that test on every confirming statement (rule C2). Inventory answers for `inventory.item` |
+
+Otherwise none. A check that belongs to another module, such as "this room needs an induction", is a requirement held on a bookable or a purpose and judged through core's point `core.requirement` (rule P13). Foundations requires this of every module: none declares its own point for a condition on a person. So Training and Membership are named nowhere in this module and are not in `uses`.
 
 ## What Spaces contributes
 
@@ -133,6 +138,8 @@ None. A check that belongs to another module, such as "this room needs an induct
 | `core.quick-action` | Interface | "Book a room" |
 | `core.record-tab` | Interface | A "Room bookings" tab on a space's console page, on a venue's and on a production's. The production's tab lists upcoming bookings that name the production and has a Book button for its team |
 | `core.search-source` | Interface | Bookables by name, and bookings by title for people who may see titles |
+| `inventory.diary` | Inventory | SP-51: for a bookable item, the test that no Confirmed booking overlaps a loan's window, with the bookings in the way for a screen |
+| `core.record-check` | Interface | SP-52: on an inventory item's page, whether it is bookable, with the way to make it so, for `spaces.bookable.manage` |
 | `forms.slot` | Form builder | The form slot `spaces.booking-request`: extra questions on the request form, per purpose. Later, with story SP-38, and open with the Form builder (the open point below) |
 
 ### Notification topic and types
@@ -172,6 +179,7 @@ All under `/api/spaces/`, written with `defineRoute`. None is public.
 | `POST /api/spaces/bookings/<id>/no-show` | `spaces.booking.manage` | Set or clear |
 | `POST /api/spaces/series/<id>/decide`, `/cancel`, `PATCH /api/spaces/series/<id>` | As for a booking | Rules A7, R6, R7 |
 | `GET /api/spaces/requests` | `spaces.booking.decide` | The approval queue, each with its clashes |
+| `GET /api/spaces/origins?type=&id=` | `spaces.bookable.manage` | Another module's record described for "Make bookable", and its bookable if it has one (SP-49) |
 | Everything under `/api/spaces/bookables/`, `/purposes/` that writes | `spaces.bookable.manage`, `spaces.purpose.manage` | Setup |
 
 No address prefix needs reserving: every page is under `/members/spaces` or `/console/spaces`.

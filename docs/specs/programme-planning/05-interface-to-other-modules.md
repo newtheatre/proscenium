@@ -78,7 +78,7 @@ Named exports of `layers/programme-planning/server/services.ts`. A module callin
 | --- | --- | --- | --- |
 | `programme-planning.entry-contacts` | code | Given an entry id and its company id, more account ids to tell about slots | Companies: the engagement's contacts who opted into schedule messages |
 | `programme-planning.entry-source` | code | For a season, things waiting for a slot: a reference, a title, minutes, kind, company id | Companies: engagements with a season and no production |
-| `programme-planning.board-days` | code | For a season, the days the board's day selector offers, with labels; nothing for an ordinary season | Festival: the festival's operating days |
+| `programme-planning.board-days` | code | `daysFor(seasonId)`: the season's days in order as `{ day, label }`, or null for an ordinary season, whose board runs over the plan's dates. The first contributor with days wins; a contributor that throws is passed over. The board reads its fourteen days at a time from those days, with the days either side, and the tabs show each label beside the date. Contract in `server/points/board-days.ts` | Festival: the festival's operating days inside the season, unless the festival is archived (FE-27) |
 | `programme-planning.entry-panel` | data | A panel on the entry page, with an ability | Budgets and claims (funding asked for), later |
 | `programme-planning.import-format` | code | A file format the entry import reads | This module: spreadsheet. Later a pretalx export, shared with core's programme import (C-63) |
 

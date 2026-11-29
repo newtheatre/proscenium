@@ -1,6 +1,6 @@
-<!-- A bill (IE-19, wireframe S4): the supplier, their invoice's number and dates, then lines coded to
-     expense accounts. While VAT-registered each line takes the VAT as the supplier's invoice shows it,
-     with the figure the rate gives beside it and a warning, never a refusal, when they differ (I-43). -->
+<!-- A bill (IE-19, IE-24, wireframe S4): the supplier, their invoice's number and dates, then lines
+     coded to expense accounts and, with Budgets on, budget lines. Typed VAT that differs from the
+     rate's figure warns, never refuses (I-43). -->
 <script setup lang="ts">
 import type { BillBody, BillChoices, SavedBill, SavedBillLine } from '../composables/useBillDraft'
 
@@ -172,6 +172,15 @@ const { t, refusal, save, accountItems, taxItems, money, facts } = useDraftEdito
             :description="t('invoicing.screens.bill.vat-differs', { worked: money(worked[i]!.rateMinor), typed: money(worked[i]!.taxMinor) })"
           />
         </template>
+        <InvoicingBillBudgetFields
+          v-if="choices.budgetLines?.length"
+          v-model:line-id="line.budgetLineId"
+          v-model:request-id="line.budgetRequestId"
+          :index="i"
+          :budget-lines="choices.budgetLines"
+          :net-minor="worked[i]!.netMinor"
+          :currency="currency"
+        />
         <div class="flex items-center justify-between gap-2 sm:col-span-3">
           <span class="text-sm text-muted">{{ t('invoicing.screens.draft.line-total', { amount: money(worked[i]!.netMinor + worked[i]!.taxMinor) }) }}</span>
           <IconButton
