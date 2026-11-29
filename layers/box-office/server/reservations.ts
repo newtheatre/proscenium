@@ -26,6 +26,7 @@ import { lineKey, unnamedLines, withSections } from './line-names'
 import { assertAgeConfirmed, liveLines, ORDER, RAN_OUT, visitFor, wordsFor, type LineRow, type OrderRow } from './orders'
 import { releaseTime, salesOf } from './setup'
 import { doorCodesForOrder, ticketNumbers } from './tickets'
+import { extrasOn, type ExtraLine } from './extras'
 
 export type PaymentTiming = 'pay-now' | 'reserve' | 'buyer-chooses'
 
@@ -240,6 +241,8 @@ export interface OrderView {
    * so one can be sent on to someone else (Matt, 18 November). Never who else holds one.
    */
   passes?: { id: string, name: string, priceName: string, code: string | null, buyers: boolean }[]
+  /** What was paid for beside the tickets, such as a gift, each as its own module words it. */
+  extras?: ExtraLine[]
 }
 
 /** What the booking is for, so a page can lead with it. venueSlug is set when the venue has a public page. */
@@ -348,6 +351,7 @@ export async function orderByLink(key: OrderKey): Promise<OrderView | null> {
     tickets: await ticketsToShow(order),
     show: await showOf(lines.length ? lines : await everyLine(order.id)),
     passes: await passesBought(order),
+    extras: await extrasOn(order.intent_id),
   }
 }
 
