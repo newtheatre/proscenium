@@ -1,5 +1,5 @@
 <!-- The call editor (screen P2), a side panel over the planner: kind, day and times, a room or a place
-     in words, the running order's units and the people named directly, and notes. Warnings show after
+     in words, the running order's units, the people named directly, own times and notes. Warnings show after
      saving and never stop it. A draft can be published or deleted; a published call cancelled with a note. -->
 <script setup lang="ts">
 import { parseTime } from '@internationalized/date'
@@ -55,7 +55,8 @@ const required = () => needs({
 })
 const editable = computed(() => !props.call || props.call.state === 'draft' || props.call.state === 'published')
 const title = computed(() => props.call ? t('rehearsals.planner.edit') : t('rehearsals.planner.new'))
-const afterStart = computed(() => !!props.attendance && !!props.call && (props.call.state === 'published' || props.call.state === 'done') && props.call.startsAt <= Date.now())
+const startedForManager = computed(() => !!props.call && (props.call.state === 'published' || props.call.state === 'done') && props.call.startsAt <= Date.now())
+const afterStart = computed(() => !!props.attendance && startedForManager.value)
 
 async function save() {
   const made = !props.call
@@ -88,6 +89,11 @@ async function cancel() {
         :call="call"
         :name-of="nameOf"
         @marked="emit('saved')"
+      />
+      <RehearsalsReport
+        v-if="startedForManager && call"
+        class="mb-4"
+        :call-id="call.id"
       />
       <UForm
         id="rehearsals-call"
@@ -165,6 +171,11 @@ async function cancel() {
           </UFormField>
         </div>
         <RehearsalsCallWhere v-model="form" />
+        <RehearsalsRoomCheck
+          v-model="form"
+          :production-id="productionId"
+          :call-id="call?.id ?? null"
+        />
         <UFormField
           name="units"
           :label="t('rehearsals.planner.units')"
@@ -189,6 +200,11 @@ async function cancel() {
             multiple
           />
         </UFormField>
+        <RehearsalsCallTimes
+          v-model="form"
+          :call="call"
+          :name-of="nameOf"
+        />
         <UFormField
           name="notes"
           :label="t('rehearsals.planner.notes')"

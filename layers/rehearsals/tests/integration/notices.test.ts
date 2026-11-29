@@ -2,11 +2,12 @@
 // and sends each person one message of their own calls; changes reach only those they affect, once.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { advanceClock, changeSetting, createUnit, newId, setClock } from '#kit'
-import { call, deliver, inContext, rows, server } from '../../../../tests/integration/helpers'
+import { call, deliver, inContext, person, rows, server } from '../../../../tests/integration/helpers'
 import addUnit from '../../server/api/rehearsals/productions/[id]/units/index.post'
 import unitPeople from '../../server/api/rehearsals/productions/[id]/units/[unit]/people.put'
 import lineup from '../../server/api/rehearsals/calls/[id]/lineup.put'
 import issue from '../../server/api/rehearsals/productions/[id]/sheets.post'
+import preview from '../../server/api/rehearsals/productions/[id]/sheets/preview.get'
 import { NOV_24, at, castMember, code, kind, manager, ok, positions, production, ready, req } from './stage'
 
 const more = server({
@@ -14,6 +15,7 @@ const more = server({
   'PUT /api/rehearsals/productions/:id/units/:unit/people': unitPeople,
   'PUT /api/rehearsals/calls/:id/lineup': lineup,
   'POST /api/rehearsals/productions/:id/sheets': issue,
+  'GET /api/rehearsals/productions/:id/sheets/preview': preview,
 })
 const sm = manager()
 async function m<T = any>(method: string, path: string, body?: unknown): Promise<{ status: number, body: T }> {
@@ -65,6 +67,12 @@ describe('issuing a call sheet (I-4; S1 to S3)', () => {
       const { callId } = ok(await req(sm, 'POST', '/api/rehearsals/calls', { ...callBody(productionId, kindId, day), units: [{ unitId, atLocal: null }] }))
       ok(await req(sm, 'POST', `/api/rehearsals/calls/${callId}/publish`, {}))
     }
+    const window = 'coversFrom=2026-12-09&coversTo=2026-12-15'
+    const seen = ok(await m('GET', `/api/rehearsals/productions/${productionId}/sheets/preview?${window}&message=${encodeURIComponent('Week two: off book for Act 1.')}`))
+    expect(seen).toMatchObject({ number: 1, calls: 6, drafts: 4, people: 2, sample: { name: expect.any(String), intro: 'Week two: off book for Act 1.' } })
+    expect(await told('rehearsals.sheet.yours')).toEqual([])
+    expect((await m('GET', `/api/rehearsals/productions/${productionId}/sheets/preview?coversFrom=2026-12-25&coversTo=2026-12-26`)).body).toMatchObject({ calls: 0, sample: null })
+    expect((await call(more, 'GET', `/api/rehearsals/productions/${productionId}/sheets/preview?${window}`, { actor: person([], { accountId: cast[0]! }) })).status).toBe(403)
     const sheet = ok(await m('POST', `/api/rehearsals/productions/${productionId}/sheets`, { coversFrom: '2026-12-09', coversTo: '2026-12-15', message: 'Week two: off book for Act 1.' }))
     expect(sheet).toMatchObject({ number: 1, published: 4, told: 2 })
     expect(await rows('SELECT state, sheet_id FROM rehearsals_calls WHERE id IN (SELECT value FROM json_each(?)) GROUP BY state, sheet_id', JSON.stringify(drafts))).toEqual([{ state: 'published', sheet_id: sheet.sheetId }])
@@ -74,6 +82,7 @@ describe('issuing a call sheet (I-4; S1 to S3)', () => {
     const hers = (await variables('rehearsals.sheet.yours', cast[1]!))!
     expect(hers.intro).toBe('Week two: off book for Act 1.')
     expect(hers.calls.split('\n').map(l => l.match(/Day \d/)?.[0])).toEqual(['Day 1', 'Day 3', 'Day 5', 'Day 6'])
+    expect(seen.sample.calls).toBe(hers.calls)
     expect(code(await m('POST', `/api/rehearsals/productions/${productionId}/sheets`, { coversFrom: '2026-12-25', coversTo: '2026-12-26', message: null }))).toBe('rehearsals.sheet.empty')
   })
 

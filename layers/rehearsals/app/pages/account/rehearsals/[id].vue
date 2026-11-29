@@ -1,5 +1,5 @@
 <!-- A call (screen M2; rule V1): one of the person's calls in full, with their own times, the place,
-     the running order and the call's notes, never its private notes, and their answer. -->
+     the running order, who else is called, the call's notes (never its private notes) and their answer. -->
 <script setup lang="ts">
 const { t } = useT()
 const { dayNamed } = useDates()
@@ -70,6 +70,7 @@ const facts = computed(() => {
             />
           </RecordList>
         </PageSection>
+        <RehearsalsMyCallOthers :call="call" />
         <PageSection
           v-if="call.notes"
           :title="t('rehearsals.mine.notes')"

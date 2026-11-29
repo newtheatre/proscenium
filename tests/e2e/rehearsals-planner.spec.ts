@@ -1,5 +1,5 @@
 // The planner in a real browser (screens P1, P2, P5; RH-10, RH-26): a stage manager makes a call on a
-// day of the week shown, sees it drawn as a draft, and issues the week's call sheet, which publishes it.
+// day of the week shown, sees it as a draft, issues the week's call sheet, and drags the call to another day.
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
@@ -94,4 +94,27 @@ test('lists the call in the console\'s Rehearsals this week, and opens it in the
   await call.click()
   await expect(page).toHaveURL(/tab=rehearsals\.rehearsals/)
   await expect(page.getByRole('dialog').getByRole('heading', { name: 'Call', exact: true })).toBeVisible()
+})
+
+test('drags a call to another day of the week, and undoes it', async ({ page }) => {
+  await visit(page, `/members/productions/${slug}?tab=rehearsals.rehearsals&week=${monday}`)
+  const label = (day: string) => new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(Date.parse(day))
+  const column = (day: string) => page.getByRole('listitem').filter({ has: page.getByRole('button', { name: label(day), exact: true }) })
+  const friday = new Date(Date.parse(monday) + 4 * 86_400_000).toISOString().slice(0, 10)
+  const block = column(wednesday).getByRole('link', { name: /Act 1 blocking/ })
+  await expect(block).toBeVisible()
+  await noViolations(page)
+  const from = (await block.boundingBox())!
+  const to = (await column(friday).boundingBox())!
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+  await page.mouse.down()
+  await page.waitForTimeout(300)
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 })
+  await expect(column(friday)).toHaveClass(/ring-2/)
+  await page.mouse.up()
+  await expect(page.getByText(/^Moved to /)).toBeVisible()
+  await expect(column(friday).getByRole('link', { name: /Act 1 blocking/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.getByText('Undone', { exact: true })).toBeVisible()
+  await expect(column(wednesday).getByRole('link', { name: /Act 1 blocking/ })).toBeVisible()
 })
