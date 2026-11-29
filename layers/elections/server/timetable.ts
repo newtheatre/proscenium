@@ -114,7 +114,10 @@ async function moveTo(unit: UnitView, election: ElectionRow, step: Step): Promis
   }
   if (step.to === 'closed') {
     const voted = await first<{ n: number }>('SELECT count(*) AS n FROM elections_register WHERE election_id = ? AND voted = 1', election.id)
+    const eligible = (await entitledAccounts(election)).size
+    unit.add({ sql: 'UPDATE elections_elections SET eligible_at_close = ?2 WHERE id = ?1 AND eligible_at_close IS NULL', params: [election.id, eligible] })
     logEntry(unit, election.id, 'voting-closed', { figures: { turnout: voted?.n ?? 0 }, role: 'system' })
+    logEntry(unit, election.id, 'eligible-counted', { figures: { eligible }, role: 'system' })
     unit.announce('elections.election.voting-closed', { electionId: election.id, turnout: voted?.n ?? 0 }, { record: ['elections.election', election.id] })
   }
 }

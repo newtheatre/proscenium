@@ -169,8 +169,9 @@ describe('the notice and the clock (EL-04)', () => {
       expect(await state(id)).toBe(expected)
     }
     const log = (await req('GET', `/api/elections/${id}/log`)).body.log.map((l: { action: string }) => l.action)
-    expect(log.slice(0, 4)).toEqual(['voting-closed', 'voting-opened', 'nominations-closed', 'nominations-opened'])
-    expect(log.slice(4).sort()).toEqual(['notice-published', 'official-appointed'])
+    expect(log.slice(0, 2).sort()).toEqual(['eligible-counted', 'voting-closed'])
+    expect(log.slice(2, 5)).toEqual(['voting-opened', 'nominations-closed', 'nominations-opened'])
+    expect(log.slice(5).sort()).toEqual(['notice-published', 'official-appointed'])
   })
 
   it('catches up every stage passed when a run comes late, but waits for undecided nominations', async () => {

@@ -5,7 +5,9 @@ import { accountLabel } from '#modules/core'
 import { contestsOf } from '../../contests'
 import { requireElection } from '../../elections'
 import { officialsOf } from '../../officials'
+import { entitledAccounts } from '../../entitled'
 import { nextStep } from '../../timetable'
+import { turnoutOf } from '../../voting'
 
 export default defineRoute({
   ability: 'elections.election.view',
@@ -13,10 +15,12 @@ export default defineRoute({
   rateLimit: 'default',
 }, async (_event, { actor, record }) => {
   const election = await requireElection(record!.id)
-  const [contests, officials, manage, run] = await Promise.all([
+  const [contests, officials, manage, run, counts] = await Promise.all([
     contestsOf(election.id, { withdrawn: true }), officialsOf(election.id),
     can(actor, 'elections.election.manage'), can(actor, 'elections.election.run', ['elections.election', election.id]),
+    can(actor, 'elections.count.view', ['elections.election', election.id]),
   ])
+  const turnout = counts.allowed ? await turnoutOf(election, async () => (await entitledAccounts(election)).size) : null
   const named = await Promise.all(officials.map(async o => ({ ...o, name: await accountLabel(o.accountId) })))
-  return { election, contests, officials: named, next: nextStep(election)?.to ?? null, mayManage: manage.allowed, mayRun: run.allowed }
+  return { election, contests, officials: named, next: nextStep(election)?.to ?? null, mayManage: manage.allowed, mayRun: run.allowed, turnout }
 })

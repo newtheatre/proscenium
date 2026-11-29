@@ -70,6 +70,32 @@ The module `elections` is switchable and requires nothing; it uses Membership, G
 - **Supporters wait for EL-13.** A contest that needs proposers or seconders leaves its nominations awaiting support, and nothing yet asks or confirms supporters, so those nominations lapse at close. Contests in the first release should need none until EL-13 lands.
 - **Nominating someone else** (EL-12, awaiting acceptance) and **withdrawing** (EL-14) come with their stories.
 
+## Voting (EL-07, EL-08, EL-18, EL-21)
+
+**Routes.**
+
+| Route | Who | Story |
+| --- | --- | --- |
+| `GET /api/elections/:id/paper` | Signed in, entitled now, not yet voted | Screen 6: every contest decided by ballot, its candidates (shuffled when `elections.ballots.shuffle-candidates` is on), RON where the contest has it, and the choices each takes |
+| `POST /api/elections/:id/vote` | Signed in, entitled now, not yet voted | EL-08: the paper, cast once |
+| `GET /api/elections/receipt?code=` | Anyone | EL-21: which contests of which election hold the receipt |
+| `GET /api/elections/:id` | As before | Now also `turnout` for whoever holds `elections.count.view`: papers cast, and the entitled now (while open) or at close |
+
+**Who may vote (R1, R2).** Judged when the paper opens and again when it is cast: every one of the electorate's requirements met (`whenUnavailable: 'not-met'`), unless an official let the person in or struck them off. Both checks refuse with the source's reason. Voting is open only between the voting times while the election is in voting, so a paper cast after the closing time is refused even before the clock has run.
+
+**Casting (B1 to B4).** The paper is checked whole first: each ballot names a contest on the paper once, and its choices pass the method's check. Known candidates or RON only, with no repeats, at most the seats for plurality, and one of yes, no or abstain for a motion. A paper with any bad ballot is refused, naming each contest. The unit then writes the register tick, guarded across the account scope so a second paper from any device changes nothing (`elections.already-voted`), and one ballot per contest on the paper, blank where skipped. Ballots have random ids and no time. The unit announces nothing, and its audit entry says only that the person voted in the election.
+
+**Receipts (B6).** With receipts on, one code of four groups of four letters and digits is shown once in the reply. Its SHA-256 hash is stored on each ballot of the paper. The check takes the code in any case and with or without dashes, and answers with the election's and contests' titles only.
+
+**At close (R5).** The clock writes `eligible_at_close` once, from the holders of the electorate's facts, plus those let in, less those struck off. It logs it as `eligible-counted`.
+
+### Where this differs
+
+- **Casting is not kit-idempotent (B5).** The kit's idempotency store keeps the request body's hash and the reply, with the account and the time. That would let a short list of possible choices be tested against a voter's hash, and would store the receipt code in the clear. The register guard makes a retry safe instead: it writes nothing and says the person has voted, though the code from a reply that never arrived is lost.
+- **The receipt's hash is not unique.** One code covers every contest of a paper (as in the first slice's notes).
+- **The paper lists valid candidates only** until withdrawal after voting opens (EL-14) puts "Withdrawn" names back on it.
+- **In person and paper ballots** (B8, EL-27, EL-28) come with their stories.
+
 ### Still to come
 
-The live register and casting (EL-07, EL-08), counting and ties (EL-09, EL-10), declaration (EL-11), then the console screens, notices (EL-22) and the first-release stories.
+Counting and ties (EL-09, EL-10), declaration (EL-11), then the console screens, notices (EL-22) and the first-release stories.
