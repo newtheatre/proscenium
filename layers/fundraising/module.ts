@@ -38,6 +38,8 @@ export default defineModule({
     'gift-aid.rate-percent': setting.integer({ default: 25, min: 1, max: 100, unit: 'fundraising.units.percent', change, audience: 'public', quotable: true, onChange: 'reason' }),
     // C2: gifts of £20 or less share schedule rows of up to £1,000.
     'gift-aid.aggregate': setting.boolean({ default: true, change, audience: 'staff' }),
+    // C6: how long before a gift's claim deadline to warn.
+    'gift-aid.deadline-warning': setting.duration({ default: '90d', min: '7d', max: '365d', units: ['week', 'day'], change, audience: 'staff' }),
     // E2: how long a declaration is kept; HMRC's minimum is six years.
     'retention.gift-aid': setting.duration({ default: '2190d', min: '2190d', max: '3650d', change, audience: 'public', quotable: true, onChange: 'confirm' }),
   }),
@@ -97,6 +99,10 @@ export default defineModule({
   tasks: {
     // Opens published campaigns and closes open ones at their times.
     'fundraising.open-close-campaigns': task({ every: '15m' }),
+    // C6: once a week, gifts close to their claim deadline.
+    'fundraising.claim-deadline': task({ weeklyOn: { day: 'monday', at: '09:00' } }),
+    // E2: anonymises kept Gift Aid declarations once their retention has passed.
+    'fundraising.sweep-retention': task({ dailyAt: '04:00' }),
   },
 
   contributes: {
@@ -188,6 +194,19 @@ export default defineModule({
         },
       },
     }, {
+      // C6: weekly, while gifts that can be claimed are close to HMRC's deadline.
+      id: 'fundraising.claim-deadline-near',
+      category: 'transactional' as const,
+      side: 'members' as const,
+      channels: ['email' as const, 'inbox' as const],
+      variables: { count: 'text' as const, date: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: 'Gift Aid to claim by {{ date }}',
+          body: '{{ count }} gifts with Gift Aid must be claimed by **{{ date }}**, or HMRC will not pay the Gift Aid on them. Start a claim from Gift Aid claims in the console and submit it to Charities Online.',
+        },
+      },
+    }, {
       // K2: once, when a campaign first reaches its target.
       id: 'fundraising.campaign-target-reached',
       category: 'transactional' as const,
@@ -224,6 +243,9 @@ export default defineModule({
       { id: 'fundraising.mine', target: 'account' as const, side: 'audience' as const, ability: 'signed-in', component: 'FundraisingMine', order: 40, to: '/account/giving', icon: 'i-lucide-hand-heart', count: 'fundraising.mine', hideEmpty: true },
     ],
     'core.count': [{ id: 'fundraising.mine', file: 'mine' }],
+    'core.health-check': [{ id: 'fundraising.claim-deadline', file: 'claim-deadline' }],
+    // E2: declarations HMRC may check are kept past erasure; the rest are anonymised in it.
+    'core.erasure-handler': [{ id: 'fundraising.gift-aid', file: 'gift-aid' }],
     'core.navigation': [
       { id: 'fundraising.mine', menu: 'account', group: 'theatre', to: '/account/giving', icon: 'i-lucide-hand-heart', ability: 'signed-in', order: 40, count: 'fundraising.mine', hideEmpty: true },
       { id: 'fundraising.donations', menu: 'console', group: 'money', section: 'everyday', to: '/console/fundraising/donations', icon: 'i-lucide-hand-heart', ability: 'fundraising.donation.view', order: 92 },
