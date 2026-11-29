@@ -1,15 +1,16 @@
 <!-- The board (screen 3, PP-03): one operating day at a time, spaces across and time down, with the
      tray beside it. The days come fourteen at a time in one read; the tabs pick a day within them and
-     Earlier and Later move to the next fourteen. Entries are decided and placed from the tray, and a
-     day's placements moved or removed from its list (PP-04, PP-07); Publish opens the review (PP-06). -->
+     Earlier and Later move to the next fourteen. Entries are decided from the tray and dragged onto a
+     space, or placed from their menu; a draft placement is dragged, or moved and removed from the
+     day's list (PP-04, PP-07). Publish opens the review (PP-06). -->
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
-import type { BoardAnswer, BoardItem, PlaceTarget } from '../../../../../shared/board'
+import { DragDropProvider, PointerSensor } from '@dnd-kit/vue'
+import type { BoardAnswer, BoardItem, PlaceTarget, TrayEntry as Entry } from '../../../../../shared/board'
 
 definePageMeta({ layout: 'console' })
 
 interface Page { season: { id: string, slug: string, name: string }, plan: { id: string } | null, may: { manage: boolean, publish: boolean, viewEntries: boolean, manageEntries: boolean } }
-interface Entry { id: string, title: string, state: 'candidate' | 'accepted' | 'declined' | 'withdrawn', minutes: number | null, performancesWanted: number, placed: number, inTray: boolean }
 
 const { t } = useT()
 const { dayBrief, dayLong, time } = useDates()
@@ -39,7 +40,14 @@ const tabs = computed(() => (board.value?.days ?? []).map(d => ({ value: d.day, 
 const go = (to: string | null) => { if (to) router.push({ query: { ...route.query, day: to } }) }
 
 const reload = () => Promise.all([refresh(), refreshEntries()])
-const { decide, remove } = usePlanBoard(() => planId.value, () => board.value?.plan.version, reload)
+const writes = usePlanBoard(() => planId.value, () => board.value?.plan.version, reload)
+const { decide, remove } = writes
+const titleOf = (kind: 'entry' | 'placement', id: string) => kind === 'entry'
+  ? tray.value.find(e => e.id === id)?.title
+  : board.value?.occupancy.flatMap(o => o.items).find(i => i.record.id === id)?.placement?.title
+const { onDragEnd } = useBoardDrag(() => day.value, titleOf, writes)
+const sensors = [PointerSensor]
+const draggable = (e: Entry) => !!page.value?.may.manage && e.state === 'accepted' && !!e.minutes
 const placing = ref(false)
 const publishing = ref(false)
 const target = ref<PlaceTarget | null>(null)
@@ -120,122 +128,101 @@ useSeoMeta({ title: () => t('programme-planning.board.title-for', { season: page
         icon="i-lucide-layout-dashboard"
         :action="{ label: t('programme-planning.board.back'), to: `/console/programme/${page.season.slug}` }"
       />
-      <div
+      <DragDropProvider
         v-else
-        class="grid gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]"
+        :sensors="sensors"
+        @drag-end="onDragEnd"
       >
-        <PageSection
-          v-if="page?.may.viewEntries"
-          :title="t('programme-planning.tray.title')"
-          :description="t('programme-planning.tray.description')"
-          class="self-start"
-        >
-          <p
-            v-if="!tray.length"
-            class="text-sm text-muted"
-          >
-            {{ t('programme-planning.tray.empty.title') }}
-          </p>
-          <RecordList
-            v-else
-            flush
-          >
-            <RecordListItem
-              v-for="e in tray"
-              :key="e.id"
-              :icon="e.state === 'accepted' ? 'i-lucide-circle-check' : 'i-lucide-circle-dashed'"
-              :name="e.title"
-              :description="describe(e)"
-              :muted="e.state === 'candidate'"
-            >
-              <RowActions
-                v-if="entryActions(e).length"
-                :items="entryActions(e)"
-                :label="t('programme-planning.tray.actions', { title: e.title })"
-              />
-            </RecordListItem>
-          </RecordList>
-        </PageSection>
+        <div class="grid gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
+          <ProgrammePlanningTray
+            v-if="page?.may.viewEntries"
+            :entries="tray"
+            :describe="describe"
+            :actions="entryActions"
+            :draggable="draggable"
+          />
 
-        <DataBoundary
-          :data="board"
-          :status="status"
-          :error="error"
-          @retry="refresh()"
-        >
-          <div
-            v-if="board && day"
-            class="space-y-4"
+          <DataBoundary
+            :data="board"
+            :status="status"
+            :error="error"
+            @retry="refresh()"
           >
-            <div class="flex flex-wrap items-center gap-2">
-              <UButton
-                :label="t('programme-planning.board.earlier')"
-                icon="i-lucide-chevron-left"
-                color="neutral"
-                variant="outline"
-                size="sm"
-                :disabled="!board.before"
-                @click="go(board.before)"
-              />
-              <TabStrip class="min-w-0 flex-1">
-                <UTabs
-                  :model-value="day.day"
-                  :items="tabs"
-                  :content="false"
-                  variant="link"
-                  :ui="{ list: 'overflow-x-auto overflow-y-hidden [scrollbar-width:none]', trigger: 'shrink-0', label: 'whitespace-nowrap overflow-visible' }"
-                  :aria-label="t('programme-planning.board.days')"
-                  @update:model-value="v => go(String(v))"
-                />
-              </TabStrip>
-              <UButton
-                :label="t('programme-planning.board.later')"
-                trailing-icon="i-lucide-chevron-right"
-                color="neutral"
-                variant="outline"
-                size="sm"
-                :disabled="!board.after"
-                @click="go(board.after)"
-              />
-            </div>
-            <h2 class="text-lg font-semibold text-highlighted">
-              {{ dayLong(day.day) }}
-            </h2>
-            <EmptyState
-              v-if="!board.spaces.length"
-              :title="t('programme-planning.board.no-spaces.title')"
-              :description="t('programme-planning.board.no-spaces.description')"
-              icon="i-lucide-door-open"
-            />
-            <ProgrammePlanningDayBoard
-              v-else
-              :day="day"
-              :spaces="board.spaces"
-              :occupancy="board.occupancy"
-            />
-            <PageSection
-              v-if="placedToday.length"
-              :title="t('programme-planning.placement.today')"
+            <div
+              v-if="board && day"
+              class="space-y-4"
             >
-              <RecordList flush>
-                <RecordListItem
-                  v-for="p in placedToday"
-                  :key="p.item.record.id"
-                  :icon="p.hard ? 'i-lucide-octagon-x' : 'i-lucide-calendar'"
-                  :name="p.title"
-                  :description="placedWords(p)"
-                >
-                  <RowActions
-                    v-if="placedActions(p).length"
-                    :items="placedActions(p)"
-                    :label="t('programme-planning.placement.actions', { title: p.title })"
+              <div class="flex flex-wrap items-center gap-2">
+                <UButton
+                  :label="t('programme-planning.board.earlier')"
+                  icon="i-lucide-chevron-left"
+                  color="neutral"
+                  variant="outline"
+                  size="sm"
+                  :disabled="!board.before"
+                  @click="go(board.before)"
+                />
+                <TabStrip class="min-w-0 flex-1">
+                  <UTabs
+                    :model-value="day.day"
+                    :items="tabs"
+                    :content="false"
+                    variant="link"
+                    :ui="{ list: 'overflow-x-auto overflow-y-hidden [scrollbar-width:none]', trigger: 'shrink-0', label: 'whitespace-nowrap overflow-visible' }"
+                    :aria-label="t('programme-planning.board.days')"
+                    @update:model-value="v => go(String(v))"
                   />
-                </RecordListItem>
-              </RecordList>
-            </PageSection>
-          </div>
-        </DataBoundary>
-      </div>
+                </TabStrip>
+                <UButton
+                  :label="t('programme-planning.board.later')"
+                  trailing-icon="i-lucide-chevron-right"
+                  color="neutral"
+                  variant="outline"
+                  size="sm"
+                  :disabled="!board.after"
+                  @click="go(board.after)"
+                />
+              </div>
+              <h2 class="text-lg font-semibold text-highlighted">
+                {{ dayLong(day.day) }}
+              </h2>
+              <EmptyState
+                v-if="!board.spaces.length"
+                :title="t('programme-planning.board.no-spaces.title')"
+                :description="t('programme-planning.board.no-spaces.description')"
+                icon="i-lucide-door-open"
+              />
+              <ProgrammePlanningDayBoard
+                v-else
+                :day="day"
+                :spaces="board.spaces"
+                :occupancy="board.occupancy"
+                :movable="page?.may.manage"
+              />
+              <PageSection
+                v-if="placedToday.length"
+                :title="t('programme-planning.placement.today')"
+              >
+                <RecordList flush>
+                  <RecordListItem
+                    v-for="p in placedToday"
+                    :key="p.item.record.id"
+                    :icon="p.hard ? 'i-lucide-octagon-x' : 'i-lucide-calendar'"
+                    :name="p.title"
+                    :description="placedWords(p)"
+                  >
+                    <RowActions
+                      v-if="placedActions(p).length"
+                      :items="placedActions(p)"
+                      :label="t('programme-planning.placement.actions', { title: p.title })"
+                    />
+                  </RecordListItem>
+                </RecordList>
+              </PageSection>
+            </div>
+          </DataBoundary>
+        </div>
+      </DragDropProvider>
     </DataBoundary>
     <ProgrammePlanningPlaceDialog
       v-if="planId && board"
