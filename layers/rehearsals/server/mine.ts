@@ -5,34 +5,11 @@ import { first, inAccountScope, nowMs, refuse, useDb, type Actor, type UnitView 
 import { holdersOf, notify, placeOf } from '#modules/core'
 import { callWords } from './words'
 import type { CallState, RoomState } from '../shared/states'
-import type { ResponseInput } from '../shared/mine'
+import type { MyCall, Response, ResponseInput } from '../shared/mine'
 
 const WEEK = 7 * 86_400_000 // not-policy: how far back "my rehearsals" shows calls that have ended
 
-export interface MyCall {
-  id: string
-  productionId: string
-  production: string
-  slug: string
-  kind: string
-  title: string | null
-  startsAt: number
-  endsAt: number
-  fromAt: number | null
-  untilAt: number | null
-  place: string
-  roomState: RoomState
-  state: CallState
-  notes: string | null
-  cancelNote: string | null
-  order: { label: string, name: string | null, atLocal: string | null }[]
-  response: 'none' | 'seen' | 'cannot'
-  responseNote: string | null
-  /** A published call changed since it was first published, and not yet seen again. */
-  changed: boolean
-}
-
-interface Row { id: string, production_id: string, production: string, slug: string, kind: string, title: string | null, starts_at: number, ends_at: number, from_at: number | null, until_at: number | null, space: string | null, venue: string | null, room: string | null, place: string | null, room_state: RoomState, state: CallState, notes: string | null, cancel_note: string | null, version: number, response: 'none' | 'seen' | 'cannot', response_note: string | null }
+interface Row { id: string, production_id: string, production: string, slug: string, kind: string, title: string | null, starts_at: number, ends_at: number, from_at: number | null, until_at: number | null, space: string | null, venue: string | null, room: string | null, place: string | null, room_state: RoomState, state: CallState, notes: string | null, cancel_note: string | null, version: number, response: Response, response_note: string | null }
 
 /** V1: the published, cancelled and finished calls a person is called to, from a week ago on, by their own time. */
 export async function myCalls(accountId: string): Promise<MyCall[]> {

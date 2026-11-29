@@ -16,7 +16,7 @@ export default defineModule({
   manifest: 1,
   since: '0.1.0',
   stability: 'experimental',
-  requires: ['productions', 'spaces', 'occupancy', 'availability'],
+  requires: ['productions', 'spaces', 'occupancy', 'availability', 'calendar-feed'],
 
   // Part 6. Every number is a proposed default for the workshops.
   settings: defineSettings('rehearsals', {
@@ -97,11 +97,13 @@ export default defineModule({
       { id: 'rehearsals.call', file: 'call' },
     ],
     // Part 5: the members' workspace tab. Team members reach it with schedule.read once it lands.
-    'core.navigation': [{ id: 'rehearsals.kinds', menu: 'admin', group: 'modules', to: '/admin/modules/rehearsals/kinds', icon: 'i-lucide-clapperboard', ability: 'rehearsals.settings.manage', order: 60 }],
+    'core.navigation': [{ id: 'rehearsals.mine', menu: 'account', group: 'theatre', to: '/account/rehearsals', icon: 'i-lucide-clapperboard', ability: 'signed-in', order: 33, count: 'rehearsals.mine', hideEmpty: true }, { id: 'rehearsals.kinds', menu: 'admin', group: 'modules', to: '/admin/modules/rehearsals/kinds', icon: 'i-lucide-clapperboard', ability: 'rehearsals.settings.manage', order: 60 }],
     'productions.workspace-tab': [{ id: 'rehearsals.rehearsals', ability: 'rehearsals.schedule.view', component: 'RehearsalsWorkspaceTab', order: 30 }],
     'core.notification-topic': notificationTopics,
     'core.notification-type': notificationTypes,
     // V4: each person's own published calls in core's one calendar feed, titled by production and kind only.
+    // My account lists My rehearsals once the person has a call to go to.
+    'core.count': [{ id: 'rehearsals.mine', file: 'mine' }],
     'core.calendar-feed': [{ id: 'rehearsals.calls', file: 'calls', from: ['core_productions.title', 'core_terms.label', 'core_venues.name', 'core_spaces.name'] }],
   },
 })

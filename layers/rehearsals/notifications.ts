@@ -4,7 +4,8 @@ const members = { side: 'members' as const, channels: ['email' as const, 'inbox'
 export const notificationTopics = [{ id: 'rehearsals.calls', side: 'members' as const, order: 75 }]
 
 const text = 'text' as const
-const callLink = '/members/productions/{{ slug }}?tab=rehearsals&call={{ callId }}'
+const callLink = '/account/rehearsals/{{ callId }}'
+const managerLink = '/members/productions/{{ slug }}?tab=rehearsals&call={{ callId }}'
 const aboutCall = { production: text, call: text, when: text, slug: text, callId: text }
 const told = { category: 'transactional' as const, ...members }
 
@@ -12,7 +13,7 @@ export const notificationTypes = [{
   // S1, S2, S3: one message each when a sheet is issued, holding only the person's own calls.
   id: 'rehearsals.sheet.yours',
   ...told,
-  link: '/members/productions/{{ slug }}?tab=rehearsals',
+  link: '/account/rehearsals',
   variables: { production: text, number: text, intro: text, calls: text, slug: text },
   wording: { 'en-GB': { subject: 'Call sheet {{ number }}: {{ production }}', body: '{{ intro }}\n\n{{ calls }}', action: 'See the schedule' } },
 }, {
@@ -66,7 +67,7 @@ export const notificationTypes = [{
   category: 'optional' as const,
   ...members,
   topic: 'rehearsals.calls',
-  link: callLink,
+  link: managerLink,
   variables: { ...aboutCall, person: text, note: text },
   wording: { 'en-GB': { subject: 'Cannot come: {{ person }}, {{ call }}', body: '{{ person }} cannot make **{{ call }}** ({{ production }}, {{ when }}).\n\n{{ note }}\n\nThey are still called; you decide what changes.', action: 'Open the call' } },
 }, {
@@ -74,7 +75,7 @@ export const notificationTypes = [{
   id: 'rehearsals.manager.room-lost',
   category: 'transactional' as const,
   ...members,
-  link: '/members/productions/{{ slug }}?tab=rehearsals&call={{ callId }}',
+  link: managerLink,
   variables: { production: 'text' as const, call: 'text' as const, when: 'text' as const, room: 'text' as const, reason: 'text' as const, slug: 'text' as const, callId: 'text' as const },
   wording: {
     'en-GB': {
