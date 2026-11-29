@@ -37,7 +37,7 @@ export default defineModule({
   manifest: 1,
   since: '0.5.0',
   stability: 'experimental',
-  requires: ['forms', 'occupancy'],
+  requires: ['forms', 'occupancy', 'calendar-feed'],
   uses: ['front-of-house', 'bar', 'spaces', 'availability'],
 
   // Part 6. No rule holds a number; every period is one of these. A course's own validity is a
@@ -143,6 +143,8 @@ export default defineModule({
       { id: 'training.sessions', side: 'members' as const, order: 71 },
     ],
     'core.space-busy': [{ id: 'training' }],
+    // C-70: sessions the person has a place on or trains, in their one calendar feed.
+    'core.calendar-feed': [{ id: 'training.sessions', file: 'sessions', from: ['training_courses.title', 'core_spaces.name', 'core_venues.name'] }],
     // A marked form on a course, for its quiz steps (Q1).
     'forms.slot': [
       { id: 'training.quiz', subject: 'training.course', attach: 'training.course.manage', label: 'training.forms.quiz.label' },

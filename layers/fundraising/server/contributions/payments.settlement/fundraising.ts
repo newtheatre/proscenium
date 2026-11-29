@@ -25,7 +25,8 @@ export default {
     if (!gift) throw new Error(`No donation ${part.record} for payment part ${part.id}`)
     unit.add({
       sql: `UPDATE fundraising_donations SET refunded_minor = refunded_minor + ?,
-        state = CASE WHEN refunded_minor + ? >= amount_minor THEN 'refunded' ELSE state END, updated_at = ?
+        state = CASE WHEN refunded_minor + ? >= amount_minor THEN 'refunded' ELSE state END,
+        sds_status = CASE WHEN sds_status = 'eligible' THEN 'excluded' ELSE sds_status END, updated_at = ?
         WHERE id = ? AND state = 'received' AND refunded_minor + ? <= amount_minor`,
       params: [refund.amountMinor, refund.amountMinor, nowMs(), gift.id, refund.amountMinor],
     }).expect(1, { code: 'fundraising.refund.too-much', reason: 'More would be refunded than was given.' })

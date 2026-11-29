@@ -15,7 +15,7 @@
 // address; Cloudflare's request logs record it, as they do every request.
 import { credential, nowMs } from '#kit'
 import { sumup, SumUpError } from '../../calls/sumup/client'
-import type { PaymentProvider, ProviderAnswer, ProviderAttempt, RefundAnswer } from '../../points/provider'
+import type { CardEntry, PaymentProvider, ProviderAnswer, ProviderAttempt, RefundAnswer } from '../../points/provider'
 
 const API_KEY = 'PAYMENTS_SUMUP_API_KEY'
 const AFFILIATE_KEY = 'PAYMENTS_SUMUP_AFFILIATE_KEY'
@@ -24,7 +24,7 @@ const APP_ID = 'PAYMENTS_SUMUP_APP_ID'
 // transaction well after that, the card was never presented.
 const NOT_STARTED_AFTER_MS = 10 * 60_000 // not-policy: SumUp's 60-second rule with a wide margin
 
-interface Transaction { id: string, status: string, amount: number, currency: string, fee_amount?: number | null, events?: { type: string, status: string, amount: number }[] }
+interface Transaction { id: string, status: string, amount: number, currency: string, fee_amount?: number | null, entry_mode?: string, events?: { type: string, status: string, amount: number }[] }
 
 async function secret(name: string, account: string): Promise<string> {
   const value = await credential(name, account)
@@ -56,13 +56,23 @@ async function transactionOf(attempt: ProviderAttempt): Promise<Transaction | nu
   }
 }
 
+// SumUp's entry_mode values (its transaction reference); a phone or watch at the reader is contactless.
+const CONTACTLESS = new Set(['contactless', 'contactless magstripe', 'apple pay', 'google pay'])
+
+function cardEntryOf(mode: string | undefined): CardEntry | undefined {
+  if (!mode) return undefined
+  if (CONTACTLESS.has(mode.toLowerCase())) return 'contactless'
+  return mode.toLowerCase() === 'chip' ? 'chip' : 'other'
+}
+
 export function answerOf(transaction: Transaction, attempt: ProviderAttempt): ProviderAnswer {
   const providerRef = attempt.providerRef ?? undefined
   switch (transaction.status) {
     case 'SUCCESSFUL':
     case 'REFUNDED': {
       const fee = typeof transaction.fee_amount === 'number' && transaction.currency === attempt.currency ? toMinor(transaction.fee_amount, minorDigits(attempt.currency)) : undefined
-      return { state: 'succeeded', providerRef, feeMinor: fee }
+      const cardEntry = cardEntryOf(transaction.entry_mode)
+      return { state: 'succeeded', providerRef, feeMinor: fee, ...(cardEntry ? { cardEntry } : {}) }
     }
     case 'FAILED': return { state: 'failed', providerRef, failureCode: 'declined' }
     case 'CANCELLED': return { state: 'cancelled', providerRef }
