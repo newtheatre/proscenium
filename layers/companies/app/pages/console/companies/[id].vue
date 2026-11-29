@@ -3,7 +3,7 @@ import type { DropdownMenuItem } from '@nuxt/ui'
 import type { CompanyDetail } from '../../../../shared/views'
 
 // One company (part 5): its contacts first, its engagements, then its details. Archived, it is kept
-// as it was and restored in one step (CO-09).
+// as it was and restored in one step (CO-09); merged into another, the page goes there with Undo (CO-10).
 const { t } = useT()
 const route = useRoute()
 const id = computed(() => String(route.params.id))
@@ -11,13 +11,29 @@ const dates = useDates()
 const { data, status, error, refresh } = await useAPI<CompanyDetail>(() => `/api/companies/${id.value}`, { key: `companies:company:${id.value}` })
 const { refusal, archive, restore } = useCompanyArchive(refresh)
 const company = computed(() => data.value ?? null)
+const merging = ref(false)
+const { $api } = useNuxtApp()
+const { offer } = useUndo()
+
+async function merged(merge: { mergeId: string, into: { id: string, name: string } }) {
+  const from = id.value
+  const name = company.value?.name ?? ''
+  await navigateTo(`/console/companies/${merge.into.id}`)
+  offer(t('companies.merge.done', { name, into: merge.into.name }), async () => {
+    await $api(`/api/companies/${merge.into.id}/merges/${merge.mergeId}/undo` as string, { method: 'POST', body: {} })
+    await navigateTo(`/console/companies/${from}`)
+  })
+}
 
 const primary = computed(() => company.value?.archived && company.value.canManage ? { label: t('companies.restore'), icon: 'i-lucide-archive-restore' } : undefined)
 const live = computed(() => company.value?.engagements.filter(e => !['cancelled', 'settled'].includes(e.state)).length ?? 0)
 const actions = computed<DropdownMenuItem[][]>(() => {
   const c = company.value
   if (!c?.canManage || c.archived) return []
-  return [[{ label: t('companies.archive'), icon: 'i-lucide-archive', disabled: live.value > 0, onSelect: () => { void archive(c) } }]]
+  return [[
+    ...(c.canMerge ? [{ label: t('companies.merge.action'), icon: 'i-lucide-merge', onSelect: () => { merging.value = true } }] : []),
+    { label: t('companies.archive'), icon: 'i-lucide-archive', disabled: live.value > 0, onSelect: () => { void archive(c) } },
+  ]]
 })
 const summary = computed(() => {
   const c = company.value
@@ -77,5 +93,11 @@ const tabs = computed(() => [
         />
       </template>
     </PageRecord>
+    <CompaniesMergeDialog
+      v-if="company?.canMerge"
+      v-model:open="merging"
+      :company="company"
+      @merged="merged"
+    />
   </DataBoundary>
 </template>

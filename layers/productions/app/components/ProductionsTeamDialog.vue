@@ -1,53 +1,40 @@
 <!-- Adding someone to the team, or changing their position (S1, PD-02, PD-09): the person, the position,
-     the character when it is credited by character, and whether the credit is public or follows. -->
+     the character when it is credited by character, and whether the credit is public or follows. A position's
+     training it needs warns under the position field and never stops the save (PD-42). -->
 <script setup lang="ts">
-import type { PositionRow, TeamRow } from '../../shared/productions'
+import type { CreditedRow, PositionRow, TeamRow } from '../../shared/productions'
 
-const props = defineProps<{ productionId: string, member: TeamRow | null, positions: PositionRow[], offerCredits: boolean }>()
+const props = defineProps<{ productionId: string, member: TeamRow | null, positions: PositionRow[], offerCredits: boolean, credited?: CreditedRow | null }>()
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ saved: [message: string] }>()
 const { t } = useT()
 const { $api } = useNuxtApp()
-const { toRefusal, fieldErrors } = useRefusal()
-const formEl = useFormRef('formEl')
-const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 const form = reactive({ accountId: undefined as string | undefined, positionId: undefined as string | undefined, characterName: '', joinedOn: undefined as string | undefined, credit: true, updateCredit: true })
 const picked = ref<string>('')
 const base = computed(() => `/api/productions/${encodeURIComponent(props.productionId)}/team`)
 const position = computed(() => props.positions.find(p => p.id === form.positionId))
+const gaps = useTrainingWarning(() => props.productionId, toRef(form, 'accountId'), position)
 const positionItems = computed(() => props.positions.map(p => ({ value: p.id, label: p.name, description: p.departmentLabel })))
-let idempotency = ''
-
-watch(open, (now) => {
-  if (!now) return
-  refusal.value = null
-  idempotency = crypto.randomUUID()
+const { formEl, refusal, submit } = useDialogSave(open, () => {
   const m = props.member
-  Object.assign(form, { accountId: m?.accountId, positionId: m?.positionId, characterName: m?.characterName ?? '', joinedOn: undefined, credit: props.offerCredits, updateCredit: true })
-  picked.value = m?.name ?? ''
+  const c = m ? null : props.credited
+  Object.assign(form, { accountId: m?.accountId ?? c?.accountId, positionId: m?.positionId ?? c?.positionId ?? undefined, characterName: m?.characterName ?? '', joinedOn: undefined, credit: props.offerCredits, updateCredit: true })
+  picked.value = m?.name ?? c?.name ?? ''
 })
 
 const required = () => needs({ ...(props.member ? {} : { accountId: form.accountId }), positionId: form.positionId, ...(position.value?.perCharacter ? { characterName: form.characterName.trim() } : {}) })
 
-async function save() {
-  refusal.value = null
+const save = () => submit(async (key) => {
   const characterName = position.value?.perCharacter ? form.characterName.trim() : undefined
-  try {
-    if (props.member) {
-      await $api(`${base.value}/${props.member.teamMemberId}` as string, { method: 'PATCH', body: { positionId: form.positionId, characterName: characterName ?? null, updateCredit: form.updateCredit } })
-      emit('saved', t('productions.team.changed', { name: props.member.name }))
-    }
-    else {
-      await $api(base.value as string, { method: 'POST', headers: { 'idempotency-key': idempotency }, body: { accountId: form.accountId, positionId: form.positionId, characterName, joinedOn: form.joinedOn, credit: form.credit } })
-      emit('saved', t('productions.team.added', { name: picked.value, position: position.value?.name ?? '' }))
-    }
-    open.value = false
+  if (props.member) {
+    await $api(`${base.value}/${props.member.teamMemberId}` as string, { method: 'PATCH', body: { positionId: form.positionId, characterName: characterName ?? null, updateCredit: form.updateCredit } })
+    emit('saved', t('productions.team.changed', { name: props.member.name }))
   }
-  catch (e) {
-    refusal.value = toRefusal(e)
-    formEl.value?.setErrors(fieldErrors(refusal.value))
+  else {
+    await $api(base.value as string, { method: 'POST', headers: { 'idempotency-key': key }, body: { accountId: form.accountId, positionId: form.positionId, characterName, joinedOn: form.joinedOn, ...(props.credited ? { creditId: props.credited.creditId } : { credit: form.credit }) } })
+    emit('saved', t('productions.team.added', { name: picked.value, position: position.value?.name ?? '' }))
   }
-}
+})
 </script>
 
 <template>
@@ -66,8 +53,14 @@ async function save() {
         @submit="save"
       >
         <RefusalNotice :refusal="refusal" />
+        <p
+          v-if="!member && credited"
+          class="text-sm"
+        >
+          {{ t('productions.team.adding-credited', { name: credited.name, role: credited.role }) }}
+        </p>
         <UFormField
-          v-if="!member"
+          v-if="!member && !credited"
           name="accountId"
           :label="t('productions.team.person')"
           required
@@ -89,6 +82,31 @@ async function save() {
             value-key="value"
           />
         </UFormField>
+        <UAlert
+          v-if="gaps.length"
+          color="warning"
+          variant="subtle"
+          icon="i-lucide-graduation-cap"
+          :title="t('productions.team.training-warning', { position: position?.name ?? '' })"
+        >
+          <template #description>
+            <ul class="space-y-1">
+              <li
+                v-for="g in gaps"
+                :key="g.ref"
+              >
+                {{ g.reason ?? g.label }}
+                <ULink
+                  v-if="g.remedy"
+                  :to="g.remedy.to"
+                  class="underline"
+                >
+                  {{ g.remedy.label }}
+                </ULink>
+              </li>
+            </ul>
+          </template>
+        </UAlert>
         <UFormField
           v-if="position?.perCharacter"
           name="characterName"
@@ -109,6 +127,7 @@ async function save() {
             <FieldDate v-model="form.joinedOn" />
           </UFormField>
           <UFormField
+            v-if="!credited"
             name="credit"
             :help="t('productions.team.credit-help')"
           >

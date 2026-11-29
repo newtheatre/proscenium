@@ -4,7 +4,7 @@
 // grows with the build; it declares only what the code so far uses.
 import { z } from 'zod'
 import { ability, defineAbilities, defineFacts, defineModule, defineRecords, defineSettings, event, factDecl, point, setting, task } from '#kit'
-import { tables } from './server/db/schema'
+import { tables, TIMING_KINDS } from './server/db/schema'
 
 const change = 'front-of-house.settings.manage'
 const shift = z.object({ shiftId: z.string(), performanceId: z.string().nullable() })
@@ -122,6 +122,8 @@ export default defineModule({
       'front-of-house.night-report.signed-off': event({ version: 1, payload: z.object({ performanceId: z.string() }), internal: false }),
       // Says a named person received something, so internal.
       'front-of-house.handout.recorded': event({ version: 1, payload: z.object({ handoutId: z.string(), crewCallId: z.string(), accountId: z.string(), item: z.enum(['tshirt', 'meal']) }), internal: true }),
+      // FH-53: ids and the time only, for Productions' show report.
+      'front-of-house.timing.recorded': event({ version: 1, payload: z.object({ performanceId: z.string(), timingId: z.string(), kind: z.enum(TIMING_KINDS), at: z.number().int() }), internal: false }),
       'front-of-house.checklist-run.completed': event({ version: 1, payload: z.object({ runId: z.string(), checklistId: z.string(), performanceId: z.string() }), internal: false }),
     },
     listens: {

@@ -68,6 +68,8 @@ export const settings = defineSettings('core', {
   // The run preset the Add a run window starts from in a space without its own (core_run_presets).
   'programme.run-preset': setting.custom({ schema: z.string().regex(/^rps_[2-7a-z]{26}$/), unset: true, change: programmeConfigure }),
   // How long a production's team keeps its standing after the last performance ends (core.production-team).
+  // How long a programme import's uploaded file or fetched export is kept (C-63).
+  'import.keep-files': setting.duration({ default: '30d', min: '1d', max: '365d', change: programmeConfigure }),
   'programme.team-standing-after': setting.duration({ default: '30d', min: '0d', max: '365d', change: programmeConfigure }),
   'brand.logo': setting.reference({ record: 'core.file', change: branding, audience: 'public', managed: true }),
   'brand.logo-dark': setting.reference({ record: 'core.file', change: branding, audience: 'public', managed: true }),
@@ -128,6 +130,7 @@ export const records = defineRecords('core', {
   'vocabulary': record({ table: 'core_vocabularies' }),
   'season': record({ table: 'core_seasons' }),
   'collection': record({ table: 'core_collections' }),
+  'import': record({ table: 'core_imports' }),
   'production': record({ table: 'core_productions' }),
   // A grant on a production covers its performances.
   'performance': record({ table: 'core_performances', parent: 'core.production' }),
@@ -160,6 +163,8 @@ export const abilities = defineAbilities('core', {
   // Collections (C-60): a grant on one collection covers its page and its members only.
   'collection.manage': ability({ on: 'core.collection', grantAt: ['site', 'record'], implies: ['production.view'] }),
   'programme.configure': ability(),
+  // Upload, map, apply and undo a programme import (C-63). Everything it makes is a draft.
+  'programme.import': ability({ implies: ['production.view'] }),
   // A venue and its spaces. Creating a venue needs it site-wide; a grant on one venue covers its spaces.
   'venue.manage': ability({ on: 'core.venue', grantAt: ['site', 'record'] }),
   // Closures for the theatre, a venue or a space. Site-wide only: a closure cannot scope a grant.
@@ -328,6 +333,8 @@ export const contributes = {
     { id: 'core.collection-image', owner: 'core.collection', ability: 'core.collection.manage', accepts: ['png', 'jpeg', 'webp'], limit: 'core.files.image-limit', access: 'public', textClass: 'public', clean: true },
     { id: 'core.production-poster', owner: 'core.production', ability: 'core.production.edit', accepts: ['png', 'jpeg', 'webp'], limit: 'core.files.image-limit', access: 'public', textClass: 'public', clean: true },
     { id: 'core.production-photos', owner: 'core.production', ability: 'core.production.edit', many: true, accepts: ['png', 'jpeg', 'webp'], limit: 'core.files.image-limit', access: 'public', textClass: 'public', clean: true },
+    // A programme import's source (C-63), kept for core.import.keep-files and never served.
+    { id: 'core.programme-import', owner: 'core.import', ability: 'core.programme.import', accepts: ['csv', 'zip', 'json'], limit: 'core.files.document-limit', access: 'record', textClass: 'internal', clean: false, source: 'server' },
   ],
   'core.erasure-handler': [{ id: 'core.files', file: 'files' }, { id: 'core.credits', file: 'credits' }],
   // A person told their credit is linked (question 5). Optional, so they can switch it off.
@@ -539,6 +546,8 @@ export const announces = {
     // What a change to the guidance added: term ids only, never people, so it may leave in a webhook.
     guidanceAdded: z.object({ effectTermIds: z.array(z.string()), warnings: z.array(z.object({ termId: z.string(), level: z.enum(['mentioned', 'discussed', 'depicted']) })) }).optional(),
   }), internal: false }),
+  'core.import.applied': event({ version: 1, payload: z.object({ importId: z.string(), made: z.number().int(), updated: z.number().int() }), internal: true }),
+  'core.import.undone': event({ version: 1, payload: z.object({ importId: z.string(), removed: z.number().int() }), internal: true }),
   'core.production.withdrawn': event({ version: 1, payload: z.object({ productionId: z.string() }), internal: false }),
   'core.production.cancelled': event({ version: 1, payload: z.object({ productionId: z.string(), reason: code() }), internal: false }),
   'core.performance.scheduled': event({ version: 1, payload: z.object({ performanceId: z.string(), productionId: z.string(), reinstated: z.boolean() }), internal: false }),
@@ -580,6 +589,9 @@ export const jobs = {
   'core.recompute-days': job({ payload: z.object({}), lane: 'bulk' }),
   'core.send-notifications': job({ payload: z.object({ deliveryIds: z.array(z.string()).min(1) }) }),
   'core.create-run': job({ payload: z.object({ runId: z.string() }) }),
+  // A programme import applied, or undone, a chunk at a time (C-63).
+  'core.apply-import': job({ payload: z.object({ importId: z.string(), from: z.number().int().min(0) }), lane: 'bulk' }),
+  'core.undo-import': job({ payload: z.object({ importId: z.string() }), lane: 'bulk' }),
   'core.send-webhook': job({ payload: z.object({ deliveryIds: z.array(z.string()).min(1) }), lane: 'bulk' }),
   'core.verify-sending-domain': job({ payload: z.object({ domain: z.string(), tries: z.number().int().min(1) }) }),
 }

@@ -2,7 +2,7 @@
 import type { DropdownMenuItem } from '@nuxt/ui'
 import type { EngagementDetail } from '../../../../../shared/views'
 
-// One engagement for staff (part 5): its outline and its history. Confirming is the primary step once
+// One engagement for staff (part 5): its outline, agreement, calls, people, guests, settlement and history. Confirming is the primary step once
 // it is agreed; cancelling, with a reason, is last in the menu (E5). Linking a production names it (G3).
 const { t } = useT()
 const route = useRoute()
@@ -12,7 +12,6 @@ const { $api } = useNuxtApp()
 const { toRefusal } = useRefusal()
 const { offer } = useUndo()
 const { stateBadge } = useCompanyWords()
-const { money } = useMoneyText()
 const { data, status, error, refresh } = await useAPI<EngagementDetail>(() => `/api/companies/engagements/${id.value}/staff`, { key: `companies:engagement:${id.value}` })
 const engagement = computed(() => data.value ?? null)
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
@@ -50,11 +49,12 @@ const summary = computed(() => {
     { label: t('companies.field.dates'), value: when(e) },
   ]
 })
-const tabs = computed(() => [{ id: 'overview', label: t('companies.tabs.overview') }, { id: 'agreement', label: t('companies.tabs.agreement') }, { id: 'history', label: t('companies.tabs.history') }])
+const tabs = computed(() => [{ id: 'overview', label: t('companies.tabs.overview') }, { id: 'agreement', label: t('companies.tabs.agreement') }, { id: 'schedule', label: t('companies.tabs.schedule') }, { id: 'guests', label: t('companies.tabs.guests') }, { id: 'settlement', label: t('companies.tabs.settlement') }, { id: 'history', label: t('companies.tabs.history') }])
+const stateWords = (kind: string) => kind.startsWith('agreement-') ? 'companies.agreements.states' : kind.startsWith('settlement-') ? 'companies.settlements.states' : 'companies.states'
 const historyItems = computed(() => (engagement.value?.history ?? []).map(h => ({
   value: h.id,
   date: dates.dateTime(h.at),
-  title: t(`companies.history.${h.kind}`, { to: h.toState ? t(h.kind === 'agreement-answered' ? `companies.agreements.states.${h.toState}` : `companies.states.${h.toState}`) : '' }),
+  title: t(`companies.history.${h.kind}`, { to: h.toState ? t(`${stateWords(h.kind)}.${h.toState}`) : '' }),
   description: h.actor ?? undefined,
 })))
 function linked(title: string) {
@@ -103,28 +103,6 @@ function cancelled() {
             :title="t('companies.engagements.next-steps')"
             :description="t(`companies.engagements.next.${engagement.state}`)"
           />
-          <PageSection
-            v-if="engagement.notes.length"
-            :title="t('companies.engagements.notes')"
-            :description="t('companies.engagements.notes-help')"
-          >
-            <ul class="divide-y divide-default">
-              <li
-                v-for="(note, i) in engagement.notes"
-                :key="i"
-                class="flex items-center justify-between gap-4 py-2"
-              >
-                <ULink
-                  v-if="note.link"
-                  :to="note.link"
-                >
-                  {{ note.label }}
-                </ULink>
-                <span v-else>{{ note.label }}</span>
-                <span class="tabular-nums">{{ money(note.amountMinor, note.currency) }}</span>
-              </li>
-            </ul>
-          </PageSection>
         </div>
       </template>
       <template #tab-agreement>
@@ -133,6 +111,22 @@ function cancelled() {
           :currency="engagement.currency"
           :closed="['cancelled', 'settled'].includes(engagement.state)"
           @changed="refresh()"
+        />
+      </template>
+      <template #tab-schedule>
+        <CompaniesSchedule
+          :engagement-id="engagement.id"
+          :closed="['cancelled', 'settled'].includes(engagement.state)"
+        />
+      </template>
+      <template #tab-guests>
+        <CompaniesGuests :engagement-id="engagement.id" />
+      </template>
+      <template #tab-settlement>
+        <CompaniesSettlementTab
+          :engagement-id="engagement.id"
+          :currency="engagement.currency"
+          :closed="['cancelled', 'settled'].includes(engagement.state)"
         />
       </template>
       <template #tab-history>
