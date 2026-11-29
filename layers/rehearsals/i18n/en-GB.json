@@ -254,5 +254,11 @@
   "rehearsals.report.saved": "Report saved",
   "rehearsals.report.added": "New notes sent",
   "rehearsals.report.sent": "Report sent",
-  "rehearsals.report.failed": "The report could not be saved."
+  "rehearsals.report.failed": "The report could not be saved.",
+  "rehearsals.actions-card.title.one": "{count} action from rehearsal reports",
+  "rehearsals.actions-card.title.other": "{count} actions from rehearsal reports",
+  "rehearsals.actions-card.from": "{department}, {production}: {call}, {when}",
+  "rehearsals.actions-card.done": "Done",
+  "rehearsals.actions-card.done-toast": "Action ticked off",
+  "rehearsals.actions-card.failed": "The action could not be ticked off."
 }

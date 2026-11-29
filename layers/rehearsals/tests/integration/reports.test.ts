@@ -7,6 +7,7 @@ import readReport from '../../server/api/rehearsals/calls/[id]/report.get'
 import saveReport from '../../server/api/rehearsals/calls/[id]/report.put'
 import sendReport from '../../server/api/rehearsals/calls/[id]/report/send.post'
 import doneNote from '../../server/api/rehearsals/report-notes/[id]/done.post'
+import myActions from '../../server/api/rehearsals/me/actions.get'
 import { NOV_24, at, code, env, kind, manager, ok, positions, production, ready, req } from './stage'
 
 const more = server({
@@ -14,6 +15,7 @@ const more = server({
   'PUT /api/rehearsals/calls/:id/report': saveReport,
   'POST /api/rehearsals/calls/:id/report/send': sendReport,
   'POST /api/rehearsals/report-notes/:id/done': doneNote,
+  'GET /api/rehearsals/me/actions': myActions,
 })
 const sm = manager()
 async function m<T = any>(method: string, path: string, body?: unknown, actor = sm): Promise<{ status: number, body: T }> {
@@ -82,5 +84,34 @@ describe('rehearsal reports (R1 to R3)', () => {
     expect((await m('POST', `/api/rehearsals/report-notes/${action}/done`, {}, person([], { accountId: cast }))).status).toBe(403)
     ok(await m('POST', `/api/rehearsals/report-notes/${action}/done`, {}, person([], { accountId: sparks })))
     expect((await m('GET', `/api/rehearsals/calls/${callId}/report`)).body.report.notes[0]).toMatchObject({ done: true })
+  })
+
+  it('puts open actions on the leads\' home card: their own department, or every lead where a department has none', async () => {
+    setClock(NOV_24)
+    const { productionId } = await production()
+    const stage = await crew(productionId, 'Sam Stage', 'stage-management', true)
+    const producer = await crew(productionId, 'Pat Producer', 'production', true)
+    const sparks = await crew(productionId, 'Lee Lights', 'lighting')
+    const { callId } = ok(await req(sm, 'POST', '/api/rehearsals/calls', {
+      productionId, kindTermId: await kind(), title: 'Act 2', startsAt: at(0, 19), endsAt: at(0, 22), bookableId: null, place: 'The studio', notes: null, privateNotes: null,
+      people: [{ accountId: sparks, fromAt: null, untilAt: null }],
+    }))
+    ok(await req(sm, 'POST', `/api/rehearsals/calls/${callId}/publish`, {}))
+    setClock(at(0, 23))
+    ok(await m('PUT', `/api/rehearsals/calls/${callId}/report`, { summary: null, notes: [
+      { departmentTermId: await department('lighting'), body: 'Focus the side light', isAction: true },
+      { departmentTermId: await department('stage-management'), body: 'Spike the table', isAction: true },
+      { departmentTermId: await department('stage-management'), body: 'Good pace', isAction: false },
+    ] }))
+    expect(ok(await m('GET', '/api/rehearsals/me/actions', undefined, person([], { accountId: stage }))).actions).toEqual([])
+    ok(await m('POST', `/api/rehearsals/calls/${callId}/report/send`, {}))
+    const seen = async (accountId: string) => ok(await m('GET', '/api/rehearsals/me/actions', undefined, person([], { accountId }))).actions.map((a: { body: string }) => a.body)
+    expect(await seen(stage)).toEqual(['Focus the side light', 'Spike the table'])
+    expect(await seen(producer)).toEqual(['Focus the side light'])
+    expect(await seen(sparks)).toEqual([])
+    const [first] = ok(await m('GET', '/api/rehearsals/me/actions', undefined, person([], { accountId: producer }))).actions
+    expect(first).toMatchObject({ department: 'Lighting', call: 'Act 2' })
+    ok(await m('POST', `/api/rehearsals/report-notes/${first.noteId}/done`, {}))
+    expect(await seen(stage)).toEqual(['Spike the table'])
   })
 })
