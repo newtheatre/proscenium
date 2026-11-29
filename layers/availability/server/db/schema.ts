@@ -139,7 +139,7 @@ export const requests = defineTable('availability_requests', {
 export const requestPeople = defineTable('availability_request_people', {
   id: col.id(),
   requestId: col.ref('availability_requests'),
-  accountId: col.account('account_id', { role: 'subject' }),
+  accountId: col.account('account_id', { role: 'subject', onMerge: 'handler' }),
   state: col.internal(text('state', { enum: ASKED_STATES }).notNull().default('asked')),
   answeredAt: col.timestamp('answered_at'),
   remindersSent: col.internal(integer('reminders_sent').notNull().default(0)),
@@ -191,7 +191,7 @@ export const finds = defineTable('availability_finds', {
 /** One person a poll asks; must-have people rule out slots on the grid. */
 export const findPeople = defineTable('availability_find_people', {
   findId: col.ref('availability_finds'),
-  accountId: col.account('account_id', { role: 'subject' }),
+  accountId: col.account('account_id', { role: 'subject', onMerge: 'handler' }),
   mustHave: col.internal(integer('must_have', { mode: 'boolean' }).notNull().default(false)),
   createdAt: col.createdAt(),
   updatedAt: col.updatedAt(),
@@ -226,7 +226,7 @@ export const findSlots = defineTable('availability_find_slots', {
 export const findVotes = defineTable('availability_find_votes', {
   id: col.id(),
   slotId: col.ref('availability_find_slots'),
-  accountId: col.account('account_id', { role: 'subject' }),
+  accountId: col.account('account_id', { role: 'subject', onMerge: 'handler' }),
   answer: col.internal(text('answer', { enum: VOTES }).notNull()),
   createdAt: col.createdAt(),
   updatedAt: col.updatedAt(),
@@ -279,7 +279,7 @@ export const meetings = defineTable('availability_meetings', {
 export const meetingInvitees = defineTable('availability_meeting_invitees', {
   id: col.id(),
   meetingId: col.ref('availability_meetings'),
-  accountId: col.account('account_id', { role: 'subject' }),
+  accountId: col.account('account_id', { role: 'subject', onMerge: 'handler' }),
   response: col.internal(text('response', { enum: RESPONSES }).notNull().default('pending')),
   respondedAt: col.timestamp('responded_at'),
   createdAt: col.createdAt(),

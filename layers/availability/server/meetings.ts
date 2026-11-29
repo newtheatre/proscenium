@@ -1,13 +1,14 @@
 // Arranged meetings (rules M1 to M5): a time, a place and an agenda for people the organiser plans
 // for. Invitees answer going or not going; anyone not saying not going is busy, firm, for it.
 import { sql } from 'drizzle-orm'
-import { can, first, inAccountScope, newId, nowMs, refuse, theatreTimeZone, useDb, useSetting, type Actor, type UnitView } from '#kit'
+import { can, first, inAccountScope, newId, notSetAside, nowMs, refuse, theatreTimeZone, useDb, useSetting, type Actor, type UnitView } from '#kit'
 import { instantOfLocal, localDateOf, localParts } from '#kit/clock'
 import { notify } from '#modules/core'
 import { addDays, clockOf, DAY_MINUTES } from '../shared/grid'
 import type { MeetingState, Response } from '../shared/levels'
 import { meetingInvitees } from './db/schema'
 import { peopleOf } from './find'
+import { owner } from './reading'
 import { under18 } from './safeguarding'
 import { lateFor } from '../shared/find'
 
@@ -36,8 +37,11 @@ async function whenOf(from: number, to: number): Promise<string> {
   return `${day}, ${clock(from)} to ${clock(to)}`
 }
 
+/** An invitation a merge set aside reads as gone (part 2, "Merge"). */
+const inUse = (rowid: string) => notSetAside('availability_meeting_invitees', rowid)
+
 const inviteeIds = async (id: string, all = false) => (await useDb().all<{ account_id: string }>(
-  sql`SELECT account_id FROM availability_meeting_invitees WHERE meeting_id = ${id}${all ? sql`` : sql` AND response <> 'not-going'`}`)).map(r => r.account_id)
+  sql`SELECT account_id FROM availability_meeting_invitees WHERE meeting_id = ${id} AND ${inUse('rowid')}${all ? sql`` : sql` AND response <> 'not-going'`}`)).map(r => r.account_id)
 
 async function tell(unit: UnitView, type: string, m: { id: string, arranged_by: string }, variables: Record<string, string>, key: string, to?: string[]) {
   const people = (to ?? await inviteeIds(m.id, true)).filter(a => a !== m.arranged_by)
@@ -52,7 +56,7 @@ export async function arrange(unit: UnitView, viewer: Actor, input: ArrangeInput
   if (input.findId) {
     const find = await first<{ created_by: string }>('SELECT created_by FROM availability_finds WHERE id = ?', input.findId)
     if (!find || (find.created_by !== viewer.accountId && !(await can(viewer, 'availability.find.anyone')).allowed)) refuse('availability.poll.not-found', 'There is no such poll.', { status: 404 })
-    ids = (await useDb().all<{ account_id: string }>(sql`SELECT account_id FROM availability_find_people WHERE find_id = ${input.findId}`)).map(r => r.account_id)
+    ids = (await useDb().all<{ account_id: string }>(sql`SELECT account_id FROM availability_find_people WHERE find_id = ${input.findId} AND ${notSetAside('availability_find_people', 'rowid')}`)).map(r => r.account_id)
     unit.add(sql`UPDATE availability_finds SET outcome_ref = ${`availability.meeting:${id}`}, updated_at = ${nowMs()} WHERE id = ${input.findId}`)
   }
   else ids = (await peopleOf(viewer, input)).ids
@@ -113,7 +117,7 @@ export async function respond(unit: UnitView, id: string, viewer: Actor, respons
   await requireMeeting(id)
   const at = nowMs()
   unit.add(sql`UPDATE availability_meeting_invitees SET response = ${response}, responded_at = ${at}, updated_at = ${at}
-    WHERE meeting_id = ${id} AND ${inAccountScope('account_id', viewer.accountId!)}
+    WHERE meeting_id = ${id} AND ${inAccountScope('account_id', viewer.accountId!)} AND ${inUse('rowid')}
     AND EXISTS (SELECT 1 FROM availability_meetings m WHERE m.id = ${id} AND m.state = 'arranged' AND m.ends_at > ${at})`)
     .expect(1, { code: 'availability.meeting.cannot-answer', reason: 'You cannot answer this meeting now.' })
 }
@@ -134,8 +138,8 @@ export interface MeetingView {
 export async function meetingView(id: string, viewer: Actor): Promise<MeetingView> {
   const m = await requireMeeting(id)
   const organiser = await isOrganiser(m, viewer)
-  const rows = await useDb().all<{ account_id: string, response: Response, name: string | null, me: number }>(sql`SELECT i.account_id, i.response, a.name, ${inAccountScope('i.account_id', viewer.accountId!)} AS me
-    FROM availability_meeting_invitees i LEFT JOIN core_accounts a ON a.id = i.account_id WHERE i.meeting_id = ${id} ORDER BY a.name, i.account_id`)
+  const rows = await useDb().all<{ account_id: string, response: Response, name: string | null, me: number }>(sql`SELECT ${owner('i.account_id')} AS account_id, i.response, a.name, ${inAccountScope('i.account_id', viewer.accountId!)} AS me
+    FROM availability_meeting_invitees i LEFT JOIN core_accounts a ON a.id = ${owner('i.account_id')} WHERE i.meeting_id = ${id} AND ${inUse('i.rowid')} ORDER BY a.name, i.account_id`)
   const mine = rows.find(r => r.me)?.response ?? null
   if (!organiser && !mine) refuse('availability.meeting.not-found', 'There is no such meeting.', { status: 404 })
   const counts = { 'pending': 0, 'going': 0, 'not-going': 0 }
@@ -168,18 +172,18 @@ export interface MeetingRowOut { id: string, title: string, from: number, to: nu
 /** S4: meetings the person is invited to that have not ended. */
 export async function myMeetings(accountId: string): Promise<MeetingRowOut[]> {
   const rows = await useDb().all<{ id: string, title: string, starts_at: number, ends_at: number, state: MeetingState, response: Response, going: number, invited: number }>(sql`SELECT m.id, m.title, m.starts_at, m.ends_at, m.state, i.response,
-    (SELECT count(*) FROM availability_meeting_invitees x WHERE x.meeting_id = m.id AND x.response = 'going') AS going,
-    (SELECT count(*) FROM availability_meeting_invitees x WHERE x.meeting_id = m.id) AS invited
+    (SELECT count(*) FROM availability_meeting_invitees x WHERE x.meeting_id = m.id AND x.response = 'going' AND ${inUse('x.rowid')}) AS going,
+    (SELECT count(*) FROM availability_meeting_invitees x WHERE x.meeting_id = m.id AND ${inUse('x.rowid')}) AS invited
     FROM availability_meeting_invitees i JOIN availability_meetings m ON m.id = i.meeting_id
-    WHERE ${inAccountScope('i.account_id', accountId)} AND m.ends_at > ${nowMs()} ORDER BY m.starts_at, m.id`)
+    WHERE ${inAccountScope('i.account_id', accountId)} AND ${inUse('i.rowid')} AND m.ends_at > ${nowMs()} ORDER BY m.starts_at, m.id`)
   return rows.map(r => ({ id: r.id, title: r.title, from: r.starts_at, to: r.ends_at, state: r.state, response: r.response, going: r.going, invited: r.invited }))
 }
 
 /** S7: the viewer's own meetings that have not ended, with how many are going. */
 export async function arrangedMeetings(viewer: Actor): Promise<MeetingRowOut[]> {
   const rows = await useDb().all<{ id: string, title: string, starts_at: number, ends_at: number, state: MeetingState, going: number, invited: number }>(sql`SELECT m.id, m.title, m.starts_at, m.ends_at, m.state,
-    (SELECT count(*) FROM availability_meeting_invitees x WHERE x.meeting_id = m.id AND x.response = 'going') AS going,
-    (SELECT count(*) FROM availability_meeting_invitees x WHERE x.meeting_id = m.id) AS invited
+    (SELECT count(*) FROM availability_meeting_invitees x WHERE x.meeting_id = m.id AND x.response = 'going' AND ${inUse('x.rowid')}) AS going,
+    (SELECT count(*) FROM availability_meeting_invitees x WHERE x.meeting_id = m.id AND ${inUse('x.rowid')}) AS invited
     FROM availability_meetings m WHERE ${inAccountScope('m.arranged_by', viewer.accountId!)} AND m.ends_at > ${nowMs()} ORDER BY m.starts_at, m.id`)
   return rows.map(r => ({ id: r.id, title: r.title, from: r.starts_at, to: r.ends_at, state: r.state, response: null, going: r.going, invited: r.invited }))
 }
@@ -188,7 +192,7 @@ export async function arrangedMeetings(viewer: Actor): Promise<MeetingRowOut[]> 
 export async function meetingBusy(accountIds: string[], from: number, to: number): Promise<{ accountId: string, from: number, to: number, meetingId: string }[]> {
   const rows = await useDb().all<{ account_id: string, starts_at: number, ends_at: number, id: string }>(sql`SELECT i.account_id, m.starts_at, m.ends_at, m.id
     FROM availability_meeting_invitees i JOIN availability_meetings m ON m.id = i.meeting_id
-    WHERE m.state = 'arranged' AND m.starts_at < ${to} AND m.ends_at > ${from} AND i.response <> 'not-going'
+    WHERE m.state = 'arranged' AND m.starts_at < ${to} AND m.ends_at > ${from} AND i.response <> 'not-going' AND ${inUse('i.rowid')}
     AND i.account_id IN (SELECT value FROM json_each(${JSON.stringify(accountIds)}))`) // exact-account: core asks with the ids it was given
   return rows.map(r => ({ accountId: r.account_id, from: r.starts_at, to: r.ends_at, meetingId: r.id }))
 }
