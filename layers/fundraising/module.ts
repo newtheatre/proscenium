@@ -207,7 +207,13 @@ export default defineModule({
       { id: 'gift-aid', title: 'Gift Aid declaration', summary: 'What you declare when you add Gift Aid to a gift, and how to change or cancel it.', order: 60, kind: 'statement' },
     ],
     'core.record-tab': [{ id: 'fundraising.production', record: 'core.production', ability: 'fundraising.campaign.manage', component: 'FundraisingProductionTab', order: 60 }],
+    // My account shows Your giving only to somebody who has given or declared.
+    'core.account-section': [
+      { id: 'fundraising.mine', target: 'account' as const, side: 'audience' as const, ability: 'signed-in', component: 'FundraisingMine', order: 40, to: '/account/giving', icon: 'i-lucide-hand-heart', count: 'fundraising.mine', hideEmpty: true },
+    ],
+    'core.count': [{ id: 'fundraising.mine', file: 'mine' }],
     'core.navigation': [
+      { id: 'fundraising.mine', menu: 'account', group: 'theatre', to: '/account/giving', icon: 'i-lucide-hand-heart', ability: 'signed-in', order: 40, count: 'fundraising.mine', hideEmpty: true },
       { id: 'fundraising.donations', menu: 'console', group: 'money', section: 'everyday', to: '/console/fundraising/donations', icon: 'i-lucide-hand-heart', ability: 'fundraising.donation.view', order: 92 },
       { id: 'fundraising.gift-aid', menu: 'console', group: 'money', section: 'everyday', to: '/console/fundraising/gift-aid/declarations', icon: 'i-lucide-receipt-pound-sterling', ability: 'fundraising.declaration.view', order: 94 },
       { id: 'fundraising.campaigns', menu: 'console', group: 'money', section: 'everyday', to: '/console/fundraising/campaigns', icon: 'i-lucide-megaphone', ability: 'fundraising.campaign.manage', order: 93 },

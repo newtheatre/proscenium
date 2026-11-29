@@ -1,7 +1,7 @@
 <!-- End a declaration (G8): the donor cancelled or no longer pays tax, from tomorrow or a later day, or
-     it was entered in error and covers nothing. Gifts already given stay covered. -->
+     it was entered in error and covers nothing. Gifts already given stay covered. `mine`: the donor's own Cancel (A2). -->
 <script setup lang="ts">
-const props = defineProps<{ declarationId: string, single: boolean }>()
+const props = defineProps<{ declarationId: string, single: boolean, mine?: boolean }>()
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ ended: [] }>()
 const { t } = useT()
@@ -18,8 +18,9 @@ watch(open, (now) => {
 })
 
 async function end() {
-  const body = form.reason === 'entered-in-error' ? { reason: form.reason } : { reason: form.reason, endsOn: form.endsOn }
-  if (!await post(`/api/fundraising/declarations/${props.declarationId}/end`, body, t('fundraising.declaration.ended'))) return
+  const body = props.mine ? { endsOn: form.endsOn } : form.reason === 'entered-in-error' ? { reason: form.reason } : { reason: form.reason, endsOn: form.endsOn }
+  const path = props.mine ? `/api/fundraising/mine/declarations/${props.declarationId}/cancel` : `/api/fundraising/declarations/${props.declarationId}/end`
+  if (!await post(path, body, t(props.mine ? 'fundraising.mine.cancelled' : 'fundraising.declaration.ended'))) return
   open.value = false
   emit('ended')
 }
@@ -28,8 +29,8 @@ async function end() {
 <template>
   <UModal
     v-model:open="open"
-    :title="t('fundraising.declaration.end')"
-    :description="t('fundraising.declaration.end-help')"
+    :title="t(mine ? 'fundraising.mine.cancel' : 'fundraising.declaration.end')"
+    :description="t(mine ? 'fundraising.mine.cancel-help' : 'fundraising.declaration.end-help')"
   >
     <template #body>
       <UForm
@@ -42,6 +43,7 @@ async function end() {
       >
         <RefusalNotice :refusal="refusal" />
         <UFormField
+          v-if="!mine"
           name="reason"
           :label="t('fundraising.declaration.reason')"
           required
@@ -70,7 +72,7 @@ async function end() {
         type="submit"
         form="fundraising-declaration-end"
         :loading="formEl?.loading"
-        :label="t('fundraising.declaration.end')"
+        :label="t(mine ? 'fundraising.mine.cancel' : 'fundraising.declaration.end')"
       />
     </template>
   </UModal>

@@ -65,3 +65,11 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **Replacing (G7).** "New name or address" makes a new enduring declaration covering from the same day as the old, which ends today with reason `superseded`; its gifts move to the new one. Gifts are re-pointed whenever the declaration covering them changes, so a claim names the newest details.
 - **Paper forms (FR-24).** Staff enter a signed form for a person with an account, an email address, or neither, dated the day it was signed (not after today). It is always enduring, covers from 6 April four tax years before it was signed, supersedes the donor's declaration in force, and records who entered it. The donor gets the same written record as online. Attaching the scanned form waits for core's upload staging, which lands with the budgets claims receipts.
 - **Not yet built:** the scanned form, My account's declarations (FR-23), claims and the schedule (FR-25 to FR-29), adjustments and the erasure hold.
+
+## Slice 7: Your giving on My account, A1, A2, FR-23, FR-48 (28 November 2026)
+
+- **My account.** A "Your giving" card (`core.account-section`, shown only while the person has a gift or a declaration, through the `fundraising.mine` count) opens `/account/giving`. It reads the person's own gifts and declarations, merged accounts included; nobody sees anyone else's.
+- **Gifts.** Newest first with the amount, the day, the campaign or fund and the reference, each with its Gift Aid status while Gift Aid is on or the person has a declaration, and Refunded where it was.
+- **Gift Aid (A2, G8).** The declaration in force says what it covers; Cancel Gift Aid ends it from tomorrow or a later day the donor chooses (reason `donor-cancelled`), past gifts staying covered, and emails them. Past declarations are listed below with when they ended. A single declaration has no Cancel.
+- **Shown amounts (K3, FR-48).** A gift whose amount shows beside the donor's name on a campaign page has "Stop showing my amount". Giving consent again is the Give page's box; it is not offered here.
+- **Not yet built:** the statement of gifts for a tax year (FR-40), and making a new declaration from My account (the donor adds Gift Aid the next time they give, or from the link in a thanks email).
