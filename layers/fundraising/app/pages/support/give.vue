@@ -1,12 +1,11 @@
-<!-- Give (P3, FR-07): an amount from the buttons or typed within the limits, a fund where the theatre
-     offers a choice (or the campaign the page was opened from), who is giving, then the card. Nothing
-     is chosen for the donor. Signed in, the gift is on their account; otherwise they give an email. -->
+<!-- Give (P3, FR-07, FR-20): an amount, a fund where the theatre offers a choice (or the page's
+     campaign), who is giving, Gift Aid while it is on, then the card. Nothing is chosen for the donor. -->
 <script setup lang="ts">
 definePageMeta({ key: 'fundraising-give' })
 const { t } = useT()
 const { money } = useMoneyText()
 useSeoMeta({ title: () => t('fundraising.give.title') })
-const { options, campaign, mayShowAmount, fund, purpose, form, challenge, refusal, card, token, choose, validate, give, signedIn } = await useGive()
+const { options, campaign, mayShowAmount, fund, purpose, form, declaration, challenge, refusal, card, token, choose, validate, give, signedIn } = await useGive()
 const { data, status, error, refresh } = options
 const formEl = useFormRef('formEl')
 const fundItems = computed(() => (data.value?.funds ?? []).map(f => ({ value: f.id, label: f.name })))
@@ -90,6 +89,14 @@ watch(token, (link) => {
             v-model:acknowledge-as="form.acknowledgeAs"
             v-model:message="form.message"
             :signed-in="signedIn"
+          />
+          <FundraisingGiftAidFields
+            v-if="loaded.giftAid"
+            v-model:declaration="declaration"
+            :offer="loaded.giftAid"
+            :amount-minor="form.amountMinor"
+            :currency="loaded.currency"
+            optional
           />
           <UFormField
             v-if="mayShowAmount"

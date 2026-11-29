@@ -4,7 +4,7 @@
 <script setup lang="ts">
 import type { DonationLine } from '../../../../composables/useDonationText'
 
-interface Donation extends DonationLine { fundId: string, campaignId: string | null, campaign: string | null, accountId: string | null, email: string | null, acknowledgeAs: string | null, message: string | null, intentId: string | null, howReceived: string | null, createdAt: number }
+interface Donation extends DonationLine { fundId: string, campaignId: string | null, campaign: string | null, accountId: string | null, email: string | null, acknowledgeAs: string | null, message: string | null, intentId: string | null, howReceived: string | null, giftAidReason: string | null, createdAt: number }
 
 const { t } = useT()
 const text = useDonationText()
@@ -76,6 +76,12 @@ const received = computed(() => gift.value?.state === 'received')
               {{ t('fundraising.donation.channel') }}
             </dt>
             <dd>{{ t(`fundraising.channels.${gift.channel}`) }}</dd>
+            <template v-if="gift.giftAid !== 'none'">
+              <dt class="text-muted">
+                {{ t('fundraising.donation.gift-aid') }}
+              </dt>
+              <dd>{{ t(`fundraising.gift-aid.status.${gift.giftAid}`) }}<span v-if="gift.giftAidReason">: {{ t(`fundraising.gift-aid.reason.${gift.giftAidReason}`) }}</span></dd>
+            </template>
             <template v-if="gift.howReceived">
               <dt class="text-muted">
                 {{ t('fundraising.donation.how') }}
