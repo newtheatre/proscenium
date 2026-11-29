@@ -35,6 +35,11 @@ describe('ids', () => {
     expect(isId('tkt', id)).toBe(false)
     expect(idSchema('tkt').safeParse(id).success).toBe(false)
   })
+  it('refuse a placeholder erasure on a column limited to set values, which its check would refuse', () => {
+    const columns = (erase?: 'clear') => ({ id: col.id(), finder: col.account('finder', { role: 'subject' }), mood: col.personal(text('mood', { enum: ['calm', 'cross'] }), erase ? { erase } : {}) })
+    expect(() => defineTable('lost_property_items', columns(), { id: 'lpi', realm: 'operational', subject: 'finder' })).toThrow(/mood.*clear/)
+    expect(() => defineTable('lost_property_moods', columns('clear'), { id: 'lpm', realm: 'operational', subject: 'finder' })).not.toThrow()
+  })
   it('refuse a bad prefix', () => {
     expect(() => newId('ORDER')).toThrow()
   })
