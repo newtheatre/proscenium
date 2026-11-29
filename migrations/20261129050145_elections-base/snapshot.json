@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "482d01da-7566-46f4-97b3-ad1dad025a5a",
+  "id": "cc642323-7928-4189-ba15-32349073fce8",
   "prevIds": [
     "a5ac7a19-9439-479b-b4a4-af7f5ab66ef8"
   ],
@@ -55557,7 +55557,7 @@
     {
       "table": "elections_log",
       "name": "elections_log_action",
-      "value": "\"action\" IN ('notice-published', 'nominations-opened', 'nominations-closed', 'eligible-counted', 'voter-added', 'voter-struck-off', 'voting-opened', 'voting-extended', 'voting-closed', 'counted', 'tie-drawn', 'declared', 'challenged', 'made-final', 'voided', 'cancelled', 'official-appointed', 'official-stood-down', 'changed', 'contest-withdrawn', 'accounts-merged')",
+      "value": "\"action\" IN ('notice-published', 'nominations-opened', 'nominations-closed', 'eligible-counted', 'voter-added', 'voter-struck-off', 'voting-opened', 'voting-extended', 'voting-closed', 'counted', 'tie-drawn', 'declared', 'challenged', 'made-final', 'voided', 'cancelled', 'official-appointed', 'official-stood-down', 'changed', 'contest-withdrawn', 'accounts-merged', 'nomination-decided', 'paper-entry-finished', 'tally-recorded', 'challenge-dismissed', 'applied', 'ballots-pruned')",
       "entityType": "checks"
     },
     {

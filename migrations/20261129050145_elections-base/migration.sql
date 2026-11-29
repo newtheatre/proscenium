@@ -113,7 +113,7 @@ CREATE TABLE `elections_log` (
 	`actor_role` text,
 	`created_at` integer NOT NULL,
 	CONSTRAINT `fk_elections_log_election_id_elections_elections_id_fk` FOREIGN KEY (`election_id`) REFERENCES `elections_elections`(`id`),
-	CONSTRAINT "elections_log_action" CHECK("action" IN ('notice-published', 'nominations-opened', 'nominations-closed', 'eligible-counted', 'voter-added', 'voter-struck-off', 'voting-opened', 'voting-extended', 'voting-closed', 'counted', 'tie-drawn', 'declared', 'challenged', 'made-final', 'voided', 'cancelled', 'official-appointed', 'official-stood-down', 'changed', 'contest-withdrawn', 'accounts-merged')),
+	CONSTRAINT "elections_log_action" CHECK("action" IN ('notice-published', 'nominations-opened', 'nominations-closed', 'eligible-counted', 'voter-added', 'voter-struck-off', 'voting-opened', 'voting-extended', 'voting-closed', 'counted', 'tie-drawn', 'declared', 'challenged', 'made-final', 'voided', 'cancelled', 'official-appointed', 'official-stood-down', 'changed', 'contest-withdrawn', 'accounts-merged', 'nomination-decided', 'paper-entry-finished', 'tally-recorded', 'challenge-dismissed', 'applied', 'ballots-pruned')),
 	CONSTRAINT "elections_log_role" CHECK("actor_role" IS NULL OR "actor_role" IN ('returning-officer', 'deputy', 'scrutineer', 'teller', 'system'))
 );
 --> statement-breakpoint

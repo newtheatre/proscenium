@@ -29,6 +29,7 @@ export const LOG_ACTIONS = [
   'notice-published', 'nominations-opened', 'nominations-closed', 'eligible-counted', 'voter-added', 'voter-struck-off',
   'voting-opened', 'voting-extended', 'voting-closed', 'counted', 'tie-drawn', 'declared', 'challenged', 'made-final',
   'voided', 'cancelled', 'official-appointed', 'official-stood-down', 'changed', 'contest-withdrawn', 'accounts-merged',
+  'nomination-decided', 'paper-entry-finished', 'tally-recorded', 'challenge-dismissed', 'applied', 'ballots-pruned',
 ] as const
 export type LogAction = typeof LOG_ACTIONS[number]
 export const ACTOR_ROLES = [...OFFICIAL_ROLES, 'system'] as const
