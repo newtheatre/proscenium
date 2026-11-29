@@ -36,6 +36,17 @@ async function lessonStepOrRefuse(courseId: string, stepId: string) {
   return step
 }
 
+export interface LessonDraftView { course: { id: string, title: string }, step: { id: string, title: string }, editable: boolean, sections: (Section & { carried: boolean })[] }
+
+/** A lesson as its author edits it (K10): its sections, which carry from an earlier version, and whether it can change. */
+export async function lessonForEditing(courseId: string, stepId: string): Promise<LessonDraftView> {
+  const step = await lessonStepOrRefuse(courseId, stepId)
+  const version = await preparing(courseId)
+  const sections = await sectionsOf(stepId)
+  const course = await courseOrRefuse(courseId)
+  return { course: { id: course.id, title: course.title }, step: { id: step.id, title: step.title }, editable: version?.id === step.versionId, sections: sections.map(x => ({ ...x, carried: !!x.carriesSectionId })) }
+}
+
 /** Saves a lesson's sections in order, on the version in preparation (TR-39, O5). */
 export async function saveSections(unit: UnitView, courseId: string, stepId: string, input: { id?: string, kind: 'content' | 'practice', title: string, body?: string | null, videoUrl?: string | null, videoCaptionNote?: string | null, scenarioId?: string | null, changed?: boolean }[]): Promise<string[]> {
   const step = await lessonStepOrRefuse(courseId, stepId)

@@ -73,5 +73,22 @@
   "productions.team.remove-credit": "Remove the credit",
   "productions.team.remove-credit-help": "For someone who dropped out before the run.",
   "productions.team.left-toast": "{name} has left the team",
-  "productions.team.left-heading": "Left the team"
+  "productions.team.left-heading": "Left the team",
+  "productions.abilities.task.view.label": "See a production's schedule",
+  "productions.navigation.mine.label": "My productions",
+  "productions.mine.help": "The productions you are on now. Open one for its team and schedule.",
+  "productions.mine.empty": "You are not on a production's team",
+  "productions.mine.empty-help": "When a producer or director adds you to a team, the production appears here.",
+  "productions.mine.no-dates": "No dates yet",
+  "productions.workspace.overview": "Overview",
+  "productions.workspace.team": "Team",
+  "productions.workspace.schedule": "Schedule",
+  "productions.workspace.who-to-ask": "Who to ask",
+  "productions.workspace.coming-up": "Coming up",
+  "productions.schedule.empty": "Nothing on the schedule yet",
+  "productions.schedule.unavailable": "Some of the schedule could not be read",
+  "productions.schedule.from-to": "{from} to {to}",
+  "productions.schedule.sources.performances": "Performances",
+  "productions.schedule.kinds.performance": "Performance",
+  "productions.schedule.kinds.performance-cancelled": "Performance, cancelled"
 }

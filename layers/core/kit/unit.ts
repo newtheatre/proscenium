@@ -17,6 +17,8 @@ import { log } from './log'
 import { refuseTokens } from './tokens'
 import { useSetting } from './settings-store'
 import { enabledModules } from './modules-store'
+import { unitRecord } from './audit-units'
+import { fieldChanges, type ChangeInput, type FieldChange } from './audit-changes'
 
 export type RecordRef = { type: string, id: string } | readonly [string, string]
 export const AUDIT_ACTIONS = ['create', 'update', 'delete', 'state', 'grant', 'sign-in', 'export', 'erase', 'read'] as const
@@ -29,7 +31,13 @@ export interface AuditEntry {
   record?: RecordRef
   /** Ids, codes, numbers and booleans only: never a person's name, address or words. */
   detail?: Record<string, unknown>
+  /** The account whose data this is about, such as an order's buyer. A core.account record is its own subject. */
+  subject?: string | null
+  /** The row before and after an update: the kit keeps which fields changed, and values only of internal ones. */
+  change?: ChangeInput
 }
+
+interface Entry extends Omit<AuditEntry, 'change'> { changes?: FieldChange[] }
 
 export interface Expectation { code: string, reason: string, remedy?: string }
 
@@ -77,7 +85,7 @@ export interface CommitResult {
 type Item
   = | { kind: 'statement', statement: Statement, rows?: number }
     | { kind: 'guard', rows: number, refusal: Expectation }
-    | { kind: 'audit', entries: AuditEntry[], set: boolean }
+    | { kind: 'audit', entries: Entry[], set: boolean }
     | { kind: 'event', name: string, events: { id: string, payload: Record<string, unknown>, record?: RecordRef }[], set: boolean }
     | { kind: 'job', id: string, name: string, payload: unknown, options: EnqueueOptions, jobKind?: 'job' | 'listener' | 'task', module?: string }
 
@@ -161,7 +169,7 @@ export function insertSetStatement(table: unknown, rows: readonly Record<string,
 }
 
 export class UnitOfWork implements UnitView {
-  readonly id = crypto.randomUUID()
+  readonly id = newId('unt')
   private items: Item[] = []
   private hooks: (() => unknown)[] = []
   private state: 'open' | 'committing' | 'committed' = 'open'
@@ -193,7 +201,7 @@ export class UnitOfWork implements UnitView {
   audit(entry: AuditEntry | readonly AuditEntry[]): this {
     this.open()
     const set = Array.isArray(entry)
-    const entries = (set ? [...entry] : [entry]) as AuditEntry[]
+    const entries = (set ? [...entry as readonly AuditEntry[]] : [entry as AuditEntry]).map(({ change, ...e }): Entry => (change ? { ...e, changes: fieldChanges(change) } : e))
     for (const e of entries) if (e.detail) checkDetail(e.detail)
     refuseTokens(entries, 'An audit row')
     if (entries.length) this.items.push({ kind: 'audit', entries, set })
@@ -306,8 +314,8 @@ export class UnitOfWork implements UnitView {
       const delay = item.options.delay ?? 0
       const verb = item.options.dedupeKey ? 'INSERT OR IGNORE' : 'INSERT'
       statements.push({
-        sql: `${verb} INTO core_jobs (id, kind, name, module_id, lane, payload, dedupe_key, state, attempts, max_attempts, run_after, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'queued', 0, ?, ?, ?)`,
-        params: [item.id, item.jobKind ?? 'job', item.name, item.module ?? declared?.module ?? null, lane, JSON.stringify(item.payload ?? null), item.options.dedupeKey ?? null, declared?.decl.retries ?? maxAttempts, at + delay * 1000, at], // not-policy: seconds to milliseconds
+        sql: `${verb} INTO core_jobs (id, kind, name, module_id, lane, payload, dedupe_key, state, attempts, max_attempts, run_after, created_at, origin_unit_id) VALUES (?, ?, ?, ?, ?, ?, ?, 'queued', 0, ?, ?, ?, ?)`,
+        params: [item.id, item.jobKind ?? 'job', item.name, item.module ?? declared?.module ?? null, lane, JSON.stringify(item.payload ?? null), item.options.dedupeKey ?? null, declared?.decl.retries ?? maxAttempts, at + delay * 1000, at, this.id], // not-policy: seconds to milliseconds
       })
       jobs.push({ index: statements.length - 1, id: item.id, lane, delay })
     }
@@ -334,21 +342,23 @@ export class UnitOfWork implements UnitView {
             const ability = entry.ability ?? (isKind ? context.ability : entry.action)
             const record = ref(entry.record)
             const module = ability?.split('.')[0] ?? record.type?.split('.')[0] ?? context.module ?? null
-            return [newId('aud'), isKind ? entry.action : 'state', ability ?? null, module, record.type, record.id, entry.detail ? JSON.stringify(entry.detail) : null]
+            const subject = entry.subject !== undefined ? entry.subject : record.type === 'core.account' ? record.id : null
+            const changes = entry.changes?.length ? JSON.stringify(entry.changes) : null
+            return [newId('aud'), isKind ? entry.action : 'state', ability ?? null, module, record.type, record.id, entry.detail ? JSON.stringify(entry.detail) : null, subject, changes]
           })
           const actor = [context.actor.accountId ?? null, context.actor.name ?? null, context.actor.kind === 'anonymous' ? 'person' : context.actor.kind]
           if (!item.set) {
-            const [id, action, ability, module, type, recordId, detail] = rows[0]!
+            const [id, action, ability, module, type, recordId, detail, subject, changes] = rows[0]!
             statements.push({
-              sql: 'INSERT INTO core_audit (id, at, actor_account_id, actor_name, actor_kind, action, ability, allowed_by, module_id, record_type, record_id, detail, request_id, unit_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-              params: [id, at, ...actor, action, ability, context.allowedBy ?? null, module, type, recordId, detail, context.requestId, this.id],
+              sql: 'INSERT INTO core_audit (id, at, actor_account_id, actor_name, actor_kind, action, ability, allowed_by, module_id, record_type, record_id, detail, request_id, unit_id, subject_account_id, changes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+              params: [id, at, ...actor, action, ability, context.allowedBy ?? null, module, type, recordId, detail, context.requestId, this.id, subject, changes],
             })
           }
           else {
             const param = setParam(rows)
             sets.push({ rows: rows.length, param })
             statements.push({
-              sql: `INSERT INTO core_audit (id, at, actor_account_id, actor_name, actor_kind, action, ability, allowed_by, module_id, record_type, record_id, detail, request_id, unit_id) SELECT ${at_(0)}, ?, ?, ?, ?, ${at_(1)}, ${at_(2)}, ?, ${at_(3)}, ${at_(4)}, ${at_(5)}, ${at_(6)}, ?, ? FROM json_each(?)`,
+              sql: `INSERT INTO core_audit (id, at, actor_account_id, actor_name, actor_kind, action, ability, allowed_by, module_id, record_type, record_id, detail, request_id, unit_id, subject_account_id, changes) SELECT ${at_(0)}, ?, ?, ?, ?, ${at_(1)}, ${at_(2)}, ?, ${at_(3)}, ${at_(4)}, ${at_(5)}, ${at_(6)}, ?, ?, ${at_(7)}, ${at_(8)} FROM json_each(?)`,
               params: [at, ...actor, context.allowedBy ?? null, context.requestId, this.id, param],
             })
           }
@@ -391,8 +401,8 @@ export class UnitOfWork implements UnitView {
             const param = setParam(jobRows)
             sets.push({ rows: jobRows.length, param })
             statements.push({
-              sql: `INSERT OR IGNORE INTO core_jobs (id, kind, name, module_id, lane, payload, dedupe_key, state, attempts, max_attempts, run_after, created_at) SELECT ${at_(0)}, 'listener', ?, ?, 'prompt', ${at_(1)}, ${at_(2)}, 'queued', 0, ?, ?, ? FROM json_each(?)`,
-              params: [name, listener.module, maxAttempts, at, at, param],
+              sql: `INSERT OR IGNORE INTO core_jobs (id, kind, name, module_id, lane, payload, dedupe_key, state, attempts, max_attempts, run_after, created_at, origin_unit_id) SELECT ${at_(0)}, 'listener', ?, ?, 'prompt', ${at_(1)}, ${at_(2)}, 'queued', 0, ?, ?, ?, ? FROM json_each(?)`,
+              params: [name, listener.module, maxAttempts, at, at, this.id, param],
             })
             // Event ids are new, so no listener job here can meet an unfinished duplicate. Every
             // job gets its message; a message for a row that is not queued is ignored (J1).
@@ -405,6 +415,10 @@ export class UnitOfWork implements UnitView {
           break
       }
     }
+
+    // The unit record counts against the limit like any statement: it is a real write (U10).
+    const record = unitRecord(this.id, at, context, added.map(i => statements[i]!))
+    if (record) statements.push(record)
 
     const limit = await useSetting('core.units.statement-limit') as number
     if (statements.length > limit) {

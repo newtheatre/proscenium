@@ -13,6 +13,7 @@ export const ROLE_TEMPLATES: RoleTemplate[] = [
       'core.performance.schedule', 'core.season.manage', 'core.collection.manage',
       'box-office.performance.manage', 'box-office.pricing.manage', 'box-office.order.view', 'box-office.report.view', 'box-office.comp.approve',
       'front-of-house.shift.view', 'front-of-house.night-report.view',
+      'fundraising.campaign.manage',
       'invoicing.bill.log',
       'reports.report.view', 'reports.run.export',
     ],
@@ -56,8 +57,8 @@ export const ROLE_TEMPLATES: RoleTemplate[] = [
       'reports.report.view', 'reports.run.export',
       'budgets.budget.view', 'budgets.budget.manage', 'budgets.budget.approve', 'budgets.budget.hold', 'budgets.category.manage', 'budgets.settings.manage',
       'invoicing.export.manage', 'invoicing.settings.manage', 'invoicing.invoice.issue', 'invoicing.payment.record', 'invoicing.invoice.credit',
+      'fundraising.donation.view', 'fundraising.donation.record', 'fundraising.declaration.view', 'fundraising.declaration.manage', 'fundraising.claim.submit', 'fundraising.fund.manage', 'fundraising.campaign.manage', 'fundraising.settings.manage',
       'invoicing.bill.log', 'invoicing.bill.approve',
-      'fundraising.donation.view', 'fundraising.fund.manage', 'fundraising.settings.manage',
     ],
   },
 ]
