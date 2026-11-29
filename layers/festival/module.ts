@@ -27,6 +27,9 @@ export default defineModule({
     'plan.max-entries': setting.integer({ default: 200, min: 20, max: LIMITS.planMax, change, audience: 'staff' }),
     'plan.notify': setting.boolean({ default: true, change, audience: 'public' }),
     'sheet.notes-keep-for': setting.duration({ default: '365d', min: '30d', max: '2555d', change, audience: 'staff', onChange: 'confirm' }),
+    // AT-1, AT-4: when a control tile turns amber, and how often control and the Live sheet read again.
+    'control.warn-at': setting.integer({ default: 90, min: 50, max: 100, change, audience: 'staff' }),
+    'control.refresh': setting.duration({ default: '30s', min: '10s', max: '5m', change, audience: 'staff' }),
     'plan.keep-for': setting.duration({ default: '90d', min: '7d', max: '730d', change, audience: 'public', quotable: true, onChange: 'confirm' }),
   }),
 
@@ -41,6 +44,7 @@ export default defineModule({
     // VD-3, VD-5: sheets are site-wide; each contributed section carries its own ability.
     'sheet.view': ability({}),
     'sheet.note': ability({ implies: ['sheet.view'] }),
+    'control.view': ability({ implies: ['sheet.view'] }),
     'settings.manage': ability({ risk: 'privileged' }),
   }),
 
@@ -85,6 +89,7 @@ export default defineModule({
   contributes: {
     'core.navigation': [
       { id: 'festival.festivals', menu: 'console', group: 'programme', section: 'everyday', to: '/console/festival', match: '/console/festival', icon: 'i-lucide-tent', ability: ['festival.festival.manage', 'festival.timetable.preview'], order: 15 },
+      { id: 'festival.control', menu: 'live', to: '/live/festival', icon: 'i-lucide-layout-grid', ability: 'festival.control.view', order: 30 },
     ],
     'core.record-resolver': [{ id: 'festival.festival', file: 'festival' }],
     'core.public-wording': [{ id: 'festival.wording', file: 'wording' }],
@@ -97,8 +102,8 @@ export default defineModule({
       { id: 'festival.plans', holds: 'The festival events you star', why: 'To remind you what you chose and tell you of changes', basis: 'Our legitimate interests in helping you plan your festival', keptFor: 'festival.plan.keep-for', order: 450 },
     ],
     'core.role-preset': [
-      { id: 'festival.front-of-house-manager', key: 'front-of-house-manager', name: 'Front of house manager', description: 'Reads venue-day sheets and leaves hand-over notes.', abilities: ['festival.sheet.note'], opensMembersArea: true },
-      { id: 'festival.technical-manager', key: 'technical-manager', name: 'Technical manager', description: 'Reads venue-day sheets and leaves hand-over notes.', abilities: ['festival.sheet.note'], opensMembersArea: true },
+      { id: 'festival.front-of-house-manager', key: 'front-of-house-manager', name: 'Front of house manager', description: 'Watches festival control, reads venue-day sheets and leaves hand-over notes.', abilities: ['festival.sheet.note', 'festival.control.view'], opensMembersArea: true },
+      { id: 'festival.technical-manager', key: 'technical-manager', name: 'Technical manager', description: 'Watches festival control, reads venue-day sheets and leaves hand-over notes.', abilities: ['festival.sheet.note', 'festival.control.view'], opensMembersArea: true },
       { id: 'festival.committee-member', key: 'committee-member', name: 'Committee member', description: 'Reads venue-day sheets.', abilities: ['festival.sheet.view'], opensMembersArea: true },
     ],
     'core.notification-topic': [{ id: 'festival.plan', side: 'audience' as const, order: 80 }],
@@ -119,6 +124,36 @@ export default defineModule({
         },
       },
     }],
+    // Practice mode: control over a running festival with door counts, and one space's Live sheet.
+    'core.practice-scenario': [
+      {
+        id: 'festival.control',
+        version: 1,
+        label: 'festival.practice.control',
+        summary: 'festival.practice.control-summary',
+        minutes: 5,
+        needs: ['festival', 'box-office'],
+        samples: ['core.tonight', 'core.busy-day', 'festival.running', 'box-office.door-counts'],
+        start: '/live/festival',
+        routes: ['/live/festival'],
+        abilities: ['festival.control.view'],
+      },
+      {
+        id: 'festival.sheet',
+        version: 1,
+        label: 'festival.practice.sheet',
+        summary: 'festival.practice.sheet-summary',
+        minutes: 5,
+        needs: ['festival'],
+        samples: ['core.tonight', 'core.busy-day', 'festival.running'],
+        start: '/live/festival/{busy}',
+        routes: ['/live/festival'],
+        abilities: ['festival.sheet.note'],
+        tasks: [{ id: 'note', label: 'festival.practice.note' }],
+      },
+    ],
+    'core.practice-sample': [{ id: 'festival.running', file: 'running' }],
+    'core.practice-check': [{ id: 'festival.sheet', file: 'sheet' }],
     'core.health-check': [
       { id: 'festival.days-outside-season', file: 'days-outside-season' },
       { id: 'festival.no-columns', file: 'no-columns' },
