@@ -1,9 +1,10 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "2d99fe66-6f24-4bb5-bd31-699eb1fe7ef4",
+  "id": "0580ff21-e0fe-4f15-8fae-daaacdc1357b",
   "prevIds": [
     "636de7ec-8ad2-4047-84c7-3ce9b88bc932",
+    "78d2169a-4d0c-4a23-a179-4d0e1bfdab9e",
     "cc0534f1-9377-49ee-a87d-dbb88409709b"
   ],
   "ddl": [
@@ -313,6 +314,10 @@
     },
     {
       "name": "budgets_lines",
+      "entityType": "tables"
+    },
+    {
+      "name": "budgets_spending_requests",
       "entityType": "tables"
     },
     {
@@ -9353,6 +9358,176 @@
     },
     {
       "table": "budgets_lines",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "requested_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "line_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "amount_minor",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "description",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "needed_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "state",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "decided_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "decided_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "decision_note",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "fulfilled_minor",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "lapses_on",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "source_module",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "source_type",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "source_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
       "name": "updated_at",
       "type": "integer",
       "notNull": true,
@@ -34994,6 +35169,82 @@
       "entityType": "indexes"
     },
     {
+      "table": "budgets_spending_requests",
+      "name": "budgets_spending_requests_line",
+      "columns": [
+        {
+          "value": "line_id",
+          "isExpression": false
+        },
+        {
+          "value": "state",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "budgets_spending_requests_by",
+      "columns": [
+        {
+          "value": "requested_by",
+          "isExpression": false
+        },
+        {
+          "value": "created_at",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "budgets_spending_requests_state",
+      "columns": [
+        {
+          "value": "state",
+          "isExpression": false
+        },
+        {
+          "value": "created_at",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "budgets_spending_requests_source",
+      "columns": [
+        {
+          "value": "source_module",
+          "isExpression": false
+        },
+        {
+          "value": "source_type",
+          "isExpression": false
+        },
+        {
+          "value": "source_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": "source_id IS NOT NULL",
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "calendar_feed_tokens",
       "name": "calendar_feed_tokens_token",
       "columns": [
@@ -42494,6 +42745,21 @@
       "entityType": "fks"
     },
     {
+      "table": "budgets_spending_requests",
+      "name": "fk_budgets_spending_requests_line_id_budgets_lines_id_fk",
+      "columns": [
+        "line_id"
+      ],
+      "tableTo": "budgets_lines",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "companies_agreement_responses",
       "name": "fk_companies_agreement_responses_agreement_id_companies_agreements_id_fk",
       "columns": [
@@ -47434,6 +47700,15 @@
       "entityType": "pks"
     },
     {
+      "table": "budgets_spending_requests",
+      "name": "budgets_spending_requests_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
       "table": "companies_agreement_responses",
       "name": "companies_agreement_responses_pk",
       "columns": [
@@ -50044,6 +50319,48 @@
       "table": "budgets_lines",
       "name": "budgets_lines_category",
       "value": "\"kind\" = 'income' OR \"category_id\" IS NOT NULL",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "budgets_spending_requests_amount",
+      "value": "\"amount_minor\" > 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "budgets_spending_requests_fulfilled",
+      "value": "\"fulfilled_minor\" BETWEEN 0 AND \"amount_minor\"",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "budgets_spending_requests_description",
+      "value": "length(\"description\") <= 500",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "budgets_spending_requests_note",
+      "value": "\"decision_note\" IS NULL OR length(\"decision_note\") <= 500",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "budgets_spending_requests_state",
+      "value": "\"state\" IN ('requested', 'approved', 'declined', 'withdrawn', 'fulfilled', 'lapsed')",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "budgets_spending_requests_declined",
+      "value": "\"state\" <> 'declined' OR \"decision_note\" IS NOT NULL",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "budgets_spending_requests_source",
+      "value": "(\"source_module\" IS NULL) = (\"source_id\" IS NULL) AND (\"source_type\" IS NULL) = (\"source_id\" IS NULL)",
       "entityType": "checks"
     },
     {
