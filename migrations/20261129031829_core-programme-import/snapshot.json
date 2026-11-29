@@ -1,10 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "8a023dac-2899-4965-9a47-88eeb838272e",
+  "id": "485414a0-63a3-4990-b1fd-da40f29a21b4",
   "prevIds": [
-    "1fc0bc13-fdbf-4267-afea-544a7ef29abc",
-    "78848997-c71c-4c84-ad04-beef3560b1f1"
+    "2aadc836-56d2-431c-a6be-2e176e4924d1"
   ],
   "ddl": [
     {
@@ -852,6 +851,10 @@
       "entityType": "tables"
     },
     {
+      "name": "fundraising_declaration_erasures",
+      "entityType": "tables"
+    },
+    {
       "name": "fundraising_declarations",
       "entityType": "tables"
     },
@@ -945,6 +948,10 @@
     },
     {
       "name": "invoicing_parties",
+      "entityType": "tables"
+    },
+    {
+      "name": "invoicing_reminders",
       "entityType": "tables"
     },
     {
@@ -22980,6 +22987,26 @@
       "entityType": "columns"
     },
     {
+      "table": "fundraising_declaration_erasures",
+      "name": "declaration_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_declaration_erasures",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "fundraising_declarations",
       "name": "id",
       "type": "text",
@@ -25501,6 +25528,16 @@
     },
     {
       "table": "invoicing_allocations",
+      "name": "reason_term",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_allocations",
       "name": "on_date",
       "type": "text",
       "notNull": true,
@@ -26161,6 +26198,16 @@
     },
     {
       "table": "invoicing_invoices",
+      "name": "returned_note",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
       "name": "source_module",
       "type": "text",
       "notNull": false,
@@ -26246,6 +26293,26 @@
       "notNull": true,
       "autoincrement": false,
       "default": "true",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "relief_claimed_on",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "relief_claimed_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
       "generated": null,
       "entityType": "columns"
     },
@@ -26602,6 +26669,66 @@
     {
       "table": "invoicing_parties",
       "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_reminders",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_reminders",
+      "name": "invoice_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_reminders",
+      "name": "step",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_reminders",
+      "name": "notification_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_reminders",
+      "name": "sent_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_reminders",
+      "name": "created_at",
       "type": "integer",
       "notNull": true,
       "autoincrement": false,
@@ -40360,6 +40487,42 @@
       "entityType": "indexes"
     },
     {
+      "table": "invoicing_reminders",
+      "name": "invoicing_reminders_invoice",
+      "columns": [
+        {
+          "value": "invoice_id",
+          "isExpression": false
+        },
+        {
+          "value": "created_at",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "invoicing_reminders",
+      "name": "invoicing_reminders_step",
+      "columns": [
+        {
+          "value": "invoice_id",
+          "isExpression": false
+        },
+        {
+          "value": "step",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": "step IN ('sent', 'before-due', 'overdue-1', 'overdue-2')",
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "invoicing_series",
       "name": "invoicing_series_default",
       "columns": [
@@ -45852,6 +46015,21 @@
       "entityType": "fks"
     },
     {
+      "table": "fundraising_declaration_erasures",
+      "name": "fk_fundraising_declaration_erasures_declaration_id_fundraising_declarations_id_fk",
+      "columns": [
+        "declaration_id"
+      ],
+      "tableTo": "fundraising_declarations",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "fundraising_declarations",
       "name": "fk_fundraising_declarations_donation_id_fundraising_donations_id_fk",
       "columns": [
@@ -46512,6 +46690,21 @@
       "entityType": "fks"
     },
     {
+      "table": "invoicing_allocations",
+      "name": "fk_invoicing_allocations_reason_term_core_terms_id_fk",
+      "columns": [
+        "reason_term"
+      ],
+      "tableTo": "core_terms",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "invoicing_export_codes",
       "name": "fk_invoicing_export_codes_profile_id_invoicing_export_profiles_id_fk",
       "columns": [
@@ -46638,6 +46831,21 @@
         "default_account_id"
       ],
       "tableTo": "finance_accounts",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "invoicing_reminders",
+      "name": "fk_invoicing_reminders_invoice_id_invoicing_invoices_id_fk",
+      "columns": [
+        "invoice_id"
+      ],
+      "tableTo": "invoicing_invoices",
       "columnsTo": [
         "id"
       ],
@@ -50096,6 +50304,15 @@
       "entityType": "pks"
     },
     {
+      "table": "fundraising_declaration_erasures",
+      "name": "fundraising_declaration_erasures_pk",
+      "columns": [
+        "declaration_id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
       "table": "fundraising_declarations",
       "name": "fundraising_declarations_pk",
       "columns": [
@@ -50278,6 +50495,15 @@
     {
       "table": "invoicing_parties",
       "name": "invoicing_parties_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "invoicing_reminders",
+      "name": "invoicing_reminders_pk",
       "columns": [
         "id"
       ],
@@ -54027,6 +54253,12 @@
     },
     {
       "table": "invoicing_invoices",
+      "name": "invoicing_invoices_returned",
+      "value": "length(\"returned_note\") <= 500",
+      "entityType": "checks"
+    },
+    {
+      "table": "invoicing_invoices",
       "name": "invoicing_invoices_amounts",
       "value": "\"net_minor\" >= 0 AND \"tax_minor\" >= 0 AND \"total_minor\" = \"net_minor\" + \"tax_minor\"",
       "entityType": "checks"
@@ -54107,6 +54339,12 @@
       "table": "invoicing_parties",
       "name": "invoicing_parties_note",
       "value": "length(\"note\") <= 500",
+      "entityType": "checks"
+    },
+    {
+      "table": "invoicing_reminders",
+      "name": "invoicing_reminders_steps",
+      "value": "\"step\" IN ('sent', 'before-due', 'overdue-1', 'overdue-2', 'manual')",
       "entityType": "checks"
     },
     {
