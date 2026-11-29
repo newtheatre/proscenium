@@ -5,6 +5,7 @@ import { env } from 'cloudflare:test'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { changeSetting, createUnit, newId, setClock } from '#kit'
 import { call, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
+import { ensureVocabularies } from '../../../core/server/vocabularies/service'
 import terms from '../../server/tasks/sponsorship-terms'
 import sweep from '../../server/tasks/sweep-retention'
 import listGet from '../../server/api/fundraising/sponsorships/index.get'
@@ -57,6 +58,8 @@ beforeAll(async () => {
   setClock(NOV_29)
   await commit(unit => changeSetting(unit, 'core.locale.time-zone', 'Europe/London', { confirm: true }))
   for (const id of ['finance', 'payments', 'fundraising']) await setModule(id, true)
+  // Enabling a module seeds its vocabularies (core's seed-vocabularies listener), which setModule skips.
+  await inContext(() => ensureVocabularies())
   keeper = newId('acc')
   await env.DB.prepare("INSERT INTO core_accounts (id, name, origin, created_at, first_signed_in_at) VALUES (?, 'Sam Keeper', 'invite', ?, ?)").bind(keeper, NOV_29, NOV_29).run()
   season = newId('sea')
