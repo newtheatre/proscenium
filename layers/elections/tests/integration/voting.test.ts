@@ -55,7 +55,7 @@ async function req<T = any>(method: string, path: string, body?: object, actor: 
   const r = await handle(new Request(`https://test${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }))
   return { status: r.status, body: await r.json() as T }
 }
-const run = () => inContext(() => advance())
+const run = () => inContext(() => advance(createUnit().view(), { dueAt: nowMs() }) as Promise<void>)
 const at = (offset: number) => setClock(NOW + offset)
 
 /** An election in voting with a two-seat contest of two valid candidates and RON, and a motion. */
