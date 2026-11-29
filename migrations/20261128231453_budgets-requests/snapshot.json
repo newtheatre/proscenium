@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "09f7af8c-4060-4f7d-9a0a-ac0da02c6c30",
+  "id": "78d2169a-4d0c-4a23-a179-4d0e1bfdab9e",
   "prevIds": [
     "e4c3f603-50a6-4ef7-9204-e843ba1c18fc"
   ],
@@ -315,6 +315,10 @@
       "entityType": "tables"
     },
     {
+      "name": "budgets_spending_requests",
+      "entityType": "tables"
+    },
+    {
       "name": "calendar_feed_tokens",
       "entityType": "tables"
     },
@@ -488,10 +492,6 @@
     },
     {
       "name": "core_idempotency_keys",
-      "entityType": "tables"
-    },
-    {
-      "name": "core_imports",
       "entityType": "tables"
     },
     {
@@ -9361,6 +9361,176 @@
       "entityType": "columns"
     },
     {
+      "table": "budgets_spending_requests",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "requested_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "line_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "amount_minor",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "description",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "needed_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "state",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "decided_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "decided_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "decision_note",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "fulfilled_minor",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "lapses_on",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "source_module",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "source_type",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "source_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "calendar_feed_tokens",
       "name": "account_id",
       "type": "text",
@@ -13691,156 +13861,6 @@
       "entityType": "columns"
     },
     {
-      "table": "core_imports",
-      "name": "id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "core_imports",
-      "name": "kind",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "core_imports",
-      "name": "file_id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "core_imports",
-      "name": "source_url",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "core_imports",
-      "name": "season_id",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "core_imports",
-      "name": "collection_id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "core_imports",
-      "name": "mapping",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "core_imports",
-      "name": "summary",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "core_imports",
-      "name": "state",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "'previewed'",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "core_imports",
-      "name": "done",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "0",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "core_imports",
-      "name": "failure",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "core_imports",
-      "name": "created_by",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "core_imports",
-      "name": "created_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "core_imports",
-      "name": "applied_at",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "core_imports",
-      "name": "undone_at",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
       "table": "core_inbox_items",
       "name": "id",
       "type": "text",
@@ -15362,26 +15382,6 @@
     },
     {
       "table": "core_performances",
-      "name": "import_id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "core_performances",
-      "name": "external_ref",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "core_performances",
       "name": "created_at",
       "type": "integer",
       "notNull": true,
@@ -16033,26 +16033,6 @@
     {
       "table": "core_productions",
       "name": "created_by",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "core_productions",
-      "name": "import_id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "core_productions",
-      "name": "external_ref",
       "type": "text",
       "notNull": false,
       "autoincrement": false,
@@ -35003,6 +34983,82 @@
       "entityType": "indexes"
     },
     {
+      "table": "budgets_spending_requests",
+      "name": "budgets_spending_requests_line",
+      "columns": [
+        {
+          "value": "line_id",
+          "isExpression": false
+        },
+        {
+          "value": "state",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "budgets_spending_requests_by",
+      "columns": [
+        {
+          "value": "requested_by",
+          "isExpression": false
+        },
+        {
+          "value": "created_at",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "budgets_spending_requests_state",
+      "columns": [
+        {
+          "value": "state",
+          "isExpression": false
+        },
+        {
+          "value": "created_at",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "budgets_spending_requests_source",
+      "columns": [
+        {
+          "value": "source_module",
+          "isExpression": false
+        },
+        {
+          "value": "source_type",
+          "isExpression": false
+        },
+        {
+          "value": "source_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": "source_id IS NOT NULL",
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "calendar_feed_tokens",
       "name": "calendar_feed_tokens_token",
       "columns": [
@@ -35901,20 +35957,6 @@
       "entityType": "indexes"
     },
     {
-      "table": "core_imports",
-      "name": "core_imports_created",
-      "columns": [
-        {
-          "value": "created_at",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
       "table": "core_inbox_items",
       "name": "core_inbox_items_account",
       "columns": [
@@ -36291,34 +36333,6 @@
       "entityType": "indexes"
     },
     {
-      "table": "core_performances",
-      "name": "core_performances_external_ref",
-      "columns": [
-        {
-          "value": "external_ref",
-          "isExpression": false
-        }
-      ],
-      "isUnique": true,
-      "where": "\"core_performances\".\"external_ref\" IS NOT NULL",
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "core_performances",
-      "name": "core_performances_import",
-      "columns": [
-        {
-          "value": "import_id",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": "\"core_performances\".\"import_id\" IS NOT NULL",
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
       "table": "core_place_access",
       "name": "core_place_access_term",
       "columns": [
@@ -36437,34 +36451,6 @@
       ],
       "isUnique": true,
       "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "core_productions",
-      "name": "core_productions_external_ref",
-      "columns": [
-        {
-          "value": "external_ref",
-          "isExpression": false
-        }
-      ],
-      "isUnique": true,
-      "where": "\"core_productions\".\"external_ref\" IS NOT NULL",
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "core_productions",
-      "name": "core_productions_import",
-      "columns": [
-        {
-          "value": "import_id",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": "\"core_productions\".\"import_id\" IS NOT NULL",
       "origin": "manual",
       "entityType": "indexes"
     },
@@ -42513,6 +42499,21 @@
       "entityType": "fks"
     },
     {
+      "table": "budgets_spending_requests",
+      "name": "fk_budgets_spending_requests_line_id_budgets_lines_id_fk",
+      "columns": [
+        "line_id"
+      ],
+      "tableTo": "budgets_lines",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "companies_agreement_responses",
       "name": "fk_companies_agreement_responses_agreement_id_companies_agreements_id_fk",
       "columns": [
@@ -42890,51 +42891,6 @@
       "entityType": "fks"
     },
     {
-      "table": "core_imports",
-      "name": "fk_core_imports_file_id_core_files_id_fk",
-      "columns": [
-        "file_id"
-      ],
-      "tableTo": "core_files",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "SET NULL",
-      "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
-      "table": "core_imports",
-      "name": "fk_core_imports_season_id_core_seasons_id_fk",
-      "columns": [
-        "season_id"
-      ],
-      "tableTo": "core_seasons",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "RESTRICT",
-      "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
-      "table": "core_imports",
-      "name": "fk_core_imports_collection_id_core_collections_id_fk",
-      "columns": [
-        "collection_id"
-      ],
-      "tableTo": "core_collections",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "SET NULL",
-      "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
       "table": "core_inbox_items",
       "name": "fk_core_inbox_items_delivery_id_core_notification_deliveries_id_fk",
       "columns": [
@@ -43166,21 +43122,6 @@
         "run_id"
       ],
       "tableTo": "core_performance_runs",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "SET NULL",
-      "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
-      "table": "core_performances",
-      "name": "fk_core_performances_import_id_core_imports_id_fk",
-      "columns": [
-        "import_id"
-      ],
-      "tableTo": "core_imports",
       "columnsTo": [
         "id"
       ],
@@ -43445,21 +43386,6 @@
       ],
       "onUpdate": "NO ACTION",
       "onDelete": "NO ACTION",
-      "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
-      "table": "core_productions",
-      "name": "fk_core_productions_import_id_core_imports_id_fk",
-      "columns": [
-        "import_id"
-      ],
-      "tableTo": "core_imports",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "SET NULL",
       "nameExplicit": false,
       "entityType": "fks"
     },
@@ -47528,6 +47454,15 @@
       "entityType": "pks"
     },
     {
+      "table": "budgets_spending_requests",
+      "name": "budgets_spending_requests_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
       "table": "companies_agreement_responses",
       "name": "companies_agreement_responses_pk",
       "columns": [
@@ -47809,15 +47744,6 @@
     {
       "table": "core_grants",
       "name": "core_grants_pk",
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "table": "core_imports",
-      "name": "core_imports_pk",
       "columns": [
         "id"
       ],
@@ -50141,6 +50067,48 @@
       "entityType": "checks"
     },
     {
+      "table": "budgets_spending_requests",
+      "name": "budgets_spending_requests_amount",
+      "value": "\"amount_minor\" > 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "budgets_spending_requests_fulfilled",
+      "value": "\"fulfilled_minor\" BETWEEN 0 AND \"amount_minor\"",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "budgets_spending_requests_description",
+      "value": "length(\"description\") <= 500",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "budgets_spending_requests_note",
+      "value": "\"decision_note\" IS NULL OR length(\"decision_note\") <= 500",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "budgets_spending_requests_state",
+      "value": "\"state\" IN ('requested', 'approved', 'declined', 'withdrawn', 'fulfilled', 'lapsed')",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "budgets_spending_requests_declined",
+      "value": "\"state\" <> 'declined' OR \"decision_note\" IS NOT NULL",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "budgets_spending_requests_source",
+      "value": "(\"source_module\" IS NULL) = (\"source_id\" IS NULL) AND (\"source_type\" IS NULL) = (\"source_id\" IS NULL)",
+      "entityType": "checks"
+    },
+    {
       "table": "companies_agreement_responses",
       "name": "companies_agreement_responses_answer",
       "value": "\"answer\" IN ('accepted', 'declined')",
@@ -50588,30 +50556,6 @@
       "table": "core_grants",
       "name": "core_grants_scope",
       "value": "(scope = 'site' AND scope_module IS NULL AND scope_type IS NULL AND scope_id IS NULL)\n      OR (scope = 'module' AND scope_module IS NOT NULL AND scope_type IS NULL AND scope_id IS NULL)\n      OR (scope = 'record' AND scope_module IS NOT NULL AND scope_type IS NOT NULL AND scope_id IS NOT NULL)",
-      "entityType": "checks"
-    },
-    {
-      "table": "core_imports",
-      "name": "core_imports_kind",
-      "value": "\"kind\" IN ('spreadsheet', 'pretalx')",
-      "entityType": "checks"
-    },
-    {
-      "table": "core_imports",
-      "name": "core_imports_state",
-      "value": "\"state\" IN ('previewed', 'applying', 'applied', 'undoing', 'undone', 'failed')",
-      "entityType": "checks"
-    },
-    {
-      "table": "core_imports",
-      "name": "core_imports_source",
-      "value": "\"source_url\" IS NULL OR (\"source_url\" LIKE 'https://_%' AND length(\"source_url\") <= 500)",
-      "entityType": "checks"
-    },
-    {
-      "table": "core_imports",
-      "name": "core_imports_failure",
-      "value": "\"failure\" IS NULL OR length(\"failure\") <= 300",
       "entityType": "checks"
     },
     {
