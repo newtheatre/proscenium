@@ -101,6 +101,8 @@ export default defineModule({
     'fundraising.open-close-campaigns': task({ every: '15m' }),
     // C6: once a week, gifts close to their claim deadline.
     'fundraising.claim-deadline': task({ weeklyOn: { day: 'monday', at: '09:00' } }),
+    // E2: anonymises kept Gift Aid declarations once their retention has passed.
+    'fundraising.sweep-retention': task({ dailyAt: '04:00' }),
   },
 
   contributes: {
@@ -242,6 +244,8 @@ export default defineModule({
     ],
     'core.count': [{ id: 'fundraising.mine', file: 'mine' }],
     'core.health-check': [{ id: 'fundraising.claim-deadline', file: 'claim-deadline' }],
+    // E2: declarations HMRC may check are kept past erasure; the rest are anonymised in it.
+    'core.erasure-handler': [{ id: 'fundraising.gift-aid', file: 'gift-aid' }],
     'core.navigation': [
       { id: 'fundraising.mine', menu: 'account', group: 'theatre', to: '/account/giving', icon: 'i-lucide-hand-heart', ability: 'signed-in', order: 40, count: 'fundraising.mine', hideEmpty: true },
       { id: 'fundraising.donations', menu: 'console', group: 'money', section: 'everyday', to: '/console/fundraising/donations', icon: 'i-lucide-hand-heart', ability: 'fundraising.donation.view', order: 92 },
