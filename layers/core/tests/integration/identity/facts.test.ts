@@ -89,8 +89,11 @@ describe('abilities a module offers to another module\'s fact (R3-28)', () => {
     // Productions coming on after Rehearsals completes the offer too.
     await inContext(() => ensureModuleDefaults('productions', 'acc_test'))
     expect(await lead()).toEqual(['productions.team.view', 'rehearsals.schedule.manage'])
-    expect(await rows('SELECT kind, key, module_id FROM core_module_defaults WHERE kind = \'offer\'')).toEqual([{ kind: 'offer', key: 'rehearsals:productions.team-lead', module_id: 'rehearsals' }])
-    expect(await rows('SELECT detail FROM core_audit WHERE detail LIKE \'%offeredBy%\'')).toHaveLength(1)
+    expect(await rows('SELECT kind, key, module_id FROM core_module_defaults WHERE kind = \'offer\' ORDER BY key')).toEqual([
+      { kind: 'offer', key: 'rehearsals:productions.team-lead', module_id: 'rehearsals' },
+      { kind: 'offer', key: 'rehearsals:productions.team-member', module_id: 'rehearsals' },
+    ])
+    expect(await rows('SELECT detail FROM core_audit WHERE detail LIKE \'%offeredBy%\'')).toHaveLength(2)
     expect(await inContext(() => ensureModuleDefaults('rehearsals', 'acc_test'))).toEqual({ facts: 0, roles: 0 })
     expect(await lead()).toEqual(['productions.team.view', 'rehearsals.schedule.manage'])
   })
