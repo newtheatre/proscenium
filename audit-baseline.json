@@ -1,7 +1,6 @@
 {
   "bare": [
     "job box-office.cancel-order",
-    "job core.build-export",
     "job core.check-file",
     "job core.create-run",
     "job core.merge-move",
@@ -11,7 +10,6 @@
     "job core.send-sign-in-link",
     "job core.send-webhook",
     "job forms.run-action",
-    "job invoicing.after-issue",
     "job notify.send-ticket",
     "job payments.handle-webhook",
     "job payments.send-refund",
