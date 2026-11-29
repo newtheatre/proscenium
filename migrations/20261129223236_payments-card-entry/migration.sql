@@ -1,0 +1,1 @@
+ALTER TABLE `payments_attempts` ADD `card_entry` text;

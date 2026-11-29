@@ -140,6 +140,8 @@ export const attempts = defineTable('payments_attempts', {
   feeMinor: col.minor('fee_minor'),
   refundedMinor: col.minor('refunded_minor').notNull().default(0),
   tenderedMinor: col.minor('tendered_minor'),
+  // What the provider said about how the card was presented (PAY-09); unchecked for the reason below.
+  cardEntry: col.internal(text('card_entry', { enum: ['contactless', 'chip', 'other'] })),
   // What an "other" payment was: a voucher number or an invoice's reference, as the seller typed it.
   // A reference, not a note about anyone, so internal. At most 200 characters, checked by the route:
   // a check here would mean rebuilding the table, and with it its triggers.

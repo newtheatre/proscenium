@@ -132,7 +132,7 @@ export async function declareForGift(unit: UnitView, gift: GiftForGiftAid, field
  * On receipt: the gift's Gift Aid status, and for one a declaration would fix, a new Add Gift Aid
  * link for the thanks email (its token handed straight to the notification, its hash kept).
  */
-export async function settleGiftAid(unit: UnitView, gift: GiftForGiftAid, receivedOn: string): Promise<{ status: string, reason: Reason | null, link: string | null }> {
+export async function settleGiftAid(unit: UnitView, gift: GiftForGiftAid, receivedOn: string): Promise<{ status: string, reason: Reason | null, link: string | null, covered: boolean }> {
   const donor = { accountId: gift.account_id, email: gift.contact_email }
   const settled = await onReceipt({ id: gift.id, receivedOn, organisation: !!gift.organisation, hasBenefit: !!gift.has_benefit }, donor)
   let link: string | null = null
@@ -143,7 +143,7 @@ export async function settleGiftAid(unit: UnitView, gift: GiftForGiftAid, receiv
     hash = issued.hash
   }
   unit.add({ sql: 'UPDATE fundraising_donations SET gift_aid = ?, gift_aid_reason = ?, declaration_id = ?, gift_aid_link_hash = ? WHERE id = ?', params: [settled.status, settled.reason, settled.declarationId, hash, gift.id] })
-  return { status: settled.status, reason: settled.reason, link }
+  return { status: settled.status, reason: settled.reason, link, covered: settled.declarationId !== null }
 }
 
 /** What Gift Aid adds to a gift, as the thanks email and the Give page say it. */

@@ -76,6 +76,11 @@ column keeps the id it was written with and reads follow the merge. `move` (the 
 the survivor's: a unique rule, or the person's own living record) needs a one-line `reason`;
 `handler` leaves the column to the module's merge handler. Actor columns, and every account
 column in an append-only table, are alias.
+`detachable: true` on a subject column of an append-only table lets the table's retention sweep
+move a row to `ANONYMOUS_ACCOUNT` (`#kit/db`), the one account that rows detached from their person
+belong to; the update trigger lets that one value through. The account has no row in
+`core_accounts`, so readers name it "Former member" while counts and history still add up
+(Training's sign-offs).
 
 Because a merge leaves most columns alone and moves the rest in stages, every read by account,
 and every count or claim condition, goes through the account scope, all from `#kit`:

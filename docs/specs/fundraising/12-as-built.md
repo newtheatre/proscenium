@@ -150,7 +150,7 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **Recording.** With the scheme on, Collections offers a collection for one of the theatre's funds; with collections for other charities also on, the person recording chooses which. A fund collection records the fund, the day, the total and how much of it was in gifts over the limit, which cannot be more than the total. The second count works as for another charity's collection (SD3).
 - **Banking.** A checked fund collection is banked, not handed over: the day (on or after the day it was collected, not after today), the bank account and its reference. Payments' bank receipt service records the money and, in the same unit, Fundraising makes a donation for the counted part (`sds_status` eligible) and another for any part over the limit (excluded), both through the collection channel, received on the day it was collected (M1) and credited to the fund's donations account. Banking is audited and cannot be repeated; a banked collection cannot be refunded.
 - **Deviations.** The annual cap is stored but not yet applied: it limits what a Small Donations Scheme top-up may claim, which comes with that slice (FR-46). Handing over is refused for a fund collection with `fundraising.collection.not-for-charity`.
-- **Not yet built:** small till gifts (FR-45), the top-up claim (FR-46), and correcting a banked collection with a reason.
+- **Not yet built:** the top-up claim (FR-46). Small till gifts came later (FR-45, below). A banked collection's gifts are corrected as any gift is (D7); SD8's correction is for another charity's collection only.
 
 ## Slice 17: a sponsorship's money, FR-32 and S3, with Invoices' IE-26 (29 November 2026)
 
@@ -172,7 +172,7 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **Module.** Adds the setting `desk.enabled` (on), the ability `donation.take`, the `payments.desk-basket` contribution `fundraising` with the till panel `FundraisingTillPanel` (tab "Gift"), and `GET /api/fundraising/desk/options`.
 - **The panel.** The seller picks one of the Give page's amounts (`giving.presets`) or types one, up to `giving.max`. The fund is the default unless the seller picks another the Give page offers. The donor's email is optional. The gift goes into the till's payment alone or beside other panels' items, as its own part (D3).
 - **Money.** Preparing the panel makes a pending donation with the `till` channel; attaching the payment puts its intent on the gift. Payments' settle receives it as it does any gift: it takes the next reference, the day it was taken, and a credit to its fund's donations account. With an email given, the donor is thanked there, and while Gift Aid is on the thanks carries the Add Gift Aid link (G6). With no email, the donor stays unknown (D5) and is not thanked. A payment that is cancelled or expires abandons the gift through the settlement handler's release. Preparing is audited.
-- **Deviations.** There is no live-mode panel of its own: the till draws the same panel there. A till gift is never eligible for the Small Donations Scheme yet, because Payments does not yet report how a card was presented (PAY-09); that comes with FR-45.
+- **Deviations.** There is no live-mode panel of its own: the till draws the same panel there. A till gift was not eligible for the Small Donations Scheme until FR-45 (below).
 
 ## Slice 20: gifts at online checkout, FR-03 and FR-14 (Fundraising and Payments' part), D1 to D3 and D8 (29 November 2026)
 
@@ -228,7 +228,7 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **Who.** A new ability, `fundraising.collection.correct` (privileged, on the collection, implying `collection.record`), for a fundraising manager. The collections list returns `canCorrect`, and a handed-over collection for another charity then has a "Correct" action.
 - **What.** `POST /api/fundraising/collections/<id>/correct` takes the charity's name, the amount, the day collected, the day handed over and a reason: `miscounted`, `wrong-charity` or `wrong-date`. The reason is a code, since audit detail holds no words. Only a handed-over collection is corrected (`fundraising.collection.not-handed-over`); the days keep the hand-over rule (`fundraising.collection.hand-over-date`); a correction that changes nothing is refused (`fundraising.collection.unchanged`).
 - **Kept.** The write is guarded on the values the screen saw. The audit entry is an `update` with the reason and the amount before and after. The counters and the check stay as they were, and nothing reaches the ledger.
-- **Still to come:** correcting a banked collection, which has donations and ledger entries behind it.
+- **Not this rule:** a banked collection for one of the theatre's funds has donations behind it, corrected as gifts (D7).
 
 ## Files on a grant application: FR-49 (29 November 2026)
 
@@ -237,3 +237,10 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **Showing them.** The application's GET returns `files` (name, state, kind), shown on a new Files tab, where a manager adds or removes them.
 - **Retention.** The daily sweep removes a finished application's files once `fundraising.retention.grants` has passed since it ended, alongside its contact.
 
+
+## Small till gifts: FR-45 and PAY-09 (29 November 2026)
+
+- **Payments (PAY-09).** A provider's succeeded answer may say how the card was presented: `contactless`, `chip` or `other`, kept on the attempt as `card_entry`. SumUp's reader reads it from the transaction's `entry_mode`; Apple Pay and Google Pay count as contactless. Each owner's `settle` is told `paidWith`: `cash`, `contactless`, `chip-and-pin`, `card` (nobody said how), `online`, `other`, or `mixed` when the payment was taken more than one way.
+- **Which gifts count (SD2).** With the scheme on, a till gift of at most `small-donations.limit`, paid in cash or contactless, that no declaration covers, is received with `sds_status` eligible. Chip and PIN, a card nobody reported on, a split payment and anything over the limit stay out.
+- **Never both.** A declaration that later covers the gift makes it Gift Aid eligible and takes it out of the scheme; one already claimed under the scheme is left alone and never becomes Gift Aid (SD4). A refund before any claim makes it `excluded`.
+- **Deviations.** An attested card machine and the SumUp app hand-off report no presentation, so a card gift through them never counts; only cash and the reader through SumUp's API do. A seller saying "contactless" at the till would need a choice on the card machine's answer, not built.
