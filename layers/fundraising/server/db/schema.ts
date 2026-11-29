@@ -3,6 +3,7 @@
 import { check, index, integer, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import { sql } from 'drizzle-orm'
 import { col, defineTable } from '#kit/db'
+import { grantApplications, grantReports } from './grants'
 
 export const FUND_STATES = ['active', 'archived'] as const
 export const CHANNELS = ['online', 'checkout', 'till', 'recorded', 'collection', 'regular'] as const
@@ -401,4 +402,4 @@ export const collections = defineTable('fundraising_collections', {
   ],
 })
 
-export const tables = { funds, campaigns, donations, declarations, declarationEnds, declarationErasures, claims, claimLines, sponsorships, sponsorshipBenefits, collections }
+export const tables = { funds, campaigns, donations, declarations, declarationEnds, declarationErasures, claims, claimLines, sponsorships, sponsorshipBenefits, collections, grantApplications, grantReports }

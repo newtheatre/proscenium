@@ -1,5 +1,5 @@
-// What both collection dialogs set up: text, the API, refusals, toasts, the form and today's date.
-export function useCollectionForm() {
+// What Fundraising's form dialogs set up: text, the API, refusals, toasts, the form and today's date.
+export function useFundraisingForm() {
   const { toLocal } = useDates()
   const { toRefusal, fieldErrors } = useRefusal()
   return {

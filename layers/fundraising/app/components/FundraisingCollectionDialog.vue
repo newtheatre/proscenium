@@ -3,7 +3,7 @@
 <script setup lang="ts">
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ saved: [] }>()
-const { t, $api, toRefusal, fieldErrors, toast, formEl, today } = useCollectionForm()
+const { t, $api, toRefusal, fieldErrors, toast, formEl, today } = useFundraisingForm()
 const form = reactive({ beneficiaryName: '', collectedOn: '', performanceId: null as string | null, totalMinor: null as number | null })
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 let idempotency = ''

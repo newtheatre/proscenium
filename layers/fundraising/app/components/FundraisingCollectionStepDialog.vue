@@ -4,7 +4,7 @@
 interface Stepping { collection: { id: string, beneficiaryName: string, collectedOn: string }, step: 'check' | 'hand-over' }
 const props = defineProps<{ stepping: Stepping | null }>()
 const emit = defineEmits<{ close: [], saved: [] }>()
-const { t, $api, toRefusal, fieldErrors, toast, formEl, today } = useCollectionForm()
+const { t, $api, toRefusal, fieldErrors, toast, formEl, today } = useFundraisingForm()
 const form = reactive({ countedMinor: null as number | null, handedOverOn: '' })
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 const open = computed({ get: () => !!props.stepping, set: (v) => { if (!v) emit('close') } })

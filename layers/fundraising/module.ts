@@ -1,6 +1,7 @@
 // Fundraising (third round, spec 10): gifts of money and the records a charity needs to claim tax
 // back on them. So far funds, giving, campaigns, donations, recorded gifts, Gift Aid declarations and
-// claims, sponsorships and collections for other charities. Till gifts, small donations and grants follow.
+// claims, sponsorships, collections for other charities and grant applications. Till gifts and small
+// donations follow.
 import { z } from 'zod'
 import { ability, defineAbilities, defineModule, defineRecords, defineSettingRules, defineSettings, event, setting, task } from '#kit'
 import { CHANNELS, tables } from './server/db/schema'
@@ -51,6 +52,11 @@ export default defineModule({
     // SD8: cash collected for another charity, recorded and handed over; works with Gift Aid off.
     'collections.enabled': setting.boolean({ default: false, change, audience: 'staff' }),
     'collections.hand-over-notice': setting.duration({ default: '30d', min: '1d', max: '365d', units: ['week', 'day'], change, audience: 'staff' }),
+    // GR1, GR6: how long before a funder's deadline, and before a report is due, the lead is reminded.
+    'grants.deadline-notice': setting.duration({ default: '14d', min: '1d', max: '90d', units: ['week', 'day'], change, audience: 'staff' }),
+    'grants.report-notice': setting.duration({ default: '14d', min: '1d', max: '90d', units: ['week', 'day'], change, audience: 'staff' }),
+    // A finished application's contact details, counted from when it ended.
+    'retention.grants': setting.duration({ default: '2555d', min: '2190d', max: '3650d', change, audience: 'public', quotable: true, onChange: 'confirm' }),
   }),
   settingGroups: {
     retention: { advanced: true },
@@ -70,6 +76,7 @@ export default defineModule({
     claim: { table: 'fundraising_claims' },
     sponsorship: { table: 'fundraising_sponsorships' },
     collection: { table: 'fundraising_collections' },
+    grant: { table: 'fundraising_grant_applications' },
   }),
   abilities: defineAbilities('fundraising', {
     // Gifts and their donors' names; every read is audited.
@@ -92,6 +99,9 @@ export default defineModule({
     'sponsorship.manage': ability({ on: 'fundraising.sponsorship', implies: ['sponsorship.view', 'core.account.find'] }),
     // Counting and checking collections; the second counter needs it too (SD3).
     'collection.record': ability({ on: 'fundraising.collection' }),
+    'grant.view': ability({ on: 'fundraising.grant', fresh: false }),
+    // Includes finding the person who leads an application.
+    'grant.manage': ability({ on: 'fundraising.grant', implies: ['grant.view', 'core.account.find'] }),
     'settings.manage': ability({ risk: 'privileged' }),
   }),
 
@@ -111,6 +121,9 @@ export default defineModule({
       // S3: Invoices hears an agreed sponsorship and drafts its invoice (FR-32).
       'fundraising.sponsorship.agreed': event({ version: 1, payload: z.object({ sponsorshipId: z.string(), companyId: z.string().nullable() }), internal: false }),
       'fundraising.sponsorship.ended': event({ version: 1, payload: z.object({ sponsorshipId: z.string(), companyId: z.string().nullable() }), internal: false }),
+      // Budgets shows committed grant income on a production; received income comes from the ledger (M7).
+      'fundraising.grant.awarded': event({ version: 1, payload: z.object({ applicationId: z.string(), fundId: z.string(), productionId: z.string().nullable(), awardedMinor: z.number().int() }), internal: false }),
+      'fundraising.grant.closed': event({ version: 1, payload: z.object({ applicationId: z.string(), receivedMinor: z.number().int() }), internal: false }),
     },
     listens: { 'core.module.enabled': 'default-fund', 'fundraising.donation.received': 'campaign-target', 'core.production.cancelled': 'production-cancelled' },
   },
@@ -124,6 +137,8 @@ export default defineModule({
     'fundraising.sweep-retention': task({ dailyAt: '04:00' }),
     // Part 3 and S2: sponsorships start, end and lapse on their dates; renewal reminders.
     'fundraising.sponsorship-terms': task({ dailyAt: '04:00' }),
+    // GR1, GR6: deadline and report reminders to the lead, once each.
+    'fundraising.grant-reminders': task({ dailyAt: '09:00' }),
   },
 
   contributes: {
@@ -136,7 +151,7 @@ export default defineModule({
     ],
     // FR-02: a gift is its own part of a payment.
     'payments.settlement': [{ id: 'fundraising' }],
-    'core.record-resolver': [{ id: 'fundraising.fund', file: 'fund' }, { id: 'fundraising.campaign', file: 'campaign' }, { id: 'fundraising.donation', file: 'donation' }, { id: 'fundraising.claim', file: 'claim' }, { id: 'fundraising.sponsorship', file: 'sponsorship' }, { id: 'fundraising.collection', file: 'collection' }],
+    'core.record-resolver': [{ id: 'fundraising.fund', file: 'fund' }, { id: 'fundraising.campaign', file: 'campaign' }, { id: 'fundraising.donation', file: 'donation' }, { id: 'fundraising.claim', file: 'claim' }, { id: 'fundraising.sponsorship', file: 'sponsorship' }, { id: 'fundraising.collection', file: 'collection' }, { id: 'fundraising.grant', file: 'grant' }],
     'core.vocabulary': [{
       id: 'fundraising.sponsor-level',
       label: 'Sponsor levels',
@@ -159,6 +174,32 @@ export default defineModule({
       ],
     }],
     'core.notification-type': [{
+      // GR1: once, to the lead, while the application is planned or being written.
+      id: 'fundraising.grant-deadline',
+      category: 'transactional' as const,
+      side: 'members' as const,
+      channels: ['email' as const, 'inbox' as const],
+      variables: { title: 'text' as const, funder: 'text' as const, date: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: '{{ funder }} closes on {{ date }}',
+          body: 'The application to **{{ funder }}** for {{ title }} is due on {{ date }}. Finish it and record it as submitted from Grants in the console.',
+        },
+      },
+    }, {
+      // GR6: once per report, to the lead.
+      id: 'fundraising.grant-report-due',
+      category: 'transactional' as const,
+      side: 'members' as const,
+      channels: ['email' as const, 'inbox' as const],
+      variables: { title: 'text' as const, funder: 'text' as const, date: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: 'A report to {{ funder }} is due on {{ date }}',
+          body: '**{{ funder }}** is owed a report on {{ title }} by {{ date }}. Send it, then mark it sent on the grant application in the console.',
+        },
+      },
+    }, {
       // S2: once per term, to whoever looks after the sponsorship, or else its managers.
       id: 'fundraising.sponsorship-renewal-due',
       category: 'transactional' as const,
@@ -298,7 +339,7 @@ export default defineModule({
       { id: 'fundraising.mine', target: 'account' as const, side: 'audience' as const, ability: 'signed-in', component: 'FundraisingMine', order: 40, to: '/account/giving', icon: 'i-lucide-hand-heart', count: 'fundraising.mine', hideEmpty: true },
     ],
     'core.count': [{ id: 'fundraising.mine', file: 'mine' }],
-    'core.health-check': [{ id: 'fundraising.claim-deadline', file: 'claim-deadline' }, { id: 'fundraising.collections-held', file: 'collections-held' }],
+    'core.health-check': [{ id: 'fundraising.claim-deadline', file: 'claim-deadline' }, { id: 'fundraising.collections-held', file: 'collections-held' }, { id: 'fundraising.grant-reports', file: 'grant-reports' }],
     // E2: declarations HMRC may check are kept past erasure; the rest are anonymised in it.
     'core.erasure-handler': [{ id: 'fundraising.gift-aid', file: 'gift-aid' }],
     'core.navigation': [
@@ -307,6 +348,7 @@ export default defineModule({
       { id: 'fundraising.gift-aid', menu: 'console', group: 'money', section: 'everyday', to: '/console/fundraising/gift-aid/declarations', icon: 'i-lucide-receipt-pound-sterling', ability: 'fundraising.declaration.view', order: 94 },
       { id: 'fundraising.claims', menu: 'console', group: 'money', section: 'everyday', to: '/console/fundraising/gift-aid/claims', icon: 'i-lucide-landmark', ability: 'fundraising.claim.prepare', order: 95 },
       { id: 'fundraising.collections', menu: 'console', group: 'money', section: 'everyday', to: '/console/fundraising/collections', icon: 'i-lucide-coins', ability: 'fundraising.collection.record', order: 97 },
+      { id: 'fundraising.grants', menu: 'console', group: 'money', section: 'everyday', to: '/console/fundraising/grants', icon: 'i-lucide-landmark', ability: 'fundraising.grant.view', order: 98 },
       { id: 'fundraising.sponsorships', menu: 'console', group: 'money', section: 'everyday', to: '/console/fundraising/sponsorships', icon: 'i-lucide-handshake', ability: 'fundraising.sponsorship.view', order: 96 },
       { id: 'fundraising.campaigns', menu: 'console', group: 'money', section: 'everyday', to: '/console/fundraising/campaigns', icon: 'i-lucide-megaphone', ability: 'fundraising.campaign.manage', order: 93 },
       { id: 'fundraising.funds', menu: 'admin', group: 'modules', to: '/admin/modules/fundraising/funds', icon: 'i-lucide-piggy-bank', ability: 'fundraising.fund.manage', order: 33 },
