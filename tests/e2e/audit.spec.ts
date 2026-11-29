@@ -7,14 +7,16 @@ const BASE = 'http://localhost:8788'
 const grant = (ability: string) => ({ ability, via: 'test' })
 const as = (actor: object) => ({ extraHTTPHeaders: { 'x-test-actor': JSON.stringify(actor) } })
 const strong = { assurance: 'strong', reassertedAt: Date.now() }
-const auditor = { kind: 'person', accountId: 'acc_auditlogreader', name: 'Aud Itor', ...strong, grants: ['core.audit.view', 'audit.log.export'].map(grant) }
+const auditor = { kind: 'person', accountId: 'acc_auditlogreader', name: 'Aud Itor', ...strong, grants: ['core.audit.view', 'audit.log.export', 'core.account.read'].map(grant) }
 const RUN = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
 const title = `The Audit Play ${RUN}`
+let producerId = ''
 
 test.beforeAll(async ({ playwright }) => {
   const admin = await playwright.request.newContext({ baseURL: BASE, ...as({ kind: 'person', accountId: 'acc_auditlogadmin', name: 'Admin', ...strong, grants: [grant('core.account.create'), grant('core.settings.manage')] }) })
   await admin.put('/api/core/settings', { data: { changes: [{ key: 'core.rate-limits.default', value: 10000 }] } })
   const made = await (await admin.post('/api/core/accounts', { data: { name: 'Priya Producer', address: `priya.${RUN}@example.org` } })).json() as { id: string }
+  producerId = made.id
   await admin.dispose()
   const producer = await playwright.request.newContext({ baseURL: BASE, ...as({ kind: 'person', accountId: made.id, name: 'Priya Producer', ...strong, grants: [grant('core.production.create')] }) })
   expect((await producer.post('/api/core/productions', { data: { title, kind: 'own' } })).ok()).toBe(true)
@@ -50,4 +52,15 @@ test('is closed to someone who may not view the audit trail', async ({ browser }
   const response = await page.request.get('/api/audit/activity')
   expect(response.status()).toBe(403)
   await context.close()
+})
+
+test('shows on a person\'s page what they did, each opening its change', async ({ page }) => {
+  await visit(page, `/console/people/${producerId}?tab=audit.account`)
+  await expect(page.getByRole('heading', { name: 'Activity' })).toBeVisible()
+  const entry = page.getByRole('link').filter({ hasText: title })
+  await expect(entry).toContainText('They did this')
+  await expect(page.getByRole('link', { name: 'Open in the audit log' })).toHaveAttribute('href', `/admin/audit?person=${producerId}`)
+  await noViolations(page)
+  await entry.first().click()
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(title)
 })
