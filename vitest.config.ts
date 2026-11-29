@@ -19,6 +19,8 @@ const alias = { ...kitAliases(root, fixtureRoots), '#test-registry': join(root, 
 export default defineConfig({
   resolve: { alias },
   test: {
+    // The audit ratchet (U10) judges what the integration files saw; see tests/audit/reporter.ts.
+    reporters: ['default', './tests/audit/reporter.ts'],
     // A ratchet (CONTRIBUTING.md, "Rules as code"): raise these when coverage rises, never lower them.
     // istanbul, because workerd has no V8 coverage; .ts only, as it cannot parse an unloaded .vue.
     coverage: {
