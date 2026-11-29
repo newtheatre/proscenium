@@ -74,6 +74,7 @@ const paymentLine = (p: BillView['payments'][number]) => [
 const lineDescription = (l: BillView['lines'][number]) => [
   t('invoicing.screens.invoices.line-sum', { quantity: l.quantityMilli / 1000, price: money(l.unitMinor) }), // not-policy: thousandths
   l.taxMinor ? t('invoicing.screens.invoices.line-vat', { amount: money(l.taxMinor) }) : null,
+  data.value?.choices?.budgetLines?.find(b => b.id === l.budgetLineId)?.name ?? null,
 ].filter(Boolean).join(' · ')
 </script>
 
@@ -140,6 +141,15 @@ const lineDescription = (l: BillView['lines'][number]) => [
                 <span class="text-sm tabular-nums">{{ money(l.netMinor) }}</span>
               </RecordListItem>
             </RecordList>
+            <UAlert
+              v-for="o in data.overBudget"
+              :key="o.position"
+              class="mt-3"
+              color="warning"
+              variant="subtle"
+              icon="i-lucide-triangle-alert"
+              :description="t('invoicing.screens.bill.over-budget', { amount: money(o.overByMinor), line: o.lineName })"
+            />
           </PageSection>
           <InvoicingCreditNotes
             :notes="data.creditNotes"

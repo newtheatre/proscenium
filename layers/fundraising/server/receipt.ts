@@ -20,8 +20,10 @@ export const donationFor = (part: Part) => first<DonationRow>(
 
 export const fundAccount = (fundId: string) => ({ key: 'fundraising.donations', scope: fundId })
 
-// D8, G6: the thanks says what Gift Aid adds, or carries the link to add it.
+// D8, G6: the thanks says what Gift Aid adds, or carries the link to add it. A checkout gift is
+// thanked in the booking's confirmation instead, by the line the checkout extra gives.
 async function thank(unit: UnitView, gift: DonationRow, receivedOn: string, giftAid: { status: string, link: string | null }): Promise<void> {
+  if (gift.channel === 'checkout') return
   const fund = await first<{ name: string }>('SELECT name FROM fundraising_funds WHERE id = ?', gift.fund_id)
   const words = { ...await wordsFor(gift.amount_minor, gift.currency, receivedOn), fund: fund?.name ?? '' }
   const variables: Record<string, string> = { ...words }
