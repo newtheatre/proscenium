@@ -81,7 +81,7 @@ export async function updateEntry(unit: UnitView, id: string | undefined, input:
     sql: `UPDATE programme_planning_entries SET ${given.map(k => `${COLUMNS[k]} = ?`).join(', ')}, updated_at = ? WHERE id = ? AND state IN ('candidate', 'accepted')`,
     params: [...given.map(k => k === 'staffNote' ? input.staffNote || null : input[k]), nowMs(), found.id],
   }).expect(1)
-  unit.audit({ action: 'update', record: ['programme-planning.entry', found.id], detail: { fields: given.join(',') } })
+  unit.audit({ action: 'update', record: ['programme-planning.entry', found.id], detail: { fields: given.length } })
 }
 
 /** W6: the entry's windows, replaced as a set. */
