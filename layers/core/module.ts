@@ -52,7 +52,7 @@ export default defineModule({
     // The coming week's performances, on the console home's grid.
     'core.home-figure': [{ id: 'core.performances', file: 'performances' }],
     // Practice mode's base sample sets (C-76): the people and tonight's show every scenario starts from.
-    'core.practice-sample': [{ id: 'core.people', file: 'people' }, { id: 'core.tonight', file: 'tonight' }],
+    'core.practice-sample': [{ id: 'core.people', file: 'people' }, { id: 'core.tonight', file: 'tonight' }, { id: 'core.busy-day', file: 'busy-day' }],
     'core.account-notice': [...identity.identityContributions['core.account-notice']],
     'core.account-section': [...identity.identityContributions['core.account-section'], ...domain.contributes['core.account-section']],
     // My account's entries (identity spec part 6). The passkey offer after signing in is a getting-in
@@ -138,6 +138,7 @@ export default defineModule({
 
   tasks: {
     'core.prune-history': task({ dailyAt: '04:00' }),
+    'core.sweep-audit': task({ dailyAt: '04:15' }),
     'core.rotate-signing-keys': task({ dailyAt: '03:30' }),
     // Writes a version of each policy whose text reads differently from the last one recorded.
     'core.record-policy-versions': task({ every: '1h' }),

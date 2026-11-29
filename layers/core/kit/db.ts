@@ -47,6 +47,11 @@ export interface TableOptions {
   retention?: string | { fixed: string }
   /** Rows are never deleted or changed, except erasure and the columns (SQL names) in `except`. */
   appendOnly?: boolean | { except: readonly string[] }
+  /**
+   * An append-only table its retention sweep may thin: a row may be deleted once `column` is older
+   * than `floor`, the least its retention setting allows. The delete trigger refuses anything younger.
+   */
+  sweptAfter?: { column: string, floor: string }
   onErasure?: 'keep-row' | 'delete-row'
   /** Indexes and other table extras, given the built columns. */
   extra?: (table: any) => any[]
@@ -283,6 +288,13 @@ export function defineTable<TName extends string, TColumns extends Record<string
       if (!all.some(c => c.sql === column)) throw new DeclarationError(field('appendOnly'), `"${column}" in except is not a column of this table`)
     }
   }
+  if (options.sweptAfter) {
+    const swept = options.sweptAfter
+    if (!options.appendOnly || typeof options.retention !== 'string') throw new DeclarationError(field('sweptAfter'), 'is for an append-only table with a retention setting, which its sweep follows')
+    if (all.find(c => c.sql === swept.column)?.meta.helper !== 'timestamp') throw new DeclarationError(field('sweptAfter'), `"${swept.column}" must be a timestamp column of this table`)
+    try { parseDuration(swept.floor) }
+    catch { throw new DeclarationError(field('sweptAfter.floor'), 'is a duration such as 365d') }
+  }
   if (options.timestamps !== undefined) {
     if (options.timestamps !== false) throw new DeclarationError(field('timestamps'), 'is false or left out; a table keeps times unless it says otherwise')
     for (const [key, c] of Object.entries(metas)) {
@@ -344,8 +356,11 @@ export function appendOnlyTriggers(meta: TableMeta): { name: string, sql: string
     if (m.class === 'perRow') return `(${same} OR NEW.${quote(sql)} IS NULL OR NEW.${quote(sql)} IN ('${ERASED.anonymise}', '${ERASED.redact}'))`
     return erased ? `(${same} OR NEW.${quote(sql)} IS ${erased})` : same
   })
+  const swept = meta.options.sweptAfter
+  // A swept table's trigger lets through only rows older than the floor, whatever the setting says.
+  const deletable = swept ? ` WHEN NOT (OLD.${quote(swept.column)} < unixepoch() * 1000 - ${parseDuration(swept.floor) * 1000})` : ''
   return [
-    { name: `${t}_append_only_delete`, sql: `CREATE TRIGGER ${quote(`${t}_append_only_delete`)} BEFORE DELETE ON ${quote(t)} BEGIN SELECT RAISE(ABORT, 'append-only: ${t}'); END;` },
+    { name: `${t}_append_only_delete`, sql: `CREATE TRIGGER ${quote(`${t}_append_only_delete`)} BEFORE DELETE ON ${quote(t)}${deletable} BEGIN SELECT RAISE(ABORT, 'append-only: ${t}'); END;` },
     { name: `${t}_append_only_update`, sql: `CREATE TRIGGER ${quote(`${t}_append_only_update`)} BEFORE UPDATE ON ${quote(t)} WHEN NOT (${conditions.join(' AND ')}) BEGIN SELECT RAISE(ABORT, 'append-only: ${t}'); END;` },
   ]
 }

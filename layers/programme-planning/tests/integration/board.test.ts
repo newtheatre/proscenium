@@ -1,7 +1,7 @@
 // PP-03 (O1 to O4, W12): the board's one read, with this plan's placements in front of everything else.
 import { describe, expect, it } from 'vitest'
 import { newId } from '#kit'
-import { env, person } from '../../../../tests/integration/helpers'
+import { env, person, setModule } from '../../../../tests/integration/helpers'
 import { production, programmer, req, season, started, venue } from './stage'
 
 const HOUR = 3_600_000
@@ -16,6 +16,24 @@ async function performance(productionId: string, place: { venueId: string, space
 }
 
 describe('the board (PP-03)', () => {
+  it('pp-29: a festival season\'s board offers the festival\'s days inside the season, with their labels', async () => {
+    await setModule('festival', true)
+    const fest = await season({ startsOn: '2027-06-10', endsOn: '2027-06-20' })
+    const planId = await started(fest.slug)
+    const festivalId = newId('fvl')
+    await env.DB.prepare('INSERT INTO festival_festivals (id, season_id, state, created_at, updated_at) VALUES (?, ?, \'draft\', 0, 0)').bind(festivalId, fest.id).run()
+    for (const [day, label] of [['2027-06-08', 'Before'], ['2027-06-12', 'Opening'], ['2027-06-14', null]] as const)
+      await env.DB.prepare('INSERT INTO festival_days (festival_id, operating_day, label, created_at, updated_at) VALUES (?, ?, ?, 0, 0)').bind(festivalId, day, label).run()
+    const board = await req(programmer, 'GET', `/api/programme-planning/plans/${planId}/board`)
+    expect(board.status, JSON.stringify(board.body)).toBe(200)
+    expect(board.body.days.map((d: { day: string, label: string | null }) => [d.day, d.label])).toEqual([['2027-06-12', 'Opening'], ['2027-06-14', null]])
+    expect(board.body).toMatchObject({ before: null, after: null })
+    const asked = await req(programmer, 'GET', `/api/programme-planning/plans/${planId}/board?day=2027-06-13`)
+    expect(asked.body.days[0].day).toBe('2027-06-12')
+    await setModule('festival', false)
+    expect((await req(programmer, 'GET', `/api/programme-planning/plans/${planId}/board`)).body.days[0].day).toBe('2027-06-10')
+  })
+
   it('reads the fourteen-day stretch holding a day, with the days either side', async () => {
     const planId = await started((await season({ startsOn: '2027-01-10', endsOn: '2027-03-20' })).slug)
     const first = await req(programmer, 'GET', `/api/programme-planning/plans/${planId}/board`)
