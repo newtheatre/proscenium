@@ -199,7 +199,7 @@ Any module may import core's services without listing core: `import { notifyAddr
   `POST /api/core/files?slot=<id>&owner=<record id>` and are checked and cleaned by a job.
 - `storeFile(unit, { slot, ownerType, ownerId, bytes, mediaType, title?, expiresAt? })` for a file
   your module makes itself, such as a download: it is ready and attached in your unit, with no
-  upload check. Its slot says `source: 'server'` (and only such a slot may accept `json`, `zip` or
+  upload check. The kit audits both the pending row it commits first and the attach in your unit. Its slot says `source: 'server'` (and only such a slot may accept `json`, `zip` or
   `csv`); nobody can upload into it. With `expiresAt` the files sweep removes it, bytes and row,
   once that passes, and it is not served after. `storedFileBytes(fileId, { type, id })` gives a
   ready file's bytes back to the module that owns it, for a route that serves the file itself (an
