@@ -33,6 +33,7 @@ What the build has settled that the parts above leave open, slice by slice.
 - **A6.** Withdrawing (`.../withdraw`) discards a draft, or withdraws a sent version until it is answered and moves the offer back to enquiry.
 - **Screens.** The engagement page gains an Agreement tab: versions newest first with their state and who answered, Change terms (prefilled from the latest version, fields by deal type), and Send, Discard, Withdraw and Record a paper answer in each version's menu. Your companies links each engagement to Your engagement (`/account/companies/<engagement>`), which so far shows the terms and clauses with Accept and Decline; calls, people and guests join it with their slices.
 - **Settlement notes (BC-41).** Companies declares `companies.settlement-note` (contract `server/points/settlement-note.ts`): each contributing module gives `lines(engagement)`, read live. `GET /api/companies/engagements/<id>/settlements` returns them as `notes` (with each source's link for finance only), and the Settlement tab and Your engagement's settlement list them under "Awards and other notes" while there are any. They are information only: never posted, never netted and outside the balance.
+- **Funding awards (BC-39).** Companies answers Budgets' `budgets.award-company` (and so `uses` Budgets): `companiesOf(accountId)` is the unarchived companies the account, or one merged into it, is a live contact of, and `contacts(companyId)` its live contacts.
 
 ## Calls and people
 

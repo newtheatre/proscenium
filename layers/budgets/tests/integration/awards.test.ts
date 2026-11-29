@@ -26,6 +26,9 @@ import stepPost from '../../server/api/budgets/awards/[id]/step.post'
 import toPayGet from '../../server/api/budgets/to-pay/index.get'
 import voidPost from '../../server/api/budgets/claims/[id]/void.post'
 import disbursementsPost from '../../../payments/server/api/payments/disbursements/index.post'
+import fundingGet from '../../server/api/budgets/funding/index.get'
+import fundingOneGet from '../../server/api/budgets/funding/[id]/index.get'
+import answerPost from '../../server/api/budgets/funding/[id]/answer.post'
 import settlementsGet from '../../../companies/server/api/companies/engagements/[id]/settlements.get'
 
 const handle = server({
@@ -43,6 +46,9 @@ const handle = server({
   'POST /api/budgets/awards/:id/step': stepPost,
   'GET /api/companies/engagements/:id/settlements': settlementsGet,
   'GET /api/budgets/to-pay': toPayGet,
+  'GET /api/budgets/funding': fundingGet,
+  'GET /api/budgets/funding/:id': fundingOneGet,
+  'POST /api/budgets/funding/:id/answer': answerPost,
   'POST /api/budgets/claims/:id/void': voidPost,
   'POST /api/payments/disbursements': disbursementsPost,
 })
@@ -238,5 +244,53 @@ describe('BC-40: a lump sum paid as one claim', () => {
     expect((await req('POST', `/api/budgets/claims/${claim!.id}/void`, { version: 0, note: 'Paid by the parent body instead' }, treasurer)).status).toBe(200)
     expect(await figures(budgetId, lineId)).toMatchObject({ committedMinor: 30_000, actualMinor: 0 })
     expect((await ok('GET', `/api/budgets/awards/${awardId}`, undefined, manager)).award).toMatchObject({ state: 'accepted', claimedMinor: 0 })
+  })
+})
+
+describe('BC-39: the company\'s contacts answer an offer', () => {
+  let contact: Actor
+  let stranger: Actor
+  beforeAll(async () => {
+    contact = await account('Lee Lantern', [])
+    stranger = await account('Sam Stranger', [])
+    await rows('INSERT INTO companies_contacts (id, company_id, account_id, created_at, updated_at) VALUES (?, ?, ?, 0, 0)', newId('cpc'), company, contact.accountId)
+  })
+  const told = async (awardId: string) => rows<{ account_id: string }>("SELECT account_id FROM core_notifications WHERE type_key = 'budgets.award-offered' AND subject_id = ?", awardId)
+
+  it('tells the contacts of an offer, shows it to them and to nobody else, and never shows a draft', async () => {
+    const { lineId } = await approvedBudget()
+    const { awardId } = await ok('POST', '/api/budgets/awards', fields(lineId, { title: 'Costume grant' }), manager)
+    expect((await req('GET', `/api/budgets/funding/${awardId}`, undefined, contact)).status).toBe(404)
+    await step(awardId, 'offer')
+    expect(await told(awardId)).toEqual([{ account_id: contact.accountId }])
+    expect((await ok('GET', '/api/budgets/funding', undefined, contact)).awards.map((a: { id: string }) => a.id)).toContain(awardId)
+    expect((await ok('GET', `/api/budgets/funding/${awardId}`, undefined, contact)).award).toMatchObject({ title: 'Costume grant', companyName: 'Lantern Theatre Company', state: 'offered', respondBy: '2026-12-13' })
+    expect((await ok('GET', '/api/budgets/funding', undefined, stranger)).awards).toEqual([])
+    expect((await req('GET', `/api/budgets/funding/${awardId}`, undefined, stranger)).status).toBe(404)
+    expect((await req('POST', `/api/budgets/funding/${awardId}/answer`, { answer: 'accept', note: null }, stranger)).status).toBe(404)
+  })
+
+  it('lets a contact accept, recording who answered, and refuses a second answer', async () => {
+    const { budgetId, lineId } = await approvedBudget()
+    const { awardId } = await ok('POST', '/api/budgets/awards', fields(lineId), manager)
+    await step(awardId, 'offer')
+    expect((await req('POST', `/api/budgets/funding/${awardId}/answer`, { answer: 'accept', note: null }, contact)).status).toBe(200)
+    expect(await rows('SELECT state, responded_by FROM budgets_awards WHERE id = ?', awardId)).toEqual([{ state: 'accepted', responded_by: contact.accountId }])
+    expect(await committed(budgetId, lineId)).toBe(30_000)
+    expect((await req('POST', `/api/budgets/funding/${awardId}/answer`, { answer: 'decline', note: null }, contact)).body.code).toBe('budgets.award.wrong-state')
+  })
+
+  it('takes a decline with a note, and refuses an answer once the day to answer by has passed', async () => {
+    const { lineId } = await approvedBudget()
+    const declined = (await ok('POST', '/api/budgets/awards', fields(lineId), manager)).awardId
+    await step(declined, 'offer')
+    expect((await req('POST', `/api/budgets/funding/${declined}/answer`, { answer: 'decline', note: 'We have the money elsewhere' }, contact)).status).toBe(200)
+    expect((await ok('GET', `/api/budgets/awards/${declined}`, undefined, manager)).award).toMatchObject({ state: 'declined', note: 'We have the money elsewhere' })
+    const late = (await ok('POST', '/api/budgets/awards', fields(lineId), manager)).awardId
+    await step(late, 'offer')
+    setClock(Date.UTC(2026, 11, 14, 12))
+    const refused = await req('POST', `/api/budgets/funding/${late}/answer`, { answer: 'accept', note: null }, contact)
+    setClock(NOV_29)
+    expect(refused.body.code).toBe('budgets.award.too-late')
   })
 })

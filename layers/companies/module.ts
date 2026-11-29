@@ -16,7 +16,7 @@ export default defineModule({
   stability: 'experimental',
   switchable: true,
   requires: ['finance', 'payments'],
-  uses: ['forms'],
+  uses: ['forms', 'budgets'],
 
   // Part 6. Every number is a proposed default for the workshops (part 9, Q6).
   settings: defineSettings('companies', {
@@ -118,6 +118,8 @@ export default defineModule({
       { id: 'companies.mine', target: 'account' as const, side: 'audience' as const, ability: 'signed-in', component: 'CompaniesMine', order: 38, to: '/account/companies', icon: 'i-lucide-building-2', count: 'companies.mine', hideEmpty: true },
     ],
     'core.count': [{ id: 'companies.mine', file: 'mine' }],
+    // BC-39: Budgets asks who acts for a funding award's company.
+    'budgets.award-company': [{ id: 'companies' }],
     // G2: a new contact is told who added them, for which company; one who has never signed in gets the claim link.
     'core.notification-type': [{
       id: 'companies.contact-added',
