@@ -2,11 +2,12 @@
 // "Making a call"). Each move is one conditional update naming the state it expects, with its room
 // booking's statements and its event in the same unit, so a call and its room never disagree.
 import { sql } from 'drizzle-orm'
-import { first, newId, nowMs, refuse, type Actor, type UnitView } from '#kit'
+import { all, first, newId, nowMs, refuse, type Actor, type UnitView } from '#kit'
 import { requireKind, type Kind } from './kinds'
+import { clampTimes, planLineup, writeLineup, type LineupPlan } from './lineup'
 import { bookRoom, giveUpRoom, moveRoom } from './rooms'
 import { activeSchedule } from './schedules'
-import type { CallChange, CallInput, CallAnswer } from '../shared/calls'
+import type { CallChange, CallInput, CallAnswer, Lineup } from '../shared/calls'
 import type { CallState, RoomState } from '../shared/states'
 
 const FIVE_MINUTES = 300_000 // not-policy: rule C2's boundary
@@ -59,12 +60,29 @@ function checkTimes(startsAt: number, endsAt: number): void {
 /** The room booking's title: the call's own, else its kind. */
 const titleOf = (title: string | null, kind: Kind) => title ?? kind.label
 
+/** The lineup a save asks for, planned against the call's times; none when the save leaves it out. */
+async function lineupOf(call: { id: string, productionId: string, scheduleId: string, startsAt: number, endsAt: number }, input: Lineup): Promise<LineupPlan | null> {
+  if (input.units === undefined && input.people === undefined) return null
+  const current = input.units === undefined || input.people === undefined
+    ? await currentLineup(call.id)
+    : { units: [], people: [] }
+  return planLineup(call, { units: input.units ?? current.units, people: input.people ?? current.people, confirmRemoval: input.confirmRemoval })
+}
+
+/** The running order and the people named directly, as they are now; a unit's person with own times keeps them only while still called. */
+async function currentLineup(callId: string): Promise<{ units: NonNullable<Lineup['units']>, people: (NonNullable<Lineup['people']>[number] & { timesOnly: boolean })[] }> {
+  const units = await all<{ unit_id: string, at_local: string | null }>('SELECT unit_id, at_local FROM rehearsals_call_units WHERE call_id = ? ORDER BY sort', callId)
+  const people = await all<{ account_id: string, from_at: number | null, until_at: number | null, source: string }>('SELECT account_id, from_at, until_at, source FROM rehearsals_call_people WHERE call_id = ? AND (source = \'added\' OR from_at IS NOT NULL OR until_at IS NOT NULL)', callId)
+  return { units: units.map(u => ({ unitId: u.unit_id, atLocal: u.at_local })), people: people.map(p => ({ accountId: p.account_id, fromAt: p.from_at, untilAt: p.until_at, timesOnly: p.source === 'unit' })) }
+}
+
 /** C1 to C6 and B1: a draft call, with its room booking when it is in a room. */
 export async function makeCall(unit: UnitView, actor: Actor, input: CallInput): Promise<CallAnswer> {
   const schedule = await activeSchedule(input.productionId)
   checkTimes(input.startsAt, input.endsAt)
   const kind = await requireKind(input.kindTermId)
   const callId = newId('rhcl')
+  const plan = await lineupOf({ id: callId, productionId: input.productionId, scheduleId: schedule.id, startsAt: input.startsAt, endsAt: input.endsAt }, input)
   const roomState: RoomState = input.bookableId
     ? await bookRoom(unit, actor, { callId, productionId: input.productionId, bookableId: input.bookableId, startsAt: input.startsAt, endsAt: input.endsAt, title: titleOf(input.title, kind), kind })
     : 'none'
@@ -74,7 +92,8 @@ export async function makeCall(unit: UnitView, actor: Actor, input: CallInput): 
       ${input.notes}, ${input.privateNotes}, ${actor.accountId!}, ${at}, ${at}
     WHERE EXISTS (SELECT 1 FROM rehearsals_schedules WHERE id = ${schedule.id} AND state = 'active')`)
     .expect(1, { code: 'rehearsals.closed', reason: 'This rehearsal schedule closed just now.' })
-  unit.audit({ action: 'create', record: ['rehearsals.call', callId] })
+  if (plan) writeLineup(unit, plan)
+  unit.audit({ action: 'create', record: ['rehearsals.call', callId], detail: { called: plan?.people.length ?? 0 } })
   return { callId, roomState }
 }
 
@@ -112,22 +131,51 @@ async function assertChangeable(call: Call, change: CallChange): Promise<void> {
 export async function changeCall(unit: UnitView, actor: Actor, call: Call, change: CallChange): Promise<CallAnswer> {
   await assertChangeable(call, change)
   const kind = await requireKind(change.kindTermId, change.kindTermId === call.kindTermId)
+  const plan = await lineupOf({ ...call, startsAt: change.startsAt, endsAt: change.endsAt }, change)
   const roomState = await followChange(unit, actor, call, { ...change, kind })
   const t = touches(call, change)
-  const changed = call.state === 'published' && (t.when || t.where || call.notes !== change.notes)
+  const changed = isChange(call, change, plan)
   unit.add(sql`UPDATE rehearsals_calls SET kind_term_id = ${kind.id}, title = ${change.title}, starts_at = ${change.startsAt}, ends_at = ${change.endsAt},
       bookable_id = ${change.bookableId}, place = ${change.place}, room_state = ${roomState}, room_lost_reason = ${roomState === 'lost' ? sql`room_lost_reason` : null},
       notes = ${change.notes}, private_notes = ${change.privateNotes}, version = version + ${changed ? 1 : 0}, updated_at = ${nowMs()}
     WHERE id = ${call.id} AND state = ${call.state} AND version = ${call.version}`)
     .expect(1, { code: 'rehearsals.call.changed', reason: 'This call changed just now, so nothing was saved.', remedy: 'Reload it and try again.' })
-  if (changed && (t.when || t.where)) {
-    unit.announce('rehearsals.call.changed', {
-      callId: call.id, productionId: call.productionId, kindSlug: kind.slug, version: call.version + 1,
-      oldStartsAt: call.startsAt, oldEndsAt: call.endsAt, startsAt: change.startsAt, endsAt: change.endsAt,
-    }, { record: ['rehearsals.call', call.id] })
-  }
-  unit.audit({ action: 'update', record: ['rehearsals.call', call.id] })
+  if (plan) writeLineup(unit, plan)
+  else if (t.when) clampTimes(unit, call.id, change.startsAt, change.endsAt)
+  if (changed && (t.when || t.where)) announceChange(unit, call, { ...change, kind })
+  unit.audit({ action: 'update', record: ['rehearsals.call', call.id], detail: { added: plan?.added.length ?? 0, removed: plan?.removed.length ?? 0 } })
   return { callId: call.id, roomState }
+}
+
+const recasts = (plan: LineupPlan | null) => !!plan && (plan.added.length > 0 || plan.removed.length > 0)
+
+/** N1: what the people called would be told about raises a published call's version. */
+function isChange(call: Call, change: CallChange, plan: LineupPlan | null): boolean {
+  const t = touches(call, change)
+  return call.state === 'published' && (t.when || t.where || call.notes !== change.notes || recasts(plan))
+}
+
+/** N1: a published call's new time or place, announced. */
+function announceChange(unit: UnitView, call: Call, change: CallChange & { kind: Kind }): void {
+  unit.announce('rehearsals.call.changed', {
+    callId: call.id, productionId: call.productionId, kindSlug: change.kind.slug, version: call.version + 1,
+    oldStartsAt: call.startsAt, oldEndsAt: call.endsAt, startsAt: change.startsAt, endsAt: change.endsAt,
+  }, { record: ['rehearsals.call', call.id] })
+}
+
+/** RH-14, U5: a call's lineup alone, with its units' people read afresh; a published call's recast raises its version. */
+export async function changeLineup(unit: UnitView, call: Call, input: Lineup): Promise<{ added: number, removed: number }> {
+  if (call.state !== 'draft' && call.state !== 'published') refuse('rehearsals.closed', 'This call has ended or been cancelled, so it can no longer be changed.', { status: 409 })
+  if (call.startsAt <= nowMs()) refuse('rehearsals.closed', 'This call has started, so it can no longer be changed.', { status: 409 })
+  await activeSchedule(call.productionId)
+  const current = await currentLineup(call.id)
+  const plan = await planLineup(call, { units: input.units ?? current.units, people: input.people ?? current.people, confirmRemoval: input.confirmRemoval })
+  const changed = call.state === 'published' && recasts(plan)
+  unit.add(sql`UPDATE rehearsals_calls SET version = version + ${changed ? 1 : 0}, updated_at = ${nowMs()} WHERE id = ${call.id} AND state = ${call.state} AND version = ${call.version}`)
+    .expect(1, { code: 'rehearsals.call.changed', reason: 'This call changed just now, so nothing was saved.', remedy: 'Reload it and try again.' })
+  writeLineup(unit, plan)
+  unit.audit({ action: 'update', record: ['rehearsals.call', call.id], detail: { added: plan.added.length, removed: plan.removed.length } })
+  return { added: plan.added.length, removed: plan.removed.length }
 }
 
 /** S4: one draft call published on its own, before it starts. */

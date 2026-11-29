@@ -36,6 +36,7 @@
   "rehearsals.settings.reports.send-to.options.leads": "The production's leads only",
   "rehearsals.settings.attendance.keep-for.label": "Keep each person's call record for",
   "rehearsals.settings.attendance.keep-for.help": "How long after a call each person's response and attendance are kept. After that only the counts remain.",
+  "rehearsals.abilities.schedule.read.label": "See a production's published rehearsal calls",
   "rehearsals.abilities.schedule.view.label": "See a production's rehearsal drafts and private notes",
   "rehearsals.abilities.schedule.manage.label": "Run a production's rehearsals",
   "rehearsals.abilities.settings.manage.label": "Change the rehearsal settings",

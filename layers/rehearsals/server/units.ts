@@ -4,6 +4,7 @@ import { sql } from 'drizzle-orm'
 import { all, first, nowMs, refuse, type UnitView } from '#kit'
 import { listTeam, type TeamRow } from '#modules/productions'
 import { unitPeople, units } from './db/schema'
+import { followUnit, type Affected } from './lineup'
 import { activeSchedule, getSchedule, type Schedule } from './schedules'
 import type { ParsedUnit, UnitChange, UnitInput, UnitPeopleInput } from '../shared/units'
 
@@ -89,8 +90,8 @@ export async function orderUnits(unit: UnitView, productionId: string, ids: stri
   unit.audit({ action: 'update', record: ['rehearsals.schedule', schedule.id], detail: { ordered: ids.length } })
 }
 
-/** RH-09, U2: who is in a unit, as a whole set; everyone named is on the production's team now. */
-export async function setUnitPeople(unit: UnitView, productionId: string, unitId: string, input: UnitPeopleInput): Promise<{ added: string[], removed: string[] }> {
+/** RH-09, RH-14: the unit's whole set of people; its drafts follow and its published calls ahead are listed (U5). */
+export async function setUnitPeople(unit: UnitView, productionId: string, unitId: string, input: UnitPeopleInput): Promise<{ added: string[], removed: string[], published: Affected[] }> {
   const found = await requireUnit(productionId, unitId)
   await activeSchedule(productionId)
   const team = new Set((await listTeam(productionId)).map(m => m.accountId))
@@ -102,6 +103,7 @@ export async function setUnitPeople(unit: UnitView, productionId: string, unitId
   if (after.size) unit.insertSet(unitPeople, [...after].map(([accountId, part]) => ({ unitId, accountId, part })))
   const added = [...after.keys()].filter(a => !before.has(a))
   const removed = [...before].filter(a => !after.has(a))
-  unit.audit({ action: 'update', record: ['rehearsals.schedule', found.scheduleId], detail: { unit: unitId, added: added.length, removed: removed.length } })
-  return { added, removed }
+  const published = await followUnit(unit, unitId, { added, removed })
+  unit.audit({ action: 'update', record: ['rehearsals.schedule', found.scheduleId], detail: { unit: unitId, added: added.length, removed: removed.length, published: published.length } })
+  return { added, removed, published }
 }

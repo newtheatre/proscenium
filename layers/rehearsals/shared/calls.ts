@@ -15,14 +15,27 @@ const fields = {
   notes: words(2000), // not-policy: part 2's bound
   privateNotes: words(2000), // not-policy: part 2's bound
 }
+// U1 and U4: the running order, and people named directly or given their own times. Left out, a
+// change keeps the call's lineup as it is.
+const lineup = {
+  units: z.array(z.object({ unitId: id, atLocal: z.string().regex(/^[0-2]\d:[0-5]\d$/).nullish().transform(v => v ?? null) }).strict()).max(100).optional(), // not-policy: far beyond any call's running order
+  people: z.array(z.object({ accountId: id, fromAt: instant.nullish().transform(v => v ?? null), untilAt: instant.nullish().transform(v => v ?? null) }).strict()).max(300).optional(), // not-policy: far beyond any company
+  // N2: removing people already told about the call needs saying so.
+  confirmRemoval: z.boolean().optional(),
+}
+export type Lineup = { units?: { unitId: string, atLocal: string | null }[], people?: { accountId: string, fromAt: number | null, untilAt: number | null }[], confirmRemoval?: boolean }
+
 const onePlace = (v: { bookableId: string | null, place: string | null }) => (v.bookableId === null) !== (v.place === null)
 const ONE_PLACE = { message: 'Choose a room, or say where it is.', path: ['place'] }
 
-export const callInput = z.object({ productionId: id, ...fields }).strict().refine(onePlace, ONE_PLACE)
+export const callInput = z.object({ productionId: id, ...fields, ...lineup }).strict().refine(onePlace, ONE_PLACE)
 export type CallInput = z.infer<typeof callInput>
 
-export const callChange = z.object(fields).strict().refine(onePlace, ONE_PLACE)
+export const callChange = z.object({ ...fields, ...lineup }).strict().refine(onePlace, ONE_PLACE)
 export type CallChange = z.infer<typeof callChange>
+
+// RH-14, U5: a call's lineup on its own; what is left out is kept, so an empty body re-reads its units.
+export const lineupChange = z.object(lineup).strict()
 
 export const cancelInput = z.object({ note: z.string().trim().min(1).max(300) }).strict() // not-policy: part 2's bound
 

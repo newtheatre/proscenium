@@ -14,6 +14,7 @@ import changeCall from '../../server/api/rehearsals/calls/[id]/index.patch'
 import deleteCall from '../../server/api/rehearsals/calls/[id]/index.delete'
 import publishCall from '../../server/api/rehearsals/calls/[id]/publish.post'
 import cancelCall from '../../server/api/rehearsals/calls/[id]/cancel.post'
+import seedPositions from '../../../productions/server/listeners/positions'
 import { CALL_KIND_VOCABULARY } from '../../shared/states'
 
 export const app = server({
@@ -89,6 +90,25 @@ export async function kind(slug = 'rehearsal'): Promise<string> {
   await inContext(() => ensureVocabularies('rehearsals'))
   const [term] = await rows<{ id: string }>('SELECT id FROM core_terms WHERE vocabulary_key = ? AND slug = ?', CALL_KIND_VOCABULARY, slug)
   return term!.id
+}
+
+/** The production team's positions, which a team member needs one of. */
+export async function positions(): Promise<void> {
+  await inContext(async () => {
+    const unit = createUnit()
+    await seedPositions({ payload: { moduleId: 'productions' } } as never, unit.view())
+    await unit.commit()
+  })
+}
+
+/** An account on the production's team. */
+export async function castMember(productionId: string, name: string): Promise<string> {
+  const accountId = newId('acc')
+  await env.DB.prepare('INSERT INTO core_accounts (id, name, origin, created_at) VALUES (?, ?, \'staff\', ?)').bind(accountId, name, Date.now()).run()
+  const [position] = await rows<{ id: string }>('SELECT id FROM productions_positions WHERE archived_at IS NULL ORDER BY sort LIMIT 1')
+  await env.DB.prepare('INSERT INTO productions_team_members (id, production_id, account_id, position_id, joined_on, created_at) VALUES (?, ?, ?, ?, \'2026-11-01\', ?)')
+    .bind(newId('ptm'), productionId, accountId, position!.id, Date.now()).run()
+  return accountId
 }
 
 export const callRow = (id: string) => rows<{ state: string, room_state: string, room_lost_reason: string | null, starts_at: number, version: number }>(

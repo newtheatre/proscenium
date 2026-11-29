@@ -46,12 +46,13 @@ export default defineModule({
 
   // Part 6, declared as the routes that need them land. Your own calls need no ability.
   abilities: defineAbilities('rehearsals', {
-    'schedule.view': ability({ on: 'rehearsals.schedule', audit: false }),
+    'schedule.read': ability({ on: 'rehearsals.schedule', audit: false }),
+    'schedule.view': ability({ on: 'rehearsals.schedule', audit: false, implies: ['schedule.read'] }),
     'schedule.manage': ability({ on: 'rehearsals.schedule', implies: ['schedule.view'] }),
     'settings.manage': ability({ risk: 'privileged' }),
   }),
-  // A team lead runs the schedule (R3-28). The team member's schedule.read comes with the read slice.
-  factOffers: { 'productions.team-lead': ['rehearsals.schedule.manage'] },
+  // R3-28: a team lead runs the schedule; a team member reads its published calls (rule V2).
+  factOffers: { 'productions.team-lead': ['rehearsals.schedule.manage'], 'productions.team-member': ['rehearsals.schedule.read'] },
 
   tables,
 
