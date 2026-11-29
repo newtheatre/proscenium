@@ -257,7 +257,21 @@ export default defineModule({
     }, ...SESSION_NOTICES],
     'core.requirement': [{ id: 'training', file: 'training' }],
     'core.record-tab': [{ id: 'training.account', record: 'core.account', ability: 'training.record.view', component: 'TrainingAccountTab', order: 40 }],
-    'core.count': [{ id: 'training.sessions-unmarked', file: 'sessions-unmarked' }, { id: 'training.evidence-waiting', file: 'evidence-waiting' }],
+    'core.count': [
+      { id: 'training.sessions-unmarked', file: 'sessions-unmarked' },
+      { id: 'training.evidence-waiting', file: 'evidence-waiting' },
+      { id: 'training.lapsing-soon', file: 'lapsing-soon' },
+      { id: 'training.members-home', file: 'members-home' },
+      { id: 'training.teaching-waiting', file: 'teaching-waiting' },
+    ],
+    // Part 5, "Home cards": each is absent while its count is nought.
+    'core.home-card': [
+      { id: 'training.evidence', home: 'console', ability: 'training.evidence.verify', component: 'TrainingEvidenceCard', urgency: 'today', count: 'training.evidence-waiting' },
+      { id: 'training.sessions', home: 'console', ability: 'training.session.manage', component: 'TrainingSessionsCard', urgency: 'today', count: 'training.sessions-unmarked' },
+      { id: 'training.lapsing', home: 'console', ability: 'training.record.view', component: 'TrainingLapsingCard', urgency: 'info', count: 'training.lapsing-soon' },
+      { id: 'training.mine', home: 'members', ability: 'training.course.view', component: 'TrainingMineCard', urgency: 'info', count: 'training.members-home' },
+      { id: 'training.teaching', home: 'members', ability: 'training.teaching.view', component: 'TrainingTeachingCard', urgency: 'info', count: 'training.teaching-waiting' },
+    ],
     // Part 5, "Navigation entries": each is added with its screens.
     'core.navigation': [
       { id: 'training.home', menu: 'members', to: '/members/training', icon: 'i-lucide-graduation-cap', ability: 'training.course.view', order: 50 },
@@ -303,6 +317,10 @@ export default defineModule({
       'training.evidence.submitted': event({ version: 1, payload: z.object({ evidenceId: z.string(), courseId: z.string() }), internal: true }),
       'training.evidence.decided': event({ version: 1, payload: z.object({ evidenceId: z.string(), accountId: z.string(), state: z.enum(['verified', 'rejected']) }), internal: true }),
       'training.competency.routes-changed': event({ version: 1, payload: z.object({ competencyId: z.string() }), internal: false }),
+    },
+    // Each step source's confirming event, read again for that person (H2).
+    listens: {
+      'front-of-house.shadow.confirmed': 'step-source-confirmed',
     },
   },
 
