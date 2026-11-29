@@ -46,6 +46,13 @@ export const notificationTypes = [{
   variables: { ...aboutCall, note: text },
   wording: { 'en-GB': { subject: 'Cancelled: {{ call }}, {{ when }}', body: '**{{ call }}** for {{ production }} on {{ when }} is cancelled.\n\n{{ note }}', action: 'See the schedule' } },
 }, {
+  // L1: the production cancelled or withdrawn, once to each person, listing the calls they had.
+  id: 'rehearsals.production.cancelled',
+  ...told,
+  link: '/account/rehearsals',
+  variables: { production: text, slug: text, calls: text },
+  wording: { 'en-GB': { subject: 'Rehearsals cancelled: {{ production }}', body: '{{ production }} has been cancelled, so its rehearsals are too. These were your calls:\n\n{{ calls }}', action: 'See your calls' } },
+}, {
   // N2: someone taken off a published call they had been told about.
   id: 'rehearsals.call.uncalled',
   ...told,

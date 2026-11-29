@@ -34,7 +34,7 @@ export default defineModule({
     'rooms.warn-before': setting.duration({ default: '48h', min: '1h', max: '14d', units: ['day', 'hour'], change, audience: 'staff' }),
     'attendance.enabled': setting.boolean({ default: false, change, audience: 'staff' }),
     'reports.send-to': setting.choice({ default: 'team-without-cast', options: ['team', 'team-without-cast', 'leads'], change, audience: 'staff' }),
-    'attendance.keep-for': setting.duration({ default: '2y', min: '90d', max: '7y', units: ['year', 'month', 'day'], change, audience: 'staff', onChange: 'confirm' }),
+    'attendance.keep-for': setting.duration({ default: '2y', min: '90d', max: '7y', units: ['year', 'month', 'day'], change, audience: 'public', quotable: true, onChange: 'confirm' }),
   }),
 
   // A grant on a production reaches its schedule, calls and reports (part 4).
@@ -50,6 +50,8 @@ export default defineModule({
     'schedule.view': ability({ on: 'rehearsals.schedule', audit: false, implies: ['schedule.read'] }),
     'schedule.manage': ability({ on: 'rehearsals.schedule', implies: ['schedule.view'] }),
     'settings.manage': ability({ risk: 'privileged' }),
+    // RH-51 (R3-27): each person's hours attended, read only through Reports' person figures.
+    'person-hours.read': ability({ risk: 'privileged', audit: 'read' }),
   }),
   // R3-28: a team lead runs the schedule; a team member reads its published calls (rule V2).
   factOffers: { 'productions.team-lead': ['rehearsals.schedule.manage'], 'productions.team-member': ['rehearsals.schedule.read'] },
@@ -74,6 +76,10 @@ export default defineModule({
       'spaces.booking.bumped': 'room-changed',
       'spaces.booking.cancelled': 'room-changed',
       'spaces.booking.changed': 'room-changed',
+      // U3 and L1: the team and the production moving on.
+      'productions.team-member.left': 'team-left',
+      'core.production.cancelled': 'production-closed',
+      'core.production.withdrawn': 'production-closed',
     },
   },
 
@@ -101,12 +107,19 @@ export default defineModule({
     ],
     // Part 5: the members' workspace tab. Team members reach it with schedule.read once it lands.
     'core.navigation': [{ id: 'rehearsals.mine', menu: 'account', group: 'theatre', to: '/account/rehearsals', icon: 'i-lucide-clapperboard', ability: 'signed-in', order: 33, count: 'rehearsals.mine', hideEmpty: true }, { id: 'rehearsals.week', menu: 'console', group: 'programme', section: 'everyday', to: '/console/rehearsals', icon: 'i-lucide-calendar-range', ability: 'rehearsals.schedule.view', order: 20 }, { id: 'rehearsals.kinds', menu: 'admin', group: 'modules', to: '/admin/modules/rehearsals/kinds', icon: 'i-lucide-clapperboard', ability: 'rehearsals.settings.manage', order: 60 }],
+    // RH-39: published calls on the production's timeline.
+    'productions.schedule-entry': [{ id: 'rehearsals.calls', file: 'calls' }],
     'productions.workspace-tab': [{ id: 'rehearsals.rehearsals', ability: 'rehearsals.schedule.view', component: 'RehearsalsWorkspaceTab', order: 30 }],
+    'core.privacy-record': [{ id: 'rehearsals.calls', holds: 'Which rehearsals you were called to, whether you said you could come and whether you came', why: 'To plan rehearsals and, where the production takes attendance, to know who came', basis: 'Our legitimate interests in running rehearsals', keptFor: 'rehearsals.attendance.keep-for', order: 500 }],
     'core.notification-topic': notificationTopics,
     'core.notification-type': notificationTypes,
     // V4: each person's own published calls in core's one calendar feed, titled by production and kind only.
     // My account lists My rehearsals once the person has a call to go to.
-    'core.count': [{ id: 'rehearsals.mine', file: 'mine' }],
+    'core.count': [{ id: 'rehearsals.mine', file: 'mine' }, { id: 'rehearsals.actions', file: 'actions' }],
+    // I-24 (R3-27): hours attended per person, for Reports only.
+    'core.person-measure': [{ id: 'rehearsals.person-hours-attended', file: 'person-hours-attended' }],
+    // R2: a department's open report actions, on its lead's home in the members' area.
+    'core.home-card': [{ id: 'rehearsals.actions', home: 'members', ability: 'signed-in', component: 'RehearsalsActionsCard', urgency: 'info', count: 'rehearsals.actions' }],
     'core.calendar-feed': [{ id: 'rehearsals.calls', file: 'calls', from: ['core_productions.title', 'core_terms.label', 'core_venues.name', 'core_spaces.name'] }],
     // F3: published calls are commitments for other planners' warnings; each unit is a group to plan for.
     'core.person-busy': [{ id: 'rehearsals.calls', file: 'calls' }],
