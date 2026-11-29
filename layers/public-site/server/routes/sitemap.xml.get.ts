@@ -1,6 +1,7 @@
 // The sitemap search engines read (public site; C-47): the theatre's own pages from
 // site/content/pages (less those kept from search engines), what's on and the archive, and every public production, venue and season.
 // Past shows leave it while they are not public; with the public site off it is not found.
+import { setResponseHeaders } from '#kit/headers'
 import { bindings } from '#kit/bindings'
 import { defineHandler, getRequestHeader, getRequestURL, setResponseStatus } from 'nuxt/server'
 import { queryCollection } from '@nuxt/content/server'
@@ -30,7 +31,7 @@ export default defineHandler(async (event) => {
       ...await publicProgrammePaths({ pastVisible, productionBase: await productionBase() }),
     ])]
     const origin = await siteOrigin()
-    for (const [name, value] of Object.entries({ 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=3600' })) event.res.headers.set(name, String(value)) // not-policy: an hour's caching for crawlers
+    setResponseHeaders(event, { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=3600' }) // not-policy: an hour's caching for crawlers
     return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths.map(p => `  <url><loc>${escape(origin + p)}</loc></url>`).join('\n')}\n</urlset>\n`
   })
 })

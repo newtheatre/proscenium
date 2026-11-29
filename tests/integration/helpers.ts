@@ -78,7 +78,7 @@ export function person(abilities: string[], extra: Partial<Actor> = {}): Actor {
 
 /** A web handler over the given routes, with the test Worker's bindings as Nitro would pass them. */
 export function server(routes: Record<string, unknown>): (request: Request) => Promise<Response> {
-  const app = new H3({ onRequest(event) { event.req.runtime = { name: 'test', cloudflare: { env, context: { waitUntil() {} } } } as never } })
+  const app = new H3({ onRequest(event) { testRuntime(event) } })
   for (const [route, handler] of Object.entries(routes)) {
     const [method, path] = route.split(' ') as [string, string]
     app.on(method as HTTPMethod, path, handler as EventHandler)
@@ -91,4 +91,9 @@ export function call(handle: (request: Request) => Promise<Response>, method: st
   const headers: Record<string, string> = { 'content-type': 'application/json', 'host': 'test', ...options.headers }
   if (options.actor) headers['x-test-actor'] = JSON.stringify(options.actor)
   return handle(new Request(`http://test${path}`, { method, headers, body: options.body === undefined ? undefined : JSON.stringify(options.body) }))
+}
+
+/** What Nitro v3 puts on a request: the Worker's bindings, read by the kit from event.req.runtime. */
+export function testRuntime(event: { req: object }): void {
+  (event.req as { runtime?: unknown }).runtime = { name: 'test', cloudflare: { env, context: { waitUntil() {} } } }
 }

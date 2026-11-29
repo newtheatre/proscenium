@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { H3, getQuery } from 'h3'
 import { defineRoute, linkTokens, log } from '#kit'
-import { env, inContext, performance } from './helpers'
+import { inContext, performance, testRuntime } from './helpers'
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -23,7 +23,7 @@ describe('linkTokens', () => {
 describe('a route that declares a token in its path', () => {
   const errors: Error[] = []
   const app = new H3({
-    onRequest(event) { event.req.runtime = { name: 'test', cloudflare: { env, context: { waitUntil() {} } } } as never },
+    onRequest(event) { testRuntime(event) },
     onError(error) { errors.push(error) },
   })
   app.get('/api/seats/tickets/:token', defineRoute({ public: true, rateLimit: 'default', tokens: ['token'] }, async (event, { unit }) => {

@@ -9,7 +9,7 @@ import siteOriginRedirect from '../../../server/middleware/00.site-origin'
 import health from '../../../server/contributions/core.health-check/site-origin'
 import { Authenticator } from './authenticator'
 import { Browser, clearSetting, env, leaveIdentity, reset, setSetting, setUpOwner, signInByEmail, useIdentity } from './helpers'
-import { inContext, rows } from '../../../../../tests/integration/helpers'
+import { inContext, rows, testRuntime } from '../../../../../tests/integration/helpers'
 
 beforeAll(useIdentity)
 afterAll(leaveIdentity)
@@ -44,7 +44,7 @@ describe('the site\'s one origin', () => {
   })
 
   it('redirects a read on another host to the same address on the origin, but not the health probe or a webhook', async () => {
-    const app = new H3({ onRequest(event) { event.req.runtime = { name: 'test', cloudflare: { env, context: { waitUntil() {} } } } as never } })
+    const app = new H3({ onRequest(event) { testRuntime(event) } })
     app.use(siteOriginRedirect)
     app.get('/**', () => 'page')
     app.post('/**', () => 'changed')

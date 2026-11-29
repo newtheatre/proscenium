@@ -6,9 +6,9 @@ import { H3 } from 'h3'
 import { changeSetting, createUnit } from '#kit'
 import gate from '../../server/middleware/10.maintenance'
 import state from '../../server/api/maintenance/state.get'
-import { env, inContext, person, rows, setModule } from '../../../../tests/integration/helpers'
+import { env, inContext, person, rows, setModule, testRuntime } from '../../../../tests/integration/helpers'
 
-const app = new H3({ onRequest(event) { event.req.runtime = { name: 'test', cloudflare: { env, context: { waitUntil() {} } } } as never } })
+const app = new H3({ onRequest(event) { testRuntime(event) } })
 app.use(gate)
 app.get('/api/maintenance/state', state)
 app.all('/**', () => 'the page')

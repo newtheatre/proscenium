@@ -1,16 +1,13 @@
 // Serves a stored file at /files/<id> (C-23, C-25). Only a ready file is served. Public files are
 // cached; anything else answers "not found" to anyone who may not see it, so its existence does not
 // leak. An SVG is served with a policy that stops it running anything, even after cleaning.
+import { setResponseHeaders } from '#kit/headers'
 import { bindings } from '#kit/bindings'
-import { defineHandler, getRequestHeader, getRouterParam, setResponseStatus, type RequestEvent } from 'nuxt/server'
+import { defineHandler, getRequestHeader, getRouterParam, setResponseStatus } from 'nuxt/server'
 import { runInContext } from '#kit/context'
 import { useAccessProvider } from '#kit/access'
 import { first, isId, nowMs, files as store } from '#kit'
 import { mayReadRecordFile } from '../../files/service'
-
-function setHeaders(event: RequestEvent, headers: Record<string, string>): void {
-  for (const [name, value] of Object.entries(headers)) event.res.headers.set(name, value)
-}
 
 export default defineHandler(async (event) => {
   const env = bindings(event)
@@ -48,7 +45,7 @@ export default defineHandler(async (event) => {
     }
     if (getRequestHeader(event, 'if-none-match') === etag) {
       setResponseStatus(event, 304) // not-policy: HTTP status
-      setHeaders(event, headers)
+      setResponseHeaders(event, headers)
       return null
     }
     const object = await store.get(row.object_key)
