@@ -2,7 +2,7 @@
 // changing its details, archiving and restoring it, and what the console's list and record show.
 import { z } from 'zod'
 import { all, first, newId, nowMs, refuse } from '#kit'
-import type { Actor, UnitOfWork } from '#kit'
+import type { Actor, UnitOfWork, UnitView } from '#kit'
 import { setProductionCompanyName } from '#modules/core'
 import { LIMITS, nameKey } from '../shared/companies'
 
@@ -51,7 +51,7 @@ export async function requireCompany(id: string): Promise<Company> {
 }
 
 /** Rule G1: a name unique among unarchived companies, ignoring case. A near match only warns (`nearMatches`). */
-export async function createCompany(unit: UnitOfWork, actor: Actor, input: z.infer<typeof companyInput>): Promise<string> {
+export async function createCompany(unit: UnitView, actor: Actor, input: z.infer<typeof companyInput>): Promise<string> {
   const id = newId('cpy')
   const at = nowMs()
   const taken = await first<{ name: string }>('SELECT name FROM companies_companies WHERE lower(name) = lower(?) AND archived_at IS NULL', input.name)
