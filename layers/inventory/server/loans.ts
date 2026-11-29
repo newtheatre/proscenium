@@ -5,6 +5,7 @@ import { sql, type SQL } from 'drizzle-orm'
 import { newId, nowMs, refuse, useDb, type UnitView } from '#kit'
 import { dayBounds, operatingDayOf } from '#modules/core'
 import { canMove, LINE_MOVES, LOAN_MOVES, movesInto, type CancelReason, type LineState, type LoanKind, type LoanState } from '../shared/states'
+import { diaries } from './diaries'
 import { CLASH, freeSql, whyNotFree, type Taken, type Window } from './promise'
 
 export interface Loan {
@@ -25,7 +26,7 @@ const MOVED = { code: 'inventory.loan.moved', reason: 'Someone else has just cha
 
 /** The loan's window: from its start to the close of the due-back date's operating day (L8). */
 export async function windowFor(startsAt: number, dueBackOn: string): Promise<Window> {
-  return { from: startsAt, to: (await dayBounds(dueBackOn)).end, startDay: await operatingDayOf(startsAt) }
+  return { from: startsAt, to: (await dayBounds(dueBackOn)).end, startDay: await operatingDayOf(startsAt), diary: await diaries() }
 }
 
 export async function getLoan(id: string): Promise<Loan | null> {
@@ -145,7 +146,7 @@ export async function failingLines(loan: Loan, w: Window, lines: Line[]): Promis
   return out
 }
 
-/** Each failing line and why, for the screen: `not-usable`, or `taken` with the loans in the way. */
+/** Each failing line and why, for the screen: `not-usable`, `booked`, or `taken` with the loans in the way. */
 export const describe = (failing: Failing[]): Record<string, string> =>
   Object.fromEntries(failing.map(f => [f.lineId, f.why.reason === 'taken' ? `taken:${f.why.loanIds.join(',')}` : f.why.reason]))
 

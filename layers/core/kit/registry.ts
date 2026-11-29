@@ -255,6 +255,16 @@ export function buildRegistry(entries: ModuleEntry[]): Registry {
         else if (ability.decl.risk === 'privileged') fail(entry, `facts.${key}.defaults`, `"${name}" is privileged, so the theatre must confirm it itself`)
       }
     }
+    for (const [fact, abilities] of Object.entries(m.factOffers ?? {})) {
+      const owner = r.facts.get(fact)?.module
+      if (!owner) fail(entry, `factOffers.${fact}`, `"${fact}" is not a declared fact`)
+      if (owner !== 'core' && !(m.requires ?? []).includes(owner!)) fail(entry, `factOffers.${fact}`, `${owner} owns this fact, so list it in requires (uses is not enough)`)
+      for (const name of abilities) {
+        const ability = r.abilities.get(name)
+        if (!ability || ability.module !== m.id) fail(entry, `factOffers.${fact}`, `"${name}" is not an ability of ${m.id}`)
+        else if (ability.decl.risk === 'privileged') fail(entry, `factOffers.${fact}`, `"${name}" is privileged, so the theatre must confirm it itself`)
+      }
+    }
     for (const [key, table] of Object.entries(m.tables ?? {})) {
       const meta = tableMeta(table)!
       for (const [col, { meta: c }] of Object.entries(meta.columns)) {

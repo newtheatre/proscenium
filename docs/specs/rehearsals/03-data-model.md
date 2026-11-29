@@ -1,12 +1,12 @@
 # 2. Data model
 
-Rehearsals owns `nine tables, all named rehearsals_*, with seven` id prefixes, all starting `rh`. It adds no column to a core, Productions or Spaces table: a call finds its room booking through Spaces' `bookingOfOrigin`, and its people through Productions' `listTeam`.
+Rehearsals owns ten tables, all named `rehearsals_*`, with seven id prefixes, all starting `rh`. It adds no column to a core, Productions or Spaces table: a call finds its room booking through Spaces' `bookingOfOrigin`, and its people through Productions' `listTeam`.
 
 ## Reading the tables
 
 Each table is in the layout the Foundations data-class registry fixes: a line of options, then one row per column. Types, classes and erasure behaviours are Foundations' own. `created_at`, and `updated_at` where rows change, are left out: both are timestamps, internal, kept. An instant is a timestamp in UTC milliseconds. A local time is text `HH:MM` in the theatre's time zone; a local date is text `YYYY-MM-DD`.
 
-## All nine tables
+## The tables
 
 | Table | Prefix | Holds | Rows grow with |
 | --- | --- | --- | --- |
@@ -82,10 +82,10 @@ All seven prefixes are time-sorted and none is a secret. They were checked again
 | `state` | text | not null, one of `draft`, `published`, `cancelled`, `done` | internal | keep | Part 3 |
 | `version` | integer | not null, default 0 | internal | keep | Raised on each published change; the feed and change notices use it |
 | `sheet_id` | ref `rehearsals_sheets` | nullable | internal | keep | The issue that first published it |
-| `notes` | text | at most 2,000 characters, markdown | free text | keep | Shown to everyone called: "Bring character shoes" |
-| `private_notes` | text | at most 2,000 characters | free text | keep | Seen only by schedule managers |
+| `notes` | text | at most 2,000 characters, markdown | free text | redact | Shown to everyone called: "Bring character shoes" |
+| `private_notes` | text | at most 2,000 characters | free text | redact | Seen only by schedule managers |
 | `attendance_taken` | boolean | not null, default false | internal | keep | True once anyone's attendance is recorded |
-| `cancel_note` | text | at most 300 characters | free text | keep | Sent to the people called |
+| `cancel_note` | text | at most 300 characters | free text | redact | Sent to the people called |
 | `published_at`, `cancelled_at` | timestamp | nullable | internal | keep |  |
 
 Indexes: (`production_id`, `starts_at`); (`state`, `starts_at`) for the sweep; (`bookable_id`, `starts_at`); (`schedule_id`, `state`).
@@ -112,7 +112,7 @@ Indexes: (`production_id`, `starts_at`); (`state`, `starts_at`) for the sweep; (
 | `response` | text | not null, default `none`, one of `none`, `seen`, `cannot` | internal | keep | Rule A1 |
 | `response_note` | text | at most 300 characters | free text | redact | Why they cannot come. Seen by schedule managers only |
 | `responded_at` | timestamp | nullable | internal | keep |  |
-| `attendance` | text | nullable, one of `present`, `late`, `absent`, `excused` | personal | anonymise | Rule A4 |
+| `attendance` | text | nullable, one of `present`, `late`, `absent`, `excused` | personal | clear | Rule A4. Cleared, since the placeholder is not one of the values |
 | `attendance_note` | text | at most 200 characters | free text | redact |  |
 | `told_version` | integer | not null, default -1 | internal | keep | The call version this person was last told about (rule N3) |
 | `clash` | boolean | not null, default false | internal | keep | Set when they were called against busy time (rules W2, W3), so the call shows it without a recount |
@@ -134,7 +134,7 @@ What times a person cannot make is Availability's, not Rehearsals' (Integration 
 | `number` | integer | not null; unique with `schedule_id` | internal | keep | "Call sheet 4" |
 | `covers_from` | local date | not null | internal | keep |  |
 | `covers_to` | local date | not null, on or after `covers_from` | internal | keep |  |
-| `message` | text | at most 1,000 characters, markdown | free text | keep | The covering note at the top of every person's message |
+| `message` | text | at most 1,000 characters, markdown | free text | redact | The covering note at the top of every person's message |
 | `issued_by` | account, role actor | not null | internal | keep | onMerge alias |
 | `issued_at` | timestamp | not null | internal | keep |  |
 | `calls_published` | integer | not null | internal | keep | How many draft calls it published |
@@ -146,7 +146,7 @@ What times a person cannot make is Availability's, not Rehearsals' (Integration 
 | --- | --- | --- | --- | --- | --- |
 | `id` | id | primary key | internal | keep |  |
 | `call_id` | ref `rehearsals_calls` | not null, unique, restrict | internal | keep |  |
-| `summary` | text | at most 4,000 characters, markdown | free text | keep | What was covered, what was not |
+| `summary` | text | at most 4,000 characters, markdown | free text | redact | What was covered, what was not |
 | `written_by` | account, role actor | not null | internal | keep | onMerge alias |
 | `state` | text | not null, one of `draft`, `sent` | internal | keep | Sent is final; a correction is a new note (rule R3) |
 | `sent_at` | timestamp | nullable | internal | keep |  |
@@ -158,7 +158,7 @@ What times a person cannot make is Availability's, not Rehearsals' (Integration 
 | `id` | id | primary key | internal | keep |  |
 | `report_id` | ref `rehearsals_reports` | not null, cascade | internal | keep |  |
 | `department_term_id` | ref `core_terms` | not null | internal | keep | Core's vocabulary core`.department` |
-| `body` | text | not null, 1 to 2,000 characters | free text | keep | "Props: a second teacup, it breaks in 2.3" |
+| `body` | text | not null, 1 to 2,000 characters | free text | redact | "Props: a second teacup, it breaks in 2.3" |
 | `is_action` | boolean | not null, default false | internal | keep |  |
 | `done_at` | timestamp | nullable; only when `is_action` | internal | keep |  |
 | `done_by` | account, role actor | nullable | internal | keep | onMerge alias |
@@ -172,7 +172,7 @@ What times a person cannot make is Availability's, not Rehearsals' (Integration 
 - **The room booking.** Spaces' row, found by origin `rehearsals.call` and the call's id. `room_state` is a copy for lists, kept by rule B4.
 - **Who else is busy.** Core's `personsBusy`, asked at the moment the planner draws.
 - **Who manages.** Grants and Productions' facts, held by Identity.
-- **Call kinds.** A core vocabulary, `rehearsals.call-kind`, with one extra field per term: the Spaces purpose slug its room booking uses (part 6).
+- **Call kinds.** A core vocabulary, `rehearsals.call-kind`. A term has no extra fields, so the Spaces purpose slug a kind's room booking uses is a tenth table, `rehearsals_kind_purposes` (term id, purpose slug), holding only kinds the theatre points away from their starting purpose (part 6; as built, part 12).
 
 ## When a person is erased
 
