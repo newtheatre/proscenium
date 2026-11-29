@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "3d92c975-a3d1-415c-8805-2b28332e5525",
+  "id": "5582c7e1-483a-4dc8-af9c-2dac10015f76",
   "prevIds": [
-    "01e3a86e-0554-494b-aadb-c304632658e0"
+    "d6fff12b-17cc-44a1-9f86-1fe6f7ce4733"
   ],
   "ddl": [
     {
@@ -296,6 +296,22 @@
     },
     {
       "name": "budgets_categories",
+      "entityType": "tables"
+    },
+    {
+      "name": "budgets_claim_events",
+      "entityType": "tables"
+    },
+    {
+      "name": "budgets_claim_items",
+      "entityType": "tables"
+    },
+    {
+      "name": "budgets_claims",
+      "entityType": "tables"
+    },
+    {
+      "name": "budgets_counters",
       "entityType": "tables"
     },
     {
@@ -663,6 +679,26 @@
       "entityType": "tables"
     },
     {
+      "name": "festival_columns",
+      "entityType": "tables"
+    },
+    {
+      "name": "festival_day_notes",
+      "entityType": "tables"
+    },
+    {
+      "name": "festival_days",
+      "entityType": "tables"
+    },
+    {
+      "name": "festival_festivals",
+      "entityType": "tables"
+    },
+    {
+      "name": "festival_plan_entries",
+      "entityType": "tables"
+    },
+    {
       "name": "finance_accounts",
       "entityType": "tables"
     },
@@ -843,6 +879,10 @@
       "entityType": "tables"
     },
     {
+      "name": "fundraising_collections",
+      "entityType": "tables"
+    },
+    {
       "name": "fundraising_declaration_ends",
       "entityType": "tables"
     },
@@ -860,6 +900,14 @@
     },
     {
       "name": "fundraising_funds",
+      "entityType": "tables"
+    },
+    {
+      "name": "fundraising_grant_applications",
+      "entityType": "tables"
+    },
+    {
+      "name": "fundraising_grant_reports",
       "entityType": "tables"
     },
     {
@@ -952,6 +1000,10 @@
     },
     {
       "name": "invoicing_parties",
+      "entityType": "tables"
+    },
+    {
+      "name": "invoicing_reminders",
       "entityType": "tables"
     },
     {
@@ -9177,6 +9229,456 @@
       "entityType": "columns"
     },
     {
+      "table": "budgets_claim_events",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claim_events",
+      "name": "claim_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claim_events",
+      "name": "action",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claim_events",
+      "name": "by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claim_events",
+      "name": "at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claim_events",
+      "name": "amount_minor",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claim_events",
+      "name": "note",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claim_events",
+      "name": "disbursement_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claim_events",
+      "name": "posting_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "claim_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "spent_on",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "description",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "supplier",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "amount_minor",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "line_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "category_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "no_receipt_reason",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "approved_minor",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "part_reason",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "sort_order",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "number",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "claimant_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "request_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "title",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "state",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'draft'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "currency",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "total_minor",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "approved_minor",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "paid_minor",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "pay_route",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "declared_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "submitted_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "decided_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "first_approved_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "chased_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "expense_posting_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "version",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_counters",
+      "name": "year_starts_on",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_counters",
+      "name": "next_number",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "budgets_holders",
       "name": "budget_id",
       "type": "text",
@@ -9378,6 +9880,16 @@
     },
     {
       "table": "budgets_lines",
+      "name": "over_notified_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_lines",
       "name": "created_at",
       "type": "integer",
       "notNull": true,
@@ -9479,6 +9991,16 @@
     {
       "table": "budgets_spending_requests",
       "name": "decided_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "chased_at",
       "type": "integer",
       "notNull": false,
       "autoincrement": false,
@@ -12249,6 +12771,26 @@
     {
       "table": "core_audit",
       "name": "unit_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "core_audit",
+      "name": "subject_account_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "core_audit",
+      "name": "changes",
       "type": "text",
       "notNull": false,
       "autoincrement": false,
@@ -17797,6 +18339,446 @@
       "entityType": "columns"
     },
     {
+      "table": "festival_columns",
+      "name": "festival_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_columns",
+      "name": "space_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_columns",
+      "name": "short_label",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_columns",
+      "name": "colour",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_columns",
+      "name": "sort",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_columns",
+      "name": "shown",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "true",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_columns",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_columns",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_day_notes",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_day_notes",
+      "name": "festival_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_day_notes",
+      "name": "space_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_day_notes",
+      "name": "operating_day",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_day_notes",
+      "name": "body",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_day_notes",
+      "name": "author_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_day_notes",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_days",
+      "name": "festival_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_days",
+      "name": "operating_day",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_days",
+      "name": "label",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_days",
+      "name": "grid_from",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_days",
+      "name": "grid_until",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_days",
+      "name": "note",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_days",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_days",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_festivals",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_festivals",
+      "name": "season_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_festivals",
+      "name": "state",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'draft'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_festivals",
+      "name": "opens",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'with-plan'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_festivals",
+      "name": "opens_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_festivals",
+      "name": "announced_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_festivals",
+      "name": "word_event",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_festivals",
+      "name": "word_events",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_festivals",
+      "name": "word_festival",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_festivals",
+      "name": "info",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_festivals",
+      "name": "travel_minutes",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_festivals",
+      "name": "created_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_festivals",
+      "name": "archived_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_festivals",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_festivals",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_plan_entries",
+      "name": "account_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_plan_entries",
+      "name": "performance_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_plan_entries",
+      "name": "festival_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_plan_entries",
+      "name": "came_from",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'star'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_plan_entries",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_plan_entries",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "finance_accounts",
       "name": "id",
       "type": "text",
@@ -22727,6 +23709,166 @@
       "entityType": "columns"
     },
     {
+      "table": "fundraising_collections",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_collections",
+      "name": "collected_on",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_collections",
+      "name": "performance_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_collections",
+      "name": "space_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_collections",
+      "name": "fund_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_collections",
+      "name": "total_minor",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_collections",
+      "name": "over_limit_minor",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_collections",
+      "name": "currency",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_collections",
+      "name": "counted_by_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_collections",
+      "name": "checked_by_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_collections",
+      "name": "checked_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_collections",
+      "name": "banked_on",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_collections",
+      "name": "donation_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_collections",
+      "name": "beneficiary_name",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_collections",
+      "name": "handed_over_on",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_collections",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "fundraising_declaration_ends",
       "name": "declaration_id",
       "type": "text",
@@ -23438,6 +24580,336 @@
     },
     {
       "table": "fundraising_funds",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "title",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "funder_company_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "funder_name",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "contact_name",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "contact_email",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "fund_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "production_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "lead_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "state",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'planned'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "deadline_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "asked_minor",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "awarded_minor",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "received_minor",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "currency",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "submitted_on",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "decided_on",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "conditions",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "reason",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "funder_told",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "false",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "ended_on",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_reports",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_reports",
+      "name": "application_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_reports",
+      "name": "kind",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_reports",
+      "name": "due_on",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_reports",
+      "name": "state",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'due'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_reports",
+      "name": "sent_on",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_reports",
+      "name": "sent_by_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_reports",
+      "name": "note",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_reports",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_reports",
       "name": "updated_at",
       "type": "integer",
       "notNull": true,
@@ -25668,6 +27140,16 @@
     },
     {
       "table": "invoicing_allocations",
+      "name": "reason_term",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_allocations",
       "name": "on_date",
       "type": "text",
       "notNull": true,
@@ -26328,6 +27810,16 @@
     },
     {
       "table": "invoicing_invoices",
+      "name": "returned_note",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
       "name": "source_module",
       "type": "text",
       "notNull": false,
@@ -26413,6 +27905,26 @@
       "notNull": true,
       "autoincrement": false,
       "default": "true",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "relief_claimed_on",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "relief_claimed_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
       "generated": null,
       "entityType": "columns"
     },
@@ -26769,6 +28281,66 @@
     {
       "table": "invoicing_parties",
       "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_reminders",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_reminders",
+      "name": "invoice_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_reminders",
+      "name": "step",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_reminders",
+      "name": "notification_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_reminders",
+      "name": "sent_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_reminders",
+      "name": "created_at",
       "type": "integer",
       "notNull": true,
       "autoincrement": false,
@@ -36247,6 +37819,134 @@
       "entityType": "indexes"
     },
     {
+      "table": "budgets_claim_events",
+      "name": "budgets_claim_events_claim",
+      "columns": [
+        {
+          "value": "claim_id",
+          "isExpression": false
+        },
+        {
+          "value": "at",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "budgets_claim_items_claim",
+      "columns": [
+        {
+          "value": "claim_id",
+          "isExpression": false
+        },
+        {
+          "value": "sort_order",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "budgets_claim_items_line",
+      "columns": [
+        {
+          "value": "line_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "budgets_claims_number",
+      "columns": [
+        {
+          "value": "number",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": "number IS NOT NULL",
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "budgets_claims_posting",
+      "columns": [
+        {
+          "value": "expense_posting_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": "expense_posting_id IS NOT NULL",
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "budgets_claims_claimant",
+      "columns": [
+        {
+          "value": "claimant_id",
+          "isExpression": false
+        },
+        {
+          "value": "created_at",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "budgets_claims_state",
+      "columns": [
+        {
+          "value": "state",
+          "isExpression": false
+        },
+        {
+          "value": "submitted_at",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "budgets_claims_request",
+      "columns": [
+        {
+          "value": "request_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "budgets_holders",
       "name": "budgets_holders_account",
       "columns": [
@@ -36918,6 +38618,24 @@
       "columns": [
         {
           "value": "unit_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "core_audit",
+      "name": "core_audit_subject",
+      "columns": [
+        {
+          "value": "subject_account_id",
+          "isExpression": false
+        },
+        {
+          "value": "at",
           "isExpression": false
         }
       ],
@@ -38317,6 +40035,78 @@
       "entityType": "indexes"
     },
     {
+      "table": "festival_day_notes",
+      "name": "festival_day_notes_sheet",
+      "columns": [
+        {
+          "value": "festival_id",
+          "isExpression": false
+        },
+        {
+          "value": "space_id",
+          "isExpression": false
+        },
+        {
+          "value": "operating_day",
+          "isExpression": false
+        },
+        {
+          "value": "created_at",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "festival_festivals",
+      "name": "festival_festivals_season",
+      "columns": [
+        {
+          "value": "season_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "festival_plan_entries",
+      "name": "festival_plan_entries_festival",
+      "columns": [
+        {
+          "value": "festival_id",
+          "isExpression": false
+        },
+        {
+          "value": "account_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "festival_plan_entries",
+      "name": "festival_plan_entries_performance",
+      "columns": [
+        {
+          "value": "performance_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "finance_accounts",
       "name": "finance_accounts_code",
       "columns": [
@@ -39589,6 +41379,20 @@
       "entityType": "indexes"
     },
     {
+      "table": "fundraising_collections",
+      "name": "fundraising_collections_collected",
+      "columns": [
+        {
+          "value": "collected_on",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "fundraising_declarations",
       "name": "fundraising_declarations_donation",
       "columns": [
@@ -39797,6 +41601,80 @@
       ],
       "isUnique": true,
       "where": "state = 'active'",
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "fundraising_grant_applications_state",
+      "columns": [
+        {
+          "value": "state",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "fundraising_grant_applications_production",
+      "columns": [
+        {
+          "value": "production_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "fundraising_grant_applications_email",
+      "columns": [
+        {
+          "value": "contact_email",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "fundraising_grant_reports",
+      "name": "fundraising_grant_reports_application",
+      "columns": [
+        {
+          "value": "application_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "fundraising_grant_reports",
+      "name": "fundraising_grant_reports_due",
+      "columns": [
+        {
+          "value": "state",
+          "isExpression": false
+        },
+        {
+          "value": "due_on",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
       "origin": "manual",
       "entityType": "indexes"
     },
@@ -40509,6 +42387,42 @@
       ],
       "isUnique": false,
       "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "invoicing_reminders",
+      "name": "invoicing_reminders_invoice",
+      "columns": [
+        {
+          "value": "invoice_id",
+          "isExpression": false
+        },
+        {
+          "value": "created_at",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "invoicing_reminders",
+      "name": "invoicing_reminders_step",
+      "columns": [
+        {
+          "value": "invoice_id",
+          "isExpression": false
+        },
+        {
+          "value": "step",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": "step IN ('sent', 'before-due', 'overdue-1', 'overdue-2')",
       "origin": "manual",
       "entityType": "indexes"
     },
@@ -44064,6 +45978,81 @@
       "entityType": "fks"
     },
     {
+      "table": "budgets_claim_events",
+      "name": "fk_budgets_claim_events_claim_id_budgets_claims_id_fk",
+      "columns": [
+        "claim_id"
+      ],
+      "tableTo": "budgets_claims",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "fk_budgets_claim_items_claim_id_budgets_claims_id_fk",
+      "columns": [
+        "claim_id"
+      ],
+      "tableTo": "budgets_claims",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "fk_budgets_claim_items_line_id_budgets_lines_id_fk",
+      "columns": [
+        "line_id"
+      ],
+      "tableTo": "budgets_lines",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "fk_budgets_claim_items_category_id_budgets_categories_id_fk",
+      "columns": [
+        "category_id"
+      ],
+      "tableTo": "budgets_categories",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "fk_budgets_claims_request_id_budgets_spending_requests_id_fk",
+      "columns": [
+        "request_id"
+      ],
+      "tableTo": "budgets_spending_requests",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "budgets_holders",
       "name": "fk_budgets_holders_budget_id_budgets_budgets_id_fk",
       "columns": [
@@ -45150,6 +47139,111 @@
       "entityType": "fks"
     },
     {
+      "table": "festival_columns",
+      "name": "fk_festival_columns_festival_id_festival_festivals_id_fk",
+      "columns": [
+        "festival_id"
+      ],
+      "tableTo": "festival_festivals",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "festival_columns",
+      "name": "fk_festival_columns_space_id_core_spaces_id_fk",
+      "columns": [
+        "space_id"
+      ],
+      "tableTo": "core_spaces",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "festival_day_notes",
+      "name": "fk_festival_day_notes_festival_id_festival_festivals_id_fk",
+      "columns": [
+        "festival_id"
+      ],
+      "tableTo": "festival_festivals",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "festival_day_notes",
+      "name": "fk_festival_day_notes_space_id_core_spaces_id_fk",
+      "columns": [
+        "space_id"
+      ],
+      "tableTo": "core_spaces",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "festival_days",
+      "name": "fk_festival_days_festival_id_festival_festivals_id_fk",
+      "columns": [
+        "festival_id"
+      ],
+      "tableTo": "festival_festivals",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "festival_festivals",
+      "name": "fk_festival_festivals_season_id_core_seasons_id_fk",
+      "columns": [
+        "season_id"
+      ],
+      "tableTo": "core_seasons",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "festival_plan_entries",
+      "name": "fk_festival_plan_entries_festival_id_festival_festivals_id_fk",
+      "columns": [
+        "festival_id"
+      ],
+      "tableTo": "festival_festivals",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "finance_entries",
       "name": "fk_finance_entries_posting_id_finance_postings_id_fk",
       "columns": [
@@ -45915,6 +48009,36 @@
       "entityType": "fks"
     },
     {
+      "table": "fundraising_collections",
+      "name": "fk_fundraising_collections_fund_id_fundraising_funds_id_fk",
+      "columns": [
+        "fund_id"
+      ],
+      "tableTo": "fundraising_funds",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "fundraising_collections",
+      "name": "fk_fundraising_collections_donation_id_fundraising_donations_id_fk",
+      "columns": [
+        "donation_id"
+      ],
+      "tableTo": "fundraising_donations",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "fundraising_declaration_ends",
       "name": "fk_fundraising_declaration_ends_declaration_id_fundraising_declarations_id_fk",
       "columns": [
@@ -46026,6 +48150,36 @@
         "intent_id"
       ],
       "tableTo": "payments_intents",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "fk_fundraising_grant_applications_fund_id_fundraising_funds_id_fk",
+      "columns": [
+        "fund_id"
+      ],
+      "tableTo": "fundraising_funds",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "fundraising_grant_reports",
+      "name": "fk_fundraising_grant_reports_application_id_fundraising_grant_applications_id_fk",
+      "columns": [
+        "application_id"
+      ],
+      "tableTo": "fundraising_grant_applications",
       "columnsTo": [
         "id"
       ],
@@ -46680,6 +48834,21 @@
       "entityType": "fks"
     },
     {
+      "table": "invoicing_allocations",
+      "name": "fk_invoicing_allocations_reason_term_core_terms_id_fk",
+      "columns": [
+        "reason_term"
+      ],
+      "tableTo": "core_terms",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "invoicing_export_codes",
       "name": "fk_invoicing_export_codes_profile_id_invoicing_export_profiles_id_fk",
       "columns": [
@@ -46806,6 +48975,21 @@
         "default_account_id"
       ],
       "tableTo": "finance_accounts",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "invoicing_reminders",
+      "name": "fk_invoicing_reminders_invoice_id_invoicing_invoices_id_fk",
+      "columns": [
+        "invoice_id"
+      ],
+      "tableTo": "invoicing_invoices",
       "columnsTo": [
         "id"
       ],
@@ -48511,6 +50695,36 @@
       "entityType": "pks"
     },
     {
+      "table": "festival_columns",
+      "name": "festival_columns_pk",
+      "columns": [
+        "festival_id",
+        "space_id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "festival_days",
+      "name": "festival_days_pk",
+      "columns": [
+        "festival_id",
+        "operating_day"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "festival_plan_entries",
+      "name": "festival_plan_entries_pk",
+      "columns": [
+        "account_id",
+        "performance_id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
       "table": "forms_answers",
       "name": "forms_answers_pk",
       "columns": [
@@ -49301,6 +51515,42 @@
       "entityType": "pks"
     },
     {
+      "table": "budgets_claim_events",
+      "name": "budgets_claim_events_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "budgets_claim_items_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "budgets_claims_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "budgets_counters",
+      "name": "budgets_counters_pk",
+      "columns": [
+        "year_starts_on"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
       "table": "budgets_line_amounts",
       "name": "budgets_line_amounts_pk",
       "columns": [
@@ -49913,6 +52163,24 @@
       "entityType": "pks"
     },
     {
+      "table": "festival_day_notes",
+      "name": "festival_day_notes_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "festival_festivals",
+      "name": "festival_festivals_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
       "table": "finance_accounts",
       "name": "finance_accounts_pk",
       "columns": [
@@ -50246,6 +52514,15 @@
       "entityType": "pks"
     },
     {
+      "table": "fundraising_collections",
+      "name": "fundraising_collections_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
       "table": "fundraising_declaration_ends",
       "name": "fundraising_declaration_ends_pk",
       "columns": [
@@ -50284,6 +52561,24 @@
     {
       "table": "fundraising_funds",
       "name": "fundraising_funds_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "fundraising_grant_applications_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "fundraising_grant_reports",
+      "name": "fundraising_grant_reports_pk",
       "columns": [
         "id"
       ],
@@ -50464,6 +52759,15 @@
     {
       "table": "invoicing_parties",
       "name": "invoicing_parties_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "invoicing_reminders",
+      "name": "invoicing_reminders_pk",
       "columns": [
         "id"
       ],
@@ -51968,6 +54272,96 @@
       "entityType": "checks"
     },
     {
+      "table": "budgets_claim_events",
+      "name": "budgets_claim_events_action",
+      "value": "\"action\" IN ('submitted', 'returned', 'resubmitted', 'approved', 'declined', 'withdrawn', 'voided', 'paid', 'payment-reversed')",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_claim_events",
+      "name": "budgets_claim_events_note",
+      "value": "\"note\" IS NULL OR length(\"note\") <= 500",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "budgets_claim_items_amount",
+      "value": "\"amount_minor\" > 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "budgets_claim_items_approved",
+      "value": "\"approved_minor\" IS NULL OR \"approved_minor\" BETWEEN 0 AND \"amount_minor\"",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "budgets_claim_items_part",
+      "value": "\"approved_minor\" IS NULL OR \"approved_minor\" = \"amount_minor\" OR \"part_reason\" IS NOT NULL",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "budgets_claim_items_description",
+      "value": "length(\"description\") <= 200",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "budgets_claim_items_supplier",
+      "value": "\"supplier\" IS NULL OR length(\"supplier\") <= 80",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "budgets_claim_items_reason",
+      "value": "\"no_receipt_reason\" IS NULL OR length(\"no_receipt_reason\") <= 300",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "budgets_claim_items_part_reason",
+      "value": "\"part_reason\" IS NULL OR length(\"part_reason\") <= 300",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "budgets_claims_state",
+      "value": "\"state\" IN ('draft', 'submitted', 'returned', 'approved', 'declined', 'withdrawn', 'voided', 'paid')",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "budgets_claims_route",
+      "value": "\"pay_route\" IN ('bank-transfer', 'parent-body', 'cash', 'cheque')",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "budgets_claims_title",
+      "value": "length(\"title\") <= 80",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "budgets_claims_total",
+      "value": "\"total_minor\" >= 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "budgets_claims_paid",
+      "value": "\"paid_minor\" >= 0 AND \"paid_minor\" <= coalesce(\"approved_minor\", 0)",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "budgets_claims_numbered",
+      "value": "\"state\" IN ('draft', 'withdrawn') OR \"number\" IS NOT NULL",
+      "entityType": "checks"
+    },
+    {
       "table": "budgets_line_amounts",
       "name": "budgets_line_amounts_amount",
       "value": "\"amount_minor\" >= 0",
@@ -52868,6 +55262,84 @@
       "entityType": "checks"
     },
     {
+      "table": "festival_columns",
+      "name": "festival_columns_label",
+      "value": "(\"short_label\" IS NULL OR length(\"short_label\") BETWEEN 1 AND 20)",
+      "entityType": "checks"
+    },
+    {
+      "table": "festival_columns",
+      "name": "festival_columns_colour",
+      "value": "\"colour\" IS NULL OR \"colour\" GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'",
+      "entityType": "checks"
+    },
+    {
+      "table": "festival_day_notes",
+      "name": "festival_day_notes_body",
+      "value": "length(\"body\") BETWEEN 1 AND 2000",
+      "entityType": "checks"
+    },
+    {
+      "table": "festival_days",
+      "name": "festival_days_label",
+      "value": "(\"label\" IS NULL OR length(\"label\") BETWEEN 1 AND 40)",
+      "entityType": "checks"
+    },
+    {
+      "table": "festival_days",
+      "name": "festival_days_note",
+      "value": "(\"note\" IS NULL OR length(\"note\") BETWEEN 1 AND 200)",
+      "entityType": "checks"
+    },
+    {
+      "table": "festival_days",
+      "name": "festival_days_grid",
+      "value": "(\"grid_from\" IS NULL OR \"grid_from\" BETWEEN 0 AND 1439)\n      AND (\"grid_until\" IS NULL OR \"grid_until\" BETWEEN 1 AND 1680)\n      AND (\"grid_from\" IS NULL OR \"grid_until\" IS NULL OR \"grid_until\" > \"grid_from\")",
+      "entityType": "checks"
+    },
+    {
+      "table": "festival_festivals",
+      "name": "festival_festivals_state",
+      "value": "\"state\" IN ('draft', 'announced', 'archived')",
+      "entityType": "checks"
+    },
+    {
+      "table": "festival_festivals",
+      "name": "festival_festivals_opens",
+      "value": "\"opens\" IN ('manual', 'with-plan', 'at-time')",
+      "entityType": "checks"
+    },
+    {
+      "table": "festival_festivals",
+      "name": "festival_festivals_opens_at",
+      "value": "\"opens\" <> 'at-time' OR \"opens_at\" IS NOT NULL",
+      "entityType": "checks"
+    },
+    {
+      "table": "festival_festivals",
+      "name": "festival_festivals_words",
+      "value": "(\"word_event\" IS NULL OR length(\"word_event\") BETWEEN 1 AND 30) AND (\"word_events\" IS NULL OR length(\"word_events\") BETWEEN 1 AND 30) AND (\"word_festival\" IS NULL OR length(\"word_festival\") BETWEEN 1 AND 30)",
+      "entityType": "checks"
+    },
+    {
+      "table": "festival_festivals",
+      "name": "festival_festivals_info",
+      "value": "(\"info\" IS NULL OR length(\"info\") BETWEEN 1 AND 5000)",
+      "entityType": "checks"
+    },
+    {
+      "table": "festival_festivals",
+      "name": "festival_festivals_travel",
+      "value": "\"travel_minutes\" IS NULL OR \"travel_minutes\" BETWEEN 0 AND 60",
+      "entityType": "checks"
+    },
+    {
+      "table": "festival_plan_entries",
+      "name": "festival_plan_entries_came_from",
+      "value": "\"came_from\" IN ('star', 'device')",
+      "entityType": "checks"
+    },
+    {
       "table": "finance_accounts",
       "name": "finance_accounts_kind",
       "value": "\"kind\" IN ('asset', 'liability', 'income', 'expense', 'equity')",
@@ -53510,6 +55982,42 @@
       "entityType": "checks"
     },
     {
+      "table": "fundraising_collections",
+      "name": "fundraising_collections_total",
+      "value": "\"total_minor\" >= 0 AND \"over_limit_minor\" >= 0 AND \"over_limit_minor\" <= \"total_minor\"",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_collections",
+      "name": "fundraising_collections_for",
+      "value": "(\"beneficiary_name\" IS NULL) <> (\"fund_id\" IS NULL)",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_collections",
+      "name": "fundraising_collections_beneficiary",
+      "value": "\"beneficiary_name\" IS NULL OR length(\"beneficiary_name\") BETWEEN 1 AND 120",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_collections",
+      "name": "fundraising_collections_handed",
+      "value": "\"handed_over_on\" IS NULL OR (\"beneficiary_name\" IS NOT NULL AND \"checked_by_id\" IS NOT NULL)",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_collections",
+      "name": "fundraising_collections_banked",
+      "value": "\"banked_on\" IS NULL OR \"beneficiary_name\" IS NULL",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_collections",
+      "name": "fundraising_collections_counters",
+      "value": "\"checked_by_id\" IS NULL OR \"checked_by_id\" <> \"counted_by_id\"",
+      "entityType": "checks"
+    },
+    {
       "table": "fundraising_declaration_ends",
       "name": "fundraising_declaration_ends_reason",
       "value": "\"reason\" IN ('donor-cancelled', 'superseded', 'not-a-taxpayer', 'entered-in-error')",
@@ -53633,6 +56141,66 @@
       "table": "fundraising_funds",
       "name": "fundraising_funds_default_active",
       "value": "\"is_default\" = 0 OR \"state\" = 'active'",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "fundraising_grant_applications_state",
+      "value": "\"state\" IN ('planned', 'drafting', 'submitted', 'awarded', 'declined', 'withdrawn', 'closed')",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "fundraising_grant_applications_title",
+      "value": "length(\"title\") BETWEEN 1 AND 120 AND length(\"funder_name\") BETWEEN 1 AND 120",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "fundraising_grant_applications_asked",
+      "value": "\"state\" IN ('planned', 'drafting', 'withdrawn') OR (\"asked_minor\" IS NOT NULL AND \"submitted_on\" IS NOT NULL)",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "fundraising_grant_applications_awarded",
+      "value": "\"state\" NOT IN ('awarded', 'closed') OR (\"awarded_minor\" IS NOT NULL AND \"decided_on\" IS NOT NULL)",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "fundraising_grant_applications_amounts",
+      "value": "coalesce(\"asked_minor\", 0) >= 0 AND coalesce(\"awarded_minor\", 0) >= 0 AND \"received_minor\" >= 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "fundraising_grant_applications_conditions",
+      "value": "\"conditions\" IS NULL OR length(\"conditions\") <= 2000",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_grant_reports",
+      "name": "fundraising_grant_reports_kind",
+      "value": "\"kind\" IN ('interim', 'final', 'financial', 'other')",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_grant_reports",
+      "name": "fundraising_grant_reports_state",
+      "value": "\"state\" IN ('due', 'sent', 'waived')",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_grant_reports",
+      "name": "fundraising_grant_reports_sent",
+      "value": "\"state\" <> 'sent' OR \"sent_on\" IS NOT NULL",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_grant_reports",
+      "name": "fundraising_grant_reports_note",
+      "value": "\"note\" IS NULL OR length(\"note\") <= 500",
       "entityType": "checks"
     },
     {
@@ -54249,6 +56817,12 @@
     },
     {
       "table": "invoicing_invoices",
+      "name": "invoicing_invoices_returned",
+      "value": "length(\"returned_note\") <= 500",
+      "entityType": "checks"
+    },
+    {
+      "table": "invoicing_invoices",
       "name": "invoicing_invoices_amounts",
       "value": "\"net_minor\" >= 0 AND \"tax_minor\" >= 0 AND \"total_minor\" = \"net_minor\" + \"tax_minor\"",
       "entityType": "checks"
@@ -54329,6 +56903,12 @@
       "table": "invoicing_parties",
       "name": "invoicing_parties_note",
       "value": "length(\"note\") <= 500",
+      "entityType": "checks"
+    },
+    {
+      "table": "invoicing_reminders",
+      "name": "invoicing_reminders_steps",
+      "value": "\"step\" IN ('sent', 'before-due', 'overdue-1', 'overdue-2', 'manual')",
       "entityType": "checks"
     },
     {
