@@ -5,6 +5,7 @@ import { sql } from 'drizzle-orm'
 import { col, defineTable } from '#kit/db'
 import { FESTIVAL_STATES, LIMITS, OPENS } from '../../shared/festival'
 import { PLAN_SOURCES } from '../../shared/plan'
+import { ENQUIRIES, ORDER_BY, SALE_STATES, WORK_STATES } from '../../shared/works'
 
 const inList = (values: readonly string[]) => sql.raw(values.map(v => `'${v}'`).join(', '))
 const upTo = (c: unknown, n: number) => sql`(${c} IS NULL OR length(${c}) BETWEEN 1 AND ${sql.raw(String(n))})`
@@ -125,4 +126,68 @@ export const dayNotes = defineTable('festival_day_notes', {
   ],
 })
 
-export const tables = { festivals, days, columns, planEntries, dayNotes }
+/** The works list of one production, often a drop-in exhibition (FE-10): made with its first work (WK-1). */
+export const exhibitions = defineTable('festival_exhibitions', {
+  id: col.id(),
+  productionId: col.ref('core_productions'),
+  worksFrom: col.timestamp('works_from'),
+  showPrices: col.internal(integer('show_prices', { mode: 'boolean' }).notNull().default(true)),
+  enquiries: col.internal(text('enquiries', { enum: ENQUIRIES }).notNull().default('none')),
+  enquiriesEmail: col.public(text('enquiries_email')),
+  orderBy: col.internal(text('order_by', { enum: ORDER_BY }).notNull().default('manual')),
+  createdAt: col.createdAt(),
+  updatedAt: col.updatedAt(),
+}, {
+  id: 'exh',
+  realm: 'operational',
+  subject: 'none',
+  extra: t => [
+    uniqueIndex('festival_exhibitions_production').on(t.productionId),
+    check('festival_exhibitions_enquiries', sql`${t.enquiries} IN (${inList(ENQUIRIES)})`),
+    check('festival_exhibitions_email', sql`${t.enquiries} != 'email' OR ${t.enquiriesEmail} IS NOT NULL`),
+    check('festival_exhibitions_order_by', sql`${t.orderBy} IN (${inList(ORDER_BY)})`),
+  ],
+})
+
+/** One work in an exhibition (FE-10, WK-1 to WK-9): its price is shown, never charged. */
+export const works = defineTable('festival_works', {
+  id: col.id(),
+  exhibitionId: col.ref('festival_exhibitions'),
+  title: col.public(text('title').notNull()),
+  artistName: col.public(text('artist_name').notNull()),
+  artistAccountId: col.account('artist_account_id', { role: 'subject', onMerge: 'alias', nullable: true }),
+  medium: col.public(text('medium')),
+  dimensions: col.public(text('dimensions')),
+  year: col.public(integer('year')),
+  description: col.public(text('description')),
+  location: col.public(text('location')),
+  sale: col.public(text('sale', { enum: SALE_STATES }).notNull().default('not-for-sale')),
+  price: col.public(integer('price')),
+  imageShown: col.internal(integer('image_shown', { mode: 'boolean' }).notNull().default(false)),
+  imageCredit: col.public(text('image_credit')),
+  state: col.internal(text('state', { enum: WORK_STATES }).notNull().default('draft')),
+  sort: col.internal(integer('sort').notNull()),
+  createdAt: col.createdAt(),
+  updatedAt: col.updatedAt(),
+}, {
+  id: 'exw',
+  realm: 'operational',
+  subject: { account: 'artist_account_id', unlinked: 'staff' },
+  extra: t => [
+    index('festival_works_exhibition').on(t.exhibitionId, t.sort),
+    index('festival_works_artist').on(t.artistAccountId).where(sql`${t.artistAccountId} IS NOT NULL`),
+    check('festival_works_title', sql`length(${t.title}) BETWEEN 1 AND ${sql.raw(String(LIMITS.workTitle))}`),
+    check('festival_works_artist_name', sql`length(${t.artistName}) BETWEEN 1 AND ${sql.raw(String(LIMITS.workTitle))}`),
+    check('festival_works_medium', upTo(t.medium, LIMITS.workMedium)),
+    check('festival_works_dimensions', upTo(t.dimensions, LIMITS.workDimensions)),
+    check('festival_works_description', upTo(t.description, LIMITS.workDescription)),
+    check('festival_works_location', upTo(t.location, LIMITS.workLocation)),
+    check('festival_works_image_credit', upTo(t.imageCredit, LIMITS.workMedium)),
+    check('festival_works_year', sql`${t.year} IS NULL OR ${t.year} BETWEEN ${sql.raw(String(LIMITS.yearFrom))} AND ${sql.raw(String(LIMITS.yearTo))}`),
+    check('festival_works_sale', sql`${t.sale} IN (${inList(SALE_STATES)})`),
+    check('festival_works_price', sql`(${t.price} IS NULL OR ${t.price} >= 0) AND (${t.sale} != 'for-sale' OR ${t.state} = 'draft' OR ${t.price} IS NOT NULL)`),
+    check('festival_works_state', sql`${t.state} IN (${inList(WORK_STATES)})`),
+  ],
+})
+
+export const tables = { festivals, days, columns, planEntries, dayNotes, exhibitions, works }

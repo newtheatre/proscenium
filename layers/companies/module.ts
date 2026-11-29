@@ -2,7 +2,7 @@
 // first enquiry to a settled account. The gate declares the module whole (CO-01); the routes, the fact
 // and the moves so far are companies, contacts and engagements. Later slices add to this file.
 import { z } from 'zod'
-import { ability, defineAbilities, defineFacts, defineModule, defineRecords, defineSettings, event, factDecl, point, setting } from '#kit'
+import { ability, defineAbilities, defineFacts, defineModule, defineRecords, defineSettings, event, factDecl, point, setting, task } from '#kit'
 import { tables } from './server/db/schema'
 import { ENGAGEMENT_STATES } from './shared/companies'
 
@@ -16,6 +16,7 @@ export default defineModule({
   stability: 'experimental',
   switchable: true,
   requires: ['finance', 'payments'],
+  uses: ['forms'],
 
   // Part 6. Every number is a proposed default for the workshops (part 9, Q6).
   settings: defineSettings('companies', {
@@ -45,6 +46,7 @@ export default defineModule({
   abilities: defineAbilities('companies', {
     'company.view': ability({ on: 'companies.company', audit: false }),
     'company.manage': ability({ on: 'companies.company', implies: ['company.view', 'core.account.find'] }),
+    'company.merge': ability({ on: 'companies.company', risk: 'privileged', implies: ['company.manage'] }),
     'contact.manage': ability({ on: 'companies.company', implies: ['company.view'] }),
     'engagement.view': ability({ on: 'companies.engagement', implies: ['company.view'] }),
     'engagement.manage': ability({ on: 'companies.engagement', implies: ['engagement.view'] }),
@@ -53,17 +55,21 @@ export default defineModule({
     'agreement.record': ability({ on: 'companies.agreement', owner: 'refuses', implies: ['agreement.manage'] }),
     'agreement.answer': ability({ on: 'companies.engagement', implies: ['engagement.view-own'] }),
     'settlement.view': ability({ on: 'companies.engagement', implies: ['engagement.view'] }),
+    'settlement.prepare': ability({ on: 'companies.engagement', implies: ['settlement.view'] }),
+    'settlement.record-payment': ability({ on: 'companies.settlement', risk: 'privileged', implies: ['settlement.view'] }),
+    'settlement.answer': ability({ on: 'companies.engagement', implies: ['engagement.view-own'] }),
     'settlement.approve': ability({ on: 'companies.settlement', risk: 'privileged', owner: 'refuses', implies: ['settlement.view'] }),
     'settings.manage': ability({ risk: 'privileged' }),
     'engagement.view-own': ability({ on: 'companies.engagement', audit: false }),
     'guest.name': ability({ on: 'companies.engagement', implies: ['engagement.view-own'] }),
+    'people.manage-own': ability({ on: 'companies.engagement', implies: ['engagement.view-own'] }),
   }),
 
   // Part 4, "Fact": read live from the contacts table, so ending a contact ends their access at once (CO-05).
   facts: defineFacts('companies', {
     'contact-of': factDecl({
       on: 'companies.engagement',
-      defaults: ['companies.engagement.view-own', 'companies.guest.name', 'companies.agreement.answer'],
+      defaults: ['companies.engagement.view-own', 'companies.guest.name', 'companies.people.manage-own', 'companies.agreement.answer', 'companies.settlement.answer'],
     }),
   }),
 
@@ -76,9 +82,16 @@ export default defineModule({
     'companies.settlement-note': point({ kind: 'code', contract: 'settlement-note' }),
   },
 
+  tasks: {
+    // E4 (CO-17): engagements whose last date has ended complete, with a draft settlement.
+    'companies.complete-engagements': task({ dailyAt: '04:30' }),
+  },
+
   events: {
     announces: {
+      'companies.company.merged': event({ version: 1, payload: z.object({ mergeId: z.string(), survivorId: z.string(), mergedId: z.string(), undone: z.boolean() }), internal: false }),
       'companies.contact.changed': event({ version: 1, payload: z.object({ companyId: z.string(), contactId: z.string() }), internal: true }),
+      'companies.call.changed': event({ version: 1, payload: z.object({ engagementId: z.string(), callId: z.string() }), internal: false }),
       'companies.engagement.changed': event({ version: 1, payload: engagementMoved, internal: false }),
       'companies.settlement.approved': event({ version: 1, payload: z.object({ settlementId: z.string(), engagementId: z.string() }), internal: false }),
     },
@@ -145,7 +158,37 @@ export default defineModule({
           body: '{{ theatre }} has sent **{{ company }}** the terms for **{{ title }}** (version {{ version }}).\n\nRead them and accept or decline them under Your companies. Nothing is settled until you answer.\n\n[Open Your companies]({{ link }})',
         },
       },
+    }, {
+      // S5: a proposed settlement for the contacts who receive settlements to agree or query.
+      id: 'companies.settlement-proposed',
+      category: 'transactional' as const,
+      side: 'audience' as const,
+      channels: ['email' as const, 'inbox' as const],
+      variables: { title: 'text' as const, balance: 'text' as const, owed: 'text' as const },
+      link: '/account/companies',
+      wording: {
+        'en-GB': {
+          subject: 'The settlement for {{ title }} is ready to check',
+          body: '{{ theatre }} has worked out the settlement for **{{ title }}**: {{ balance }} owed {{ owed }}.\n\nCheck the figures under Your companies, then agree them or ask a question. Nothing is paid until you answer.\n\n[Open Your companies]({{ link }})',
+        },
+      },
+    }, {
+      // D4: calls changed after confirmation, once for the changes of five minutes.
+      id: 'companies.schedule-changed',
+      category: 'transactional' as const,
+      side: 'audience' as const,
+      channels: ['email' as const, 'inbox' as const],
+      variables: { title: 'text' as const },
+      link: '/account/companies',
+      wording: {
+        'en-GB': {
+          subject: 'The schedule for {{ title }} has changed',
+          body: '{{ theatre }} has changed the get-in, technical or get-out times for **{{ title }}**.\n\nCheck the new times under Your companies before you plan your day.\n\n[Open Your companies]({{ link }})',
+        },
+      },
     }],
+    // CO-15: a form's hire enquiry becomes an enquiry hire engagement.
+    'forms.outcome-action': [{ id: 'companies.hire-enquiry', file: 'hire-enquiry' }],
     'core.record-resolver': [
       { id: 'companies.company', file: 'company' },
       { id: 'companies.engagement', file: 'engagement' },

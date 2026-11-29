@@ -1,7 +1,8 @@
 <!-- A booking, leading with what it is for: the production, when, where (with the venue's page and
      "Add to calendar"), when latecomers are let in, the tickets and the total, then what to show. A confirmed booking shows each
      ticket's code to be scanned at the door; a reservation shows the box office code, which finds it
-     at the desk to be paid for. Used on Your booking, the confirmation screen and after booking. -->
+     at the desk to be paid for. Anything paid for beside the tickets, such as a gift, has its own line
+     and counts in the total. Used on Your booking, the confirmation screen and after booking. -->
 <script setup lang="ts">
 import type { BookingView } from '../utils/booking'
 
@@ -18,6 +19,8 @@ const { money } = await useMoney()
 
 const show = computed(() => props.booking.show ?? null)
 const lines = computed(() => groupedBookingLines(props.booking.lines))
+const extras = computed(() => props.booking.extras ?? [])
+const totalMinor = computed(() => props.booking.totalMinor + extras.value.reduce((sum, e) => sum + e.amountMinor, 0))
 const free = computed(() => props.booking.state === 'confirmed' && props.booking.totalMinor === 0)
 const reserved = computed(() => props.booking.state === 'reserved' || props.booking.state === 'awaiting_payment')
 const tickets = computed(() => props.booking.state === 'confirmed' ? props.booking.tickets ?? [] : [])
@@ -124,9 +127,17 @@ function addToCalendar() {
           <span>{{ ticketsLine(t, line.count, line.label) }}</span>
           <span>{{ price(line.amountMinor) }}</span>
         </li>
+        <li
+          v-for="extra in extras"
+          :key="`extra ${extra.label}`"
+          class="flex justify-between gap-4 py-2"
+        >
+          <span>{{ extra.label }}</span>
+          <span>{{ money(extra.amountMinor, booking.currency) }}</span>
+        </li>
         <li class="flex justify-between gap-4 py-2 font-semibold">
           <span>{{ allDue ? t('box-office.manage.total-due') : t('box-office.basket.total') }}</span>
-          <span>{{ price(booking.totalMinor) }}</span>
+          <span>{{ price(totalMinor) }}</span>
         </li>
       </ul>
       <p

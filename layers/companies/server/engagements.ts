@@ -108,7 +108,7 @@ async function confirmConditions(engagement: Engagement): Promise<string> {
   if (engagement.kind !== 'hire' && !engagement.productionId)
     refuse('companies.engagement.needs-production', 'Link a production before confirming.', { status: 422, remedy: 'Open the engagement and link its production.' })
   const conditions: string[] = []
-  if (engagement.kind === 'hire') conditions.push('EXISTS (SELECT 1 FROM companies_calls WHERE engagement_id = e.id)')
+  if (engagement.kind === 'hire') conditions.push('EXISTS (SELECT 1 FROM companies_calls WHERE engagement_id = e.id AND space_id IS NOT NULL)')
   if (engagement.kind !== 'act' && await useSetting('companies.agreements.required'))
     conditions.push('EXISTS (SELECT 1 FROM companies_agreements a WHERE a.engagement_id = e.id AND a.state = \'accepted\')')
   return conditions.map(c => ` AND ${c}`).join('')

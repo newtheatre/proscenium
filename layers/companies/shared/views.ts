@@ -1,5 +1,5 @@
 // What the console's Companies list and a company's record page are sent (part 5), shared by the server and the screens.
-import type { EngagementKind, EngagementState, Receives } from './companies'
+import type { CallKind, EngagementKind, EngagementState, Receives } from './companies'
 
 export interface CompanyRow {
   id: string
@@ -43,6 +43,7 @@ export interface CompanyDetail {
   archived: boolean
   createdAt: number
   canManage: boolean
+  canMerge: boolean
   canOpenEngagement: boolean
   canManageContacts: boolean
   contacts: ContactRow[]
@@ -92,8 +93,6 @@ export interface EngagementDetail {
   firstDate: number | null
   lastDate: number | null
   canManage: boolean
-  /** Other modules' notes for its settlement (companies.settlement-note), never posted. */
-  notes: { label: string, amountMinor: number, currency: string, link: string | null }[]
   history: { id: string, kind: string, fromState: EngagementState | null, toState: EngagementState | null, at: number, actor: string | null }[]
 }
 
@@ -120,3 +119,92 @@ export interface AgreementVersion {
   onPaper: boolean
   responder: string | null
 }
+
+/** One call on an engagement's schedule (D1); `space` is the space's name. */
+export interface CallRow {
+  id: string
+  kind: CallKind
+  spaceId: string | null
+  space: string | null
+  startsAt: number
+  endsAt: number
+  label: string | null
+  notes: string | null
+}
+
+/** Someone from the company who will be in the building (D3). */
+export interface PersonRow { id: string, name: string, role: string | null, under18: boolean }
+
+/** An engagement's calls and people, with what the viewer may change. */
+export interface Schedule {
+  calls: CallRow[]
+  people: PersonRow[]
+  spaces: { value: string, label: string }[]
+  canManageCalls: boolean
+  canManagePeople: boolean
+  started: boolean
+}
+
+/** A guest named on one performance's places (L2). */
+export interface GuestRow { id: string, name: string, places: number, state: 'named' | 'issued' | 'withdrawn' }
+
+/** One performance's guest places for an engagement (L1). */
+export interface AllocationRow {
+  id: string
+  performanceId: string
+  startsAt: number
+  places: number
+  named: number
+  state: 'open' | 'closed' | 'released'
+  namesDueAt: number
+  guests: GuestRow[]
+}
+
+/** An engagement's guest places, with what the viewer may do. */
+export interface GuestPlaces {
+  allocations: AllocationRow[]
+  canName: boolean
+  canManage: boolean
+  issuer: boolean
+}
+
+/** One line of a settlement version (S2); a split line keeps the rate and what it was of (S4). */
+export interface SettlementLineRow { id: string, kind: string, label: string, amountMinor: number, rateBp: number | null, ofMinor: number | null }
+
+/** A payment recorded against an approved settlement while Invoices is off (M4). */
+export interface SettlementPaymentRow { id: string, direction: 'out' | 'in', amountMinor: number, method: string, reference: string | null, createdAt: number }
+
+/** One version of an engagement's settlement as the screens show it. */
+export interface SettlementVersion {
+  id: string
+  version: number
+  state: 'draft' | 'proposed' | 'agreed' | 'queried' | 'approved' | 'paid' | 'superseded' | 'void'
+  statementAsOf: number
+  grossMinor: number
+  refundsMinor: number
+  feesMinor: number
+  basisMinor: number
+  balanceMinor: number
+  currency: string
+  proposedAt: number | null
+  answeredAt: number | null
+  queryNote: string | null
+  preparer: string | null
+  lines: SettlementLineRow[]
+  payments: SettlementPaymentRow[]
+  outstandingMinor: number
+  canApprove: boolean
+  canRecordPayment: boolean
+}
+
+export interface SettlementPage {
+  versions: SettlementVersion[]
+  canPrepare: boolean
+  canAnswer: boolean
+  invoicing: boolean
+  /** Other modules' notes, such as Budgets' awards (companies.settlement-note): never posted; links for staff only. */
+  notes: { label: string, amountMinor: number, currency: string, link: string | null }[]
+}
+
+/** What merging one company into another would move (G5). */
+export interface MergePreview { engagements: number, contacts: number, ended: number }

@@ -26,7 +26,7 @@ import stepPost from '../../server/api/budgets/awards/[id]/step.post'
 import toPayGet from '../../server/api/budgets/to-pay/index.get'
 import voidPost from '../../server/api/budgets/claims/[id]/void.post'
 import disbursementsPost from '../../../payments/server/api/payments/disbursements/index.post'
-import engagementGet from '../../../companies/server/api/companies/engagements/[id]/staff.get'
+import settlementsGet from '../../../companies/server/api/companies/engagements/[id]/settlements.get'
 
 const handle = server({
   'POST /api/budgets/budgets': budgetsPost,
@@ -41,7 +41,7 @@ const handle = server({
   'PUT /api/budgets/awards/:id': awardPut,
   'DELETE /api/budgets/awards/:id': awardDelete,
   'POST /api/budgets/awards/:id/step': stepPost,
-  'GET /api/companies/engagements/:id/staff': engagementGet,
+  'GET /api/companies/engagements/:id/settlements': settlementsGet,
   'GET /api/budgets/to-pay': toPayGet,
   'POST /api/budgets/claims/:id/void': voidPost,
   'POST /api/payments/disbursements': disbursementsPost,
@@ -181,8 +181,8 @@ describe('BC-41: awards on the company\'s settlement', () => {
     const { lineId } = await approvedBudget()
     const engagementId = newId('eng')
     await rows("INSERT INTO companies_engagements (id, company_id, kind, production_id, title, state, currency, created_at, updated_at) VALUES (?, ?, 'visiting', ?, 'Visiting Act', 'confirmed', 'GBP', 0, 0)", engagementId, company, production)
-    const viewer = await account('Cal Companies', ['companies.engagement.view'])
-    const notes = async () => (await ok('GET', `/api/companies/engagements/${engagementId}/staff`, undefined, viewer)).notes
+    const viewer = await account('Cal Companies', ['companies.settlement.view'])
+    const notes = async () => (await ok('GET', `/api/companies/engagements/${engagementId}/settlements`, undefined, viewer)).notes
     const before = (await notes()).length
     const accepted = (await ok('POST', '/api/budgets/awards', fields(lineId, { title: 'Set bursary' }), manager)).awardId
     await step(accepted, 'offer')

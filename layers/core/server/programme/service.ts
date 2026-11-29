@@ -9,7 +9,7 @@ import type { Actor, UnitView } from '#kit'
 import { productions } from '../db/domain'
 import { assertTerm } from '../vocabularies/service'
 import { orderWarnings, type WarningLevel } from './guidance'
-import { changeImpact, firstRefusal, syncProductionDates } from './performances'
+import { changeImpact, firstRefusal, runGuards, syncProductionDates } from './performances'
 import { sellsHere } from './booking'
 import { missingToPublish, type PublishingNeed } from './readiness'
 import type { LatecomerRule } from '../../shared/latecomers'
@@ -25,6 +25,11 @@ async function freeSlug(base: string, taken: (candidate: string) => Promise<bool
   let slug = base
   for (let n = 2; await taken(slug); n++) slug = `${base}-${n}`
   return slug
+}
+
+/** A free slug for a new production, passing over those already chosen for others in the same unit. */
+export async function freeProductionSlug(title: string, chosen: ReadonlySet<string>): Promise<string> {
+  return freeSlug(slugFrom(title, 'production'), async s => chosen.has(s) || await productionSlugTaken(s))
 }
 
 /** True if a production has, or ever had, this slug. Past slugs are never given to another. */
@@ -136,6 +141,9 @@ export interface ProductionInput {
   creditsPublic?: boolean
   listed?: boolean
   usualSpaceId?: string | null
+  /** The programme import that made it and the source's own id (C-63). */
+  importId?: string | null
+  externalRef?: string | null
 }
 
 export interface Production {
@@ -343,10 +351,10 @@ export async function createProduction(unit: UnitView, input: ProductionInput, a
   const creditsPublic = input.creditsPublic ?? await useSetting('core.programme.credits-public') as boolean
   const at = nowMs()
   unit.add(sql`INSERT INTO core_productions (id, slug, title, subtitle, summary, description, kind, category_term_id, season_id, company_name, age_min, age_restricted,
-      effects_confirmed_none, advisories_confirmed_none, content_note, running_minutes, interval_count, interval_minutes, doors_before_minutes, capacity, usual_space_id, external_booking_url, latecomers, credits_public, state, listed, created_by, created_at)
+      effects_confirmed_none, advisories_confirmed_none, content_note, running_minutes, interval_count, interval_minutes, doors_before_minutes, capacity, usual_space_id, external_booking_url, latecomers, credits_public, state, listed, created_by, import_id, external_ref, created_at)
     SELECT ${id}, ${slug}, ${input.title}, ${input.subtitle ?? null}, ${input.summary ?? null}, ${input.description ?? null}, ${input.kind}, ${input.categoryTermId ?? null},
       ${input.seasonId ?? null}, ${input.companyName ?? null}, ${input.ageMin ?? null}, ${input.ageRestricted ? 1 : 0}, ${input.effectsConfirmedNone ? 1 : 0}, ${input.advisoriesConfirmedNone ? 1 : 0}, ${input.contentNote ?? null},
-      ${input.runningMinutes ?? null}, ${input.intervalCount ?? await useSetting('core.programme.intervals') as number}, ${input.intervalMinutes ?? null}, ${input.doorsBeforeMinutes ?? null}, ${input.capacity ?? null}, ${input.usualSpaceId ?? null}, ${input.externalBookingUrl ?? null}, ${input.latecomers ?? null}, ${creditsPublic ? 1 : 0}, 'draft', ${input.listed === false ? 0 : 1}, ${actorId}, ${at}
+      ${input.runningMinutes ?? null}, ${input.intervalCount ?? await useSetting('core.programme.intervals') as number}, ${input.intervalMinutes ?? null}, ${input.doorsBeforeMinutes ?? null}, ${input.capacity ?? null}, ${input.usualSpaceId ?? null}, ${input.externalBookingUrl ?? null}, ${input.latecomers ?? null}, ${creditsPublic ? 1 : 0}, 'draft', ${input.listed === false ? 0 : 1}, ${actorId}, ${input.importId ?? null}, ${input.externalRef ?? null}, ${at}
     WHERE ${input.categoryTermId ? assertTerm(input.categoryTermId, 'core.production-category') : sql`1`}`).expect(1, CATEGORY_REFUSED)
   unit.audit({ action: 'create', record: ['core.production', id] })
   return id
@@ -486,12 +494,13 @@ export async function publishingNeeds(id: string): Promise<PublishingNeed[]> {
 }
 
 /** Draft or withdrawn to published (part 3). Does not publish its dates. */
-export async function publishProduction(unit: UnitView, id: string): Promise<void> {
+export async function publishProduction(unit: UnitView, id: string, actor: Actor): Promise<void> {
   const row = await productionRow(id)
   if (row.state === 'published') return
   if (row.state === 'cancelled') refuse('core.production.cancelled', 'A cancelled production cannot be published.', { status: 409, remedy: 'Undo the cancellation first.' })
   const needs = await publishingNeeds(id)
   if (needs.length) refuse('core.production.not-ready', needs.length === 1 ? 'This production needs 1 more thing before it can be published.' : `This production needs ${needs.length} more things before it can be published.`, { status: 422, remedy: `Still to do: ${needs.map(n => n.sentence.charAt(0).toLowerCase() + n.sentence.slice(1)).join('; ')}.` })
+  await runGuards({ record: { type: 'core.production', id }, kind: 'publish' }, actor)
   unit.add(sql`UPDATE core_productions SET state = 'published', published_at = coalesce(published_at, ${nowMs()})
     WHERE id = ${id} AND state = ${row.state} AND summary IS NOT NULL AND category_term_id IS NOT NULL
       AND (effects_confirmed_none = 1 OR EXISTS (SELECT 1 FROM core_production_effects WHERE production_id = ${id}))

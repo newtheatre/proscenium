@@ -10,15 +10,10 @@ const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ saved: [message: string] }>()
 const { t } = useT()
 const { $api } = useNuxtApp()
-const { toRefusal, fieldErrors } = useRefusal()
-const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 const form = reactive({ email: '', name: '', role: '', primary: false, receives: [...RECEIVES] as Receives[], dayPhone: '' })
-const formRef = useTemplateRef<{ setErrors: (errors: { name: string, message: string }[]) => void }>('formEl')
 const receiveItems = RECEIVES.map(value => ({ value, label: t(`companies.receives.${value}`) }))
 
-watch(open, (now) => {
-  if (!now) return
-  refusal.value = null
+const { formEl, refusal, submit: send } = useDialogSave(open, () => {
   const c = props.contact
   Object.assign(form, c
     ? { email: c.email ?? '', name: c.name, role: c.role ?? '', primary: c.isPrimary, receives: [...c.receives], dayPhone: c.dayPhone ?? '' }
@@ -26,24 +21,16 @@ watch(open, (now) => {
 })
 
 const base = computed(() => `/api/companies/${props.companyId}/contacts`)
-async function submit() {
-  refusal.value = null
-  try {
-    if (props.contact) {
-      await $api(`${base.value}/${props.contact.id}` as string, { method: 'PATCH', body: { role: form.role, receives: form.receives, dayPhone: form.dayPhone, ...(form.primary && !props.contact.isPrimary ? { primary: true } : {}) } })
-      emit('saved', t('companies.contacts.changed', { name: props.contact.name }))
-    }
-    else {
-      await $api(base.value as string, { method: 'POST', body: { email: form.email, name: form.name, role: form.role || undefined, primary: form.primary, receives: form.receives, dayPhone: form.dayPhone || undefined } })
-      emit('saved', t('companies.contacts.added', { name: form.name || form.email }))
-    }
-    open.value = false
+const submit = () => send(async () => {
+  if (props.contact) {
+    await $api(`${base.value}/${props.contact.id}` as string, { method: 'PATCH', body: { role: form.role, receives: form.receives, dayPhone: form.dayPhone, ...(form.primary && !props.contact.isPrimary ? { primary: true } : {}) } })
+    emit('saved', t('companies.contacts.changed', { name: props.contact.name }))
   }
-  catch (e) {
-    refusal.value = toRefusal(e)
-    formRef.value?.setErrors(fieldErrors(refusal.value))
+  else {
+    await $api(base.value as string, { method: 'POST', body: { email: form.email, name: form.name, role: form.role || undefined, primary: form.primary, receives: form.receives, dayPhone: form.dayPhone || undefined } })
+    emit('saved', t('companies.contacts.added', { name: form.name || form.email }))
   }
-}
+})
 </script>
 
 <template>

@@ -2,7 +2,7 @@
 // current for its team, by core's own standing period; a production with no performances counts.
 import { sql } from 'drizzle-orm'
 import type { SQL } from 'drizzle-orm'
-import { nowMs, today, useDb, useSetting } from '#kit'
+import { first, nowMs, today, useDb, useSetting } from '#kit'
 import { inAccountScope } from '#kit/accounts'
 import { canonicalAccount } from '#modules/core'
 
@@ -14,7 +14,8 @@ const NARROW: Record<TeamFact, SQL> = {
   'stage-management': sql` AND d.slug = 'stage-management'`,
 }
 
-async function currentRows(kind: TeamFact, productionId?: string): Promise<SQL> {
+/** The FROM and WHERE of current team rows (aliases m, pos, d and p), for callers that select from them. */
+export async function currentRows(kind: TeamFact, productionId?: string): Promise<SQL> {
   const standing = (await useSetting('core.programme.team-standing-after') as number) * 1000 // not-policy: seconds to milliseconds
   const on = await today()
   return sql`FROM productions_team_members m
@@ -45,4 +46,12 @@ export async function myTeamRows(accountId: string): Promise<MyTeamRow[]> {
       pos.name AS positionName, m.character_name AS characterName
     ${await currentRows('member')} AND ${inAccountScope('m.account_id', accountId)}
     ORDER BY d.sort, pos.sort`)
+}
+
+/** The production a fact is asked about: itself, or a performance's, so a fact on a production reaches its performances. Null for any other record. */
+export async function productionOfRecord(record?: { type: string, id: string }): Promise<string | null | undefined> {
+  if (!record) return undefined
+  if (record.type === 'core.production') return record.id
+  if (record.type !== 'core.performance') return null
+  return (await first<{ productionId: string }>('SELECT production_id AS productionId FROM core_performances WHERE id = ?', record.id))?.productionId ?? null
 }
