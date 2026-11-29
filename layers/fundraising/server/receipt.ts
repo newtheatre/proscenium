@@ -5,6 +5,7 @@ import { notify, notifyAddress } from '#modules/core'
 import type { OwnerEntry, Part } from '#modules/payments'
 import { giftAidWorth, settleGiftAid } from './declarations'
 import { recordedRow } from './recording'
+import { settleSmallGift } from './small-gifts'
 import { wordsFor } from './words'
 
 export interface DonationRow { id: string, account_id: string | null, contact_email: string | null, amount_minor: number, refunded_minor: number, currency: string, fund_id: string, campaign_id: string | null, production_id: string | null, channel: string, state: string, intent_id: string | null, reference: string | null, organisation: number, has_benefit: number }
@@ -53,6 +54,7 @@ export async function receive(unit: UnitView, part: Part): Promise<OwnerEntry[]>
     amountMinor: gift!.amount_minor, channel: gift!.channel,
   }, { record: ['fundraising.donation', gift!.id] })
   const giftAid = await settleGiftAid(unit, { ...gift!, received_on: receivedOn, gift_aid: 'none', gift_aid_reason: null }, receivedOn)
+  await settleSmallGift(unit, gift!, part, giftAid.covered)
   await thank(unit, gift!, receivedOn, giftAid)
   return [{ account: fundAccount(gift!.fund_id), amountMinor: -part.amountMinor, productionId: gift!.production_id }]
 }

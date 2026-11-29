@@ -9,13 +9,14 @@ import { asPart, getIntent, ownersOf, partsOf, releaseParts, settlements, type I
 import { clearingFor } from './providers'
 import { refundInFull } from './refunds'
 import { isTestMoney } from './test-money'
-import type { Method, ProviderAnswer } from './points/provider'
+import type { CardEntry, Method, ProviderAnswer } from './points/provider'
+import type { PaidWith } from './points/settlement'
 import { rowsOf, splitsForPart } from './splits'
 import { sessionChanged } from './sessions'
 import { ownerEntries } from './owner-entries'
 
 export type AttemptState = 'started' | 'pending' | 'succeeded' | 'failed' | 'cancelled' | 'unknown'
-export interface AttemptRow { id: string, intent_id: string, provider_account_id: string, method: Method, amount_minor: number, state: AttemptState, idempotency_key: string, provider_ref: string | null, reader_id: string | null, started_at: number, refunded_minor: number }
+export interface AttemptRow { id: string, intent_id: string, provider_account_id: string, method: Method, amount_minor: number, state: AttemptState, idempotency_key: string, provider_ref: string | null, reader_id: string | null, started_at: number, refunded_minor: number, card_entry?: CardEntry | null }
 
 /** Where an answer came from. A person's answer records who; a webhook's, which delivery. */
 export type Source = { kind: 'webhook', webhookEventId: string } | { kind: 'poll' } | { kind: 'person', reconciled?: boolean } | { kind: 'system' }
@@ -55,9 +56,9 @@ function recordMove(unit: UnitView, attempt: AttemptRow, answer: Answer, source:
   const by = source.kind === 'person' ? actor.accountId ?? null : null
   const from = FROM[answer.state]
   unit.add({
-    sql: `UPDATE payments_attempts SET state = ?, provider_ref = coalesce(provider_ref, ?), fee_minor = coalesce(?, fee_minor), failure_code = ?, answered_by = coalesce(?, answered_by), answered_at = ?, updated_at = ?
+    sql: `UPDATE payments_attempts SET state = ?, provider_ref = coalesce(provider_ref, ?), fee_minor = coalesce(?, fee_minor), card_entry = coalesce(?, card_entry), failure_code = ?, answered_by = coalesce(?, answered_by), answered_at = ?, updated_at = ?
       WHERE id = ? AND state IN (SELECT value FROM json_each(?))`,
-    params: [answer.state, 'providerRef' in answer ? answer.providerRef ?? null : null, answer.state === 'succeeded' ? answer.feeMinor ?? null : null, answer.state === 'failed' ? answer.failureCode : null, by, answer.state === 'pending' ? null : at, at, attempt.id, JSON.stringify(from)],
+    params: [answer.state, 'providerRef' in answer ? answer.providerRef ?? null : null, answer.state === 'succeeded' ? answer.feeMinor ?? null : null, answer.state === 'succeeded' ? answer.cardEntry ?? null : null, answer.state === 'failed' ? answer.failureCode : null, by, answer.state === 'pending' ? null : at, at, attempt.id, JSON.stringify(from)],
   }).expect(1, { code: 'payments.attempt.already-answered', reason: 'This payment already has its answer.' })
   unit.add({
     sql: 'INSERT INTO payments_attempt_events (id, attempt_id, kind, source, webhook_event_id, by, at) VALUES (?, ?, ?, ?, ?, ?, ?)',
@@ -85,6 +86,16 @@ async function moneyLines(intentId: string, including?: AttemptRow): Promise<Ent
   return [...succeeded, ...(including ? [including] : [])].map(a => ({ account: clearingFor(a.method, a.provider_account_id), amountMinor: a.amount_minor }))
 }
 
+const PRESENTED: Record<CardEntry, PaidWith> = { contactless: 'contactless', chip: 'chip-and-pin', other: 'card' }
+const BY_METHOD: Record<Method, PaidWith> = { cash: 'cash', card_reader: 'card', card_attested: 'card', card_online: 'online', other_attested: 'other' }
+
+/** How the intent's money was taken (PAY-09): each succeeded attempt's way, or `mixed`. */
+async function paidWith(intentId: string, including: AttemptRow): Promise<PaidWith> {
+  const others = await all<AttemptRow>("SELECT * FROM payments_attempts WHERE intent_id = ? AND state = 'succeeded' AND id <> ?", intentId, including.id)
+  const ways = new Set([...others, including].map(a => a.card_entry && a.method !== 'cash' ? PRESENTED[a.card_entry] : BY_METHOD[a.method]))
+  return ways.size === 1 ? [...ways][0]! : 'mixed'
+}
+
 /**
  * Settles a whole intent in the unit: intent succeeded, parts settled, every owner's settle handler,
  * one sealed posting and the event. Throws SettlementRefused when an owner refuses while building.
@@ -102,13 +113,14 @@ async function settle(unit: UnitView, intent: IntentRow, parts: PartRow[], attem
   const owned: EntryInput[] = []
   const rows = intent.channel === 'desk' ? await rowsOf(intent.id) : []
   const split = rows.filter(r => r.position > 0)
+  const paid = await paidWith(intent.id, attempt)
   for (const part of parts) {
     const handler = handlers.get(part.owner_module)
     if (!handler) throw new SettlementRefused(part.owner_module, new Error('the module that owns this part is not switched on'))
     let entries
     try {
       const splits = split.length ? splitsForPart(split, { module: part.owner_module, record: part.owner_record }) : []
-      entries = await handler.settle(unit, { ...asPart(part, intent.currency), ...(splits.length ? { splits } : {}) })
+      entries = await handler.settle(unit, { ...asPart(part, intent.currency), paidWith: paid, ...(splits.length ? { splits } : {}) })
     }
     catch (error) {
       throw new SettlementRefused(part.owner_module, error)
@@ -162,7 +174,7 @@ export async function applyAnswer(unit: UnitView, attempt: AttemptRow, answer: A
   }
   const paid = (await moneyLines(intent.id)).reduce((sum, l) => sum + l.amountMinor, 0) + attempt.amount_minor
   if (intent.state !== 'open' || paid !== intent.amount_minor) return { changed: true, settled: false }
-  await settle(unit, intent, await partsOf(intent.id), attempt)
+  await settle(unit, intent, await partsOf(intent.id), { ...attempt, card_entry: answer.cardEntry ?? null })
   return { changed: true, settled: true }
 }
 
