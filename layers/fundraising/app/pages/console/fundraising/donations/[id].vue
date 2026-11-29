@@ -1,17 +1,21 @@
-<!-- Donation (C3, FR-17): one gift. Its amount, fund and how it came, who gave it and what they
-     asked to be called, and their note to the theatre, which is never shown publicly. -->
+<!-- Donation (C3, FR-17 to FR-19): one gift. Its amount, fund and how it came, who gave it and what
+     they asked to be called, and their note to the theatre, which is never shown publicly; refunding
+     it and moving it to another fund or campaign, for those who may. -->
 <script setup lang="ts">
 import type { DonationLine } from '../../../../composables/useDonationText'
 
-interface Donation extends DonationLine { fundId: string, campaignId: string | null, campaign: string | null, accountId: string | null, email: string | null, acknowledgeAs: string | null, message: string | null, intentId: string | null, createdAt: number }
+interface Donation extends DonationLine { fundId: string, campaignId: string | null, campaign: string | null, accountId: string | null, email: string | null, acknowledgeAs: string | null, message: string | null, intentId: string | null, howReceived: string | null, giftAidReason: string | null, createdAt: number }
 
 const { t } = useT()
 const text = useDonationText()
 const { dayLong } = useDates()
 const route = useRoute()
 const id = computed(() => String(route.params.id))
-const { data, status, error, refresh } = await useAPI<{ donation: Donation }>(() => `/api/fundraising/donations/${id.value}`, { key: `fundraising:donation:${id.value}` })
+const { data, status, error, refresh } = await useAPI<{ donation: Donation, can: { refund: boolean, correct: boolean } }>(() => `/api/fundraising/donations/${id.value}`, { key: `fundraising:donation:${id.value}` })
 const gift = computed(() => data.value?.donation)
+const refunding = ref(false)
+const moving = ref(false)
+const received = computed(() => gift.value?.state === 'received')
 </script>
 
 <template>
@@ -19,6 +23,27 @@ const gift = computed(() => data.value?.donation)
     :title="gift ? text.name(gift) : t('fundraising.navigation.donations.label')"
     width="reading"
   >
+    <template
+      v-if="gift && received"
+      #primary
+    >
+      <UButton
+        v-if="data?.can.correct"
+        icon="i-lucide-arrow-right-left"
+        color="neutral"
+        variant="outline"
+        :label="t('fundraising.correct.title')"
+        @click="moving = true"
+      />
+      <UButton
+        v-if="data?.can.refund && gift.intentId"
+        icon="i-lucide-undo-2"
+        color="neutral"
+        variant="outline"
+        :label="t('fundraising.refund.title')"
+        @click="refunding = true"
+      />
+    </template>
     <template
       v-if="gift"
       #status
@@ -51,6 +76,18 @@ const gift = computed(() => data.value?.donation)
               {{ t('fundraising.donation.channel') }}
             </dt>
             <dd>{{ t(`fundraising.channels.${gift.channel}`) }}</dd>
+            <template v-if="gift.giftAid !== 'none'">
+              <dt class="text-muted">
+                {{ t('fundraising.donation.gift-aid') }}
+              </dt>
+              <dd>{{ t(`fundraising.gift-aid.status.${gift.giftAid}`) }}<span v-if="gift.giftAidReason">: {{ t(`fundraising.gift-aid.reason.${gift.giftAidReason}`) }}</span></dd>
+            </template>
+            <template v-if="gift.howReceived">
+              <dt class="text-muted">
+                {{ t('fundraising.donation.how') }}
+              </dt>
+              <dd>{{ t(`fundraising.how.${gift.howReceived}`) }}</dd>
+            </template>
             <template v-if="gift.campaignId">
               <dt class="text-muted">
                 {{ t('fundraising.donation.campaign') }}
@@ -94,5 +131,21 @@ const gift = computed(() => data.value?.donation)
         </PageSection>
       </div>
     </DataBoundary>
+    <template v-if="gift && received">
+      <FundraisingRefundDialog
+        v-model:open="refunding"
+        :donation-id="gift.id"
+        :left-minor="gift.amountMinor - gift.refundedMinor"
+        :currency="gift.currency"
+        @asked="refresh()"
+      />
+      <FundraisingCorrectDialog
+        v-model:open="moving"
+        :donation-id="gift.id"
+        :fund-id="gift.fundId"
+        :campaign-id="gift.campaignId"
+        @moved="refresh()"
+      />
+    </template>
   </PageFrame>
 </template>

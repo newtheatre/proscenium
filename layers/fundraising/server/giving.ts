@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { all, first, linkTokens, newId, nowMs, refuse, useSetting, type Actor, type UnitView } from '#kit'
 import { collect, intentStatus, methodsFor, refreshIntent, startAttempt, type StartResult } from '#modules/payments'
 import { getCampaign } from './campaigns'
+import { canAddGiftAid, declarationFields, declarationWording, declare, declareForGift, giftByHash } from './declarations'
 import { defaultFund } from './funds'
 
 export const giveFields = z.object({
@@ -16,12 +17,15 @@ export const giveFields = z.object({
   acknowledgeAs: z.string().trim().max(60).optional(), // not-policy: the column's bound
   message: z.string().trim().max(500).optional(), // not-policy: the column's bound
   showAmount: z.boolean().optional(),
+  // FR-20: unticked unless the donor adds Gift Aid.
+  giftAid: declarationFields.optional(),
 }).strict()
 export type GiveFields = z.infer<typeof giveFields>
 
 export interface OfferedFund { id: string, name: string, purpose: string | null, isDefault: boolean }
 export interface GiveCampaign { id: string, slug: string, title: string, open: boolean, fund: { id: string, name: string }, listAmounts: 'none' | 'band' | 'exact', listNames: boolean }
-export interface GiveOptions { presets: number[], minMinor: number, maxMinor: number, currency: string, online: boolean, funds: OfferedFund[], campaign: GiveCampaign | null }
+export interface GiveOptions { presets: number[], minMinor: number, maxMinor: number, currency: string, online: boolean, funds: OfferedFund[], campaign: GiveCampaign | null, giftAid: GiftAidOffer | null }
+export interface GiftAidOffer { version: number, charity: string, ratePercent: number }
 
 // A fund takes gifts on the Give page when it is offered or the default, or when a public campaign's
 // page (open or closed) points donors to it.
@@ -51,7 +55,14 @@ export async function giveOptions(campaignSlug?: string, fundId?: string): Promi
     online: (await methodsFor('online')).length > 0,
     funds: await offeredFunds(fundId),
     campaign: await campaignOption(campaignSlug),
+    giftAid: await giftAidOffer(),
   }
+}
+
+/** The Gift Aid box's wording version and what Gift Aid adds, while Gift Aid is on. */
+export async function giftAidOffer(): Promise<GiftAidOffer | null> {
+  const wording = await declarationWording()
+  return wording ? { ...wording, ratePercent: await useSetting('fundraising.gift-aid.rate-percent') as number } : null
 }
 
 async function checkAmount(amountMinor: number) {
@@ -103,6 +114,7 @@ export async function startGift(unit: UnitView, actor: Actor, input: GiveFields)
   const { intentId, partIds } = await collect(unit, { parts: [{ owner: { module: 'fundraising', record: id }, amountMinor: input.amountMinor }], currency, expiresAt })
   unit.add({ sql: 'UPDATE fundraising_donations SET intent_id = ?, part_id = ? WHERE id = ?', params: [intentId, partIds[0], id] }).expect(1)
   unit.audit({ action: 'create', record: ['fundraising.donation', id], detail: { channel: 'online', amountMinor: input.amountMinor } })
+  if (input.giftAid) await declare(unit, { donor: { accountId: donor.accountId, email: donor.email }, fields: input.giftAid, donationId: id, method: 'online' })
   return { token, amountMinor: input.amountMinor, currency }
 }
 
@@ -129,12 +141,21 @@ export async function checkGift(token: string): Promise<void> {
   if (gift.state === 'pending' && gift.intentId) await refreshIntent(gift.intentId)
 }
 
-export interface Thanks { state: 'pending' | 'received' | 'abandoned' | 'refunded', reference: string | null, amountMinor: number, currency: string, fund: string, receivedOn: string | null }
+export interface Thanks { state: 'pending' | 'received' | 'abandoned' | 'refunded', reference: string | null, amountMinor: number, currency: string, fund: string, receivedOn: string | null, giftAid: string, addGiftAid: GiftAidOffer | null }
 
-/** P4: what the thanks page shows; nothing about the donor beyond what they gave. */
+/** P4: what the thanks page shows; nothing about the donor beyond what they gave, and Gift Aid's offer (G6). */
 export async function thanksFor(token: string): Promise<Thanks> {
   const gift = await linked(token)
-  return (await first<Thanks>(
-    `SELECT d.state, d.reference, d.amount_minor AS amountMinor, d.currency, f.name AS fund, d.received_on AS receivedOn
+  const row = (await first<Omit<Thanks, 'addGiftAid'> & { reason: string | null }>(
+    `SELECT d.state, d.reference, d.amount_minor AS amountMinor, d.currency, f.name AS fund, d.received_on AS receivedOn, d.gift_aid AS giftAid, d.gift_aid_reason AS reason
        FROM fundraising_donations d JOIN fundraising_funds f ON f.id = d.fund_id WHERE d.id = ?`, gift.id))!
+  const { reason, ...thanks } = row
+  return { ...thanks, addGiftAid: canAddGiftAid({ gift_aid: row.giftAid, gift_aid_reason: reason }) ? await giftAidOffer() : null }
+}
+
+/** G6 from the thanks page: the donor adds Gift Aid to the gift the link opens. */
+export async function addGiftAidByThanks(unit: UnitView, token: string, fields: z.infer<typeof declarationFields>): Promise<void> {
+  const gift = await giftByHash('link_hash', await linkTokens.hash(token))
+  if (!gift) refuse('fundraising.give.not-found', 'This link does not open a gift.', { status: 404 }) // not-policy: HTTP status
+  await declareForGift(unit, gift!, fields)
 }
