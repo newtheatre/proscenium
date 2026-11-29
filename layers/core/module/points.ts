@@ -115,6 +115,7 @@ export const points = {
       id: z.string(),
       record: z.string(),
       ability,
+      onRecord: z.boolean().optional(), // shown only where the ability holds on this very record, not on any record (F-38)
       component: z.string(),
       order: z.number().int(),
       count: z.string().optional(),
