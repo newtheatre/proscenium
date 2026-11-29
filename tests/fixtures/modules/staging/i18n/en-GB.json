@@ -1,0 +1,5 @@
+{
+  "staging.module.name": "Staging",
+  "staging.module.description": "A test fixture.",
+  "staging.kinds.risk-assessment": "Risk assessment"
+}

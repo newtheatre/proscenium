@@ -4,7 +4,7 @@ import { all, can, fact, first } from '#kit'
 import type { Actor } from '#kit'
 import { accountLabel, fileUrl } from '#modules/core'
 import type { DocumentRow } from './documents'
-import { requireKind } from './kinds'
+import { documentKinds } from './kinds'
 import { maySignOff } from './versions'
 
 export interface VersionView {
@@ -49,9 +49,13 @@ export async function ownerLabel(doc: DocumentRow): Promise<string | null> {
 
 export interface DocumentPermissions { mayEdit: boolean, mayUpload: boolean, maySignOff: boolean, mayRetire: boolean, mayPublish: boolean }
 
+const NONE: DocumentPermissions = { mayEdit: false, mayUpload: false, maySignOff: false, mayRetire: false, mayPublish: false }
+
+/** GV-15: a document whose kind's module is off is kept and readable, and nothing can be done to it. */
 export async function documentPermissions(actor: Actor, doc: DocumentRow): Promise<DocumentPermissions> {
   const ref = ['governance.document', doc.id] as const
-  const kind = await requireKind(doc.kind)
+  const kind = (await documentKinds()).find(k => k.id === doc.kind)
+  if (!kind) return NONE
   const [manage, upload, owner, signOff, publish] = await Promise.all([
     can(actor, 'governance.document.manage'), can(actor, 'governance.document.upload', ref), fact('governance.owns-document', actor, ref),
     maySignOff(actor, kind, doc), can(actor, 'governance.document.publish', ref),

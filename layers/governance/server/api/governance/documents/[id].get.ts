@@ -4,7 +4,7 @@ import { getRouterParam } from 'h3'
 import { defineRoute } from '#kit'
 import { documentPermissions, documentVersions, ownerLabel } from '../../../register/detail'
 import { requireDocument } from '../../../register/documents'
-import { requireKind } from '../../../register/kinds'
+import { documentKinds } from '../../../register/kinds'
 
 export default defineRoute({
   ability: 'governance.document.view',
@@ -12,6 +12,7 @@ export default defineRoute({
   rateLimit: 'default',
 }, async (_event, { actor, record }) => {
   const document = await requireDocument(record!.id)
-  const [versions, permissions, kind, owner] = await Promise.all([documentVersions(document.id), documentPermissions(actor, document), requireKind(document.kind), ownerLabel(document)])
-  return { document, kindLabel: kind.label, owner, versions, ...permissions }
+  const [versions, permissions, kinds, owner] = await Promise.all([documentVersions(document.id), documentPermissions(actor, document), documentKinds(), ownerLabel(document)])
+  // A kind whose module is off has no label to give; the page names it as switched off.
+  return { document, kindLabel: kinds.find(k => k.id === document.kind)?.label ?? 'governance.kinds.switched-off', owner, versions, ...permissions }
 })

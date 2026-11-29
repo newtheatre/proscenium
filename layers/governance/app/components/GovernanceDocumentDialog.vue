@@ -1,12 +1,12 @@
 <!-- New document and Edit details (GV-07): its kind, title and summary, its one owner (a post or a
-     person), how often it is reviewed when it should differ from its kind, and who beyond staff reads it. -->
+     person), its review period and readers. Given a record, it files that record's kind there (GV-16). -->
 <script setup lang="ts">
 import type { DocumentRow } from '../../server/register/documents'
 
 interface Kind { id: string, label: string, attachesTo: string | null }
 interface Post { id: string, name: string, bodyName: string }
 
-const props = defineProps<{ kinds: Kind[], document?: DocumentRow }>()
+const props = defineProps<{ kinds: Kind[], document?: DocumentRow, record?: { type: string, id: string, kind: string } }>()
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ saved: [id: string] }>()
 const blank = () => ({ kind: '', title: '', summary: '', ownedBy: 'post' as 'post' | 'person', ownerPostId: undefined as string | undefined, ownerAccountId: undefined as string | undefined, reviewEveryDays: undefined as number | undefined, visibility: 'staff' as 'staff' | 'members' })
@@ -15,11 +15,13 @@ const { t, act, refusal, busy, formEl, finish } = useGovernanceDialog(open, () =
   const d = props.document
   Object.assign(form, d
     ? { kind: d.kind, title: d.title, summary: d.summary ?? '', ownedBy: d.ownerPostId ? 'post' : 'person', ownerPostId: d.ownerPostId ?? undefined, ownerAccountId: d.ownerAccountId ?? undefined, reviewEveryDays: d.reviewEveryDays ?? undefined, visibility: d.visibility === 'members' ? 'members' : 'staff' }
-    : blank())
+    : { ...blank(), kind: props.record?.kind ?? '' })
 })
-const { data: owners } = useAPI<{ posts: Post[] }>('/api/governance/documents/owners', { key: 'governance:document-owners', immediate: false, watch: [open] })
-// Only standalone kinds are filed here; a kind that belongs to a record is added from that record.
-const kindItems = computed(() => props.kinds.filter(k => !k.attachesTo).map(k => ({ value: k.id, label: t(k.label) })))
+const ownersPath = computed(() => props.record ? `/api/governance/documents/owners?recordType=${encodeURIComponent(props.record.type)}&recordId=${encodeURIComponent(props.record.id)}` : '/api/governance/documents/owners')
+const { data: owners } = useAPI<{ posts: Post[] }>(() => ownersPath.value, { key: `governance:document-owners:${props.record?.id ?? 'register'}`, immediate: false, watch: [open] })
+// The register files standalone kinds; a kind that belongs to a record is added from that record.
+const kindItems = computed(() => props.kinds.filter(k => (k.attachesTo ?? null) === (props.record?.type ?? null)).map(k => ({ value: k.id, label: t(k.label) })))
+const attached = computed(() => props.record ? { recordType: props.record.type, recordId: props.record.id } : {})
 const postItems = computed(() => (owners.value?.posts ?? []).map(p => ({ value: p.id, label: `${p.name} (${p.bodyName})` })))
 const ownedByItems = computed(() => [{ value: 'post', label: t('governance.document-form.owned-by-post') }, { value: 'person', label: t('governance.document-form.owned-by-person') }])
 const visibilityItems = computed(() => [{ value: 'staff', label: t('governance.visibilities.staff') }, { value: 'members', label: t('governance.visibilities.members') }])
@@ -33,7 +35,7 @@ async function save() {
   }
   const done = props.document
     ? await act(`/api/governance/documents/${encodeURIComponent(props.document.id)}`, { method: 'PATCH', body: fields }, formEl.value)
-    : await act<{ id: string }>('/api/governance/documents', { method: 'POST', body: { kind: form.kind, ...fields } }, formEl.value)
+    : await act<{ id: string }>('/api/governance/documents', { method: 'POST', body: { kind: form.kind, ...attached.value, ...fields } }, formEl.value)
   if (!done) return
   finish(t('governance.document-form.saved', { title: fields.title }))
   emit('saved', 'id' in done ? done.id : props.document!.id)
@@ -57,7 +59,7 @@ async function save() {
       >
         <RefusalNotice :refusal="refusal" />
         <UFormField
-          v-if="!document"
+          v-if="!document && !record"
           name="kind"
           :label="t('governance.document-form.kind')"
           required
@@ -117,7 +119,7 @@ async function save() {
         >
           <PersonPicker
             v-model="form.ownerAccountId"
-            endpoint="/api/governance/documents/owners"
+            :endpoint="ownersPath"
           />
         </UFormField>
         <UFormField

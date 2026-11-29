@@ -503,3 +503,21 @@ The two document figures break down by `governance.document-kind`.
 
 - **Figures answer for today only.** Past states of terms, documents and reports are not kept, so a figure answers only for a period that reaches today, with today's level, and answers `unsupported` for an earlier period or for any scope. For the same reason `governance.posts-vacant` has no `committee-year` breakdown.
 - **"Your handover" is on the console home**, beside the handover pages, rather than the members' home.
+
+## Documents on other modules' records (GV-15, GV-16)
+
+A module declares a kind on `governance.document-kind` with `attachesTo` a record type. Governance
+then gives that record type:
+
+- **A Documents tab** (`core.record-tab` `governance.production-documents`, for `core.production.view`). It lists the record's documents, most urgent first, each opening its page, and offers **New <kind>** for each kind the reader may file there: document managers, or those holding the kind's `createAbility` on the record. The document form, opened from the tab, files that kind against the record. Its owner picker answers there for whoever may file a kind (`GET /api/governance/documents/owners?recordType&recordId`).
+- **A readiness line** (`core.record-check` `governance.production-documents`) when any kind attaching to the type is `required`. It reads "In force: Risk assessment", links to the tab, and is done while each required kind has a version in force (current or review due). It is `needed`; whether publishing stops for it remains the record owner's rule.
+- **Reading through the record.** A new fact, `governance.record-viewer`, holds for whoever may view the record a document is attached to. By default it gives `governance.document.view`, so the tab, the document's page and its files open to them, as the screens promise ("whoever may view the record").
+
+**A kind whose module is off (GV-15)** is not offered and refuses new documents (D1, already). Its documents leave the record's tab and readiness, and stay in the register for managers, readable, with nothing that can be done to them. Their page names the kind as "A kind from a module that is switched off".
+
+**Deviations.**
+
+- **Record types are listed in Governance** (`ATTACHABLE` in `server/register/attached.ts`), because a tab and a check are declared per record type. Only `core.production` is listed. A kind that attaches to any other type needs its type added there, with the ability that views it and its page's address.
+- **One readiness line for all required kinds of a record type**, naming them all, rather than one line per kind. A check contributes one line.
+
+The integration tests use the fixture module `staging` (`tests/fixtures/modules/staging`). Its required risk assessment stands in for Productions' until that module declares its own.

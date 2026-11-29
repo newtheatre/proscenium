@@ -183,10 +183,12 @@
   "governance.abilities.document.sign-off.label": "Sign off documents",
   "governance.abilities.document.publish.label": "Make documents public",
   "governance.facts.owns-document.label": "Owns the document",
+  "governance.facts.record-viewer.label": "Can view the record the document belongs to",
   "governance.kinds.policy": "Policy",
   "governance.kinds.minutes": "Minutes",
   "governance.kinds.constitution": "Constitution",
   "governance.kinds.other": "Other document",
+  "governance.kinds.switched-off": "A kind from a module that is switched off",
   "governance.navigation.documents.label": "Documents",
   "governance.documents.new": "New document",
   "governance.documents.search": "Search documents by title",
@@ -588,5 +590,11 @@
   "governance.home-cards.documents-action": "Open documents",
   "governance.home-cards.feedback.one": "One new feedback report is waiting.",
   "governance.home-cards.feedback.other": "{count} new feedback reports are waiting.",
-  "governance.home-cards.feedback-action": "Open feedback"
+  "governance.home-cards.feedback-action": "Open feedback",
+  "governance.record-tabs.production-documents.label": "Documents",
+  "governance.record-documents.new": "New {kind}",
+  "governance.record-documents.none.title": "No documents yet",
+  "governance.record-documents.none.description": "Documents such as a risk assessment are kept here, with their versions and sign-offs.",
+  "governance.record-documents.no-kinds.title": "Nothing is kept here",
+  "governance.record-documents.no-kinds.description": "No module that is switched on keeps documents for this record."
 }

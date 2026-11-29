@@ -83,6 +83,8 @@ export default defineModule({
     'handing-over': factDecl({ on: 'governance.post', defaults: ['governance.handover.write'] }),
     // A document's owner: the person named, or whoever holds the owning post today.
     'owns-document': factDecl({ on: 'governance.document', defaults: ['governance.document.upload'] }),
+    // GV-16: whoever may view the record a document is attached to reads it, as its Documents tab shows.
+    'record-viewer': factDecl({ on: 'governance.document', defaults: ['governance.document.view'] }),
   }),
 
   points: {
@@ -198,6 +200,9 @@ export default defineModule({
     'core.calendar-feed': [{ id: 'governance.meetings', file: 'meetings', from: ['governance_bodies.name', 'governance_meetings.kind', 'governance_meetings.place', 'core_spaces.name', 'core_venues.name'] }],
     'core.person-busy': [{ id: 'governance' }],
     'core.health-check': ['minutes-unwritten', 'committee-out-of-date', 'posts-vacant', 'documents-lapsed', 'holders-unmet'].map(file => ({ id: `governance.${file}`, file })),
+    // GV-15, GV-16: a production's documents of other modules' kinds, and its required ones on readiness.
+    'core.record-tab': [{ id: 'governance.production-documents', record: 'core.production', ability: 'core.production.view', component: 'GovernanceProductionDocumentsTab', order: 50 }],
+    'core.record-check': [{ id: 'governance.production-documents', file: 'production-documents' }],
     'core.requirement': [{ id: 'governance.member-of', file: 'member-of' }, { id: 'governance.post-holder', file: 'post-holder' }],
     // A holder who has not yet said whether they are named publicly is asked on My account (GV-06.1).
     'core.account-notice': [{ id: 'governance.listing', file: 'listing' }],
