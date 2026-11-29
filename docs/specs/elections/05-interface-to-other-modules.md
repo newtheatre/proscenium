@@ -16,7 +16,7 @@ Elections talks to other modules only through core's services, two points of its
 
 ## Points Elections declares
 
-**`elections.subject`**: what a seat contest fills, or what a result does. Data point; a contribution is a server file `server/contributions/elections.subject/<kind>.ts` exporting `defineElectionSubject`.
+**`elections.subject`**: what a seat contest fills, or what a result does. Code point (contract `server/points/subject.ts`); a contribution is a server file `server/contributions/elections.subject/<file>.ts` whose default export is the subject, and the contribution's id is its kind.
 
 | Member | Signature | Meaning |
 | --- | --- | --- |
@@ -27,7 +27,7 @@ Elections talks to other modules only through core's services, two points of its
 | `seats` | `(ref) => number` | Default seats |
 | `candidateRefs` | `(ref) => string[]` | Default `core.requirement` references a candidate must meet |
 | `term` | `(ref) => { from, to } \| null` | Default term dates for the contest |
-| `apply` | `(unit, ref, result) => void` | Called once, in the unit that makes a result final. `result` = `{ resultId, contestId, elected: [{ accountId, order }], unfilled, termFrom, termTo }`. Adds statements to the unit; never commits; may not read Elections' tables |
+| `apply` | `(unit, ref, result) => void` | Called once, in the unit that makes a result final. `result` = `{ resultId, contestId, elected: [{ accountId, order }], unfilled, termFrom, termTo, by }`, where `by` is the account recording it. Adds statements to the unit; never commits; may not read Elections' tables. Also tried at declaration in a unit never committed, so a refusal there names who clashes |
 
 Governance contributes `governance.post` (options are posts marked electable; seats the post's seat count; candidateRefs the post's own requirements; term from `nextTerm`; apply adds each winner's term with source `elections.contest:<id>`), agreed with the Governance thread on 23 November 2026. Awards may later contribute `awards.type` (EL-44), whose apply issues the award to each winner.
 

@@ -10,7 +10,7 @@ interface Page {
   season: { id: string, slug: string, name: string, startsOn: string, endsOn: string }
   plan: Plan | null
   overview: Overview | null
-  may: { manage: boolean, viewEntries: boolean, manageEntries: boolean }
+  may: { manage: boolean, publish: boolean, viewEntries: boolean, manageEntries: boolean }
 }
 interface Entry { id: string, title: string, kind: string, state: EntryState, minutes: number | null, performancesWanted: number, placed: number, inTray: boolean }
 

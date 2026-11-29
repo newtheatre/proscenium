@@ -4,8 +4,8 @@
 // call the same functions underneath, so there is one path.
 import { first, refuse, siteOrigin, useContext } from '#kit'
 import type { UnitView } from '#kit'
-import { createProduction as createProductionAs, updateProduction, type ProductionInput } from './service'
-import { createPerformance as createPerformanceAs, type MadeProduction, type PerformanceInput } from './performances'
+import { createProduction as createProductionAs, publishProduction as publishProductionAs, updateProduction, type ProductionInput } from './service'
+import { createPerformance as createPerformanceAs, deletePerformance as deletePerformanceAs, type MadeProduction, type PerformanceInput } from './performances'
 import { movePerformance as movePerformanceAs } from './performances-update'
 import { joinCollections } from './collections'
 import { insertCredit, removeCredit as removeCreditOf, updateCredit as updateCreditOf, type CreditInput } from './credits'
@@ -50,6 +50,16 @@ export async function createPerformance(unit: UnitView, input: NewPerformance): 
 /** A new space and time: a draft moves freely; a scheduled one passes the guards and is announced as a move by hand is. */
 export async function movePerformance(unit: UnitView, id: string, to: { spaceId: string, startsAt: number, endsAt: number }): Promise<{ warnings: string[] }> {
   return movePerformanceAs(unit, id, to, useContext().actor)
+}
+
+/** Removes a draft performance; a scheduled one is cancelled through core's own cancellation instead. */
+export async function deletePerformance(unit: UnitView, id: string): Promise<void> {
+  await deletePerformanceAs(unit, id)
+}
+
+/** Draft or withdrawn to published, refused with what it still needs (part 3). Its dates are not published by this. */
+export async function publishProduction(unit: UnitView, id: string): Promise<void> {
+  await publishProductionAs(unit, id, useContext().actor)
 }
 
 /** Keeps a production's company name in step with the company linked to it (Companies). */

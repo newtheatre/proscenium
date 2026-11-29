@@ -80,7 +80,7 @@ A module that only `uses` Governance does not call its services; it relies on Go
 
 | Point | Owner | Contribution |
 | --- | --- | --- |
-| `elections.subject` | Elections | Kind `governance.post`: options lists electable posts; describe gives the name; seats gives the seat count; candidateRefs gives the post's requirements; apply records each winner's term inside the passed unit, source `elections.result:<id>` |
+| `elections.subject` | Elections | Kind `governance.post`: options lists electable posts; describe gives the name; seats gives the seat count; candidateRefs gives the post's requirements; apply records each winner's term inside the passed unit, source `elections.contest:<id>` |
 | `core.requirement` | Core | Source `governance.member-of:<body id>` ("Is on the Committee") and `governance.post-holder:<post id>` ("Holds the post Treasurer"), met while the account holds the fact. A training competency, a duty or a price can then require office |
 | `core.record-tab` | Core | A Documents tab on every record type some declared kind attaches to, listing its documents with a "New <kind>" action per kind the reader may create |
 | `core.record-check` | Core | One line per kind with `required: true` on its record type: done when a document of the kind has a current version that has not lapsed. `needed` follows the kind |

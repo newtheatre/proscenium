@@ -18,8 +18,8 @@ export default defineModule({
   // The festival's public feed is written by the calendar writer, and My plan joins the personal feed.
   requires: ['calendar-feed'],
   // The funder return is a ready-made report when Reports is on; the board offers the festival's days;
-  // an exhibition's works are a section of its public production page.
-  uses: ['reports', 'programme-planning', 'public-site'],
+  // an exhibition's works are a section of its public production page; an act's engagement shows the festival.
+  uses: ['reports', 'programme-planning', 'public-site', 'companies'],
 
   // Part 6. A festival's own words are columns on its row; these are the words when it sets none.
   settings: defineSettings('festival', {
@@ -111,6 +111,7 @@ export default defineModule({
     // A work's image is a file of its own, never a gallery photo: the image is the work, its rights the artist's.
     'core.file-slot': [{ id: 'festival.work-image', owner: 'festival.work', ability: 'festival.work.manage', accepts: ['png' as const, 'jpeg' as const, 'webp' as const], limit: 'core.files.image-limit', access: 'public' as const, textClass: 'public' as const, clean: true }],
     'public-site.production-section': [{ id: 'festival.works', file: 'works' }],
+    'companies.engagement-panel': [{ id: 'festival.information', file: 'information' }],
     // The festival site (TT-10 to TT-13), each only while festival.site.shape is `festival`.
     'public-site.front-page': [{ id: 'festival.site', file: 'site' }],
     'public-site.menu': [{ id: 'festival.site', file: 'site' }],

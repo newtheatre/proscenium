@@ -3,6 +3,7 @@ import { getRouterParam } from 'h3'
 import { can, defineRoute } from '#kit'
 import { accountLabel } from '#modules/core'
 import { contestsOf } from '../../contests'
+import { describeSubject } from '../../subjects'
 import { requireElection } from '../../elections'
 import { officialsOf } from '../../officials'
 import { entitledAccounts } from '../../entitled'
@@ -22,5 +23,6 @@ export default defineRoute({
   ])
   const turnout = counts.allowed ? await turnoutOf(election, async () => (await entitledAccounts(election)).size) : null
   const named = await Promise.all(officials.map(async o => ({ ...o, name: await accountLabel(o.accountId) })))
-  return { election, contests, officials: named, next: nextStep(election)?.to ?? null, mayManage: manage.allowed, mayRun: run.allowed, turnout }
+  const withSubjects = await Promise.all(contests.map(async c => ({ ...c, subject: await describeSubject(c.subjectRef) })))
+  return { election, contests: withSubjects, officials: named, next: nextStep(election)?.to ?? null, mayManage: manage.allowed, mayRun: run.allowed, turnout }
 })

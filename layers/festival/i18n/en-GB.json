@@ -390,5 +390,16 @@
   "festival.site.past.title": "Past festivals",
   "festival.site.past.none": "No festivals are over yet.",
   "festival.site.no-days": "This festival has no days yet.",
-  "festival.site.venue.heading": "At {festival}"
+  "festival.site.venue.heading": "At {festival}",
+  "festival.information.title": "Festival information",
+  "festival.information.festival": "Festival",
+  "festival.information.days": "Days",
+  "festival.information.no-days": "The days are not set yet",
+  "festival.information.day": "{day} ({label})",
+  "festival.information.slots": "Your slots",
+  "festival.information.slot": "{day}, {from} to {to}",
+  "festival.information.cancelled": "Cancelled",
+  "festival.information.no-slots": "No slots yet",
+  "festival.information.no-slots-description": "Your slots appear here once the festival team puts you on the timetable.",
+  "festival.information.timetable": "See the timetable"
 }

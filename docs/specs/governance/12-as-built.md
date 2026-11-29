@@ -520,7 +520,7 @@ then gives that record type:
 - **Record types are listed in Governance** (`ATTACHABLE` in `server/register/attached.ts`), because a tab and a check are declared per record type. Only `core.production` is listed. A kind that attaches to any other type needs its type added there, with the ability that views it and its page's address.
 - **One readiness line for all required kinds of a record type**, naming them all, rather than one line per kind. A check contributes one line.
 
-The integration tests use the fixture module `staging` (`tests/fixtures/modules/staging`). Its required risk assessment stands in for Productions' until that module declares its own.
+The integration tests use the fixture module `staging` (`tests/fixtures/modules/staging`). Its required risk assessment keeps the tests independent of Productions, which declares its own `productions.risk-assessment`.
 
 ## Policies tracked in the register (GV-21)
 
@@ -537,3 +537,13 @@ the public page (`/policies/<id>/versions/<n>`). Only the kind Policy may follow
 (`governance.document.not-a-policy`), and only a page that exists (`governance.document.no-policy`).
 
 Core now also exports `listPolicies` from its services.
+
+## Elections start terms (GV-18)
+
+Governance contributes kind `governance.post` to Elections' `elections.subject` point
+(`server/contributions/elections.subject/post.ts`), so the module now `uses: ['elections']`.
+
+- **What it offers.** Live posts marked electable, labelled "Post, Body"; a post's seats, its own requirements as the contest's candidate rules, and `nextTerm` as the default term. The subject links to the post's console page.
+- **Applying.** Each winner, in order of election, gets a term through `recordTerm`: capacity elected, the contest's term dates or else `nextTerm`, source `elections.contest:<id>`, recorded by the returning officer (or whoever applies the result later). T1 and T2 hold as for any term, and the own-record check does not apply, since nobody is recording their own term by hand.
+- **A clash.** `governance.term.seats-full` is reworded to name the winner as well as the holders in the way ("Sam Winner cannot take a seat as Secretary. Secretary has no seat free for those dates: Pat Holder."), with the remedy to end that term and declare again. Elections tries this at declaration, so the clash refuses there.
+- **The audit detail.** A term's audit `source` is now the reference split into its parts (`['elections.contest', '<id>']`), since audit detail values are tokens.

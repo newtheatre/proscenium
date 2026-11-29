@@ -12,6 +12,8 @@ export default defineModule({
   manifest: 1,
   // Find a time shows when the chosen rooms are taken (F5) and where people are committed elsewhere (F4).
   requires: ['occupancy', 'person-busy', 'calendar-feed'],
+  // A meeting about a production shows on that production's schedule (M6).
+  uses: ['productions'],
   since: '0.1.0',
   stability: 'experimental',
 
@@ -90,6 +92,7 @@ export default defineModule({
     // Erasure: invitations to meetings still to come go; past ones stay as the tombstone.
     'core.erasure-handler': [{ id: 'availability', file: 'invitations' }],
     'core.merge-handler': [{ id: 'availability.settle-merge', file: 'settle' }],
+    'productions.schedule-entry': [{ id: 'availability.meetings', file: 'meetings' }],
     'core.record-resolver': [{ id: 'availability.request', file: 'request' }, { id: 'availability.find', file: 'find' }, { id: 'availability.meeting', file: 'meeting' }],
     'core.notification-type': [{
       id: 'availability.request-opened',

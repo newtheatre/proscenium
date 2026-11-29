@@ -4,12 +4,13 @@
 import { all, refuse, usePoint } from '#kit'
 import type { Actor } from '#kit'
 import { instantOfLocal, previousDate } from '#kit/clock'
-import { dayRule } from '#modules/core'
+import { dayRule, turnaroundMs } from '#modules/core'
 import { occupancy } from '#modules/occupancy'
 import { BOARD_MAX_DAYS } from '../shared/board'
 import type { BoardDay, BoardItem, BoardSpace } from '../shared/board'
 import type { Plan } from './plans'
 import type { BoardDayChoice, BoardDays } from './points/board-days'
+import { warningsIn } from './warnings'
 
 const BOARD_MAX_SPACES = 30 // not-policy: occupancy's own bound (O3)
 
@@ -89,8 +90,14 @@ export async function boardItems(plan: Plan, spaces: BoardSpace[], days: BoardDa
     FROM programme_planning_placements pl JOIN programme_planning_entries e ON e.id = pl.entry_id LEFT JOIN core_productions p ON p.id = e.production_id
     WHERE e.plan_id = ?`, plan.id)
   const mine = new Map(placed.map(p => [p.performance_id, { entryId: p.entry_id, title: p.title }]))
-  return taken.map(s => ({
-    spaceId: s.spaceId,
-    items: s.items.map(i => ({ ...i, placement: i.record.type === 'core.performance' ? mine.get(i.record.id) ?? null : null })),
-  }))
+  const gap = await turnaroundMs()
+  const exclusive = new Map(spaces.map(s => [s.id, !!s.exclusive]))
+  return taken.map((s) => {
+    const warnings = warningsIn(s.items, new Set(mine.keys()), exclusive.get(s.spaceId) ?? true, gap)
+    const placement = (id: string) => {
+      const p = mine.get(id)
+      return p ? { ...p, warnings: warnings.get(id) ?? [] } : null
+    }
+    return { spaceId: s.spaceId, items: s.items.map(i => ({ ...i, placement: i.record.type === 'core.performance' ? placement(i.record.id) : null })) }
+  })
 }
