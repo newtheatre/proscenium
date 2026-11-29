@@ -55,6 +55,8 @@ export default defineModule({
   },
 
   contributes: {
+    // P1: pencils take a space tentatively and yield to everything.
+    'core.space-busy': [{ id: 'programme-planning.pencils', file: 'pencils' }],
     'core.navigation': [
       { id: 'programme-planning.plans', menu: 'console', group: 'programme', section: 'everyday', to: '/console/programme', match: '/console/programme/plans', icon: 'i-lucide-layout-dashboard', ability: 'programme-planning.plan.view', order: 5 },
     ],

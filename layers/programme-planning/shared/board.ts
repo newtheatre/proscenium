@@ -16,6 +16,8 @@ export interface BoardItem {
   label: string | null
   /** Set when the item is one of this plan's own placements. */
   placement: { entryId: string, title: string, warnings: Warning[] } | null
+  /** Set when the item is one of this plan's pencils (P1); option 2 or 3 is an alternative. */
+  pencil: { entryId: string, title: string, option: number } | null
 }
 export interface BoardAnswer {
   plan: { id: string, version: number, state: string, boardFrom: string, boardTo: string }
@@ -29,8 +31,11 @@ export interface BoardAnswer {
 
 export const BOARD_MAX_DAYS = 14 // not-policy: PP-03's one read
 
-/** What the place dialogue is for: a new placement of an accepted entry, or moving a draft one. */
-export type PlaceTarget = { kind: 'place', entryId: string, title: string } | { kind: 'move', performanceId: string, title: string, spaceId: string, startsAt: number }
+/** What the place dialogue is for: placing an accepted entry or pencilling a candidate, or moving a draft or a pencil. */
+export type PlaceTarget
+  = | { kind: 'place' | 'pencil', entryId: string, title: string }
+    | { kind: 'move', performanceId: string, title: string, spaceId: string, startsAt: number }
+    | { kind: 'move-pencil', pencilId: string, title: string, spaceId: string, startsAt: number }
 
 /** An entry as the board's tray lists it (W9). */
 export interface TrayEntry { id: string, title: string, state: 'candidate' | 'accepted' | 'declined' | 'withdrawn', minutes: number | null, performancesWanted: number, placed: number, inTray: boolean }

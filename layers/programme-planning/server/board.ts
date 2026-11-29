@@ -80,7 +80,7 @@ export async function boardWindow(plan: Plan, ask: { day?: string, from?: string
   return { days: await boardDays(plan, chunk.from, chunk.to), before: chunk.before, after: chunk.after }
 }
 
-/** What occupies each board space over the days, this plan's placements marked with their entry. */
+/** What occupies each board space over the days, this plan's placements and pencils marked with their entry. */
 export async function boardItems(plan: Plan, spaces: BoardSpace[], days: BoardDay[], actor: Actor): Promise<{ spaceId: string, items: BoardItem[] }[]> {
   if (!spaces.length || !days.length) return spaces.map(s => ({ spaceId: s.id, items: [] }))
   const from = Math.min(...days.map(d => d.start))
@@ -90,6 +90,8 @@ export async function boardItems(plan: Plan, spaces: BoardSpace[], days: BoardDa
     FROM programme_planning_placements pl JOIN programme_planning_entries e ON e.id = pl.entry_id LEFT JOIN core_productions p ON p.id = e.production_id
     WHERE e.plan_id = ?`, plan.id)
   const mine = new Map(placed.map(p => [p.performance_id, { entryId: p.entry_id, title: p.title }]))
+  const pencilled = new Map((await all<{ id: string, entry_id: string, title: string, option: number }>(`SELECT c.id, c.entry_id, e.title, c.option
+    FROM programme_planning_pencils c JOIN programme_planning_entries e ON e.id = c.entry_id WHERE e.plan_id = ?`, plan.id)).map(p => [p.id, { entryId: p.entry_id, title: p.title, option: p.option }]))
   const gap = await turnaroundMs()
   const exclusive = new Map(spaces.map(s => [s.id, !!s.exclusive]))
   return taken.map((s) => {
@@ -98,6 +100,10 @@ export async function boardItems(plan: Plan, spaces: BoardSpace[], days: BoardDa
       const p = mine.get(id)
       return p ? { ...p, warnings: warnings.get(id) ?? [] } : null
     }
-    return { spaceId: s.spaceId, items: s.items.map(i => ({ ...i, placement: i.record.type === 'core.performance' ? placement(i.record.id) : null })) }
+    return { spaceId: s.spaceId, items: s.items.map(i => ({
+      ...i,
+      placement: i.record.type === 'core.performance' ? placement(i.record.id) : null,
+      pencil: i.record.type === 'programme-planning.pencil' ? pencilled.get(i.record.id) ?? null : null,
+    })) }
   })
 }
