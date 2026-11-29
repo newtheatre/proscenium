@@ -1,9 +1,10 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "01e3a86e-0554-494b-aadb-c304632658e0",
+  "id": "e05715dc-befd-45a1-a8b9-e96433bb72ef",
   "prevIds": [
-    "1fc0bc13-fdbf-4267-afea-544a7ef29abc"
+    "1fc0bc13-fdbf-4267-afea-544a7ef29abc",
+    "78848997-c71c-4c84-ad04-beef3560b1f1"
   ],
   "ddl": [
     {
@@ -12241,6 +12242,26 @@
     {
       "table": "core_audit",
       "name": "unit_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "core_audit",
+      "name": "subject_account_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "core_audit",
+      "name": "changes",
       "type": "text",
       "notNull": false,
       "autoincrement": false,
@@ -36560,6 +36581,24 @@
       "columns": [
         {
           "value": "unit_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "core_audit",
+      "name": "core_audit_subject",
+      "columns": [
+        {
+          "value": "subject_account_id",
+          "isExpression": false
+        },
+        {
+          "value": "at",
           "isExpression": false
         }
       ],
