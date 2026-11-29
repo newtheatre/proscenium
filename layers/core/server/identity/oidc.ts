@@ -53,7 +53,7 @@ export async function startProvider(event: H3Event, provider: SignInProvider, in
   return `${authoriseUrl}?${query}`
 }
 
-function decodeClaims(label: string, idToken: string): ProviderClaims {
+export function decodeClaims(label: string, idToken: string): ProviderClaims {
   const payload = idToken.split('.')[1]
   const failed = () => refuse('core.sign-in.provider-failed', `${label} did not confirm who you are.`, { status: 422, remedy: 'Try again.' })
   if (!payload) failed()
