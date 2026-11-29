@@ -80,6 +80,7 @@ export async function sha256(bytes: Uint8Array): Promise<string> {
 export async function checkStoredFile(row: FileRow, unit: UnitView): Promise<'ready' | 'rejected'> {
   const reject = async (reason: string) => {
     unit.add({ sql: "UPDATE core_files SET state = 'rejected', rejected_reason = ? WHERE id = ? AND state = 'pending'", params: [reason, row.id] })
+    unit.audit({ action: 'update', record: ['core.file', row.id], detail: { rejected: reason } })
     unit.announce('core.file.rejected', { fileId: row.id, reason }, { record: ['core.file', row.id] })
     unit.afterCommit(() => store.delete(row.object_key))
     return 'rejected' as const
@@ -105,6 +106,7 @@ export async function checkStoredFile(row: FileRow, unit: UnitView): Promise<'re
     sql: "UPDATE core_files SET state = 'ready', media_type = ?, byte_size = ?, sha256 = ?, width = ?, height = ?, ready_at = ? WHERE id = ? AND state = 'pending'",
     params: [MEDIA_TYPES[kind], cleaned.bytes.length, await sha256(cleaned.bytes), cleaned.width, cleaned.height, nowMs(), row.id],
   }).expect(1)
+  unit.audit({ action: 'update', record: ['core.file', row.id], detail: { checked: true } })
   unit.announce('core.file.ready', { fileId: row.id, slot: row.slot }, { record: ['core.file', row.id] })
   return 'ready'
 }

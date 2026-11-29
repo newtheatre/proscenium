@@ -123,5 +123,5 @@ export async function setFactAbilities(unit: UnitView, actor: Actor, fact: strin
       params: abilities.flatMap(a => [fact, a, pinned, privileged(a) ? (had.get(a) ?? at) : null, actor.accountId ?? null, at]),
     })
   }
-  unit.audit({ action: 'update', detail: pinned ? { fact, record: pinned, abilities: abilities.length, confirmed: unconfirmed.length } : { fact, abilities: abilities.length, confirmed: unconfirmed.length } })
+  unit.audit({ action: 'update', record: ['core.fact', fact], detail: pinned ? { fact, record: pinned, abilities: abilities.length, confirmed: unconfirmed.length } : { fact, abilities: abilities.length, confirmed: unconfirmed.length } })
 }
