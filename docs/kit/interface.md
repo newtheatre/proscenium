@@ -263,6 +263,10 @@ its icon and both stay on one row. Archived or finished records go below the oth
   data a screen loads (it is `useFetch` with the same options) and `useNuxtApp().$api(path, options)`
   for an act. A request the server refuses with "confirm it is you" opens the dialogue in place and is
   sent again once the person confirms, so a screen writes nothing for that.
+- **Uploads** to a module's own file route go through `useFileUploads(url, notAdded)`: `upload(event)`
+  sends each file chosen in a file input as the body, with its name in the query, keeps going past a
+  refusal and holds the last one, worded by `notAdded`, in `problem`. Budgets' receipts and a grant's
+  files use it.
 - **Layouts** follow the address: a page under `/console` or `/members` gets that shell's layout with
   no `definePageMeta`. A page that names a layout itself keeps it.
 - **Focus** moves to `main#main` after a navigation to another page, and stays where it is when only

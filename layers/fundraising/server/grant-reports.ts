@@ -7,6 +7,7 @@ import { notify } from '#modules/core'
 import { grantApplications, REPORT_KINDS } from './db/grants'
 import type { Grant } from './grants'
 import { dayWords } from './words'
+import { sweepGrantFiles } from './grant-files'
 
 export const reportFields = z.object({ kind: z.enum(REPORT_KINDS), dueOn: z.iso.date() }).strict()
 const note = z.string().trim().max(500) // not-policy: the column's bound
@@ -106,11 +107,14 @@ export async function remindGrants(unit: UnitView): Promise<void> {
 
 const localDay = async (ms: number) => localDateOf(ms, await useSetting('core.locale.time-zone') as string)
 
-/** The contact on a finished application is anonymised once the retention has passed since it ended. */
+const PAST_RETENTION = "state IN ('declined', 'withdrawn', 'closed') AND date(ended_on, '+' || ?1 || ' days') < ?2"
+
+/** The contact and files of a finished application go once the retention has passed since it ended. */
 export async function sweepGrants(unit: UnitView): Promise<void> {
   const days = DAYS(await retentionSeconds(grantApplications) ?? 0)
-  const ended = "state IN ('declined', 'withdrawn', 'closed') AND date(ended_on, '+' || ?1 || ' days') < ?2 AND (contact_name IS NOT NULL OR contact_email IS NOT NULL)"
   const params = [days, await today()]
+  await sweepGrantFiles(unit, PAST_RETENTION, params)
+  const ended = `${PAST_RETENTION} AND (contact_name IS NOT NULL OR contact_email IS NOT NULL)`
   const count = (await first<{ n: number }>(`SELECT count(*) AS n FROM fundraising_grant_applications WHERE ${ended}`, ...params))?.n ?? 0
   if (!count) return
   unit.add({ sql: `UPDATE fundraising_grant_applications SET contact_name = NULL, contact_email = NULL, updated_at = ?3 WHERE ${ended}`, params: [...params, nowMs()] })

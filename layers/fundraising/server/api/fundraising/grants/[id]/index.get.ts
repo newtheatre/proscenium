@@ -4,6 +4,7 @@ import { can, defineRoute } from '#kit'
 import { outsideAccounts, paymentsOf } from '#modules/payments'
 import { requireGrant } from '../../../../grants'
 import { reportsOf } from '../../../../grant-reports'
+import { filesOf } from '../../../../grant-files'
 
 export default defineRoute({
   ability: 'fundraising.grant.view',
@@ -15,6 +16,7 @@ export default defineRoute({
   return {
     grant,
     reports: await reportsOf(grant.id),
+    files: await filesOf(grant.id),
     payments: (await paymentsOf('fundraising', [grant.id])).payments,
     accounts: canManage && grant.state === 'awarded' ? await outsideAccounts() : [],
     canManage,
