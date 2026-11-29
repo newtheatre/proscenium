@@ -166,10 +166,12 @@ export async function runErasure(unit: UnitView, payload: RunErasurePayload): Pr
     const holds = await erasureHolds(request.account_id)
     if (holds.length) {
       unit.add({ sql: 'UPDATE core_data_requests SET state = \'held\', holds = ? WHERE id = ? AND state = \'running\'', params: [JSON.stringify(holds), request.id] })
+      unit.audit({ action: 'state', record: ['core.data-request', request.id], subject: request.account_id, detail: { held: holds.length } })
       return
     }
   }
   const result = await eraseStage(unit, request.account_id, stage, payload.pass ?? 0)
+  unit.audit({ action: 'erase', record: ['core.data-request', request.id], subject: request.account_id, detail: { stage, pass: payload.pass ?? 0 } })
   if (result.next) {
     unit.enqueue('core.run-erasure', { requestId: request.id, ...result.next }, { dedupeKey: `${request.id}:${result.next.pass}:${result.next.stage}` })
     return

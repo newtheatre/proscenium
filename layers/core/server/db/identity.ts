@@ -164,6 +164,7 @@ export const accountTokens = defineTable('core_account_tokens', {
   usedAt: col.timestamp('used_at'),
 }, {
   id: 'tok',
+  audit: { housekeeping: 'one-use sign-in and confirmation tokens; what a token leads to is audited' },
   random: true,
   realm: 'operational',
   subject: { account: 'account_id', unlinked: 'staff' },
@@ -182,6 +183,7 @@ export const passkeyChallenges = defineTable('core_passkey_challenges', {
   usedAt: col.timestamp('used_at'),
 }, {
   id: 'pch',
+  audit: { housekeeping: 'one-use passkey challenges; the sign-in or passkey change they lead to is audited' },
   random: true,
   realm: 'operational',
   subject: { account: 'account_id', unlinked: 'staff' },

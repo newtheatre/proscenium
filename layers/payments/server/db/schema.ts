@@ -274,6 +274,7 @@ export const webhookEvents = defineTable('payments_webhook_events', {
   handledAt: col.timestamp('handled_at'),
 }, {
   id: 'pwe',
+  audit: { housekeeping: 'the provider\'s events as they arrived; the payment change each one makes is audited' },
   realm: 'operational',
   subject: 'none',
   retention: 'payments.retention.webhooks',
