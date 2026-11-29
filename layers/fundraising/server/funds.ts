@@ -1,4 +1,4 @@
-// Funds (FR-01, FR-05): where gifts go. Each has its own donations account, made in the unit that
+// Funds (FR-01, FR-05): where gifts go. Each has its own donations and Gift Aid accounts, made in the unit that
 // makes the fund. Exactly one active fund is the default; it cannot be archived. A restricted fund
 // needs a purpose, and stays restricted (or not) once a gift has been received into it.
 import { z } from 'zod'
@@ -61,6 +61,7 @@ export async function createFund(unit: UnitView, input: FundFields & { isDefault
     params: [id, input.name, input.purpose || null, input.restricted ? 1 : 0, input.isDefault ? 1 : 0, input.offered ? 1 : 0, at, at],
   }).expect(1, NAME_TAKEN)
   await ensureScopedAccount(unit, 'fundraising.donations', id, `Donations: ${input.name}`)
+  await ensureScopedAccount(unit, 'fundraising.gift-aid', id, `Gift Aid: ${input.name}`)
   unit.audit({ action: 'create', record: ['fundraising.fund', id], detail: { restricted: input.restricted, offered: input.offered } })
   return id
 }
