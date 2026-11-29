@@ -49,7 +49,21 @@ export async function quizFor(actor: Actor, courseId: string, stepId: string) {
   const quiz = await slotQuiz(SLOT, courseId, step.formId!)
   if (!quiz) refuse('training.quiz.not-available', 'This quiz is not available just now.', { status: 409, remedy: 'Tell whoever runs training.' })
   const { definition, version } = await slotFormVersion(quiz.placementId, step.formVersionId!)
-  return { step: { id: step.id, title: step.title, showAnswers: step.showAnswers }, formId: step.formId, version, definition, state: actor.accountId ? await quizState(actor.accountId, courseId, step) : null }
+  const state = actor.accountId ? await quizState(actor.accountId, courseId, step) : null
+  return { step: { id: step.id, title: step.title, showAnswers: step.showAnswers }, formId: step.formId, version, definition, state, today: await theatreDay(nowMs()) }
+}
+
+type Pinned = Awaited<ReturnType<typeof slotFormVersion>>['definition']
+
+/** Each question's label by id, so a result can name the questions it marks (M11). */
+function questionLabels(def: Pinned): Map<string, string> {
+  const items = def.pages.flatMap(p => p.items.flatMap(i => i.kind === 'question' ? [i] : i.kind === 'content' ? [] : i.items))
+  return new Map(items.map(q => [q.id, q.label]))
+}
+
+async function labelsOf(courseId: string, step: { formId: string | null, formVersionId: string | null }): Promise<Map<string, string>> {
+  const quiz = await slotQuiz(SLOT, courseId, step.formId!)
+  return quiz ? questionLabels((await slotFormVersion(quiz.placementId, step.formVersionId!)).definition) : new Map()
 }
 
 export interface QuizResult {
@@ -58,7 +72,7 @@ export interface QuizResult {
   outOf: number
   passed: boolean
   /** Which questions were right, with feedback, as the step's show_answers allows (Q4). */
-  questions: { questionId: string, correct: boolean, feedback?: string }[]
+  questions: { questionId: string, label: string, correct: boolean, feedback?: string }[]
   recordId: string | null
 }
 
@@ -95,12 +109,13 @@ export async function submitQuiz(unit: UnitView, actor: Actor, { courseId, stepI
     recordId = await evaluateAward(unit, course, person, [pending])
   }
   const show = step.showAnswers === 'after-each' || (step.showAnswers === 'after-pass' && marking.passed)
+  const labels = show ? await labelsOf(courseId, step) : new Map<string, string>()
   return {
     attemptId: id,
     score: marking.score,
     outOf: marking.outOf,
     passed: marking.passed,
-    questions: show ? marking.perQuestion.map(q => ({ questionId: q.questionId, correct: q.correct, ...(q.feedback ? { feedback: q.feedback } : {}) })) : [],
+    questions: show ? marking.perQuestion.map(q => ({ questionId: q.questionId, label: labels.get(q.questionId) ?? '', correct: q.correct, ...(q.feedback ? { feedback: q.feedback } : {}) })) : [],
     recordId,
   }
 }

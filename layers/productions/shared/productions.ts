@@ -49,3 +49,15 @@ export interface TeamPage {
   offerCredits: boolean
   noLead: boolean
 }
+
+export interface MyProduction { id: string, slug: string, title: string, firstStartsAt: number | null, lastEndsAt: number | null, positions: string[] }
+
+export interface Workspace {
+  production: { id: string, slug: string, title: string, moved: boolean }
+  team: TeamRow[]
+  canSchedule: boolean
+  tabs: { id: string, labelKey: string, component: string, order: number }[]
+}
+
+export interface ScheduleEntry { source: string, at: number, endsAt?: number, title: string, kind: string, to?: string }
+export interface ScheduleUnavailable { source: string, label: string }
