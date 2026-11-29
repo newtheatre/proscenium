@@ -115,6 +115,8 @@ export default defineModule({
     'sponsorship.manage': ability({ on: 'fundraising.sponsorship', implies: ['sponsorship.view', 'core.account.find'] }),
     // Counting and checking collections; the second counter needs it too (SD3).
     'collection.record': ability({ on: 'fundraising.collection' }),
+    // SD8: a handed-over collection is fixed; only this puts a mistake right.
+    'collection.correct': ability({ on: 'fundraising.collection', risk: 'privileged', implies: ['collection.record'] }),
     'grant.view': ability({ on: 'fundraising.grant', fresh: false }),
     // Includes finding the person who leads an application.
     'grant.manage': ability({ on: 'fundraising.grant', implies: ['grant.view', 'core.account.find'] }),

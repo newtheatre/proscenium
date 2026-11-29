@@ -4,7 +4,7 @@
 import { z } from 'zod'
 import { ability, defineAbilities, defineModule, defineRecords, defineSettings, event, job, point, setting } from '#kit'
 import { tables } from './server/db/schema'
-import { NOTICE_KINDS, RIGHTS, TECH_NEED, WITHDRAWN_REASONS } from './shared/plans'
+import { NEEDS_OFFERED, NOTICE_KINDS, RIGHTS, TECH_NEED, WITHDRAWN_REASONS } from './shared/plans'
 
 const change = 'programme-planning.plan.manage'
 const entry = z.object({ entryId: z.string(), planId: z.string() })
@@ -16,6 +16,8 @@ export default defineModule({
   stability: 'experimental',
   // Occupancy is the board's one read of a space's time (OC-01); it comes on with this module.
   requires: ['occupancy'],
+  // The call (PP-08): a form in the season's slot, read through forms' points only.
+  uses: ['forms'],
 
   // Part 6. Every number is a proposed default for the workshops.
   settings: defineSettings('programme-planning', {
@@ -68,7 +70,7 @@ export default defineModule({
       label: 'Tech needs',
       description: 'What a show may need from a space, and what each space offers, so the board can warn when they do not match.',
       ordering: 'alphabetical' as const,
-      terms: ['Blackout', 'Piano', 'Projector', 'Sprung floor', 'Haze allowed', 'Live band', 'Fly bars', 'Wheelchair access to the stage'].map(label => ({ slug: label.toLowerCase().replaceAll(' ', '-'), label })),
+      terms: NEEDS_OFFERED.map(label => ({ slug: label.toLowerCase().replaceAll(' ', '-'), label })),
     }],
     'core.navigation': [
       { id: 'programme-planning.plans', menu: 'console', group: 'programme', section: 'everyday', to: '/console/programme', match: '/console/programme/plans', icon: 'i-lucide-layout-dashboard', ability: 'programme-planning.plan.view', order: 5 },
@@ -93,6 +95,10 @@ export default defineModule({
       link: '/account/entries',
       wording: { 'en-GB': { subject: 'A change to when {{ title }} is on', body: 'What has changed for **{{ title }}**:\n\n{{ slots }}', action: 'See my entries' } },
     }],
+    // C1 to C3: one form per season; forms has no payment, so none can be taken.
+    'forms.slot': [{ id: 'programme-planning.call', subject: 'core.season', attach: 'programme-planning.plan.manage', label: 'programme-planning.forms.call.label', limit: 1 }],
+    'forms.outcome-action': [{ id: 'programme-planning.make-entry', file: 'make-entry' }, { id: 'programme-planning.accept-entry', file: 'accept-entry' }],
+    'forms.template': [{ id: 'programme-planning.call', file: 'call' }, { id: 'programme-planning.festival-call', file: 'festival-call' }],
     'core.record-resolver': [
       { id: 'programme-planning.plan', file: 'plan' },
       { id: 'programme-planning.entry', file: 'entry' },
@@ -109,6 +115,9 @@ export default defineModule({
       'core.performance.rescheduled': 'performance-changed',
       'core.performance.moved': 'performance-changed',
       'core.performance.cancelled': 'performance-changed',
+      // PP-11: a proposal declined in review or withdrawn by its proposer leaves the board.
+      'forms.response.decided': 'response-decided',
+      'forms.response.withdrawn': 'response-withdrawn',
     },
     announces: {
       'programme-planning.plan.started': event({ version: 1, payload: z.object({ planId: z.string(), seasonId: z.string() }), internal: true }),

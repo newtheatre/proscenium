@@ -1,0 +1,63 @@
+// The two call templates (PP-08): one form, worded for a season's call or a festival's, with the
+// arrival and resubmit moves making the entry and the accepting move making the show. Plain data in
+// forms' definition format (1); programme planning imports nothing from forms.
+import { ENTRY_LIMITS, NEEDS_OFFERED } from '../shared/plans'
+import { CALL_SLOT } from './call'
+
+const q = (id: string, type: string, label: string, more: Record<string, unknown> = {}) => ({ kind: 'question', id, key: id.replace(/-/g, '_'), type, label, dataClass: 'internal', ...more })
+const whole = (min: number, max: number) => ({ validation: [{ rule: 'whole' }, { rule: 'min', value: min }, { rule: 'max', value: max }] })
+const make = { action: 'programme-planning.make-entry', map: { title: 'title', minutes: 'minutes', getIn: 'get-in', getOut: 'get-out', wanted: 'wanted', rights: 'rights', needs: 'needs' } }
+
+interface Wording { key: string, name: string, description: string, what: string, wanted: string, submit: string, thanks: string }
+
+export function callTemplate(w: Wording) {
+  return {
+    key: w.key,
+    name: w.name,
+    description: w.description,
+    slots: [CALL_SLOT],
+    definition: {
+      format: 1,
+      pages: [
+        {
+          id: 'page-show',
+          title: w.what,
+          items: [
+            q('title', 'text.short', 'What is it called?', { required: true }),
+            q('pitch', 'text.long', 'Tell us about it', { required: true, dataClass: 'free-text' }),
+            q('minutes', 'number', 'How long does it run, in minutes, including any interval?', whole(1, ENTRY_LIMITS.minutes)),
+            q('wanted', 'number', w.wanted, whole(1, ENTRY_LIMITS.wanted)),
+            q('rights', 'yesno', 'Does it need performing rights?', { help: 'A published play or musical usually does. Your own new writing does not.' }),
+          ],
+        },
+        {
+          id: 'page-space',
+          title: 'What it needs',
+          items: [
+            q('get-in', 'number', 'How long do you need to set up, in minutes?', whole(0, ENTRY_LIMITS.getInOut)),
+            q('get-out', 'number', 'How long do you need to clear away, in minutes?', whole(0, ENTRY_LIMITS.getInOut)),
+            q('needs', 'choice.multiple', 'Which of these does it need?', { options: NEEDS_OFFERED.map(label => ({ id: label.toLowerCase().replaceAll(' ', '-'), label })) }),
+          ],
+        },
+      ],
+      workflow: {
+        stages: [
+          { key: 'received', name: 'Received', kind: 'pending' },
+          { key: 'considering', name: 'Being considered', kind: 'in_review' },
+          { key: 'returned', name: 'Changes asked for', kind: 'returned' },
+          { key: 'accepted', name: 'Accepted', kind: 'approved' },
+          { key: 'declined', name: 'Not this time', kind: 'declined' },
+        ],
+        transitions: [
+          // The title is required, so every proposal takes this move as it arrives.
+          { key: 'arrive', from: 'received', to: 'considering', label: 'Put it on the board', who: 'system', when: { left: { answer: 'title' }, op: 'answered' }, actions: [{ id: 'make_entry', ...make }] },
+          { key: 'return', from: 'considering', to: 'returned', label: 'Ask for changes', who: 'staff' },
+          { key: 'resubmit', from: 'returned', to: 'considering', label: 'Send the changes', who: 'submitter', actions: [{ id: 'update_entry', ...make }] },
+          { key: 'accept', from: 'considering', to: 'accepted', label: 'Accept', who: 'staff', actions: [{ id: 'accept_entry', action: 'programme-planning.accept-entry', map: {} }] },
+          { key: 'decline', from: 'considering', to: 'declined', label: 'Decline', who: 'staff' },
+        ],
+      },
+      presentation: { submitLabel: w.submit, confirmation: w.thanks },
+    },
+  }
+}

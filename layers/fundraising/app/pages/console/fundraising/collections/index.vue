@@ -20,7 +20,7 @@ interface Collection {
   bankedOn: string | null
   state: 'counted' | 'held' | 'handed-over' | 'banked'
 }
-interface Listing { enabled: boolean, forFunds: boolean, forCharities: boolean, collections: Collection[], funds: { id: string, name: string }[], accounts: { id: string, label: string }[], you: string | null }
+interface Listing { enabled: boolean, forFunds: boolean, forCharities: boolean, collections: Collection[], funds: { id: string, name: string }[], accounts: { id: string, label: string }[], you: string | null, canCorrect: boolean }
 
 const { t } = useT()
 const { money } = useMoneyText()
@@ -31,6 +31,7 @@ const toast = useToast()
 const { data, status, error, refresh } = await useAPI<Listing>('/api/fundraising/collections', { key: 'fundraising:collections' })
 const recording = ref(false)
 const stepping = ref<{ collection: Collection, step: 'check' | 'hand-over' | 'bank' } | null>(null)
+const correcting = ref<Collection | null>(null)
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 const finished = (c: Collection) => c.state === 'handed-over' || c.state === 'banked'
 const open = computed(() => (data.value?.collections ?? []).filter(c => !finished(c)))
@@ -66,6 +67,10 @@ const menu = (c: Collection): DropdownMenuItem[][] => {
   const check = c.countedBy === data.value?.you ? [] : [{ label: t('fundraising.collection.step.check'), icon: 'i-lucide-check-check', onSelect: () => { stepping.value = { collection: c, step: 'check' } } }]
   return [check, [{ label: t('fundraising.collection.discard'), icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => { void discard(c) } }]].filter(g => g.length)
 }
+// SD8: one handed over is fixed, so only a fundraising manager corrects it.
+const finishedMenu = (c: Collection): DropdownMenuItem[][] => data.value?.canCorrect && c.state === 'handed-over'
+  ? [[{ label: t('fundraising.collection.correct.action'), icon: 'i-lucide-pencil', onSelect: () => { correcting.value = c } }]]
+  : []
 </script>
 
 <template>
@@ -133,7 +138,13 @@ const menu = (c: Collection): DropdownMenuItem[][] => {
               :name="nameOf(c)"
               :description="describe(c)"
               muted
-            />
+            >
+              <RowActions
+                v-if="finishedMenu(c).length"
+                :items="finishedMenu(c)"
+                :label="t('fundraising.collection.actions', { name: nameOf(c) })"
+              />
+            </RecordListItem>
           </RecordList>
         </CollapsibleDivider>
       </div>
@@ -149,6 +160,11 @@ const menu = (c: Collection): DropdownMenuItem[][] => {
       :stepping="stepping"
       :accounts="data?.accounts ?? []"
       @close="stepping = null"
+      @saved="refresh()"
+    />
+    <FundraisingCollectionCorrectDialog
+      :collection="correcting"
+      @close="correcting = null"
       @saved="refresh()"
     />
   </PageFrame>
