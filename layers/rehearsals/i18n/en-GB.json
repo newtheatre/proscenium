@@ -193,5 +193,21 @@
   "rehearsals.sheet.issue.other": "Issue, publishing {count} drafts",
   "rehearsals.sheet.issue-none": "Issue",
   "rehearsals.sheet.issued": "Call sheet {number} issued",
-  "rehearsals.sheet.issued-help": "{published} calls published, {told} people told."
+  "rehearsals.sheet.issued-help": "{published} calls published, {told} people told.",
+  "rehearsals.print.title": "Call sheet {number}",
+  "rehearsals.print.print": "Print",
+  "rehearsals.print.back": "Back to the planner",
+  "rehearsals.print.empty": "There are no calls on this sheet now.",
+  "rehearsals.print.times": "{from} to {until}",
+  "rehearsals.print.order": "Running order",
+  "rehearsals.print.called": "Called",
+  "rehearsals.print.nobody": "Nobody is called yet.",
+  "rehearsals.print.own-from": "from {time}",
+  "rehearsals.print.own-until": "until {time}",
+  "rehearsals.print.own-between": "{from} to {until}",
+  "rehearsals.print.cancelled": "Cancelled",
+  "rehearsals.print.cancelled-note": "Cancelled: {note}",
+  "rehearsals.print.list": "Issued call sheets",
+  "rehearsals.print.list-item": "Sheet {number}, {range}",
+  "rehearsals.print.issued": "Issued {when}"
 }

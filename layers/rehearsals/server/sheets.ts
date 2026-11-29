@@ -12,11 +12,15 @@ import type { SheetInput } from '../shared/calls'
 
 interface WindowCall { id: string, state: 'draft' | 'published', kind_slug: string, starts_at: number, ends_at: number }
 
+/** The instants a sheet's local days run between, the last day included. */
+export async function boundsOf(window: { coversFrom: string, coversTo: string }): Promise<{ from: number, to: number }> {
+  const zone = await theatreTimeZone()
+  return { from: instantOfLocal(window.coversFrom, '00:00', zone), to: instantOfLocal(previousDate(window.coversTo, -1), '00:00', zone) }
+}
+
 /** The calls a sheet covers: published ones, and drafts not yet started, in the window's local days. */
 async function windowOf(scheduleId: string, input: SheetInput) {
-  const zone = await theatreTimeZone()
-  const from = instantOfLocal(input.coversFrom, '00:00', zone)
-  const to = instantOfLocal(previousDate(input.coversTo, -1), '00:00', zone)
+  const { from, to } = await boundsOf(input)
   const at = nowMs()
   const calls = await all<WindowCall>(`SELECT c.id, c.state, t.slug AS kind_slug, c.starts_at, c.ends_at FROM rehearsals_calls c JOIN core_terms t ON t.id = c.kind_term_id
     WHERE c.schedule_id = ? AND c.starts_at >= ? AND c.starts_at < ? AND (c.state = 'published' OR (c.state = 'draft' AND c.starts_at > ?)) ORDER BY c.starts_at, c.id`, scheduleId, from, to, at)

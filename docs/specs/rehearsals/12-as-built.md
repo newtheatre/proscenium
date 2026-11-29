@@ -47,7 +47,7 @@ What the code does, slice by slice, and where it departs from parts 1 to 9.
 - **Changes (N1, N2).** A published call's change of time, place or running order raises its version and is for everyone called; a person added, or whose own times change, is for them alone; a change to notes alone raises the version and tells nobody. People a change does not affect are marked told at the new version in the same unit. The rest are told by the job `rehearsals.tell-changes`: those newly called get `call.yours`, the others `call.changed`, as the call stands when the job runs. People taken off who had been told get `call.uncalled` in the same unit as the change.
 - **Gathering and short notice (N3).** The job waits `rehearsals.changes.coalesce` (10 minutes), one per call per period of that length, so several edits reach a person once. Within `rehearsals.changes.short-notice` (24 hours) of the call's start, or with gathering set to zero, it runs at once. Every type here is transactional, so a person's choices do not hold them back.
 - **Cancelling.** Everyone called gets `rehearsals.call.cancelled` with the note, in the same unit as the cancellation.
-- **Not yet.** The printable sheet (RH-35) arrives with the planner.
+- **Printing.** The printable sheet (RH-35, P6) is described under the planner below.
 
 ## My rehearsals and the sweep (RH-31, RH-32; V1, V4, A1, A2, N4), 29 November 2026
 
@@ -95,4 +95,10 @@ What the code does, slice by slice, and where it departs from parts 1 to 9.
 
   A new call takes the schedule's usual start, length and place, else 19:00 for three hours. The lineup is sent only when it changed, so people's own times stay as they were. Saving shows the warnings (W1 to W7) worded beside the form and keeps the panel open; a new call with warnings becomes that call in the panel. Removing people already told asks first, then "Save and tell them". A draft can be published or deleted; a published call is cancelled with a note everyone called gets.
 - **P5.** "Issue call sheet" opens a dialog: the days covered (the week shown, to start with) and an optional covering note. The toast gives the sheet's number, the calls published and the people told.
-- **Not yet.** The unavailable strip above the week, dragging a call to move it, Copy week, the live room check as the manager types, own times per person, the sheet preview (P5) and the printable sheet (P6).
+- **Not yet.** The unavailable strip above the week, dragging a call to move it, Copy week, the live room check as the manager types, own times per person and the sheet preview (P5).
+
+## The printable call sheet (RH-35, P6), 29 November 2026
+
+- **Read.** `GET /api/rehearsals/productions/<id>/sheets/<number>` (`rehearsals.schedule.view`) returns the production, the sheet (number, days covered, covering note, when issued) and every published, cancelled or finished call starting in those local days, as the calls stand now. Each call has its kind, title, times, room or place, notes, the cancellation note, the running order (label, name, time) and the people called by name with their own times. Private notes are never on it. A sheet never issued is `core.not-found`; a closed schedule's sheets still print.
+- **List.** The schedule read (`GET /api/rehearsals/productions/<id>/schedule`) gains `sheets`, newest first, for those who may view the whole schedule and empty for everyone else. The planner lists them under the week as "Issued call sheets", each row opening its sheet.
+- **P6.** `/members/rehearsals/<production id>/sheets/<number>` in the plain live layout: the production, "Call sheet n", the days and the covering note, then each day with its calls in time order. A cancelled call is struck through with its note. It prints black on white, a call never split across pages; "Print" and "Back to the planner" (the sheet's first week) are on screen only. The page is covered in navigation by My rehearsals' `match` on `/members/rehearsals`, where M2 will sit too.

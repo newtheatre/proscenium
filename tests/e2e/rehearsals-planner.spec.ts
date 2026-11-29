@@ -48,7 +48,7 @@ test.beforeAll(async ({ playwright }) => {
   slug = (JSON.parse(found) as { results: { slug: string }[] }[])[0]!.results[0]!.slug
 })
 
-test('makes a call on a day, sees it as a draft, and issues the week\'s call sheet', async ({ page }) => {
+test('makes a call on a day, sees it as a draft, and issues the week\'s call sheet, then prints it', async ({ page }) => {
   await visit(page, `/members/productions/${slug}?tab=rehearsals.rehearsals&week=${monday}`)
   await expect(page.getByRole('heading', { name: 'Planner' })).toBeVisible()
   await noViolations(page)
@@ -71,4 +71,11 @@ test('makes a call on a day, sees it as a draft, and issues the week\'s call she
   await expect(page.getByText('Call sheet 1 issued', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Issue call sheet', exact: true })).toBeVisible()
   await expect(block).not.toContainText('Draft')
+
+  await page.getByRole('link', { name: /^Sheet 1,/ }).click()
+  await expect(page.getByRole('heading', { name: 'Call sheet 1', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Rehearsal: Act 1 blocking' })).toBeVisible()
+  await expect(page.getByText('The studio')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Print' })).toBeVisible()
+  await noViolations(page)
 })

@@ -77,6 +77,11 @@ function onDay(day: string) {
         @day="onDay"
       />
     </DataBoundary>
+    <RehearsalsSheetList
+      v-if="data?.sheets.length"
+      :production-id="productionId"
+      :sheets="data.sheets"
+    />
     <RehearsalsCallEditor
       v-if="canManage"
       v-model:open="panel"

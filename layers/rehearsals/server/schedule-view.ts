@@ -4,6 +4,7 @@ import { sql } from 'drizzle-orm'
 import { can, inAccountScope, localDate, nowMs, useDb, useSetting, type Actor } from '#kit'
 import { ageStatuses, placeOf } from '#modules/core'
 import { getSchedule, type Schedule } from './schedules'
+import { sheetsOf } from './sheet-view'
 import type { CallState, RoomState } from '../shared/states'
 
 export interface SeenCall {
@@ -28,7 +29,8 @@ export interface SeenCall {
 }
 /** `clash` (W2, W3) and `underEighteen` (W6) reach only the people who run calls. */
 interface SeenPerson { accountId: string, source: 'unit' | 'added', fromAt: number | null, untilAt: number | null, clash?: boolean, underEighteen?: boolean }
-export interface SeenSchedule { schedule: (Pick<Schedule, 'id' | 'firstDate' | 'lastDate' | 'state'> & { teamSees: 'full' | 'own' }) | null, canView: boolean, calls: SeenCall[] }
+/** `sheets` (P6) reach only those who may view the whole schedule. */
+export interface SeenSchedule { schedule: (Pick<Schedule, 'id' | 'firstDate' | 'lastDate' | 'state'> & { teamSees: 'full' | 'own' }) | null, canView: boolean, calls: SeenCall[], sheets: Awaited<ReturnType<typeof sheetsOf>> }
 
 interface Row { id: string, room_name: string | null, space_name: string | null, venue_name: string | null, kind_term_id: string, title: string | null, starts_at: number, ends_at: number, bookable_id: string | null, place: string | null, room_state: RoomState, state: CallState, version: number, notes: string | null, private_notes: string | null }
 
@@ -49,7 +51,7 @@ async function underEighteen(calls: Row[], people: PersonRow[]): Promise<Set<str
 export async function scheduleFor(actor: Actor, productionId: string): Promise<SeenSchedule> {
   const schedule = await getSchedule(productionId)
   const canView = !!(await can(actor, 'rehearsals.schedule.view', ['core.production', productionId])).allowed
-  if (!schedule) return { schedule: null, canView, calls: [] }
+  if (!schedule) return { schedule: null, canView, calls: [], sheets: [] }
   const teamSees = schedule.teamSees ?? await useSetting('rehearsals.schedule.team-sees') as 'full' | 'own'
   const me = actor.accountId ?? ''
   const mine = sql`c.id IN (SELECT call_id FROM rehearsals_call_people WHERE ${inAccountScope('account_id', me)})`
@@ -78,5 +80,5 @@ export async function scheduleFor(actor: Actor, productionId: string): Promise<S
     units: units.filter(u => u.call_id === r.id).map(u => ({ unitId: u.unit_id, label: u.label, name: u.name, atLocal: u.at_local })),
     people: people.filter(p => p.call_id === r.id).map(seenPerson),
   }))
-  return { schedule: { id: schedule.id, firstDate: schedule.firstDate, lastDate: schedule.lastDate, state: schedule.state, teamSees }, canView, calls }
+  return { schedule: { id: schedule.id, firstDate: schedule.firstDate, lastDate: schedule.lastDate, state: schedule.state, teamSees }, canView, calls, sheets: canView ? await sheetsOf(schedule.id) : [] }
 }
