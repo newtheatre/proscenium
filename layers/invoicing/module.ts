@@ -1,7 +1,7 @@
 // Invoices and exports (third round, spec 9). Exports (IE-01 to IE-06): profiles that map Finance's
 // accounts to another set of books' codes, the students' union return, and every file taken. Invoices
 // out (IE-07 to IE-09, IE-13, IE-14, IE-31): series, drafts, issue and payments received. Bills follow.
-import { ability, code, defineAbilities, defineModule, defineRecords, defineSettingRules, defineSettings, event, job, setting, task } from '#kit'
+import { ability, code, defineAbilities, defineModule, defineRecords, defineSettingRules, defineSettings, event, job, point, setting, task } from '#kit'
 import { z } from 'zod'
 import { tables } from './server/db/schema'
 
@@ -77,6 +77,12 @@ export default defineModule({
   }),
 
   tables,
+
+  points: {
+    // A bill line charged to a budget line (IE-24): the picker's lines, a check that warns and the
+    // fulfilling of a spending request on approval. Budgets answers it.
+    'invoicing.cost-coding': point({ kind: 'code', contract: 'cost-coding' }),
+  },
 
   events: {
     announces: {

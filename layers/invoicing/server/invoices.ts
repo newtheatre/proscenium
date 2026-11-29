@@ -66,6 +66,8 @@ export interface Line {
   accountId: string | null
   ownerKey: string | null
   productionId: string | null
+  budgetLineId: string | null
+  budgetRequestId: string | null
 }
 
 export const COLUMNS = `i.id, i.direction, i.kind, i.credits_id AS creditsId, i.series_id AS seriesId, i.number, i.party_module AS partyModule,
@@ -92,7 +94,8 @@ export async function requireInvoice(id: string | undefined): Promise<Invoice> {
 export async function linesOf(invoiceId: string): Promise<Line[]> {
   return all<Line>(
     `SELECT id, position, description, quantity_milli AS quantityMilli, unit_minor AS unitMinor, net_minor AS netMinor, tax_code AS taxCode,
-      tax_minor AS taxMinor, tax_rate_bp AS taxRateBp, account_id AS accountId, owner_key AS ownerKey, production_id AS productionId
+      tax_minor AS taxMinor, tax_rate_bp AS taxRateBp, account_id AS accountId, owner_key AS ownerKey, production_id AS productionId,
+      budget_line_id AS budgetLineId, budget_request_id AS budgetRequestId
       FROM invoicing_lines WHERE invoice_id = ? ORDER BY position`, invoiceId)
 }
 
@@ -111,7 +114,7 @@ export async function draftChoices() {
 export interface Worked { lines: (Omit<Line, 'id' | 'ownerKey'>)[], netMinor: number, taxMinor: number }
 
 interface LineRules { registered: boolean, defaultTaxCode: string, accounts: Set<string>, rates: Map<string, number>, partyTaxCode: string | null, accountReason: string }
-interface LineIn { description: string, quantityMilli: number, unitMinor: number, accountId: string, taxCode?: string, productionId?: string | null }
+interface LineIn { description: string, quantityMilli: number, unitMinor: number, accountId: string, taxCode?: string, productionId?: string | null, budgetLineId?: string | null, budgetRequestId?: string | null }
 
 export function lineRules(choices: { registered: boolean, defaultTaxCode: string, accounts: { id: string }[], taxCodes: { code: string, rateBp: number }[] }, partyTaxCode: string | null, accountReason: string): LineRules {
   return { registered: choices.registered, defaultTaxCode: choices.defaultTaxCode, accounts: new Set(choices.accounts.map(a => a.id)), rates: new Map(choices.taxCodes.map(c => [c.code, c.rateBp])), partyTaxCode, accountReason }
@@ -127,7 +130,8 @@ export function workLine(rules: LineRules, line: LineIn, position: number) {
   }
   const taxRateBp = rules.rates.get(taxCode) ?? 0
   const netMinor = lineNet(line.quantityMilli, line.unitMinor)
-  return { position, description: line.description, quantityMilli: line.quantityMilli, unitMinor: line.unitMinor, netMinor, taxCode, taxRateBp, taxMinor: lineTax(netMinor, taxRateBp), accountId: line.accountId, productionId: line.productionId ?? null }
+  return { position, description: line.description, quantityMilli: line.quantityMilli, unitMinor: line.unitMinor, netMinor, taxCode, taxRateBp, taxMinor: lineTax(netMinor, taxRateBp), accountId: line.accountId, productionId: line.productionId ?? null,
+    budgetLineId: line.budgetLineId ?? null, budgetRequestId: line.budgetRequestId ?? null }
 }
 
 export const workedOf = (lines: Worked['lines']): Worked => ({ lines, netMinor: lines.reduce((n, l) => n + l.netMinor, 0), taxMinor: lines.reduce((n, l) => n + l.taxMinor, 0) })
@@ -155,7 +159,7 @@ export async function partyOf(input: Pick<DraftInput, 'party' | 'billToName' | '
 export function writeLines(unit: UnitView, invoiceId: string, worked: Worked): void {
   unit.add({ sql: "DELETE FROM invoicing_lines WHERE invoice_id IN (SELECT id FROM invoicing_invoices WHERE id = ? AND state = 'draft')", params: [invoiceId] })
   if (!worked.lines.length) return
-  unit.insertSet(lineTable, worked.lines.map(l => ({ invoiceId, ...l, ownerKey: null, performanceId: null, budgetLineId: null, budgetRequestId: null })))
+  unit.insertSet(lineTable, worked.lines.map(l => ({ invoiceId, ...l, ownerKey: null, performanceId: null })))
 }
 
 /** A new draft invoice on the default series (IE-08). */

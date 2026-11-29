@@ -72,6 +72,8 @@ export async function creditLines(invoice: Invoice, asked: z.infer<typeof credit
       taxMinor: whole ? line!.taxMinor : lineTax(a.netMinor, line!.taxRateBp),
       accountId: line!.accountId,
       productionId: line!.productionId,
+      budgetLineId: line!.budgetLineId,
+      budgetRequestId: null,
     }
   })
   return { lines, netMinor: lines.reduce((n, l) => n + l.netMinor, 0), taxMinor: lines.reduce((n, l) => n + l.taxMinor, 0) }

@@ -169,7 +169,7 @@ the build differs from the parts above:
 - `invoicing.bill.log` implies `invoicing.bill.view`, as part 7 says, so whoever logs bills sees them
   all. The treasurer's role template gains log and approve; the producer's gains log.
 - Not yet: the `invoicing.bill-waiting` notification to approvers, paying a bill (IE-22, which needs
-  Budgets' disbursement route), budget lines on bill lines (IE-24) and S5's creditors tab.
+  Budgets' disbursement route), budget lines on bill lines (IE-24, slice 8) and S5's creditors tab.
 
 ## As built: credit notes and write-offs, slice 4 (IE-15, IE-27)
 
@@ -241,7 +241,7 @@ Recording what was paid against an approved bill. Where the build differs from t
 - S5's We owe gains a "Paid by the parent body" view: each payment the parent body made for a bill,
   newest first, leaving out reversed ones, so a society can give the union one list.
 - The allocation's date is the day the payment is recorded; the disbursement keeps the day it was paid.
-- Not yet: budget lines on bill lines (IE-24).
+- Budget lines on bill lines came with slice 8.
 
 ## As built: credit notes from suppliers, slice 7 (IE-15, I-29)
 
@@ -259,3 +259,25 @@ The rest of IE-15. Where the build differs from the parts above:
   owes. Whatever is left (a bill already paid) is money the supplier owes back: the credit note
   stays open and records it as a payment received, through Payments' office channel, crediting
   Creditors (I-29). The ledger check (I-40) already counts it.
+
+## As built: budget lines on bill lines, slice 8 (IE-24)
+
+Charging a bill line to a budget line. Where the build differs from the parts above:
+
+- This module declares the point `invoicing.cost-coding` (contract `server/points/cost-coding.ts`)
+  and Budgets answers it. The contract is three functions rather than a picker component: `lines()`
+  lists the spending lines of approved budgets with what is left on each and the approved requests
+  still open on them; `check(lineId, { amountMinor, requestId })` says whether the line is offered,
+  whether the request is open on it, and how far over the line the spend would take it, counting
+  only what the request does not already hold; `fulfil(unit, requestId, by)` fulfils a request in
+  the caller's unit. The editor draws its own picker from `lines()`, so Invoicing serves the choices
+  and Budgets keeps no route for them.
+- While Budgets is on, each bill line offers a budget line and, where that line has open requests,
+  the request it fulfils. A line no longer offered, or a request not open on it, is refused as the
+  bill is saved; a request needs its line. Going over warns inline, on the editor as it is typed and
+  on the bill's screen while it waits for approval, and never blocks.
+- Approval carries each line's budget line onto its expense entry, so the spend shows against the
+  budget, and fulfils each named request by the line's net in the same unit, up to the request's
+  amount; Budgets audits that against the request. A request closed in the meantime is left alone.
+- A credit note from a supplier carries the credited line's budget line onto its entry, so the
+  budget's spend falls with it.
