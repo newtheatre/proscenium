@@ -46,6 +46,21 @@ export const sheetInput = z.object({
 }).strict().refine(v => v.coversTo >= v.coversFrom, { message: 'The last day is on or after the first.', path: ['coversTo'] })
 export type SheetInput = z.infer<typeof sheetInput>
 
+export const sheetPreviewInput = z.object({
+  coversFrom: z.string().regex(/^\d{4}-\d\d-\d\d$/),
+  coversTo: z.string().regex(/^\d{4}-\d\d-\d\d$/),
+  message: z.string().max(1000).optional().transform(v => v?.trim() || null), // not-policy: part 2's bound
+}).refine(v => v.coversTo >= v.coversFrom, { message: 'The last day is on or after the first.', path: ['coversTo'] })
+
+/** P5: what issuing a sheet would do, and the message its first person would get. */
+export interface SheetPreview {
+  number: number
+  calls: number
+  drafts: number
+  people: number
+  sample: { name: string, intro: string, calls: string } | null
+}
+
 export const cancelInput = z.object({ note: z.string().trim().min(1).max(300) }).strict() // not-policy: part 2's bound
 
 export const scheduleInput = z.object({

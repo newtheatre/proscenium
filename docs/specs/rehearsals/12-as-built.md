@@ -94,8 +94,8 @@ What the code does, slice by slice, and where it departs from parts 1 to 9.
   - notes, and private notes.
 
   A new call takes the schedule's usual start, length and place, else 19:00 for three hours. The lineup is sent only when it changed, so people's own times stay as they were. Saving shows the warnings (W1 to W7) worded beside the form and keeps the panel open; a new call with warnings becomes that call in the panel. Removing people already told asks first, then "Save and tell them". A draft can be published or deleted; a published call is cancelled with a note everyone called gets.
-- **P5.** "Issue call sheet" opens a dialog: the days covered (the week shown, to start with) and an optional covering note. The toast gives the sheet's number, the calls published and the people told.
-- **Not yet.** Dragging a call to move it, own times per person and the sheet preview (P5). The live room check is below.
+- **P5.** "Issue call sheet" opens a dialog: the days covered (the week shown, to start with) and an optional covering note. Below them, after each pause in typing, a preview from `GET /api/rehearsals/productions/<id>/sheets/preview` (same ability; nothing changes): the calls covered, the drafts it publishes, the people told, and the message the first person called gets, covering note and their own calls, worded exactly as it will be sent. The toast gives the sheet's number, the calls published and the people told.
+- **Not yet.** Dragging a call to move it, and own times per person. The live room check is below.
 
 ## The printable call sheet (RH-35, P6), 29 November 2026
 
