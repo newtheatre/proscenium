@@ -7,10 +7,10 @@ import type { Grant } from '../composables/useGrantText'
 const props = defineProps<{ grant: Grant | null | undefined }>()
 const emit = defineEmits<{ close: [], saved: [id: string] }>()
 const { t, $api, toRefusal, fieldErrors, toast, formEl } = useFundraisingForm()
-const { data: options, execute } = await useAPI<{ funds: { id: string, name: string }[] }>('/api/fundraising/grants/options', { key: 'fundraising:grant-options', immediate: false })
+const { data: options, execute } = await useAPI<{ funds: { id: string, name: string }[], companies: { id: string, title: string }[] }>('/api/fundraising/grants/options', { key: 'fundraising:grant-options', immediate: false })
 const blank = () => ({
   title: '', funderName: '', contactName: '', contactEmail: '', fundId: undefined as string | undefined,
-  productionId: null as string | null, leadId: undefined as string | undefined, deadlineAt: null as number | null,
+  productionId: null as string | null, leadId: undefined as string | undefined, deadlineAt: null as number | null, funderCompanyId: null as string | null,
 })
 const form = reactive(blank())
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
@@ -22,7 +22,7 @@ watch(() => props.grant, (g) => {
   if (g === undefined) return
   if (!options.value) void execute()
   Object.assign(form, blank(), g
-    ? { title: g.title, funderName: g.funderName, contactName: g.contactName ?? '', contactEmail: g.contactEmail ?? '', fundId: g.fundId, productionId: g.productionId, leadId: g.leadId, deadlineAt: g.deadlineAt }
+    ? { title: g.title, funderName: g.funderName, contactName: g.contactName ?? '', contactEmail: g.contactEmail ?? '', fundId: g.fundId, productionId: g.productionId, leadId: g.leadId, deadlineAt: g.deadlineAt, funderCompanyId: g.funderCompanyId }
     : {})
   refusal.value = null
   idempotency = crypto.randomUUID()
@@ -31,8 +31,15 @@ watch(() => props.grant, (g) => {
 const validate = () => needs({ title: form.title, funderName: form.funderName, fundId: form.fundId, leadId: form.leadId })
 const body = () => ({
   title: form.title.trim(), funderName: form.funderName.trim(), contactName: form.contactName.trim() || null, contactEmail: form.contactEmail.trim() || null,
-  fundId: form.fundId, productionId: form.productionId, leadId: form.leadId, deadlineAt: form.deadlineAt,
+  fundId: form.fundId, productionId: form.productionId, leadId: form.leadId, deadlineAt: form.deadlineAt, funderCompanyId: form.funderCompanyId,
 })
+
+// A company chosen names the funder too, unless a name is already typed.
+function chooseCompany(id: string | null | undefined) {
+  form.funderCompanyId = id ?? null
+  const company = options.value?.companies.find(c => c.id === id)
+  if (company && !form.funderName.trim()) form.funderName = company.title
+}
 
 async function save() {
   refusal.value = null
@@ -117,6 +124,23 @@ async function save() {
           </UFormField>
         </FieldGroup>
         <FieldGroup :title="t('fundraising.grant.funder')">
+          <UFormField
+            v-if="options?.companies.length"
+            name="funderCompanyId"
+            :label="t('fundraising.grant.funder-company')"
+            :help="t('fundraising.grant.funder-company-help')"
+          >
+            <USelectMenu
+              :model-value="form.funderCompanyId ?? undefined"
+              :items="options.companies"
+              value-key="id"
+              label-key="title"
+              :search-input="{ placeholder: t('fundraising.grant.funder-company-search') }"
+              :placeholder="t('fundraising.grant.not-a-company')"
+              clear
+              @update:model-value="chooseCompany"
+            />
+          </UFormField>
           <UFormField
             name="funderName"
             :label="t('fundraising.grant.funder-name')"
