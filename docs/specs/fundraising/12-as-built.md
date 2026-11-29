@@ -129,7 +129,7 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **Private (GR7).** No public page, search source or audience source reads either table.
 - **Retention.** `fundraising.sweep-retention` also anonymises the contact's name and email on a declined, withdrawn or closed application once `retention.grants` has passed after it ended (`ended_on`, set by the step that finished it). The funder, amounts and dates stay.
 - **Deviations.** `ended_on`, `reason` and `funder_told` are added to part 2's table, to count the retention and keep GR3's facts. Attached files and the Companies picker are not offered yet; the funder is a typed name and `funder_company_id` stays empty. Conditions are shown on the application but not yet on its fund.
-- **Not yet built:** grant measures and the production's record tab (FR-52), attached files, Companies' merge repointing and showing conditions on the fund.
+- **Not yet built:** attached files, Companies' merge repointing and showing conditions on the fund.
 
 ## Slice 14: payments from a funder, FR-50, GR5 and M7 (29 November 2026)
 
@@ -137,3 +137,9 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **Money.** A payment is recorded through Payments' bank receipt service with the amount, the day it arrived (not in the future), the account and the bank reference. Payments posts the bank side and Fundraising's settle handler credits the award's fund's grant income, carrying the application's production, so Budgets counts received grant income from the ledger alone. The application's `received_minor` rises by the payment. A payment is never a donation and never carries Gift Aid, and it cannot be refunded through Payments.
 - **More than the award.** A payment that would take what was received above the award is refused quoting both figures until it is confirmed with a reason. Only an awarded application takes payments; closing one with all of the award received needs no reason.
 - **Deviations.** The payments list shows when each payment was recorded and by whom, as Payments reports them; the day it arrived is kept by Payments.
+
+## Slice 15: grant figures and a production's Grants tab, FR-52 (29 November 2026)
+
+- **Figures (part 4).** `fundraising.grants-asked` (money, on the day each application was submitted), `fundraising.grants-awarded` (money, on the day decided), `fundraising.grants-received` (money, from the grant income accounts in the ledger alone, M7) and `fundraising.grant-success-rate` (won over decided, by count). Each needs `fundraising.grant.view`. Asked, awarded and the counts break down by production and month and answer a production or season scope; received answers the whole theatre or one production, with no breakdown. Money is never added across currencies.
+- **Production tab.** A production gains a Grants tab, for those who may see grants, listing its applications with what was asked, awarded and received.
+- **Deviations.** The success rate is worked out by core from two count figures this slice adds, `fundraising.grants-won` and `fundraising.grants-decided`. There is no `fundraising.reports.view` ability yet, so the figures need `grant.view` alone. Received has no breakdown, as the ledger's balances are read by account. No search source for applications yet.

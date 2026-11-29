@@ -713,5 +713,21 @@
   "fundraising.grant.over-reason": "Say why more than the award was received.",
   "fundraising.grant.payments": "Payments",
   "fundraising.grant.payments-empty": "No payments yet",
-  "fundraising.grant.payments-empty-help": "Once the award is made, record each payment from the funder as it arrives in the bank."
+  "fundraising.grant.payments-empty-help": "Once the award is made, record each payment from the funder as it arrives in the bank.",
+  "fundraising.record-tabs.production-grants.label": "Grants",
+  "fundraising.production-grants.none": "No grant applications for this show",
+  "fundraising.production-grants.none-help": "Record one from Grants and choose this show; what is awarded and received shows here.",
+  "fundraising.grant.received-amount": "Received {amount}",
+  "fundraising.measures.grants-asked": "Grants asked for",
+  "fundraising.measures.grants-asked.help": "What applications asked funders for, on the day each was submitted.",
+  "fundraising.measures.grants-awarded": "Grants awarded",
+  "fundraising.measures.grants-awarded.help": "What funders awarded, on the day each decided. Not all of it may have been paid yet.",
+  "fundraising.measures.grants-received": "Grant income received",
+  "fundraising.measures.grants-received.help": "What funders paid into the bank against awards, from the grant income accounts.",
+  "fundraising.measures.grants-won": "Grants won",
+  "fundraising.measures.grants-won.help": "Applications a funder said yes to, on the day each decided.",
+  "fundraising.measures.grants-decided": "Grants decided",
+  "fundraising.measures.grants-decided.help": "Applications a funder answered, yes or no, on the day each decided.",
+  "fundraising.measures.grant-success-rate": "Grant success rate",
+  "fundraising.measures.grant-success-rate.help": "Applications won out of those a funder answered, by count."
 }

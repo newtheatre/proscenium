@@ -66,6 +66,10 @@ export async function listGrants(): Promise<GrantLine[]> {
   return all<GrantLine>(`SELECT ${LINE} ${FROM} ORDER BY ${ORDER}`)
 }
 
+export async function grantsFor(productionId: string): Promise<GrantLine[]> {
+  return all<GrantLine>(`SELECT ${LINE} ${FROM} WHERE g.production_id = ? ORDER BY ${ORDER}`, productionId)
+}
+
 export async function requireGrant(id: string): Promise<Grant> {
   const row = await first<Grant>(`SELECT ${FULL} ${FROM} WHERE g.id = ?`, id)
   if (!row) refuse('core.not-found', 'There is no grant application with that reference.', { status: 404 })

@@ -335,7 +335,12 @@ export default defineModule({
     'core.policy': [
       { id: 'gift-aid', title: 'Gift Aid declaration', summary: 'What you declare when you add Gift Aid to a gift, and how to change or cancel it.', order: 60, kind: 'statement' },
     ],
-    'core.record-tab': [{ id: 'fundraising.production', record: 'core.production', ability: 'fundraising.campaign.manage', component: 'FundraisingProductionTab', order: 60 }],
+    'core.record-tab': [
+      { id: 'fundraising.production', record: 'core.production', ability: 'fundraising.campaign.manage', component: 'FundraisingProductionTab', order: 60 },
+      { id: 'fundraising.production-grants', record: 'core.production', ability: 'fundraising.grant.view', component: 'FundraisingProductionGrants', order: 61 },
+    ],
+    // FR-52: grant figures for Reports; aggregates only.
+    'core.measure': ['grants-asked', 'grants-awarded', 'grants-received', 'grants-won', 'grants-decided', 'grant-success-rate'].map(file => ({ id: `fundraising.${file}`, file })),
     // My account shows Your giving only to somebody who has given or declared.
     'core.account-section': [
       { id: 'fundraising.mine', target: 'account' as const, side: 'audience' as const, ability: 'signed-in', component: 'FundraisingMine', order: 40, to: '/account/giving', icon: 'i-lucide-hand-heart', count: 'fundraising.mine', hideEmpty: true },
