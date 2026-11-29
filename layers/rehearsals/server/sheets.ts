@@ -8,15 +8,19 @@ import { listTeam } from '#modules/productions'
 import { activeSchedule } from './schedules'
 import { callTexts, lineFor, type Person } from './telling'
 import { dateWords } from './words'
-import type { SheetInput } from '../shared/calls'
+import type { SheetInput, SheetPreview } from '../shared/calls'
 
 interface WindowCall { id: string, state: 'draft' | 'published', kind_slug: string, starts_at: number, ends_at: number }
 
+/** The instants a sheet's local days run between, the last day included. */
+export async function boundsOf(window: { coversFrom: string, coversTo: string }): Promise<{ from: number, to: number }> {
+  const zone = await theatreTimeZone()
+  return { from: instantOfLocal(window.coversFrom, '00:00', zone), to: instantOfLocal(previousDate(window.coversTo, -1), '00:00', zone) }
+}
+
 /** The calls a sheet covers: published ones, and drafts not yet started, in the window's local days. */
 async function windowOf(scheduleId: string, input: SheetInput) {
-  const zone = await theatreTimeZone()
-  const from = instantOfLocal(input.coversFrom, '00:00', zone)
-  const to = instantOfLocal(previousDate(input.coversTo, -1), '00:00', zone)
+  const { from, to } = await boundsOf(input)
   const at = nowMs()
   const calls = await all<WindowCall>(`SELECT c.id, c.state, t.slug AS kind_slug, c.starts_at, c.ends_at FROM rehearsals_calls c JOIN core_terms t ON t.id = c.kind_term_id
     WHERE c.schedule_id = ? AND c.starts_at >= ? AND c.starts_at < ? AND (c.state = 'published' OR (c.state = 'draft' AND c.starts_at > ?)) ORDER BY c.starts_at, c.id`, scheduleId, from, to, at)
@@ -34,6 +38,30 @@ async function calledIn(scheduleId: string, window: { from: number, to: number, 
   return out
 }
 
+/** S3: the team members called to nothing in the window, told only while the setting is on. */
+async function uncalledOf(productionId: string, called: Map<string, unknown>): Promise<string[]> {
+  return await useSetting('rehearsals.sheets.tell-uncalled') ? (await listTeam(productionId)).map(m => m.accountId).filter(a => !called.has(a)) : []
+}
+
+const nextNumber = async (scheduleId: string) => (await first<{ next_sheet_number: number }>('SELECT next_sheet_number FROM rehearsals_schedules WHERE id = ?', scheduleId))!.next_sheet_number
+const introOf = (input: SheetInput, words: { production: string }, from: string, to: string) => input.message ?? `Your rehearsal calls for ${words.production}, ${from} to ${to}.`
+const linesOf = async (texts: Awaited<ReturnType<typeof callTexts>>, own: { callId: string, person: Person }[]) =>
+  (await Promise.all(own.map(o => lineFor(texts.get(o.callId)!, o.person)))).map(line => `• ${line}`).join('\n')
+
+/** P5: what issuing would do, changing nothing: the counts, and the first person's own message. */
+export async function previewSheet(productionId: string, input: SheetInput): Promise<SheetPreview> {
+  const schedule = await activeSchedule(productionId)
+  const window = await windowOf(schedule.id, input)
+  const called = await calledIn(schedule.id, window)
+  const counts = { number: await nextNumber(schedule.id), calls: window.calls.length, drafts: window.calls.filter(c => c.state === 'draft').length, people: called.size + (await uncalledOf(productionId, called)).length }
+  const [firstCalled] = called
+  if (!firstCalled) return { ...counts, sample: null }
+  const [accountId, own] = firstCalled
+  const texts = await callTexts(own.map(o => o.callId))
+  const [fromWords, toWords, person] = await Promise.all([dateWords(input.coversFrom), dateWords(input.coversTo), first<{ name: string }>('SELECT name FROM core_accounts WHERE id = ?', accountId)])
+  return { ...counts, sample: { name: person?.name ?? '', intro: introOf(input, texts.values().next().value!.words, fromWords, toWords), calls: await linesOf(texts, own) } }
+}
+
 /** S1 to S3: publishes the window's drafts, records the sheet and tells each person their own calls. */
 export async function issueSheet(unit: UnitView, actor: Actor, productionId: string, input: SheetInput): Promise<{ sheetId: string, number: number, published: number, told: number }> {
   const schedule = await activeSchedule(productionId)
@@ -41,10 +69,10 @@ export async function issueSheet(unit: UnitView, actor: Actor, productionId: str
   const { from, to, at, calls } = window
   if (!calls.length) refuse('rehearsals.sheet.empty', 'There are no calls to issue between these dates.', { status: 422, remedy: 'Make the calls first, or choose other dates.' })
   const drafts = calls.filter(c => c.state === 'draft')
-  const { next_sheet_number: number } = (await first<{ next_sheet_number: number }>('SELECT next_sheet_number FROM rehearsals_schedules WHERE id = ?', schedule.id))!
+  const number = await nextNumber(schedule.id)
   const sheetId = newId('rhsh')
   const called = await calledIn(schedule.id, window)
-  const uncalled = await useSetting('rehearsals.sheets.tell-uncalled') ? (await listTeam(productionId)).map(m => m.accountId).filter(a => !called.has(a)) : []
+  const uncalled = await uncalledOf(productionId, called)
 
   const changed = { code: 'rehearsals.sheet.changed', reason: 'The schedule changed while the sheet was being issued, so nothing was sent.', remedy: 'Reload and issue it again.' }
   unit.add(sql`UPDATE rehearsals_schedules SET next_sheet_number = next_sheet_number + 1, updated_at = ${at} WHERE id = ${schedule.id} AND next_sheet_number = ${number}`).expect(1, changed)
@@ -72,12 +100,12 @@ async function tellSheet(unit: UnitView, t: Telling): Promise<void> {
   const words = texts.values().next().value!.words
   const to = await Promise.all([...t.called].map(async ([accountId, own]) => ({
     accountId,
-    variables: { calls: (await Promise.all(own.map(o => lineFor(texts.get(o.callId)!, o.person)))).map(line => `• ${line}`).join('\n') },
+    variables: { calls: await linesOf(texts, own) },
   })))
   const none = `You are not called between ${fromWords} and ${toWords}.`
   await notify(unit, 'rehearsals.sheet.yours', {
     to: [...to, ...t.uncalled.map(accountId => ({ accountId, variables: { calls: none } }))],
-    variables: { production: words.production, number: String(t.number), intro: t.input.message ?? `Your rehearsal calls for ${words.production}, ${fromWords} to ${toWords}.`, slug: words.slug },
+    variables: { production: words.production, number: String(t.number), intro: introOf(t.input, words, fromWords, toWords), slug: words.slug },
     dedupeKey: `sheet:${t.sheetId}`,
     subject: ['rehearsals.schedule', t.scheduleId],
   })

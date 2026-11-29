@@ -2,7 +2,7 @@
 // grid's people (cast first, each person once), and the writes, each refreshing the fetch.
 import type { Breakdown as ServerBreakdown } from '../../server/units'
 
-type Breakdown = ServerBreakdown & { canManage: boolean }
+type Breakdown = ServerBreakdown & { canManage: boolean, kinds: { id: string, label: string }[] }
 export interface Column { accountId: string, name: string, cast: boolean, positions: string }
 
 export async function useBreakdown(productionId: () => string) {
@@ -55,5 +55,5 @@ export async function useBreakdown(productionId: () => string) {
     return made
   }
 
-  return { ...fetched, castOnly, hasCast, columns, isIn, countOf, toggle, saving, importLines }
+  return { ...fetched, castOnly, hasCast, people, columns, isIn, countOf, toggle, saving, importLines }
 }

@@ -10,4 +10,4 @@ export default defineRoute({
   rateLimit: 'write',
   idempotent: true,
   input: lineupChange,
-}, async (event, { input, unit }) => changeLineup(unit.view(), await requireCall(getRouterParam(event, 'id')!), input))
+}, async (event, { input, unit, actor }) => changeLineup(unit.view(), actor, await requireCall(getRouterParam(event, 'id')!), input))

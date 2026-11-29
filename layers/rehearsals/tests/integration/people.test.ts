@@ -80,6 +80,19 @@ describe('units call their people (I-2; U1, N2)', () => {
   })
 })
 
+describe('own times for a unit\'s people (U4, P2)', () => {
+  it('times someone called through a unit without naming them directly, and drops them with the unit', async () => {
+    const { productionId, cast, unitId, kindId } = await company()
+    const { callId } = ok(await req(sm, 'POST', '/api/rehearsals/calls', { ...callBody(productionId, kindId, 3), units: [{ unitId, atLocal: null }] }))
+    const units = [{ unitId, atLocal: null }]
+    ok(await m('PUT', `/api/rehearsals/calls/${callId}/lineup`, { units, people: [{ accountId: cast[0], fromAt: at(3, 20), untilAt: null, timesOnly: true }] }))
+    expect((await called(callId)).find(p => p.account_id === cast[0])).toEqual({ account_id: cast[0], source: 'unit', from_at: at(3, 20) })
+    expect(code(await m('PUT', `/api/rehearsals/calls/${callId}/lineup`, { units, people: [{ accountId: cast[0], fromAt: at(3, 23), untilAt: null, timesOnly: true }] }))).toBe('rehearsals.rule')
+    ok(await m('PUT', `/api/rehearsals/calls/${callId}/lineup`, { units: [], people: [{ accountId: cast[0], fromAt: at(3, 20), untilAt: null, timesOnly: true }] }))
+    expect(await called(callId)).toEqual([])
+  })
+})
+
 describe('changing a unit\'s people (I-3; U5)', () => {
   it('changes its drafts at once and lists its published calls for the manager to bring up to date', async () => {
     const { productionId, cast, extra, unitId, kindId } = await company()

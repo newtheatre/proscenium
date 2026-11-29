@@ -190,7 +190,8 @@ export const callPeople = defineTable('rehearsals_call_people', {
   response: col.internal(text('response', { enum: RESPONSES }).notNull().default('none')),
   responseNote: col.freeText(text('response_note')),
   respondedAt: col.timestamp('responded_at'),
-  attendance: col.personal(text('attendance', { enum: ATTENDANCE })),
+  // Cleared, not anonymised: the placeholder would break the column's check.
+  attendance: col.personal(text('attendance', { enum: ATTENDANCE }), { erase: 'clear' }),
   attendanceNote: col.freeText(text('attendance_note')),
   toldVersion: col.internal(integer('told_version').notNull().default(-1)),
   clash: col.internal(integer('clash', { mode: 'boolean' }).notNull().default(false)),
