@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "e67be06b-0dce-47e7-ae59-a02a77fe3e8b",
+  "id": "d314862f-b43e-4a3d-9425-988fad25f6c4",
   "prevIds": [
-    "34e8e580-b0e3-439a-ae27-027d8769b263"
+    "2aadc836-56d2-431c-a6be-2e176e4924d1"
   ],
   "ddl": [
     {
@@ -835,6 +835,26 @@
       "entityType": "tables"
     },
     {
+      "name": "fundraising_claim_lines",
+      "entityType": "tables"
+    },
+    {
+      "name": "fundraising_claims",
+      "entityType": "tables"
+    },
+    {
+      "name": "fundraising_declaration_ends",
+      "entityType": "tables"
+    },
+    {
+      "name": "fundraising_declaration_erasures",
+      "entityType": "tables"
+    },
+    {
+      "name": "fundraising_declarations",
+      "entityType": "tables"
+    },
+    {
       "name": "fundraising_donations",
       "entityType": "tables"
     },
@@ -924,6 +944,10 @@
     },
     {
       "name": "invoicing_parties",
+      "entityType": "tables"
+    },
+    {
+      "name": "invoicing_reminders",
       "entityType": "tables"
     },
     {
@@ -12229,6 +12253,26 @@
       "entityType": "columns"
     },
     {
+      "table": "core_audit",
+      "name": "subject_account_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "core_audit",
+      "name": "changes",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "core_audit_units",
       "name": "id",
       "type": "text",
@@ -22429,6 +22473,556 @@
       "entityType": "columns"
     },
     {
+      "table": "fundraising_claim_lines",
+      "name": "claim_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_claim_lines",
+      "name": "donation_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_claim_lines",
+      "name": "kind",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_claim_lines",
+      "name": "amount_minor",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_claim_lines",
+      "name": "tax_minor",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_claim_lines",
+      "name": "aggregate",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_claim_lines",
+      "name": "declaration_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_claim_lines",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_claims",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_claims",
+      "name": "number",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_claims",
+      "name": "state",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'draft'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_claims",
+      "name": "up_to",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_claims",
+      "name": "rate_percent",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_claims",
+      "name": "line_count",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_claims",
+      "name": "donations_minor",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_claims",
+      "name": "claimed_minor",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_claims",
+      "name": "currency",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_claims",
+      "name": "ready_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_claims",
+      "name": "hmrc_reference",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_claims",
+      "name": "submitted_on",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_claims",
+      "name": "submitted_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_claims",
+      "name": "paid_on",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_claims",
+      "name": "paid_minor",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_claims",
+      "name": "note",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_claims",
+      "name": "created_by",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_claims",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_claims",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_declaration_ends",
+      "name": "declaration_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_declaration_ends",
+      "name": "ends_on",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_declaration_ends",
+      "name": "reason",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_declaration_ends",
+      "name": "recorded_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_declaration_ends",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_declaration_erasures",
+      "name": "declaration_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_declaration_erasures",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_declarations",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_declarations",
+      "name": "account_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_declarations",
+      "name": "contact_email",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_declarations",
+      "name": "title",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_declarations",
+      "name": "first_name",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_declarations",
+      "name": "last_name",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_declarations",
+      "name": "house",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_declarations",
+      "name": "postcode",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_declarations",
+      "name": "address",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_declarations",
+      "name": "overseas",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "false",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_declarations",
+      "name": "kind",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_declarations",
+      "name": "donation_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_declarations",
+      "name": "covers_from",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_declarations",
+      "name": "made_on",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_declarations",
+      "name": "method",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_declarations",
+      "name": "wording_version_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_declarations",
+      "name": "evidence_file_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_declarations",
+      "name": "record_sent_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_declarations",
+      "name": "supersedes_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_declarations",
+      "name": "recorded_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_declarations",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "fundraising_donations",
       "name": "id",
       "type": "text",
@@ -22711,6 +23305,16 @@
     {
       "table": "fundraising_donations",
       "name": "link_hash",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_donations",
+      "name": "gift_aid_link_hash",
       "type": "text",
       "notNull": false,
       "autoincrement": false,
@@ -24740,6 +25344,16 @@
     },
     {
       "table": "invoicing_allocations",
+      "name": "reason_term",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_allocations",
       "name": "on_date",
       "type": "text",
       "notNull": true,
@@ -25400,6 +26014,16 @@
     },
     {
       "table": "invoicing_invoices",
+      "name": "returned_note",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
       "name": "source_module",
       "type": "text",
       "notNull": false,
@@ -25485,6 +26109,26 @@
       "notNull": true,
       "autoincrement": false,
       "default": "true",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "relief_claimed_on",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "relief_claimed_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
       "generated": null,
       "entityType": "columns"
     },
@@ -25841,6 +26485,66 @@
     {
       "table": "invoicing_parties",
       "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_reminders",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_reminders",
+      "name": "invoice_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_reminders",
+      "name": "step",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_reminders",
+      "name": "notification_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_reminders",
+      "name": "sent_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_reminders",
+      "name": "created_at",
       "type": "integer",
       "notNull": true,
       "autoincrement": false,
@@ -35999,6 +36703,24 @@
       "entityType": "indexes"
     },
     {
+      "table": "core_audit",
+      "name": "core_audit_subject",
+      "columns": [
+        {
+          "value": "subject_account_id",
+          "isExpression": false
+        },
+        {
+          "value": "at",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "core_audit_units",
       "name": "core_audit_units_at",
       "columns": [
@@ -38597,6 +39319,116 @@
       "entityType": "indexes"
     },
     {
+      "table": "fundraising_claim_lines",
+      "name": "fundraising_claim_lines_once",
+      "columns": [
+        {
+          "value": "donation_id",
+          "isExpression": false
+        },
+        {
+          "value": "kind",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "fundraising_claim_lines",
+      "name": "fundraising_claim_lines_claim",
+      "columns": [
+        {
+          "value": "claim_id",
+          "isExpression": false
+        },
+        {
+          "value": "kind",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "fundraising_claims",
+      "name": "fundraising_claims_number",
+      "columns": [
+        {
+          "value": "number",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "fundraising_claims",
+      "name": "fundraising_claims_one_open",
+      "columns": [
+        {
+          "value": "(1)",
+          "isExpression": true
+        }
+      ],
+      "isUnique": true,
+      "where": "state IN ('draft', 'ready')",
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "fundraising_declarations",
+      "name": "fundraising_declarations_donation",
+      "columns": [
+        {
+          "value": "donation_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": "donation_id IS NOT NULL",
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "fundraising_declarations",
+      "name": "fundraising_declarations_account",
+      "columns": [
+        {
+          "value": "account_id",
+          "isExpression": false
+        },
+        {
+          "value": "covers_from",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "fundraising_declarations",
+      "name": "fundraising_declarations_email",
+      "columns": [
+        {
+          "value": "contact_email",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "fundraising_donations",
       "name": "fundraising_donations_reference",
       "columns": [
@@ -38635,6 +39467,20 @@
       ],
       "isUnique": true,
       "where": "link_hash IS NOT NULL",
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "fundraising_donations",
+      "name": "fundraising_donations_gift_aid_link",
+      "columns": [
+        {
+          "value": "gift_aid_link_hash",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": "gift_aid_link_hash IS NOT NULL",
       "origin": "manual",
       "entityType": "indexes"
     },
@@ -39383,6 +40229,42 @@
       ],
       "isUnique": false,
       "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "invoicing_reminders",
+      "name": "invoicing_reminders_invoice",
+      "columns": [
+        {
+          "value": "invoice_id",
+          "isExpression": false
+        },
+        {
+          "value": "created_at",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "invoicing_reminders",
+      "name": "invoicing_reminders_step",
+      "columns": [
+        {
+          "value": "invoice_id",
+          "isExpression": false
+        },
+        {
+          "value": "step",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": "step IN ('sent', 'before-due', 'overdue-1', 'overdue-2')",
       "origin": "manual",
       "entityType": "indexes"
     },
@@ -44744,6 +45626,141 @@
       "entityType": "fks"
     },
     {
+      "table": "fundraising_claim_lines",
+      "name": "fk_fundraising_claim_lines_claim_id_fundraising_claims_id_fk",
+      "columns": [
+        "claim_id"
+      ],
+      "tableTo": "fundraising_claims",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "fundraising_claim_lines",
+      "name": "fk_fundraising_claim_lines_donation_id_fundraising_donations_id_fk",
+      "columns": [
+        "donation_id"
+      ],
+      "tableTo": "fundraising_donations",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "fundraising_claim_lines",
+      "name": "fk_fundraising_claim_lines_declaration_id_fundraising_declarations_id_fk",
+      "columns": [
+        "declaration_id"
+      ],
+      "tableTo": "fundraising_declarations",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "fundraising_declaration_ends",
+      "name": "fk_fundraising_declaration_ends_declaration_id_fundraising_declarations_id_fk",
+      "columns": [
+        "declaration_id"
+      ],
+      "tableTo": "fundraising_declarations",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "fundraising_declaration_erasures",
+      "name": "fk_fundraising_declaration_erasures_declaration_id_fundraising_declarations_id_fk",
+      "columns": [
+        "declaration_id"
+      ],
+      "tableTo": "fundraising_declarations",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "fundraising_declarations",
+      "name": "fk_fundraising_declarations_donation_id_fundraising_donations_id_fk",
+      "columns": [
+        "donation_id"
+      ],
+      "tableTo": "fundraising_donations",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "fundraising_declarations",
+      "name": "fk_fundraising_declarations_wording_version_id_core_policy_versions_id_fk",
+      "columns": [
+        "wording_version_id"
+      ],
+      "tableTo": "core_policy_versions",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "fundraising_declarations",
+      "name": "fk_fundraising_declarations_evidence_file_id_core_files_id_fk",
+      "columns": [
+        "evidence_file_id"
+      ],
+      "tableTo": "core_files",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "fundraising_declarations",
+      "name": "fk_fundraising_declarations_supersedes_id_fundraising_declarations_id_fk",
+      "columns": [
+        "supersedes_id"
+      ],
+      "tableTo": "fundraising_declarations",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "fundraising_donations",
       "name": "fk_fundraising_donations_fund_id_fundraising_funds_id_fk",
       "columns": [
@@ -45344,6 +46361,21 @@
       "entityType": "fks"
     },
     {
+      "table": "invoicing_allocations",
+      "name": "fk_invoicing_allocations_reason_term_core_terms_id_fk",
+      "columns": [
+        "reason_term"
+      ],
+      "tableTo": "core_terms",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "invoicing_export_codes",
       "name": "fk_invoicing_export_codes_profile_id_invoicing_export_profiles_id_fk",
       "columns": [
@@ -45470,6 +46502,21 @@
         "default_account_id"
       ],
       "tableTo": "finance_accounts",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "invoicing_reminders",
+      "name": "fk_invoicing_reminders_invoice_id_invoicing_invoices_id_fk",
+      "columns": [
+        "invoice_id"
+      ],
+      "tableTo": "invoicing_invoices",
       "columnsTo": [
         "id"
       ],
@@ -48901,6 +49948,42 @@
       "entityType": "pks"
     },
     {
+      "table": "fundraising_claims",
+      "name": "fundraising_claims_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "fundraising_declaration_ends",
+      "name": "fundraising_declaration_ends_pk",
+      "columns": [
+        "declaration_id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "fundraising_declaration_erasures",
+      "name": "fundraising_declaration_erasures_pk",
+      "columns": [
+        "declaration_id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "fundraising_declarations",
+      "name": "fundraising_declarations_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
       "table": "fundraising_donations",
       "name": "fundraising_donations_pk",
       "columns": [
@@ -49074,6 +50157,15 @@
     {
       "table": "invoicing_parties",
       "name": "invoicing_parties_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "invoicing_reminders",
+      "name": "invoicing_reminders_pk",
       "columns": [
         "id"
       ],
@@ -52078,6 +53170,84 @@
       "entityType": "checks"
     },
     {
+      "table": "fundraising_claim_lines",
+      "name": "fundraising_claim_lines_kind",
+      "value": "\"kind\" IN ('claim', 'adjustment')",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_claim_lines",
+      "name": "fundraising_claim_lines_sign",
+      "value": "(\"kind\" = 'claim' AND \"amount_minor\" > 0 AND \"tax_minor\" >= 0) OR (\"kind\" = 'adjustment' AND \"amount_minor\" < 0 AND \"tax_minor\" <= 0)",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_claims",
+      "name": "fundraising_claims_state",
+      "value": "\"state\" IN ('draft', 'ready', 'submitted', 'paid', 'cancelled')",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_claims",
+      "name": "fundraising_claims_lines",
+      "value": "\"line_count\" BETWEEN 0 AND 1000",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_claims",
+      "name": "fundraising_claims_submitted",
+      "value": "\"state\" NOT IN ('submitted', 'paid') OR (\"hmrc_reference\" IS NOT NULL AND \"submitted_on\" IS NOT NULL)",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_claims",
+      "name": "fundraising_claims_paid",
+      "value": "\"state\" <> 'paid' OR (\"paid_on\" IS NOT NULL AND \"paid_minor\" IS NOT NULL)",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_claims",
+      "name": "fundraising_claims_note",
+      "value": "\"note\" IS NULL OR length(\"note\") <= 500",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_declaration_ends",
+      "name": "fundraising_declaration_ends_reason",
+      "value": "\"reason\" IN ('donor-cancelled', 'superseded', 'not-a-taxpayer', 'entered-in-error')",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_declarations",
+      "name": "fundraising_declarations_kind",
+      "value": "\"kind\" IN ('single', 'enduring')",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_declarations",
+      "name": "fundraising_declarations_method",
+      "value": "\"method\" IN ('online', 'paper', 'oral')",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_declarations",
+      "name": "fundraising_declarations_single",
+      "value": "\"kind\" <> 'single' OR \"donation_id\" IS NOT NULL",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_declarations",
+      "name": "fundraising_declarations_title",
+      "value": "\"title\" IS NULL OR length(\"title\") <= 4",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_declarations",
+      "name": "fundraising_declarations_names",
+      "value": "(\"first_name\" IS NULL OR length(\"first_name\") <= 35) AND (\"last_name\" IS NULL OR length(\"last_name\") <= 35)",
+      "entityType": "checks"
+    },
+    {
       "table": "fundraising_donations",
       "name": "fundraising_donations_amount",
       "value": "\"amount_minor\" > 0",
@@ -52721,6 +53891,12 @@
     },
     {
       "table": "invoicing_invoices",
+      "name": "invoicing_invoices_returned",
+      "value": "length(\"returned_note\") <= 500",
+      "entityType": "checks"
+    },
+    {
+      "table": "invoicing_invoices",
       "name": "invoicing_invoices_amounts",
       "value": "\"net_minor\" >= 0 AND \"tax_minor\" >= 0 AND \"total_minor\" = \"net_minor\" + \"tax_minor\"",
       "entityType": "checks"
@@ -52801,6 +53977,12 @@
       "table": "invoicing_parties",
       "name": "invoicing_parties_note",
       "value": "length(\"note\") <= 500",
+      "entityType": "checks"
+    },
+    {
+      "table": "invoicing_reminders",
+      "name": "invoicing_reminders_steps",
+      "value": "\"step\" IN ('sent', 'before-due', 'overdue-1', 'overdue-2', 'manual')",
       "entityType": "checks"
     },
     {
