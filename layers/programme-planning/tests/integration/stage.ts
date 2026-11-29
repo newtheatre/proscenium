@@ -28,7 +28,7 @@ export const app = server({
 })
 
 export const NOV_24 = Date.UTC(2026, 10, 24, 12)
-export const programmer = person(['programme-planning.plan.manage'])
+export const programmer = person(['programme-planning.plan.manage', 'programme-planning.plan.publish', 'programme-planning.entry.decide'])
 export const looker = person(['programme-planning.plan.view'])
 
 export async function req<T = any>(actor: Actor, method: string, path: string, body?: unknown): Promise<{ status: number, body: T }> {
