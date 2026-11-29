@@ -16,8 +16,9 @@ export default defineModule({
   switchable: true,
   // The festival's public feed is written by the calendar writer, and My plan joins the personal feed.
   requires: ['calendar-feed'],
-  // The funder return is a ready-made report when Reports is on; the board offers the festival's days.
-  uses: ['reports', 'programme-planning'],
+  // The funder return is a ready-made report when Reports is on; the board offers the festival's days;
+  // an exhibition's works are a section of its public production page.
+  uses: ['reports', 'programme-planning', 'public-site'],
 
   // Part 6. A festival's own words are columns on its row; these are the words when it sets none.
   settings: defineSettings('festival', {
@@ -37,6 +38,8 @@ export default defineModule({
 
   records: defineRecords('festival', {
     festival: { table: 'festival_festivals', parent: 'core.season' },
+    exhibition: { table: 'festival_exhibitions', parent: 'core.production' },
+    work: { table: 'festival_works', parent: 'festival.exhibition' },
   }),
 
   // Part 6. A festival is managed on its season, so a festival's director need not manage every season.
@@ -48,6 +51,8 @@ export default defineModule({
     'sheet.note': ability({ implies: ['sheet.view'] }),
     'control.view': ability({ implies: ['sheet.view'] }),
     'attendance.view': ability({}),
+    // FE-10, FE-25: an exhibition's works, managed on its production.
+    'work.manage': ability({ on: 'core.production' }),
     'settings.manage': ability({ risk: 'privileged' }),
   }),
 
@@ -94,7 +99,11 @@ export default defineModule({
       { id: 'festival.festivals', menu: 'console', group: 'programme', section: 'everyday', to: '/console/festival', match: '/console/festival', icon: 'i-lucide-tent', ability: ['festival.festival.manage', 'festival.timetable.preview'], order: 15 },
       { id: 'festival.control', menu: 'live', to: '/live/festival', icon: 'i-lucide-layout-grid', ability: 'festival.control.view', order: 30 },
     ],
-    'core.record-resolver': [{ id: 'festival.festival', file: 'festival' }],
+    'core.record-resolver': [{ id: 'festival.festival', file: 'festival' }, { id: 'festival.exhibition', file: 'exhibition' }, { id: 'festival.work', file: 'work' }],
+    'core.record-tab': [{ id: 'festival.works', record: 'core.production', ability: 'festival.work.manage', component: 'FestivalProductionWorks', order: 70 }],
+    // A work's image is a file of its own, never a gallery photo: the image is the work, its rights the artist's.
+    'core.file-slot': [{ id: 'festival.work-image', owner: 'festival.work', ability: 'festival.work.manage', accepts: ['png' as const, 'jpeg' as const, 'webp' as const], limit: 'core.files.image-limit', access: 'public' as const, textClass: 'public' as const, clean: true }],
+    'public-site.production-section': [{ id: 'festival.works', file: 'works' }],
     'core.public-wording': [{ id: 'festival.wording', file: 'wording' }],
     'core.calendar-feed': [{ id: 'festival.plan', file: 'plan', from: ['core_productions.title', 'core_spaces.name', 'core_venues.name'] }],
     'core.upcoming': [{ id: 'festival.plan', file: 'plan' }],

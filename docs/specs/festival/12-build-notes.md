@@ -117,3 +117,14 @@ FE-27 (29 November 2026). Programme planning now declares `programme-planning.bo
 ## The season's page
 
 `/seasons/<slug>` goes to the festival's home, `/festival/<slug>`, while the season's festival is announced or archived (a 302 on a first load, a replaced navigation in the browser). A route middleware in Festival's layer asks the public festival home; a draft festival, no festival, or Festival switched off leaves the season's page alone.
+
+## Works
+
+FE-10 and FE-25, with WK-1 to WK-7 (29 November 2026). FE-24 (My works, the artist's takedown and erasure) follows.
+
+- **Tables.** `festival_exhibitions` (one per production, made with its first work: when works appear, whether prices show, how enquiries are taken, the order) and `festival_works` (one row per work: fields, sale and price, whether its image may be shown and its credit, state, place). The data model's check constraints hold the bounds and WK-2's price rule.
+- **The Works tab (C3).** On the production's page (`?tab=festival.works`, `festival.work.manage`): the works in the exhibition's order, dragged or moved with Move up and Move down; add, edit, show, withdraw, show again, and delete while a draft (WK-5). The exhibition's settings sit in a dialog from the tab. A work's image is added after the work is saved: the file is uploaded to the `festival.work-image` slot, described, checked, then put to use; an undescribed image is refused.
+- **States (WK-2 to WK-4).** Draft to shown, shown to withdrawn, withdrawn to shown. A work for sale needs a price before it is shown, and a shown work cannot lose it. A withdrawn work stays on record and off the public page.
+- **The public page (P6, P7).** `public-site.production-section` `festival.works` draws the works on the production's page once the production is published, a work is shown and the exhibition's "show works from" time has passed (WK-6). A work opens in a drawer at `?work=<id>`. The image appears only when the artist agreed, with the credit or "© the artist"; a price only when the exhibition shows prices and the work is for sale, "Sold" once sold (WK-7); "Ask about this work" only when enquiries go by email.
+- **Prints (FE-25).** `/console/festival/works/<production>/labels` (eight labels to an A4 page) and `/price-list` (by location), both leaving withdrawn works out.
+- **Tests.** `layers/festival/tests/integration/works.test.ts`: adding and ordering, the price rule, the state moves and deletion, the exhibition's order and enquiries address, an undescribed image, and the public list's reveal, images and prices.
