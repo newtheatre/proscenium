@@ -42,6 +42,11 @@ export async function requirePeopleAccess(actor: Actor, engagement: Engagement):
   refuse('core.access.denied', 'You cannot change this engagement\'s people.', { status: 403 })
 }
 
+function changed(step: Step, personId: string, change: 'added' | 'changed' | 'removed'): void {
+  history(step, 'people-changed', { personId, change })
+  step.unit.audit({ action: 'update', record: ['companies.engagement', step.engagement.id], detail: { personId, change } })
+}
+
 export function addPerson(step: Step, input: z.infer<typeof personInput>): string {
   refuseClosed(step.engagement)
   const id = newId('cpp')
@@ -50,7 +55,7 @@ export function addPerson(step: Step, input: z.infer<typeof personInput>): strin
     sql: 'INSERT INTO companies_people (id, engagement_id, name, role, under_18, added_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
     params: [id, step.engagement.id, input.name, input.role ?? null, input.under18 ? 1 : 0, step.actor.accountId ?? null, at, at],
   })
-  history(step, 'people-changed', { personId: id, change: 'added' })
+  changed(step, id, 'added')
   return id
 }
 
@@ -60,12 +65,12 @@ export function changePerson(step: Step, personId: string, input: z.infer<typeof
     sql: 'UPDATE companies_people SET name = ?, role = ?, under_18 = ?, updated_at = ? WHERE id = ? AND engagement_id = ?',
     params: [input.name, input.role ?? null, input.under18 ? 1 : 0, nowMs(), personId, step.engagement.id],
   }).expect(1, NO_PERSON)
-  history(step, 'people-changed', { personId, change: 'changed' })
+  changed(step, personId, 'changed')
 }
 
 export function removePerson(step: Step, personId: string): void {
   refuseClosed(step.engagement)
   step.unit.add({ sql: 'DELETE FROM companies_people WHERE id = ? AND engagement_id = ?', params: [personId, step.engagement.id] })
     .expect(1, NO_PERSON)
-  history(step, 'people-changed', { personId, change: 'removed' })
+  changed(step, personId, 'removed')
 }
