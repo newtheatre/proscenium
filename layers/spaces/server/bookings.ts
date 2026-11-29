@@ -83,6 +83,12 @@ export async function requireBooking(id: string): Promise<Booking> {
   return await getBooking(id) ?? refuse('spaces.booking.not-found', 'There is no such room booking.', { status: 404 })
 }
 
+/** The bookings another module's record owns that are still live (SP-37), newest first. */
+export async function bookingsOfOrigin(origin: { type: string, id: string }): Promise<Booking[]> {
+  const rows = await all('SELECT * FROM spaces_bookings WHERE origin_type = ? AND origin_id = ? AND state IN (\'requested\', \'confirmed\') ORDER BY created_at DESC, id DESC', origin.type, origin.id)
+  return rows.map(toBooking)
+}
+
 /** No Confirmed booking of this bookable overlaps [from, to). `except` leaves out the booking being moved. */
 export function noOverlap(bookableId: string | SQL, from: number | SQL, to: number | SQL, except: string | SQL | null = null): SQL {
   return sql`NOT EXISTS (SELECT 1 FROM spaces_bookings o WHERE o.bookable_id = ${bookableId} AND o.state = 'confirmed'

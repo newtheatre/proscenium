@@ -222,6 +222,8 @@ export function defineTable<TName extends string, TColumns extends Record<string
     if (!meta) throw new DeclarationError(field(key), 'this column has no data class. Wrap it in col.public, col.internal, col.personal, col.freeText, col.special or col.perRow, or use a helper such as col.id or col.ref')
     if (!ALLOWED[meta.class].includes(meta.erase)) throw new DeclarationError(field(key), `a ${meta.class} column cannot be erased with "${meta.erase}"; allowed: ${ALLOWED[meta.class].join(', ')}`)
     if (meta.erase === 'retain' && (!meta.until || !meta.reason)) throw new DeclarationError(field(key), "erase: 'retain' needs `until` (a duration setting) and `reason` (a translation key)")
+    if ((builder as any).config?.enumValues?.length && (meta.erase === 'anonymise' || meta.erase === 'redact'))
+      throw new DeclarationError(field(key), `a column limited to set values cannot be erased with "${meta.erase}": its placeholder is not one of them. Use erase: 'clear'`)
     const configured = (builder as any).config?.name as string | undefined
     const sql = configured || toSnake(key)
     metas[key] = { sql, meta }

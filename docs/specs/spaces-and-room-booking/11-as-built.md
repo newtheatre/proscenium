@@ -108,3 +108,14 @@ Integration tests: `layers/spaces/tests/integration/displace.test.ts`.
 - **Withdrawn (SP-52).** The listener `follow-origin` on `inventory.item.withdrawn` displaces with the new reason `origin-removed` (bookings ahead cancelled, requests declined, bookers told as for `bookable-removed`), then pauses the bookable, or archives it for a disposed item when nothing is under way or left for `spaces.clear-window`. The `core.record-check` on `inventory.item` says whether the item is bookable and links to it, or to the offer.
 
 Integration tests: `layers/inventory/tests/integration/bookable-kit.test.ts`.
+
+## Bookings another module owns (SP-37; part 4, "Bookings made by another module"), 29 November 2026
+
+- **Services.** `layers/spaces/server/services.ts` now exists, so a module that lists `spaces` in `requires` imports it as `#modules/spaces`: `checkRequest`, `getBooking`, `bookingsOfOrigin(origin)` (its requested and confirmed bookings, newest first), `requestBookingOfOrigin(unit, actor, input)`, `changeBookingOfOrigin(unit, actor, input)` and `cancelBookingsOfOrigin(unit, origin, actor)`. Each writes in the caller's unit, so the caller's record and the booking are saved together or not at all.
+- **Asking.** `requestBooking` takes an `origin` and stores it. The caller chooses `booked_for` and the purpose; every rule applies as for anyone.
+- **Changing.** `changeBookingOfOrigin` takes the whole request again. The same room, time and purpose only takes the new title. Otherwise a request still waiting for an older slot is withdrawn (reason `origin-removed`), and a Confirmed booking moves as X2 and X3 have it: at once where no decision is needed, else a request with `replaces_id` and the origin, the old booking keeping its time until that is confirmed. With nothing live it is asked for afresh. **Departure:** the spec's signature passes only the changes; the whole request is passed so a lost booking can be asked for again.
+- **Giving up.** `cancelBookingsOfOrigin` cancels Confirmed bookings not yet ended and withdraws requests, each with reason `origin-removed`, one guarded move per booking (an origin holds one or two).
+- **Refusals.** A refusal from the rules now carries the nearest free time in its detail (`nearestStartsAt`, `nearestEndsAt`) where there is one, for this route and for moving a booking (`refuseVerdict`).
+- **Moving by staff.** A request that replaces a booking with an origin keeps the origin, so the owner can follow it.
+
+Integration tests: `layers/rehearsals/tests/integration/gate.test.ts` (Rehearsals' gate, G-1 to G-6, is Spaces' I-24 and I-25 from the caller's side).
