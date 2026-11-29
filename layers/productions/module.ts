@@ -43,7 +43,7 @@ export default defineModule({
 
   // Part 6. Declared as the routes that need them land.
   abilities: defineAbilities('productions', {
-    'team.view': ability({ on: 'core.production', audit: false }),
+    'team.view': ability({ on: 'core.production' }),
     'team.manage': ability({ on: 'core.production', implies: ['team.view', 'core.account.find'] }),
     'position.manage': ability({}),
     'task.view': ability({ on: 'core.production', audit: false }),
