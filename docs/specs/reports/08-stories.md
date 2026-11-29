@@ -194,3 +194,15 @@ data download lists them, both from the table's declaration. Deviations: keeping
 that skips a fresh sign-in may not gate a route that writes; a saved report whose period rule is
 "chosen" opens on last month's dates until the reader chooses. See
 `layers/reports/tests/integration/people.test.ts`.
+
+REP-18 is built in Reports for a production. Reports contributes the record tab `reports.production`
+("Numbers") on `core.production` with `onRecord: true`, a new optional field of `core.record-tab`:
+the record tabs route takes the record's id and shows such a tab only where its ability
+(`reports.report.view`) holds on that very production, so a producer granted reports on their own
+production sees Numbers there and on no other. The tab draws Box office's Sales and attendance for
+the production's whole run by performance, through the same `ReportAnswer` component as the report
+page, with "Open in Reports" to change the dates or the breakdown. Ready-made reports now check their
+abilities on the production a view is scoped to, so a grant on one production opens its report
+there. Without Box office the tab says there are no numbers. Deviation: a season has no record page
+in the console yet, so the season half of REP-18 waits for one. See
+`layers/reports/tests/integration/numbers-tab.test.ts` and `tests/e2e/reports-numbers.spec.ts`.

@@ -87,6 +87,8 @@ export default defineModule({
       { id: 'reports.run-data', owner: 'reports.run', ability: 'reports.run.view', accepts: ['json' as const], limit: 'core.files.document-limit', access: 'record' as const, textClass: 'internal' as const, clean: false, source: 'server' as const },
     ],
     'core.file-access': [{ id: 'reports.run', file: 'run' }],
+    // Numbers on a production (REP-18): its Sales and attendance, only where the person may read reports on it.
+    'core.record-tab': [{ id: 'reports.production', record: 'core.production', ability: 'reports.report.view', onRecord: true, component: 'ReportsProductionNumbers', order: 70 }],
     // A merge moves a copy's rows to the survivor and marks the copy stale (rule P7).
     'core.merge-handler': [{ id: 'reports.person-rows', file: 'person-rows' }],
   },
