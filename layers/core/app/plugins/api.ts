@@ -52,6 +52,7 @@ export default defineNuxtPlugin(() => {
   const { confirmItsYou } = useConfirmItsYou()
   const practice = usePracticeSignals()
   const router = useRouter()
+  const { remember } = useRecentFailures()
   const base = globalThis.$fetch
   // Typed loosely inside: the typed fetch compares every route, which is too deep to restate here.
   const send = base as unknown as (request: unknown, options?: unknown) => Promise<unknown>
@@ -87,6 +88,7 @@ export default defineNuxtPlugin(() => {
       return response._data
     }
     catch (error) {
+      remember(String((options as { method?: string } | undefined)?.method ?? 'GET').toUpperCase(), path(request), (error as { statusCode?: number })?.statusCode ?? 0)
       return recover(error, request, options, practising)
     }
   }) as unknown as Api
