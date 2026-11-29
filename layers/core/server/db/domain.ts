@@ -41,6 +41,9 @@ export const files = defineTable('core_files', {
   realm: 'operational',
   subject: { account: 'uploaded_by', unlinked: 'staff' },
   retention: 'core.files.deleted-retention',
+  // Public files only, such as logos and venue pictures; the store reads their bytes from the real bucket.
+  practice: 'copy',
+  practiceRows: "access = 'public' AND state = 'ready' AND deleted_at IS NULL AND expires_at IS NULL",
   extra: t => [
     index('core_files_owner').on(t.ownerType, t.ownerId, t.slot, t.sort),
     index('core_files_purge').on(t.state, t.purgeAfter),

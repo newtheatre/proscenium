@@ -35,6 +35,7 @@ export function useAuditWords() {
   /** One line for a change: its first entry, else the ability used, else what ran it. */
   const headline = (c: Activity) => {
     const first = c.entries.find(e => e.recordType) ?? c.entries[0]
+    if (first?.action === 'refuse' && !first.recordType && c.ability) return t('audit.refused', { ability: ability(c.ability) })
     if (first) return entry(first)
     if (c.ability) return ability(c.ability)
     return c.source ?? t(`audit.source-kinds.${c.sourceKind}`)

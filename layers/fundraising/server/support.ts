@@ -4,6 +4,7 @@
 import { all, refuse, useSetting } from '#kit'
 import { getCampaign, RAISED, type Campaign } from './campaigns'
 import { offeredFunds, type OfferedFund } from './giving'
+import { publicSponsors, type PublicSponsor } from './sponsors'
 
 export interface Progress { raisedMinor: number, targetMinor: number | null, currency: string }
 export interface Band { fromMinor: number, toMinor: number | null }
@@ -66,9 +67,10 @@ export async function publicCampaign(slug: string): Promise<PublicCampaign> {
 export interface SupportPage {
   campaigns: { slug: string, title: string, summary: string, progress: Progress | null }[]
   funds: OfferedFund[]
+  sponsors: PublicSponsor[]
 }
 
-/** P1: the open campaigns and the funds a donor may choose. Sponsors join with their slice. */
+/** P1: the open campaigns, the funds a donor may choose and the sponsors thanked (S4). */
 export async function supportPage(): Promise<SupportPage> {
   const campaigns = await all<{ slug: string, title: string, summary: string, showTotal: number, raisedMinor: number, targetMinor: number | null, currency: string }>(
     `SELECT c.slug, c.title, c.summary, c.show_total AS showTotal, ${RAISED} AS raisedMinor, c.target_minor AS targetMinor, c.currency
@@ -76,5 +78,6 @@ export async function supportPage(): Promise<SupportPage> {
   return {
     campaigns: campaigns.map(({ showTotal, raisedMinor, targetMinor, currency, ...c }) => ({ ...c, progress: showTotal ? { raisedMinor, targetMinor, currency } : null })),
     funds: await offeredFunds(),
+    sponsors: await publicSponsors(),
   }
 }

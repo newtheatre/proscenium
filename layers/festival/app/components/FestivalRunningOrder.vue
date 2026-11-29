@@ -1,9 +1,10 @@
 <!-- A venue-day sheet's running order (VD-2): drop-in events first as opening hours, then by start,
-     each with its line-up, access and how to get in. Drawn as a plain table so it prints. -->
+     each with its line-up, access and how to get in. Drawn as a plain table so it prints; the Live
+     sheet marks what is on now. -->
 <script setup lang="ts">
 import type { RunningItem } from '../../shared/sheet'
 
-defineProps<{ items: RunningItem[] }>()
+defineProps<{ items: RunningItem[], current?: readonly string[] }>()
 const { t } = useT()
 const { time } = useDates()
 const minutes = (i: RunningItem) => Math.round((i.endsAt - i.startsAt) / 60_000) // not-policy: milliseconds to minutes
@@ -47,7 +48,8 @@ const minutes = (i: RunningItem) => Math.round((i.endsAt - i.startsAt) / 60_000)
         v-for="i in items"
         :key="i.id"
         class="border-b border-default align-top print:border-black"
-        :class="i.cancelled ? 'text-muted line-through print:text-black' : ''"
+        :class="[i.cancelled ? 'text-muted line-through print:text-black' : '', current?.includes(i.id) ? 'bg-elevated font-semibold' : '']"
+        :aria-current="current?.includes(i.id) ? 'time' : undefined"
       >
         <td class="py-2 pe-3 whitespace-nowrap tabular-nums">
           {{ i.dropIn ? t('festival.public.open', { from: time(i.startsAt), until: time(i.endsAt) }) : time(i.startsAt) }}

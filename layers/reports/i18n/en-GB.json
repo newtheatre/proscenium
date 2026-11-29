@@ -214,5 +214,9 @@
   "reports.figures.per-person": "Counted per person",
   "reports.by.week": "Week",
   "reports.by.collection": "Collection",
-  "reports.by.committee-year": "Committee year"
+  "reports.by.committee-year": "Committee year",
+  "reports.record-tabs.production.label": "Numbers",
+  "reports.numbers.open": "Open in Reports",
+  "reports.numbers.none": "No numbers for this production",
+  "reports.numbers.none-description": "Ticket sales and attendance show here when Box office is on."
 }

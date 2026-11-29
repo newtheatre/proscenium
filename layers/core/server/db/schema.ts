@@ -132,6 +132,7 @@ export const audit = defineTable('core_audit', {
   realm: 'system',
   appendOnly: true,
   retention: 'core.retention.audit',
+  sweptAfter: { column: 'at', floor: '365d' }, // not-policy: the least core.retention.audit allows
   audit: { housekeeping: 'the audit trail itself' },
   extra: t => [index('core_audit_record').on(t.recordType, t.recordId, t.at), index('core_audit_actor').on(t.actorAccountId, t.at), index('core_audit_unit').on(t.unitId), index('core_audit_subject').on(t.subjectAccountId, t.at)],
 })
@@ -206,6 +207,7 @@ export const auditUnits = defineTable('core_audit_units', {
   realm: 'system',
   appendOnly: true,
   retention: 'core.retention.audit',
+  sweptAfter: { column: 'at', floor: '365d' }, // not-policy: the least core.retention.audit allows
   audit: { housekeeping: 'the audit trail itself' },
   extra: t => [index('core_audit_units_at').on(t.at), index('core_audit_units_actor').on(t.actorAccountId, t.at), index('core_audit_units_origin').on(t.originUnitId)],
 })

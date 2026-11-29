@@ -45,7 +45,7 @@ const route = useRoute()
 const router = useRouter()
 
 interface Contributed { id: string, labelKey: string, component: string, count?: number }
-const { data: contributed } = await useAPI<{ tabs: Contributed[] }>('/api/core/record-tabs', { query: { record: props.recordType }, key: `core:record-tabs:${props.recordType}`, default: () => ({ tabs: [] }) })
+const { data: contributed } = await useAPI<{ tabs: Contributed[] }>('/api/core/record-tabs', { query: { record: props.recordType, id: props.recordId }, key: `core:record-tabs:${props.recordType}:${props.recordId}`, default: () => ({ tabs: [] }) })
 
 // A component no one answers to is left out rather than breaking the page.
 const others = computed(() => (contributed.value?.tabs ?? []).flatMap((c) => {
