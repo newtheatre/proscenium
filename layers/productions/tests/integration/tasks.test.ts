@@ -12,6 +12,7 @@ import { env, inContext, person, rows, server, setModule, testAccess } from '../
 import seed from '../../server/listeners/positions'
 import followPerformances from '../../server/listeners/follow-performances'
 import followProduction from '../../server/listeners/follow-production'
+import followDocuments from '../../server/listeners/follow-documents'
 import teamPost from '../../server/api/productions/[id]/team/index.post'
 import leavePost from '../../server/api/productions/[id]/team/[member]/leave.post'
 import templatesGet from '../../server/api/productions/templates/index.get'
@@ -213,5 +214,18 @@ describe('closing by rule (PD-16, PD-17)', () => {
     expect((await task(published)).state).toBe('open')
     const { body } = await req('GET', `/api/productions/${p}/tasks`)
     expect(body.tasks.find((x: any) => x.id === dress)).toMatchObject({ state: 'open', ruleAvailable: false })
+  })
+
+  it('closes document:productions.risk-assessment on sign-off and reopens it when the document lapses', async () => {
+    const p = await production()
+    const other = await production()
+    const risk = (await req('POST', `/api/productions/${p}/tasks`, { kind: 'milestone', title: 'Risk assessment', closesWhen: 'document:productions.risk-assessment' })).body.id
+    const elsewhere = (await req('POST', `/api/productions/${other}/tasks`, { kind: 'milestone', title: 'Risk assessment', closesWhen: 'document:productions.risk-assessment' })).body.id
+    const doc = { documentId: 'gdoc_risk', kind: 'productions.risk-assessment', recordType: 'core.production', recordId: p }
+    await listen(followDocuments, 'governance.document.signed-off', { ...doc, versionId: 'gdv_1', signedAt: Date.now() })
+    expect(await task(risk)).toMatchObject({ state: 'done', closed_by_rule: 1 })
+    expect((await task(elsewhere)).state).toBe('open')
+    await listen(followDocuments, 'governance.document.lapsed', doc)
+    expect(await task(risk)).toMatchObject({ state: 'open', closed_by_rule: 0 })
   })
 })

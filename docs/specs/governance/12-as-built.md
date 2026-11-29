@@ -520,7 +520,7 @@ then gives that record type:
 - **Record types are listed in Governance** (`ATTACHABLE` in `server/register/attached.ts`), because a tab and a check are declared per record type. Only `core.production` is listed. A kind that attaches to any other type needs its type added there, with the ability that views it and its page's address.
 - **One readiness line for all required kinds of a record type**, naming them all, rather than one line per kind. A check contributes one line.
 
-The integration tests use the fixture module `staging` (`tests/fixtures/modules/staging`). Its required risk assessment stands in for Productions' until that module declares its own.
+The integration tests use the fixture module `staging` (`tests/fixtures/modules/staging`). Its required risk assessment keeps the tests independent of Productions, which declares its own `productions.risk-assessment`.
 
 ## Policies tracked in the register (GV-21)
 
