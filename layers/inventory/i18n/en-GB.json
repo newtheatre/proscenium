@@ -629,5 +629,15 @@
   "inventory.measures.inspections-done.help": "Inspections recorded as done in the period. A corrected inspection counts once.",
   "inventory.measures.loans-out": "Loans out",
   "inventory.measures.loans-out.help": "Loans with kit out today.",
-  "inventory.items.schedule": "Download insurance schedule"
+  "inventory.items.schedule": "Download insurance schedule",
+  "inventory.inspection.certificate": "Certificate",
+  "inventory.inspection.certificate-named": "Certificate for {kind}",
+  "inventory.inspection.certificate-help": "A PDF or a photo of the certificate. It is kept with this result.",
+  "inventory.inspection.certificate-drop": "Drop the certificate here, or choose a file",
+  "inventory.inspection.certificate-needed": "This kind of inspection needs its certificate.",
+  "inventory.inspection.certificate-failed": "The result is saved, but the certificate could not be added. Add it again from the item's Inspections tab.",
+  "inventory.inspections.certificate-help": "One certificate covering the whole session, such as a contractor's. It is kept with each result recorded here.",
+  "inventory.inspection.add-certificate": "Add certificate",
+  "inventory.inspection.add-certificate-title": "Add the certificate for {kind}",
+  "inventory.inspection.certificate-added": "Certificate added"
 }
