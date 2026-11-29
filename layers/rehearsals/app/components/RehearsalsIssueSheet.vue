@@ -1,5 +1,5 @@
 <!-- Issuing a call sheet (screen P5, rules S1 to S3): the days it covers, the week shown to start
-     with, and a covering note. Issuing publishes the drafts in those days and tells each person their own calls. -->
+     with, a covering note and a preview. Issuing publishes the drafts in those days and tells each person their own calls. -->
 <script setup lang="ts">
 const props = defineProps<{ productionId: string, from: string, to: string, drafts: number }>()
 const open = defineModel<boolean>('open', { default: false })
@@ -11,6 +11,8 @@ const toast = useToast()
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 const busy = ref(false)
 const form = reactive({ covers: { start: '', end: '' }, message: '' })
+const { preview } = useSheetPreview({ productionId: () => props.productionId, open: () => open.value, form })
+const drafts = computed(() => preview.value?.drafts ?? props.drafts)
 
 watch(open, (now) => {
   if (!now) return
@@ -72,6 +74,10 @@ async function issue() {
             maxlength="1000"
           />
         </UFormField>
+        <RehearsalsSheetPreview
+          v-if="preview"
+          :preview="preview"
+        />
       </UForm>
     </template>
     <template #footer>

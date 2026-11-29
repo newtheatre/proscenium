@@ -34,3 +34,10 @@ export interface MyCall {
   /** A published call changed since it was first published, and not yet seen again. */
   changed: boolean
 }
+
+/** Someone else called to the same call, at their own times when they differ from the call's. */
+export interface OtherCalled {
+  name: string
+  fromAt: number | null
+  untilAt: number | null
+}
