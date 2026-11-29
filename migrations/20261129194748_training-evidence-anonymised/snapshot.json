@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "d8f92f05-a33d-44e3-a1ef-81c8a00a8e2e",
+  "id": "e3c5188a-3bca-4aef-8fb7-7f26f5d19bd1",
   "prevIds": [
-    "b923ce18-2f39-4d46-914a-3d6d7e5911c8"
+    "db05d378-01e5-43d2-b98d-78ffd3d32ebc"
   ],
   "ddl": [
     {
@@ -948,6 +948,10 @@
     },
     {
       "name": "fundraising_collections",
+      "entityType": "tables"
+    },
+    {
+      "name": "fundraising_company_moves",
       "entityType": "tables"
     },
     {
@@ -26294,6 +26298,46 @@
     },
     {
       "table": "fundraising_collections",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_company_moves",
+      "name": "merge_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_company_moves",
+      "name": "kind",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_company_moves",
+      "name": "row_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_company_moves",
       "name": "created_at",
       "type": "integer",
       "notNull": true,
@@ -61558,6 +61602,17 @@
       "columns": [
         "template_id",
         "duty_id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "fundraising_company_moves",
+      "name": "fundraising_company_moves_pk",
+      "columns": [
+        "merge_id",
+        "kind",
+        "row_id"
       ],
       "nameExplicit": false,
       "entityType": "pks"
