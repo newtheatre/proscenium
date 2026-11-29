@@ -34,6 +34,15 @@ useSeoMeta({ title: () => home.value.name, description: () => markdownText(home.
         color="neutral"
         variant="outline"
       />
+      <UButton
+        v-if="home.state === 'announced'"
+        :to="`/festival/${home.slug}.ics`"
+        external
+        :label="t('festival.public.calendar')"
+        icon="i-lucide-calendar-plus"
+        color="neutral"
+        variant="outline"
+      />
     </div>
     <div class="space-y-8">
       <PageSection

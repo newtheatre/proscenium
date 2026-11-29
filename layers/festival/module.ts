@@ -1,7 +1,7 @@
 // Festival (module `festival`; docs/specs/festival): a season run as a festival, with its days, a
 // public timetable and its own words. This file grows with the build; it declares what the code so far uses.
 import { z } from 'zod'
-import { ability, defineAbilities, defineModule, defineRecords, defineSettings, event, setting, task } from '#kit'
+import { ability, defineAbilities, defineModule, defineRecords, defineSettings, event, job, point, setting, task } from '#kit'
 import { tables } from './server/db/schema'
 import { LIMITS } from './shared/festival'
 
@@ -14,6 +14,8 @@ export default defineModule({
   since: '0.1.0',
   stability: 'experimental',
   switchable: true,
+  // The festival's public feed is written by the calendar writer, and My plan joins the personal feed.
+  requires: ['calendar-feed'],
 
   // Part 6. A festival's own words are columns on its row; these are the words when it sets none.
   settings: defineSettings('festival', {
@@ -23,6 +25,7 @@ export default defineModule({
     'timetable.next-window': setting.duration({ default: '1h', min: '15m', max: '3h', change, audience: 'public', quotable: true }),
     'plan.travel-time': setting.duration({ default: '10m', min: '0m', max: '1h', change, audience: 'public', quotable: true }),
     'plan.max-entries': setting.integer({ default: 200, min: 20, max: LIMITS.planMax, change, audience: 'staff' }),
+    'plan.notify': setting.boolean({ default: true, change, audience: 'public' }),
     'plan.keep-for': setting.duration({ default: '90d', min: '7d', max: '730d', change, audience: 'public', quotable: true, onChange: 'confirm' }),
   }),
 
@@ -45,7 +48,13 @@ export default defineModule({
       'festival.festival.archived': event({ version: 1, payload: festival, internal: false }),
     },
     // FS-4: archiving a season archives its festival.
-    listens: { 'core.season.archived': 'season-archived' },
+    listens: {
+      'core.season.archived': 'season-archived',
+      // PL-5: planners told of a change to a starred performance.
+      'core.performance.rescheduled': 'tell-planners',
+      'core.performance.moved': 'tell-planners',
+      'core.performance.cancelled': 'tell-planners',
+    },
   },
 
   tasks: {
@@ -53,6 +62,17 @@ export default defineModule({
     'festival.open-timetables': task({ every: '5m' }),
     // PL-8: plans go once their festival is long enough over.
     'festival.prune-plans': task({ dailyAt: '03:30' }),
+  },
+
+  jobs: {
+    // PL-5: one performance's planners, a chunk at a time, each run queueing the next.
+    'festival.tell-planners': job({ payload: z.object({ performanceId: z.string(), change: z.enum(['rescheduled', 'moved', 'cancelled']), after: z.string().optional() }), lane: 'prompt' }),
+  },
+
+  // Part 4: what other modules tell a festival. Festival works without any of them.
+  points: {
+    'festival.told-elsewhere': point({ kind: 'code', contract: 'told-elsewhere' }),
+    'festival.headcount': point({ kind: 'code', contract: 'headcount' }),
   },
 
   contributes: {
@@ -69,6 +89,24 @@ export default defineModule({
     'core.privacy-record': [
       { id: 'festival.plans', holds: 'The festival events you star', why: 'To remind you what you chose and tell you of changes', basis: 'Our legitimate interests in helping you plan your festival', keptFor: 'festival.plan.keep-for', order: 450 },
     ],
+    'core.notification-topic': [{ id: 'festival.plan', side: 'audience' as const, order: 80 }],
+    'core.notification-type': [{
+      // PL-5: a starred performance moved, rescheduled or cancelled, to those Box office does not already tell.
+      id: 'festival.plan-changed',
+      category: 'optional' as const,
+      side: 'audience' as const,
+      channels: ['email' as const, 'inbox' as const],
+      topic: 'festival.plan',
+      link: '/festival/{{ slug }}/plan',
+      variables: { title: 'text' as const, what: 'text' as const, now: 'text' as const, festival: 'text' as const, slug: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: 'A change to {{ title }}',
+          body: '**{{ title }}**, which you starred in your {{ festival }} plan, {{ what }}.\n\n{{ now }}',
+          action: 'See my plan',
+        },
+      },
+    }],
     'core.health-check': [
       { id: 'festival.days-outside-season', file: 'days-outside-season' },
       { id: 'festival.no-columns', file: 'no-columns' },

@@ -60,3 +60,14 @@ What the build has settled that the parts above leave open, slice by slice.
 - **Only for a day.** The day's route reads collections, access, line-ups and booking for the whole day in a few statements. Now and next and My plan do not, so they stay light.
 - **Still to come.** The same filters on `/events` with the festival shape (TT-11).
 - **Tests.** `layers/festival/tests/unit/filters.test.ts` (matching, lengths, the time of day, search, the address both ways) and the last part of `layers/festival/tests/integration/timetable.test.ts` (what a day says, TT-7).
+
+## Feeds and change notices
+
+FE-17 and FE-19, with PL-5 and PL-9 (29 November 2026).
+
+- **The public feed (PL-9).** `/festival/<slug>.ics` lists every performance on the festival's days inside its season, cancelled ones as cancelled and drop-in ones as free time, while the festival is announced. A draft or archived festival answers not found, so an archived one drops out of calendars (FE-28). Times are written in UTC, so a clock change needs nothing. UIDs carry the site marker (CF3) and differ from the personal feed's, so the two calendars never merge an event.
+- **Its address.** A route file at `/festival/[slug].ics` would also answer the festival's pages, so a small server middleware hands `/festival/<slug>.ics` to the API route `/api/festival/public/<slug>/calendar`, which answers at both addresses. The festival home's "Add to my calendar" button links to it.
+- **A requirement.** Festival now requires `calendar-feed`, so the support module is on whenever Festival is: the public feed uses its calendar writer, and My plan reaches the personal feed (FE-18) even on a site without Front of house.
+- **Telling planners (PL-5).** The three performance events queue `festival.tell-planners` (prompt lane). Each run reads the next 90 planners by account id, drops those any `festival.told-elsewhere` contributor returns (a contributor that throws drops nobody), sends `festival.plan-changed` to the rest and queues the next chunk. The dedupe key holds the performance's time, space and state, so a repeat tells nobody twice and a second change tells everyone again. Nothing is sent for a performance already ended, for a festival not announced, or while `festival.plan.notify` is off; each person can also turn off the topic "Changes to my festival plan".
+- **Points.** `festival.told-elsewhere` and `festival.headcount` are declared, with their contracts in `server/points/` and their types exported from `#modules/festival`. Box office answers both in BO-74; `festival.sheet-section` comes with the sheets.
+- **Tests.** `layers/festival/tests/integration/notices.test.ts`: the feed across the March clock change, cancelled as cancelled, and not found for a draft; planners told once in chunks of 90; nothing for an ended performance or with the setting off; and which events queue the job. Skipping planners told elsewhere is tested with Box office's contribution (BO-74).

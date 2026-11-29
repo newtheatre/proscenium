@@ -185,5 +185,15 @@
   "festival.filters.show.one": "Show {count} event",
   "festival.filters.show.other": "Show {count} events",
   "festival.filters.none.title": "Nothing matches these filters",
-  "festival.filters.none.description": "Try fewer filters, or clear them to see the whole day."
+  "festival.filters.none.description": "Try fewer filters, or clear them to see the whole day.",
+  "festival.public.calendar": "Add to my calendar",
+  "festival.settings.plan.notify.label": "Tell planners of changes",
+  "festival.settings.plan.notify.help": "Email people when an event they starred is rescheduled, moved or cancelled. People with tickets for it hear from the box office instead.",
+  "festival.notification-topics.plan.label": "Changes to my festival plan",
+  "festival.notification-topics.plan.description": "When an event you starred is rescheduled, moved or cancelled.",
+  "festival.notice.what.rescheduled": "has moved to a new time",
+  "festival.notice.what.moved": "has moved to a new place",
+  "festival.notice.what.cancelled": "has been cancelled",
+  "festival.notice.now": "It is now on {when}, at {place}.",
+  "festival.notice.was": "It was to be on {when}, at {place}."
 }

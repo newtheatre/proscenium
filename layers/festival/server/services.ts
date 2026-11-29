@@ -14,3 +14,5 @@ export async function festivalDays(festivalId: string): Promise<FestivalDay[]> {
 }
 
 export type { FestivalDay, FestivalState }
+export type { Headcount, HeadcountFigures } from './points/headcount'
+export type { ToldElsewhere } from './points/told-elsewhere'
