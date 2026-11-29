@@ -197,12 +197,13 @@ export async function storeFile(unit: UnitView, input: { slot: string, ownerType
     sql: "INSERT INTO core_files (id, object_key, owner_type, owner_id, slot, text_class, title, media_type, byte_size, sha256, access, state, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)",
     params: [id, objectKey, input.ownerType, input.ownerId, slot.id, slot.textClass, input.title ?? null, input.mediaType, input.bytes.length, await sha256(input.bytes), slot.access, at, input.expiresAt ?? null],
   })
+  pending.audit({ action: 'create', record: ['core.file', id], detail: { slot: slot.id } })
   await pending.commit()
 
   const row = { id, owner_type: input.ownerType, owner_id: input.ownerId, slot: slot.id } as FileRow
   if (!slot.many) await setAsideOthers(unit, row, at)
   unit.add({ sql: "UPDATE core_files SET state = 'ready', ready_at = ?, attached_at = ? WHERE id = ? AND state = 'pending'", params: [at, at, id] }).expect(1)
-  unit.audit({ action: 'create', record: ['core.file', id], detail: { slot: slot.id } })
+  unit.audit({ action: 'update', record: ['core.file', id], detail: { attached: true } })
   unit.announce('core.file.ready', { fileId: id, slot: slot.id }, { record: ['core.file', id] })
   return id
 }

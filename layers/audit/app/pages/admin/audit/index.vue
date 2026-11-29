@@ -18,6 +18,7 @@ const list = computed(() => ({
     person: { ...activityList.filters.person, label: t('audit.log.filter.person') },
     module: { ...activityList.filters.module, label: t('audit.log.filter.module') },
     source: { ...activityList.filters.source, label: t('audit.log.filter.source'), options: activityList.filters.source.options.map(o => ({ value: o.value, label: words.sourceKind(o.value) })) },
+    allowed: { ...activityList.filters.allowed, label: t('audit.log.filter.allowed'), options: activityList.filters.allowed.options.map(o => ({ value: o.value, label: words.allowedBy(o.value) })) },
     when: { ...activityList.filters.when, label: t('audit.log.filter.when'), presets: activityList.filters.when.presets.map(p => ({ value: p.value, label: t(`audit.log.presets.${p.value}`) })) },
   },
   sorts: { when: { ...activityList.sorts.when, label: t('audit.log.column.when') } },

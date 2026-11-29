@@ -116,7 +116,7 @@ describe('the person filter', () => {
 
 describe('the export', () => {
   it('gives the rows the address selects as CSV, one line for each entry', async () => {
-    const response = await call(handle, 'GET', `/api/audit/export?person=${seller.accountId}&format=csv`, { actor: person(['audit.log.export']) })
+    const response = await call(handle, 'GET', `/api/audit/export?person=${seller.accountId}&allowed=role&format=csv`, { actor: person(['audit.log.export']) })
     expect(response.status).toBe(200)
     expect(response.headers.get('content-type')).toMatch(/text\/csv/)
     const lines = (await response.text()).trim().split('\r\n')
