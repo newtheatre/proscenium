@@ -8,7 +8,7 @@ import { setting, defineSettings, validateSettingValue, formatSetting, optionsOf
 import { catalogueLabel, searchable } from '../../layers/core/shared/choices'
 import { ability, defineAbilities, defineFacts, record, defineRecords } from '#kit/abilities'
 import { code, defineModule, event, job, task } from '#kit/manifest'
-import { appendOnlyTriggers, col, columnMeta, defineTable, tableMeta, withoutRowidSql } from '#kit/db'
+import { ANONYMOUS_ACCOUNT, appendOnlyTriggers, col, columnMeta, defineTable, tableMeta, withoutRowidSql } from '#kit/db'
 import { latestSlot } from '#kit/jobs'
 import { writtenTable } from '#kit/audit-units'
 import { resolveOn } from '#kit/modules-store'
@@ -300,6 +300,15 @@ describe('tables', () => {
     expect(() => defineTable('lost_property_log', columns(), { ...options, sweptAfter: { column: 'state', floor: '365d' } })).toThrow(/timestamp column/)
     expect(() => defineTable('lost_property_log', columns(), { ...options, sweptAfter: { column: 'at', floor: 'a year' } })).toThrow(/duration/)
     expect(() => defineTable('lost_property_log', columns(), { ...options, appendOnly: false, sweptAfter: { column: 'at', floor: '365d' } })).toThrow(/append-only table with a retention setting/)
+  })
+  it('let retention move an append-only row\'s detachable subject to the one anonymous account, and nowhere else', () => {
+    const columns = (detachable?: true) => ({ id: col.id(), accountId: col.account('account_id', { role: 'subject', detachable }), state: col.internal(text('state')) })
+    const log = defineTable('lost_property_claims', columns(true), { id: 'lpc', realm: 'members', appendOnly: true })
+    const update = appendOnlyTriggers(tableMeta(log)!).find(t => t.name.endsWith('_update'))!.sql
+    expect(update).toContain(`(NEW.\`account_id\` IS OLD.\`account_id\` OR NEW.\`account_id\` IS '${ANONYMOUS_ACCOUNT}')`)
+    const fixed = defineTable('lost_property_claims', columns(), { id: 'lpc', realm: 'members', appendOnly: true })
+    expect(appendOnlyTriggers(tableMeta(fixed)!).find(t => t.name.endsWith('_update'))!.sql).not.toContain(ANONYMOUS_ACCOUNT)
+    expect(() => col.account('signed_by', { role: 'actor', detachable: true })).toThrow(/subject/)
   })
   it('mark a column to be sealed with the core key', () => {
     expect(columnMeta(col.internal(text('secret'), { encrypted: true }))?.encrypted).toBe(true)

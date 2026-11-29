@@ -1,7 +1,8 @@
-// Retention (part 2; TR-15, retention-sweep): ended training records and the sign-offs they list lose
-// their free text on the due date, and evidence goes once the training it earned has ended long enough.
+// Retention (part 2; TR-15, retention-sweep): ended training records and the sign-offs they list move to
+// the one anonymous account on the due date, and evidence goes once the training it earned has ended.
 import { beforeEach, describe, expect, it } from 'vitest'
 import { advanceClock, changeSetting, createUnit, nowMs, type Actor } from '#kit'
+import { ANONYMOUS_ACCOUNT } from '#kit/db'
 import { inContext, rows } from '../../../../tests/integration/helpers'
 import sweep from '../../server/tasks/sweep-retention'
 import { DAY, MANAGER, liveCourse, ready, req, someone, today, training } from './stage'
@@ -36,7 +37,7 @@ beforeEach(async () => {
 const fresh = (actor: Actor): Actor => ({ ...actor, reassertedAt: nowMs() }) as Actor
 
 describe('ended training records (retention-sweep)', () => {
-  it('redacts an ended record and the sign-offs it lists on the due date, not a day before, and leaves current ones', async () => {
+  it('moves an ended record and the sign-offs it lists to the anonymous account on the due date, not a day before', async () => {
     const manager = await someone(MANAGER)
     const { courseId, stepIds } = await liveCourse(manager)
     const gone = await someone([], 'Gail Gone')
@@ -45,22 +46,35 @@ describe('ended training records (retention-sweep)', () => {
     const current = await req(manager, 'POST', `/api/training/courses/${courseId}/sign-offs`, { accountId: kept.accountId, stepId: stepIds[0], occurredOn: today, note: 'Steady hands' })
     expect((await req(manager, 'POST', `/api/training/records/${signed.body.recordId}/revoke`, { code: 'left', note: 'Moved away' })).status).toBe(200)
 
-    const record = async (id: string) => (await rows<{ status: string, revoke_note: string | null }>('SELECT status, revoke_note FROM training_records WHERE id = ?', id))[0]
-    const note = async (accountId: string) => (await rows<{ note: string | null }>('SELECT note FROM training_sign_offs WHERE account_id = ?', accountId))[0]!.note
+    const record = async (id: string) => (await rows<{ account_id: string, status: string, revoke_note: string | null }>('SELECT account_id, status, revoke_note FROM training_records WHERE id = ?', id))[0]
+    const signOff = async (id: string) => (await rows<{ account_id: string, note: string | null }>('SELECT account_id, note FROM training_sign_offs WHERE id = (SELECT json_extract(sign_off_ids, \'$[0]\') FROM training_records WHERE id = ?)', id))[0]
 
     advanceClock(29 * DAY)
     await runSweep()
-    expect(await record(signed.body.recordId)).toEqual({ status: 'revoked', revoke_note: 'Moved away' })
-    expect(await note(gone.accountId!)).toBe('Confident on the fly floor')
+    expect(await record(signed.body.recordId)).toEqual({ account_id: gone.accountId, status: 'revoked', revoke_note: 'Moved away' })
+    expect(await signOff(signed.body.recordId)).toEqual({ account_id: gone.accountId, note: 'Confident on the fly floor' })
 
     advanceClock(DAY + 1000)
     await runSweep()
     await runSweep()
-    expect(await record(signed.body.recordId)).toEqual({ status: 'revoked', revoke_note: REMOVED })
-    expect(await note(gone.accountId!)).toBe(REMOVED)
-    expect(await record(current.body.recordId)).toMatchObject({ status: 'awarded' })
-    expect(await note(kept.accountId!)).toBe('Steady hands')
+    expect(await record(signed.body.recordId)).toEqual({ account_id: ANONYMOUS_ACCOUNT, status: 'revoked', revoke_note: REMOVED })
+    expect(await signOff(signed.body.recordId)).toEqual({ account_id: ANONYMOUS_ACCOUNT, note: REMOVED })
+    expect(await rows('SELECT 1 FROM training_records WHERE account_id = ?', gone.accountId)).toEqual([])
+    expect(await rows('SELECT 1 FROM training_records WHERE course_id = ?', courseId)).toHaveLength(2)
+    expect(await record(current.body.recordId)).toMatchObject({ account_id: kept.accountId, status: 'awarded' })
+    expect(await signOff(current.body.recordId)).toEqual({ account_id: kept.accountId, note: 'Steady hands' })
     expect(await rows('SELECT 1 FROM core_audit WHERE record_type = \'training.record\' AND record_id = ? AND action = \'update\'', signed.body.recordId)).toHaveLength(1)
+  })
+
+  it('moves several people\'s lapsed records of one course, which all still read as awarded', async () => {
+    const manager = await someone(MANAGER)
+    const { courseId, stepIds } = await liveCourse(manager, undefined, { validFor: 60 * 86_400 })
+    const people = [await someone([], 'Lou Lapsed'), await someone([], 'Mo Lapsed')]
+    for (const p of people) await req(manager, 'POST', `/api/training/courses/${courseId}/sign-offs`, { accountId: p.accountId, stepId: stepIds[0], occurredOn: today })
+    advanceClock(91 * DAY)
+    await runSweep()
+    expect(await rows('SELECT account_id, status FROM training_records WHERE course_id = ?', courseId))
+      .toEqual([{ account_id: ANONYMOUS_ACCOUNT, status: 'awarded' }, { account_id: ANONYMOUS_ACCOUNT, status: 'awarded' }])
   })
 })
 
@@ -96,6 +110,7 @@ describe('evidence', () => {
     advanceClock(DAY + 1000)
     await runSweep()
     expect(await evidence()).toMatchObject({ issuer: REMOVED, reference: null, issued_on: '2026-01-10', file_id: null, state: 'verified', anonymised_at: nowMs() })
+    expect(await rows('SELECT account_id FROM training_evidence WHERE id = ?', sent.body.evidenceId)).toEqual([{ account_id: ANONYMOUS_ACCOUNT }])
     expect(await rows('SELECT state FROM core_files WHERE id = ?', up.fileId)).toEqual([{ state: 'deleted' }])
     expect(await rows('SELECT 1 FROM training_sign_offs WHERE evidence_id = ?', sent.body.evidenceId)).toHaveLength(1)
     expect((await req(fresh(person), 'GET', '/api/training/me/evidence')).body.evidence).toEqual([])
