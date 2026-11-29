@@ -2,7 +2,7 @@
 // how recently. Subjects only, one per donor; Communications applies consent and sends.
 import { env } from 'cloudflare:test'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { changeSetting, createUnit, newId, setClock } from '#kit'
+import { changeSetting, createUnit, newId, setClock, usePoint } from '#kit'
 import { inContext, rows, setModule } from '../../../../tests/integration/helpers'
 import defaultFund from '../../server/listeners/default-fund'
 import source from '../../server/contributions/communications.audience-source/donors'
@@ -67,8 +67,14 @@ beforeAll(async () => {
 
 describe('fundraising.donors: past donors for an appeal', () => {
   it('is an audience source anyone who may see donations can use, never a reason for a notice', () => {
-    expect(source).toMatchObject({ key: 'fundraising.donors', side: 'audience', notices: false, ability: 'fundraising.donation.view' })
-    expect(source.parameters.map(p => [p.key, p.kind])).toEqual([['fund', 'record'], ['campaign', 'record'], ['months', 'number']])
+    expect(source).toMatchObject({ label: 'fundraising.audience.donors', side: 'audience', notices: false, ability: 'fundraising.donation.view' })
+    expect(Object.entries(source.parameters).map(([key, p]) => [key, p.kind, p.optional])).toEqual([['fund', 'record', true], ['campaign', 'record', true], ['months', 'number', true]])
+  })
+
+  it('is offered to Communications as fundraising.donors once Communications is on', async () => {
+    await setModule('communications', true)
+    const found = await inContext(() => usePoint<{ label: string }>('communications.audience-source'))
+    expect(found.find(c => c.id === 'fundraising.donors')?.value.label).toBe('fundraising.audience.donors')
   })
 
   it('gives one subject per donor who gave, a merged account as its survivor and an address in lower case', async () => {
@@ -87,5 +93,6 @@ describe('fundraising.donors: past donors for an appeal', () => {
   it('refuses parameters it does not understand', async () => {
     await expect(inContext(() => source.count({ months: 0 }))).rejects.toThrow()
     await expect(inContext(() => source.count({ fund: 7 }))).rejects.toThrow()
+    await expect(inContext(() => source.count({ months: 121 }))).rejects.toThrow()
   })
 })

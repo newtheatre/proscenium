@@ -1,25 +1,28 @@
-// Past donors as a Communications audience source (FR-35). The contract is Communications' spec 05,
-// "communications.audience-source"; that module is not written yet, so its shape is copied here.
+// Past donors as a Communications audience source (FR-35). Communications is a soft dependency, so its
+// contract (communications server/points/audience-source.ts) cannot be imported; keep this in step with it.
 import { z } from 'zod'
 import { all, first, today } from '#kit'
 
-interface AudienceSubject { accountId: string }
-interface AudienceAddress { email: string }
-interface AudienceParameter { key: string, kind: 'record' | 'number', type?: string, min?: number }
+type AudienceSubject = { accountId: string } | { email: string }
+type AudienceParameter
+  = | { kind: 'record', type: string, optional?: boolean }
+    | { kind: 'number', min: number, max: number, optional?: boolean }
+type AudienceParams = Record<string, string | number | undefined>
+interface AudiencePage { subjects: AudienceSubject[], next: string | null }
 export interface AudienceSource {
-  key: string
+  label: string
   side: 'audience' | 'members'
-  parameters: AudienceParameter[]
+  parameters: Record<string, AudienceParameter>
   notices: boolean
   ability: string
-  count: (params: unknown) => Promise<number>
-  page: (params: unknown, cursor: string | null) => Promise<{ subjects: (AudienceSubject | AudienceAddress)[], next: string | null }>
+  count: (params: AudienceParams) => Promise<number>
+  page: (params: AudienceParams, cursor: string | null) => Promise<AudiencePage>
 }
 
 const donorParameters = z.object({
   fund: z.string().min(1).optional(),
   campaign: z.string().min(1).optional(),
-  months: z.number().int().min(1).optional(),
+  months: z.number().int().min(1).max(120).optional(), // not-policy: as the source declares it
 }).strict()
 
 const PAGE = 500 // not-policy: how many subjects one page carries
@@ -41,7 +44,7 @@ export async function donorCount(params: unknown): Promise<number> {
   return row?.n ?? 0
 }
 
-export async function donorPage(params: unknown, cursor: string | null, limit = PAGE): Promise<{ subjects: (AudienceSubject | AudienceAddress)[], next: string | null }> {
+export async function donorPage(params: unknown, cursor: string | null, limit = PAGE): Promise<AudiencePage> {
   const keys = await all<{ k: string }>(`SELECT k FROM (${DONORS}) WHERE ?5 IS NULL OR k > ?5 ORDER BY k LIMIT ?6`, ...await filters(params), cursor, limit)
   const subjects = keys.map(({ k }) => k.startsWith('a:') ? { accountId: k.slice(2) } : { email: k.slice(2) })
   return { subjects, next: keys.length === limit ? keys.at(-1)!.k : null }

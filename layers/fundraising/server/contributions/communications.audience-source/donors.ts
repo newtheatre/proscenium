@@ -2,13 +2,13 @@
 import { donorCount, donorPage, type AudienceSource } from '../../donor-audience'
 
 export default {
-  key: 'fundraising.donors',
+  label: 'fundraising.audience.donors',
   side: 'audience',
-  parameters: [
-    { key: 'fund', kind: 'record', type: 'fundraising.fund' },
-    { key: 'campaign', kind: 'record', type: 'fundraising.campaign' },
-    { key: 'months', kind: 'number', min: 1 },
-  ],
+  parameters: {
+    fund: { kind: 'record', type: 'fundraising.fund', optional: true },
+    campaign: { kind: 'record', type: 'fundraising.campaign', optional: true },
+    months: { kind: 'number', min: 1, max: 120, optional: true }, // not-policy: the composer's range, ten years back at most
+  },
   notices: false,
   ability: 'fundraising.donation.view',
   count: donorCount,
