@@ -38,7 +38,7 @@ export default defineModule({
   since: '0.5.0',
   stability: 'experimental',
   requires: ['forms', 'occupancy'],
-  uses: ['front-of-house', 'bar', 'spaces'],
+  uses: ['front-of-house', 'bar', 'spaces', 'availability'],
 
   // Part 6. No rule holds a number; every period is one of these. A course's own validity is a
   // column on the course that defaults from records.default-valid-for.
@@ -133,6 +133,9 @@ export default defineModule({
   },
 
   contributes: {
+    // Availability (part 5): a course's waiting list is a group, and a time found for it becomes a session.
+    'availability.group': [{ id: 'training.course-waiting', file: 'course-waiting' }],
+    'availability.target': [{ id: 'training.session', file: 'session' }],
     'core.notification-topic': [
       { id: 'training.records', side: 'members' as const, order: 70 },
       { id: 'training.sessions', side: 'members' as const, order: 71 },
