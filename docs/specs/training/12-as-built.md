@@ -195,3 +195,13 @@ Training now also `uses: ['availability']` and contributes, without importing Av
 
 - **The ability is held per course.** Part 5 names `training.session.manage`; it is asked on the course, as the console asks it.
 - **The chosen people are not listed on the draft.** Part 5 lists them for staff to add as places once published. They are the course's waiting list already, so staff offer them places from it once the session is published, and no second list is kept.
+
+## Sessions in the personal calendar feed (C-70), 29 November 2026
+
+Training contributes `core.calendar-feed` as `training.sessions` (`server/contributions/core.calendar-feed/sessions.ts`) and now requires the support module `calendar-feed`, so the feed is on while Training is.
+
+- **Which sessions.** Published, cancelled and completed sessions overlapping the window where the person, through any merged account, holds a place or trains: the session's own trainers, or else the course's (as sessions already work). Unpublished sessions never appear.
+- **Each event** is keyed by the session. The title is "Training: <course>", never the session's own title or anyone's name, and the location is the space's name, with the venue's when they differ. A booked, attended or absent place, or training it, is `confirmed`. A waiting place is `tentative` and shown free. A cancelled session, or the person's cancelled place, is `cancelled`, so subscribed calendars remove it. When the person holds several places on one session, the latest that is not cancelled counts.
+- **Deviation.** The location is the space's name: spaces have no separate public name.
+
+`tests/integration/calendar-feed.test.ts` covers places, trainers, the waiting list, the window and both kinds of cancelling.
