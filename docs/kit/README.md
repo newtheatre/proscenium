@@ -36,7 +36,9 @@ export const items = defineTable('lost_property_items', {
 ```
 
 Every column has a data class (`public`, `internal`, `personal`, `freeText`, `special`); a column
-without one fails the build. Ids are `<prefix>_<26 characters>`, sorted by creation time unless
+without one fails the build. A column limited to set values (`text(..., { enum })`) cannot be anonymised
+or redacted, because the placeholder is not one of its values and its check would stop the whole
+erasure: declare it with `{ erase: 'clear' }`. Ids are `<prefix>_<26 characters>`, sorted by creation time unless
 `random: true`. `appendOnly: true` adds database triggers that refuse updates and deletes, except
 erasure writing its placeholder. `appendOnly: { except: ['state'] }` does the same but lets the named
 columns change: a versioned row whose only moving part is its state (Companies' agreements). A realm is `audience`, `members`, `operational` or `system` (the

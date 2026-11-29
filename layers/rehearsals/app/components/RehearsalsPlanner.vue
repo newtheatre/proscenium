@@ -1,6 +1,6 @@
 <!-- The planner (screen P1): a week of calls on the shared calendar, drafts outlined and labelled, and
      on a phone a list by day. Managers choose a day to make a call there, open a call to change it, and
-     issue the week's call sheet; the button says how many drafts it will publish. -->
+     issue the week's call sheet, and drag a call still to come to another day. -->
 <script setup lang="ts">
 import type { Column } from '../composables/useBreakdown'
 import type { Schedule } from '../../server/schedules'
@@ -15,9 +15,15 @@ const props = defineProps<{
   units: Unit[]
 }>()
 const { t } = useT()
-const planner = await usePlanner(() => props.productionId, () => props.kinds)
+const planner = await usePlanner(() => props.productionId, () => props.kinds, () => props.canManage)
 const { data, status, error, refresh, days, heading, step, items, drafts, open, editing, newDay, startNew, close, show } = planner
+const { move } = useMoveCall({ calls: () => data.value?.calls ?? [], moved: () => refresh() })
+const away = useAwayStrip(() => props.productionId, () => days.value[0]!)
 const issuing = ref(false)
+const copying = useCopyWeek(() => props.productionId, async () => {
+  await refresh()
+  step(1)
+})
 
 const panel = computed({
   get: () => props.canManage && open.value !== null,
@@ -57,6 +63,14 @@ function onDay(day: string) {
           @click="startNew(days.find(inPeriod) ?? days[0]!)"
         />
         <UButton
+          color="neutral"
+          variant="outline"
+          icon="i-lucide-copy"
+          :label="t('rehearsals.planner.copy-week')"
+          :loading="copying.busy.value"
+          @click="copying.copy(days[0]!)"
+        />
+        <UButton
           icon="i-lucide-send"
           :label="drafts ? t('rehearsals.planner.issue', { count: drafts }) : t('rehearsals.planner.issue-none')"
           @click="issuing = true"
@@ -75,8 +89,18 @@ function onDay(day: string) {
         :items="items"
         :empty="t('rehearsals.planner.empty')"
         @day="onDay"
-      />
+        @move="move"
+      >
+        <template #day-note="{ day }">
+          <RehearsalsAwayStrip :people="away(day)" />
+        </template>
+      </CalendarBoard>
     </DataBoundary>
+    <RehearsalsSheetList
+      v-if="data?.sheets.length"
+      :production-id="productionId"
+      :sheets="data.sheets"
+    />
     <RehearsalsCallEditor
       v-if="canManage"
       v-model:open="panel"
@@ -87,6 +111,7 @@ function onDay(day: string) {
       :kinds="kinds"
       :people="people"
       :units="units"
+      :attendance="data?.attendance"
       @saved="refresh()"
       @made="show"
     />
