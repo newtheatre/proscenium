@@ -56,7 +56,10 @@ function open(to: PlaceTarget) {
   placing.value = true
 }
 function entryActions(e: Entry): DropdownMenuItem[] {
-  if (!page.value?.may.manageEntries) return []
+  const opening = { label: t('programme-planning.entry-page.open'), icon: 'i-lucide-file-text', to: `/console/programme/entries/${e.id}` }
+  return page.value?.may.manageEntries ? [opening, ...decisions(e)] : [opening]
+}
+function decisions(e: Entry): DropdownMenuItem[] {
   const withdraw = { label: t('programme-planning.decide.withdraw'), icon: 'i-lucide-undo-2', onSelect: () => decide(e, 'withdraw') }
   if (e.state === 'accepted') return [{ label: t('programme-planning.placement.place'), icon: 'i-lucide-calendar-plus', onSelect: () => open({ kind: 'place', entryId: e.id, title: e.title }) }, withdraw]
   return [

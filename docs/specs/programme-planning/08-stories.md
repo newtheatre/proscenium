@@ -123,3 +123,11 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - **The board** shows only spaces on the board, set-up ones first in their order, then any never set up in core's order. Every space listed in a reorder gets a profile, so the order holds.
 - **Who.** Set-up is theatre-wide, so its routes check `programme-planning.plan.manage` with no season: a holder for one season alone does not reach it.
 - **Not yet:** the board's warnings that use the changeover and the features (W4, W8) come with PP-13 to PP-16.
+
+## As built: the entry page, screen 6 (29 November 2026)
+
+- **`/console/programme/entries/<id>`**, a record page, opened from the tray's "Open entry" and wherever an entry is linked (its record resolver now points here). The facts strip gives kind, running time, get-in and get-out, performances wanted and rights; the Details tab holds the staff note, the entry windows and the tech needs; "On the board" lists its placements and pencils, soonest first.
+- **Editing** (`entry.manage` on the entry): "Edit details" changes kind, rights status, get-in, get-out, performances wanted and the staff note, and for a candidate the title and running time too (`PATCH /api/programme-planning/entries/<id>`). An accepted entry's title and running time are its production's, so changing them refuses with `programme-planning.entry.production-owns`; a declined or withdrawn entry refuses with `programme-planning.entry.closed`.
+- **Entry windows (W6)** are added and removed one at a time on the page and sent as the whole set (`PUT .../windows`, at most 40, each ending after it starts). **Tech needs (W8)** are two pickers, required and preferred, from `programme-planning.tech-need`, saved as one set (`PUT .../needs`); a term not on that list, or retired, refuses with `programme-planning.entry.need`.
+- Every change raises the plan's version, so an open board reloads before its next write, but is not itself checked against a version: the entry page is not the board.
+- **Not yet:** the response, people, slot choices and notices (they come with the call, PP-08 to PP-11 and PP-20); the warnings that read windows and needs (PP-13 to PP-16).
