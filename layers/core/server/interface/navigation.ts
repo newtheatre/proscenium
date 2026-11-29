@@ -80,13 +80,13 @@ export function holds(decision: Decision): boolean {
   return decision.allowed || decision.code === 'core.access.not-fresh' || (STRONGER_SIGN_IN as readonly string[]).includes(decision.code)
 }
 
-/** Whether the actor holds any of the abilities. An entry with none (account entries) needs only a sign-in. */
+/** Whether the actor holds any of the abilities, on any record (F-38). An entry with none (account entries) needs only a sign-in. */
 export async function mayOpen(actor: Actor, entry: Pick<NavigationEntry, 'ability'>): Promise<Decision> {
   const abilities = abilityList(entry.ability)
   if (!abilities.length) return can(actor, 'signed-in')
   let first: Decision | undefined
   for (const ability of abilities) {
-    const decision = await can(actor, ability as never)
+    const decision = await can(actor, ability as never, undefined, { anyRecord: true })
     if (decision.allowed || holds(decision)) return decision
     first ??= decision
   }
