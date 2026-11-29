@@ -1,8 +1,9 @@
 // What the console's Companies list and a company's record page show (spec part 5): read only.
-import { all, can, first, refuse } from '#kit'
+import { all, can, first, refuse, usePoint } from '#kit'
 import type { Actor } from '#kit'
 import { addressesFor } from '#modules/core'
 import type { EngagementKind, Receives } from '../shared/companies'
+import type { NoteEngagement, NoteLine, SettlementNote } from './points/settlement-note'
 import type { CompanyDetail, CompanyRow, ContactRow, EngagementDetail, EngagementListRow, EngagementRow } from '../shared/views'
 
 const LAST_DATE = '(SELECT max(p.starts_at) FROM core_performances p WHERE p.production_id = e.production_id)'
@@ -65,20 +66,27 @@ export async function listEngagements(): Promise<EngagementListRow[]> {
 }
 
 /** One engagement for its staff page: the outline, the production, and its history newest first. */
+/** What the modules funding a company note against an engagement (BC-41), in contribution order. */
+export async function settlementNotes(engagement: NoteEngagement): Promise<NoteLine[]> {
+  const found = await usePoint<SettlementNote>('companies.settlement-note')
+  return (await Promise.all(found.map(c => c.value.lines(engagement)))).flat()
+}
+
 export async function engagementDetail(actor: Actor, id: string): Promise<EngagementDetail> {
-  const engagement = await first<Omit<EngagementDetail, 'history' | 'canManage'>>(`SELECT e.id, e.title, e.kind, e.state, e.cancel_reason AS cancelReason, e.currency,
+  const engagement = await first<Omit<EngagementDetail, 'history' | 'canManage' | 'notes'>>(`SELECT e.id, e.title, e.kind, e.state, e.cancel_reason AS cancelReason, e.currency,
       e.production_id AS productionId, p.title AS production, e.season_id AS seasonId, c.id AS companyId, c.name AS company, e.created_at AS createdAt,
       (SELECT min(pf.starts_at) FROM core_performances pf WHERE pf.production_id = e.production_id) AS firstDate,
       (SELECT max(pf.starts_at) FROM core_performances pf WHERE pf.production_id = e.production_id) AS lastDate
     FROM companies_engagements e JOIN companies_companies c ON c.id = e.company_id LEFT JOIN core_productions p ON p.id = e.production_id WHERE e.id = ?`, id)
   if (!engagement) refuse('core.not-found', 'There is no such engagement.', { status: 404 })
-  const [canManage, history] = await Promise.all([
+  const [canManage, history, notes] = await Promise.all([
     can(actor, 'companies.engagement.manage', ['companies.engagement', id]).then(d => d.allowed),
     all<EngagementDetail['history'][number]>(`SELECT v.id, v.kind, v.from_state AS fromState, v.to_state AS toState, v.at,
         CASE WHEN v.actor_id IS NULL THEN NULL ELSE (SELECT ${PERSON} FROM core_accounts a WHERE a.id = v.actor_id) END AS actor
       FROM companies_engagement_events v WHERE v.engagement_id = ? ORDER BY v.at DESC, v.id DESC`, id),
+    settlementNotes({ id, companyId: engagement!.companyId, productionId: engagement!.productionId }),
   ])
-  return { ...engagement!, canManage, history }
+  return { ...engagement!, canManage, history, notes }
 }
 
 /** A company's live contacts by name, for picking who answered on paper. */

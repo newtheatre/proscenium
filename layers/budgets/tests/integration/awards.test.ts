@@ -23,6 +23,7 @@ import awardGet from '../../server/api/budgets/awards/[id]/index.get'
 import awardPut from '../../server/api/budgets/awards/[id]/index.put'
 import awardDelete from '../../server/api/budgets/awards/[id]/index.delete'
 import stepPost from '../../server/api/budgets/awards/[id]/step.post'
+import engagementGet from '../../../companies/server/api/companies/engagements/[id]/staff.get'
 
 const handle = server({
   'POST /api/budgets/budgets': budgetsPost,
@@ -37,6 +38,7 @@ const handle = server({
   'PUT /api/budgets/awards/:id': awardPut,
   'DELETE /api/budgets/awards/:id': awardDelete,
   'POST /api/budgets/awards/:id/step': stepPost,
+  'GET /api/companies/engagements/:id/staff': engagementGet,
 })
 
 const NOV_29 = Date.UTC(2026, 10, 29, 12) // not-policy: a test's moment
@@ -162,5 +164,26 @@ describe('BC-38: an accepted award is committed', () => {
     const draft = (await ok('POST', '/api/budgets/awards', fields(lineId), manager)).awardId
     expect((await req('DELETE', `/api/budgets/awards/${draft}`, {}, manager)).status).toBe(200)
     expect(await rows('SELECT 1 FROM budgets_awards WHERE id = ?', draft)).toHaveLength(0)
+  })
+})
+
+describe('BC-41: awards on the company\'s settlement', () => {
+  it('notes each live award for the engagement\'s company and production, and leaves drafts and declined ones out', async () => {
+    const { lineId } = await approvedBudget()
+    const engagementId = newId('eng')
+    await rows("INSERT INTO companies_engagements (id, company_id, kind, production_id, title, state, currency, created_at, updated_at) VALUES (?, ?, 'visiting', ?, 'Visiting Act', 'confirmed', 'GBP', 0, 0)", engagementId, company, production)
+    const viewer = await account('Cal Companies', ['companies.engagement.view'])
+    const notes = async () => (await ok('GET', `/api/companies/engagements/${engagementId}/staff`, undefined, viewer)).notes
+    const before = (await notes()).length
+    const accepted = (await ok('POST', '/api/budgets/awards', fields(lineId, { title: 'Set bursary' }), manager)).awardId
+    await step(accepted, 'offer')
+    await step(accepted, 'accept', 'Accepted by email')
+    const declined = (await ok('POST', '/api/budgets/awards', fields(lineId, { title: 'Touring grant' }), manager)).awardId
+    await step(declined, 'offer')
+    await step(declined, 'decline', 'Not needed')
+    await ok('POST', '/api/budgets/awards', fields(lineId, { title: 'Still a draft' }), manager)
+    const now = await notes()
+    expect(now).toHaveLength(before + 1)
+    expect(now.at(-1)).toEqual({ label: 'Set bursary, accepted', amountMinor: 30_000, currency: 'GBP', link: `/console/budgets/awards/${accepted}` })
   })
 })

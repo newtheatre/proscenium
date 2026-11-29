@@ -72,6 +72,8 @@ export default defineModule({
   points: {
     // BO-75: the selling module that issues a company's guests their tickets (part 4).
     'companies.guest-issuer': point({ kind: 'code', contract: 'guest-issuer' }),
+    // BC-41: notes on a settlement from modules that fund a company, such as Budgets' awards.
+    'companies.settlement-note': point({ kind: 'code', contract: 'settlement-note' }),
   },
 
   events: {

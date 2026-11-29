@@ -12,6 +12,7 @@ const { $api } = useNuxtApp()
 const { toRefusal } = useRefusal()
 const { offer } = useUndo()
 const { stateBadge } = useCompanyWords()
+const { money } = useMoneyText()
 const { data, status, error, refresh } = await useAPI<EngagementDetail>(() => `/api/companies/engagements/${id.value}/staff`, { key: `companies:engagement:${id.value}` })
 const engagement = computed(() => data.value ?? null)
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
@@ -102,6 +103,28 @@ function cancelled() {
             :title="t('companies.engagements.next-steps')"
             :description="t(`companies.engagements.next.${engagement.state}`)"
           />
+          <PageSection
+            v-if="engagement.notes.length"
+            :title="t('companies.engagements.notes')"
+            :description="t('companies.engagements.notes-help')"
+          >
+            <ul class="divide-y divide-default">
+              <li
+                v-for="(note, i) in engagement.notes"
+                :key="i"
+                class="flex items-center justify-between gap-4 py-2"
+              >
+                <ULink
+                  v-if="note.link"
+                  :to="note.link"
+                >
+                  {{ note.label }}
+                </ULink>
+                <span v-else>{{ note.label }}</span>
+                <span class="tabular-nums">{{ money(note.amountMinor, note.currency) }}</span>
+              </li>
+            </ul>
+          </PageSection>
         </div>
       </template>
       <template #tab-agreement>

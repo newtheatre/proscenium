@@ -175,6 +175,8 @@
   "companies.engagements.linked": "Linked to {title}",
   "companies.engagements.no-production": "None yet",
   "companies.engagements.next-steps": "Where it stands",
+  "companies.engagements.notes": "Awards and other notes",
+  "companies.engagements.notes-help": "Shown on the settlement for information. They are never posted or taken off what is owed.",
   "companies.engagements.next.enquiry": "An enquiry. Agree terms with the company, then send them an agreement.",
   "companies.engagements.next.offered": "An agreement has been sent and is waiting for the company's answer.",
   "companies.engagements.next.agreed": "The company has accepted. Confirm it once the dates are set.",

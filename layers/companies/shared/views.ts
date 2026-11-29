@@ -92,6 +92,8 @@ export interface EngagementDetail {
   firstDate: number | null
   lastDate: number | null
   canManage: boolean
+  /** Other modules' notes for its settlement (companies.settlement-note), never posted. */
+  notes: { label: string, amountMinor: number, currency: string, link: string | null }[]
   history: { id: string, kind: string, fromState: EngagementState | null, toState: EngagementState | null, at: number, actor: string | null }[]
 }
 
