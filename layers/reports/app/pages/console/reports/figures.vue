@@ -63,9 +63,13 @@ const modules = computed(() => {
         :description="t('reports.figures.empty-description')"
         icon="i-lucide-sigma"
       />
+      <!-- A list with nothing to focus: the region takes focus so the keyboard can scroll it. -->
       <div
         v-else
-        class="space-y-6"
+        role="region"
+        :aria-label="t('reports.figures.title')"
+        tabindex="0"
+        class="space-y-6 rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
       >
         <p
           v-if="!matching.length"
