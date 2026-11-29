@@ -62,10 +62,8 @@ function gzipSize(dir: string): number {
 async function measure(): Promise<Record<string, Metric>> {
   if (mode === 'worker') {
     if (!existsSync('.output/server')) throw new Error('No .output/server; run bun run build first')
-    const nitro = '.output/server/chunks/nitro/nitro.mjs'
     return {
       workerGzipKB: { value: Math.round(gzipSize('.output/server') / 1024), better: 'lower', label: 'Worker code, gzipped', unit: 'KB' },
-      nitroGzipKB: { value: Math.round(gzipSync(readFileSync(nitro)).length / 1024), better: 'lower', label: 'nitro.mjs, gzipped', unit: 'KB' },
       browserGzipKB: { value: Math.round(gzipSize('.output/public/_nuxt') / 1024), better: 'lower', label: 'Browser JavaScript, gzipped', unit: 'KB' },
     }
   }
