@@ -335,7 +335,8 @@ the server for actions and sources when it is first opened, not on every page.
   tabs come from `core.record-tab` (`{ id, record, ability, component, order, count? }`): a component in
   the module's `app/record-tabs/` folder that receives `recordId` and nothing else, labelled by
   `<module>.record-tabs.<name>.label`. A tab the viewer may not open, or of a module that is off, is
-  absent. The history panel reads the record's audit entries through `GET /api/core/history`, which
+  absent. Productions' members workspace takes tabs the same way from `productions.workspace-tab`,
+  with the component in the module's `app/workspace-tabs/` folder receiving `productionId`. The history panel reads the record's audit entries through `GET /api/core/history`, which
   needs the ability `core.history.view`.
 - **Tabs, one style per level.** Tabs that divide a page (a record's tabs, a module's page in Admin,
   the settings window, a list's views) are `UTabs` with `variant="link"`: underlined, each label in

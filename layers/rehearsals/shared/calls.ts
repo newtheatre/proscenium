@@ -1,9 +1,8 @@
 // What the call routes take (part 4, "Routes"): making or changing a rehearsal call, its room or place.
 import { z } from 'zod'
+import { id, words } from './fields'
 
-const id = z.string().min(1).max(40) // not-policy: an id's length
 const instant = z.number().int().positive()
-const words = (max: number) => z.string().trim().max(max).nullish().transform(v => v || null)
 
 const fields = {
   kindTermId: id,

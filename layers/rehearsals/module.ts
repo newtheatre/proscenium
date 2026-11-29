@@ -85,6 +85,8 @@ export default defineModule({
       { id: 'rehearsals.schedule', file: 'schedule' },
       { id: 'rehearsals.call', file: 'call' },
     ],
+    // Part 5: the members' workspace tab. Team members reach it with schedule.read once it lands.
+    'productions.workspace-tab': [{ id: 'rehearsals.rehearsals', ability: 'rehearsals.schedule.view', component: 'RehearsalsWorkspaceTab', order: 30 }],
     'core.notification-topic': notificationTopics,
     'core.notification-type': notificationTypes,
   },
