@@ -333,5 +333,18 @@
   "programme-planning.tell.button.one": "Tell 1 act",
   "programme-planning.tell.button.other": "Tell {count} acts",
   "programme-planning.tell.done.one": "1 act told",
-  "programme-planning.tell.done.other": "{count} acts told"
+  "programme-planning.tell.done.other": "{count} acts told",
+  "programme-planning.line-up.open": "Add to a line-up",
+  "programme-planning.line-up.title": "Add {title} to a line-up",
+  "programme-planning.line-up.description": "It joins the end of that performance's line-up, on the day shown.",
+  "programme-planning.line-up.host": "Line-up of",
+  "programme-planning.line-up.choose": "Choose a performance",
+  "programme-planning.line-up.no-hosts": "There is no performance on this day to join. Pick the day of the showcase first.",
+  "programme-planning.line-up.add": "Add to the line-up",
+  "programme-planning.line-up.added": "{title} added to the line-up of {host}.",
+  "programme-planning.line-up.removed": "{title} taken out of the line-up.",
+  "programme-planning.line-up.remove": "Take {title} out of the line-up",
+  "programme-planning.line-up.with": "With {acts}",
+  "programme-planning.line-up.block.one": "{title} (and {count} act)",
+  "programme-planning.line-up.block.other": "{title} (and {count} acts)"
 }

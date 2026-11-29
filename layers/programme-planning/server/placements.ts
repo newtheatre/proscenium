@@ -5,6 +5,7 @@ import { first, nowMs, refuse } from '#kit'
 import type { UnitOfWork } from '#kit'
 import { createPerformance, deletePerformance, movePerformance } from '#modules/core'
 import { openingAround } from './board'
+import { clearLineUp } from './line-ups'
 import { requireEntry, touchAt } from './plans'
 import type { EntryRow, Plan } from './plans'
 
@@ -21,7 +22,7 @@ export async function requirePlacement(plan: Plan, performanceId: string | undef
   const row = performanceId
     ? await first<Placed>(`SELECT pl.performance_id AS performanceId, pl.entry_id AS entryId, p.state, e.shape, p.starts_at AS startsAt, p.ends_at AS endsAt
         FROM programme_planning_placements pl JOIN programme_planning_entries e ON e.id = pl.entry_id JOIN core_performances p ON p.id = pl.performance_id
-        WHERE pl.performance_id = ? AND e.plan_id = ?`, performanceId, plan.id)
+        WHERE pl.performance_id = ? AND e.plan_id = ? AND pl.line_up_item_id IS NULL`, performanceId, plan.id)
     : null
   if (!row) refuse('core.not-found', 'There is no such placement on this plan.', { status: 404 })
   return row!
@@ -66,6 +67,7 @@ export async function remove(unit: UnitOfWork, plan: Plan, performanceId: string
     refuse('programme-planning.placement.scheduled', 'This performance is already scheduled.', { status: 409, remedy: 'Cancel it from the performance itself, which tells everyone it reaches.' })
   touchAt(unit, plan, input.version)
   unit.add({ sql: 'DELETE FROM programme_planning_placements WHERE performance_id = ? AND entry_id = ?', params: [placed.performanceId, placed.entryId] }).expect(1)
+  clearLineUp(unit, placed.performanceId)
   await deletePerformance(unit, placed.performanceId)
   unit.audit({ action: 'update', record: ['programme-planning.entry', placed.entryId], detail: { removed: placed.performanceId } })
 }
