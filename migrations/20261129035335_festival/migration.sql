@@ -14,6 +14,19 @@ CREATE TABLE `festival_columns` (
 	CONSTRAINT "festival_columns_colour" CHECK("colour" IS NULL OR "colour" GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]')
 );
 --> statement-breakpoint
+CREATE TABLE `festival_day_notes` (
+	`id` text PRIMARY KEY,
+	`festival_id` text NOT NULL,
+	`space_id` text NOT NULL,
+	`operating_day` text NOT NULL,
+	`body` text NOT NULL,
+	`author_id` text NOT NULL,
+	`created_at` integer NOT NULL,
+	CONSTRAINT `fk_festival_day_notes_festival_id_festival_festivals_id_fk` FOREIGN KEY (`festival_id`) REFERENCES `festival_festivals`(`id`),
+	CONSTRAINT `fk_festival_day_notes_space_id_core_spaces_id_fk` FOREIGN KEY (`space_id`) REFERENCES `core_spaces`(`id`),
+	CONSTRAINT "festival_day_notes_body" CHECK(length("body") BETWEEN 1 AND 2000)
+);
+--> statement-breakpoint
 CREATE TABLE `festival_days` (
 	`festival_id` text NOT NULL,
 	`operating_day` text NOT NULL,
@@ -57,4 +70,19 @@ CREATE TABLE `festival_festivals` (
 	CONSTRAINT "festival_festivals_travel" CHECK("travel_minutes" IS NULL OR "travel_minutes" BETWEEN 0 AND 60)
 );
 --> statement-breakpoint
-CREATE UNIQUE INDEX `festival_festivals_season` ON `festival_festivals` (`season_id`);
+CREATE TABLE `festival_plan_entries` (
+	`account_id` text NOT NULL,
+	`performance_id` text NOT NULL,
+	`festival_id` text NOT NULL,
+	`came_from` text DEFAULT 'star' NOT NULL,
+	`created_at` integer NOT NULL,
+	`updated_at` integer NOT NULL,
+	CONSTRAINT `festival_plan_entries_pk` PRIMARY KEY(`account_id`, `performance_id`),
+	CONSTRAINT `fk_festival_plan_entries_festival_id_festival_festivals_id_fk` FOREIGN KEY (`festival_id`) REFERENCES `festival_festivals`(`id`),
+	CONSTRAINT "festival_plan_entries_came_from" CHECK("came_from" IN ('star', 'device'))
+);
+--> statement-breakpoint
+CREATE INDEX `festival_day_notes_sheet` ON `festival_day_notes` (`festival_id`,`space_id`,`operating_day`,`created_at`);--> statement-breakpoint
+CREATE UNIQUE INDEX `festival_festivals_season` ON `festival_festivals` (`season_id`);--> statement-breakpoint
+CREATE INDEX `festival_plan_entries_festival` ON `festival_plan_entries` (`festival_id`,`account_id`);--> statement-breakpoint
+CREATE INDEX `festival_plan_entries_performance` ON `festival_plan_entries` (`performance_id`);
