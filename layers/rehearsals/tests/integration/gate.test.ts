@@ -1,28 +1,21 @@
 // The gate proof (part 8, G-1 to G-6; rules B1 to B5, C6): a call and its room booking are saved,
 // moved, cancelled and deleted together, and a room Spaces takes away is copied onto the call.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { createUnit, newId, setAccessProvider, setClock, type Actor } from '#kit'
+import { createUnit, setAccessProvider, setClock, type Actor } from '#kit'
 import { deliver, inContext, rows, testAccess } from '../../../../tests/integration/helpers'
 import { makeCall as makeCallService } from '../../server/calls'
 import { followRoom } from '../../server/room-state'
-import { DEC_8, admin, at, callRow, code, env, kind, manager, ok, production, ready, req, room, roomBookings } from './stage'
-
-const lead = newId('acc')
+import { admin, at, callRow, code, grantedManager, kind, manager, ok, production, ready, req, room, roomBookings } from './stage'
 
 const callBody = (productionId: string, kindTermId: string, where: { bookableId?: string, place?: string }, from: number, to: number) => ({
   productionId, kindTermId, title: 'Act 1 blocking', startsAt: from, endsAt: to, bookableId: where.bookableId ?? null, place: where.place ?? null, notes: null, privateNotes: null,
 })
 
+let lead = ''
+
 beforeAll(async () => {
   await ready()
-  // A schedule manager the theatre has granted, so holdersOf finds them for B5.
-  const now = DEC_8 - 30 * 86_400_000
-  const roleId = newId('rol')
-  await env.DB.prepare('INSERT INTO core_accounts (id, name, origin, created_at, first_signed_in_at) VALUES (?, \'Stage Manager\', \'self\', ?, ?)').bind(lead, now, now).run()
-  await env.DB.prepare('INSERT INTO core_roles (id, key, name, fixed, opens_members_area, needs_managed_identity, expiry_rule, created_at) VALUES (?, ?, \'SMs\', 0, 1, 0, \'none\', ?)').bind(roleId, `sms-${roleId.slice(-8)}`, now).run()
-  await env.DB.prepare('INSERT INTO core_role_abilities (role_id, ability) VALUES (?, \'rehearsals.schedule.manage\')').bind(roleId).run()
-  await env.DB.prepare('INSERT INTO core_grants (id, account_id, role_id, scope, starts_at, granted_by, granted_at) VALUES (?, ?, ?, \'site\', ?, \'acc_testgranter\', ?)').bind(newId('gra'), lead, roleId, now, now).run()
-  setAccessProvider({ ...testAccess, grants: async actor => (actor.accountId === lead ? [{ ability: 'rehearsals.schedule.manage', via: 'role' }] : actor.grants ?? []) as never })
+  lead = await grantedManager()
 })
 afterAll(() => {
   setAccessProvider(testAccess)
