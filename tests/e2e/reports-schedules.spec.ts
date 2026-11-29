@@ -33,7 +33,7 @@ test('a report is scheduled from its page, listed in words and paused', async ({
   const dialog = page.getByRole('dialog', { name: 'Schedule this report' })
   await expect(dialog.getByText('Sent to you.')).toBeVisible()
   await dialog.getByRole('button', { name: 'Schedule', exact: true }).click()
-  await expect(page.getByText('Schedule made')).toBeVisible()
+  await expect(page.getByText('Schedule made', { exact: true })).toBeVisible()
 
   await visit(page, '/console/reports/schedules')
   const row = page.getByRole('listitem').filter({ hasText: 'Sales and attendance' }).first()

@@ -99,7 +99,9 @@ survivorId, mergedAccountId })` fits one unit, is safe to run twice, may answer 
 every row it changes with `recordMergeItems(unit, { mergeId, table, column, mergedAccountId, action })`
 before changing it. `action` is `moved`, `ended` or `set-aside`; a set-aside row also says what the
 close of the undo window does with it, `onClose: 'delete'` (the default) or `'keep'`. An optional
-`undo` puts things back itself and answers `{ notRestored, reason }`. `moveAccountColumn` is the
+`undo` puts things back itself and answers `{ notRestored, reason }`. A table with no state of its own to take a row out of use leaves the set-aside rows out of its
+reads with `notSetAside(table, rowid)` (`notSetAsideSql` as text): while the merge stands they read as gone,
+once it is undone they read again, so such a handler needs no `undo`. `moveAccountColumn` is the
 merge job's two statements for one move column: list the rows, then re-point them. Identity owns
 the merge job (`core.merge-move`) and its order: within a module, handlers before moves; on undo,
 the reverse.

@@ -1,6 +1,6 @@
 // Budgets and claims (third round, spec 8), part 2: the plan. A budget's lines carry the amounts set on
 // them (append-only), and nothing holds a spent total: spend is read from Finance through the budget
-// line each ledger entry carries. Requests and claims add their tables with their stories.
+// line each ledger entry carries. Requests, claims and funding awards add their tables with their stories.
 import { integer, text, check, index, primaryKey, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import { sql } from 'drizzle-orm'
 import { col, defineTable } from '#kit/db'
@@ -295,6 +295,52 @@ export const claimEvents = defineTable('budgets_claim_events', {
   ],
 })
 
+export const AWARD_STATES = ['draft', 'offered', 'accepted', 'declined', 'withdrawn', 'closed'] as const
+export const PAID_AS = ['receipts', 'lump-sum'] as const
+
+/** A funding award to a company or act from an expense line (BC-38): committed on the line once accepted. */
+export const awards = defineTable('budgets_awards', {
+  id: col.id(),
+  productionId: col.ref('core_productions'),
+  // An opaque Companies id, never joined: named through core.record-resolver.
+  companyId: col.internal(text('company_id').notNull()),
+  lineId: col.ref('budgets_lines'),
+  title: col.internal(text('title').notNull()),
+  amountMinor: col.minor('amount_minor').notNull(),
+  paidAs: col.internal(text('paid_as', { enum: PAID_AS }).notNull()),
+  // What the money is for, shown to the company's contacts.
+  conditions: col.internal(text('conditions')),
+  state: col.internal(text('state', { enum: AWARD_STATES }).notNull().default('draft')),
+  respondBy: col.localDate('respond_by'),
+  // After it, what is unclaimed is released back to the line.
+  claimBy: col.localDate('claim_by'),
+  // Why it was withdrawn or declined, or how the company answered.
+  note: col.internal(text('note')),
+  offeredBy: col.account('offered_by', { role: 'actor', onMerge: 'alias', nullable: true }),
+  respondedBy: col.account('responded_by', { role: 'actor', onMerge: 'alias', nullable: true }),
+  offeredAt: col.timestamp('offered_at'),
+  respondedAt: col.timestamp('responded_at'),
+  closedAt: col.timestamp('closed_at'),
+  createdAt: col.createdAt(),
+  updatedAt: col.updatedAt(),
+}, {
+  id: 'bfa',
+  realm: 'operational',
+  subject: 'none',
+  extra: t => [
+    index('budgets_awards_line').on(t.lineId, t.state),
+    index('budgets_awards_production').on(t.productionId, t.state),
+    index('budgets_awards_company').on(t.companyId, t.state),
+    check('budgets_awards_amount', sql`${t.amountMinor} > 0`),
+    check('budgets_awards_title', sql`length(${t.title}) BETWEEN 1 AND 80`),
+    check('budgets_awards_conditions', sql`${t.conditions} IS NULL OR length(${t.conditions}) <= 2000`),
+    check('budgets_awards_note', sql`${t.note} IS NULL OR length(${t.note}) <= 500`),
+    check('budgets_awards_state', sql`${t.state} IN ('draft', 'offered', 'accepted', 'declined', 'withdrawn', 'closed')`),
+    check('budgets_awards_paid_as', sql`${t.paidAs} IN ('receipts', 'lump-sum')`),
+    check('budgets_awards_withdrawn', sql`${t.state} <> 'withdrawn' OR ${t.note} IS NOT NULL`),
+  ],
+})
+
 /** The next claim number in each finance year, raised in the batch that numbers a claim. */
 export const counters = defineTable('budgets_counters', {
   yearStartsOn: col.localDate('year_starts_on').primaryKey(),
@@ -304,4 +350,4 @@ export const counters = defineTable('budgets_counters', {
   subject: 'none',
 })
 
-export const tables = { categories, budgets, lines, lineAmounts, lineSources, holders, requests, claims, claimItems, claimEvents, counters }
+export const tables = { categories, budgets, lines, lineAmounts, lineSources, holders, requests, claims, claimItems, claimEvents, awards, counters }
