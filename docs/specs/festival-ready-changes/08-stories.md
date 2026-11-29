@@ -117,3 +117,15 @@ Differences from the spec: the colour check is that white or near-black text rea
 in the Producer role template, as there is no communications-officer template. Owed: uploading the
 collection's image in the console (the slot `core.collection-image` is declared and the public page
 reads it).
+
+BO-74, the first half (29 November 2026): Box office contributes `festival.headcount` (box-office.door,
+wrapping `headcountFor`), `festival.told-elsewhere` (box-office.ticket-holders: of the planners asked,
+those whose account, or an account merged with it, holds a live ticket on a reserved or confirmed
+booking for the performance), the measures `box-office.headcount-in` (people counted in, less presses
+undone) and `box-office.walk-ups` (the same at timed performances only), and the Tonight hub figure
+`box-office.inside` for drop-in performances, in attention from `box-office.door.full-warning`. A
+`core.tonight-figure` read may now answer null, which leaves the figure off that performance. The
+measures break down by performance, production, season, venue, space, day and month: core's
+performance breakdowns do not yet include collection, so that key waits for them. Out is now offered
+on every drop-in performance (HC3), not only once `box-office.door.count-out` is on. The door's
+`festival.sheet-section` comes with Festival's sheets.
