@@ -15,6 +15,7 @@ export { can, fact, factHolders, ownRecordExempt, requireAbility, setAccessProvi
 export type { AccessProvider, Decision, PinnedMapping } from './access'
 export { createUnit } from './unit'
 export type { UnitView, UnitOfWork, AuditEntry, RecordRef, CommitResult } from './unit'
+export type { FieldChange } from './audit-changes'
 export { refuse, Refusal, isRefusal, DeclarationError } from './refusal'
 export type { RefusalBody } from './refusal'
 export { useSetting, changeSetting, changeSettings } from './settings-store'
