@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "87720345-866b-409e-a39b-ca6a1c3731b6",
+  "id": "21d0d39a-3ca4-492f-8ba1-129f3bcbfad4",
   "prevIds": [
-    "e3c5188a-3bca-4aef-8fb7-7f26f5d19bd1"
+    "ee2991d8-a674-47a1-8ade-dd2be2149ea0"
   ],
   "ddl": [
     {
@@ -53164,7 +53164,7 @@
     },
     {
       "table": "training_records",
-      "name": "training_records_awarded",
+      "name": "training_records_awarded_person",
       "columns": [
         {
           "value": "account_id",
@@ -53176,7 +53176,7 @@
         }
       ],
       "isUnique": true,
-      "where": "status = 'awarded'",
+      "where": "status = 'awarded' AND account_id <> 'acc_anonymous'",
       "origin": "manual",
       "entityType": "indexes"
     },
