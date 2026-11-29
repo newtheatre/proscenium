@@ -8,7 +8,7 @@ import AxeBuilder from '@axe-core/playwright'
 
 const grant = (ability: string) => ({ ability, via: 'test' })
 const person = (accountId: string, name: string, abilities: string[]) => ({ kind: 'person', accountId, name, assurance: 'strong', reassertedAt: Date.now(), grants: abilities.map(grant) })
-const owner = person('acc_giftowner', 'Gift Owner', ['core.settings.manage', 'core.modules.manage', 'box-office.settings.manage', 'fundraising.settings.manage'])
+const owner = person('acc_giftowner', 'Gift Owner', ['core.settings.manage', 'core.modules.manage', 'box-office.settings.manage', 'fundraising.settings.manage', 'core.vocabulary.manage'])
 const manager = person('acc_giftmanager', 'Gift Manager', ['core.production.create', 'core.production.edit', 'core.production.publish', 'core.performance.schedule', 'core.venue.manage', 'box-office.performance.manage', 'box-office.pricing.manage', 'payments.provider.manage'])
 const as = (actor: object) => ({ extraHTTPHeaders: { 'x-test-actor': JSON.stringify(actor) } })
 const base = { baseURL: 'http://localhost:8788' }
@@ -34,11 +34,13 @@ test.beforeAll(async ({ playwright }) => {
   const admin = await playwright.request.newContext({ ...base, ...as(owner) })
   await settings(playwright, [{ key: 'core.rate-limits.default', value: { count: 10000, per: '1m' } }, { key: 'core.rate-limits.write', value: { count: 10000, per: '1m' } }])
   for (const id of ['finance', 'payments', 'box-office', 'public-site', 'fundraising']) expect((await admin.put(`/api/core/modules/${id}`, { data: { on: true } })).ok()).toBe(true)
+  const categories = await (await admin.get('/api/core/vocabularies/core.production-category')).json()
   await admin.dispose()
   await settings(playwright, [{ key: 'core.locale.time-zone', value: 'Europe/London' }, { key: 'box-office.reservations.confirm-email', value: false }, { key: 'box-office.checkout.payment-timing', value: 'buyer-chooses' }])
 
   const api = await playwright.request.newContext({ ...base, ...as(manager) })
   const production = await post(api, '/api/core/productions', { title, kind: 'own' })
+  await post(api, `/api/core/productions/${production.id}`, { summary: 'A show to give at.', categoryTermId: categories.terms[0].id, effectsConfirmedNone: true, advisoriesConfirmedNone: true }, 'patch')
   const venue = await post(api, '/api/core/venues', { name: `Giving Theatre ${stamp}` })
   const performance = await post(api, `/api/core/productions/${production.id}/performances`, { venueId: venue.venueId, spaceId: venue.spaceId, startsAt: Date.now() + 2 * 86_400_000, capacity: 100 })
   await post(api, `/api/core/performances/${performance.id}/schedule`, {})
