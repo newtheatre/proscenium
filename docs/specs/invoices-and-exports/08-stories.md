@@ -281,3 +281,24 @@ Charging a bill line to a budget line. Where the build differs from the parts ab
   amount; Budgets audits that against the request. A request closed in the meantime is left alone.
 - A credit note from a supplier carries the credited line's budget line onto its entry, so the
   budget's spend falls with it.
+
+## As built: invoices raised by other modules, slice 9 (IE-26; I-04, I-19, I-36 to I-39)
+
+The mechanism for line owners, first used by Fundraising's sponsorships. Where the build differs from
+the parts above:
+
+- This module declares `invoicing.line-owner` (`server/points/line-owner.ts`) and
+  `invoicing.counterparty` (`server/points/counterparty.ts`). It listens for
+  `fundraising.sponsorship.agreed` and drafts an invoice out, once per source record, with the
+  source and owner on the invoice and each line's `owner_key` set and no account. Only invoices out
+  are raised so far; a bill raised by an owner (Companies' share) waits for Companies.
+- A raised draft cannot be edited (`invoicing.invoice.owned`), only deleted; the screen shows it
+  read-only with Issue. Issuing asks the owner again, and if it has nothing left to invoice (the
+  record was withdrawn) the issue is refused with a remedy to delete the draft, rather than the draft
+  being deleted in the same refused unit.
+- Issue and credit post the owner's entries for each owned line, on the owner's behalf
+  (`for_module`), checked to total the line's net exactly, with the line's VAT on the first entry. An
+  owner switched off refuses the issue or credit, naming the module (I-38).
+- `invoicing.invoice.issued` and `.credited` gain the source record, as `.paid` already had (I-39).
+- The counterparty is a name, an address and an email; the spec's address lines, postcode and country
+  wait for Companies' answer.

@@ -33,7 +33,7 @@ const day = computed(() => {
   const days = board.value?.days ?? []
   return days.find(d => d.day === asked.value) ?? days[0] ?? null
 })
-const tabs = computed(() => (board.value?.days ?? []).map(d => ({ value: d.day, label: dayBrief(d.day) })))
+const tabs = computed(() => (board.value?.days ?? []).map(d => ({ value: d.day, label: d.label ? `${d.label}, ${dayBrief(d.day)}` : dayBrief(d.day) })))
 const go = (to: string | null) => { if (to) router.push({ query: { ...route.query, day: to } }) }
 
 const describe = (e: Entry) => [

@@ -10,7 +10,7 @@ import { wordsFor } from './words'
 export interface DonationRow { id: string, account_id: string | null, contact_email: string | null, amount_minor: number, refunded_minor: number, currency: string, fund_id: string, campaign_id: string | null, production_id: string | null, channel: string, state: string, intent_id: string | null, reference: string | null, organisation: number, has_benefit: number }
 
 // The next reference in turn: G-1001, then G-1002. The batch's unique index refuses a clash.
-const NEXT_REFERENCE = "'G-' || (SELECT coalesce(max(CAST(substr(reference, 3) AS INTEGER)), 1000) + 1 FROM fundraising_donations WHERE reference IS NOT NULL)" // not-policy: the prefix's length and the first number
+export const NEXT_REFERENCE = "'G-' || (SELECT coalesce(max(CAST(substr(reference, 3) AS INTEGER)), 1000) + 1 FROM fundraising_donations WHERE reference IS NOT NULL)" // not-policy: the prefix's length and the first number
 
 const NOT_WAITING = { code: 'fundraising.donation.not-waiting', reason: 'This gift is no longer waiting for this payment.' }
 

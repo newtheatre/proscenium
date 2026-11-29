@@ -13,6 +13,7 @@ import { postEntries, type EntryInput } from '#modules/finance'
 import { lineTax } from '../shared/invoices'
 import { linesOf, writeLines, type Invoice, type Worked } from './invoices'
 import { formatMoney } from './money'
+import { ownerEntries } from './owners'
 import { defaultSeries, takeNumber } from './series'
 
 const REASONS = 'invoicing.write-off-reason'
@@ -74,6 +75,7 @@ export async function creditLines(invoice: Invoice, asked: z.infer<typeof credit
       productionId: line!.productionId,
       budgetLineId: line!.budgetLineId,
       budgetRequestId: null,
+      ownerKey: line!.ownerKey,
     }
   })
   return { lines, netMinor: lines.reduce((n, l) => n + l.netMinor, 0), taxMinor: lines.reduce((n, l) => n + l.taxMinor, 0) }
@@ -102,13 +104,13 @@ export async function creditInvoice(unit: UnitView, actor: Actor, invoice: Invoi
     currency: invoice.currency,
     postedBy: actor.accountId ?? undefined,
     occurredAt: at,
-    entries: creditEntries(worked, total),
+    entries: [...creditEntries(worked, total), ...await ownerEntries(unit, invoice, worked.lines.map(l => ({ ...l, ownerKey: l.ownerKey ?? null })), 'credit')],
   })
   // Written as a draft so its lines could be written, then opened with its posting.
   unit.add({ sql: "UPDATE invoicing_invoices SET state = CASE WHEN allocated_minor = total_minor THEN 'closed' ELSE 'open' END, posting_id = ? WHERE id = ? AND state = 'draft'", params: [postingId, id] }).expect(1)
   if (allocated) allocate(unit, invoice, { kind: 'credit', amountMinor: allocated, creditNoteId: id, on, at, by: actor.accountId ?? null })
   unit.audit({ action: 'create', record: ['invoicing.invoice', id], detail: { kind: 'credit_note', creditsId: invoice.id, totalMinor: total } })
-  unit.announce('invoicing.invoice.credited', { invoiceId: invoice.id, creditNoteId: id, amountMinor: total }, { record: ['invoicing.invoice', invoice.id] })
+  unit.announce('invoicing.invoice.credited', { invoiceId: invoice.id, creditNoteId: id, amountMinor: total, sourceModule: invoice.sourceModule, sourceType: invoice.sourceType, sourceId: invoice.sourceId }, { record: ['invoicing.invoice', invoice.id] })
   unit.enqueue('invoicing.after-issue', { invoiceId: id, send: false, byId: actor.accountId ?? null })
   return { creditNoteId: id, number }
 }
@@ -130,7 +132,7 @@ export function insertCredit(unit: UnitView, original: Invoice, c: CreditRow, ov
 /** The reverse of issue (I-44): Dr each line's account its net with its code and VAT, Dr output VAT, Cr Debtors. */
 function creditEntries(worked: Worked, total: number): EntryInput[] {
   const entries: EntryInput[] = []
-  for (const line of worked.lines) if (line.netMinor) entries.push({ account: line.accountId!, amountMinor: line.netMinor, taxCode: line.taxCode, taxMinor: line.taxMinor, productionId: line.productionId })
+  for (const line of worked.lines) if (line.netMinor && !line.ownerKey) entries.push({ account: line.accountId!, amountMinor: line.netMinor, taxCode: line.taxCode, taxMinor: line.taxMinor, productionId: line.productionId })
   if (worked.taxMinor) entries.push({ account: { key: 'finance.vat-output' }, amountMinor: worked.taxMinor, forModule: 'finance' })
   entries.push({ account: { key: 'invoicing.receivable' }, amountMinor: -total })
   return entries

@@ -14,6 +14,8 @@ export default defineModule({
   stability: 'experimental',
   switchable: true,
   requires: ['finance', 'payments'],
+  // Raises invoices for agreed sponsorships when Fundraising is on (IE-26).
+  uses: ['fundraising'],
 
   settings: defineSettings('invoicing', {
     // What the Exports screen opens on.
@@ -82,19 +84,25 @@ export default defineModule({
     // A bill line charged to a budget line (IE-24): the picker's lines, a check that warns and the
     // fulfilling of a spending request on approval. Budgets answers it.
     'invoicing.cost-coding': point({ kind: 'code', contract: 'cost-coding' }),
+    // I-19, I-36 to I-39: another module's record raised as an invoice, posted to its own accounts.
+    'invoicing.line-owner': point({ kind: 'code', contract: 'line-owner' }),
+    // Who an invoice is made out to, for a party another module keeps.
+    'invoicing.counterparty': point({ kind: 'code', contract: 'counterparty' }),
   },
 
   events: {
     announces: {
       'invoicing.export.taken': event({ version: 1, payload: z.object({ runId: z.string(), profileId: z.string() }), internal: false }),
-      'invoicing.invoice.issued': event({ version: 1, payload: z.object({ invoiceId: z.string(), kind: z.enum(['invoice', 'credit_note']), totalMinor: z.number().int() }), internal: false }),
+      // I-39: the issued, paid and credited events carry the source record for its owner's listener.
+      'invoicing.invoice.issued': event({ version: 1, payload: z.object({ invoiceId: z.string(), kind: z.enum(['invoice', 'credit_note']), totalMinor: z.number().int(), sourceModule: code().nullable().optional(), sourceType: code().nullable().optional(), sourceId: z.string().nullable().optional() }), internal: false }),
       // Nothing left outstanding (I-23), carrying the source record so an owner can update its own.
-      'invoicing.invoice.credited': event({ version: 1, payload: z.object({ invoiceId: z.string(), creditNoteId: z.string(), amountMinor: z.number().int() }), internal: false }),
+      'invoicing.invoice.credited': event({ version: 1, payload: z.object({ invoiceId: z.string(), creditNoteId: z.string(), amountMinor: z.number().int(), sourceModule: code().nullable(), sourceType: code().nullable(), sourceId: z.string().nullable() }), internal: false }),
       'invoicing.invoice.written-off': event({ version: 1, payload: z.object({ invoiceId: z.string(), amountMinor: z.number().int() }), internal: false }),
       'invoicing.bill.approved': event({ version: 1, payload: z.object({ invoiceId: z.string(), totalMinor: z.number().int() }), internal: false }),
       'invoicing.invoice.paid': event({ version: 1, payload: z.object({ invoiceId: z.string(), sourceModule: code().nullable(), sourceType: code().nullable(), sourceId: z.string().nullable() }), internal: false }),
     },
-    listens: { 'core.module.enabled': 'starter-profile' },
+    // I-19: a sponsorship agreed with an amount is drafted from Fundraising's lines.
+    listens: { 'core.module.enabled': 'starter-profile', 'fundraising.sponsorship.agreed': 'raise-sponsorship' },
   },
 
   jobs: {

@@ -111,7 +111,7 @@ export async function draftChoices() {
   }
 }
 
-export interface Worked { lines: (Omit<Line, 'id' | 'ownerKey'>)[], netMinor: number, taxMinor: number }
+export interface Worked { lines: (Omit<Line, 'id' | 'ownerKey'> & { ownerKey?: string | null })[], netMinor: number, taxMinor: number }
 
 interface LineRules { registered: boolean, defaultTaxCode: string, accounts: Set<string>, rates: Map<string, number>, partyTaxCode: string | null, accountReason: string }
 interface LineIn { description: string, quantityMilli: number, unitMinor: number, accountId: string, taxCode?: string, productionId?: string | null, budgetLineId?: string | null, budgetRequestId?: string | null }
@@ -159,7 +159,7 @@ export async function partyOf(input: Pick<DraftInput, 'party' | 'billToName' | '
 export function writeLines(unit: UnitView, invoiceId: string, worked: Worked): void {
   unit.add({ sql: "DELETE FROM invoicing_lines WHERE invoice_id IN (SELECT id FROM invoicing_invoices WHERE id = ? AND state = 'draft')", params: [invoiceId] })
   if (!worked.lines.length) return
-  unit.insertSet(lineTable, worked.lines.map(l => ({ invoiceId, ...l, ownerKey: null, performanceId: null })))
+  unit.insertSet(lineTable, worked.lines.map(l => ({ invoiceId, budgetLineId: null, budgetRequestId: null, ...l, ownerKey: l.ownerKey ?? null, performanceId: null })))
 }
 
 /** A new draft invoice on the default series (IE-08). */
@@ -186,6 +186,7 @@ export async function createDraft(unit: UnitView, actor: Actor, raw: DraftInput)
 /** Rewrites a draft whole: its party, its words and its lines (IE-08). */
 export async function updateDraft(unit: UnitView, invoice: Invoice, raw: DraftInput & { version: number }): Promise<void> {
   if (invoice.state !== 'draft') refuse('invoicing.invoice.issued', 'An issued invoice cannot be changed; make a credit note instead.', { status: 409 })
+  if (invoice.sourceModule) refuse('invoicing.invoice.owned', `This invoice was raised by ${invoice.sourceModule}, which keeps its lines (I-04).`, { status: 409, remedy: `Change the record in ${invoice.sourceModule}, then delete this draft for it to be raised again.` })
   const { version, ...rest } = raw
   const input = draftFields.parse(rest)
   const party = await partyOf(input)
@@ -249,7 +250,8 @@ export async function listInvoices(filter: { state?: InvoiceState } = {}): Promi
 export async function powersOn(actor: Actor, invoice: Invoice) {
   const on = { type: 'invoicing.invoice', id: invoice.id }
   return {
-    canEdit: invoice.state === 'draft' && (await can(actor, 'invoicing.invoice.draft')).allowed,
+    canEdit: invoice.state === 'draft' && !invoice.sourceModule && (await can(actor, 'invoicing.invoice.draft')).allowed,
+    canDelete: invoice.state === 'draft' && (await can(actor, 'invoicing.invoice.draft')).allowed,
     canIssue: invoice.state === 'draft' && (await can(actor, 'invoicing.invoice.issue', on)).allowed,
     canRecordPayment: invoice.kind === 'invoice' && invoice.state === 'open' && (await can(actor, 'invoicing.payment.record', on)).allowed,
     canSend: invoice.direction === 'out' && invoice.kind === 'invoice' && (invoice.state === 'open' || invoice.state === 'closed') && !!invoice.billToEmail && (await can(actor, 'invoicing.invoice.issue', on)).allowed,

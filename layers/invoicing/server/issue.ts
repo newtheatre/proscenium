@@ -7,6 +7,7 @@ import { instantOfLocal, previousDate } from '#kit/clock'
 import { postEntries, type EntryInput } from '#modules/finance'
 import { dueFrom, linesOf, type Invoice } from './invoices'
 import { formatMoney } from './money'
+import { ownerEntries, refuseWithdrawn } from './owners'
 import { takeNumber } from './series'
 
 const DAY = 86_400 // not-policy: seconds in a day
@@ -44,14 +45,16 @@ async function checkIssue(actor: Actor, invoice: Invoice, input: z.infer<typeof 
 /** Issues a draft: numbered, frozen and posted, or nothing at all. */
 export async function issue(unit: UnitView, actor: Actor, invoice: Invoice, input: z.infer<typeof issueFields>): Promise<{ number: string }> {
   const issueOn = await checkIssue(actor, invoice, input)
+  await refuseWithdrawn(invoice)
   const lines = await linesOf(invoice.id)
   const number = await takeNumber(unit, invoice.seriesId!)
   const at = nowMs()
   const entries: EntryInput[] = [{ account: { key: 'invoicing.receivable' }, amountMinor: invoice.totalMinor }]
   for (const line of lines) {
-    if (!line.netMinor) continue
+    if (!line.netMinor || line.ownerKey) continue
     entries.push({ account: line.accountId!, amountMinor: -line.netMinor, taxCode: line.taxCode, taxMinor: -line.taxMinor, productionId: line.productionId })
   }
+  entries.push(...await ownerEntries(unit, invoice, lines, 'issue'))
   if (invoice.taxMinor) entries.push({ account: { key: 'finance.vat-output' }, amountMinor: -invoice.taxMinor, forModule: 'finance' })
   const postingId = await postEntries(unit, {
     key: `invoicing:invoice:${invoice.id}:issue`,
@@ -70,6 +73,6 @@ export async function issue(unit: UnitView, actor: Actor, invoice: Invoice, inpu
   }).expect(1, { code: 'invoicing.invoice.changed', reason: 'Someone else changed this invoice a moment ago.', remedy: 'Reload it and try again.' })
   unit.audit({ action: 'state', record: ['invoicing.invoice', invoice.id], detail: { from: 'draft', to: 'open', number, totalMinor: invoice.totalMinor } })
   unit.enqueue('invoicing.after-issue', { invoiceId: invoice.id, send: input.send, byId: actor.accountId ?? null })
-  unit.announce('invoicing.invoice.issued', { invoiceId: invoice.id, kind: 'invoice', totalMinor: invoice.totalMinor }, { record: ['invoicing.invoice', invoice.id] })
+  unit.announce('invoicing.invoice.issued', { invoiceId: invoice.id, kind: 'invoice', totalMinor: invoice.totalMinor, sourceModule: invoice.sourceModule, sourceType: invoice.sourceType, sourceId: invoice.sourceId }, { record: ['invoicing.invoice', invoice.id] })
   return { number }
 }

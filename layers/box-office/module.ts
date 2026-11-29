@@ -292,7 +292,7 @@ export default defineModule({
         ],
       },
     ],
-    'core.practice-sample': [{ id: 'box-office.sold-house', file: 'sold-house' }],
+    'core.practice-sample': [{ id: 'box-office.sold-house', file: 'sold-house' }, { id: 'box-office.door-counts', file: 'door-counts' }],
     'core.practice-check': [{ id: 'box-office.door-scan', file: 'door-scan' }, { id: 'box-office.desk-sale', file: 'desk-sale' }],
     // Box office's part of the night report, when Front of house is on.
     'front-of-house.report-section': [{ id: 'box-office.attendance', file: 'attendance' }],
