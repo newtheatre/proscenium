@@ -11,6 +11,9 @@ import { budgetsOf, changed, COLUMNS, heldBudgets, isClaimant, itemsOf, logEvent
 import { pendingOn } from './pending'
 import { formatMoney } from './money'
 
+/** Where a claimant opens their claim: the members' area, or My account for a claim against an award (BC-39). */
+export const claimLink = (claim: Pick<Claim, 'id' | 'awardId'>): string => claim.awardId ? `/account/funding/claims/${claim.id}` : `/members/expenses/claims/${claim.id}`
+
 export interface ItemDecision {
   id: string
   lineId: string
@@ -34,13 +37,15 @@ function submitted(claim: Claim): void {
 
 /** An approver of at least one of the claim's budgets. */
 async function requireApprover(actor: Actor, claim: Claim, items: readonly Item[]): Promise<{ any: boolean, held: Set<string> }> {
-  const authority = await heldBudgets(actor, budgetsOf(items))
-  if (!authority.held.size) refuse('budgets.claim.not-approver', 'Only a holder of a budget this claim charges, or the treasurer, decides it.', { status: 403 })
+  const authority = await heldBudgets(actor, budgetsOf(items), claim.awardId)
+  if (!authority.held.size) refuse('budgets.claim.not-approver', claim.awardId ? 'Only whoever looks after funding awards decides a claim against one.' : 'Only a holder of a budget this claim charges, or the treasurer, decides it.', { status: 403 })
   return authority
 }
 
 /** How far over each line approving these amounts would take it, beyond what other claims and commitments already hold. */
 async function overByLine(claim: Claim, decided: { lineId: string, amountMinor: number }[]): Promise<Map<string, number>> {
+  // An award already holds its money on its line, and a claim against it never exceeds what is left (BC-39).
+  if (claim.awardId) return new Map()
   const byLine = new Map<string, number>()
   for (const d of decided) byLine.set(d.lineId, (byLine.get(d.lineId) ?? 0) + d.amountMinor)
   const over = new Map<string, number>()
@@ -77,7 +82,7 @@ async function maySecond(actor: Actor, claim: Claim, any: boolean): Promise<bool
 /** What the approver may see before deciding: their items, how far over each line approving would go, and the marks. */
 export async function reviewOf(actor: Actor, claim: Claim) {
   const items = await itemsOf(claim.id)
-  const { any, held } = await heldBudgets(actor, budgetsOf(items))
+  const { any, held } = await heldBudgets(actor, budgetsOf(items), claim.awardId)
   const mine = items.filter(i => i.budgetId && held.has(i.budgetId) && i.approvedMinor === null)
   const over = claim.state === 'submitted' ? await overByLine(claim, mine.map(i => ({ lineId: i.lineId!, amountMinor: i.amountMinor }))) : new Map<string, number>()
   return {
@@ -178,6 +183,7 @@ async function settleApproval(unit: UnitView, actor: Actor, claim: Claim, input:
     params: [total, at, postingId, claim.id, input.version],
   }).expect(1, changed())
   fulfil(unit, claim, total, at)
+  claimAward(unit, claim, total, at)
   logEvent(unit, claim.id, { action: 'approved', by: actor.accountId ?? null, at, amountMinor: total, postingId })
   unit.audit({ action: 'state', record: ['budgets.claim', claim.id], detail: { from: 'submitted', to: 'approved', approvedMinor: total } })
   unit.announce('budgets.claim.decided', { claimId: claim.id, decision: 'approved', amountMinor: total }, { record: ['budgets.claim', claim.id] })
@@ -224,6 +230,16 @@ export async function postExpense(unit: UnitView, claim: Pick<Claim, 'id' | 'cur
   })
 }
 
+/** An approved claim against an award counts against it; never beyond what is left, even when two are approved at once (BC-39). */
+function claimAward(unit: UnitView, claim: Claim, amountMinor: number, at: number): void {
+  if (!claim.awardId) return
+  unit.add({
+    sql: "UPDATE budgets_awards SET claimed_minor = claimed_minor + ?1, updated_at = ?2 WHERE id = ?3 AND state = 'accepted' AND claimed_minor + ?1 <= amount_minor", // not-policy: numbered parameters
+    params: [amountMinor, at, claim.awardId],
+  }).expect(1, { code: 'budgets.award.over', reason: 'Approving this would claim more than is left of the award.' })
+  unit.audit({ action: 'update', record: ['budgets.award', claim.awardId], detail: { claimedMinor: amountMinor, claimId: claim.id } })
+}
+
 /** A voided claim against an award gives back what it claimed, so it counts as committed again (BC-40). */
 function releaseAward(unit: UnitView, claim: Claim, at: number): void {
   unit.add({ sql: 'UPDATE budgets_awards SET claimed_minor = max(0, claimed_minor - ?), updated_at = ? WHERE id = ?', params: [claim.approvedMinor ?? 0, at, claim.awardId] })
@@ -246,7 +262,7 @@ export async function tellClaimant(unit: UnitView, claim: Claim, told: { decisio
   if (!claim.claimantId) return
   await notify(unit, 'budgets.claim-decided', {
     to: claim.claimantId,
-    variables: { number: claim.number ?? '', title: claim.title, decision, amount: await formatMoney(amountMinor, claim.currency), note, link: `/members/expenses/claims/${claim.id}` },
+    variables: { number: claim.number ?? '', title: claim.title, decision, amount: await formatMoney(amountMinor, claim.currency), note, link: claimLink(claim) },
     subject: ['budgets.claim', claim.id],
   })
 }

@@ -148,6 +148,8 @@
   "governance.mine.change-listing-for": "Change how you are shown as {post}",
   "governance.mine.resign": "Resign",
   "governance.mine.resign-from": "Resign as {post}",
+  "governance.mine.handovers": "Handover packs",
+  "governance.mine.handovers-help": "What the last holder left for you: read it through, then mark it received.",
   "governance.listing-form.title": "How you are shown as {post}",
   "governance.listing-form.show-name": "Show my name on the public committee page",
   "governance.listing-form.show-name-help": "Unticked, the page shows the post and its address without your name. You can change this at any time.",
