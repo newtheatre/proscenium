@@ -205,3 +205,9 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 
 - **Choosing it.** The setting `fundraising.checkout.campaign` (a reference to a campaign, unset by default) is set on an open campaign's console page, from its menu: "Take checkout gifts for this campaign", or "Stop taking checkout gifts for this campaign" while it is the one (`POST /api/fundraising/campaigns/<id>/checkout`, `{ use }`, ability `fundraising.settings.manage`). The settings screen points there. A campaign that is not open is refused `fundraising.checkout.campaign-closed`. The campaign's page shows "Checkout gifts" in its summary while it is the one.
 - **Gifts.** While the campaign named is open, the checkout card says the gift goes to it, and the gift goes to its fund with its campaign and production, so it counts towards what the campaign has raised (K1, K2). The basket line and the owner's confirmation name the campaign. Once it closes, or with none named, gifts go to the default fund as before; reopening the campaign brings them back, since the setting stays until it is changed.
+
+## Company merges: E3 (29 November 2026)
+
+- **The merge.** Fundraising now uses Companies and listens for `companies.company.merged`. A merge repoints `company_id` on gifts and sponsorships and `funder_company_id` on grant applications from the duplicate to the company kept, in one batch. The names written on them (`organisation_name`, `sponsor_name`, `funder_name`) stay as they were.
+- **The undo.** What moved is written down in `fundraising_company_moves`, so the undo event moves back exactly those rows and then forgets them. A gift or grant linked to the company kept after the merge stays with it. Hearing the same merge twice moves nothing more.
+- **Audit.** Each repoint and each undo leaves an `update` entry on the company kept, with the merge id and whether it was an undo.
