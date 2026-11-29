@@ -75,6 +75,7 @@ export async function confirmOrder(unit: UnitView, order: OrderRow, lines: LineR
   const doorCodes = await issueTickets(unit, lines, options.admitBy ? { by: options.admitBy, at } : options.from === 'awaiting_payment' && order.admit_on_payment && order.sold_by ? { by: order.sold_by, at } : undefined)
   const performanceIds = [...new Set(lines.map(l => l.performance_id))]
   unit.announce('box-office.order.confirmed', { orderId: order.id, performanceIds }, { record: ['box-office.order', order.id] })
+  unit.audit({ action: 'state', record: ['box-office.order', order.id], detail: { from: options.from, to: 'confirmed' }, ...accountId ? { subject: accountId } : {} })
   // An anonymous desk sale has nobody to write to: the seller hands over the tickets, or sends them afterwards.
   // A pass sold on its own has no tickets: its own message has gone.
   // Booked signed out: the tickets go to the address typed, not the account's usual one (Matt, 19 November).
