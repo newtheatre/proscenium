@@ -1,7 +1,8 @@
-// Words shared by the Budgets screens: a finance year's name, a budget's, request's or claim's badge, and money.
+// Words shared by the Budgets screens: a finance year's name, a budget's, request's, claim's or award's badge, and money.
 export type BudgetState = 'draft' | 'proposed' | 'approved' | 'closed'
 export type RequestState = 'requested' | 'approved' | 'declined' | 'withdrawn' | 'fulfilled' | 'lapsed'
 export type ClaimState = 'draft' | 'submitted' | 'returned' | 'approved' | 'declined' | 'withdrawn' | 'voided' | 'paid'
+export type AwardState = 'draft' | 'offered' | 'accepted' | 'declined' | 'withdrawn' | 'closed'
 
 export function useBudgetText() {
   const { t } = useT()
@@ -17,7 +18,9 @@ export function useBudgetText() {
   const requestState = (s: RequestState) => ({ tone: REQUEST_TONES[s], label: t(`budgets.screens.request-states.${s}`) })
   const CLAIM_TONES: Record<ClaimState, 'neutral' | 'info' | 'success' | 'warning' | 'danger'> = { draft: 'neutral', submitted: 'info', returned: 'warning', approved: 'success', declined: 'danger', withdrawn: 'neutral', voided: 'neutral', paid: 'success' }
   const claimState = (s: ClaimState) => ({ tone: CLAIM_TONES[s], label: t(`budgets.screens.claim-states.${s}`) })
-  return { year, state, requestState, claimState, money }
+  const AWARD_TONES: Record<AwardState, 'neutral' | 'info' | 'success' | 'warning' | 'danger'> = { draft: 'neutral', offered: 'info', accepted: 'success', declined: 'danger', withdrawn: 'neutral', closed: 'neutral' }
+  const awardState = (s: AwardState) => ({ tone: AWARD_TONES[s], label: t(`budgets.screens.award-states.${s}`) })
+  return { year, state, requestState, claimState, awardState, money }
 }
 
 /** What a list of budget lines needs of each line. */
