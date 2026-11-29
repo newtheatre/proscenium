@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "66045259-fd88-4f84-897c-e4e7c375c056",
+  "id": "e063e686-583c-4877-9f04-85ef6ec34a34",
   "prevIds": [
-    "48d449ae-3a2c-4fc7-9b74-cc047e0785b4"
+    "e3d12971-ed2f-437d-83be-80a1bb93a734"
   ],
   "ddl": [
     {
@@ -1356,6 +1356,14 @@
     },
     {
       "name": "reports_runs",
+      "entityType": "tables"
+    },
+    {
+      "name": "reports_schedule_recipients",
+      "entityType": "tables"
+    },
+    {
+      "name": "reports_schedules",
       "entityType": "tables"
     },
     {
@@ -38936,6 +38944,16 @@
     },
     {
       "table": "reports_runs",
+      "name": "schedule_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_runs",
       "name": "question",
       "type": "text",
       "notNull": true,
@@ -39047,6 +39065,186 @@
     {
       "table": "reports_runs",
       "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_schedule_recipients",
+      "name": "schedule_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_schedule_recipients",
+      "name": "account_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_schedule_recipients",
+      "name": "skipped_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_schedules",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_schedules",
+      "name": "definition_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_schedules",
+      "name": "report_key",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_schedules",
+      "name": "scope_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_schedules",
+      "name": "cadence",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_schedules",
+      "name": "on_day",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_schedules",
+      "name": "send_at",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_schedules",
+      "name": "period_rule",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_schedules",
+      "name": "next_due_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_schedules",
+      "name": "owner_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_schedules",
+      "name": "state",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'active'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_schedules",
+      "name": "paused_reason",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_schedules",
+      "name": "failures",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_schedules",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_schedules",
+      "name": "updated_at",
       "type": "integer",
       "notNull": true,
       "autoincrement": false,
@@ -51265,6 +51463,74 @@
       "entityType": "indexes"
     },
     {
+      "table": "reports_schedule_recipients",
+      "name": "reports_schedule_recipients_schedule",
+      "columns": [
+        {
+          "value": "schedule_id",
+          "isExpression": false
+        },
+        {
+          "value": "account_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "reports_schedule_recipients",
+      "name": "reports_schedule_recipients_account",
+      "columns": [
+        {
+          "value": "account_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "reports_schedules",
+      "name": "reports_schedules_due",
+      "columns": [
+        {
+          "value": "state",
+          "isExpression": false
+        },
+        {
+          "value": "next_due_at",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "reports_schedules",
+      "name": "reports_schedules_owner",
+      "columns": [
+        {
+          "value": "owner_id",
+          "isExpression": false
+        },
+        {
+          "value": "state",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "spaces_bookables",
       "name": "spaces_bookables_space",
       "columns": [
@@ -58787,6 +59053,51 @@
       "entityType": "fks"
     },
     {
+      "table": "reports_runs",
+      "name": "fk_reports_runs_schedule_id_reports_schedules_id_fk",
+      "columns": [
+        "schedule_id"
+      ],
+      "tableTo": "reports_schedules",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "reports_schedule_recipients",
+      "name": "fk_reports_schedule_recipients_schedule_id_reports_schedules_id_fk",
+      "columns": [
+        "schedule_id"
+      ],
+      "tableTo": "reports_schedules",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "reports_schedules",
+      "name": "fk_reports_schedules_definition_id_reports_definitions_id_fk",
+      "columns": [
+        "definition_id"
+      ],
+      "tableTo": "reports_definitions",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "spaces_bookable_purposes",
       "name": "fk_spaces_bookable_purposes_bookable_id_spaces_bookables_id_fk",
       "columns": [
@@ -62668,6 +62979,15 @@
     {
       "table": "reports_runs",
       "name": "reports_runs_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "reports_schedules",
+      "name": "reports_schedules_pk",
       "columns": [
         "id"
       ],
@@ -68432,6 +68752,54 @@
       "table": "reports_runs",
       "name": "reports_runs_rows",
       "value": "\"rows_count\" IS NULL OR \"rows_count\" >= 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "reports_schedules",
+      "name": "reports_schedules_one_report",
+      "value": "(\"definition_id\" IS NULL) <> (\"report_key\" IS NULL)",
+      "entityType": "checks"
+    },
+    {
+      "table": "reports_schedules",
+      "name": "reports_schedules_cadence",
+      "value": "\"cadence\" IN ('weekly', 'monthly', 'season-end', 'committee-year-end')",
+      "entityType": "checks"
+    },
+    {
+      "table": "reports_schedules",
+      "name": "reports_schedules_period",
+      "value": "\"period_rule\" IN ('scope', 'last-week', 'last-month', 'committee-year', 'last-committee-year')",
+      "entityType": "checks"
+    },
+    {
+      "table": "reports_schedules",
+      "name": "reports_schedules_state_values",
+      "value": "\"state\" IN ('active', 'paused', 'ended')",
+      "entityType": "checks"
+    },
+    {
+      "table": "reports_schedules",
+      "name": "reports_schedules_paused",
+      "value": "\"paused_reason\" IS NULL OR \"paused_reason\" IN ('by-person', 'owner-lost-ability', 'failed-three-times', 'report-archived')",
+      "entityType": "checks"
+    },
+    {
+      "table": "reports_schedules",
+      "name": "reports_schedules_day",
+      "value": "(\"cadence\" = 'weekly' AND \"on_day\" BETWEEN 1 AND 7) OR (\"cadence\" = 'monthly' AND \"on_day\" BETWEEN 1 AND 28) OR (\"cadence\" IN ('season-end', 'committee-year-end') AND \"on_day\" IS NULL)",
+      "entityType": "checks"
+    },
+    {
+      "table": "reports_schedules",
+      "name": "reports_schedules_send_at",
+      "value": "\"send_at\" GLOB '[0-2][0-9]:[0-5][0-9]'",
+      "entityType": "checks"
+    },
+    {
+      "table": "reports_schedules",
+      "name": "reports_schedules_failures",
+      "value": "\"failures\" >= 0",
       "entityType": "checks"
     },
     {
