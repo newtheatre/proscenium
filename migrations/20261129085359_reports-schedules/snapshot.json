@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "23cf1427-b5ba-44fb-be38-3518a22148b8",
+  "id": "39d60d21-4208-427b-a0f0-cccb044fe9fa",
   "prevIds": [
-    "dea8983e-d7d6-4430-9287-c365bc986930"
+    "305408e8-0026-4844-9e02-c1fbbc25c6a9"
   ],
   "ddl": [
     {
@@ -879,6 +879,10 @@
       "entityType": "tables"
     },
     {
+      "name": "fundraising_collections",
+      "entityType": "tables"
+    },
+    {
       "name": "fundraising_declaration_ends",
       "entityType": "tables"
     },
@@ -896,6 +900,22 @@
     },
     {
       "name": "fundraising_funds",
+      "entityType": "tables"
+    },
+    {
+      "name": "fundraising_grant_applications",
+      "entityType": "tables"
+    },
+    {
+      "name": "fundraising_grant_reports",
+      "entityType": "tables"
+    },
+    {
+      "name": "fundraising_sponsorship_benefits",
+      "entityType": "tables"
+    },
+    {
+      "name": "fundraising_sponsorships",
       "entityType": "tables"
     },
     {
@@ -23697,6 +23717,166 @@
       "entityType": "columns"
     },
     {
+      "table": "fundraising_collections",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_collections",
+      "name": "collected_on",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_collections",
+      "name": "performance_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_collections",
+      "name": "space_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_collections",
+      "name": "fund_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_collections",
+      "name": "total_minor",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_collections",
+      "name": "over_limit_minor",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_collections",
+      "name": "currency",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_collections",
+      "name": "counted_by_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_collections",
+      "name": "checked_by_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_collections",
+      "name": "checked_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_collections",
+      "name": "banked_on",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_collections",
+      "name": "donation_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_collections",
+      "name": "beneficiary_name",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_collections",
+      "name": "handed_over_on",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_collections",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "fundraising_declaration_ends",
       "name": "declaration_id",
       "type": "text",
@@ -24408,6 +24588,686 @@
     },
     {
       "table": "fundraising_funds",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "title",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "funder_company_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "funder_name",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "contact_name",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "contact_email",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "fund_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "production_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "lead_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "state",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'planned'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "deadline_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "asked_minor",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "awarded_minor",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "received_minor",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "currency",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "submitted_on",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "decided_on",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "conditions",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "reason",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "funder_told",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "false",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "ended_on",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_reports",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_reports",
+      "name": "application_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_reports",
+      "name": "kind",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_reports",
+      "name": "due_on",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_reports",
+      "name": "state",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'due'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_reports",
+      "name": "sent_on",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_reports",
+      "name": "sent_by_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_reports",
+      "name": "note",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_reports",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_grant_reports",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_sponsorship_benefits",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_sponsorship_benefits",
+      "name": "sponsorship_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_sponsorship_benefits",
+      "name": "kind_term_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_sponsorship_benefits",
+      "name": "detail",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_sponsorship_benefits",
+      "name": "quantity",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "1",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_sponsorship_benefits",
+      "name": "due_on",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_sponsorship_benefits",
+      "name": "delivered_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_sponsorship_benefits",
+      "name": "delivered_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_sponsorship_benefits",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_sponsorship_benefits",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_sponsorships",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_sponsorships",
+      "name": "company_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_sponsorships",
+      "name": "sponsor_name",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_sponsorships",
+      "name": "contact_name",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_sponsorships",
+      "name": "contact_email",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_sponsorships",
+      "name": "level_term_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_sponsorships",
+      "name": "covers",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_sponsorships",
+      "name": "season_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_sponsorships",
+      "name": "production_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_sponsorships",
+      "name": "amount_minor",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_sponsorships",
+      "name": "in_kind",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_sponsorships",
+      "name": "currency",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_sponsorships",
+      "name": "starts_on",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_sponsorships",
+      "name": "ends_on",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_sponsorships",
+      "name": "state",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'proposed'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_sponsorships",
+      "name": "renewal_of_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_sponsorships",
+      "name": "invoice_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_sponsorships",
+      "name": "received_minor",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_sponsorships",
+      "name": "acknowledge",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "true",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_sponsorships",
+      "name": "logo_file_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_sponsorships",
+      "name": "link",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_sponsorships",
+      "name": "looked_after_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_sponsorships",
+      "name": "note",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_sponsorships",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_sponsorships",
       "name": "updated_at",
       "type": "integer",
       "notNull": true,
@@ -40717,6 +41577,20 @@
       "entityType": "indexes"
     },
     {
+      "table": "fundraising_collections",
+      "name": "fundraising_collections_collected",
+      "columns": [
+        {
+          "value": "collected_on",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "fundraising_declarations",
       "name": "fundraising_declarations_donation",
       "columns": [
@@ -40925,6 +41799,154 @@
       ],
       "isUnique": true,
       "where": "state = 'active'",
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "fundraising_grant_applications_state",
+      "columns": [
+        {
+          "value": "state",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "fundraising_grant_applications_production",
+      "columns": [
+        {
+          "value": "production_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "fundraising_grant_applications_email",
+      "columns": [
+        {
+          "value": "contact_email",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "fundraising_grant_reports",
+      "name": "fundraising_grant_reports_application",
+      "columns": [
+        {
+          "value": "application_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "fundraising_grant_reports",
+      "name": "fundraising_grant_reports_due",
+      "columns": [
+        {
+          "value": "state",
+          "isExpression": false
+        },
+        {
+          "value": "due_on",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "fundraising_sponsorship_benefits",
+      "name": "fundraising_sponsorship_benefits_sponsorship",
+      "columns": [
+        {
+          "value": "sponsorship_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "fundraising_sponsorships",
+      "name": "fundraising_sponsorships_state",
+      "columns": [
+        {
+          "value": "state",
+          "isExpression": false
+        },
+        {
+          "value": "ends_on",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "fundraising_sponsorships",
+      "name": "fundraising_sponsorships_production",
+      "columns": [
+        {
+          "value": "production_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "fundraising_sponsorships",
+      "name": "fundraising_sponsorships_email",
+      "columns": [
+        {
+          "value": "contact_email",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "fundraising_sponsorships",
+      "name": "fundraising_sponsorships_renewal",
+      "columns": [
+        {
+          "value": "renewal_of_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": "renewal_of_id IS NOT NULL AND state <> 'withdrawn'",
       "origin": "manual",
       "entityType": "indexes"
     },
@@ -47253,6 +48275,36 @@
       "entityType": "fks"
     },
     {
+      "table": "fundraising_collections",
+      "name": "fk_fundraising_collections_fund_id_fundraising_funds_id_fk",
+      "columns": [
+        "fund_id"
+      ],
+      "tableTo": "fundraising_funds",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "fundraising_collections",
+      "name": "fk_fundraising_collections_donation_id_fundraising_donations_id_fk",
+      "columns": [
+        "donation_id"
+      ],
+      "tableTo": "fundraising_donations",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "fundraising_declaration_ends",
       "name": "fk_fundraising_declaration_ends_declaration_id_fundraising_declarations_id_fk",
       "columns": [
@@ -47364,6 +48416,111 @@
         "intent_id"
       ],
       "tableTo": "payments_intents",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "fk_fundraising_grant_applications_fund_id_fundraising_funds_id_fk",
+      "columns": [
+        "fund_id"
+      ],
+      "tableTo": "fundraising_funds",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "fundraising_grant_reports",
+      "name": "fk_fundraising_grant_reports_application_id_fundraising_grant_applications_id_fk",
+      "columns": [
+        "application_id"
+      ],
+      "tableTo": "fundraising_grant_applications",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "fundraising_sponsorship_benefits",
+      "name": "fk_fundraising_sponsorship_benefits_sponsorship_id_fundraising_sponsorships_id_fk",
+      "columns": [
+        "sponsorship_id"
+      ],
+      "tableTo": "fundraising_sponsorships",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "fundraising_sponsorship_benefits",
+      "name": "fk_fundraising_sponsorship_benefits_kind_term_id_core_terms_id_fk",
+      "columns": [
+        "kind_term_id"
+      ],
+      "tableTo": "core_terms",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "fundraising_sponsorships",
+      "name": "fk_fundraising_sponsorships_level_term_id_core_terms_id_fk",
+      "columns": [
+        "level_term_id"
+      ],
+      "tableTo": "core_terms",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "fundraising_sponsorships",
+      "name": "fk_fundraising_sponsorships_renewal_of_id_fundraising_sponsorships_id_fk",
+      "columns": [
+        "renewal_of_id"
+      ],
+      "tableTo": "fundraising_sponsorships",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "fundraising_sponsorships",
+      "name": "fk_fundraising_sponsorships_logo_file_id_core_files_id_fk",
+      "columns": [
+        "logo_file_id"
+      ],
+      "tableTo": "core_files",
       "columnsTo": [
         "id"
       ],
@@ -51668,6 +52825,15 @@
       "entityType": "pks"
     },
     {
+      "table": "fundraising_collections",
+      "name": "fundraising_collections_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
       "table": "fundraising_declaration_ends",
       "name": "fundraising_declaration_ends_pk",
       "columns": [
@@ -51706,6 +52872,42 @@
     {
       "table": "fundraising_funds",
       "name": "fundraising_funds_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "fundraising_grant_applications_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "fundraising_grant_reports",
+      "name": "fundraising_grant_reports_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "fundraising_sponsorship_benefits",
+      "name": "fundraising_sponsorship_benefits_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "fundraising_sponsorships",
+      "name": "fundraising_sponsorships_pk",
       "columns": [
         "id"
       ],
@@ -55100,6 +56302,42 @@
       "entityType": "checks"
     },
     {
+      "table": "fundraising_collections",
+      "name": "fundraising_collections_total",
+      "value": "\"total_minor\" >= 0 AND \"over_limit_minor\" >= 0 AND \"over_limit_minor\" <= \"total_minor\"",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_collections",
+      "name": "fundraising_collections_for",
+      "value": "(\"beneficiary_name\" IS NULL) <> (\"fund_id\" IS NULL)",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_collections",
+      "name": "fundraising_collections_beneficiary",
+      "value": "\"beneficiary_name\" IS NULL OR length(\"beneficiary_name\") BETWEEN 1 AND 120",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_collections",
+      "name": "fundraising_collections_handed",
+      "value": "\"handed_over_on\" IS NULL OR (\"beneficiary_name\" IS NOT NULL AND \"checked_by_id\" IS NOT NULL)",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_collections",
+      "name": "fundraising_collections_banked",
+      "value": "\"banked_on\" IS NULL OR \"beneficiary_name\" IS NULL",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_collections",
+      "name": "fundraising_collections_counters",
+      "value": "\"checked_by_id\" IS NULL OR \"checked_by_id\" <> \"counted_by_id\"",
+      "entityType": "checks"
+    },
+    {
       "table": "fundraising_declaration_ends",
       "name": "fundraising_declaration_ends_reason",
       "value": "\"reason\" IN ('donor-cancelled', 'superseded', 'not-a-taxpayer', 'entered-in-error')",
@@ -55223,6 +56461,126 @@
       "table": "fundraising_funds",
       "name": "fundraising_funds_default_active",
       "value": "\"is_default\" = 0 OR \"state\" = 'active'",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "fundraising_grant_applications_state",
+      "value": "\"state\" IN ('planned', 'drafting', 'submitted', 'awarded', 'declined', 'withdrawn', 'closed')",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "fundraising_grant_applications_title",
+      "value": "length(\"title\") BETWEEN 1 AND 120 AND length(\"funder_name\") BETWEEN 1 AND 120",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "fundraising_grant_applications_asked",
+      "value": "\"state\" IN ('planned', 'drafting', 'withdrawn') OR (\"asked_minor\" IS NOT NULL AND \"submitted_on\" IS NOT NULL)",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "fundraising_grant_applications_awarded",
+      "value": "\"state\" NOT IN ('awarded', 'closed') OR (\"awarded_minor\" IS NOT NULL AND \"decided_on\" IS NOT NULL)",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "fundraising_grant_applications_amounts",
+      "value": "coalesce(\"asked_minor\", 0) >= 0 AND coalesce(\"awarded_minor\", 0) >= 0 AND \"received_minor\" >= 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_grant_applications",
+      "name": "fundraising_grant_applications_conditions",
+      "value": "\"conditions\" IS NULL OR length(\"conditions\") <= 2000",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_grant_reports",
+      "name": "fundraising_grant_reports_kind",
+      "value": "\"kind\" IN ('interim', 'final', 'financial', 'other')",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_grant_reports",
+      "name": "fundraising_grant_reports_state",
+      "value": "\"state\" IN ('due', 'sent', 'waived')",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_grant_reports",
+      "name": "fundraising_grant_reports_sent",
+      "value": "\"state\" <> 'sent' OR \"sent_on\" IS NOT NULL",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_grant_reports",
+      "name": "fundraising_grant_reports_note",
+      "value": "\"note\" IS NULL OR length(\"note\") <= 500",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_sponsorship_benefits",
+      "name": "fundraising_sponsorship_benefits_quantity",
+      "value": "\"quantity\" > 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_sponsorship_benefits",
+      "name": "fundraising_sponsorship_benefits_detail",
+      "value": "\"detail\" IS NULL OR length(\"detail\") <= 200",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_sponsorships",
+      "name": "fundraising_sponsorships_state",
+      "value": "\"state\" IN ('proposed', 'agreed', 'active', 'ended', 'lapsed', 'withdrawn')",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_sponsorships",
+      "name": "fundraising_sponsorships_covers",
+      "value": "\"covers\" IN ('theatre', 'season', 'production')",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_sponsorships",
+      "name": "fundraising_sponsorships_season",
+      "value": "\"covers\" <> 'season' OR \"season_id\" IS NOT NULL",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_sponsorships",
+      "name": "fundraising_sponsorships_production_set",
+      "value": "\"covers\" <> 'production' OR \"production_id\" IS NOT NULL",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_sponsorships",
+      "name": "fundraising_sponsorships_amount",
+      "value": "\"amount_minor\" >= 0 AND \"received_minor\" >= 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_sponsorships",
+      "name": "fundraising_sponsorships_term",
+      "value": "\"ends_on\" > \"starts_on\"",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_sponsorships",
+      "name": "fundraising_sponsorships_name",
+      "value": "length(\"sponsor_name\") BETWEEN 1 AND 120",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_sponsorships",
+      "name": "fundraising_sponsorships_link",
+      "value": "\"link\" IS NULL OR \"link\" LIKE 'https://%'",
       "entityType": "checks"
     },
     {
