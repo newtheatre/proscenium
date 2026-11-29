@@ -82,5 +82,38 @@ FE-09 and FE-21, with VD-1 to VD-5, and the sheet halves of FH-52 and BO-74 (29 
 - **Printing (VD-4).** Print lays the live sheet out black on white with "Printed at 09:12. The live sheet has any later changes."; nothing is stored.
 - **Notes (VD-5).** `festival_day_notes`: added by holders of `festival.sheet.note` (which implies view), newest first, never edited; the box says incidents belong in an incident report. The author is kept as an account and named from it when read, as Front of house's night-report notes are, so erasure needs nothing here; the table is not trigger-append-only because notes are deleted by `festival.prune-notes` (daily 04:25) once `festival.sheet.notes-keep-for` (1 year) has passed since the festival's last day.
 - **Presets.** Front of house manager and technical manager get `sheet.note`; committee member gets `sheet.view`. Front of house's on-shift facts are the theatre's to map.
-- **Still to come.** The Live sheet (L2) with control, as both need practice scenarios.
 - **Tests.** `layers/festival/tests/integration/sheets.test.ts` (which sheets, running order, sections by ability, the two-second cut, notes and pruning), plus the crew section in `layers/front-of-house/tests/integration/busy.test.ts` and the door section in `layers/box-office/tests/integration/festival-figures.test.ts`.
+
+## Festival control and the Live sheet
+
+FE-22, with AT-1, AT-3 and AT-4, and L2 (29 November 2026).
+
+- **Which festival.** `GET /api/festival/control/current` opens on the announced festival with a day, inside its season, that is today's operating day or still to come, the earliest first; a festival id may be given instead. Once its last day is past it shows "No festival is running".
+- **Tiles (AT-1).** `/live/festival` (`festival.control.view`, which implies `sheet.view`) has a tile per shown column, in column order, two across on a phone and five on a laptop: the column's square marker, what is on now (scheduled performances of the season in that space, drop-in ones by their opening hours), inside of capacity, what starts next, and a link to the space's Live sheet. Inside is the sum of `inside` from every `festival.headcount` contributor over what is on now (a contributor that throws adds nothing); capacity is core's `capacityOf`. A tile turns amber at `festival.control.warn-at` (90%) and red at capacity, with a worded badge rather than colour alone.
+- **Without counts (AT-3).** With no contributor (Box office off) the screen says "No door counts are being taken" and every tile's inside is empty, never nought.
+- **Refresh (AT-4).** Both screens read again every `festival.control.refresh` (30 seconds) and on coming back to the tab; the line under the strip says when the figures were read, and turns to a warning once they are older than twice the refresh.
+- **Live sheet (L2).** `/live/festival/<space>` reads `GET /api/festival/live/<space>` (`festival.sheet.view`): the venue-day sheet for the current festival's day, in large type, with what is on now marked and the next start counted down in minutes. Notes are added there as on the console sheet.
+- **Presets.** Front of house manager and technical manager now also get `control.view`. The spec's fact `front-of-house.leading-shift` is the theatre's to map, as the sheet facts are.
+- **Practice.** Scenarios `festival.control` (start `/live/festival`) and `festival.sheet` (start `/live/festival/{busy}`, task: leave a note). Core's new sample set `core.busy-day` adds a published season of today and tomorrow with something on in five spaces (the theatre's own first, then practice ones at tonight's venue), one of them drop-in; `festival.running` makes it an announced festival with a column per space; Box office's `box-office.door-counts` presses the door counter for what is on now so the tiles show under, amber and red. The failing "Not available just now" section of the spec's scenario is left out: practice data is real data in the store, and nothing branches on practice.
+- **Tests.** `layers/festival/tests/unit/control.test.ts` (tile state, staleness, now and next) and `layers/festival/tests/integration/control.test.ts` (tiles, amber and red from door counts, no counts with Box office off, refusal, nothing before a festival, and the Live sheet).
+
+## Attendance
+
+FE-23, with AT-2 and AT-3 (29 November 2026).
+
+- **The page (C6).** `/console/festival/<id>/attendance` (`festival.attendance.view`), linked from the festival's page: totals, then tables by day (every festival day inside the season), space, collection and production, each with tickets scanned (`box-office.admitted`), people counted in (`box-office.headcount-in`) and stars (`festival.stars`). The two door figures sit side by side and are never added together. A collection adds up its productions, so a production in two collections counts in both.
+- **Reading (AT-2).** Everything comes through `readMeasure`, scoped to the season, over the festival's first to last day; Festival stores no count. It reads as Festival, so a holder of `festival.attendance.view` needs no Box office report ability: the answers are keys and numbers only.
+- **Without counts (AT-3).** With Box office off the door columns are a dash and the page says "No door counts are being taken"; a figure that fails says the door figures are not available just now.
+- **Download.** `GET /api/festival/attendance/<id>/download` (export rate limit) gives the tables as CSV, one line per row, with a Breakdown column; each download is audited (`export` on the festival).
+- **Figures.** Festival gives `festival.stars` (sum, by performance, production, season, venue, space, day) and `festival.planners` (distinct people with a star, by season and day), both under `festival.attendance.view`.
+- **Funder return.** `reports.report` `festival.attendance-return` (season scope, by day: counted in, walk-ups, stars) when Reports is on; Festival now `uses` Reports. Reports has no festival area, so it sits under Box office's.
+- **Presets.** Front of house manager and committee member get `attendance.view`. The spec's finance officer and programmer presets get it once those presets exist with Festival on.
+- **Tests.** `layers/festival/tests/integration/attendance.test.ts`: the tables and totals from door counts and stars, refusal, the CSV and its audit entry, Box office off, and the stars figure.
+
+## The board's days
+
+FE-27 (29 November 2026). Programme planning now declares `programme-planning.board-days` (PP-29), and Festival answers it: a festival season's board offers the festival's days inside the season, with their labels on the tabs, unless the festival is archived; Festival `uses` Programme planning for it. With Festival off the board runs over the plan's own dates again. Tested in `layers/programme-planning/tests/integration/board.test.ts`.
+
+## The season's page
+
+`/seasons/<slug>` goes to the festival's home, `/festival/<slug>`, while the season's festival is announced or archived (a 302 on a first load, a replaced navigation in the browser). A route middleware in Festival's layer asks the public festival home; a draft festival, no festival, or Festival switched off leaves the season's page alone.
