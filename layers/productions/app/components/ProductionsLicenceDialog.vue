@@ -10,7 +10,7 @@ const emit = defineEmits<{ saved: [message: string] }>()
 const { t } = useT()
 const { $api } = useNuxtApp()
 const form = ref(licenceForm(null))
-const { formEl, refusal, submit } = useDialogForm(open, () => form.value = licenceForm(props.licence))
+const { formEl, refusal, submit } = useDialogSave(open, () => form.value = licenceForm(props.licence))
 const kinds = computed(() => LICENCE_KINDS.map(value => ({ value, label: t(`productions.licences.kinds.${value}`) })))
 const holders = computed(() => props.page.holders.map(h => ({ value: h.id, label: h.name })))
 const starts = computed(() => [

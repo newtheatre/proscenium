@@ -12,7 +12,7 @@ const { $api } = useNuxtApp()
 const toast = useToast()
 const form = reactive({ name: '', departmentTermId: undefined as string | undefined, lead: false, creditRole: '', creditSectionTermId: undefined as string | undefined, perCharacter: false, requirements: [] as string[] })
 const items = (list: Choice[]) => list.map(c => ({ value: c.id, label: c.label }))
-const { formEl, refusal, submit } = useDialogForm(open, () => {
+const { formEl, refusal, submit } = useDialogSave(open, () => {
   const p = props.position
   Object.assign(form, {
     name: p?.name ?? '',

@@ -15,7 +15,7 @@ const base = computed(() => `/api/productions/${encodeURIComponent(props.product
 const position = computed(() => props.positions.find(p => p.id === form.positionId))
 const gaps = useTrainingWarning(() => props.productionId, toRef(form, 'accountId'), position)
 const positionItems = computed(() => props.positions.map(p => ({ value: p.id, label: p.name, description: p.departmentLabel })))
-const { formEl, refusal, submit } = useDialogForm(open, () => {
+const { formEl, refusal, submit } = useDialogSave(open, () => {
   const m = props.member
   const c = m ? null : props.credited
   Object.assign(form, { accountId: m?.accountId ?? c?.accountId, positionId: m?.positionId ?? c?.positionId ?? undefined, characterName: m?.characterName ?? '', joinedOn: undefined, credit: props.offerCredits, updateCredit: true })

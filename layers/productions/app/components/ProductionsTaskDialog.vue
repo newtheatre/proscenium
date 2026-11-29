@@ -15,7 +15,7 @@ const owners = computed(() => [
 ])
 const rules = computed(() => ruleChoices(props.page.positions, t))
 const kinds = computed(() => [{ value: 'task', label: t('productions.tasks.kind-task') }, { value: 'milestone', label: t('productions.tasks.kind-milestone') }])
-const { formEl, refusal, submit } = useDialogForm(open, () => Object.assign(form, props.task ? fromTask(props.task) : { kind: 'task', title: '', detail: '', owner: undefined, dueOn: undefined, closesWhen: undefined }))
+const { formEl, refusal, submit } = useDialogSave(open, () => Object.assign(form, props.task ? fromTask(props.task) : { kind: 'task', title: '', detail: '', owner: undefined, dueOn: undefined, closesWhen: undefined }))
 
 function fromTask(x: TaskRow) {
   const owner = x.ownerPositionId ? `position:${x.ownerPositionId}` : x.ownerAccountId ? `person:${x.ownerAccountId}` : undefined

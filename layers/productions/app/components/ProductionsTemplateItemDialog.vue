@@ -15,7 +15,7 @@ const anchors = computed(() => (['first-performance', 'last-performance', 'creat
 const sides = computed(() => [{ value: 'before', label: t('productions.templates.before') }, { value: 'after', label: t('productions.templates.after') }])
 const owners = computed(() => props.positions.map(p => ({ value: p.id, label: p.name })))
 const rules = computed(() => ruleChoices(props.positions, t))
-const { formEl, refusal, submit } = useDialogForm(open, () => Object.assign(form, props.item ? fromItem(props.item) : { kind: 'task', title: '', detail: '', ownerPositionId: undefined, anchor: 'first-performance', days: 0, when: 'before', closesWhen: undefined }))
+const { formEl, refusal, submit } = useDialogSave(open, () => Object.assign(form, props.item ? fromItem(props.item) : { kind: 'task', title: '', detail: '', ownerPositionId: undefined, anchor: 'first-performance', days: 0, when: 'before', closesWhen: undefined }))
 
 function fromItem(i: TemplateItemRow) {
   const when = i.offsetDays < 0 ? 'before' : 'after'

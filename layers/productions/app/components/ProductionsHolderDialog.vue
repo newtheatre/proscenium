@@ -8,7 +8,7 @@ const emit = defineEmits<{ saved: [message: string] }>()
 const { t } = useT()
 const { $api } = useNuxtApp()
 const form = reactive({ name: '', website: '', licensingEmail: '', note: '' })
-const { formEl, refusal, submit } = useDialogForm(open, () => {
+const { formEl, refusal, submit } = useDialogSave(open, () => {
   const h = props.holder
   Object.assign(form, { name: h?.name ?? '', website: h?.website ?? '', licensingEmail: h?.licensingEmail ?? '', note: h?.note ?? '' })
 })

@@ -11,7 +11,7 @@ const { $api } = useNuxtApp()
 const toast = useToast()
 type Kind = Exclude<typeof FEE_KINDS[number], 'royalty'>
 const form = reactive({ kind: 'deposit' as Kind, amountMinor: null as number | null, dueOn: '' })
-const { formEl, refusal, submit } = useDialogForm(open, () => Object.assign(form, { kind: 'deposit', amountMinor: null, dueOn: '' }))
+const { formEl, refusal, submit } = useDialogSave(open, () => Object.assign(form, { kind: 'deposit', amountMinor: null, dueOn: '' }))
 const kinds = computed(() => FEE_KINDS.filter((k): k is Kind => k !== 'royalty').map(value => ({ value, label: t(`productions.fees.kinds.${value}`) })))
 
 const save = () => submit(async (key) => {

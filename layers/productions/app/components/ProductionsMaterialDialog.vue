@@ -9,7 +9,7 @@ const { t } = useT()
 const { $api } = useNuxtApp()
 const toast = useToast()
 const form = reactive({ description: '', quantity: 1, receivedOn: '', dueBackOn: '', returnedOn: '', depositMinor: null as number | null })
-const { formEl, refusal, submit } = useDialogForm(open, () => {
+const { formEl, refusal, submit } = useDialogSave(open, () => {
   const m = props.material
   Object.assign(form, { description: m?.description ?? '', quantity: m?.quantity ?? 1, receivedOn: m?.receivedOn ?? '', dueBackOn: m?.dueBackOn ?? '', returnedOn: m?.returnedOn ?? '', depositMinor: m?.depositMinor ?? null })
 })
