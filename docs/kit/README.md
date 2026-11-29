@@ -238,7 +238,9 @@ Any module may import core's services without listing core: `import { notifyAddr
   words (contract in `layers/core/server/points/person-busy.ts`). Core calls it with at most 90
   accounts at a time, drops and logs any row about someone not asked, leaves out a contributor that
   throws, and refuses a window over 400 days. Core's own entry makes a credited person busy for each
-  scheduled (firm) or draft performance of the production, from doors or the start to the end.
+  scheduled (firm) or draft timed performance the credit covers, from doors or the start to the end:
+  every performance of the production, or only its own for a per-performance or line-up credit. A
+  drop-in performance makes nobody busy.
 - `getBrand()`: the theatre's name, logos and colour tokens for light and dark.
 - Vocabularies, the shared lists of options such as production categories and advisories. Declare
   yours, with its starting terms, as a contribution to `core.vocabulary` (`id` is
