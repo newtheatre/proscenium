@@ -66,9 +66,10 @@ export async function scheduleById(id: string): Promise<ScheduleRow | null> {
 }
 
 /** Whether a person may receive this report for this scope now: view there and every figure's ability (S1, S5). */
-async function mayReceive(accountId: string, columns: ReportColumn[], scopeId: string | null): Promise<boolean> {
+// The person asking is checked as they are now; anyone else as their account's grants stand.
+async function mayReceive(who: string | Actor, columns: ReportColumn[], scopeId: string | null): Promise<boolean> {
   const record = scopeRecord(scopeId)
-  const reader = person(accountId)
+  const reader = typeof who === 'string' ? person(who) : who
   if (!(await can(reader, 'reports.report.view' as never, record)).allowed) return false
   const abilities = new Map((await listMeasures(null)).map(m => [m.id, m.ability]))
   for (const c of columns) {
@@ -99,7 +100,7 @@ async function checked(actor: Actor, input: ScheduleInput): Promise<{ scopeId: s
   if (others && !(await can(actor, MANAGE as never)).allowed) refuse('reports.schedule.others', 'You may schedule a report to yourself only.', { status: 403, fields: { recipients: 'Only yourself.' } })
   const scopeId = view.scope.id ? `${view.scope.kind}:${view.scope.id}` : null
   for (const r of recipients) {
-    if (!(await mayReceive(r, view.columns, scopeId))) refuse('reports.schedule.recipient', `${await accountLabel(r)} may not see this report.`, { status: 422, fields: { recipients: 'Everyone must be able to see the report.' } })
+    if (!(await mayReceive(r === actor.accountId ? actor : r, view.columns, scopeId))) refuse('reports.schedule.recipient', `${await accountLabel(r)} may not see this report.`, { status: 422, fields: { recipients: 'Everyone must be able to see the report.' } })
   }
   return { scopeId, saved: view.source === 'saved', recipients }
 }

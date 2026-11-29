@@ -61,6 +61,10 @@ describe('making a schedule (S1)', () => {
     const others = await send('POST', '/api/reports/schedules', reader, weekly([reader.accountId!, manager.accountId!]))
     expect(others.body).toMatchObject({ code: 'reports.schedule.others' })
   })
+  it('checks the person asking by their own grants, as they stand now', async () => {
+    const visitor = person(READS)
+    expect((await send('POST', '/api/reports/schedules', visitor, weekly([visitor.accountId!]))).status).toBe(200)
+  })
   it('lets a manager send to others who may see the report, and refuses someone who may not', async () => {
     await make(manager, [manager.accountId!, reader.accountId!])
     const refused = await send('POST', '/api/reports/schedules', manager, weekly([outsider.accountId!]))
