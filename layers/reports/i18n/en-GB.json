@@ -267,5 +267,9 @@
   "reports.schedules.done.pause": "{name} paused",
   "reports.schedules.done.resume": "{name} resumed",
   "reports.schedules.done.take-over": "You now own the schedule for {name}",
-  "reports.schedules.done.end": "The schedule for {name} has ended"
+  "reports.schedules.done.end": "The schedule for {name} has ended",
+  "reports.record-tabs.production.label": "Numbers",
+  "reports.numbers.open": "Open in Reports",
+  "reports.numbers.none": "No numbers for this production",
+  "reports.numbers.none-description": "Ticket sales and attendance show here when Box office is on."
 }

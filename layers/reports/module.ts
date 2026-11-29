@@ -144,6 +144,8 @@ export default defineModule({
     'core.privacy-record': [
       { id: 'reports.schedule-recipients', holds: 'Who receives which scheduled reports', why: 'So they can be sent', basis: 'Our legitimate interests in running the theatre', keptFor: 'While the schedule exists', order: 700 },
     ],
+    // Numbers on a production (REP-18): its Sales and attendance, only where the person may read reports on it.
+    'core.record-tab': [{ id: 'reports.production', record: 'core.production', ability: 'reports.report.view', onRecord: true, component: 'ReportsProductionNumbers', order: 70 }],
     // A merge moves a copy's rows to the survivor and marks the copy stale (rule P7).
     'core.merge-handler': [{ id: 'reports.person-rows', file: 'person-rows' }],
   },
