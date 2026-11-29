@@ -128,7 +128,7 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **Reminders (GR1, GR6).** The daily task tells the lead once, by email and in their inbox, when a planned or drafting application's deadline is within `grants.deadline-notice`, and when an award's report is within `grants.report-notice` of its day. The deadline is an instant, so the notice holds across a clock change. Screen 27 lists reports still due (overdue ones marked) and coming deadlines at the top; the health check warns while any report is overdue, naming the oldest.
 - **Private (GR7).** No public page, search source or audience source reads either table.
 - **Retention.** `fundraising.sweep-retention` also anonymises the contact's name and email on a declined, withdrawn or closed application once `retention.grants` has passed after it ended (`ended_on`, set by the step that finished it). The funder, amounts and dates stay.
-- **Deviations.** `ended_on`, `reason` and `funder_told` are added to part 2's table, to count the retention and keep GR3's facts. Attached files are not offered yet. The Companies picker came later (below). Conditions are shown on the application but not yet on its fund.
+- **Deviations.** `ended_on`, `reason` and `funder_told` are added to part 2's table, to count the retention and keep GR3's facts. Attached files and the Companies picker came later (below). Conditions are shown on the application but not yet on its fund.
 - **Not yet built:** attached files, Companies' merge repointing and showing conditions on the fund.
 
 ## Slice 14: payments from a funder, FR-50, GR5 and M7 (29 November 2026)
@@ -232,7 +232,7 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 
 ## Files on a grant application: FR-49 (29 November 2026)
 
-- **The slot.** `fundraising.grant-file` holds many files per application: PDF, PNG, JPEG or WebP, cleaned, within `core.files.document-limit`, with `record` access. A `core.file-access` contribution lets whoever has `fundraising.grant.view` on the application read them, and nobody else (GR7). This replaces the grants deviation note's "attached files are not offered yet".
+- **The slot.** `fundraising.grant-file` holds many files per application: PDF, PNG, JPEG or WebP, cleaned, within `core.files.document-limit`, with `record` access. A `core.file-access` contribution lets whoever has `fundraising.grant.view` on the application read them, and nobody else (GR7).
 - **Adding and removing.** `POST /api/fundraising/grants/<id>/files?name=<name>` takes the file's bytes, and `DELETE /api/fundraising/grants/<id>/files/<fileId>` removes one; both need `fundraising.grant.manage`. Core checks each upload before it is served. An application holds at most twenty files (`fundraising.grant.files-full`). Each addition and removal is audited on the application.
 - **Showing them.** The application's GET returns `files` (name, state, kind), shown on a new Files tab, where a manager adds or removes them.
 - **Retention.** The daily sweep removes a finished application's files once `fundraising.retention.grants` has passed since it ended, alongside its contact.
