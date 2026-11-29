@@ -315,6 +315,7 @@ export default defineModule({
     // BO-74: the door's figures for Festival's control and attendance, and the planners Box office tells itself.
     'festival.headcount': [{ id: 'box-office.door', file: 'door' }],
     'festival.told-elsewhere': [{ id: 'box-office.ticket-holders', file: 'ticket-holders' }],
+    'festival.sheet-section': [{ id: 'box-office.door', file: 'door' }],
     'front-of-house.tonight-figure': [{ id: 'box-office.sold', file: 'sold' }, { id: 'box-office.unpaid', file: 'unpaid' }, { id: 'box-office.in', file: 'in' }, { id: 'box-office.to-come', file: 'to-come' }, { id: 'box-office.left', file: 'left' }],
     // Tonight's ticket sales and the next performances' seats, on the console home's grid.
     'core.home-figure': [{ id: 'box-office.sales', file: 'sales' }, { id: 'box-office.seats', file: 'seats' }],

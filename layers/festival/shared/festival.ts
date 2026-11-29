@@ -15,6 +15,7 @@ export const LIMITS = {
   shortLabel: 20, // not-policy: the data model's bound on a column's short label
   gridUntil: 1680, // not-policy: minutes from midnight to the 04:00 rollover of the next day
   dayMinutes: 1440, // not-policy: minutes in a day
+  noteBody: 2000, // not-policy: the data model's bound on a day note
   days: 120, // not-policy: a sane bound on the days one write may set
   columns: 60, // not-policy: a sane bound on the columns one write may set
 } as const
@@ -47,10 +48,10 @@ export interface FestivalView extends FestivalDetails {
   over: boolean
   started: boolean
   defaults: { event: string, events: string, festival: string }
-  may: { manage: boolean }
+  may: { manage: boolean, sheets: boolean }
 }
 
-export interface FestivalListItem { season: FestivalSeason, festival: { id: string, state: FestivalState, days: number, firstDay: string | null, lastDay: string | null } | null, mayCreate: boolean }
+export interface FestivalListItem { season: FestivalSeason, festival: { id: string, state: FestivalState, days: number, firstDay: string | null, lastDay: string | null } | null, mayCreate: boolean, /** Sheets only: opens the sheets rather than the festival. */ sheetsOnly: boolean }
 
 /** Whether a festival is running, over or begun, from its days in order and today's operating day (part 3). */
 export function timing(days: readonly FestivalDay[], on: string): { running: boolean, over: boolean, started: boolean } {

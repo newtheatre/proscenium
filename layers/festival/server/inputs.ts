@@ -48,3 +48,5 @@ export const performanceParam = param('perf')
 
 // The setting's ceiling, so a device plan is never longer than any plan may be (PL-4).
 export const keepDeviceInput = z.object({ performanceIds: z.array(idSchema('perf')).max(LIMITS.planMax) }).strict()
+
+export const noteInput = z.object({ body: z.string().trim().min(1).max(LIMITS.noteBody) }).strict()

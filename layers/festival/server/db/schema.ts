@@ -106,4 +106,23 @@ export const planEntries = defineTable('festival_plan_entries', {
   ],
 })
 
-export const tables = { festivals, days, columns, planEntries }
+/** A hand-over note on a venue-day sheet (VD-5): added, never edited, pruned after the retention setting. */
+export const dayNotes = defineTable('festival_day_notes', {
+  id: col.id(),
+  festivalId: col.ref('festival_festivals'),
+  spaceId: col.ref('core_spaces'),
+  operatingDay: col.localDate('operating_day').notNull(),
+  body: col.internal(text('body').notNull()),
+  authorId: col.account('author_id', { role: 'actor' }),
+  createdAt: col.createdAt(),
+}, {
+  id: 'fdn',
+  realm: 'operational',
+  subject: 'none',
+  extra: t => [
+    index('festival_day_notes_sheet').on(t.festivalId, t.spaceId, t.operatingDay, t.createdAt),
+    check('festival_day_notes_body', sql`length(${t.body}) BETWEEN 1 AND ${sql.raw(String(LIMITS.noteBody))}`),
+  ],
+})
+
+export const tables = { festivals, days, columns, planEntries, dayNotes }

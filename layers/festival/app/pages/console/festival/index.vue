@@ -57,7 +57,7 @@ useSeoMeta({ title: () => t('festival.navigation.festivals.label') })
         <RecordListItem
           v-for="item in data.items"
           :key="item.season.id"
-          :to="item.festival ? `/console/festival/${item.festival.id}` : undefined"
+          :to="item.festival ? `/console/festival/${item.festival.id}${item.sheetsOnly ? '/sheets' : ''}` : undefined"
           icon="i-lucide-tent"
           :name="item.season.name"
           :description="describe(item)"

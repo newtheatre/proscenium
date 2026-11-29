@@ -1,7 +1,7 @@
 <!-- A festival (C2): its life cycle as the primary action, then its days, timetable columns, opening,
      words and visitor information, each section saved on its own. A previewer reads it unchanged. -->
 <script setup lang="ts">
-import type { FestivalView } from '../../../../shared/festival'
+import type { FestivalView } from '../../../../../shared/festival'
 
 definePageMeta({ layout: 'console' })
 
@@ -36,7 +36,10 @@ const summary = computed(() => {
 
 const actions = computed(() => {
   if (!data.value) return []
-  const links = [{ label: t('festival.links.board'), icon: 'i-lucide-layout-dashboard', to: `/console/programme/${data.value.season.slug}` }]
+  const links = [
+    { label: t('festival.links.board'), icon: 'i-lucide-layout-dashboard', to: `/console/programme/${data.value.season.slug}` },
+    ...data.value.may.sheets ? [{ label: t('festival.links.sheets'), icon: 'i-lucide-clipboard-list', to: `/console/festival/${data.value.id}/sheets` }] : [],
+  ]
   return removable.value ? [links, [{ label: t('festival.remove.button'), icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: remove }]] : [links]
 })
 

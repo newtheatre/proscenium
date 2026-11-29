@@ -49,12 +49,14 @@ export async function listFestivals(actor: Actor): Promise<FestivalListItem[]> {
      WHERE s.state <> 'archived' OR f.id IS NOT NULL
      ORDER BY s.starts_on DESC, s.name`)
   const items: FestivalListItem[] = []
+  const sheets = (await can(actor, 'festival.sheet.view')).allowed
   for (const r of rows) {
     const manage = await allowed(actor, 'festival.festival.manage', r.id)
-    if (!manage && !(r.festivalId && await allowed(actor, 'festival.timetable.preview', r.id))) continue
+    const sees = manage || (!!r.festivalId && await allowed(actor, 'festival.timetable.preview', r.id))
+    if (!sees && !(r.festivalId && sheets)) continue
     const season: FestivalSeason = { id: r.id, slug: r.slug, name: r.name, startsOn: r.startsOn, endsOn: r.endsOn, state: r.state }
     const festival = r.festivalId ? { id: r.festivalId, state: r.festivalState!, days: r.days, firstDay: r.firstDay, lastDay: r.lastDay } : null
-    items.push({ season, festival, mayCreate: manage && !festival && r.state !== 'archived' })
+    items.push({ season, festival, mayCreate: manage && !festival && r.state !== 'archived', sheetsOnly: !sees })
   }
   return items
 }
@@ -81,6 +83,7 @@ export function removeFestival(unit: UnitView, row: FestivalRow): void {
   if (row.state !== 'draft' || row.announcedAt !== null) refuse('festival.was-announced', 'A festival that has been announced stays, as its record.', { status: 409, remedy: 'Withdraw or archive it instead.' })
   unit.add({ sql: 'DELETE FROM festival_days WHERE festival_id = ?', params: [row.id] })
   unit.add({ sql: 'DELETE FROM festival_columns WHERE festival_id = ?', params: [row.id] })
+  unit.add({ sql: 'DELETE FROM festival_day_notes WHERE festival_id = ?', params: [row.id] })
   unit.add({ sql: 'DELETE FROM festival_festivals WHERE id = ? AND state = \'draft\' AND announced_at IS NULL', params: [row.id] })
     .expect(1, { code: 'festival.changed', reason: 'Someone else changed this festival just now.', remedy: 'Reload the page and try again.' })
   unit.audit({ action: 'delete', record: ['festival.festival', row.id], detail: { seasonId: row.seasonId } })
@@ -135,8 +138,9 @@ export async function wordDefaults(): Promise<FestivalView['defaults']> {
 }
 
 export async function viewFestival(actor: Actor, row: FestivalRow): Promise<FestivalView> {
-  const [season, days, columns, on, defaults, manage] = await Promise.all([
+  const [season, days, columns, on, defaults, manage, sheets] = await Promise.all([
     seasonById(row.seasonId), daysOf(row.id), columnsOf(row.id, row.seasonId), today(), wordDefaults(), allowed(actor, 'festival.festival.manage', row.seasonId),
+    can(actor, 'festival.sheet.view').then(d => d.allowed),
   ])
-  return { ...row, season, days, columns, ...timing(days, on), defaults, may: { manage } }
+  return { ...row, season, days, columns, ...timing(days, on), defaults, may: { manage, sheets } }
 }

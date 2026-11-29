@@ -8,6 +8,7 @@ import headcountIn from '../../server/contributions/core.measure/headcount-in'
 import walkUps from '../../server/contributions/core.measure/walk-ups'
 import inside from '../../server/contributions/core.tonight-figure/inside'
 import door from '../../server/contributions/festival.headcount/door'
+import doorSheet from '../../server/contributions/festival.sheet-section/door'
 import ticketHolders from '../../server/contributions/festival.told-elsewhere/ticket-holders'
 import { buy, house, NOV_16, ready, req, type House } from './stage'
 
@@ -80,6 +81,11 @@ describe('the door figures', () => {
     expect(await read(walkUps, timed.performanceId)).toEqual([3])
     expect(await read(headcountIn, open.performanceId)).toEqual([18])
     expect(await read(walkUps, open.performanceId)).toEqual([0])
+    const [place] = await rows<{ space_id: string }>('SELECT space_id FROM core_performances WHERE id = ?', open.performanceId)
+    const sheet = await inContext(() => doorSheet.rows(place!.space_id, '2000-01-01'))
+    expect(sheet).toEqual([])
+    const today = await inContext(async () => doorSheet.rows(place!.space_id, await dayOf(open.performanceId)))
+    expect(today).toEqual([[expect.any(String), expect.any(String), 0, 18, '16 of 20']])
   })
 
   it('shows Inside on the Tonight hub for a drop-in performance only, in attention near capacity', async () => {

@@ -129,3 +129,7 @@ measures break down by performance, production, season, venue, space, day and mo
 performance breakdowns do not yet include collection, so that key waits for them. Out is now offered
 on every drop-in performance (HC3), not only once `box-office.door.count-out` is on. The door's
 `festival.sheet-section` comes with Festival's sheets.
+
+FH-52 and BO-74, the sheet halves (29 November 2026): Front of house's "Crew on shift" and Box office's
+"Door" sections on Festival's venue-day sheets, as tables; see Festival's build notes, "Venue-day
+sheets and notes".
