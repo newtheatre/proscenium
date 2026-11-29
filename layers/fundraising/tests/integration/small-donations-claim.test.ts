@@ -93,7 +93,7 @@ describe('FR-46: the small donations top-up', () => {
     const started = await req('POST', '/api/fundraising/claims', { upTo: '2026-11-01' })
     expect(started.status, JSON.stringify(started.body)).toBe(200)
     claimId = started.body.claimId
-    expect(await small(claimId)).toEqual({ taxYear: '2026-27', eligibleMinor: 6000, capMinor: 800000, matchingMinor: 50000, earlierMinor: 0, deductedMinor: 0, totalMinor: 6000, topupMinor: 1500 })
+    expect(await small(claimId)).toEqual({ taxYear: '2026-27', eligibleMinor: 6000, buildings: [], capMinor: 800000, matchingMinor: 50000, earlierMinor: 0, deductedMinor: 0, totalMinor: 6000, topupMinor: 1500 })
   })
 
   it('applies the annual cap', async () => {

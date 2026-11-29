@@ -61,6 +61,8 @@ export default defineModule({
     'small-donations.enabled': setting.boolean({ default: false, change, audience: 'staff', onChange: 'confirm' }),
     'small-donations.limit': setting.money({ default: 3000, min: 100, max: 10000, change, audience: 'public', quotable: true, onChange: 'confirm' }),
     'small-donations.annual-cap': setting.money({ default: 800000, min: 0, max: 800000, change, audience: 'staff', onChange: 'confirm' }),
+    // SD5: each space here has a limit of its own, as big as the annual cap, for gifts collected in it.
+    'small-donations.community-buildings': setting.list({ default: [], of: 'text', maxLength: 40, choices: '/api/fundraising/spaces/choices', change, audience: 'staff' }),
     // SD8: cash collected for another charity, recorded and handed over; works with Gift Aid off.
     'collections.enabled': setting.boolean({ default: false, change, audience: 'staff' }),
     'collections.hand-over-notice': setting.duration({ default: '30d', min: '1d', max: '365d', units: ['week', 'day'], change, audience: 'staff' }),

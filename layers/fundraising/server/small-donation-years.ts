@@ -14,10 +14,13 @@ export function yearOfLabel(label: string): TaxYear {
   return taxYearOf(`${label.slice(0, 4)}-${START}`)
 }
 
-/** SD5: the lowest of the gifts, the cap and the matching limit, less what earlier claims took; then SD4's refunds. */
-export function topUp(i: { eligibleMinor: number, capMinor: number, matchingMinor: number, earlierMinor: number, owedBackMinor: number, ratePercent: number }) {
-  const room = Math.max(0, Math.min(i.capMinor, i.matchingMinor) - i.earlierMinor)
-  const limited = Math.min(i.eligibleMinor, room)
+/**
+ * SD5: each pool of gifts (the general one, then one per community building) up to the cap, within the
+ * matching limit less what earlier claims took for the year; then SD4's refunds come off.
+ */
+export function topUp(i: { poolsMinor: readonly number[], capMinor: number, matchingMinor: number, earlierMinor: number, owedBackMinor: number, ratePercent: number }) {
+  const room = Math.max(0, Math.min(i.capMinor * i.poolsMinor.length, i.matchingMinor) - i.earlierMinor)
+  const limited = Math.min(i.poolsMinor.reduce((s, p) => s + Math.min(p, i.capMinor), 0), room)
   const deductedMinor = Math.min(i.owedBackMinor, limited)
   const totalMinor = limited - deductedMinor
   return { deductedMinor, totalMinor, topupMinor: Math.floor(totalMinor * i.ratePercent / 100) } // not-policy: a percentage

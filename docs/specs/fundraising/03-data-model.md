@@ -178,6 +178,7 @@ The declaration text is not stored per row. Each version of the wording is a con
 | `created_by` | account, actor | not null | internal | keep | On merge: alias |
 | `created_at`, `updated_at` | timestamp | not null | internal | keep |  |
 | `sds_tax_year` | text | nullable; `YYYY-YY` | internal | keep | The tax year whose small donations this claim tops up (SD5); null when the claim has none |
+| `sds_buildings` | text | not null, default `[]` | internal | keep | JSON: each community building's small gifts in the year, `[{ spaceId, eligibleMinor }]` (SD5) |
 | `sds_eligible_minor`, `sds_cap_minor`, `sds_matching_minor`, `sds_earlier_minor`, `sds_deducted_minor` | integer | not null, default 0 | internal | keep | How the figure was reached: the year's small gifts up to the claim's day, the annual cap, ten times the year's Gift Aid gifts, what earlier claims took for the year, and refunded claimed small gifts taken off (SD4) |
 | `sds_total_minor` | integer | not null, default 0 | internal | keep | Small donations claimed on, after the limits of SD5 |
 | `sds_topup_minor` | integer | not null, default 0 | internal | keep | The top-up asked for: `sds_total_minor` times `rate_percent` / 100, rounded down |

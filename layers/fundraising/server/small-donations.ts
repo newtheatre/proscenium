@@ -1,13 +1,16 @@
 // The Small Donations Scheme top-up inside a Gift Aid claim (FR-46, SD4 to SD6, M8): one tax year that
-// the claim also carries Gift Aid for, limited by the annual cap and ten times that year's Gift Aid gifts.
+// the claim also carries Gift Aid for, within the annual cap (and as much again for each community
+// building, from gifts collected in it) and ten times that year's Gift Aid gifts.
 import { all, first, nowMs, refuse, today, useSetting, type UnitView } from '#kit'
+import { listSpaces } from '#modules/core'
 import { postEntries } from '#modules/finance'
 import { apportion } from './claim-lines'
 import { MATCHING, smallDeadline, taxYearOf, topUp, yearOfLabel, type TaxYear } from './small-donation-years'
 
-export interface SmallFigures { taxYear: string | null, eligibleMinor: number, capMinor: number, matchingMinor: number, earlierMinor: number, deductedMinor: number, totalMinor: number, topupMinor: number }
+export interface BuildingGifts { spaceId: string, eligibleMinor: number }
+export interface SmallFigures { taxYear: string | null, eligibleMinor: number, buildings: BuildingGifts[], capMinor: number, matchingMinor: number, earlierMinor: number, deductedMinor: number, totalMinor: number, topupMinor: number }
 
-const NONE: SmallFigures = { taxYear: null, eligibleMinor: 0, capMinor: 0, matchingMinor: 0, earlierMinor: 0, deductedMinor: 0, totalMinor: 0, topupMinor: 0 }
+const NONE: SmallFigures = { taxYear: null, eligibleMinor: 0, buildings: [], capMinor: 0, matchingMinor: 0, earlierMinor: 0, deductedMinor: 0, totalMinor: 0, topupMinor: 0 }
 
 const SMALL = "FROM fundraising_donations WHERE state = 'received' AND sds_status = 'eligible' AND received_on BETWEEN ?1 AND ?2"
 const DONE = "SELECT id FROM fundraising_claims WHERE state IN ('submitted', 'paid') AND id <> ?"
@@ -21,6 +24,22 @@ async function earliestYear(upTo: string, giftAid: readonly { receivedOn: string
     if (carried.has(year.label) && now <= smallDeadline(day)) return year
   }
   return null
+}
+
+/** The community buildings by name, for a collection's picker and a claim's panel. */
+export async function buildingChoices(): Promise<{ id: string, name: string }[]> {
+  const ids = await useSetting('fundraising.small-donations.community-buildings') as string[]
+  if (!ids.length) return []
+  return (await listSpaces({ archived: true })).filter(s => ids.includes(s.id)).map(s => ({ id: s.id, name: s.name }))
+}
+
+/** The year's small gifts collected in each community building (SD5), by the collection's space. */
+async function buildingsOf(spaces: readonly string[], start: string, until: string): Promise<BuildingGifts[]> {
+  if (!spaces.length) return []
+  return all<BuildingGifts>(
+    `SELECT c.space_id AS spaceId, sum(d.amount_minor - d.refunded_minor) AS eligibleMinor FROM fundraising_donations d JOIN fundraising_collections c ON c.donation_id = d.id
+      WHERE d.state = 'received' AND d.sds_status = 'eligible' AND d.received_on BETWEEN ?1 AND ?2 AND c.space_id IN (SELECT value FROM json_each(?3))
+      GROUP BY c.space_id ORDER BY c.space_id`, start, until, JSON.stringify(spaces))
 }
 
 /** The claim's small donations, given the Gift Aid gifts it carries. */
@@ -37,18 +56,23 @@ export async function smallDonationsFor(claimId: string, upTo: string, giftAid: 
   const earlier = await first<{ total: number | null, deducted: number | null }>(
     `SELECT sum(CASE WHEN sds_tax_year = ? THEN sds_total_minor END) AS total, sum(sds_deducted_minor) AS deducted FROM fundraising_claims WHERE id IN (${DONE})`, year.label, claimId)
   const refunded = await first<{ n: number | null }>("SELECT sum(refunded_minor) AS n FROM fundraising_donations WHERE sds_status = 'claimed'")
+  const spaces = await useSetting('fundraising.small-donations.community-buildings') as string[]
+  const buildings = await buildingsOf(spaces, year.start, until)
+  const inBuilding = (id: string) => buildings.find(b => b.spaceId === id)?.eligibleMinor ?? 0
   const giftAidMinor = giftAid.filter(g => inYear(g.receivedOn)).reduce((s, g) => s + g.amountMinor, 0) + (earlierGiftAid?.n ?? 0)
   const figures = {
     eligibleMinor: eligible?.n ?? 0,
+    buildings,
     capMinor: await useSetting('fundraising.small-donations.annual-cap') as number,
     matchingMinor: giftAidMinor * MATCHING,
     earlierMinor: earlier?.total ?? 0,
   }
-  return { taxYear: year.label, ...figures, ...topUp({ ...figures, owedBackMinor: (refunded?.n ?? 0) - (earlier?.deducted ?? 0), ratePercent }) }
+  const poolsMinor = [figures.eligibleMinor - buildings.reduce((s, b) => s + b.eligibleMinor, 0), ...spaces.map(inBuilding)]
+  return { taxYear: year.label, ...figures, ...topUp({ ...figures, poolsMinor, owedBackMinor: (refunded?.n ?? 0) - (earlier?.deducted ?? 0), ratePercent }) }
 }
 
-export const FIGURE_COLUMNS = ['sds_tax_year', 'sds_eligible_minor', 'sds_cap_minor', 'sds_matching_minor', 'sds_earlier_minor', 'sds_deducted_minor', 'sds_total_minor', 'sds_topup_minor'] as const
-export const figureValues = (f: SmallFigures) => [f.taxYear, f.eligibleMinor, f.capMinor, f.matchingMinor, f.earlierMinor, f.deductedMinor, f.totalMinor, f.topupMinor]
+export const FIGURE_COLUMNS = ['sds_tax_year', 'sds_eligible_minor', 'sds_buildings', 'sds_cap_minor', 'sds_matching_minor', 'sds_earlier_minor', 'sds_deducted_minor', 'sds_total_minor', 'sds_topup_minor'] as const
+export const figureValues = (f: SmallFigures) => [f.taxYear, f.eligibleMinor, JSON.stringify(f.buildings), f.capMinor, f.matchingMinor, f.earlierMinor, f.deductedMinor, f.totalMinor, f.topupMinor]
 
 const STALE = { code: 'fundraising.claim.stale', reason: 'Some gifts have changed since the claim was gathered.', remedy: 'Refresh the claim, then check it again.' }
 

@@ -12,7 +12,7 @@ export interface Claim { id: string, number: number, state: 'draft' | 'ready' | 
 
 const COLUMNS = `id, number, state, up_to AS upTo, rate_percent AS ratePercent, line_count AS lineCount, donations_minor AS donationsMinor, claimed_minor AS claimedMinor, currency,
   ready_by AS readyBy, hmrc_reference AS hmrcReference, submitted_on AS submittedOn, paid_on AS paidOn, paid_minor AS paidMinor, note, created_at AS createdAt,
-  json_object('taxYear', sds_tax_year, 'eligibleMinor', sds_eligible_minor, 'capMinor', sds_cap_minor, 'matchingMinor', sds_matching_minor,
+  json_object('taxYear', sds_tax_year, 'eligibleMinor', sds_eligible_minor, 'buildings', json(sds_buildings), 'capMinor', sds_cap_minor, 'matchingMinor', sds_matching_minor,
     'earlierMinor', sds_earlier_minor, 'deductedMinor', sds_deducted_minor, 'totalMinor', sds_total_minor, 'topupMinor', sds_topup_minor) AS smallDonations`
 
 export const startFields = z.object({ upTo: z.iso.date() }).strict()

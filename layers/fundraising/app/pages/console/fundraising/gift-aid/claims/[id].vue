@@ -6,7 +6,7 @@ import type { ClaimSummary, SmallDonations } from '../../../../../composables/us
 
 interface Row { row: number, donationId: string | null, title: string | null, firstName: string | null, lastName: string | null, house: string | null, postcode: string | null, aggregated: boolean, gifts: number, date: string, amountMinor: number }
 interface Claim extends ClaimSummary { ratePercent: number, donationsMinor: number, hmrcReference: string | null, submittedOn: string | null, paidOn: string | null, paidMinor: number | null, note: string | null, smallDonations: SmallDonations }
-interface Detail { claim: Claim, schedule: { rows: Row[], earliest: string | null, adjustment: { count: number, taxMinor: number } }, hmrcReference: string | null, canSubmit: boolean, secondPersonNeeded: boolean, accounts: { id: string, label: string }[] }
+interface Detail { claim: Claim, schedule: { rows: Row[], earliest: string | null, adjustment: { count: number, taxMinor: number } }, hmrcReference: string | null, canSubmit: boolean, secondPersonNeeded: boolean, accounts: { id: string, label: string }[], buildings: { id: string, name: string }[] }
 
 const { t } = useT()
 const { day, dayLong } = useDates()
@@ -108,6 +108,7 @@ const forHmrc = computed(() => data.value && c.value
           v-if="c.smallDonations.taxYear"
           :small="c.smallDonations"
           :currency="c.currency"
+          :buildings="data.buildings"
         />
         <PageSection :title="t('fundraising.claim.schedule')">
           <p

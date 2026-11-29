@@ -245,6 +245,8 @@ export const claims = defineTable('fundraising_claims', {
   // SD5, SD6: the one tax year of small donations this claim tops up, and how its figure was reached.
   sdsTaxYear: col.internal(text('sds_tax_year')),
   sdsEligibleMinor: col.minor('sds_eligible_minor').notNull().default(0),
+  // Each community building's share of those gifts, as JSON [{ spaceId, eligibleMinor }].
+  sdsBuildings: col.internal(text('sds_buildings').notNull().default('[]')),
   sdsCapMinor: col.minor('sds_cap_minor').notNull().default(0),
   sdsMatchingMinor: col.minor('sds_matching_minor').notNull().default(0),
   sdsEarlierMinor: col.minor('sds_earlier_minor').notNull().default(0),

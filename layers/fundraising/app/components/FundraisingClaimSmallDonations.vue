@@ -1,9 +1,9 @@
-<!-- A claim's Small donations panel (SD5, SD6): the tax year, the small gifts, the limits that applied
-     and the top-up, with the figure to type into Charities Online's small donations box. -->
+<!-- A claim's Small donations panel (SD5, SD6): the tax year, the small gifts (and those in each community
+     building), the limits that applied and the top-up, with the figures Charities Online asks for. -->
 <script setup lang="ts">
 import type { SmallDonations } from '../composables/useClaimText'
 
-const props = defineProps<{ small: SmallDonations, currency: string }>()
+const props = defineProps<{ small: SmallDonations, currency: string, buildings: { id: string, name: string }[] }>()
 const { t } = useT()
 const { money } = useMoneyText()
 const rows = computed(() => {
@@ -11,6 +11,7 @@ const rows = computed(() => {
   return [
     [t('fundraising.claim.small.tax-year'), s.taxYear!],
     [t('fundraising.claim.small.eligible'), money(s.eligibleMinor, props.currency)],
+    ...s.buildings.map(b => [t('fundraising.claim.small.in-building', { name: props.buildings.find(x => x.id === b.spaceId)?.name ?? b.spaceId }), money(b.eligibleMinor, props.currency)]),
     [t('fundraising.claim.small.cap'), money(s.capMinor, props.currency)],
     [t('fundraising.claim.small.matching'), money(s.matchingMinor, props.currency)],
     ...(s.earlierMinor ? [[t('fundraising.claim.small.earlier'), money(s.earlierMinor, props.currency)]] : []),

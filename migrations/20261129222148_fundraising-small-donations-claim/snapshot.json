@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "69c8883d-e42f-4f02-a184-cb58383241f2",
+  "id": "6ec6eb82-2a9f-4797-bff9-72ff1be8742f",
   "prevIds": [
     "e3c5188a-3bca-4aef-8fb7-7f26f5d19bd1"
   ],
@@ -26133,6 +26133,16 @@
       "notNull": true,
       "autoincrement": false,
       "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_claims",
+      "name": "sds_buildings",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'[]'",
       "generated": null,
       "entityType": "columns"
     },
