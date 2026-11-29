@@ -15,6 +15,7 @@ import type { PriceSummary } from '../points/booking-action'
 import { publicImages, type PublicImage } from './media'
 import { cardCore, publicVenues, type PublicVenueSummary } from './public-places'
 import { latecomersFor } from './latecomers'
+import { playerHosts, shownVideo, type ShownVideo, type VideoKind } from './video'
 import { latecomerRule, type LatecomerRule } from '../../shared/latecomers'
 
 export interface PublicTerm { id: string, slug: string, label: string }
@@ -55,6 +56,8 @@ export interface PublicPerformance {
   lineUp: PublicLineUpItem[]
   /** Credits for this date only (LU4), each item's with its lineUpId. */
   credits: ShownCredit[]
+  /** Its livestream or recording, only in its window unless the viewer is staff (C-64, VL2). */
+  video: ShownVideo | null
 }
 
 export interface PublicProduction {
@@ -104,6 +107,8 @@ export interface PublicProductionOptions {
   cancelledVisible?: boolean
   /** Show members-only credits as well, for the members' side. */
   members?: boolean
+  /** Staff see a performance's video before its window opens (VL2). */
+  staff?: boolean
   now?: number
 }
 
@@ -146,6 +151,8 @@ interface PerformanceRow {
   label: string | null
   capacity: number | null
   external_booking_url: string | null
+  video_url: string | null
+  video_kind: VideoKind | null
   venue_id: string
   venue_slug: string
   venue_name: string
@@ -174,7 +181,7 @@ export async function publicProduction(slug: string, options: PublicProductionOp
   if (!row) return null
   if (found.moved) return { moved: found.slug }
   const now = options.now ?? nowMs()
-  const performances = await publicPerformances([row], now, options.cancelledVisible ?? true, options.members ?? false)
+  const performances = await publicPerformances([row], now, { cancelledVisible: options.cancelledVisible ?? true, members: options.members ?? false, staff: options.staff ?? false })
   const guidance = (await guidanceFor(row.id))!
   return {
     id: row.id,
@@ -339,11 +346,14 @@ export async function whatsOnFilters(options: { now?: number } = {}): Promise<Wh
   }
 }
 
-async function publicPerformances(productions: ProductionRow[], now: number, cancelledVisible: boolean, members = false): Promise<PublicPerformance[]> {
+interface PerformanceOptions { cancelledVisible: boolean, members: boolean, staff: boolean }
+
+async function publicPerformances(productions: ProductionRow[], now: number, options: PerformanceOptions): Promise<PublicPerformance[]> {
+  const { cancelledVisible, members } = options
   const byId = new Map(productions.map(p => [p.id, p]))
   // Drafts are never public. A cancelled performance shows only until it would have ended, and only by choice.
   const rows = await all<PerformanceRow>(
-    `SELECT f.id, f.production_id, f.shape, f.starts_at, f.doors_at, f.ends_at, f.state, f.label, f.capacity, f.external_booking_url,
+    `SELECT f.id, f.production_id, f.shape, f.starts_at, f.doors_at, f.ends_at, f.state, f.label, f.capacity, f.external_booking_url, f.video_url, f.video_kind,
         v.id AS venue_id, v.slug AS venue_slug, v.name AS venue_name, s.id AS space_id, s.name AS space_name
        FROM core_performances f JOIN core_venues v ON v.id = f.venue_id JOIN core_spaces s ON s.id = f.space_id
       WHERE f.production_id IN (SELECT value FROM json_each(?))
@@ -368,6 +378,7 @@ async function publicPerformances(productions: ProductionRow[], now: number, can
     )) effectsOff.set(e.performance_id, [...(effectsOff.get(e.performance_id) ?? []), e.label])
   }
   const latecomers = await latecomersFor(rows.map(r => r.id))
+  const hosts = await playerHosts()
   const [lineUps, credits] = await Promise.all([lineUpsFor(rows.map(r => r.id), { publicOnly: true }), shownPerformanceCredits(rows.map(r => r.id), members)])
   // A cancelled production books nothing; otherwise only a scheduled performance not yet over.
   const bookable = rows.filter(r => r.state === 'scheduled' && r.ends_at > now && byId.get(r.production_id)!.state === 'published')
@@ -396,6 +407,7 @@ async function publicPerformances(productions: ProductionRow[], now: number, can
     booking: booking[r.id] ?? null,
     lineUp: (lineUps.get(r.id) ?? []).map(i => ({ id: i.id, name: i.name, note: i.note, startsAt: i.startsAt, minutes: i.minutes, production: i.production && { slug: i.production.slug, title: i.production.title } })),
     credits: credits.get(r.id) ?? [],
+    video: shownVideo(r, { now, staff: options.staff, hosts }),
   }))
 }
 

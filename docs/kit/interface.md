@@ -645,6 +645,19 @@ A theatre restyles the band with CSS rather than copying the component. The hook
 `public-show-book` on the show's page, and `public-spotlight`, `public-spotlight-poster`,
 `public-spotlight-title` and `public-spotlight-book` on what's on.
 
+### A video on a page (C-64)
+
+`VideoPlayer` plays a livestream, a recording or a lesson video. It takes a resolved source, never a
+stored address: `{ host, videoId }` from `parseVideo` in `layers/core/shared/video.ts`, or
+`{ host: 'stream', signedToken }` that a module mints for one viewer and never stores. Until Play is
+pressed it shows a notice over a poster served by us, naming the host; nothing is asked of the host
+before then, and "Remember" keeps the choice in that browser only (`useVideoPlay`). The frame is
+sandboxed (scripts, same origin, presentation, pop-ups), sends a strict-origin referrer, is titled by
+the `title` prop and never autoplays. "Watch on" sits beneath it always; with `playable` false (the
+host is switched off in `core.video.player-hosts`) only that link shows. A page that draws a player on
+its first load should send the frame list from `framePolicy` in the same file, as the public-site
+middleware does for production pages.
+
 ## The public header's extra items
 
 A module may put something of its own in the public header beside the account menu, such as box

@@ -6,6 +6,7 @@ import type { Actor, UnitView } from '#kit'
 import { assertNoBlockingClosure } from '../places/closures'
 import { operatingDayOf } from '../calendar'
 import { shiftLineUp } from './line-ups'
+import { checkVideo, type VideoKind } from './video'
 import { checkDropIn, checkTimes, noClash, runGuards, spaceFits, turnaroundMs, warningsFor, whyNotFree } from './performances-checks'
 import { CHANGED, MINUTE, performanceRow, record, SPACE_UNSUITABLE, syncProductionDates, type PerformancePatch, type PerformanceRow } from './performances'
 
@@ -20,6 +21,8 @@ interface Next {
   capacity: number | null
   label: string | null
   externalBookingUrl: string | null
+  videoUrl: string | null
+  videoKind: VideoKind | null
 }
 
 /** Which kinds of change a patch makes. */
@@ -42,6 +45,12 @@ function nextDoors(row: PerformanceRow, patch: PerformancePatch, startsAt: numbe
   return row.doors_at
 }
 
+/** The video after a patch: no address, no kind. */
+function nextVideo(row: PerformanceRow, patch: PerformancePatch): Pick<Next, 'videoUrl' | 'videoKind'> {
+  const videoUrl = pick(patch.videoUrl, row.video_url)
+  return { videoUrl, videoKind: videoUrl === null ? null : pick(patch.videoKind, row.video_kind) }
+}
+
 function nextOf(row: PerformanceRow, patch: PerformancePatch): Next {
   const startsAt = patch.startsAt ?? row.starts_at
   const next: Next = {
@@ -56,8 +65,22 @@ function nextOf(row: PerformanceRow, patch: PerformancePatch): Next {
     capacity: pick(patch.capacity, row.capacity),
     label: pick(patch.label, row.label),
     externalBookingUrl: pick(patch.externalBookingUrl, row.external_booking_url),
+    ...nextVideo(row, patch),
   }
   return (patch.shape ?? row.shape) === 'drop-in' ? { ...next, doorsAt: null, intervalCount: 0, intervalMinutes: null } : next
+}
+
+/** Only a patch that touches the video is checked, so switching a host off blocks no other change. */
+async function checkPatchedVideo(patch: PerformancePatch, next: Next): Promise<void> {
+  if (patch.videoUrl !== undefined || patch.videoKind !== undefined) await checkVideo(next.videoUrl, next.videoKind)
+}
+
+function auditDetail(row: PerformanceRow, next: Next, change: Changes, shape: string): Record<string, unknown> {
+  return {
+    retimed: change.retimed, moved: change.moved, capacity: change.recapacitied,
+    ...(shape !== row.shape ? { shape } : {}),
+    ...(next.videoUrl !== row.video_url ? { video: next.videoKind ?? 'removed' } : {}),
+  }
 }
 
 /** The predicates a change puts on its statement, after the reads that choose the words of a refusal. */
@@ -106,6 +129,7 @@ export async function updatePerformance(unit: UnitView, id: string, patch: Perfo
   const next = nextOf(row, patch)
   checkTimes(next.startsAt, next.endsAt, next.doorsAt)
   if (shape === 'drop-in') await checkDropIn(next.startsAt, next.endsAt)
+  await checkPatchedVideo(patch, next)
   const change = {
     retimed: next.startsAt !== row.starts_at || next.endsAt !== row.ends_at,
     moved: next.spaceId !== row.space_id || next.venueId !== row.venue_id,
@@ -117,12 +141,12 @@ export async function updatePerformance(unit: UnitView, id: string, patch: Perfo
   const day = change.retimed ? await operatingDayOf(next.startsAt) : row.operating_day
   unit.add(sql`UPDATE core_performances SET venue_id = ${next.venueId}, space_id = ${next.spaceId}, starts_at = ${next.startsAt}, ends_at = ${next.endsAt},
       doors_at = ${next.doorsAt}, operating_day = ${day}, interval_count = ${next.intervalCount}, interval_minutes = ${next.intervalMinutes}, capacity = ${next.capacity}, label = ${next.label},
-      external_booking_url = ${next.externalBookingUrl}, shape = ${shape}
+      external_booking_url = ${next.externalBookingUrl}, shape = ${shape}, video_url = ${next.videoUrl}, video_kind = ${next.videoKind}
     WHERE id = ${id} AND state = ${row.state} AND starts_at = ${row.starts_at} AND space_id = ${row.space_id}${guards.length ? sql` AND ${sql.join(guards, sql` AND `)}` : sql``}`)
     .expect(1, change.moved && !scheduled ? SPACE_UNSUITABLE : CHANGED)
   shiftLineUp(unit, id, next.startsAt - row.starts_at)
   if (scheduled && change.retimed) syncProductionDates(unit, row.production_id)
-  unit.audit({ action: 'update', record: record(id), detail: { retimed: change.retimed, moved: change.moved, capacity: change.recapacitied, ...(shape !== row.shape ? { shape } : {}) } })
+  unit.audit({ action: 'update', record: record(id), detail: auditDetail(row, next, change, shape) })
   announceChanges(unit, row, next, change)
   return { warnings: scheduled && (change.retimed || change.moved) ? await warningsFor(next.spaceId, next.startsAt, next.endsAt) : [] }
 }

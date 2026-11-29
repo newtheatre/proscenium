@@ -1,6 +1,7 @@
 // What the performance form (ProductionPerformances.vue) shows for a performance and sends for it.
 import type { ShowDefaultValues, ShowOverrides } from './show-defaults'
 import { noOverrides } from './show-defaults'
+import { parseVideo, VIDEO_HOSTS } from '../../shared/video'
 
 const MINUTE = 60_000 // not-policy: milliseconds in a minute
 
@@ -18,13 +19,20 @@ export interface FormPerformance {
   capacity: number | null
   label: string | null
   externalBookingUrl: string | null
+  videoUrl: string | null
+  videoKind: VideoKind | null
 }
 
-export interface PerformanceFormState { shape: PerformanceShape, spaceId: string, startsAt: number | null, endsAt: number | null }
+export type VideoKind = 'live' | 'recording'
+
+export interface PerformanceFormState { shape: PerformanceShape, spaceId: string, startsAt: number | null, endsAt: number | null, videoUrl: string, videoKind: VideoKind | null }
 
 /** The form's own fields for a performance, or for a new one in the space given. */
 export function formOf(p: FormPerformance | null, fallbackSpaceId: string): PerformanceFormState {
-  return { shape: p?.shape ?? 'timed', spaceId: p?.spaceId ?? fallbackSpaceId, startsAt: p?.startsAt ?? null, endsAt: p?.shape === 'drop-in' ? p.endsAt : null }
+  return {
+    shape: p?.shape ?? 'timed', spaceId: p?.spaceId ?? fallbackSpaceId, startsAt: p?.startsAt ?? null, endsAt: p?.shape === 'drop-in' ? p.endsAt : null,
+    videoUrl: p?.videoUrl ?? '', videoKind: p?.videoKind ?? null,
+  }
 }
 
 /** A performance shows as changed only where it differs from the show's defaults. */
@@ -51,6 +59,8 @@ export interface PerformanceBodyInput {
   defaults: ShowDefaultValues
   editing: boolean
   shapeChangeable: boolean
+  /** The performance being changed, so an unchanged video is not sent (and not checked again). */
+  before?: FormPerformance | null
 }
 
 /** The request body for adding or changing a performance. */
@@ -70,6 +80,9 @@ export function performanceBody(input: PerformanceBodyInput): Record<string, unk
     doorsBeforeMinutes: o.doorsBeforeMinutes ?? (editing ? d.doorsBeforeMinutes : null),
   }
   if (input.shapeChangeable) body.shape = form.shape
+  const videoUrl = form.videoUrl.trim() || null
+  const videoKind = videoUrl ? form.videoKind : null
+  if (!input.before || videoUrl !== input.before.videoUrl || videoKind !== input.before.videoKind) Object.assign(body, { videoUrl, videoKind })
   // A drop-in's hours are its own: open from and open until, with no doors or intervals.
   if (form.shape === 'drop-in') Object.assign(body, { endsAt: form.endsAt, runningMinutes: null, doorsBeforeMinutes: null, intervalCount: null, intervalMinutes: null })
   return body
@@ -83,4 +96,14 @@ export function changeKinds(p: FormPerformance, form: PerformanceFormState, over
   if (form.spaceId !== p.spaceId) kinds.push('move')
   if (overrides.capacity !== p.capacity) kinds.push('capacity')
   return kinds
+}
+
+/** A video needs a kind, and an address that is a video on one of the hosts; the server checks which are switched on (VL1). */
+export function videoErrors(form: PerformanceFormState, translate: (key: string) => string): { name: string, message: string }[] {
+  const url = form.videoUrl.trim()
+  if (!url) return []
+  return [
+    ...(parseVideo(url, VIDEO_HOSTS) ? [] : [{ name: 'videoUrl', message: translate('core.video.field.url-invalid') }]),
+    ...(form.videoKind ? [] : [{ name: 'videoKind', message: translate('core.form.invalid.required') }]),
+  ]
 }

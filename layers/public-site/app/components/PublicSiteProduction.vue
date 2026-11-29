@@ -29,6 +29,8 @@ interface Performance {
   lineUp?: { id: string, name: string, note: string | null, startsAt: number | null, production: { slug: string, title: string } | null }[]
   /** Credits for this date only; an act's carry its lineUpId. */
   credits?: { id: string, creditedName: string, role: string, lineUpId?: string | null }[]
+  /** Its livestream or recording while shown (C-64). Absent from an older cached answer. */
+  video?: { host: 'youtube' | 'vimeo' | 'stream', videoId: string, kind: 'live' | 'recording', playable: boolean } | null
 }
 interface VenueSummary {
   id: string
@@ -331,6 +333,11 @@ useHead(() => {
       <UPage>
         <div :class="['grid gap-8 py-8', hasPanel ? 'lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_24rem]' : '']">
           <div class="min-w-0 space-y-6 lg:col-start-1">
+            <PublicSiteVideos
+              :performances="dates"
+              :title="production.title"
+              :poster="production.poster?.url ?? null"
+            />
             <section
               v-if="production.effects.length"
               aria-labelledby="effects-heading"

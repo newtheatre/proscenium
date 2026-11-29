@@ -123,6 +123,8 @@ One occasion on which a production happens. Everything record-like in every othe
 | `cancelled_at` | timestamp | set exactly when cancelled | public | keep |  |
 | `cancel_reason_term_id` | ref `core_terms` | nullable, restrict; vocabulary `core.cancel-reason`; set exactly when cancelled | public | keep |  |
 | `cancel_note` | text | at most 200 characters | public | keep | Shown to the public. Staff are told not to name people. |
+| `video_url` | text | nullable; `https://`, at most 500 characters, a video on a switched-on host (route input and service, no CHECK) | public | keep | A livestream or recording (spec 15, C-64) |
+| `video_kind` | text | `live` or `recording`, set exactly when `video_url` is (service) | public | keep | Live shows from doors to the end; a recording from the end on |
 
 Indexes: `(starts_at)`, `(operating_day)`, `(production_id, starts_at)`, `(venue_id, starts_at)`, `(space_id, starts_at)`.
 
