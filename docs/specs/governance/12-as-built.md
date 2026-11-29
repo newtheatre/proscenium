@@ -41,7 +41,7 @@ The module `governance` is switchable. It has five tables, all from part 2: `gov
 **Deviations.**
 
 - **Inline errors are checked first.** A duplicate post key is checked before the write, so the refusal can name the field. The write's own predicate still guards two saves at once.
-- **Requirement sources wait for GV-17.** The `governance.member-of:<body>` and `governance.post-holder:<post>` requirement sources are not built yet. Until then a post can require `fact:governance.member-of`, which core answers for any body.
+- **Requirement sources came with GV-17.** See "Office as a requirement" below. A post saved earlier with `fact:governance.member-of` keeps it; core answers that for any body.
 
 **Not yet built.**
 
@@ -448,3 +448,29 @@ The counts `governance.my-meetings` (coming meetings whose agenda is out), `gove
 actions) and `governance.committee-home` (both) decide whether My account shows the two entries and
 whether the members' home shows the card `governance.committee`: the next meeting, the number of open
 actions and how many are overdue, with links to both pages.
+
+## Office as a requirement (GV-17)
+
+Two `core.requirement` sources, written once in `server/office-requirement.ts`:
+
+- `governance.member-of:<body id>`, labelled "Is on the Committee", met by a term in office on any post
+  of the body;
+- `governance.post-holder:<post id>`, labelled "Holds the post Treasurer", met by a term in office of the post.
+
+Each is met on every day of a term in office, in the theatre's dates, for the instant the host asks
+about (a rota asks about the night of the shift), through any account merged with the holder's. A
+person who is not in office is told "This is for the Committee." (or "the Treasurer"); someone signed
+out is also asked to sign in. The picker leaves archived bodies and posts out, but a stored reference to
+one is still named and still answered by its terms. A body or post that no longer exists answers
+unavailable, so the host's `whenUnavailable` decides. Neither source needs an ability to ask about
+someone else, as a rota must.
+
+Any module that offers every switched-on source (Front of house's duties, Training's routes, Box office's
+prices) now offers office too, so a duty manager's shift can require "Is on the Committee".
+
+**The post form** gains **Holders must**, a searchable multiple choice of every switched-on source's
+options except seat-booking schemes (`GET /api/governance/requirement-options`, for
+`governance.post.manage`). The requirements are checked when a term is recorded (T2), and the post page's
+summary lists them. A stored requirement no longer offered stays selected and reads "A requirement no
+longer offered".
+

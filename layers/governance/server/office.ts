@@ -17,9 +17,9 @@ function narrow(office: Office, at: number): { sql: string, params: string[] } {
   return { sql: '', params: [] }
 }
 
-export async function holdsOffice(accountId: string, office: Office): Promise<boolean> {
+export async function holdsOffice(accountId: string, office: Office, day?: string): Promise<boolean> {
   const { sql, params } = narrow(office, 3) // not-policy: the next numbered parameter
-  return !!await first(`SELECT 1 ${IN_OFFICE} AND t.account_id IN (${accountScopeSql('?2')})${sql} LIMIT 1`, await today(), accountId, ...params)
+  return !!await first(`SELECT 1 ${IN_OFFICE} AND t.account_id IN (${accountScopeSql('?2')})${sql} LIMIT 1`, day ?? await today(), accountId, ...params)
 }
 
 /** The names of the posts a person holds today, for the capacity a sign-off is given in. */

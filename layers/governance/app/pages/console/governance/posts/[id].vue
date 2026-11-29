@@ -5,9 +5,9 @@ import type { BodyRow, PostRow, TermRow } from '../../../../../shared/governance
 
 definePageMeta({ layout: 'console' })
 
-interface PostView { post: PostRow, body: BodyRow, terms: TermRow[], mayEdit: boolean, mayManageTerms: boolean, mayManageHandover: boolean }
+interface PostView { post: PostRow, body: BodyRow, terms: TermRow[], requirements: { ref: string, label: string | null }[], mayEdit: boolean, mayManageTerms: boolean, mayManageHandover: boolean }
 
-const { t } = useT()
+const { t, te } = useT()
 const { day } = useDates()
 const route = useRoute()
 const id = computed(() => String(route.params.id))
@@ -32,6 +32,9 @@ const actions = computed(() => {
   const edit = d.mayEdit ? [[{ label: t('governance.committee.edit-post'), icon: 'i-lucide-pencil', onSelect: () => dialogs.value?.edit(d.post) }], [archiving.item(d.post.archived)]] : []
   return [...handover, ...edit]
 })
+// A fact's label arrives as its translation key.
+const holdersMust = computed(() => (data.value?.requirements ?? [])
+  .map(r => r.label ? (te(r.label) ? t(r.label) : r.label) : t('governance.post-record.requirement-off')).join(', '))
 const summary = computed(() => {
   const p = data.value?.post
   if (!p) return []
@@ -40,6 +43,7 @@ const summary = computed(() => {
     { label: t('governance.post-record.holders'), value: String(data.value!.terms.filter(x => x.state === 'in-office').length) },
     { label: t('governance.post-form.term-rule'), value: p.termRule === 'days' ? t('governance.post-record.days', { count: p.termDays ?? 0 }) : t(`governance.term-rules.${p.termRule}`) },
     { label: t('governance.post-form.role-address'), value: p.roleAddress ?? t('governance.post-record.no-address') },
+    { label: t('governance.post-record.requirements'), value: holdersMust.value || t('governance.post-record.no-requirements') },
   ]
 })
 const endTerm = (post: PostRow, term: TermRow) => dialogs.value?.end(post, { termId: term.id, name: term.name, startsOn: term.startsOn, lastDay: term.endsOn })

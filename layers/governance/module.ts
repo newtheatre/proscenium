@@ -188,6 +188,7 @@ export default defineModule({
     'core.calendar-feed': [{ id: 'governance.meetings', file: 'meetings', from: ['governance_bodies.name', 'governance_meetings.kind', 'governance_meetings.place', 'core_spaces.name', 'core_venues.name'] }],
     'core.person-busy': [{ id: 'governance' }],
     'core.health-check': [{ id: 'governance.minutes-unwritten', file: 'minutes-unwritten' }],
+    'core.requirement': [{ id: 'governance.member-of', file: 'member-of' }, { id: 'governance.post-holder', file: 'post-holder' }],
     // A holder who has not yet said whether they are named publicly is asked on My account (GV-06.1).
     'core.account-notice': [{ id: 'governance.listing', file: 'listing' }],
     'core.notification-type': [{

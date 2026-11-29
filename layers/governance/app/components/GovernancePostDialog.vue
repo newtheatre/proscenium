@@ -1,5 +1,5 @@
-<!-- New post and Edit post (GV-01.2): its name and key, what it does, its own address, how many seats
-     it has and how long a term lasts. A year-end post needs the theatre's year end set first. -->
+<!-- New post and Edit post (GV-01.2): its name and key, what it does, its own address, its seats, how
+     long a term lasts and what holders must meet (GV-17). A year-end post needs the year end set. -->
 <script setup lang="ts">
 import { TERM_RULES } from '../../shared/governance'
 import type { PostRow, TermRule } from '../../shared/governance'
@@ -7,14 +7,23 @@ import type { PostRow, TermRule } from '../../shared/governance'
 const props = defineProps<{ bodyId: string, post?: PostRow }>()
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ saved: [postId: string] }>()
-const blank = () => ({ name: '', key: '', description: '', roleAddress: '', seats: 1, termRule: 'year_end' as TermRule, termDays: undefined as number | undefined, electable: false, listed: true })
+const blank = () => ({ name: '', key: '', description: '', roleAddress: '', seats: 1, termRule: 'year_end' as TermRule, termDays: undefined as number | undefined, electable: false, listed: true, requirements: [] as string[] })
 const form = reactive(blank())
+const { te } = useT()
+const { data: offered, refresh: loadOptions } = await useAPI<{ options: { value: string, label: string }[] }>('/api/governance/requirement-options', { key: 'governance:requirement-options', immediate: false })
 // The key follows the name until someone types one.
 const keyTouched = ref(false)
 const { t, act, refusal, busy, formEl, finish } = useGovernanceDialog(open, () => {
   const p = props.post
-  Object.assign(form, p ? { ...p, description: p.description ?? '', roleAddress: p.roleAddress ?? '', termDays: p.termDays ?? undefined } : blank())
+  Object.assign(form, p ? { ...p, description: p.description ?? '', roleAddress: p.roleAddress ?? '', termDays: p.termDays ?? undefined, requirements: [...p.requirements] } : blank())
   keyTouched.value = !!p
+  void loadOptions()
+})
+// A fact's label arrives as its translation key; a requirement no longer offered keeps its place.
+const requirementItems = computed(() => {
+  const items = (offered.value?.options ?? []).map(o => ({ value: o.value, label: te(o.label) ? t(o.label) : o.label }))
+  const known = new Set(items.map(i => i.value))
+  return [...items, ...form.requirements.filter(r => !known.has(r)).map(value => ({ value, label: t('governance.post-record.requirement-off') }))]
 })
 const rules = TERM_RULES.map(value => ({ value, label: t(`governance.term-rules.${value}`) }))
 watch(() => form.name, (name) => {
@@ -26,7 +35,7 @@ const validate = () => needs({ name: form.name.trim(), key: form.key, ...(form.t
 async function save() {
   const body = {
     name: form.name.trim(), key: form.key, description: form.description.trim(), roleAddress: form.roleAddress.trim(), seats: form.seats,
-    termRule: form.termRule, termDays: form.termRule === 'days' ? form.termDays : null, electable: form.electable, listed: form.listed,
+    termRule: form.termRule, termDays: form.termRule === 'days' ? form.termDays : null, electable: form.electable, listed: form.listed, requirements: form.requirements,
   }
   const done = props.post
     ? await act(`/api/governance/posts/${encodeURIComponent(props.post.id)}`, { method: 'PATCH', body }, formEl.value)
@@ -127,6 +136,19 @@ async function save() {
             v-model="form.termDays"
             :min="1"
             :max="3650"
+          />
+        </UFormField>
+        <UFormField
+          name="requirements"
+          :label="t('governance.post-form.requirements')"
+          :help="t('governance.post-form.requirements-help')"
+        >
+          <USelectMenu
+            v-model="form.requirements"
+            :items="requirementItems"
+            value-key="value"
+            multiple
+            :placeholder="t('governance.post-form.requirements-none')"
           />
         </UFormField>
         <UCheckbox
