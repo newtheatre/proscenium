@@ -381,6 +381,8 @@
   "budgets.settings-sections.awards": "Funding awards",
   "budgets.settings.awards.respond-within.label": "Companies answer within",
   "budgets.settings.awards.respond-within.help": "An offered award asks the company to accept or decline within this long. The date is shown on the award.",
+  "budgets.settings.awards.remind-before.label": "Remind companies before the answer date",
+  "budgets.settings.awards.remind-before.help": "A company that has not answered an offer is reminded once, this long before its answer date.",
   "budgets.screens.awards.help": "Money offered to a visiting company from a spending line. Accepted, it counts as committed on that line until its last day to claim.",
   "budgets.screens.awards.empty": "No funding awards yet",
   "budgets.screens.awards.empty-help": "Offer a company money from a spending line of an approved budget.",
