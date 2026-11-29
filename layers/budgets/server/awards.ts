@@ -5,6 +5,7 @@
 import { z } from 'zod'
 import { all, first, newId, nowMs, refuse, today, usePoint, useSetting, type Actor, type UnitView } from '#kit'
 import { requireLine } from './budgets'
+import { lumpSumClaim } from './award-claims'
 import { PAID_AS, type AWARD_STATES } from './db/schema'
 
 const SECOND = 1000 // not-policy: settings are whole seconds
@@ -40,11 +41,13 @@ export interface Award extends Omit<AwardFields, 'conditions'> {
   offeredAt: number | null
   respondedAt: number | null
   closedAt: number | null
+  /** Approved on claims against it (BC-39, BC-40). */
+  claimedMinor: number
 }
 
 const COLUMNS = `a.id, a.production_id AS productionId, a.company_id AS companyId, a.line_id AS lineId, a.title, a.amount_minor AS amountMinor,
   a.paid_as AS paidAs, a.conditions, a.claim_by AS claimBy, a.state, a.respond_by AS respondBy, a.note, a.offered_at AS offeredAt,
-  a.responded_at AS respondedAt, a.closed_at AS closedAt, p.title AS productionTitle, l.name AS lineName, b.id AS budgetId, b.name AS budgetName, b.currency`
+  a.responded_at AS respondedAt, a.closed_at AS closedAt, a.claimed_minor AS claimedMinor, p.title AS productionTitle, l.name AS lineName, b.id AS budgetId, b.name AS budgetName, b.currency`
 const FROM = `FROM budgets_awards a JOIN core_productions p ON p.id = a.production_id
   JOIN budgets_lines l ON l.id = a.line_id JOIN budgets_budgets b ON b.id = l.budget_id`
 const ORDER = "CASE a.state WHEN 'offered' THEN 0 WHEN 'accepted' THEN 1 WHEN 'draft' THEN 2 ELSE 3 END, a.created_at DESC" // not-policy: list order
@@ -59,6 +62,12 @@ const companies = async (): Promise<Resolver | undefined> => (await usePoint<Res
 /** The companies an award may go to; none while Companies is off. */
 export async function companyChoices(): Promise<{ id: string, title: string }[]> {
   return (await (await companies())?.choices?.(MOST_COMPANIES)) ?? []
+}
+
+/** The name of the company an award goes to, for a claim made for it; empty while Companies is off. */
+export async function awardCompanyName(awardId: string): Promise<string> {
+  const award = await first<{ companyId: string }>('SELECT company_id AS companyId FROM budgets_awards WHERE id = ?', awardId)
+  return (award && (await (await companies())?.resolve(award.companyId))?.title) ?? ''
 }
 
 async function named(rows: Omit<Award, 'companyName'>[]): Promise<Award[]> {
@@ -141,7 +150,7 @@ async function respondBy(): Promise<string> {
 
 /**
  * Part 3 by hand. Offering needs the line still live; withdrawing needs a note. Accepting or declining
- * records the company's answer, given to whoever looks after awards.
+ * records the company's answer, given to whoever looks after awards; a lump sum accepted is claimed at once (BC-40).
  */
 export async function moveAward(unit: UnitView, actor: Actor, award: Award, { step, note }: { step: AwardStep, note: string | null }): Promise<void> {
   const move = MOVES[step]
@@ -153,6 +162,7 @@ export async function moveAward(unit: UnitView, actor: Actor, award: Award, { st
     params: [move.to, award.state, actor.accountId ?? null, nowMs(), step === 'offer' ? await respondBy() : null, note, award.id],
   }).expect(1, CHANGED)
   unit.audit({ action: 'state', record: ['budgets.award', award.id], detail: { from: award.state, to: move.to } })
+  if (step === 'accept' && award.paidAs === 'lump-sum') await lumpSumClaim(unit, actor, award)
   const announced = { offer: 'budgets.award.offered', accept: 'budgets.award.accepted', decline: 'budgets.award.declined' } as const
   if (step in announced) {
     unit.announce(announced[step as keyof typeof announced], { awardId: award.id, productionId: award.productionId, companyId: award.companyId, amountMinor: award.amountMinor }, { record: ['budgets.award', award.id] })

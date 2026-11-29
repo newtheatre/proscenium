@@ -7,6 +7,8 @@ import { accountLabel } from '#modules/core'
 import { toCsv } from '#modules/finance'
 import { getClaim, isClaimant, logEvent } from './claims'
 import { tellClaimant } from './claim-decisions'
+import { closeIfSettled } from './award-claims'
+import { awardCompanyName } from './awards'
 import { major } from './money'
 
 interface Part { disbursementId: string, ownerRecord: string, amountMinor: number, currency: string }
@@ -31,6 +33,7 @@ export async function settlePart(unit: UnitView, part: Part) {
   const full = claim!.paidMinor + part.amountMinor >= (claim!.approvedMinor ?? 0)
   unit.audit({ action: full ? 'state' : 'update', record: ['budgets.claim', claim!.id], detail: full ? { from: 'approved', to: 'paid' } : { paidMinor: claim!.paidMinor + part.amountMinor } })
   if (full) await tellClaimant(unit, claim!, { decision: 'paid', amountMinor: claim!.approvedMinor ?? 0, note: 'The money is on its way by the route you chose.' })
+  if (full) await closeIfSettled(unit, claim!)
   return [{ account: { key: 'budgets.claims-payable' }, amountMinor: part.amountMinor }]
 }
 
@@ -51,6 +54,7 @@ export interface ClaimToPay {
   number: string | null
   title: string
   claimantId: string | null
+  awardId: string | null
   claimant: string
   payRoute: string
   currency: string
@@ -63,13 +67,13 @@ export interface ClaimToPay {
 /** BC-29: approved claims with money still owed, not the payer's own, oldest decision first. */
 export async function claimsToPay(actor: Actor, route?: string): Promise<ClaimToPay[]> {
   const rows = await all<Omit<ClaimToPay, 'claimant' | 'owedMinor'>>(
-    `SELECT c.id, c.number, c.title, c.claimant_id AS claimantId, c.pay_route AS payRoute, c.currency, c.approved_minor AS approvedMinor,
+    `SELECT c.id, c.number, c.title, c.claimant_id AS claimantId, c.award_id AS awardId, c.pay_route AS payRoute, c.currency, c.approved_minor AS approvedMinor,
         c.paid_minor AS paidMinor, c.decided_at AS decidedAt
       FROM budgets_claims c WHERE c.state = 'approved' AND (?2 IS NULL OR c.pay_route = ?2)
         AND (c.claimant_id IS NULL OR ?1 IS NULL OR c.claimant_id NOT IN (${accountScopeSql('?1')}))
       ORDER BY c.decided_at, c.id`, actor.accountId ?? null, route ?? null)
   const out: ClaimToPay[] = []
-  for (const row of rows) out.push({ ...row, claimant: row.claimantId ? await accountLabel(row.claimantId) : '', owedMinor: row.approvedMinor - row.paidMinor })
+  for (const row of rows) out.push({ ...row, claimant: row.claimantId ? await accountLabel(row.claimantId) : row.awardId ? await awardCompanyName(row.awardId) : '', owedMinor: row.approvedMinor - row.paidMinor })
   return out
 }
 

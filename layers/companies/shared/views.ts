@@ -202,6 +202,8 @@ export interface SettlementPage {
   canPrepare: boolean
   canAnswer: boolean
   invoicing: boolean
+  /** Other modules' notes, such as Budgets' awards (companies.settlement-note): never posted; links for staff only. */
+  notes: { label: string, amountMinor: number, currency: string, link: string | null }[]
 }
 
 /** What merging one company into another would move (G5). */
