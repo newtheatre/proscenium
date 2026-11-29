@@ -110,3 +110,14 @@ export interface MyTerm {
   bio: string | null
   answered: boolean
 }
+
+// Handover (GV-12 to GV-14, H1 to H5): a pack per post per committee year.
+export const HANDOVER_STATES = ['open', 'ready', 'received'] as const
+export const HANDOVER_LIMITS = { item: 200, heading: 100, note: 20000, items: 100, notes: 50 } as const // not-policy: the data model's column limits
+export type HandoverState = typeof HANDOVER_STATES[number]
+
+/** A contributed section's blocks: aggregates and links only, never a person's data. */
+export type HandoverBlock
+  = | { kind: 'text', text: string }
+    | { kind: 'figures', rows: { label: string, value: number | string, unit?: string }[] }
+    | { kind: 'links', rows: { label: string, href: string }[] }

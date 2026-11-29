@@ -161,8 +161,8 @@
   "governance.public.out-of-date": "This list may be out of date.",
   "governance.public.empty": "Nobody is listed yet.",
   "governance.public.last-changed": "Last changed {date}",
-  "governance.settings.handover.grace.label": "Wait before the public list may be out of date",
-  "governance.settings.handover.grace.help": "After the committee changes over, how long the public committee page waits for the new terms to be recorded before saying it may be out of date.",
+  "governance.settings.handover.grace.label": "Grace period after a changeover",
+  "governance.settings.handover.grace.help": "How long after their term an outgoing holder can still open their handover pack, and how long the public committee page waits for the new terms to be recorded before saying it may be out of date.",
   "governance.settings.committee.out-of-date-notice.label": "Say when the public list may be out of date",
   "governance.settings.committee.out-of-date-notice.help": "Shown once the grace after a year end has passed and nobody has been recorded in a post for the new year.",
   "governance.settings-sections.handover": "Handover",
@@ -305,5 +305,13 @@
   "governance.feedback-queue.moved.acknowledged": "Report acknowledged",
   "governance.feedback-queue.moved.forwarded": "Report forwarded",
   "governance.feedback-queue.moved.done": "Report marked done",
-  "governance.feedback-queue.moved.dismissed": "Report dismissed"
+  "governance.feedback-queue.moved.dismissed": "Report dismissed",
+  "governance.settings.handover.opens-before.label": "Open a handover pack before a term ends",
+  "governance.settings.handover.opens-before.help": "How long before a holder's term ends (or the committee changes over, for an empty post) the post's handover pack opens for them to write.",
+  "governance.abilities.handover.write.label": "Write a post's handover pack",
+  "governance.abilities.handover.manage.label": "See every handover pack and edit each post's checklist",
+  "governance.facts.handing-over.label": "Is handing the post over",
+  "governance.navigation.handover.label": "Handover",
+  "governance.handover-sections.documents": "Documents this post owns",
+  "governance.handover-sections.terms": "Terms of this post in the year"
 }

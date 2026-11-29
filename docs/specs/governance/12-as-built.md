@@ -238,3 +238,43 @@ and acknowledges it then marks it done in the queue, with axe on each screen.
 
 **Not yet:** a home card for new reports, and the members' area is off until a theatre adds it.
 
+
+## Handover packs, server side (GV-12 to GV-14; H1 to H5)
+
+**Opening.** The daily task `governance.open-handovers` (06:00) opens a pack for each live post whose
+earliest-ending term in office ends within `governance.handover.opens-before` (6 weeks), for the year
+starting the day after that term's last day. A vacant post gets one, with no outgoing holder, once the
+committee year end (`core.organisation.year-end`) is that close. The (post, year) key is on the
+insert's predicate, so a second run opens nothing. The post's live checklist is copied in and the
+outgoing holder is told (`governance.handover-opened`).
+
+**Checklist.** `GET` and `PUT /api/governance/posts/[id]/checklist` (`governance.handover.manage`):
+the whole list is saved at once; lines left out are archived, so packs already open keep their copies.
+
+**Writing.** `GET /api/governance/handover` lists the packs a person may open (every pack for a
+manager); `GET .../handover/[id]` gives the checklist, notes, the post's documents as they stand, the
+sections and what the reader may do. Notes (`POST .../notes`, `PATCH` and `DELETE .../notes/[noteId]`)
+and added lines (`POST .../items`) are refused once the pack is received; ticking
+(`POST .../items/[itemId]/tick`) stays open to either holder. Writers are whoever manages handover, the
+outgoing holder in their grace, and holders of `governance.handover.write` on the post, which the facts
+`governance.post-holder` and the new `governance.handing-over` give by default.
+
+**Ready.** `POST .../ready`, by the outgoing holder or a manager, moves open to ready and stores each
+section of `governance.handover-section` as it stands, with the time. A section that throws, or whose
+blocks break the contract (anything not text, figures or on-site links, or carrying an account id or
+an email address), is stored as not available and the pack still becomes ready. Until then sections
+are read live. Governance contributes two: the documents the post owns, with their state, and the
+post's terms in the year handed over, by dates and capacity. The incoming holder is told
+(`governance.handover-ready`) if their term is recorded; otherwise the listener on
+`governance.term.started` records them as incoming and tells them then.
+
+**Received.** `POST .../receive` is refused to anyone but the holder of a term of the post starting in
+the pack's year, and tells the outgoing holder (`governance.handover-received`). `governance.handing-over`
+ends `governance.handover.grace` (1 month) after the outgoing term's last day; the task then makes any
+pack still open ready, so the incoming holder still gets it.
+
+**Deviations.** There is no `governance.handover.redact` ability yet: the kit has no table option to
+register a redaction search, so erasing the author redacts their notes and a named third party waits
+for staff redaction tooling. Governance's "open feedback the holder sent" section is left out, since a
+report is about a person. A section stored as not available has null blocks. Attachments
+(`governance.handover-pack` / attachments) come with the screens.

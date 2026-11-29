@@ -4,7 +4,7 @@
 import { integer, text, check, index, primaryKey, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import { sql } from 'drizzle-orm'
 import { col, defineTable } from '#kit/db'
-import { CAPACITIES, DOCUMENT_LIMITS, END_REASONS, FEEDBACK_KINDS, FEEDBACK_LIMITS, FEEDBACK_SHELLS, FEEDBACK_STATES, LIMITS, SIGN_OFF_KINDS, TERM_RULES, UPSTREAM_STATES, VISIBILITIES } from '../../shared/governance'
+import { CAPACITIES, DOCUMENT_LIMITS, END_REASONS, FEEDBACK_KINDS, FEEDBACK_LIMITS, FEEDBACK_SHELLS, FEEDBACK_STATES, HANDOVER_LIMITS, HANDOVER_STATES, LIMITS, SIGN_OFF_KINDS, TERM_RULES, UPSTREAM_STATES, VISIBILITIES } from '../../shared/governance'
 
 const inList = (values: readonly string[]) => sql.raw(values.map(v => `'${v}'`).join(', '))
 const DAY = sql.raw('\'[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]\'')
@@ -257,4 +257,101 @@ export const feedback = defineTable('governance_feedback', {
   ],
 })
 
-export const tables = { bodies, posts, terms, termEnds, termListings, documents, documentVersions, signOffs, feedback }
+// Handover (GV-12 to GV-14): a post's checklist carried year to year, and a pack per post and year
+// with its own copy of the checklist, the outgoing holder's notes and the sections frozen when ready.
+export const checklistItems = defineTable('governance_post_checklist_items', {
+  id: col.id(),
+  postId: col.ref('governance_posts'),
+  text: col.internal(text('text').notNull()),
+  sort: col.internal(integer('sort_order').notNull().default(0)),
+  archivedAt: col.timestamp('archived_at'),
+  createdAt: col.createdAt(),
+}, {
+  id: 'gvc',
+  ...SETUP,
+  extra: t => [
+    index('governance_post_checklist_items_post').on(t.postId, t.sort),
+    check('governance_post_checklist_items_text', sql`length(${t.text}) BETWEEN 1 AND ${sql.raw(String(HANDOVER_LIMITS.item))}`),
+  ],
+})
+
+export const handoverPacks = defineTable('governance_handover_packs', {
+  id: col.id(),
+  postId: col.ref('governance_posts'),
+  // The first day of the committee year the pack hands over into.
+  yearFrom: col.localDate('year_from').notNull(),
+  termId: col.ref('governance_terms', { nullable: true }),
+  outgoingAccountId: col.account('outgoing_account_id', { role: 'subject', onMerge: 'alias', nullable: true }),
+  incomingTermId: col.ref('governance_terms', { nullable: true }),
+  state: col.internal(text('state', { enum: HANDOVER_STATES }).notNull().default('open')),
+  readyAt: col.timestamp('ready_at'),
+  receivedAt: col.timestamp('received_at'),
+  receivedBy: col.account('received_by', { role: 'actor', onMerge: 'alias', nullable: true }),
+  createdAt: col.createdAt(),
+  updatedAt: col.updatedAt(),
+}, {
+  id: 'gvh',
+  realm: 'members',
+  subject: { account: 'outgoing_account_id', unlinked: 'staff' },
+  extra: t => [
+    uniqueIndex('governance_handover_packs_year').on(t.postId, t.yearFrom),
+    index('governance_handover_packs_outgoing').on(t.outgoingAccountId),
+    check('governance_handover_packs_state', sql`${t.state} IN (${inList(HANDOVER_STATES)})`),
+    check('governance_handover_packs_year_from', sql`${t.yearFrom} GLOB ${DAY}`),
+    check('governance_handover_packs_ready', sql`(${t.state} = 'open') = (${t.readyAt} IS NULL)`),
+    check('governance_handover_packs_received', sql`(${t.state} = 'received') = (${t.receivedAt} IS NOT NULL)`),
+  ],
+})
+
+export const handoverItems = defineTable('governance_handover_items', {
+  id: col.id(),
+  packId: col.ref('governance_handover_packs'),
+  text: col.internal(text('text').notNull()),
+  doneAt: col.timestamp('done_at'),
+  doneBy: col.account('done_by', { role: 'actor', onMerge: 'alias', nullable: true }),
+  sort: col.internal(integer('sort_order').notNull().default(0)),
+  createdAt: col.createdAt(),
+}, {
+  id: 'gvi',
+  realm: 'members',
+  subject: { via: 'pack_id' },
+  extra: t => [
+    index('governance_handover_items_pack').on(t.packId, t.sort),
+    check('governance_handover_items_text', sql`length(${t.text}) BETWEEN 1 AND ${sql.raw(String(HANDOVER_LIMITS.item))}`),
+  ],
+})
+
+export const handoverNotes = defineTable('governance_handover_notes', {
+  id: col.id(),
+  packId: col.ref('governance_handover_packs'),
+  heading: col.internal(text('heading').notNull()),
+  body: col.freeText(text('body').notNull()),
+  authorId: col.account('author_id', { role: 'actor', onMerge: 'alias' }),
+  sort: col.internal(integer('sort_order').notNull().default(0)),
+  createdAt: col.createdAt(),
+  updatedAt: col.updatedAt(),
+}, {
+  id: 'gvn',
+  realm: 'members',
+  subject: { via: 'pack_id' },
+  extra: t => [
+    index('governance_handover_notes_pack').on(t.packId, t.sort),
+    check('governance_handover_notes_heading', sql`length(${t.heading}) BETWEEN 1 AND ${sql.raw(String(HANDOVER_LIMITS.heading))}`),
+    check('governance_handover_notes_body', sql`length(${t.body}) BETWEEN 1 AND ${sql.raw(String(HANDOVER_LIMITS.note))}`),
+  ],
+})
+
+// A contributed section as it stood when the pack was marked ready: aggregates and links only.
+export const handoverSections = defineTable('governance_handover_sections', {
+  packId: col.ref('governance_handover_packs'),
+  section: col.internal(text('section').notNull()),
+  // Null: the section failed when the pack was marked ready, and reads "Not available".
+  blocks: col.internal(text('blocks', { mode: 'json' }).$type<unknown[]>()),
+  takenAt: col.timestamp('taken_at').notNull(),
+}, {
+  realm: 'members',
+  subject: { via: 'pack_id' },
+  extra: t => [primaryKey({ columns: [t.packId, t.section] })],
+})
+
+export const tables = { bodies, posts, terms, termEnds, termListings, documents, documentVersions, signOffs, feedback, checklistItems, handoverPacks, handoverItems, handoverNotes, handoverSections }

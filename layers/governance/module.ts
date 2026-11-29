@@ -20,6 +20,8 @@ export default defineModule({
   settings: defineSettings('governance', {
     'committee.listing-default': setting.choice({ default: 'ask', options: [...LISTING_DEFAULTS], change, audience: 'staff' }),
     // GV-05.3: the public page says it may be out of date once a new committee year is this far in with no term of it recorded.
+    // H1: how long before a term's last day (or a vacant post's year end) its handover pack opens.
+    'handover.opens-before': setting.duration({ default: '6w', min: '1w', max: '6mo', units: ['week', 'month'], change, audience: 'staff' }),
     'handover.grace': setting.duration({ default: '1mo', min: '0d', max: '3mo', units: ['day', 'week', 'month'], change, audience: 'staff' }),
     'committee.out-of-date-notice': setting.boolean({ default: true, change, audience: 'staff' }),
     'documents.default-review': setting.duration({ default: '1y', min: '1mo', max: '5y', units: ['month', 'year'], change, audience: 'staff' }),
@@ -30,11 +32,12 @@ export default defineModule({
   }),
 
   records: defineRecords('governance', {
-    body: { table: 'governance_bodies' },
-    post: { table: 'governance_posts', parent: 'governance.body' },
-    term: { table: 'governance_terms', parent: 'governance.post', owner: 'account_id' },
-    document: { table: 'governance_documents' },
-    feedback: { table: 'governance_feedback', owner: 'reporter_id' },
+    'body': { table: 'governance_bodies' },
+    'post': { table: 'governance_posts', parent: 'governance.body' },
+    'term': { table: 'governance_terms', parent: 'governance.post', owner: 'account_id' },
+    'document': { table: 'governance_documents' },
+    'feedback': { table: 'governance_feedback', owner: 'reporter_id' },
+    'handover-pack': { table: 'governance_handover_packs', parent: 'governance.post', owner: 'outgoing_account_id' },
   }),
 
   // Part 6. No preset role (R-03): these map onto Identity's existing keys and onto the two facts.
@@ -53,12 +56,17 @@ export default defineModule({
     'document.publish': ability({ on: 'governance.document', risk: 'privileged', implies: ['document.view'] }),
     // GV-11: reading every report is audited as a read and never asks for a fresh sign-in; moving one does.
     'feedback.triage': ability({ grantAt: ['site'], risk: 'privileged', audit: 'read' }),
+    // GV-12 to GV-14: holders write their post's pack through the two facts; managers see every pack.
+    'handover.write': ability({ on: 'governance.post' }),
+    'handover.manage': ability({ grantAt: ['site'], implies: ['handover.write'] }),
   }),
 
   // Part 3, "Authority". Both open the members' area and may be pinned to one body or one post.
   facts: defineFacts('governance', {
     'member-of': factDecl({ on: 'governance.body', standing: true, pin: true, defaults: ['governance.term.view', 'governance.document.view'] }),
-    'post-holder': factDecl({ on: 'governance.post', standing: true, pin: true }),
+    'post-holder': factDecl({ on: 'governance.post', standing: true, pin: true, defaults: ['governance.handover.write'] }),
+    // H5: the outgoing holder, from the pack opening to the grace period's end after their last day.
+    'handing-over': factDecl({ on: 'governance.post', defaults: ['governance.handover.write'] }),
     // A document's owner: the person named, or whoever holds the owning post today.
     'owns-document': factDecl({ on: 'governance.document', defaults: ['governance.document.upload'] }),
   }),
@@ -81,6 +89,9 @@ export default defineModule({
         template: z.string().optional(),
       }).strict(),
     }),
+
+    // Part 4: a module's part of a handover pack, such as last year's numbers.
+    'governance.handover-section': point({ kind: 'code', contract: 'handover-section' }),
   },
 
   tables,
@@ -97,16 +108,26 @@ export default defineModule({
       'governance.document.review-due': event({ version: 1, payload: z.object({ documentId: z.string(), kind: code(), nextReviewOn: code() }), internal: true }),
       'governance.document.lapsed': event({ version: 1, payload: documentEvent, internal: true }),
       // F3: carries no words or path; a receiver reads the report through the API under feedback.triage.
+      'governance.handover.ready': event({ version: 1, payload: z.object({ packId: z.string(), postId: z.string() }), internal: true }),
+      'governance.handover.received': event({ version: 1, payload: z.object({ packId: z.string(), postId: z.string() }), internal: true }),
       'governance.feedback.received': event({ version: 1, payload: z.object({ feedbackId: z.string(), kind: z.enum(FEEDBACK_KINDS), shell: z.enum(FEEDBACK_SHELLS), module: code().nullable() }), internal: false }),
     },
+    // H3, H4: a term recorded for the year a pack hands over into makes its holder the incoming one.
+    listens: { 'governance.term.started': 'incoming-term' },
   },
 
   tasks: {
     // D7, GV-09: tells owners as documents enter review due, a digest a day, and announces lapses once.
     'governance.document-reviews': task({ dailyAt: '07:00' }),
+    // H1, H5: packs open before a term or year ends; packs still open at the end of the grace are made ready.
+    'governance.open-handovers': task({ dailyAt: '06:00' }),
   },
 
   contributes: {
+    'governance.handover-section': [
+      { id: 'governance.documents', file: 'documents' },
+      { id: 'governance.terms', file: 'terms' },
+    ],
     'governance.document-kind': [
       { id: 'governance.policy', label: 'governance.kinds.policy', reviewEvery: 'governance.documents.default-review', signOffAbility: 'governance.document.sign-off', separateSigner: true, required: false, mayBePublic: true },
       { id: 'governance.minutes', label: 'governance.kinds.minutes', reviewEvery: null, signOffAbility: 'governance.document.sign-off', separateSigner: false, required: false, mayBePublic: true },
@@ -118,6 +139,7 @@ export default defineModule({
     'core.navigation': [
       { id: 'governance.committee', menu: 'console', group: 'governance', section: 'everyday', to: '/console/governance', match: '/console/governance', icon: 'i-lucide-landmark', ability: 'governance.term.view', order: 10 },
       { id: 'governance.documents', menu: 'console', group: 'governance', section: 'everyday', to: '/console/governance/documents', match: '/console/governance/documents', icon: 'i-lucide-file-text', ability: 'governance.document.view', order: 20 },
+      { id: 'governance.handover', menu: 'console', group: 'governance', section: 'everyday', to: '/console/governance/handover', match: '/console/governance/handover', icon: 'i-lucide-package-open', ability: 'governance.handover.write', order: 25 },
       { id: 'governance.feedback', menu: 'console', group: 'governance', section: 'everyday', to: '/console/governance/feedback', match: '/console/governance/feedback', icon: 'i-lucide-message-square-warning', ability: 'governance.feedback.triage', order: 30 },
       { id: 'governance.mine', menu: 'account', group: 'theatre', to: '/account/posts', icon: 'i-lucide-landmark', ability: 'signed-in', order: 38, count: 'governance.mine', hideEmpty: true },
     ],
@@ -174,12 +196,55 @@ export default defineModule({
           action: 'Open the document',
         },
       },
+    }, {
+      id: 'governance.handover-opened',
+      category: 'transactional' as const,
+      side: 'members' as const,
+      channels: ['email' as const, 'inbox' as const],
+      link: '/console/governance/handover/{{ pack }}',
+      variables: { post: 'text' as const, pack: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: 'Your handover pack for {{ post }} is open',
+          body: 'Your term as **{{ post }}** ends soon, so its handover pack is open. Work through the checklist and write notes for whoever comes next, then mark it ready.',
+          action: 'Open the pack',
+        },
+      },
+    }, {
+      id: 'governance.handover-ready',
+      category: 'transactional' as const,
+      side: 'members' as const,
+      channels: ['email' as const, 'inbox' as const],
+      link: '/console/governance/handover/{{ pack }}',
+      variables: { post: 'text' as const, pack: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: 'The {{ post }} handover pack is ready for you',
+          body: 'The handover pack for **{{ post }}** is ready: the checklist, notes from the last holder and what other parts of the system say about the post. Read it through and mark it received.',
+          action: 'Open the pack',
+        },
+      },
+    }, {
+      id: 'governance.handover-received',
+      category: 'transactional' as const,
+      side: 'members' as const,
+      channels: ['email' as const, 'inbox' as const],
+      link: '/console/governance/handover/{{ pack }}',
+      variables: { post: 'text' as const, pack: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: 'Your {{ post }} handover pack has been received',
+          body: 'The incoming **{{ post }}** has received your handover pack. Thank you.',
+          action: 'Open the pack',
+        },
+      },
     }],
     'core.record-resolver': [
       { id: 'governance.body', file: 'body' },
       { id: 'governance.post', file: 'post' },
       { id: 'governance.term', file: 'term' },
       { id: 'governance.document', file: 'document' },
+      { id: 'governance.handover-pack', file: 'handover-pack' },
     ],
   },
 })
