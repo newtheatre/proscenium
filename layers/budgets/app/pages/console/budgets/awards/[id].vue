@@ -10,7 +10,6 @@ interface Award extends AwardTerms { companyName: string | null, productionTitle
 interface AwardClaim { id: string, number: string | null, state: ClaimState, approvedMinor: number | null, paidMinor: number }
 
 const { t } = useT()
-const { day } = useDates()
 const text = useBudgetText()
 const route = useRoute()
 const id = computed(() => String(route.params.id))
@@ -64,18 +63,10 @@ const menu = computed(() => {
   if (award.value?.state === 'draft') return [{ label: t('budgets.screens.awards.delete'), icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: remove }]
   return award.value?.state === 'offered' ? [stepAction('withdraw', 'i-lucide-undo-2')] : []
 })
+const factsOf = useAwardFacts()
 const facts = computed(() => {
   const a = award.value!
-  return [
-    { label: t('budgets.screens.awards.company'), value: a.companyName ?? t('budgets.screens.awards.unknown-company') },
-    { label: t('budgets.screens.awards.production'), value: a.productionTitle },
-    { label: t('budgets.screens.awards.amount'), value: text.money(a.amountMinor, a.currency) },
-    ...(['accepted', 'closed'].includes(a.state) ? [{ label: t('budgets.screens.awards.claimed'), value: text.money(a.claimedMinor, a.currency) }] : []),
-    { label: t('budgets.screens.awards.line'), value: `${a.budgetName}: ${a.lineName}`, to: `/console/budgets/${a.budgetId}` },
-    { label: t('budgets.screens.awards.paid-as'), value: t(`budgets.screens.awards.paid-as-options.${a.paidAs}`) },
-    { label: t('budgets.screens.awards.claim-by'), value: a.claimBy ? day(a.claimBy) : t('budgets.screens.awards.no-claim-by') },
-    ...(a.respondBy && a.state === 'offered' ? [{ label: t('budgets.screens.awards.respond-by'), value: day(a.respondBy) }] : []),
-  ]
+  return factsOf(a, { label: t('budgets.screens.awards.line'), value: `${a.budgetName}: ${a.lineName}`, to: `/console/budgets/${a.budgetId}` })
 })
 </script>
 

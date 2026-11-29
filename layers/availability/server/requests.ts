@@ -24,7 +24,7 @@ const days = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) 
 /** A subquery of the live people a request asks: every member of its groups and the people named. */
 async function membersSql(groupIds: string[], accountIds: string[]): Promise<SQL> {
   const parts: SQL[] = [sql`SELECT value AS id FROM json_each(${JSON.stringify(accountIds)})`]
-  for (const g of groupIds) parts.push(sql`SELECT id FROM (${(await groupKind(g)).members(g)})`)
+  for (const g of groupIds) parts.push(sql`SELECT id FROM (${await (await groupKind(g)).members(g)})`)
   return sql`SELECT DISTINCT coalesce((SELECT merged_into_id FROM core_accounts a WHERE a.id = m.id), m.id) AS id
     FROM (${sql.join(parts, sql` UNION `)}) m WHERE m.id IN (SELECT id FROM core_accounts WHERE disabled_at IS NULL AND anonymised_at IS NULL)`
 }

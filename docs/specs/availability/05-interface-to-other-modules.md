@@ -12,7 +12,7 @@ Availability reads other modules only through two points it declares, `core.pers
 | `uses` | `communications`, `productions`, `rehearsals`, `governance`, `training`, `front-of-house`, `occupancy` |
 | Required by | `rehearsals` (R3-04 as amended, R3-26) |
 | Tables | fourteen, `availability_*` (part 2) |
-| Tasks | `availability.daily` at 04:30: joiners and leavers on open requests (R2, R6), lapsing (R5), closing at period end (R7), abandoning stale polls (F8), retention sweeps. `availability.reminders` hourly, prompt lane. availability.calendar-sync every availability.import.refresh, bulk lane (I5). Outside calls, each declared with a timeout and a reconcile: fetch a calendar address; Google and Microsoft free/busy reads; token revoke on disconnect and erasure |
+| Tasks | `availability.daily` at 04:30: joiners and leavers on open requests (R2, R6), lapsing (R5), closing at period end (R7), abandoning stale polls (F8), retention sweeps. `availability.reminders` hourly, prompt lane. availability.calendar-sync every availability.import.refresh, bulk lane (I5). Outside reads, each with a timeout and counted on the connection when they fail: fetch a calendar address; Google and Microsoft free/busy reads. Token revoke on disconnect and erasure is the job `availability.revoke-calendar`, bulk lane, retried |
 | Menu | Members' area: "My availability", "Find a time" (shown to anyone who may plan for at least one group). Console: none of its own; settings on Admin > Modules > Availability |
 
 ## Services
@@ -34,7 +34,7 @@ Plain named exports (R3-09). Every read takes the viewer and returns only what A
 | Member | Contract |
 | --- | --- |
 | `list(viewerId)` | Groups the viewer may plan for, `{ id, label, hint }`, for the picker |
-| `members(groupId)` | A subquery of current member account ids, never a list built from a result set (0006) |
+| `members(groupId)` | A subquery of current member account ids, never a list built from a result set (0006); it may be awaited, for a group whose members depend on today's date |
 | `canPlan(viewerId, groupId)` | Boolean |
 | `groupsOf(accountId)` | The person's groups of this kind, for A7 reason sharing and "Who can see my availability" |
 
@@ -45,7 +45,7 @@ Plain named exports (R3-09). Every read takes the viewer and returns only what A
 | Governance | `governance.body:<id>` | Current post holders, by subquery on `governance.member-of` | Anyone holding a post in that body |
 | Training | `training.course-waiting:<courseId>` | Everyone waiting for any upcoming session of that course, over merged accounts | Holders of `training.session.manage` |
 
-**`availability.target`**, code. `{ id, label, offered(actor, { groupIds }), open(unit, actor, { from, to, accountIds, groupIds, title }) }` returning `{ ref, link }` to a draft the owner created under its own rules, in the same unit. `offered` replaces a single `ability` because the owner's abilities are held per record (as built, 29 November 2026).
+**`availability.target`**, code. `{ id, label, offered(actor, { groupIds }), open(unit, actor, { from, to, accountIds, groupIds, title }) }` returning `{ ref, link }` to a draft the owner created under its own rules, in the same unit. `offered` replaces a single `ability` because the owner's abilities are held per record (as built, 29 November 2026). An optional `replacesMeeting(groupIds)` claims those groups' meetings for the target (F9), so Availability arranges none of its own for them.
 
 | Contributor | Id | Label | Ability | What `open()` makes |
 | --- | --- | --- | --- | --- |

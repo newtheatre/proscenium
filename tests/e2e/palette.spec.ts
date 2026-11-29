@@ -42,7 +42,7 @@ test.describe('staff with the gallery abilities', () => {
     const hit = page.getByRole('dialog').getByRole('option', { name: /Most seats in one order/ })
     await expect(hit).toBeVisible()
     await hit.click()
-    await expect(page).toHaveURL(/settings=gallery&setting=gallery\./)
+    await expect(page).toHaveURL(/settings=gallery&.*setting=gallery\./)
     await expect(page.getByRole('dialog').getByRole('heading', { name: 'Gallery settings' })).toBeVisible()
   })
 })

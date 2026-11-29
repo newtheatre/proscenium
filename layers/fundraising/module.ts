@@ -371,10 +371,10 @@ export default defineModule({
       { id: 'fundraising.declaration-scan', owner: 'fundraising.declaration', ability: 'fundraising.declaration.manage', accepts: ['png' as const, 'jpeg' as const, 'webp' as const, 'pdf' as const], limit: 'core.files.document-limit', access: 'record' as const, textClass: 'personal' as const, clean: true },
     ],
     'core.file-access': [{ id: 'fundraising.declaration', file: 'declaration' }],
-    'public-site.production-section': [{ id: 'fundraising.sponsors', file: 'sponsors' }],
+    'public-site.production-section': [{ id: 'fundraising.campaigns', file: 'campaigns' }, { id: 'fundraising.sponsors', file: 'sponsors' }],
     'payments.desk-basket': [{ id: 'fundraising' }],
     // FR-52: grant figures for Reports; aggregates only.
-    'core.measure': ['grants-asked', 'grants-awarded', 'grants-received', 'grants-won', 'grants-decided', 'grant-success-rate'].map(file => ({ id: `fundraising.${file}`, file })),
+    'core.measure': ['donations-count', 'donations-total', 'gift-aid-claimable', 'gift-aid-claimed', 'campaign-raised', 'campaign-target', 'campaign-progress', 'sponsorship-income', 'donors', 'grants-asked', 'grants-awarded', 'grants-received', 'grants-won', 'grants-decided', 'grant-success-rate'].map(file => ({ id: `fundraising.${file}`, file })),
     // My account shows Your giving only to somebody who has given or declared.
     'core.account-section': [
       { id: 'fundraising.mine', target: 'account' as const, side: 'audience' as const, ability: 'signed-in', component: 'FundraisingMine', order: 40, to: '/account/giving', icon: 'i-lucide-hand-heart', count: 'fundraising.mine', hideEmpty: true },
