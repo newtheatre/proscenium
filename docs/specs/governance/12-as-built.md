@@ -303,9 +303,14 @@ for the daily task, or goes to the pack already open; a post whose terms have no
 line, writes a note and marks it ready as the outgoing holder, and receives it as the incoming holder,
 with axe on each screen.
 
-**Not yet:** an incoming holder whose term has not started and who holds nothing else in the console
-cannot reach the console, so cannot open the pack until their term starts; a link from Your posts
-(GV-22) and a home card ("Your handover") come next. Attachments are not built.
+**From Your posts.** An incoming holder whose term has not started may hold nothing in the console, so
+Your posts (`/account/posts`) lists the packs they take over once each is ready, and opens the same
+pack screen at `/account/posts/handover/[id]` in the account area. `GET /api/governance/mine` returns
+them as `handovers` (`{ id, postName, state }`, ready first, then received). The ready notice
+(`governance.handover-ready`) links there too. The browser test receives the pack this way, as a person
+with no abilities.
+
+**Not yet:** a members' home card ("Your handover"). Attachments are not built.
 
 ## Meetings, server side (GV-23; M1 to M8)
 
