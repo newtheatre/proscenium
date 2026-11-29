@@ -464,5 +464,7 @@
   "fundraising.claim.bank-reference": "Bank reference",
   "fundraising.claim.difference-reason": "Why the amount is different",
   "fundraising.claim.difference-reason-help": "HMRC's explanation, such as gifts it disallowed. Do not name a donor.",
-  "fundraising.claim.paid": "Payment recorded"
+  "fundraising.claim.paid": "Payment recorded",
+  "fundraising.settings.gift-aid.deadline-warning.label": "Warn before a claim deadline",
+  "fundraising.settings.gift-aid.deadline-warning.help": "How long before HMRC's deadline for claiming a gift those who prepare claims are warned, so it can go on a claim in time."
 }

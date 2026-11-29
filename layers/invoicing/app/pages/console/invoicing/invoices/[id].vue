@@ -2,12 +2,14 @@
      menu. An issued one shows who it is to, its lines, what has been paid and when, and Record a
      payment while anything is owed. -->
 <script setup lang="ts">
-import type { DraftBody, DraftChoices, SavedLine } from '../../../../composables/useInvoiceDraft'
+import type { DraftChoices } from '../../../../composables/useDraftLines'
+import type { DraftBody, SavedLine } from '../../../../composables/useInvoiceDraft'
 import type { InvoiceShown } from '../../../../composables/useInvoiceText'
 
 interface InvoiceView {
   invoice: {
     id: string
+    kind: 'invoice' | 'credit_note'
     number: string | null
     state: string
     label: InvoiceShown
@@ -36,16 +38,24 @@ interface InvoiceView {
   allocations: { id: string, kind: 'payment' | 'credit' | 'write_off' | 'reversal', amountMinor: number, onDate: string, createdAt: number }[]
   choices: DraftChoices | null
   paymentAccounts: { id: string, label: string }[]
+  pdfUrl: string | null
+  sends: { id: string, step: 'sent' | 'before-due' | 'overdue-1' | 'overdue-2' | 'manual', at: number }[]
+  canSend: boolean
   canEdit: boolean
   canIssue: boolean
   canRecordPayment: boolean
+  canCredit: boolean
+  canWriteOff: boolean
+  creditableMinor: number
+  creditNotes: { id: string, number: string, totalMinor: number, issueOn: string }[]
+  credits: { id: string, number: string } | null
 }
 
 const route = useRoute()
 const id = computed(() => String(route.params.id))
 const { t } = useT()
 const { $api } = useNuxtApp()
-const { day } = useDates()
+const { day, dateTime } = useDates()
 const toast = useToast()
 const { confirm } = useConfirm()
 const { toRefusal } = useRefusal()
@@ -53,14 +63,18 @@ const text = useInvoiceText()
 const { data, status, error, refresh } = await useAPI<InvoiceView>(() => `/api/invoicing/invoices/${id.value}`, { key: `invoicing:invoice:${id.value}` })
 const invoice = computed(() => data.value?.invoice)
 const money = (minor: number) => text.money(minor, invoice.value?.currency ?? 'GBP')
-const title = computed(() => invoice.value?.number
-  ? t('invoicing.screens.invoices.numbered', { number: invoice.value.number, name: invoice.value.billToName })
-  : t('invoicing.screens.invoices.draft-title', { name: invoice.value?.billToName || t('invoicing.screens.invoices.untitled') }))
+const title = computed(() => invoice.value?.kind === 'credit_note'
+  ? t('invoicing.screens.credit.numbered', { number: invoice.value.number ?? '' })
+  : invoice.value?.number
+    ? t('invoicing.screens.invoices.numbered', { number: invoice.value.number, name: invoice.value.billToName })
+    : t('invoicing.screens.invoices.draft-title', { name: invoice.value?.billToName || t('invoicing.screens.invoices.untitled') }))
 const editing = computed(() => !!data.value?.canEdit && !!data.value.choices)
 const saved = computed(() => data.value ? { invoice: data.value.invoice, lines: data.value.lines } : undefined)
 const owed = computed(() => invoice.value ? invoice.value.totalMinor - invoice.value.allocatedMinor : 0)
 const issuing = ref(false)
 const paying = ref(false)
+const crediting = ref(false)
+const writingOff = ref(false)
 
 async function save(body: DraftBody) {
   await $api(`/api/invoicing/invoices/${id.value}`, { method: 'PUT', body: { ...body, version: invoice.value!.version } })
@@ -82,23 +96,41 @@ async function issued(number: string) {
   toast.add({ title: t('invoicing.screens.issue.done', { number }), color: 'success' })
   await refresh()
 }
-async function recorded() {
-  toast.add({ title: t('invoicing.screens.payment.done'), color: 'success' })
+async function send() {
+  try {
+    const done = await $api<{ step: string }>(`/api/invoicing/invoices/${id.value}/send`, { method: 'POST' })
+    toast.add({ title: t(done.step === 'sent' ? 'invoicing.screens.send.sent' : 'invoicing.screens.send.reminded', { email: invoice.value?.billToEmail ?? '' }), color: 'success' })
+    await refresh()
+  }
+  catch (e) {
+    const refusal = toRefusal(e)
+    toast.add({ title: refusal.reason, description: refusal.remedy, color: 'error' })
+  }
+}
+async function done(title: string) {
+  toast.add({ title, color: 'success' })
   await refresh()
 }
 
 const actions = computed(() => [
   ...(data.value?.canIssue ? [{ label: t('invoicing.screens.issue.title'), icon: 'i-lucide-send', onSelect: () => { issuing.value = true } }] : []),
   ...(data.value?.canRecordPayment ? [{ label: t('invoicing.screens.payment.title'), icon: 'i-lucide-banknote', onSelect: () => { paying.value = true } }] : []),
+  ...(data.value?.canCredit ? [{ label: t('invoicing.screens.credit.title'), icon: 'i-lucide-receipt', onSelect: () => { crediting.value = true } }] : []),
 ])
-const menu = computed(() => data.value?.canEdit ? [{ label: t('invoicing.screens.draft.delete'), icon: 'i-lucide-trash-2', onSelect: remove }] : [])
+const everSent = computed(() => !!data.value?.sends.some(s => s.step === 'sent'))
+const menu = computed(() => [
+  ...(data.value?.canEdit ? [{ label: t('invoicing.screens.draft.delete'), icon: 'i-lucide-trash-2', onSelect: remove }] : []),
+  ...(data.value?.canWriteOff ? [{ label: t('invoicing.screens.write-off.title'), icon: 'i-lucide-circle-slash', onSelect: () => { writingOff.value = true } }] : []),
+  ...(data.value?.pdfUrl ? [{ label: t('invoicing.screens.invoices.pdf'), icon: 'i-lucide-file-down', to: data.value.pdfUrl, external: true, target: '_blank' }] : []),
+  ...(data.value?.canSend && (!everSent.value || invoice.value?.state === 'open') ? [{ label: t(everSent.value ? 'invoicing.screens.send.remind' : 'invoicing.screens.send.send'), icon: 'i-lucide-mail', onSelect: send }] : []),
+])
 const facts = computed(() => {
   const i = invoice.value
   if (!i) return []
   return [
     { label: t('invoicing.screens.invoices.state'), value: text.overdue(i.overdueDays) ?? text.state(i.label).label },
     { label: t('invoicing.screens.invoices.total'), value: money(i.totalMinor) },
-    ...(i.state === 'open' ? [{ label: t('invoicing.screens.invoices.owed-label'), value: money(owed.value) }] : []),
+    ...(i.state === 'open' ? [{ label: t(i.kind === 'credit_note' ? 'invoicing.screens.credit.to-give-back' : 'invoicing.screens.invoices.owed-label'), value: money(owed.value) }] : []),
     ...(i.issueOn ? [{ label: t('invoicing.screens.invoices.issued-on'), value: day(i.issueOn) }] : []),
     ...(i.dueOn ? [{ label: t('invoicing.screens.invoices.due-on'), value: day(i.dueOn) }] : []),
   ]
@@ -164,6 +196,11 @@ const lineDescription = (l: InvoiceView['lines'][number]) => [
             </RecordListItem>
           </RecordList>
         </PageSection>
+        <InvoicingCreditNotes
+          :notes="data.creditNotes"
+          :credits="data.credits"
+          :currency="data.invoice.currency"
+        />
         <PageSection
           v-if="data.allocations.length"
           :title="t('invoicing.screens.invoices.payments')"
@@ -178,6 +215,20 @@ const lineDescription = (l: InvoiceView['lines'][number]) => [
             >
               <span class="text-sm tabular-nums">{{ money(a.amountMinor) }}</span>
             </RecordListItem>
+          </RecordList>
+        </PageSection>
+        <PageSection
+          v-if="data.sends.length"
+          :title="t('invoicing.screens.send.log')"
+        >
+          <RecordList :label="t('invoicing.screens.send.log')">
+            <RecordListItem
+              v-for="s in data.sends"
+              :key="s.id"
+              icon="i-lucide-mail"
+              :name="t(`invoicing.screens.send.steps.${s.step}`)"
+              :description="dateTime(s.at)"
+            />
           </RecordList>
         </PageSection>
         <PageSection
@@ -206,6 +257,7 @@ const lineDescription = (l: InvoiceView['lines'][number]) => [
       :version="invoice.version"
       :total-minor="invoice.totalMinor"
       :currency="invoice.currency"
+      :email="invoice.billToEmail"
       @issued="issued"
     />
     <InvoicingPaymentDialog
@@ -215,7 +267,24 @@ const lineDescription = (l: InvoiceView['lines'][number]) => [
       :outstanding-minor="owed"
       :currency="invoice.currency"
       :accounts="data.paymentAccounts"
-      @recorded="recorded"
+      @recorded="done(t('invoicing.screens.payment.done'))"
+    />
+    <InvoicingCreditDialog
+      v-if="invoice && data?.canCredit"
+      v-model:open="crediting"
+      :invoice-id="invoice.id"
+      :lines="data.lines"
+      :creditable-minor="data.creditableMinor"
+      :currency="invoice.currency"
+      @credited="made => done(t('invoicing.screens.credit.done', { number: made.number }))"
+    />
+    <InvoicingWriteOffDialog
+      v-if="invoice && data?.canWriteOff"
+      v-model:open="writingOff"
+      :invoice-id="invoice.id"
+      :outstanding-minor="owed"
+      :currency="invoice.currency"
+      @written="done(t('invoicing.screens.write-off.done'))"
     />
   </PageFrame>
 </template>
