@@ -3,6 +3,7 @@
 // every change is audited and the screen shows how many hold it before and after.
 import { all, first, newId, nowMs, refuse, requirements, type UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
+import { nextSessionOf, type NextSession } from './learner'
 import { holdersOfCompetency, verdicts } from './verdicts'
 
 export interface Competency { id: string, title: string, slug: string, description: string | null, status: 'active' | 'retired', createdAt: number, updatedAt: number }
@@ -158,7 +159,7 @@ export async function holderCount(competencyId: string): Promise<number> {
   return (await holdersOfCompetency(competencyId)).length
 }
 
-export interface Way { id: string, label: string, held: boolean, items: ({ kind: 'course', courseId: string, title: string, held: boolean, until: number | null } | { kind: 'recognised', label: string | null, held: boolean, until: number | null })[] }
+export interface Way { id: string, label: string, held: boolean, items: ({ kind: 'course', courseId: string, slug: string, title: string, held: boolean, until: number | null, nextSession: NextSession | null } | { kind: 'recognised', label: string | null, held: boolean, until: number | null })[] }
 
 /**
  * The learner's page for one competency (M13, TR-50): whether they hold it, and each active route
@@ -180,12 +181,15 @@ export async function waysFor(accountId: string, competencyId: string, at = nowM
     const before = courseHeld.get(r.courseId)
     courseHeld.set(r.courseId, before === null || r.until === null ? null : Math.max(before ?? 0, r.until))
   }
+  const slugs = new Map((await all<{ id: string, slug: string }>('SELECT id, slug FROM training_courses WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(courseIds))).map(c => [c.id, c.slug]))
+  const sessions = new Map<string, NextSession | null>()
+  for (const id of courseIds) if (!courseHeld.has(id)) sessions.set(id, await nextSessionOf(id))
   const refs = [...new Set(routes.flatMap(r => r.items.flatMap(i => i.kind === 'recognised' ? [i.requirementRef] : [])))]
   const answers = refs.length ? await requirements.check({ accounts: [accountId], refs, at, whenUnavailable: 'not-met' }) : []
   const recognised = new Map(answers.map(a => [a.ref, { held: a.verdict === 'met' && !a.unavailable, until: a.until ?? null }]))
   const ways = routes.map((route) => {
     const items = route.items.map(i => i.kind === 'course'
-      ? { kind: 'course' as const, courseId: i.courseId, title: i.courseTitle, held: courseHeld.has(i.courseId), until: courseHeld.get(i.courseId) ?? null }
+      ? { kind: 'course' as const, courseId: i.courseId, slug: slugs.get(i.courseId) ?? '', title: i.courseTitle, held: courseHeld.has(i.courseId), until: courseHeld.get(i.courseId) ?? null, nextSession: sessions.get(i.courseId) ?? null }
       : { kind: 'recognised' as const, label: i.label, ...(recognised.get(i.requirementRef) ?? { held: false, until: null }) })
     return { id: route.id, label: route.label, held: items.every(i => i.held), items }
   })

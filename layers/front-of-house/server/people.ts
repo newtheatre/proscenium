@@ -13,11 +13,11 @@ import { shiftWords } from './words'
 
 const live = LIVE_STATES.map(s => `'${s}'`).join(', ')
 
-export interface Assignment { id: string, shiftId: string, accountId: string, state: string, source: string, movedAt: number | null }
+export interface Assignment { id: string, shiftId: string, accountId: string, state: string, source: string, movedAt: number | null, shadowing: boolean }
 
 export async function getAssignment(id: string): Promise<Assignment | null> {
-  const row = await first<{ id: string, shift_id: string, account_id: string, state: string, source: string, moved_at: number | null }>('SELECT id, shift_id, account_id, state, source, moved_at FROM front_of_house_assignments WHERE id = ?', id)
-  return row ? { id: row.id, shiftId: row.shift_id, accountId: row.account_id, state: row.state, source: row.source, movedAt: row.moved_at } : null
+  const row = await first<{ id: string, shift_id: string, account_id: string, state: string, source: string, moved_at: number | null, shadowing: number }>('SELECT id, shift_id, account_id, state, source, moved_at, shadowing FROM front_of_house_assignments WHERE id = ?', id)
+  return row ? { id: row.id, shiftId: row.shift_id, accountId: row.account_id, state: row.state, source: row.source, movedAt: row.moved_at, shadowing: !!row.shadowing } : null
 }
 
 async function load(id: string): Promise<{ assignment: Assignment, shift: Shift }> {
@@ -49,7 +49,8 @@ function move(unit: UnitView, a: Assignment, input: { from: string[], to: string
       WHERE id = ? AND state IN (SELECT value FROM json_each(?))`,
     params: [input.to, at, input.to, at, ends ? 1 : 0, at, ends ? 1 : 0, input.by, input.reason ?? null, a.id, JSON.stringify(input.from)],
   }).expect(1, input.refusal)
-  if (input.free) unit.add({ sql: 'UPDATE front_of_house_shifts SET places_taken = places_taken - 1, updated_at = ? WHERE id = ?', params: [at, a.shiftId] })
+  // A shadow never held one of the shift's places (FH-51), so it frees none.
+  if (input.free) unit.add({ sql: 'UPDATE front_of_house_shifts SET places_taken = places_taken - 1, updated_at = ? WHERE id = ? AND NOT EXISTS (SELECT 1 FROM front_of_house_assignments WHERE id = ? AND shadowing = 1)', params: [at, a.shiftId, a.id] })
   unit.audit({ action: 'state', record: ['front-of-house.assignment', a.id], detail: { from: a.state, to: input.to } })
 }
 
@@ -135,8 +136,9 @@ export async function releasePlace(unit: UnitView, id: string, input: { accountI
   if (assignment.state !== 'confirmed') refuse('front-of-house.cannot-release', 'This place cannot be given up now.', { remedy: assignment.state === 'release_requested' ? 'You have already asked for cover.' : 'Speak to whoever is leading the night.' })
   const notice = await useSetting('front-of-house.shifts.release-notice') as number
   const second = 1000 // not-policy: settings are whole seconds
-  // A shift that changed its time or place after the person took it can be given up at any time (FH-11).
-  if (assignment.movedAt !== null || shift.callAt - nowMs() > notice * second) {
+  // A shift that changed its time or place after the person took it can be given up at any time (FH-11),
+  // and so can a shadow's, which nobody needs to cover (FH-51).
+  if (assignment.movedAt !== null || assignment.shadowing || shift.callAt - nowMs() > notice * second) {
     move(unit, assignment, { from: ['confirmed'], to: 'released', by: input.accountId, free: true, reason: input.reason, refusal: MOVED_ON })
     released(unit, assignment)
     await notify(unit, 'front-of-house.shift-released', { to: assignment.accountId, variables: await shiftWords(shift), dedupeKey: `released:${id}`, subject: ['front-of-house.assignment', id] })
