@@ -1,0 +1,98 @@
+# 12. Build notes
+
+What the build has settled that the parts above leave open, slice by slice.
+
+## The gate: festivals, days and columns
+
+- **Where it lives.** `layers/festival`. The server is `server/festivals.ts` (reads, FS-1, the details), `server/layout.ts` (days and columns) and `server/states.ts` (FS-2 to FS-5); the routes are under `/api/festival/festivals`. Abilities and settings are declared as the code that needs them lands: so far `festival.festival.manage`, `festival.timetable.preview` and `festival.settings.manage`, and the three wording settings. Part 6 stays the full list.
+- **C2 is the festival's own page.** A season has no record page to carry a Festival tab (seasons are kept on Admin, Core, Seasons), so C1 is `/console/festival` and C2 is `/console/festival/<id>`, a record page of type `festival.festival` whose parent is the season. "Make a festival" on C1 is the switch that creates the row. Switching it off again is "Not a festival after all" in the page's menu, `DELETE /api/festival/festivals/<id>`: only for a draft never announced, and it removes the days and columns with it. Without it a season once made a festival could never be deleted, because the row's reference keeps the season.
+- **FS-1.** The insert carries `NOT EXISTS` on the season, and the unique index on `season_id` stays the last word. An archived season is refused.
+- **FS-2 and the programme's publishing.** `programme-planning.plan.published` is not built yet, so a festival opening "when the programme is published" is announced by hand until it is; the Opening section says so. Opening at a set time is the task `festival.open-timetables`, every five minutes, which announces each due draft once (the update is conditional on `draft`). `announced_at` is set once, by `coalesce`, and never cleared, so withdrawing and announcing again keeps the first time.
+- **FS-3.** "Begun" is the first festival day's operating day at or before today's, so withdrawing is refused from 04:00 on the first day. The statement carries the same test.
+- **FS-4 and FS-5.** By hand, archiving needs the festival over; the season's archiving (`core.season.archived`) archives it from any state. Bringing an archived festival back announces it again and is refused while the season is archived, on the statement as well.
+- **FS-6.** Days are saved as a whole set (`PUT .../days`): the rows not sent go, the rest are one `insertSet`. A grid foot at or before the grid's top is after midnight (stored past 1,440 minutes, up to the 04:00 rollover), and reads as the clock does. The health checks `festival.days-outside-season` and `festival.no-columns` are in.
+- **FE-12.** Columns are saved as a whole set in the order sent (`sort` 0 upward). The list shows saved columns first, then any space with a performance in the season that has no column yet. A colour is a hex code; a marker colour below 3:1 against the white page is flagged on the column after saving ("hard to see"), rather than refused.
+- **TT-9.** Festival contributes `core.public-wording` for a season with an announced or archived festival: production, productions and season, from the row or the settings. The contract now takes `terms(seasonId)` and a word given as written (see spec 15's build notes, C-67). Staff screens keep the platform's words.
+- **Tests.** `layers/festival/tests/integration/festivals.test.ts` (FS-1 to FS-6, FE-01, FE-12, FE-13, TT-9) and `layers/festival/tests/unit/timing.test.ts` (running and over, grid bounds, season dates).
+
+## The public timetable
+
+- **Where it lives.** `server/timetable.ts`, the public routes under `/api/festival/public/<slug>` (the home, `day/<date>` and `now`), and the pages `/festival/<slug>`, `/festival/<slug>/<date>` and `/festival/<slug>/now`. A festival is found by its season's slug.
+- **TT-1.** A draft festival answers not found unless the reader holds `festival.timetable.preview`; then each page carries the "Not public yet" banner. A day outside the season is never shown, and a date that is not one of the festival's days answers not found.
+- **TT-2.** Listed productions that are published (or cancelled, for their cancelled performances), on the festival's operating days. Performances that are scheduled or completed always show; cancelled ones only while `public-site.listing.cancelled-visible` is on.
+- **TT-3.** A performance sits in its space's column when that column is shown, otherwise under "Other venues", which is always last. The grid is a minute to a pixel from the day's grid top to its foot; overlapping timed blocks in one column share it in lanes, and drop-in performances are bands behind them.
+- **TT-4.** The grid places each performance by its minutes from the operating day's midnight (past 1,440 after midnight); times read as the clock does.
+- **TT-5.** Now and next is worked out on the server at the theatre's clock, using `festival.timetable.next-window` (one hour by default, from 15 minutes to 3 hours), and the page reads it again every minute. The home shows it while the festival runs, and its "See the timetable" button opens today, or the first day still to come.
+- **FE-02.** A list below the large breakpoint and a grid above it; `?view=list` or `?view=grid` forces either, so a view can be shared. Day buttons link each day.
+- **TT-8.** The theatre's zone is named once at the top of each page when the browser's differs.
+- **Still to come.** Filters (TT-6), how to get in (TT-7), the map on the home, the `/seasons/<slug>` redirect (FE-11), and the front page and addresses for the festival shape (TT-10 to TT-13).
+- **Tests.** `layers/festival/tests/integration/timetable.test.ts` (TT-1, TT-2, TT-3, TT-5) and `layers/festival/tests/unit/timetable.test.ts` (now and next, the opening day, lanes).
+
+## My plan
+
+- **Where it lives.** `server/plan.ts`, the routes under `/api/festival/plan` (`GET <festival>`, `PUT` and `DELETE <performance>`, `POST <festival>/keep-device`), `app/composables/useFestivalPlan.ts`, the star (`FestivalStar`) on the day list, the grid and the plan, and P5 at `/festival/<slug>/plan`. The settings `festival.plan.travel-time`, `festival.plan.max-entries` and `festival.plan.keep-for` are in.
+- **The table.** `festival_plan_entries`, keyed by account and performance. The performance is held without a foreign key, so core can still remove a performance it has just made (the run's undo window); every read joins `core_performances`, and the prune task removes entries whose performance has gone.
+- **Merging accounts.** The account column is `alias` rather than a merge handler: every read and write goes through the account scope, so a merged person sees both plans as one, and a performance starred on both accounts counts once. The limit counts rows, so after a merge it may count a performance twice until one is unstarred.
+- **PL-1.** A scheduled performance of a published, listed production, not yet ended, in an announced festival. The insert carries the same test, and starring one already starred changes nothing. Unstarring is always allowed. The star shows only where it can be used, and always on a starred event so it can be taken out.
+- **PL-2.** Signed out, the plan is the device's (`festival-plan-<festival id>`, declared as `festival.device-plan`) and the first star says so once in a toast. Signed in with a device plan, P5 asks to keep it. Keeping is one `INSERT ... SELECT` from the list that leaves out what cannot be starred or is already there, up to the limit, so running it twice adds nothing. Either answer clears the device copy.
+- **PL-3.** `clashesOf` in `shared/plan.ts`, worked out on the page from the festival's travel time (`travel_minutes`, else the setting), which the home now carries as `travelMs`. The page heads the plan "9 events, 2 clashes" and notes each clash under both events.
+- **PL-4.** The insert's predicate counts the person's rows for the festival in the same statement; at the limit it refuses `festival.plan-full`, naming the number.
+- **PL-7.** `core.calendar-feed` (`festival.plan`) and `core.upcoming` ("In your plan") are contributed. P5 links "Add to calendar" to `/account/calendar` while the calendar feed module is on.
+- **PL-8.** Task `festival.prune-plans`, daily at 03:30, deletes a festival's plans once `festival.plan.keep-for` has passed since its last day.
+- **Still to come.** A1 (`/account/plan`, every festival) and the account menu entry, telling planners of changes (PL-5, FE-19, with BO-74), and the merge handler should the double count above matter.
+- **Tests.** `layers/festival/tests/integration/plan.test.ts` (PL-1, PL-2, PL-4, PL-7, PL-8) and `layers/festival/tests/unit/plan.test.ts` (PL-3).
+
+## Filters and how to get in
+
+- **Where it lives.** `shared/filters.ts` (the filters, reading and writing the address, and `matches`), `server/details.ts` (what one day adds for them) and `FestivalFilters` on P2.
+- **TT-6.** A search box for titles and public line-ups, where every word must appear, and a Filters sheet for the kinds:
+  - Category, collection, venue (the columns) and access, each as a multiple choice.
+  - How to get in, timed or drop-in, and length (under half an hour, half an hour to an hour, over an hour), as checkboxes.
+  - A time of day.
+  Each kind offers only the choices the day has. Any choice within a kind matches; every kind must match. The filters are in the address (`category`, `collection`, `column`, `access`, `in`, `kind`, `length`, `from`, `until`, `q`), so a filtered view can be shared, and they apply to the list and the grid alike. The time of day keeps a timed event that starts within it and a drop-in one open at some point in it; a "until" at or before "from" is after midnight.
+- **TT-7.** How to get in comes from core's `bookingActions` and `priceSummaries`, never Box office's tables:
+  - No answer: "Just turn up".
+  - The theatre's own link: "Book elsewhere".
+  - Sold out: "Full".
+  - A production whose every open price is nothing: "Free, reserve a place".
+  - Otherwise: "Tickets".
+  A cancelled event, one past booking or one whose sales have closed says nothing. It shows beside each event on the list.
+- **Only for a day.** The day's route reads collections, access, line-ups and booking for the whole day in a few statements. Now and next and My plan do not, so they stay light.
+- **Still to come.** The same filters on `/events` with the festival shape (TT-11).
+- **Tests.** `layers/festival/tests/unit/filters.test.ts` (matching, lengths, the time of day, search, the address both ways) and the last part of `layers/festival/tests/integration/timetable.test.ts` (what a day says, TT-7).
+
+## Feeds and change notices
+
+FE-17 and FE-19, with PL-5 and PL-9 (29 November 2026).
+
+- **The public feed (PL-9).** `/festival/<slug>.ics` lists every performance on the festival's days inside its season, cancelled ones as cancelled and drop-in ones as free time, while the festival is announced. A draft or archived festival answers not found, so an archived one drops out of calendars (FE-28). Times are written in UTC, so a clock change needs nothing. UIDs carry the site marker (CF3) and differ from the personal feed's, so the two calendars never merge an event.
+- **Its address.** A route file at `/festival/[slug].ics` would also answer the festival's pages, so a small server middleware hands `/festival/<slug>.ics` to the API route `/api/festival/public/<slug>/calendar`, which answers at both addresses. The festival home's "Add to my calendar" button links to it.
+- **A requirement.** Festival now requires `calendar-feed`, so the support module is on whenever Festival is: the public feed uses its calendar writer, and My plan reaches the personal feed (FE-18) even on a site without Front of house.
+- **Telling planners (PL-5).** The three performance events queue `festival.tell-planners` (prompt lane). Each run reads the next 90 planners by account id, drops those any `festival.told-elsewhere` contributor returns (a contributor that throws drops nobody), sends `festival.plan-changed` to the rest and queues the next chunk. The dedupe key holds the performance's time, space and state, so a repeat tells nobody twice and a second change tells everyone again. Nothing is sent for a performance already ended, for a festival not announced, or while `festival.plan.notify` is off; each person can also turn off the topic "Changes to my festival plan".
+- **Points.** `festival.told-elsewhere` and `festival.headcount` are declared, with their contracts in `server/points/` and their types exported from `#modules/festival`. Box office answers both in BO-74; `festival.sheet-section` comes with the sheets.
+- **Tests.** `layers/festival/tests/integration/notices.test.ts`: the feed across the March clock change, cancelled as cancelled, and not found for a draft; planners told once in chunks of 90; nothing for an ended performance or with the setting off; and which events queue the job. Skipping planners told elsewhere is tested with Box office's contribution (BO-74).
+
+## Venue-day sheets and notes
+
+FE-09 and FE-21, with VD-1 to VD-5, and the sheet halves of FH-52 and BO-74 (29 November 2026).
+
+- **Which sheets (VD-1).** `/console/festival/<id>/sheets` lists each festival day inside the season, and under it each space with a timetable column, or a performance of the season that day. The festival's page links to it for holders of `festival.sheet.view`, and Festivals lists a festival for a holder who may see nothing else of it, opening straight on its sheets. The festival's own page moved to `[id]/index.vue` so the sheets can sit under it.
+- **A sheet (VD-2).** `/console/festival/<id>/sheets/<space>/<date>`: the running order (drop-in ones first, as opening hours, then by start; cancelled struck through), with length, public line-up, how to get in and access, read with the timetable's day details.
+- **Sections (VD-3).** `festival.sheet-section` is a table, not a component: `{ label, columns, ability, order, rows(spaceId, operatingDay) }` with plain cells, so it prints and a contributor needs no screen code. A section the viewer lacks the ability for is left out; one that throws or takes longer than two seconds shows "Not available just now". Front of house gives "Crew on shift" (confirmed, asked to be released, checked in and worked places, by the shift's space or its performance's, under `front-of-house.shift.view`); Box office gives "Door" (time, event, admitted, walk-ups, inside of capacity, under `box-office.ticket.admit`). Companies' get-ins and calls follow once Companies' calls are on next.
+- **Printing (VD-4).** Print lays the live sheet out black on white with "Printed at 09:12. The live sheet has any later changes."; nothing is stored.
+- **Notes (VD-5).** `festival_day_notes`: added by holders of `festival.sheet.note` (which implies view), newest first, never edited; the box says incidents belong in an incident report. The author is kept as an account and named from it when read, as Front of house's night-report notes are, so erasure needs nothing here; the table is not trigger-append-only because notes are deleted by `festival.prune-notes` (daily 04:25) once `festival.sheet.notes-keep-for` (1 year) has passed since the festival's last day.
+- **Presets.** Front of house manager and technical manager get `sheet.note`; committee member gets `sheet.view`. Front of house's on-shift facts are the theatre's to map.
+- **Tests.** `layers/festival/tests/integration/sheets.test.ts` (which sheets, running order, sections by ability, the two-second cut, notes and pruning), plus the crew section in `layers/front-of-house/tests/integration/busy.test.ts` and the door section in `layers/box-office/tests/integration/festival-figures.test.ts`.
+
+## Festival control and the Live sheet
+
+FE-22, with AT-1, AT-3 and AT-4, and L2 (29 November 2026).
+
+- **Which festival.** `GET /api/festival/control/current` opens on the announced festival with a day, inside its season, that is today's operating day or still to come, the earliest first; a festival id may be given instead. Once its last day is past it shows "No festival is running".
+- **Tiles (AT-1).** `/live/festival` (`festival.control.view`, which implies `sheet.view`) has a tile per shown column, in column order, two across on a phone and five on a laptop: the column's square marker, what is on now (scheduled performances of the season in that space, drop-in ones by their opening hours), inside of capacity, what starts next, and a link to the space's Live sheet. Inside is the sum of `inside` from every `festival.headcount` contributor over what is on now (a contributor that throws adds nothing); capacity is core's `capacityOf`. A tile turns amber at `festival.control.warn-at` (90%) and red at capacity, with a worded badge rather than colour alone.
+- **Without counts (AT-3).** With no contributor (Box office off) the screen says "No door counts are being taken" and every tile's inside is empty, never nought.
+- **Refresh (AT-4).** Both screens read again every `festival.control.refresh` (30 seconds) and on coming back to the tab; the line under the strip says when the figures were read, and turns to a warning once they are older than twice the refresh.
+- **Live sheet (L2).** `/live/festival/<space>` reads `GET /api/festival/live/<space>` (`festival.sheet.view`): the venue-day sheet for the current festival's day, in large type, with what is on now marked and the next start counted down in minutes. Notes are added there as on the console sheet.
+- **Presets.** Front of house manager and technical manager now also get `control.view`. The spec's fact `front-of-house.leading-shift` is the theatre's to map, as the sheet facts are.
+- **Practice.** Scenarios `festival.control` (start `/live/festival`) and `festival.sheet` (start `/live/festival/{busy}`, task: leave a note). Core's new sample set `core.busy-day` adds a published season of today and tomorrow with something on in five spaces (the theatre's own first, then practice ones at tonight's venue), one of them drop-in; `festival.running` makes it an announced festival with a column per space; Box office's `box-office.door-counts` presses the door counter for what is on now so the tiles show under, amber and red. The failing "Not available just now" section of the spec's scenario is left out: practice data is real data in the store, and nothing branches on practice.
+- **Tests.** `layers/festival/tests/unit/control.test.ts` (tile state, staleness, now and next) and `layers/festival/tests/integration/control.test.ts` (tiles, amber and red from door counts, no counts with Box office off, refusal, nothing before a festival, and the Live sheet).

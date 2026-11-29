@@ -176,5 +176,21 @@
   "box-office.measures.net-of-vat": "Net takings less VAT",
   "box-office.measures.net-of-vat.help": "What was kept, less the VAT within it.",
   "box-office.ready-made.sales-and-attendance": "Sales and attendance",
-  "box-office.ready-made.sales-and-attendance.description": "Tickets sold and complimentary, who came, capacity filled and takings, by performance."
+  "box-office.ready-made.sales-and-attendance.description": "Tickets sold and complimentary, who came, capacity filled and takings, by performance.",
+  "box-office.report-keys.ticket-type": "Ticket type",
+  "box-office.report-keys.channel": "Where it was sold",
+  "box-office.report-keys.channels.online": "Online",
+  "box-office.report-keys.channels.desk": "At the desk",
+  "box-office.report-keys.channels.phone": "By phone",
+  "box-office.figures.inside": "Inside",
+  "box-office.measures.headcount-in": "Counted in",
+  "box-office.measures.headcount-in.help": "People counted in with the door counter, ticketed or not. Never added to Admitted.",
+  "box-office.measures.walk-ups": "Walk-ups",
+  "box-office.measures.walk-ups.help": "People counted in with the door counter at timed performances.",
+  "box-office.sheet.door": "Door",
+  "box-office.sheet.time": "Time",
+  "box-office.sheet.event": "Event",
+  "box-office.sheet.admitted": "Admitted",
+  "box-office.sheet.walk-ups": "Walk-ups",
+  "box-office.sheet.inside": "Inside"
 }
