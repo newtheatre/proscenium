@@ -66,10 +66,16 @@ export default defineModule({
       terms: ['Blackout', 'Piano', 'Projector', 'Sprung floor', 'Haze allowed', 'Live band', 'Fly bars', 'Wheelchair access to the stage'].map(label => ({ slug: label.toLowerCase().replaceAll(' ', '-'), label })),
     }],
     'core.navigation': [
+      { id: 'programme-planning.mine', menu: 'account', group: 'theatre', to: '/account/entries', icon: 'i-lucide-clapperboard', ability: 'signed-in', order: 46, count: 'programme-planning.mine', hideEmpty: true },
       { id: 'programme-planning.plans', menu: 'console', group: 'programme', section: 'everyday', to: '/console/programme', match: '/console/programme/plans', icon: 'i-lucide-layout-dashboard', ability: 'programme-planning.plan.view', order: 5 },
       // Screen 11, PP-23: set up from the board's cog as well as in Admin.
       { id: 'programme-planning.spaces', menu: 'admin', group: 'modules', to: '/admin/modules/programme-planning/spaces', icon: 'i-lucide-door-open', ability: 'programme-planning.plan.manage', order: 70, settingsIn: ['programme-planning.plans'] },
     ],
+    // Screen 12, PP-22: My entries, shown to somebody who has applied.
+    'core.account-section': [
+      { id: 'programme-planning.mine', target: 'account' as const, side: 'audience' as const, ability: 'signed-in', component: 'ProgrammePlanningMine', order: 46, to: '/account/entries', icon: 'i-lucide-clapperboard', count: 'programme-planning.mine', hideEmpty: true },
+    ],
+    'core.count': [{ id: 'programme-planning.mine', file: 'mine' }],
     'core.record-resolver': [
       { id: 'programme-planning.plan', file: 'plan' },
       { id: 'programme-planning.entry', file: 'entry' },

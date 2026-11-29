@@ -140,3 +140,11 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - **Severity.** Every warning now says `hard`, `note` and its `key`. Hard warnings label the block "Will not publish"; a soft one still asking for attention labels it "Needs a look"; notes are said in the day's list and ask for nothing. The publish review lists only soft warnings still asking for attention.
 - **W11, acknowledging (PP-16).** `POST /api/programme-planning/plans/<id>/acknowledgements` with `key` and an optional `note`, or `withdraw: true`, under `placement.manage`. Rows are appended; the latest for a key stands. A hard warning or a note refuses with `programme-planning.warning.hard`. The key is the kind, the placement and core's `shortHash` of every fact the warning rests on (both shows' times, the changeover, the windows, the need), so moving either show, or changing a window, makes a new warning that asks again. In the day's list, each soft warning is acknowledged from the placement's menu, with a note, or the acknowledgement withdrawn.
 - **W7 (in two places)** waits for the entry's people (PP-09); warnings on pencils and the board's side panel of warnings come later.
+
+## As built: My entries, screen 12 and PP-22 (29 November 2026)
+
+- **`/account/entries`**, "My entries", and a card on My account shown only to somebody who has applied (`core.account-section` `programme-planning.mine`, counted by `core.count` `programme-planning.mine`). Each entry the person applied for, newest first, with its season and its state in plain words: Being considered, Accepted, Not this time, Withdrawn.
+- **Slots** show only once the act has been told of them (a placement with `told_fingerprint`) and while the performance is scheduled, as start, end, space and venue (`GET /api/programme-planning/mine`). Until then the entry says what happens next.
+- Nothing a reviewer or programmer wrote is read: no staff note, scores or warnings. Entries are found through the account scope, so a merged account sees its other half's.
+- **Who.** The route is open to anyone signed in and answers only their own entries, which is what `entry.view-own` (part 6) describes; no separate ability is declared.
+- **Not yet:** entries a person is a contact on (they come with `entry_people`), and the told slots fill once telling acts (PP-20, PP-21) is built.

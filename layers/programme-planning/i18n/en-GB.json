@@ -257,5 +257,21 @@
   "programme-planning.acknowledge.note": "Note",
   "programme-planning.acknowledge.note-help": "Optional. Why it can stand, for whoever looks next.",
   "programme-planning.acknowledge.save": "Acknowledge",
-  "programme-planning.acknowledge.done": "{warning} on {title} acknowledged"
+  "programme-planning.acknowledge.done": "{warning} on {title} acknowledged",
+  "programme-planning.mine.title": "My entries",
+  "programme-planning.mine.description": "The shows and acts you have put forward, how each one stands and, once we have told you, when and where it is on.",
+  "programme-planning.mine.latest": "{title}: {state}",
+  "programme-planning.mine.line": "{season} · {state}",
+  "programme-planning.mine.slot": "{starts} to {ends}, {space}, {venue}",
+  "programme-planning.mine.state.candidate": "Being considered",
+  "programme-planning.mine.state.accepted": "Accepted",
+  "programme-planning.mine.state.declined": "Not this time",
+  "programme-planning.mine.state.withdrawn": "Withdrawn",
+  "programme-planning.mine.next.candidate": "The programmers are still deciding. We will tell you when they have.",
+  "programme-planning.mine.next.accepted": "We will tell you when and where it is on once the programme is published.",
+  "programme-planning.mine.next.declined": "Thank you for putting it forward.",
+  "programme-planning.mine.next.withdrawn": "This entry has been withdrawn.",
+  "programme-planning.mine.none.title": "No entries",
+  "programme-planning.mine.none.description": "When you put a show or an act forward in a call, it appears here.",
+  "programme-planning.navigation.mine.label": "My entries"
 }
