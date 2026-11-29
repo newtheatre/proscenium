@@ -4,16 +4,7 @@
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ started: [claimId: string] }>()
 const { t } = useT()
-const { toLocal } = useDates()
-const formEl = useFormRef('formEl')
-const { refusal, fresh, post } = useDeclarationPost(formEl)
-const today = () => toLocal(Date.now()).slice(0, 10) // not-policy: the date part of a local date and time
-const form = reactive({ upTo: today() })
-watch(open, (now) => {
-  if (!now) return
-  form.upTo = today()
-  fresh()
-})
+const { formEl, refusal, post, form, today } = useClaimForm(open, day => ({ upTo: day }))
 
 async function start() {
   const made = await post<{ claimId: string }>('/api/fundraising/claims', { upTo: form.upTo }, t('fundraising.claim.started'))

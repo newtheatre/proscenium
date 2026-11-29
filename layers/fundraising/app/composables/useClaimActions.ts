@@ -14,7 +14,7 @@ export function useClaimActions(claimId: Ref<string>, done: () => unknown) {
     refusal.value = null
     busy.value = step
     try {
-      await $api(`/api/fundraising/claims/${claimId.value}/${step}`, { method: 'POST', headers: { 'idempotency-key': crypto.randomUUID() } })
+      await $api(`/api/fundraising/claims/${claimId.value}/step`, { method: 'POST', body: { step }, headers: { 'idempotency-key': crypto.randomUUID() } })
       toast.add({ title: t(`fundraising.claim.done.${step}`), color: 'success' })
       await done()
     }

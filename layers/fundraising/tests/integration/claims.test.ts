@@ -9,10 +9,7 @@ import defaultFund from '../../server/listeners/default-fund'
 import listGet from '../../server/api/fundraising/claims/index.get'
 import startPost from '../../server/api/fundraising/claims/index.post'
 import oneGet from '../../server/api/fundraising/claims/[id]/index.get'
-import refreshPost from '../../server/api/fundraising/claims/[id]/refresh.post'
-import readyPost from '../../server/api/fundraising/claims/[id]/ready.post'
-import reopenPost from '../../server/api/fundraising/claims/[id]/reopen.post'
-import cancelPost from '../../server/api/fundraising/claims/[id]/cancel.post'
+import stepPost from '../../server/api/fundraising/claims/[id]/step.post'
 import submitPost from '../../server/api/fundraising/claims/[id]/submit.post'
 import paidPost from '../../server/api/fundraising/claims/[id]/paid.post'
 import scheduleGet from '../../server/api/fundraising/claims/[id]/schedule.get'
@@ -22,10 +19,7 @@ const handle = server({
   'GET /api/fundraising/claims': listGet,
   'POST /api/fundraising/claims': startPost,
   'GET /api/fundraising/claims/:id': oneGet,
-  'POST /api/fundraising/claims/:id/refresh': refreshPost,
-  'POST /api/fundraising/claims/:id/ready': readyPost,
-  'POST /api/fundraising/claims/:id/reopen': reopenPost,
-  'POST /api/fundraising/claims/:id/cancel': cancelPost,
+  'POST /api/fundraising/claims/:id/step': stepPost,
   'POST /api/fundraising/claims/:id/submit': submitPost,
   'POST /api/fundraising/claims/:id/paid': paidPost,
   'GET /api/fundraising/claims/:id/schedule': scheduleGet,
@@ -71,7 +65,10 @@ async function gift(amountMinor: number, receivedOn: string, declarationId: stri
 const status = async (id: string) => (await rows<{ gift_aid: string }>('SELECT gift_aid FROM fundraising_donations WHERE id = ?', id))[0]!.gift_aid
 const balance = async (key: string, scope?: string) => (await rows<{ total: number }>(
   "SELECT coalesce(sum(e.amount_minor), 0) AS total FROM finance_entries e JOIN finance_accounts a ON a.id = e.account_id WHERE a.system_key = ? AND coalesce(a.scope, '') = ?", key, scope ?? ''))[0]!.total
-const step = (id: string, name: string, actor: Who = officer, body?: unknown) => req('POST', `/api/fundraising/claims/${id}/${name}`, body, actor)
+const PREPARING = ['refresh', 'ready', 'reopen', 'cancel']
+const step = (id: string, name: string, actor: Who = officer, body?: unknown) => PREPARING.includes(name)
+  ? req('POST', `/api/fundraising/claims/${id}/step`, { step: name }, actor)
+  : req('POST', `/api/fundraising/claims/${id}/${name}`, body, actor)
 
 let ada = ''
 let big = ''

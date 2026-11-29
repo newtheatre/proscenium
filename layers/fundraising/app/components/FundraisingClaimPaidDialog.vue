@@ -5,19 +5,9 @@ const props = defineProps<{ claimId: string, claimedMinor: number, currency: str
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ done: [] }>()
 const { t } = useT()
-const { toLocal } = useDates()
-const formEl = useFormRef('formEl')
-const { refusal, fresh, post } = useDeclarationPost(formEl)
-const today = () => toLocal(Date.now()).slice(0, 10) // not-policy: the date part of a local date and time
-const blank = () => ({ paidMinor: props.claimedMinor as number | null, paidOn: today(), providerAccountId: props.accounts.length === 1 ? props.accounts[0]!.id : undefined as string | undefined, reference: '', reason: '' })
-const form = reactive(blank())
+const { formEl, refusal, post, form, today } = useClaimForm(open, day => ({ paidMinor: props.claimedMinor as number | null, paidOn: day, providerAccountId: props.accounts.length === 1 ? props.accounts[0]!.id : undefined as string | undefined, reference: '', reason: '' }))
 const differs = computed(() => form.paidMinor !== null && form.paidMinor !== props.claimedMinor)
 const accountItems = computed(() => props.accounts.map(a => ({ value: a.id, label: a.label })))
-watch(open, (now) => {
-  if (!now) return
-  Object.assign(form, blank())
-  fresh()
-})
 
 const validate = () => needs({ paidMinor: form.paidMinor, paidOn: form.paidOn, providerAccountId: form.providerAccountId, reference: form.reference.trim(), ...(differs.value ? { reason: form.reason.trim() } : {}) })
 
