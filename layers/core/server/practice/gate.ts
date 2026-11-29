@@ -91,6 +91,6 @@ export async function tickTasks(scenarioId: string, answer?: PracticeAnswer): Pr
     if (passed.has(task.id) || !checks[task.id]) continue
     if (await checks[task.id]!(context)) now.push(task.id)
   }
-  if (now.length) await env.DB.batch(now.map(id => env.DB.prepare('INSERT OR IGNORE INTO core_practice_task_results (task_id, passed_at) VALUES (?, ?)').bind(id, nowMs())))
+  if (now.length) await env.DB.batch(now.map(id => env.DB.prepare('INSERT OR IGNORE INTO core_practice_task_results (task_id, passed_at) VALUES (?, ?)').bind(id, nowMs()))) // outside-unit: the practice store's own bookkeeping
   return now
 }
