@@ -1,7 +1,7 @@
 // EL-05 and EL-06: standing for election, the returning officer's decision, the re-check at close
 // (N1) and candidates seen only once nominations have closed (N8).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { newId, nowMs, setAccessProvider, setClock } from '#kit'
+import { createUnit, newId, nowMs, setAccessProvider, setClock } from '#kit'
 import { resetRateLimits } from '#kit/ratelimit'
 import { env, inContext, person, rows, server, setModule, testAccess } from '../../../../tests/integration/helpers'
 import createPost from '../../server/api/elections/index.post'
@@ -49,7 +49,7 @@ async function req<T = any>(method: string, path: string, body?: object, actor: 
   const r = await handle(new Request(`https://test${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }))
   return { status: r.status, body: await r.json() as T }
 }
-const run = () => inContext(() => advance())
+const run = () => inContext(() => advance(createUnit().view(), { dueAt: nowMs() }) as Promise<void>)
 const at = (offset: number) => setClock(NOW + offset)
 const stateOf = async (id: string) => (await rows<{ state: string, rejection_reason: string | null }>('SELECT state, rejection_reason FROM elections_nominations WHERE id = ?', id))[0]!
 
