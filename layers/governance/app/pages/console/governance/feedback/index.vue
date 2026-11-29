@@ -16,6 +16,8 @@ const forwarding = ref<FeedbackRow | null>(null)
 const forwardOpen = computed({ get: () => !!forwarding.value, set: (v) => { if (!v) forwarding.value = null } })
 const triage = useFeedbackTriage(refresh, (r) => { forwarding.value = r })
 const stateItems = computed(() => [{ value: 'all', label: t('governance.feedback-queue.all') }, ...FEEDBACK_STATES.map(value => ({ value, label: t(`governance.feedback-states.${value}`) }))])
+// The name carries the choice shown, so a speech-input user can say what they see (label-content-name-mismatch).
+const stateName = computed(() => `${t('governance.feedback-queue.filter-state')}: ${stateItems.value.find(i => i.value === state.value)?.label ?? ''}`)
 const TONES = { new: 'info', acknowledged: 'warning', forwarded: 'warning', done: 'success', dismissed: 'neutral' } as const
 const line = (r: FeedbackRow) => [t(`governance.feedback-kinds.${r.kind}`), r.reporter, r.pagePath, dateTime(r.createdAt)].join(' · ')
 async function forward(report: FeedbackRow, link: string) {
@@ -30,7 +32,7 @@ async function forward(report: FeedbackRow, link: string) {
         v-model="state"
         value-key="value"
         :items="stateItems"
-        :aria-label="t('governance.feedback-queue.filter-state')"
+        :aria-label="stateName"
         class="min-w-48"
       />
     </template>
