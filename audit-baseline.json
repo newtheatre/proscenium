@@ -37,7 +37,6 @@
     "route DELETE /api/core/me/sessions/:id",
     "route GET /api/budgets/budgets/new",
     "route GET /api/core/me/access",
-    "route GET /api/core/sign-in/:provider/callback",
     "route GET /api/core/vocabularies",
     "route GET /api/payments/handoff/:attempt/:proof",
     "route GET /api/payments/refunds/decline-reasons",
@@ -101,7 +100,6 @@
     "route POST /api/core/setup/passkey",
     "route POST /api/core/setup/start",
     "route POST /api/core/sign-in/email",
-    "route POST /api/core/sign-in/link",
     "route POST /api/core/sign-in/passkey/options",
     "route POST /api/core/sign-out",
     "route POST /api/core/venues",
@@ -163,7 +161,6 @@
     "route PUT /api/front-of-house/checklists/:id",
     "route PUT /api/front-of-house/duties/:id",
     "route PUT /api/front-of-house/emergency-cards/:venueId",
-    "task core.record-policy-versions",
     "task core.sweep-identity",
     "task core.sweep-notifications"
   ],
