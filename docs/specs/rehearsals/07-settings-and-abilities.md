@@ -22,7 +22,7 @@ All are changed by holders of `rehearsals.settings.manage`. Audience `members` m
 | `rehearsals.rooms.warn-before` | duration | 48h | 1h to 14d | Rooms | staff | Rule B6: a room still requested this close is flagged |
 | `rehearsals.attendance.enabled` | boolean | false |  | Attendance and reports | staff | Rule A3 |
 | `rehearsals.reports.send-to` | choice | team-without-cast | team, team-without-cast, leads | Attendance and reports | staff | Rule R2. Leads means Productions' lead positions only |
-| `rehearsals.attendance.keep-for` | duration | 2y | 90d to 7y | Keeping data | staff | How long a person's call row (response and attendance) is kept after the call |
+| `rehearsals.attendance.keep-for` | duration | 2y | 90d to 7y | Keeping data | public, quotable (the privacy policy quotes it) | How long a person's call row (response and attendance) is kept after the call |
 
 Changing a setting never rewrites a call. The defaults suit an evening-rehearsing student society and an amateur company alike, so the presets change none of them except as listed below.
 

@@ -1,14 +1,15 @@
 // The planner (screen P1): one week of a production's calls on the shared calendar, drafts outlined,
-// the week chosen in the address, and the call open in the editor named there too (`call`, or `new` with a day).
+// the week chosen in the address, the call open in the editor named there too (`call`, or `new` with a day);
+// a manager's calls still to come can be dragged to another day.
 import { parseDate, today } from '@internationalized/date'
 import type { SeenCall, SeenSchedule } from '../../server/schedule-view'
 
-interface BoardItem { id: string, title: string, detail?: string, day: string, startsAt: number, endsAt: number, colour: 1 | 5 | 8, state: { label: string, edge: 'solid' | 'dashed' | 'dotted', usual?: boolean }, to: string }
+interface BoardItem { id: string, title: string, detail?: string, day: string, startsAt: number, endsAt: number, colour: 1 | 5 | 8, state: { label: string, edge: 'solid' | 'dashed' | 'dotted', usual?: boolean }, to: string, movable: boolean }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/ // not-policy: a date's shape
 const one = (v: unknown) => (Array.isArray(v) ? v[0] : v) as string | undefined
 
-export async function usePlanner(productionId: () => string, kinds: () => { id: string, label: string }[]) {
+export async function usePlanner(productionId: () => string, kinds: () => { id: string, label: string }[], canManage: () => boolean) {
   const { t } = useT()
   const dates = useDates()
   const route = useRoute()
@@ -47,6 +48,7 @@ export async function usePlanner(productionId: () => string, kinds: () => { id: 
     colour: c.state === 'cancelled' ? 8 : c.roomState === 'lost' || c.roomUnconfirmed ? 5 : 1,
     state: { label: t(`rehearsals.planner.state.${c.state}`), edge: c.state === 'draft' ? 'dashed' : c.state === 'cancelled' ? 'dotted' : 'solid', usual: c.state === 'published' },
     to: callLink(c.id),
+    movable: canManage() && (c.state === 'draft' || c.state === 'published') && c.startsAt > Date.now(),
   })))
 
   // The editor: a call named in the address, or a new one on a day.
