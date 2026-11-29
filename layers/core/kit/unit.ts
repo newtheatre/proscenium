@@ -21,7 +21,7 @@ import { unitRecord } from './audit-units'
 import { fieldChanges, type ChangeInput, type FieldChange } from './audit-changes'
 
 export type RecordRef = { type: string, id: string } | readonly [string, string]
-export const AUDIT_ACTIONS = ['create', 'update', 'delete', 'state', 'grant', 'sign-in', 'export', 'erase', 'read'] as const
+export const AUDIT_ACTIONS = ['create', 'update', 'delete', 'state', 'grant', 'sign-in', 'export', 'erase', 'read', 'refuse'] as const
 export type AuditAction = typeof AUDIT_ACTIONS[number]
 
 export interface AuditEntry {

@@ -82,6 +82,32 @@ An audit entry (`unit.audit()`) may say two things more than its action, record 
   `updatedAt` is left out. A module that listed changed fields in its detail (`detail.fields`)
   still shows them in the history panel, without values.
 
+## Refused attempts
+
+When a signed-in person asks for something their abilities do not allow, the route's check records
+the attempt before refusing it: a unit record and an entry with the action `refuse`, the ability
+asked for, `allowed_by` `refused`, the refusal's code in the detail, and the record when its id looks
+like an id (an address can hold anything, so anything else is left out). A visitor who is not signed
+in is not recorded; that is the rate limit's work. The log's view **Refused** and its **Allowed by**
+filter show them, headed "Refused: <what they asked for>".
+
+## In a person's download
+
+A person's data download (ID-15) already holds what they did, in full, through the audit tables'
+actor columns. It also holds `records/core/done-to-your-records.json`: every entry about them (their
+account, or naming them as its subject) made by someone else, with when, what, which record, the
+ability and what allowed it, and who did it only as a kind ("another person", background work, the
+system), never by name.
+
+## Keeping it
+
+Audit entries and unit records are kept for `core.retention.audit` (seven years; at least one, at
+most ten). The daily task `core.sweep-audit` (04:15) deletes the older ones, at most 10,000 of each
+a night, and records that it ran. Both tables stay append-only: their delete triggers refuse any row
+younger than one year, the setting's least, so neither a wrong setting nor a stray statement can
+empty the trail. Readers that look for an old entry (an access share already offered, a merge's
+undo) see only what is still kept.
+
 ## Building it
 
 Six slices, each its own pull request:
@@ -90,7 +116,7 @@ Six slices, each its own pull request:
 2. The ratchet: CI fails on a route, job, listener or task that changes something with no audit entry, unless `audit-baseline.json` lists it; the list only shrinks.
 3. This module: the screens, the export and the ability.
 4. Who a change was about (`subject_account_id`) and which fields changed (`unit.audit({ change })`, values only for internal columns), with the Activity tab and the history panel.
-5. Refused attempts recorded, the retention sweep, and the audit in a person's data export.
+5. The retention sweep (5a), then refused attempts recorded and the audit in a person's data export (5b).
 6. Burning down the baseline.
 
 ## Tests
@@ -103,3 +129,11 @@ and itself recorded.
 `layers/audit/tests/integration/audit-log.test.ts`: the list's columns, order, filters, views and
 search; refusal without `core.audit.view`; each read recorded; one change with its causes and what it
 caused; the person lookup; the export's lines and its ability.
+
+`layers/audit/tests/integration/audit-refusals.test.ts`: a refused attempt recorded with its ability,
+code and unit record; none for a visitor; the Refused view; and the download's entries about the
+person, by others, naming no one.
+
+`tests/integration/audit-sweep.test.ts`: the sweep deletes entries and unit records older than the
+setting and keeps the rest, follows a change to the setting, records that it ran, and the triggers
+refuse to delete a row younger than the floor.

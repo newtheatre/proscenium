@@ -21,6 +21,7 @@ export interface BillView {
   credits: { id: string, number: string } | null
   paymentAccounts: { id: string, label: string }[]
   pay: { methods: BillPayMethod[], payee: { held: boolean, initial: string | null, lastDigits: string | null } | null } | null
+  overBudget: { position: number, lineName: string, budgetName: string, overByMinor: number }[]
 }
 
 const WAIT_MS = 1000 // not-policy: how often to look for the file check's end

@@ -224,6 +224,15 @@ at its next send rather than in the erasure step; the scope is stored as `<kind>
 resolver are not built yet. See `layers/reports/tests/integration/schedules.test.ts`,
 `layers/reports/tests/unit/cadence.test.ts` and `tests/e2e/reports-schedules.spec.ts`.
 
+REP-17 is built in Reports. `/console/reports/figures` ("Figures" in the Reports menu) reads
+`GET /api/reports/catalogue` and lists every figure the reader may read, figures per person
+included for holders of `reports.people.view`, under the module that owns it: its name, its help
+text, its unit, how its totals work (M6), what it breaks down and narrows by, and whether it counts
+per person. A search finds a figure by its name or its help. The conformance check (`bun run check`)
+fails a module whose `core.measure` or `core.person-measure` figure has no name or no
+`<label>.help` in its catalogue. See `tests/e2e/reports-figures.spec.ts` and the "figure help" tests
+in `tests/unit/checks.test.ts`.
+
 REP-18 is built in Reports for a production. Reports contributes the record tab `reports.production`
 ("Numbers") on `core.production` with `onRecord: true`, a new optional field of `core.record-tab`:
 the record tabs route takes the record's id and shows such a tab only where its ability

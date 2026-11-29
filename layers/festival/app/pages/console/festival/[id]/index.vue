@@ -39,6 +39,7 @@ const actions = computed(() => {
   const links = [
     { label: t('festival.links.board'), icon: 'i-lucide-layout-dashboard', to: `/console/programme/${data.value.season.slug}` },
     ...data.value.may.sheets ? [{ label: t('festival.links.sheets'), icon: 'i-lucide-clipboard-list', to: `/console/festival/${data.value.id}/sheets` }] : [],
+    ...data.value.may.attendance ? [{ label: t('festival.links.attendance'), icon: 'i-lucide-users', to: `/console/festival/${data.value.id}/attendance` }] : [],
   ]
   return removable.value ? [links, [{ label: t('festival.remove.button'), icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: remove }]] : [links]
 })
