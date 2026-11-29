@@ -3,9 +3,9 @@
 import { sql } from 'drizzle-orm'
 import { all, can, first, nowMs, refuse, useSetting, type Actor, type UnitView } from '#kit'
 import { notify } from '#modules/core'
-import { changeTime, history, insertBooking, moveBooking, requireBookable, requireBooking, type Booking } from './bookings'
+import { changeTime, history, insertBooking, moveBooking, requireBookable, requireBooking, type Booking, auditBookings } from './bookings'
 import { bookingEvents } from './db/schema'
-import { checkRequest, type Verdict } from './rules'
+import { checkRequest, refuseVerdict, type Verdict } from './rules'
 import { bookingWords } from './words'
 
 const SECOND = 1000 // not-policy: settings are whole seconds
@@ -70,7 +70,7 @@ export async function moveOrAsk(unit: UnitView, acting: Acting, actor: Actor, to
   const waiting = await first('SELECT 1 FROM spaces_bookings WHERE replaces_id = ? AND state = \'requested\' LIMIT 1', booking.id)
   if (waiting) refuse('spaces.booking.change-waiting', 'A change to this booking is already waiting for a decision.', { status: 409, remedy: 'Withdraw it first.' })
   const verdict = await checkRequest(actor, { bookableId: to.bookableId, purposeId: booking.purposeId, startsAt: to.startsAt, endsAt: to.endsAt, productionId: booking.productionId, bookedFor: booking.bookedFor, overrideReason: to.overrideReason, replaces: booking.id })
-  if (verdict.outcome === 'refused') refuse(verdict.code!, verdict.reason!, { status: verdict.code === 'spaces.clash' ? 409 : 422, remedy: verdict.remedy }) // not-policy: HTTP statuses
+  if (verdict.outcome === 'refused') refuseVerdict(verdict)
   const bookable = await requireBookable(to.bookableId)
   const by = actor.accountId ?? null
   if (verdict.outcome === 'confirm') {
@@ -80,6 +80,7 @@ export async function moveOrAsk(unit: UnitView, acting: Acting, actor: Actor, to
   const bookingId = insertBooking(unit, {
     bookable, purposeId: booking.purposeId, startsAt: to.startsAt, endsAt: to.endsAt, state: 'requested', bookedFor: booking.bookedFor, requestedBy: by!,
     title: booking.title, notes: booking.notes, attendees: booking.attendees, productionId: booking.productionId, replacesId: booking.id,
+    origin: booking.originType ? { type: booking.originType, id: booking.originId! } : null,
     overrideReason: verdict.overridden.length ? to.overrideReason : null, bumps: !!verdict.bumps,
   }, by)
   return { bookingId, state: 'requested', verdict }
@@ -123,6 +124,7 @@ export async function sweepBookings(unit: UnitView, limit: number): Promise<{ co
     unit.add(sql`UPDATE spaces_bookings SET state = ${to}, updated_at = ${at} WHERE id IN (SELECT value FROM json_each(${ids})) AND state = ${from}`)
       .expect(rows.length, { code: 'spaces.sweep.moved', reason: 'A booking changed during the sweep.' })
     unit.insertSet(bookingEvents, rows.map(r => ({ bookingId: r.id, kind: to, actor: null, at })))
+    auditBookings(unit, rows.map(r => r.id), to)
     unit.announce(`spaces.booking.${to}`, rows.map(r => ({ payload: { bookingId: r.id, bookableId: r.bookable_id }, record: ['spaces.booking', r.id] as const })))
   }
   // A6: the booker of a request nobody decided in time is told.

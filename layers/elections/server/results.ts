@@ -1,0 +1,122 @@
+// Declaring every result at once and making them final (EL-11; part 3, C6, C7, D1, D4, E6). A result
+// is provisional for the challenge window, then final; it never changes after that (D5).
+import { all, first, newId, nowMs, refuse } from '#kit'
+import type { Actor, UnitView } from '#kit'
+import { LIMITS } from '../shared/elections'
+import { contestsOf } from './contests'
+import type { ContestRow } from './contests'
+import { carriedBy } from './counting/motion'
+import type { ElectionRow } from './elections'
+import { logEntry } from './log'
+import { RON } from './methods'
+import type { CountOutcome } from './points/method'
+
+const SECOND = 1000 // not-policy: milliseconds in a second
+
+interface Declared { countId: string | null, elected: string[], unfilled: number, carried: boolean | null }
+
+/** E6: a seat contest without RON and no more valid candidates than seats is returned unopposed. */
+export async function unopposed(contest: ContestRow): Promise<string[] | null> {
+  if (contest.kind !== 'seats' || contest.includeRon) return null
+  const rows = await all<{ id: string }>('SELECT id FROM elections_nominations WHERE contest_id = ? AND state = \'valid\' ORDER BY ballot_name, id', contest.id)
+  return rows.length <= contest.seats ? rows.map(r => r.id) : null
+}
+
+/** C6: turnout against the election's quorum, a share being of those entitled at close (R5). */
+function quorate(election: ElectionRow, turnout: number): boolean {
+  if (election.quorumKind === 'none') return true
+  if (election.quorumKind === 'count') return turnout >= election.quorumValue!
+  return turnout * LIMITS.share >= election.quorumValue! * (election.eligibleAtClose ?? 0)
+}
+
+async function latestOutcome(contestId: string): Promise<{ id: string, outcome: CountOutcome } | null> {
+  const row = await first<{ id: string, outcome: string }>(`SELECT id, outcome FROM elections_counts c WHERE contest_id = ?
+    AND NOT EXISTS (SELECT 1 FROM elections_counts r WHERE r.recount_of = c.id) ORDER BY created_at DESC, id DESC LIMIT 1`, contestId)
+  return row ? { id: row.id, outcome: JSON.parse(row.outcome) as CountOutcome } : null
+}
+
+/** One contest's result: unopposed, by show of hands (the latest tally), or by its latest count. */
+async function resultOf(contest: ContestRow): Promise<Declared> {
+  const returned = await unopposed(contest)
+  if (returned) return { countId: null, elected: returned, unfilled: contest.seats - returned.length, carried: null }
+  if (contest.voting === 'show-of-hands') {
+    const tally = await first<{ for: number, against: number }>('SELECT "for", against FROM elections_tallies WHERE contest_id = ? ORDER BY created_at DESC, id DESC LIMIT 1', contest.id)
+    if (!tally) refuse('elections.declare.no-tally', `Record the show of hands for ${contest.title} first.`, { status: 409 })
+    return { countId: null, elected: [], unfilled: 0, carried: carriedBy(contest.threshold, tally!.for, tally!.against) }
+  }
+  const count = await latestOutcome(contest.id)
+  if (!count) refuse('elections.declare.uncounted', `Count ${contest.title} first.`, { status: 409 })
+  const { outcome } = count!
+  return { countId: count!.id, elected: outcome.elected.filter(id => id !== RON), unfilled: outcome.unfilled, carried: contest.kind === 'motion' ? !!outcome.carried : null }
+}
+
+/** C6: an inquorate contest leaves its seats unfilled and its motion not carried. */
+function inquorate(contest: ContestRow, found: Declared): Declared {
+  return { ...found, elected: [], unfilled: contest.kind === 'seats' ? contest.seats : 0, carried: contest.kind === 'motion' ? false : null }
+}
+
+function addResult(unit: UnitView, contest: ContestRow, r: Declared, figures: { quorate: boolean, turnout: number, at: number }): void {
+  const carried = r.carried === null ? null : r.carried ? 1 : 0
+  unit.add({
+    sql: `INSERT INTO elections_results (id, contest_id, count_id, state, elected, unfilled, carried, quorate, turnout, declared_at, created_at, updated_at)
+          VALUES (?, ?, ?, 'provisional', ?, ?, ?, ?, ?, ?, ?, ?)`,
+    params: [newId('elr'), contest.id, r.countId, JSON.stringify(r.elected), r.unfilled, carried, figures.quorate ? 1 : 0, figures.turnout, figures.at, figures.at, figures.at],
+  })
+}
+
+/** EL-11, D1: every contest of a closed election is declared in one unit, so no result is known early. */
+export async function declare(unit: UnitView, actor: Actor, election: ElectionRow): Promise<void> {
+  if (election.state !== 'closed') refuse('elections.declare.not-closed', 'Results are declared once voting has closed.', { status: 409 })
+  const turnout = (await first<{ n: number }>('SELECT count(*) AS n FROM elections_register WHERE election_id = ? AND voted = 1', election.id))?.n ?? 0
+  const isQuorate = quorate(election, turnout)
+  const at = nowMs()
+  const contests = await contestsOf(election.id)
+  for (const contest of contests) {
+    const found = await resultOf(contest)
+    addResult(unit, contest, isQuorate ? found : inquorate(contest, found), { quorate: isQuorate, turnout, at })
+  }
+  unit.add({ sql: 'UPDATE elections_elections SET state = \'declared\', updated_at = ?2 WHERE id = ?1 AND state = \'closed\'', params: [election.id, at] })
+    .expect(1, { code: 'elections.declare.not-closed', reason: 'Results are declared once voting has closed.' })
+  logEntry(unit, election.id, 'declared', { figures: { contests: contests.length, quorate: isQuorate ? 1 : 0, turnout }, role: 'returning-officer' })
+  unit.announce('elections.election.declared', { electionId: election.id }, { record: ['elections.election', election.id] })
+  unit.audit({ action: 'update', record: ['elections.election', election.id], detail: { state: 'declared', by: actor.accountId ? 'person' : 'system' } })
+}
+
+/** D4: the challenge window has passed for every provisional result and none has a challenge open. */
+export async function windowPassed(election: ElectionRow): Promise<boolean> {
+  const row = await first<{ waiting: number, open: number }>(`SELECT
+      coalesce(sum(r.declared_at + ?2 > ?3), 0) AS waiting, coalesce(sum(r.challenges_open), 0) AS open
+    FROM elections_results r JOIN elections_contests c ON c.id = r.contest_id WHERE c.election_id = ?1 AND r.state = 'provisional'`, election.id, election.challengeForSeconds * SECOND, nowMs())
+  return !!row && !row.waiting && !row.open
+}
+
+/** EL-11: the task makes every provisional result final when the window ends. Applying to a subject comes with EL-26. */
+export function makeFinal(unit: UnitView, election: ElectionRow): void {
+  const at = nowMs()
+  unit.add({
+    sql: `UPDATE elections_results SET state = 'final', final_at = ?2, updated_at = ?2
+          WHERE state = 'provisional' AND challenges_open = 0 AND contest_id IN (SELECT id FROM elections_contests WHERE election_id = ?1)`,
+    params: [election.id, at],
+  })
+  unit.add({ sql: 'UPDATE elections_elections SET state = \'final\', updated_at = ?2 WHERE id = ?1 AND state = \'declared\'', params: [election.id, at] })
+    .expect(1, { code: 'elections.election.moved', reason: 'Another run moved this election first.' })
+  logEntry(unit, election.id, 'made-final', { role: 'system' })
+  unit.audit({ action: 'update', record: ['elections.election', election.id], detail: { state: 'final' } })
+  unit.announce('elections.election.final', { electionId: election.id }, { record: ['elections.election', election.id] })
+}
+
+export interface PublicResult { contestId: string, title: string, kind: string, seats: number, state: string, elected: { id: string, ballotName: string }[], unfilled: number, carried: boolean | null, quorate: boolean, voidReason: string | null }
+
+/** Screen 9: each contest's live result, or its void one, with the elected by ballot name. */
+export async function resultsOf(election: ElectionRow): Promise<{ results: PublicResult[], turnout: number | null, eligible: number | null }> {
+  const rows = await all<{ contestId: string, title: string, kind: string, seats: number, state: string, elected: string, unfilled: number, carried: number | null, quorate: number, turnout: number, voidReason: string | null }>(
+    `SELECT r.contest_id AS contestId, c.title, c.kind, c.seats, r.state, r.elected, r.unfilled, r.carried, r.quorate, r.turnout, r.void_reason AS voidReason
+       FROM elections_results r JOIN elections_contests c ON c.id = r.contest_id WHERE c.election_id = ? ORDER BY c.sort_order, c.id, r.state = 'void', r.created_at`, election.id)
+  const names = new Map((await all<{ id: string, ballotName: string }>(`SELECT n.id, n.ballot_name AS ballotName FROM elections_nominations n
+    JOIN elections_contests c ON c.id = n.contest_id WHERE c.election_id = ?`, election.id)).map(n => [n.id, n.ballotName]))
+  const results = rows.map(r => ({
+    ...r, carried: r.carried === null ? null : !!r.carried, quorate: !!r.quorate,
+    elected: (JSON.parse(r.elected) as string[]).map(id => ({ id, ballotName: names.get(id) ?? '' })),
+  }))
+  return { results: results.map(({ turnout: _, ...r }) => r), turnout: rows[0]?.turnout ?? null, eligible: election.eligibleAtClose }
+}

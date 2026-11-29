@@ -45,7 +45,7 @@ Plain named exports (R3-09). Every read takes the viewer and returns only what A
 | Governance | `governance.body:<id>` | Current post holders, by subquery on `governance.member-of` | Anyone holding a post in that body |
 | Training | `training.course-waiting:<courseId>` | Everyone waiting for any upcoming session of that course, over merged accounts | Holders of `training.session.manage` |
 
-**`availability.target`**, code. `{ id, label, ability, open({ from, to, accountIds, title, contextRef }) }` returning `{ ref, link }` to a draft the owner created under its own rules.
+**`availability.target`**, code. `{ id, label, offered(actor, { groupIds }), open(unit, actor, { from, to, accountIds, groupIds, title }) }` returning `{ ref, link }` to a draft the owner created under its own rules, in the same unit. `offered` replaces a single `ability` because the owner's abilities are held per record (as built, 29 November 2026).
 
 | Contributor | Id | Label | Ability | What `open()` makes |
 | --- | --- | --- | --- | --- |

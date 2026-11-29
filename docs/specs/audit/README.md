@@ -82,6 +82,30 @@ An audit entry (`unit.audit()`) may say two things more than its action, record 
   `updatedAt` is left out. A module that listed changed fields in its detail (`detail.fields`)
   still shows them in the history panel, without values.
 
+### Bookkeeping that is not an action
+
+A table whose rows are the kit's own bookkeeping says so with `audit: { housekeeping: '<why>' }` in
+`defineTable`, and writes to it need no audit entry. That is kept to tables that are themselves a
+log, or that hold nothing anyone chose to do:
+
+- The outbox: `core_notifications`, `core_notification_deliveries`, `core_inbox_items` (with
+  whether a person has read their copy) and `core_webhook_deliveries`. They record what was sent to
+  whom; the action that sent a message is audited where it happens.
+- One-use secrets: `core_passkey_challenges` and `core_account_tokens`. The sign-in or change a
+  token leads to is audited.
+- Logs of the outside world: `core_external_calls`, `payments_webhook_events` and
+  `core_email_events_set_aside`. The payment or delivery change an event makes is audited.
+- `core_policy_versions`, the text of each policy as first seen.
+- `availability_imported_blocks`, the busy times copied from a calendar outside the site and read
+  again on a schedule. Connecting, changing, refreshing and disconnecting the calendar are audited.
+
+Everything else is tracked. Some changes have no record of their own: a sweep audits against
+`['core.task', '<task>']`, and a key against `['core.credential', '<name>']`.
+
+A module that keeps its own history of a record writes the audit entry beside it: each row of a
+room booking's history (`spaces_booking_events`) has one, and every change to a person's availability
+is audited on their `core.account` with the dates it touched.
+
 ## Refused attempts
 
 When a signed-in person asks for something their abilities do not allow, the route's check records

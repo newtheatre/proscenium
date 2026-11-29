@@ -228,8 +228,10 @@ export function checkAbilities(modules: Loaded[], registry: any): string[] {
     for (const file of moduleFiles(m)) {
       const text = readFileSync(file, 'utf8')
       for (const [, name] of text.matchAll(/(?:can|requireAbility)\([^,]+,\s*['"]([^'"]+)['"]/g)) required.add(name!)
-      // A requirement source's guards: the kit checks them on every check and holder() call.
-      for (const [, name] of text.matchAll(/\b(?:checkAbility|holderAbility):\s*['"]([^'"]+)['"]/g)) required.add(name!)
+      // A requirement source's guards, and a document kind's sign-off and create abilities: checked through can().
+      for (const [, name] of text.matchAll(/\b(?:checkAbility|holderAbility|signOffAbility|createAbility):\s*['"]([^'"]+)['"]/g)) required.add(name!)
+      // A figure names the ability its reader needs; core checks it on every read.
+      if (/contributions\/core\.(?:person-)?measure\//.test(file)) for (const [, name] of text.matchAll(/\bability:\s*['"]([^'"]+)['"]/g)) required.add(name!)
     }
   }
   for (const [key] of registry.abilities as Map<string, any>) if (!required.has(key)) problems.push(`abilities.${key}: is declared but nothing requires it`)
@@ -283,7 +285,7 @@ export function pageRoute(pagesDir: string, file: string): string {
  */
 export function checkNavigation(modules: Loaded[], registry: any): string[] {
   const problems: string[] = []
-  const entries: { to: string, match?: string }[] = []
+  const entries: { to: string, match?: string, menu?: string }[] = []
   for (const m of modules) {
     for (const entry of ((m.manifest.contributes ?? {}) as Record<string, any[]>)['core.navigation'] ?? []) entries.push(entry)
   }
@@ -315,7 +317,8 @@ export function checkNavigation(modules: Loaded[], registry: any): string[] {
       const prefix = `/${(dynamic === -1 ? fixed : fixed.slice(0, dynamic)).join('/')}`
       // The core settings page answers /console/<module>/settings for every module with settings.
       if (route === '/console/[module]/settings') continue
-      if (!resolveEntry(entries, prefix)) problems.push(`${rel(file)}: the page ${route} has no navigation entry; contribute one to core.navigation whose \`to\` or \`match\` covers it`)
+      // The server's guard looks only at the entries of the page's own shell's menu.
+      if (!resolveEntry(entries.filter(e => !e.menu || e.menu === shell), prefix)) problems.push(`${rel(file)}: the page ${route} has no navigation entry in the ${shell} menu; contribute one to core.navigation whose \`to\` or \`match\` covers it`)
     }
   }
   for (const [screen, key] of screens) if (!routes.has(screen)) problems.push(`settings.${key}: its home is the screen ${screen}, which is not a page`)

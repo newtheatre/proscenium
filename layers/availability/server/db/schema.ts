@@ -336,6 +336,7 @@ export const importedBlocks = defineTable('availability_imported_blocks', {
 }, {
   id: 'avib',
   realm: 'members',
+  audit: { housekeeping: 'a copy of the busy times in a calendar outside the site, read again on a schedule; connecting and disconnecting it are audited' },
   subject: { via: 'connection_id' },
   onErasure: 'delete-row',
   extra: t => [

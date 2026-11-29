@@ -133,6 +133,7 @@ export async function ensureVocabularies(moduleId?: string): Promise<number> {
     if (groupIds.size) unit.insertSet(termGroups, [...groupIds].map(([label, id], sort) => ({ id, vocabularyKey: decl.id, label, slug: slugFrom(label), sort })))
     unit.insertSet(terms, decl.terms.map((t, sort) => ({ vocabularyKey: decl.id, slug: t.slug, label: t.label, description: t.description ?? null, icon: t.icon ?? null, sort, seeded: true, groupId: t.group ? groupIds.get(t.group) ?? null : null })))
   }
+  unit.audit(missing.map(({ decl }) => ({ action: 'create', record: ['core.vocabulary', decl.id] as const, detail: { seeded: true } })))
   try {
     await unit.commit()
   }
@@ -184,8 +185,12 @@ async function adoptHeadings(declared: { module: string, decl: VocabularyDecl }[
     await topUpTerms(unit, decl, groupIds)
     if (own) unit.add(sql`UPDATE core_terms SET group_id = ${groupIds.get('Other')!} WHERE vocabulary_key = ${decl.id} AND group_id IS NULL`)
   }
+  unit.audit(todo.map(({ decl }) => ({ action: 'update', record: ['core.vocabulary', decl.id] as const, detail: { headings: true } })))
   const effects = declared.find(d => d.decl.id === 'core.staging-effect')
-  if (effects && await first("SELECT 1 FROM core_vocabularies WHERE key = 'core.staging-effect'")) await topUpTerms(unit, effects.decl, new Map())
+  if (effects && await first("SELECT 1 FROM core_vocabularies WHERE key = 'core.staging-effect'")) {
+    await topUpTerms(unit, effects.decl, new Map())
+    unit.audit({ action: 'update', record: ['core.vocabulary', 'core.staging-effect'], detail: { toppedUp: true } })
+  }
   try {
     await unit.commit()
   }

@@ -82,6 +82,7 @@ export async function requestRefund(unit: UnitView, input: RefundRequest): Promi
     params: [id, attempt.id, part.id, input.amountMinor, oneStep ? 'approved' : 'requested', `payments:refund:${id}`, input.requestedBy, limit, oneStep ? input.requestedBy : null, at, at],
   })
   unit.announce('payments.refund.requested', { refundId: id, partId: part.id, owner: ownerOf(part) }, { record: ['payments.refund', id] })
+  unit.audit({ action: 'create', record: ['payments.refund', id], detail: { attemptId: attempt.id, amountMinor: input.amountMinor, approved: oneStep } })
   if (oneStep && await integrated(attempt)) unit.enqueue('payments.send-refund', { refundId: id })
   return { refundId: id, state: oneStep ? 'approved' : 'requested' }
 }
@@ -97,6 +98,7 @@ export async function approveRefund(unit: UnitView, refundId: string, approver: 
   }
   unit.add({ sql: "UPDATE payments_refunds SET state = 'approved', approved_by = ?, updated_at = ? WHERE id = ? AND state = 'requested'", params: [approver, nowMs(), refund.id] })
     .expect(1, { code: 'payments.refund.not-requested', reason: 'This refund is no longer waiting for approval.' })
+  unit.audit({ action: 'state', record: ['payments.refund', refund.id], detail: { to: 'approved' } })
   const attempt = (await first<AttemptRow>('SELECT * FROM payments_attempts WHERE id = ?', refund.attempt_id))!
   if (await integrated(attempt)) unit.enqueue('payments.send-refund', { refundId: refund.id })
 }
@@ -112,6 +114,7 @@ export async function declineRefund(unit: UnitView, refundId: string, by: string
     WHERE id = ${refundId} AND state = 'requested' AND ${assertTerm(reasonTermId, 'payments.refund-decline-reason')}`)
     .expect(1, { code: 'payments.refund.cannot-decline', reason: 'This refund is not waiting for approval, or that reason is not on the list.' })
   if (part) unit.announce('payments.refund.failed', { refundId, partId: part.id, owner: ownerOf(part) }, { record: ['payments.refund', refundId] })
+  unit.audit({ action: 'state', record: ['payments.refund', refundId], detail: { to: 'declined', reasonTermId } })
 }
 
 /** The refund's posting: the money out of its clearing account, and what the owner's sale credited back. */
@@ -123,6 +126,7 @@ async function succeed(unit: UnitView, refund: RefundRow, providerRef?: string) 
   unit.add({ sql: "UPDATE payments_refunds SET state = 'succeeded', provider_ref = coalesce(provider_ref, ?), updated_at = ? WHERE id = ? AND state IN ('approved', 'sent')", params: [providerRef ?? null, at, refund.id] })
     .expect(1, { code: 'payments.refund.already-answered', reason: 'This refund already has its answer.' })
   unit.announce('payments.refund.succeeded', { refundId: refund.id, partId: part.id, owner: ownerOf(part) }, { record: ['payments.refund', refund.id] })
+  unit.audit({ action: 'state', record: ['payments.refund', refund.id], detail: { to: 'succeeded' } })
   // Test money posts nothing, going out as coming in.
   if (await isTestMoney(intent.id, attempt)) return
   let back: EntryInput[]
@@ -159,12 +163,14 @@ export async function answerRefund(refundId: string, answer: RefundAnswer): Prom
   else if (answer.state === 'pending') {
     if (refund.state === 'sent') return
     view.add({ sql: "UPDATE payments_refunds SET state = 'sent', provider_ref = coalesce(provider_ref, ?), updated_at = ? WHERE id = ? AND state = 'approved'", params: [answer.providerRef ?? null, at, refund.id] })
+    view.audit({ action: 'state', record: ['payments.refund', refund.id], detail: { to: 'sent' } })
   }
   else {
     const part = (await partOf(refund.part_id))!
     view.add({ sql: "UPDATE payments_refunds SET state = 'failed', provider_ref = coalesce(provider_ref, ?), updated_at = ? WHERE id = ? AND state IN ('approved', 'sent')", params: [answer.providerRef ?? null, at, refund.id] })
       .expect(1, { code: 'payments.refund.already-answered', reason: 'This refund already has its answer.' })
     view.announce('payments.refund.failed', { refundId: refund.id, partId: part.id, owner: ownerOf(part) }, { record: ['payments.refund', refund.id] })
+    view.audit({ action: 'state', record: ['payments.refund', refund.id], detail: { to: 'failed' } })
   }
   await unit.commit()
 }
@@ -246,5 +252,6 @@ export async function refundInFull(unit: UnitView, intent: IntentRow, parts: Par
       SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]'), json_extract(value, '$[3]'), 'approved', json_extract(value, '$[4]'), json_extract(value, '$[5]'), json_extract(value, '$[6]'), json_extract(value, '$[6]') FROM json_each(?)`,
     params: [JSON.stringify(rows)],
   }).expect(rows.length)
+  unit.audit(rows.map(([id, attemptId, , amountMinor]) => ({ action: 'create', record: ['payments.refund', id as string] as const, detail: { attemptId, amountMinor, bySystem: true } })))
   return rows.map(r => r[0] as string)
 }

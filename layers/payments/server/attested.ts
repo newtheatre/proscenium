@@ -26,6 +26,7 @@ export function attestSucceeded(unit: UnitView, attemptId: string, by: string, a
     params: [by, at, at, attemptId],
   }).expect(1, { code: 'payments.attempt.already-answered', reason: 'This payment already has its answer.' })
   unit.add({ sql: "INSERT INTO payments_attempt_events (id, attempt_id, kind, source, by, at) VALUES (?, ?, 'attested_succeeded', 'person', ?, ?)", params: [newId('ate'), attemptId, by, at] })
+  unit.audit({ action: 'state', record: ['payments.attempt', attemptId], detail: { to: 'succeeded', attested: true } })
 }
 
 export interface AttestedSale {

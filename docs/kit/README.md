@@ -36,7 +36,9 @@ export const items = defineTable('lost_property_items', {
 ```
 
 Every column has a data class (`public`, `internal`, `personal`, `freeText`, `special`); a column
-without one fails the build. Ids are `<prefix>_<26 characters>`, sorted by creation time unless
+without one fails the build. A column limited to set values (`text(..., { enum })`) cannot be anonymised
+or redacted, because the placeholder is not one of its values and its check would stop the whole
+erasure: declare it with `{ erase: 'clear' }`. Ids are `<prefix>_<26 characters>`, sorted by creation time unless
 `random: true`. `appendOnly: true` adds database triggers that refuse updates and deletes, except
 erasure writing its placeholder. `appendOnly: { except: ['state'] }` does the same but lets the named
 columns change: a versioned row whose only moving part is its state (Companies' agreements).
@@ -297,7 +299,10 @@ the rows in a single JSON parameter, and returns the ids it made in order. Ids a
 unit does not read. Every row gives the same columns; a column no row gives takes its SQL default.
 Binary values cannot travel in a set. `announce` and `audit` take one item or a set; a set is one
 statement, plus one statement per listener for the listener jobs, and each event in it is
-delivered as its own event. A set holds at most `core.units.set-rows-limit` rows (500 by default;
+delivered as its own event. Every audit entry of a unit, from however many calls, goes in one
+statement, so auditing never pushes a unit past its limit. An entry's `action` is a kind of change
+(`create`, `update`, `delete`, `state`, `grant`, `sign-in`, `export`, `erase`, `read`, `refuse`) or
+the ability used; any other word is refused when it is added. A set holds at most `core.units.set-rows-limit` rows (500 by default;
 the setting refuses more than 2,000) and its JSON parameter at most 1 MB, a fixed kit constant,
 because row width varies by table and D1 refuses a string over 2 MB. Either limit refuses the unit
 with `core.unit.too-large` before anything is written; larger work is a job in chunks. Job messages go to the queues a
@@ -318,6 +323,9 @@ Core alone may declare `events.listens: { deliverable: '<listener>' }`, the list
 `POST /api/core/jobs/<id>/cancel`, ability `core.job.manage`) cancels a job that has not started. A
 switched-off module's jobs wait. Tasks are declared with `every`, `dailyAt` or `weeklyOn` in the
 theatre's time zone (UTC until setup sets it); the cron trigger runs only the latest due slot, once.
+A task that sweeps many items gives each its own unit with `inOwnUnits(items, work, { event, what })`:
+it answers how many committed, passes over a refusal (another run got there first) and logs anything
+else under `event`, so one bad item never holds up the rest.
 
 ## Modules, records, facts and pages
 
@@ -339,7 +347,14 @@ fact resolver may give the accounts that hold it, `defineFact(resolve, { holders
 say `pin: true`: the theatre can then map it to abilities for one named record of that type (Admin >
 Roles > Automatic access, "For one post only"), and the fact is judged against that record whatever
 record the ability is used on. The type's `core.record-resolver` offers the records to pick from
-with `choices(limit)`. A pinned mapping whose record has gone grants nothing and shows as broken. A `core.navigation` entry
+with `choices(limit)`. A pinned mapping whose record has gone grants nothing and shows as broken.
+A fact's `defaults` name its own module's or core's abilities. A module may also offer its own
+abilities to another module's fact with `factOffers: { '<fact>': ['<own ability>'] }` (R3-28), such
+as Rehearsals giving `productions.team-lead` its `rehearsals.schedule.manage`. The fact must belong
+to core or a module listed under `requires`, and the abilities must be the module's own and of risk
+normal; the registry refuses anything else. An offer is additive and made once, when both modules
+are first on, whichever comes last; it is recorded in `core_module_defaults` (kind `offer`, key
+`<module>:<fact>`) and audited, so a mapping the theatre removes is never made again. A `core.navigation` entry
 names a `menu` (account, members, console or live) and may set `hideEmpty` beside `count`; only an
 account entry may use the ability `'signed-in'`. A theatre's page may not sit under a reserved
 address prefix (`RESERVED_PREFIXES` in `scripts/checks/routes.ts`) or start with an underscore.

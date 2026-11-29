@@ -17,10 +17,12 @@ export async function openCharge(unit: UnitView, input: { membershipId: string, 
   // S5: never silently free.
   if (!price) refuse('membership-fees.price.none', 'This scheme has no fee set yet, so it cannot be joined online.', { status: 409, remedy: 'Contact the theatre to join.' })
   const at = nowMs()
+  const chargeId = newId('mfc')
   unit.add({
     sql: "INSERT INTO membership_fees_charges (id, membership_id, price_id, amount_minor, currency, tax_code, state, refunded_minor, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 'open', 0, ?, ?)",
-    params: [newId('mfc'), input.membershipId, price!.priceId, price!.amountMinor, price!.currency, price!.taxCode, at, at],
+    params: [chargeId, input.membershipId, price!.priceId, price!.amountMinor, price!.currency, price!.taxCode, at, at],
   }).expect(1, { code: 'membership-fees.charge.exists', reason: 'This membership has already been charged.' })
+  unit.audit({ action: 'create', record: ['membership-fees.charge', chargeId], detail: { membershipId: input.membershipId, kind: input.kind, amountMinor: price!.amountMinor } })
   return { priceId: price!.priceId, amountMinor: price!.amountMinor, currency: price!.currency }
 }
 
@@ -31,4 +33,5 @@ export async function voidCharge(unit: UnitView, membershipId: string): Promise<
   const intent = charge.intent_id ? await intentStatus(charge.intent_id) : null
   if (intent?.state === 'open') await cancelIntent(unit, charge.intent_id!)
   unit.add({ sql: "UPDATE membership_fees_charges SET state = 'void', intent_id = NULL, updated_at = ? WHERE id = ? AND state = 'open'", params: [nowMs(), charge.id] })
+  unit.audit({ action: 'state', record: ['membership-fees.charge', charge.id], detail: { to: 'void' } })
 }

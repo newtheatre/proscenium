@@ -1,8 +1,8 @@
 {
   "importCycles": 2,
   "duplicatedLines": 861,
-  "typeCoverageServer": 91.24,
-  "typeCoverageApp": 91.96,
+  "typeCoverageServer": 91.69,
+  "typeCoverageApp": 92.3,
   "ignoreComments": 4,
-  "auditGaps": 165
+  "auditGaps": 22
 }

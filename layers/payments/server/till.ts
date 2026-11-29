@@ -2,7 +2,8 @@
 // component. Each module with something to sell at the desk contributes a panel to
 // payments.desk-basket; the till asks each panel the seller filled in to prepare its part, in the one
 // batch that creates the intent, and then takes one payment for the total.
-import { can, nowMs, Refusal, runInContext, useContext, usePoint, type Actor, type UnitView } from '#kit'
+import { can, nowMs, Refusal, usePoint, type Actor, type UnitView } from '#kit'
+import { asOwner } from './as-owner'
 import { createIntent } from './intents'
 import type { DeskBasket } from './points/desk-basket'
 import type { PricedSale } from './points/pricing'
@@ -55,19 +56,6 @@ async function priceTogether(filled: { panel: { id: string, value: DeskBasket },
     stale = []
   }
   return { byPanel, savings: priced.applied.map(a => ({ label: a.label, code: a.code, amountMinor: a.savingMinor })) }
-}
-
-/**
- * A panel's code is its owner's, so each of its functions runs as its owner: the request is Payments',
- * but what a panel signs or reads under its module's name is its own to use. The unit still commits
- * in Payments' context.
- */
-function asOwner(module: string, basket: DeskBasket): DeskBasket {
-  const wrapped = Object.entries(basket).map(([name, member]) => [
-    name,
-    typeof member === 'function' ? (...args: unknown[]) => runInContext({ ...useContext(), module }, () => member.apply(basket, args)) : member,
-  ])
-  return Object.fromEntries(wrapped) as DeskBasket
 }
 
 /** The panels the seller may use, in order. */

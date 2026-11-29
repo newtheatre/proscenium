@@ -164,6 +164,7 @@ export const accountTokens = defineTable('core_account_tokens', {
   usedAt: col.timestamp('used_at'),
 }, {
   id: 'tok',
+  audit: { housekeeping: 'one-use sign-in and confirmation tokens; what a token leads to is audited' },
   random: true,
   realm: 'operational',
   subject: { account: 'account_id', unlinked: 'staff' },
@@ -182,6 +183,7 @@ export const passkeyChallenges = defineTable('core_passkey_challenges', {
   usedAt: col.timestamp('used_at'),
 }, {
   id: 'pch',
+  audit: { housekeeping: 'one-use passkey challenges; the sign-in or passkey change they lead to is audited' },
   random: true,
   realm: 'operational',
   subject: { account: 'account_id', unlinked: 'staff' },
@@ -251,13 +253,13 @@ export const factAbilities = defineTable('core_fact_abilities', {
 }, { realm: 'operational', extra: t => [primaryKey({ columns: [t.fact, t.ability, t.pinnedRecord] })] })
 
 /**
- * The defaults a module brings (a fact's default abilities, a preset role, an access purpose switched
- * on for the people already on the scheme) that have been offered
+ * The defaults a module brings (a fact's default abilities, abilities offered to another module's fact,
+ * a preset role, an access purpose switched on for the people already on the scheme) that have been offered
  * to this site, one row each, so each is offered once: a role or mapping the theatre later removes
  * is not made again when the module is switched back on or the defaults are checked after a deploy.
  */
 export const moduleDefaults = defineTable('core_module_defaults', {
-  kind: col.internal(text('kind', { enum: ['fact', 'role', 'purpose'] }).notNull()),
+  kind: col.internal(text('kind', { enum: ['fact', 'role', 'purpose', 'offer'] }).notNull()),
   key: col.internal(text('key').notNull()),
   moduleId: col.internal(text('module_id').notNull()),
   offeredAt: col.timestamp('offered_at').notNull(),

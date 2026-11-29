@@ -44,8 +44,11 @@ async function linesWithFreedom(loan: Row): Promise<LoanLine[]> {
 }
 
 export async function loanDetail(id: string, can: LoanDetail['can']): Promise<LoanDetail> {
-  const r = await first<Row & { production_id: string | null, purpose: string | null, borrower_email: string | null, decline_note: string | null }>(
-    `SELECT x.*, o.production_id, o.purpose, o.borrower_email, o.decline_note FROM (${LOAN_SELECT} WHERE o.id = ?) x JOIN inventory_loans o ON o.id = x.id`, id)
+  const r = await first<Row & { production_id: string | null, purpose: string | null, borrower_email: string | null, decline_note: string | null, more_time_on: string | null }>(
+    `SELECT x.*, o.production_id, o.purpose, o.borrower_email, o.decline_note, o.more_time_on FROM (${LOAN_SELECT} WHERE o.id = ?) x JOIN inventory_loans o ON o.id = x.id`, id)
   if (!r) return refuse('inventory.loan.not-found', 'There is no such loan.', { status: 404 })
-  return { ...toRow(r), productionId: r.production_id, purpose: r.purpose, borrowerEmail: r.borrower_email, declineNote: r.decline_note, lineList: await linesWithFreedom(r), can }
+  return {
+    ...toRow(r), productionId: r.production_id, purpose: r.purpose, borrowerEmail: r.borrower_email, declineNote: r.decline_note, moreTimeOn: r.more_time_on,
+    lineList: await linesWithFreedom(r), can,
+  }
 }
