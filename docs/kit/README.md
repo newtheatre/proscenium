@@ -378,7 +378,9 @@ A module answers figures about its own records through `core.measure`, one file 
 count, money, minutes or percent; `combine` is sum, distinct or level; `by` lists the breakdowns it
 answers, the shared ones (`performance`, `production`, `season`, `collection`, `venue`, `space`,
 `day`, `week`, `month`, `committee-year`) or the module's own `<module>.<noun>`; `filters` the keys
-it narrows by. `read(query)` answers `{ rows: [{ keys, value, currency? }] }` or `'unsupported'`.
+it narrows by. `label` is a catalogue key, and the module's catalogue needs `<label>.help`, a
+sentence saying what the figure counts for the Figures catalogue; `bun run check` fails without it.
+`read(query)` answers `{ rows: [{ keys, value, currency? }] }` or `'unsupported'`.
 A ratio has no read: `ratio: { of, over }` names two figures and core divides them group by group,
 leaving out a group with nothing under it. The registry refuses a figure not named under its module,
 an ability nobody declares, another module's own key, and a ratio of a figure that does not exist or

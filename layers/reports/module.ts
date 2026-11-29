@@ -81,6 +81,7 @@ export default defineModule({
     'core.navigation': [
       { id: 'reports.reports', menu: 'console', group: 'reports', section: 'everyday', to: '/console/reports', icon: 'i-lucide-chart-column', ability: 'reports.report.view', order: 10 },
       { id: 'reports.runs', menu: 'console', group: 'reports', section: 'everyday', to: '/console/reports/runs', match: '/console/reports/runs', icon: 'i-lucide-files', ability: 'reports.report.view', order: 20 },
+      { id: 'reports.figures', menu: 'console', group: 'reports', section: 'everyday', to: '/console/reports/figures', match: '/console/reports/figures', icon: 'i-lucide-sigma', ability: 'reports.report.view', order: 30 },
     ],
     'core.file-slot': [
       { id: 'reports.run-csv', owner: 'reports.run', ability: 'reports.run.view', accepts: ['csv' as const], limit: 'core.files.document-limit', access: 'record' as const, textClass: 'internal' as const, clean: false, source: 'server' as const },

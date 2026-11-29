@@ -1,0 +1,103 @@
+<!-- The Figures catalogue (REP-17): every figure this person may read, under the module that owns
+     it, with what it counts, its unit, how its totals work and what it breaks down by. -->
+<script setup lang="ts">
+definePageMeta({ layout: 'console' })
+
+interface Figure { id: string, module: string, label: string, unit: string, combine: string, by: string[], filters?: string[], ratio?: boolean }
+
+const { t } = useT()
+const { keyName } = useReportWords()
+const { nameOf } = useModuleWords()
+const { data, status, error, refresh } = await useAPI<{ figures: Figure[], people: Figure[], keys: Record<string, string> }>('/api/reports/catalogue', { key: 'reports:catalogue' })
+
+const search = ref('')
+const searching = ref(false)
+const all = computed(() => [
+  ...(data.value?.figures ?? []).map(f => ({ ...f, perPerson: false })),
+  ...(data.value?.people ?? []).map(f => ({ ...f, perPerson: true })),
+])
+const keys = (list: string[]) => list.map(k => keyName(k, data.value?.keys).toLocaleLowerCase('en-GB')).join(', ')
+const facts = (f: Figure & { perPerson: boolean }) => [
+  t(`reports.figures.units.${f.unit}`),
+  t(f.ratio ? 'reports.figures.combine.ratio' : `reports.figures.combine.${f.combine}`),
+  f.by.length ? t('reports.figures.by', { keys: keys(f.by) }) : t('reports.figures.by-none'),
+  f.filters?.length ? t('reports.figures.filters', { keys: keys(f.filters) }) : null,
+  f.perPerson ? t('reports.figures.per-person') : null,
+].filter(Boolean).join(' · ')
+const matching = computed(() => {
+  const words = search.value.trim().toLowerCase()
+  return all.value.filter(f => !words || `${t(f.label)} ${t(`${f.label}.help`)}`.toLowerCase().includes(words))
+})
+const modules = computed(() => {
+  const groups = new Map<string, typeof matching.value>()
+  for (const f of matching.value) groups.set(f.module, [...(groups.get(f.module) ?? []), f])
+  return [...groups].map(([id, figures]) => ({ id, name: nameOf(id), figures: figures.sort((a, b) => t(a.label).localeCompare(t(b.label))) }))
+    .sort((a, b) => a.name.localeCompare(b.name))
+})
+</script>
+
+<template>
+  <PageFrame
+    :title="t('reports.figures.title')"
+    :description="t('reports.figures.description')"
+    :trail="[{ label: t('reports.title'), to: '/console/reports' }]"
+    width="reading"
+  >
+    <template #primary>
+      <SearchToggle
+        v-if="all.length"
+        v-model="search"
+        v-model:open="searching"
+        :label="t('reports.figures.search')"
+      />
+    </template>
+    <DataBoundary
+      :data="data"
+      :status="status"
+      :error="error"
+      @retry="refresh()"
+    >
+      <EmptyState
+        v-if="!all.length"
+        :title="t('reports.figures.empty')"
+        :description="t('reports.figures.empty-description')"
+        icon="i-lucide-sigma"
+      />
+      <div
+        v-else
+        class="space-y-6"
+      >
+        <p
+          v-if="!matching.length"
+          class="text-sm text-muted"
+        >
+          {{ t('reports.figures.no-match', { search: search.trim() }) }}
+        </p>
+        <PageSection
+          v-for="m in modules"
+          :key="m.id"
+          :title="m.name"
+        >
+          <RecordList
+            :label="m.name"
+            flush
+          >
+            <RecordListItem
+              v-for="f in m.figures"
+              :key="`${f.perPerson}:${f.id}`"
+              :name="t(f.label)"
+              :description="t(`${f.label}.help`)"
+              align="start"
+            >
+              <template #below>
+                <p class="text-xs text-muted">
+                  {{ facts(f) }}
+                </p>
+              </template>
+            </RecordListItem>
+          </RecordList>
+        </PageSection>
+      </div>
+    </DataBoundary>
+  </PageFrame>
+</template>
