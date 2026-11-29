@@ -124,5 +124,6 @@ export default defineModule({
     // F3: published calls are commitments for other planners' warnings; each unit is a group to plan for.
     'core.person-busy': [{ id: 'rehearsals.calls', file: 'calls' }],
     'availability.group': [{ id: 'rehearsals.units', file: 'units' }],
+    'availability.target': [{ id: 'rehearsals.call', file: 'call' }],
   },
 })

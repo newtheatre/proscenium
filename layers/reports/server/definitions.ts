@@ -259,6 +259,8 @@ export async function setArchived(unit: UnitView, actor: Actor, id: string, arch
     params: archived ? [to, nowMs(), id, from] : [to, nowMs(), id, from, row.name],
   }).expect(1, archived ? undefined : NAME_TAKEN)
   unit.audit({ action: 'state', record: ['reports.definition', id], detail: { to } })
+  // Its schedules pause with it (D6).
+  if (archived) unit.add({ sql: "UPDATE reports_schedules SET state = 'paused', paused_reason = 'report-archived', next_due_at = NULL, updated_at = ? WHERE definition_id = ? AND state = 'active'", params: [nowMs(), id] })
 }
 
 export interface SavedListing { id: string, kind: DefinitionRow['kind'], name: string, description: string | null, basedOn: string | null, mine: boolean, shared: boolean, archived: boolean, editable: boolean }

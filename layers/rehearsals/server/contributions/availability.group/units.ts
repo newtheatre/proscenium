@@ -21,7 +21,7 @@ export default {
     for (const productionId of new Set(units.map(u => u.production_id))) if (await manages(viewerId, productionId)) mine.add(productionId)
     return units.filter(u => mine.has(u.production_id)).map(u => ({ id: `${PREFIX}${u.id}`, label: named(u), hint: u.production }))
   },
-  members: groupId => sql`SELECT account_id FROM rehearsals_unit_people WHERE unit_id = ${groupId.slice(PREFIX.length)}`,
+  members: groupId => sql`SELECT account_id AS id FROM rehearsals_unit_people WHERE unit_id = ${groupId.slice(PREFIX.length)}`,
   async canPlan(viewerId, groupId) {
     const unit = await first<{ production_id: string }>(`${UNITS} AND u.id = ?`, groupId.slice(PREFIX.length))
     return !!unit && manages(viewerId, unit.production_id)
