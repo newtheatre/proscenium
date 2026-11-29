@@ -304,6 +304,10 @@ export default defineModule({
       'training.evidence.decided': event({ version: 1, payload: z.object({ evidenceId: z.string(), accountId: z.string(), state: z.enum(['verified', 'rejected']) }), internal: true }),
       'training.competency.routes-changed': event({ version: 1, payload: z.object({ competencyId: z.string() }), internal: false }),
     },
+    // Each step source's confirming event, read again for that person (H2).
+    listens: {
+      'front-of-house.shadow.confirmed': 'step-source-confirmed',
+    },
   },
 
   presets: {

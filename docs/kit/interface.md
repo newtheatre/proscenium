@@ -63,7 +63,7 @@ contributes: {
   itself, has none.
 - `section` is `everyday` or `setup`; everyday entries come first in a group.
 - An entry shows only to someone holding one of its abilities (or any signed-in person, for an
-  account entry with none). `match` widens the addresses an entry covers.
+  account entry with none). `match` widens the addresses an entry covers; a `match` ending in a slash covers only the pages beneath it, so an `unlisted` entry can give a record's own pages wider abilities than its list.
 - Every page of settings gets an entry without declaring one (see "Pages of settings" in the kit
   README). A module's own page of settings is the Settings tab of its page in Admin
   (`/admin/modules/<module>`), so a module that is off takes its settings with it. No page of settings

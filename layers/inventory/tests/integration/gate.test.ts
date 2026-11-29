@@ -102,7 +102,7 @@ describe('only usable items are promised (C4)', () => {
     expect(await approve((await request(s, 1, 2, [{ itemId: going }])).id)).toBe('inventory.loan.clash')
 
     const untested = await item(s)
-    const [blocking, warning] = [`kik_${untested.slice(4)}`, `kik_${untested.slice(4, -1)}x`]
+    const [blocking, warning] = [`kik_${untested.slice(4)}b`, `kik_${untested.slice(4)}w`]
     await rows('INSERT INTO inventory_inspection_kinds (id, name, interval_days, blocks_when_overdue, created_at, updated_at) VALUES (?, ?, 365, 1, ?, ?), (?, ?, 365, 0, ?, ?)',
       blocking, `PAT ${untested}`, Date.now(), Date.now(), warning, `Visual ${untested}`, Date.now(), Date.now())
     await rows('INSERT INTO inventory_inspection_dues (item_id, kind_id, source, next_due_on) VALUES (?, ?, \'item\', ?)', untested, warning, day(0))

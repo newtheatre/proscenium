@@ -84,6 +84,32 @@ What the build settled that the parts above leave open, and where it differs fro
 - **Night report.** Box office's attendance section adds "Walk-ups counted in", "Counted out" (when any) and "Most inside at once" when the counter was used.
 - **Left for BO-74.** The `festival.*` contributions wait for Festival's points, and `core.measure` for Reports'; the Tonight hub's "Inside now" figure waits for drop-in performances.
 
+## FH-51: shadowed shifts for Training
+
+- Sign-up (SH1): someone who does not meet the duty's requirements takes a shadow place instead of
+  being refused, while `front-of-house.shifts.shadow-places` (default 1) has one free. A shadow is
+  extra to the shift's places: `places_taken` never counts it, releasing it frees none and needs no
+  cover, and the privacy recount leaves shadows out. With no shadow place free, or the setting at 0,
+  the sign-up is refused as before. A manager's assignment is unchanged (it still overrides).
+- The lead's tick (SH2): `POST /api/front-of-house/assignments/<id>/shadow { confirmed }` needs
+  `front-of-house.shadow.confirm` on the performance (a default of the `leading-shift` fact, and
+  implied by `shift.manage`), the person checked in, and the night report not yet signed off. Nobody
+  ticks their own row, Owners included, because Training never counts a self-confirmation (H3).
+  Clearing the tick sets both columns back to null in one statement.
+- `front-of-house.shadow.confirmed` (SH3) carries `{ assignmentId, accountId }`. It is declared
+  internal, as every Front of house event about a person is, though the spec's table says false.
+- `front-of-house.shadowed-shift` on `training.step-source`: params `{ dutyId }`, picked in the
+  course editor with `FrontOfHouseShadowDutyPicker`; occurrences are confirmed shadowing on that
+  duty's shifts on or after the day asked, on the performance's operating day. Training now lists the
+  event under `events.listens`, naming its `step-source-confirmed` listener.
+
+## FH-52 (busy half): who is on shift
+
+- Front of house contributes `core.person-busy`: each asked person's live places on draft or
+  published shifts, call to end, kind `shift`, firm once confirmed (a request is not), with the shift
+  as the record. Shadows count, since they are there all the same. Merged accounts are read through
+  the account scope. The `festival.sheet-section` half waits for Festival.
+
 ## C-64: a performance's video
 
 - **Where it lives.** The parser and the player and watch addresses are `layers/core/shared/video.ts`; the checks and the public window are `layers/core/server/programme/video.ts`; the player is core's `VideoPlayer` with `useVideoPlay`; the editor's fields are `PerformanceVideoFields`; the public page draws them in `PublicSiteVideos`. `docs/kit/interface.md` ("A video on a page") is the guide for Training's lesson videos.
