@@ -1,20 +1,22 @@
 <!-- The board's Day view (PP-03): spaces across, time down, for one operating day between the plan's
      first and last hour. This plan's placements are drawn in front in colour; everything else that
      takes a space (other shows, closures, room bookings) is grey behind, named only where the reader
-     may see it. At phone width it is a list by space and time. -->
+     may see it. With `movable`, a column takes a drop and a draft placement can be dragged (PP-04).
+     At phone width it is a list by space and time. -->
 <script setup lang="ts">
 import type { BoardDay, BoardItem, BoardSpace } from '../../shared/board'
+import { HOUR_PX } from '../utils/boardDrop'
 
 const props = defineProps<{
   day: BoardDay
   spaces: BoardSpace[]
   occupancy: { spaceId: string, items: BoardItem[] }[]
+  movable?: boolean
 }>()
 
 const { t, te } = useT()
 const { time } = useDates()
 const HOUR = 3_600_000 // not-policy: an hour in milliseconds
-const HOUR_PX = 56 // not-policy: drawing scale
 const EDGE = { solid: 'border-solid', dashed: 'border-dashed', dotted: 'border-dotted', double: 'border-double border-4' } as const
 const OTHER_EDGE: Record<string, keyof typeof EDGE> = { 'performance-scheduled': 'solid', 'performance-draft': 'dashed', 'closure': 'double', 'public-holiday': 'dotted' }
 
@@ -27,7 +29,7 @@ const height = computed(() => ((props.day.end - props.day.start) / HOUR) * HOUR_
 const kindWord = (kind: string) => te(`occupancy.kinds.${kind}`) ? t(`occupancy.kinds.${kind}`) : t('occupancy.kinds.other')
 
 interface Block { id: string, title: string, day: string, startsAt: number, endsAt: number, colour: 1 | 8, state: { label: string, edge: keyof typeof EDGE, usual?: boolean } }
-interface Drawn { key: string, block: Block, edge: string, when: string, top: number, height: number, mine: boolean }
+interface Drawn { key: string, block: Block, edge: string, when: string, top: number, height: number, mine: boolean, movable: boolean }
 function drawn(item: BoardItem): Drawn {
   const from = Math.max(item.from, props.day.start)
   const to = Math.min(item.to, props.day.end)
@@ -51,6 +53,7 @@ function drawn(item: BoardItem): Drawn {
     top: ((from - props.day.start) / HOUR) * HOUR_PX,
     height: Math.max(((to - from) / HOUR) * HOUR_PX, HOUR_PX / 3),
     mine,
+    movable: mine && !!props.movable && item.kind === 'performance-draft',
   }
 }
 const columns = computed(() => props.spaces.map((space) => {
@@ -147,17 +150,19 @@ const placed = computed(() => columns.value.reduce((n, c) => n + c.blocks.filter
             :class="i === 0 ? 'translate-y-0' : ''"
           >{{ time(at) }}</span>
         </div>
-        <section
+        <ProgrammePlanningBoardColumn
           v-for="c in columns"
           :key="`col-${c.space.id}`"
-          :aria-label="c.space.name"
-          class="relative border-s border-default"
+          :space-id="c.space.id"
+          :label="c.space.name"
           :style="{ height: `${height}px`, backgroundImage: `repeating-linear-gradient(to bottom, var(--ui-border) 0, var(--ui-border) 1px, transparent 1px, transparent ${HOUR_PX}px)` }"
         >
           <ul>
-            <li
+            <ProgrammePlanningBoardBlock
               v-for="b in c.blocks"
+              :id="b.block.id"
               :key="b.key"
+              :movable="b.movable"
               class="absolute inset-x-1 overflow-hidden"
               :class="b.mine ? 'z-[2]' : 'z-[1] opacity-80'"
               :style="{ top: `${b.top}px`, height: `${b.height}px` }"
@@ -168,9 +173,9 @@ const placed = computed(() => columns.value.reduce((n, c) => n + c.blocks.filter
                 :edge="b.edge"
                 class="h-full"
               />
-            </li>
+            </ProgrammePlanningBoardBlock>
           </ul>
-        </section>
+        </ProgrammePlanningBoardColumn>
       </div>
     </div>
   </div>
