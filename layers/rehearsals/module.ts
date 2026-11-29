@@ -2,7 +2,7 @@
 // rehearsal calls, who is called, their rooms through Spaces, and call sheets. The gate (RH-01 to
 // RH-04) is a call and its room booking saved, moved and cancelled together. This file grows with the build.
 import { z } from 'zod'
-import { ability, code, defineAbilities, defineModule, defineRecords, defineSettings, event, setting } from '#kit'
+import { ability, code, defineAbilities, defineModule, defineRecords, defineSettings, event, job, setting } from '#kit'
 import { tables } from './server/db/schema'
 import { CALL_KINDS, CALL_KIND_VOCABULARY, ROOM_LOST_REASONS } from './shared/states'
 import { notificationTopics, notificationTypes } from './notifications'
@@ -73,6 +73,11 @@ export default defineModule({
       'spaces.booking.cancelled': 'room-changed',
       'spaces.booking.changed': 'room-changed',
     },
+  },
+
+  jobs: {
+    // N2, N3: telling the people a published call's changes affect, gathered over rehearsals.changes.coalesce.
+    'rehearsals.tell-changes': job({ payload: z.object({ callId: z.string() }), retries: 3 }),
   },
 
   contributes: {

@@ -3,7 +3,46 @@ const members = { side: 'members' as const, channels: ['email' as const, 'inbox'
 
 export const notificationTopics = [{ id: 'rehearsals.calls', side: 'members' as const, order: 75 }]
 
+const text = 'text' as const
+const callLink = '/members/productions/{{ slug }}?tab=rehearsals&call={{ callId }}'
+const aboutCall = { production: text, call: text, when: text, slug: text, callId: text }
+const told = { category: 'transactional' as const, ...members }
+
 export const notificationTypes = [{
+  // S1, S2, S3: one message each when a sheet is issued, holding only the person's own calls.
+  id: 'rehearsals.sheet.yours',
+  ...told,
+  link: '/members/productions/{{ slug }}?tab=rehearsals',
+  variables: { production: text, number: text, intro: text, calls: text, slug: text },
+  wording: { 'en-GB': { subject: 'Call sheet {{ number }}: {{ production }}', body: '{{ intro }}\n\n{{ calls }}', action: 'See the schedule' } },
+}, {
+  // S4 and N2: a call published on its own, or someone newly called to a published one.
+  id: 'rehearsals.call.yours',
+  ...told,
+  link: callLink,
+  variables: { ...aboutCall, yours: text },
+  wording: { 'en-GB': { subject: 'Called: {{ call }}, {{ when }}', body: 'You are called to **{{ call }}** for {{ production }}.\n\n{{ yours }}', action: 'Open the call' } },
+}, {
+  // N2, N3: what changed, as it now stands, for the people it affects.
+  id: 'rehearsals.call.changed',
+  ...told,
+  link: callLink,
+  variables: { ...aboutCall, yours: text },
+  wording: { 'en-GB': { subject: 'Changed: {{ call }}, {{ when }}', body: '**{{ call }}** for {{ production }} has changed. This is how it stands now.\n\n{{ yours }}', action: 'Open the call' } },
+}, {
+  id: 'rehearsals.call.cancelled',
+  ...told,
+  link: callLink,
+  variables: { ...aboutCall, note: text },
+  wording: { 'en-GB': { subject: 'Cancelled: {{ call }}, {{ when }}', body: '**{{ call }}** for {{ production }} on {{ when }} is cancelled.\n\n{{ note }}', action: 'See the schedule' } },
+}, {
+  // N2: someone taken off a published call they had been told about.
+  id: 'rehearsals.call.uncalled',
+  ...told,
+  link: callLink,
+  variables: aboutCall,
+  wording: { 'en-GB': { subject: 'No longer called: {{ call }}, {{ when }}', body: 'You are no longer called to **{{ call }}** for {{ production }} on {{ when }}.', action: 'See the schedule' } },
+}, {
   // B5: a call's room was declined, expired, bumped or cancelled; the people called are not told.
   id: 'rehearsals.manager.room-lost',
   category: 'transactional' as const,

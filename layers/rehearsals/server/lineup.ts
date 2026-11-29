@@ -10,7 +10,18 @@ import type { Lineup } from '../shared/calls'
 
 interface Target { id: string, productionId: string, scheduleId: string, startsAt: number, endsAt: number }
 interface Called { accountId: string, source: 'unit' | 'added', fromAt: number | null, untilAt: number | null }
-export interface LineupPlan { callId: string, units: { unitId: string, atLocal: string | null }[], people: Called[], removed: string[], added: string[] }
+export interface LineupPlan {
+  callId: string
+  units: { unitId: string, atLocal: string | null }[]
+  people: Called[]
+  removed: string[]
+  added: string[]
+  /** Removed people who had been told about the call, and are told they no longer are (N2). */
+  removedTold: string[]
+  /** Kept people whose own times change, and the running order changing, each a change under N1. */
+  retimed: string[]
+  orderChanged: boolean
+}
 
 const rule = (id: string, reason: string, detail: Record<string, string> = {}): never => refuse('rehearsals.rule', reason, { status: 422, detail: { rule: id, ...detail } })
 const ids = (list: string[]) => JSON.stringify(list)
@@ -51,7 +62,7 @@ export async function planLineup(call: Target, lineup: { units: NonNullable<Line
   }))
   checkTimes(call, people)
 
-  const current = await all<{ account_id: string, told_version: number }>('SELECT account_id, told_version FROM rehearsals_call_people WHERE call_id = ?', call.id)
+  const current = await all<{ account_id: string, told_version: number, from_at: number | null, until_at: number | null }>('SELECT account_id, told_version, from_at, until_at FROM rehearsals_call_people WHERE call_id = ?', call.id)
   const before = new Set(current.map(r => r.account_id))
   const added = people.map(p => p.accountId).filter(a => !before.has(a))
   const team = new Set((await listTeam(call.productionId)).map(m => m.accountId))
@@ -62,7 +73,11 @@ export async function planLineup(call: Target, lineup: { units: NonNullable<Line
   const removed = current.filter(r => !keep.has(r.account_id))
   const told = removed.filter(r => r.told_version >= 0).map(r => r.account_id)
   if (told.length && !lineup.confirmRemoval) refuse('rehearsals.confirm-removal', 'Some of the people taken off this call have already been told about it.', { status: 409, remedy: 'Confirm, and they are told they are no longer called.', detail: { accountIds: told.join(',') } })
-  return { callId: call.id, units: lineup.units, people, removed: removed.map(r => r.account_id), added }
+  const was = new Map(current.map(r => [r.account_id, r]))
+  const retimed = people.filter(p => was.has(p.accountId) && (was.get(p.accountId)!.from_at !== p.fromAt || was.get(p.accountId)!.until_at !== p.untilAt)).map(p => p.accountId)
+  const order = await all<{ unit_id: string, at_local: string | null }>('SELECT unit_id, at_local FROM rehearsals_call_units WHERE call_id = ? ORDER BY sort', call.id)
+  const orderChanged = JSON.stringify(order.map(u => [u.unit_id, u.at_local])) !== JSON.stringify(lineup.units.map(u => [u.unitId, u.atLocal]))
+  return { callId: call.id, units: lineup.units, people, removed: removed.map(r => r.account_id), added, removedTold: told, retimed, orderChanged }
 }
 
 /** Writes a planned lineup in the caller's unit: the running order replaced, people kept, added or taken off. */

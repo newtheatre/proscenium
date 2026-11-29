@@ -37,6 +37,14 @@ export type CallChange = z.infer<typeof callChange>
 // RH-14, U5: a call's lineup on its own; what is left out is kept, so an empty body re-reads its units.
 export const lineupChange = z.object(lineup).strict()
 
+// S1: the window a call sheet covers, in local days, and its covering note.
+export const sheetInput = z.object({
+  coversFrom: z.string().regex(/^\d{4}-\d\d-\d\d$/),
+  coversTo: z.string().regex(/^\d{4}-\d\d-\d\d$/),
+  message: words(1000), // not-policy: part 2's bound
+}).strict().refine(v => v.coversTo >= v.coversFrom, { message: 'The last day is on or after the first.', path: ['coversTo'] })
+export type SheetInput = z.infer<typeof sheetInput>
+
 export const cancelInput = z.object({ note: z.string().trim().min(1).max(300) }).strict() // not-policy: part 2's bound
 
 export const scheduleInput = z.object({
