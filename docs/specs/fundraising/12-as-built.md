@@ -201,3 +201,9 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **The section.** A second `public-site.production-section` contribution, `fundraising.campaigns` (`FundraisingProductionCampaigns`, before the sponsors), headed "Support this show": the campaigns open now that are tied to the production, newest first, each a card linking to its page with its progress where the campaign shows it. The page pays one cheap read to learn there are none; drafts, closed and archived campaigns never appear.
 - **Reading.** `GET /api/fundraising/productions/<id>/open-campaigns` (public) answers `openCampaigns(productionId)`, the same read Support us now uses for all open campaigns (part 5's `openCampaignsFor`). The cards are one component, `FundraisingCampaignCards`, on both pages. The production's console tab (T3) was already built; `campaignSummary` waits for a module that needs it.
 
+
+## Donors' details on gifts: `retention.donations` (29 November 2026)
+
+- **The sweep.** The daily `fundraising.sweep-retention` task now clears a donor's details on a gift (name, email, how they asked to be thanked, their message and whether the amount shows) once `fundraising.retention.donations` (seven years) has passed since the gift was received, or since it was made for a gift never received. The amount, fund, campaign, dates, channel and Gift Aid status stay (E1), and one audit entry counts the gifts cleared.
+- **Gift Aid hold.** A gift claimed for Gift Aid (claimed or adjusted) keeps its details until `fundraising.retention.gift-aid` has also passed after the end of the accounting year it was received in, as its declaration is kept (E2).
+- **Not changed.** The gift's link to the donor's account stays: the account's own erasure anonymises it (E1). A declaration is not swept by this; only an erased donor's kept declaration is (slice 10).
