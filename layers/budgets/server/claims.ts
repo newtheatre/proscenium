@@ -215,6 +215,7 @@ export async function addItem(unit: UnitView, actor: Actor, claim: Claim, input:
     params: [id, input.spentOn, input.description, input.supplier ?? null, input.amountMinor, input.lineId ?? null, categoryId, input.noReceiptReason ?? null, claim.id, nowMs(), nowMs(), claim.id],
   }).expect(1, changed())
   retotal(unit, claim.id)
+  unit.audit({ action: 'update', record: ['budgets.claim', claim.id], detail: { itemAdded: id, amountMinor: input.amountMinor } })
   return id
 }
 
@@ -234,6 +235,7 @@ export async function updateItem(unit: UnitView, actor: Actor, on: { claim: Clai
     params: [input.spentOn, input.description, input.supplier ?? null, input.amountMinor, input.lineId ?? null, categoryId, input.noReceiptReason ?? null, nowMs(), item.id, claim.id],
   }).expect(1, changed())
   retotal(unit, claim.id)
+  unit.audit({ action: 'update', record: ['budgets.claim', claim.id], detail: { itemChanged: item.id, amountMinor: input.amountMinor } })
 }
 
 /** Removes an item and its receipts. */
@@ -246,6 +248,7 @@ export async function removeItem(unit: UnitView, actor: Actor, claim: Claim, ite
   })
   unit.add({ sql: `DELETE FROM budgets_claim_items WHERE id = ? AND ${whileEditable}`, params: [item.id, claim.id] }).expect(1, changed())
   retotal(unit, claim.id)
+  unit.audit({ action: 'update', record: ['budgets.claim', claim.id], detail: { itemRemoved: item.id } })
 }
 
 export async function receiptLimit(): Promise<number> {

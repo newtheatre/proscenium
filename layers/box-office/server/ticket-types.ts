@@ -298,7 +298,7 @@ export function reorderTicketTypes(unit: UnitView, ids: string[]): void {
   unit.add(sql`UPDATE box_office_ticket_types SET sort = (SELECT key FROM json_each(${list}) WHERE value = box_office_ticket_types.id), updated_at = ${nowMs()}
     WHERE id IN (SELECT value FROM json_each(${list})) AND (SELECT count(*) FROM box_office_ticket_types WHERE managed_by IS NOT ${HIDDEN_TYPE}) = ${ids.length}`)
     .expect(ids.length, stale)
-  unit.audit({ action: 'update', ability: 'box-office.pricing.manage', detail: { ticketTypesOrdered: ids.length } })
+  unit.audit({ action: 'update', ability: 'box-office.pricing.manage', record: ['core.module', 'box-office'], detail: { ticketTypesOrdered: ids.length } })
 }
 
 /** Deletes a type a person made that nothing has been sold or priced under. Anything else is retired instead. */

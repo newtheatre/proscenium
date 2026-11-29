@@ -81,6 +81,7 @@ function createUnclaimed(unit: UnitView, input: FindOrCreateInput, movedEmailId?
       params: [emailId, accountId, input.address, ADDED_BY[input.origin], at],
     })
   }
+  unit.audit({ action: 'create', record: ['core.account', accountId], detail: { origin: input.origin } })
   unit.announce('core.account.created', { accountId, origin: input.origin }, { record: ['core.account', accountId] })
   return accountId
 }

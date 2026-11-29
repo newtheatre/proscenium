@@ -6,8 +6,9 @@
 // core.module-defaults offers what modules already on have not been offered, which is how a site
 // that switched a module on before its defaults shipped gets them after a deploy. An access purpose
 // may ask to be switched on for the people already on the scheme (onForExisting); that is offered
-// once the same way.
-import { all, createUnit, first, newId, nowMs, usePoint, useSetting } from '#kit'
+// once the same way. A module's factOffers (R3-28) add its abilities to another module's fact once
+// both are on, whichever comes on last, recorded under the offering module.
+import { all, createUnit, first, newId, nowMs, usePoint, useSetting, type UnitOfWork } from '#kit'
 import { enabledModules } from '#kit/modules-store'
 import { useRegistry } from '#kit/registry'
 import { OWNER, withImplied } from './grants'
@@ -65,6 +66,8 @@ export async function ensureModuleDefaults(moduleId: string, by?: string): Promi
     }
   }
 
+  facts += await offerToFacts(unit, moduleId, by, at)
+
   const presets = (await usePoint<RolePreset>('core.role-preset')).filter(p => p.module === moduleId && !offered.has(`role:${p.value.id}`))
   if (presets.length) {
     const taken = new Set((await all<{ key: string }>('SELECT key FROM core_roles WHERE key IN (SELECT value FROM json_each(?))', JSON.stringify(presets.map(p => p.value.key)))).map(r => r.key))
@@ -102,6 +105,32 @@ export async function ensureModuleDefaults(moduleId: string, by?: string): Promi
       await createUnit().add({ sql: OFFER, params: ['purpose', purpose.id, moduleId, nowMs()] }).commit()
   }
   return { facts, roles }
+}
+
+/**
+ * The factOffers that switching `moduleId` on completes: its own, and other modules' offers to its
+ * facts, each with both modules on and not offered before. Additive: a mapping the theatre already
+ * has is kept, and one it removes later is never made again.
+ */
+async function offerToFacts(unit: UnitOfWork, moduleId: string, by: string | undefined, at: number): Promise<number> {
+  const registry = useRegistry()
+  const on = await enabledModules()
+  const done = new Set((await all<{ key: string }>('SELECT key FROM core_module_defaults WHERE kind = \'offer\'')).map(r => r.key))
+  const due = [...registry.modules.values()].flatMap(({ manifest: m }) => Object.entries(m.factOffers ?? {}).map(([fact, abilities]) => ({ offerer: m.id, fact, abilities, owner: registry.facts.get(fact)!.module })))
+    .filter(o => (o.offerer === moduleId || o.owner === moduleId) && on.has(o.offerer) && (o.owner === 'core' || on.has(o.owner)) && !done.has(`${o.offerer}:${o.fact}`))
+  let made = 0
+  for (const { offerer, fact, abilities } of due) {
+    const actor = by ?? await recordedBy(offerer)
+    if (!actor) continue
+    unit.add({ sql: OFFER, params: ['offer', `${offerer}:${fact}`, offerer, at] })
+    unit.add({
+      sql: `INSERT INTO core_fact_abilities (fact, ability, pinned_record, confirmed_privileged_at, created_by, created_at) VALUES ${abilities.map(() => '(?, ?, \'\', NULL, ?, ?)').join(', ')} ON CONFLICT DO NOTHING`,
+      params: abilities.flatMap(a => [fact, a, actor, at]),
+    })
+    unit.audit({ action: 'update', detail: { fact, abilities: abilities.length, offeredBy: offerer } })
+    made++
+  }
+  return made
 }
 
 /**

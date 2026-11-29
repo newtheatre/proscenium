@@ -80,6 +80,7 @@ export async function sha256(bytes: Uint8Array): Promise<string> {
 export async function checkStoredFile(row: FileRow, unit: UnitView): Promise<'ready' | 'rejected'> {
   const reject = async (reason: string) => {
     unit.add({ sql: "UPDATE core_files SET state = 'rejected', rejected_reason = ? WHERE id = ? AND state = 'pending'", params: [reason, row.id] })
+    unit.audit({ action: 'update', record: ['core.file', row.id], detail: { rejected: reason } })
     unit.announce('core.file.rejected', { fileId: row.id, reason }, { record: ['core.file', row.id] })
     unit.afterCommit(() => store.delete(row.object_key))
     return 'rejected' as const
@@ -105,6 +106,7 @@ export async function checkStoredFile(row: FileRow, unit: UnitView): Promise<'re
     sql: "UPDATE core_files SET state = 'ready', media_type = ?, byte_size = ?, sha256 = ?, width = ?, height = ?, ready_at = ? WHERE id = ? AND state = 'pending'",
     params: [MEDIA_TYPES[kind], cleaned.bytes.length, await sha256(cleaned.bytes), cleaned.width, cleaned.height, nowMs(), row.id],
   }).expect(1)
+  unit.audit({ action: 'update', record: ['core.file', row.id], detail: { checked: true } })
   unit.announce('core.file.ready', { fileId: row.id, slot: row.slot }, { record: ['core.file', row.id] })
   return 'ready'
 }
@@ -197,12 +199,13 @@ export async function storeFile(unit: UnitView, input: { slot: string, ownerType
     sql: "INSERT INTO core_files (id, object_key, owner_type, owner_id, slot, text_class, title, media_type, byte_size, sha256, access, state, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)",
     params: [id, objectKey, input.ownerType, input.ownerId, slot.id, slot.textClass, input.title ?? null, input.mediaType, input.bytes.length, await sha256(input.bytes), slot.access, at, input.expiresAt ?? null],
   })
+  pending.audit({ action: 'create', record: ['core.file', id], detail: { slot: slot.id } })
   await pending.commit()
 
   const row = { id, owner_type: input.ownerType, owner_id: input.ownerId, slot: slot.id } as FileRow
   if (!slot.many) await setAsideOthers(unit, row, at)
   unit.add({ sql: "UPDATE core_files SET state = 'ready', ready_at = ?, attached_at = ? WHERE id = ? AND state = 'pending'", params: [at, at, id] }).expect(1)
-  unit.audit({ action: 'create', record: ['core.file', id], detail: { slot: slot.id } })
+  unit.audit({ action: 'update', record: ['core.file', id], detail: { attached: true } })
   unit.announce('core.file.ready', { fileId: id, slot: slot.id }, { record: ['core.file', id] })
   return id
 }

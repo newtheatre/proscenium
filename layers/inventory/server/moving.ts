@@ -29,6 +29,6 @@ export async function moveItems(unit: UnitView, itemIds: string[], locationId: s
              AND EXISTS (SELECT 1 FROM inventory_locations l WHERE l.id = ?2 AND l.state = 'active')`,
     params: [ids, locationId, at],
   }).expect(moving.length, { code: 'inventory.item.moved', reason: 'Something changed just now, or that location is archived.', remedy: 'Reload and try again.' })
-  unit.audit({ action: 'update', detail: { moved: String(moving.length), to: locationId } })
+  unit.audit({ action: 'update', record: ['inventory.location', locationId], detail: { moved: moving.length } })
   return moving.length
 }

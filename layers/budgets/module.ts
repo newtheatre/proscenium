@@ -14,7 +14,8 @@ export default defineModule({
   switchable: true,
   requires: ['finance'],
   // Claims are paid through Payments' outgoing payments when it is on; without it they are paid outside the app.
-  uses: ['payments', 'companies'],
+  // Bills charge budget lines through Invoices' cost coding when it is on.
+  uses: ['payments', 'invoicing', 'companies'],
 
   records: defineRecords('budgets', {
     'budget': { table: 'budgets_budgets' },
@@ -212,6 +213,8 @@ export default defineModule({
     'finance.period-close-check': [{ id: 'budgets.claims-to-come', file: 'claims-to-come' }],
     // Approved claims paid through Payments: the part clears claims payable and raises paid (BC-30, BC-31).
     'payments.disbursement': [{ id: 'budgets' }],
+    // A bill line charged to a budget line, warning when over, fulfilling a request on approval (IE-24).
+    'invoicing.cost-coding': [{ id: 'budgets' }],
     'core.navigation': [
       { id: 'budgets.budgets', menu: 'console', group: 'money', section: 'everyday', to: '/console/budgets', icon: 'i-lucide-piggy-bank', ability: 'budgets.budget.view', order: 85 },
       // Shown to whoever has a request waiting on them: holders hold budgets one by one, so no ability names them all.

@@ -5,5 +5,6 @@ import { performances } from '../db/schema'
 
 export default defineJob<{ title: string }>(async (payload, unit) => {
   unit.insertSet(performances, [{ title: payload.title, capacity: 1 }])
-  unit.insertSet(performances, [{ title: await siteUrl(`/shows/${payload.title}`), capacity: 1 }])
+  const [id] = unit.insertSet(performances, [{ title: await siteUrl(`/shows/${payload.title}`), capacity: 1 }])
+  unit.audit({ action: 'create', record: ['seats.performance', id!] })
 })

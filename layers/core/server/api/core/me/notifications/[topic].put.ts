@@ -12,5 +12,6 @@ export default defineRoute({
 }, async (event, { input, unit, actor }) => {
   const topic = getRouterParam(event, 'topic') ?? ''
   await setTopic(unit, actor.accountId!, await isMember(actor), topic, input.on)
+  unit.audit({ action: 'update', record: ['core.account', actor.accountId!], detail: { topic, on: input.on } })
   return { topic, on: input.on }
 })

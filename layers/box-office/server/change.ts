@@ -139,6 +139,7 @@ async function useDecision(unit: UnitView, performanceId: string): Promise<Decis
   const sales = await first<{ id: string, change_decision: Decision | null }>('SELECT id, change_decision FROM box_office_performance_sales WHERE performance_id = ?', performanceId)
   if (!sales) return null
   unit.add(sql`UPDATE box_office_performance_sales SET change_decision = NULL, updated_at = ${nowMs()} WHERE id = ${sales.id}`)
+  unit.audit({ action: 'update', record: ['core.performance', performanceId], detail: { decisionUsed: sales.change_decision } })
   return sales.change_decision
 }
 

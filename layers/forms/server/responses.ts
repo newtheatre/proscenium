@@ -71,6 +71,7 @@ export async function writeDraft(unit: UnitView, input: { existing: ResponseRow 
     sql: 'INSERT INTO forms_response_drafts (response_id, answers_cipher, page_id, updated_at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (response_id) DO UPDATE SET answers_cipher = ?2, page_id = ?3, updated_at = ?4',
     params: [input.responseId, sealed, input.pageId, input.at],
   })
+  unit.audit({ action: input.existing ? 'update' : 'create', record: ['forms.response', input.responseId], detail: { draft: true } })
 }
 
 // ---- answers as rows ----

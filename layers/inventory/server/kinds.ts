@@ -86,6 +86,6 @@ export function startKinds(unit: UnitView): number {
             FROM json_each(?) WHERE NOT EXISTS (SELECT 1 FROM inventory_inspection_kinds)`,
     params: [at, at, JSON.stringify(rows)],
   }).expect(rows.length, { code: 'inventory.kinds.started', reason: 'Inspection kinds have been set up already.', remedy: 'Reload the list.' })
-  unit.audit({ action: 'create', detail: { startingKinds: String(rows.length) } })
+  unit.audit({ action: 'create', record: ['core.module', 'inventory'], detail: { startingKinds: rows.length } })
   return rows.length
 }

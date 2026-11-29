@@ -284,6 +284,8 @@ export const loans = defineTable('inventory_loans', {
   returnedAt: col.timestamp('returned_at'),
   cancelReason: col.internal(text('cancel_reason', { enum: CANCEL_REASONS })),
   lastRemindedOn: col.localDate('last_reminded_on'),
+  // L10: the later date the borrower asked for, until the department answers.
+  moreTimeOn: col.localDate('more_time_on'),
   createdAt: col.createdAt(),
   updatedAt: col.updatedAt(),
 }, {

@@ -81,6 +81,9 @@ export default defineModule({
   tables,
 
   points: {
+    // A bill line charged to a budget line (IE-24): the picker's lines, a check that warns and the
+    // fulfilling of a spending request on approval. Budgets answers it.
+    'invoicing.cost-coding': point({ kind: 'code', contract: 'cost-coding' }),
     // I-19, I-36 to I-39: another module's record raised as an invoice, posted to its own accounts.
     'invoicing.line-owner': point({ kind: 'code', contract: 'line-owner' }),
     // Who an invoice is made out to, for a party another module keeps.

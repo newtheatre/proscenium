@@ -66,6 +66,7 @@ const out = computed(() => {
         size="xl"
         :label="t('core.practice.practise-screen')"
       />
+      <ShellToolButtons shell="live" />
       <UBadge
         v-if="waiting"
         color="warning"

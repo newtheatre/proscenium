@@ -230,7 +230,7 @@ export async function cancelLines(unit: UnitView, orderId: string, input: Cancel
 
   unit.announce('box-office.order.cancelled', { orderId: order.id, cancellationId: cancellationId! }, { record: ['box-office.order', order.id] })
   const quiet = byStaff && !!input.quiet
-  if (quiet || admitted) unit.audit({ action: 'update', record: ['box-office.order', order.id], detail: { cancellationId: cancellationId!, notEmailed: quiet, admittedCancelled: admitted } })
+  unit.audit({ action: 'state', record: ['box-office.order', order.id], detail: { cancellationId: cancellationId!, whole: !kept.length, notEmailed: quiet, admittedCancelled: admitted } })
   if (order.account_id && !quiet) {
     const words = await wordsFor(order, lines, totalMinor)
     const left = kept.length ? await wordsFor(order, kept, totalMinor) : null

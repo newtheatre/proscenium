@@ -158,7 +158,7 @@ export async function setCredential(unit: UnitView, name: string, value: string,
       ON CONFLICT (module_id, name, scope) DO UPDATE SET ciphertext = excluded.ciphertext, key_version = excluded.key_version, set_at = excluded.set_at, set_by = excluded.set_by, hint = excluded.hint, last_used_at = NULL`,
     params: [manifest.id, name, scope, await seal(value), at, options.by, hint],
   })
-  unit.audit({ action: 'update', record: options.record, detail: { credential: name, ...(scope ? { scope } : {}) } })
+  unit.audit({ action: 'update', record: options.record ?? ['core.credential', name], detail: { credential: name, ...(scope ? { scope } : {}) } })
 }
 
 /** Removes a saved credential. Anything that reads it then finds it unset. */
@@ -166,7 +166,7 @@ export function clearCredential(unit: UnitView, name: string, options: { scope?:
   const manifest = credentialOf(name)
   const scope = options.scope ?? ''
   unit.add({ sql: 'DELETE FROM core_credentials WHERE module_id = ? AND name = ? AND scope = ?', params: [manifest.id, name, scope] })
-  unit.audit({ action: 'delete', record: options.record, detail: { credential: name, ...(scope ? { scope } : {}) } })
+  unit.audit({ action: 'delete', record: options.record ?? ['core.credential', name], detail: { credential: name, ...(scope ? { scope } : {}) } })
 }
 
 /**
@@ -191,7 +191,7 @@ export async function adoptWorkerSecrets(): Promise<string[]> {
         sql: "INSERT INTO core_credentials (module_id, name, scope, ciphertext, key_version, set_at, set_by, hint) VALUES (?, ?, '', ?, 1, ?, NULL, ?) ON CONFLICT (module_id, name, scope) DO NOTHING",
         params: [m.manifest.id, name, await seal(value), nowMs(), hintOf(value)],
       })
-      unit.audit({ action: 'update', detail: { credential: name, from: 'worker-secret' } })
+      unit.audit({ action: 'update', record: ['core.credential', name], detail: { credential: name, from: 'worker-secret' } })
       await unit.commit()
       moved.push(name)
     }

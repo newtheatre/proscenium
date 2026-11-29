@@ -39,6 +39,7 @@ const calendar = (...events: string[]) => `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRO
 const UNI = calendar(
   event('lecture@uni', '20261201T180000Z', '20261201T200000Z', 'SUMMARY:Secret seminar\r\nLOCATION:Room 101\r\n'),
   event('call@uni', '20261202T180000Z', '20261202T190000Z', 'SUMMARY:Same as the crew call\r\n'),
+  event('availability.avmt_1@feed.example.test', '20261203T180000Z', '20261203T190000Z', 'SUMMARY:Our own meeting, from the feed\r\n'),
 )
 
 let answer: (url: string) => Response
@@ -99,13 +100,14 @@ afterEach(() => {
 })
 
 describe('connecting a calendar address (I1, I3, I4, T-AV-32, T-AV-33)', () => {
-  it('refuses what is not a public https calendar, keeps only busy times, and drops the person\'s own firm commitments', async () => {
+  it('refuses what is not a public https calendar, keeps only busy times, and drops the person\'s own firm commitments and the site\'s own feed', async () => {
     expect((await plug(ana, { url: 'http://calendar.example.org/x.ics' })).body.code).toBe('availability.calendar.address')
     expect((await plug(ana, { url: 'https://localhost/x.ics' })).body.code).toBe('availability.calendar.address')
     answer = () => new Response('<html>Sign in</html>', { headers: { 'content-type': 'text/html' } })
     expect((await plug(ana)).body.code).toBe('availability.calendar.unreadable')
     answer = () => new Response(UNI)
 
+    await run(unit => changeSetting(unit, 'core.calendar.site-marker', 'feed.example.test', { reason: 'test', confirm: true }))
     crew.calls = [{ accountId: ana.accountId!, kind: 'call', from: Date.UTC(2026, 11, 2, 18), to: Date.UTC(2026, 11, 2, 19), firm: true, labelKey: 'crewcall.call', record: null }]
     const made = await plug(ana, { url: 'webcal://calendar.example.org/secret/basic.ics' })
     expect(made.status, JSON.stringify(made.body)).toBe(200)

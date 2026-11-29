@@ -83,6 +83,7 @@ export async function requestComps(unit: UnitView, input: CompRequestInput): Pro
   unit.add(sql`INSERT INTO box_office_comp_requests (id, performance_id, band_id, quantity, for_account_id, reason_term_id, requested_by, state, created_at, updated_at)
     VALUES (${requestId}, ${input.performanceId}, ${bandId}, ${input.quantity}, ${accountId}, ${input.reasonTermId}, ${actor.accountId}, 'requested', ${at}, ${at})`)
   unit.announce('box-office.comp-request.requested', { requestId }, { record: ['box-office.comp-request', requestId] })
+  unit.audit({ action: 'create', record: ['box-office.comp-request', requestId] })
   // With no approval needed, the tickets are issued in the same batch, decided by nobody.
   if (!await useSetting('box-office.comps.needs-approval')) {
     await issueComps(unit, { id: requestId, performance_id: input.performanceId, band_id: bandId, quantity: input.quantity, for_account_id: accountId, order_id: null }, null)
@@ -112,6 +113,7 @@ async function issueComps(unit: UnitView, request: Pick<CompRow, 'id' | 'perform
   const confirmed = await issueCompOrder(unit, { performanceId: request.performance_id, bandId: request.band_id, quantity: request.quantity, accountId: request.for_account_id, compRequestId: requestId })
   unit.add(sql`UPDATE box_office_comp_requests SET state = 'issued', order_id = ${confirmed.orderId}, updated_at = ${at} WHERE id = ${requestId} AND state = 'approved'`).expect(1, CHANGED)
   unit.announce('box-office.comp-request.decided', { requestId, state: 'issued' }, { record: ['box-office.comp-request', requestId] })
+  unit.audit({ action: 'state', record: ['box-office.comp-request', requestId], detail: { state: 'issued' } })
   return confirmed
 }
 
@@ -162,6 +164,7 @@ export async function closeComps(unit: UnitView, request: CompRow, as: 'declined
       WHERE id = ${request.id} AND state = 'requested'`).expect(1, CHANGED)
   }
   unit.announce('box-office.comp-request.decided', { requestId: request.id, state: as }, { record: ['box-office.comp-request', request.id] })
+  unit.audit({ action: 'state', record: ['box-office.comp-request', request.id], detail: { state: as } })
 }
 
 /** Box office keeps its own Complimentary type; it is made here if this site has not listed its types yet. */
@@ -229,6 +232,7 @@ export async function requestReservationComps(unit: UnitView, orderId: string, r
     SELECT ${requestId}, ${performanceId}, ${bandId}, ${lines.length}, ${order.account_id}, ${reasonTermId}, ${actor.accountId}, 'requested', ${order.id}, ${at}, ${at}
     WHERE NOT EXISTS (SELECT 1 FROM box_office_comp_requests WHERE order_id = ${order.id} AND state IN ('requested', 'approved'))`).expect(1, pending)
   unit.announce('box-office.comp-request.requested', { requestId }, { record: ['box-office.comp-request', requestId] })
+  unit.audit({ action: 'create', record: ['box-office.comp-request', requestId] })
   if (!await useSetting('box-office.comps.needs-approval')) {
     await issueComps(unit, { id: requestId, performance_id: performanceId, band_id: bandId, quantity: lines.length, for_account_id: order.account_id!, order_id: order.id }, null)
     return { requestId, issued: true, reference: order.reference }
@@ -253,6 +257,7 @@ async function convertReservation(unit: UnitView, request: Pick<CompRow, 'id' | 
   const confirmed = await confirmOrder(unit, { ...order, total_minor: 0 }, free, { from: 'reserved' })
   unit.add(sql`UPDATE box_office_comp_requests SET state = 'issued', updated_at = ${at} WHERE id = ${request.id} AND state = 'approved'`).expect(1, CHANGED)
   unit.announce('box-office.comp-request.decided', { requestId: request.id, state: 'issued' }, { record: ['box-office.comp-request', request.id] })
+  unit.audit({ action: 'state', record: ['box-office.comp-request', request.id], detail: { state: 'issued' } })
   return confirmed
 }
 
@@ -285,6 +290,7 @@ export async function compReservationLines(unit: UnitView, orderId: string, line
   unit.add(sql`INSERT INTO box_office_comp_requests (id, performance_id, band_id, quantity, for_account_id, reason_term_id, requested_by, state, order_id, created_at, updated_at)
     VALUES (${requestId}, ${performanceId}, ${lines[0]!.band_id}, ${lines.length}, ${order.account_id}, ${reasonTermId}, ${actor.accountId}, 'requested', ${order.id}, ${at}, ${at})`)
   unit.announce('box-office.comp-request.requested', { requestId }, { record: ['box-office.comp-request', requestId] })
+  unit.audit({ action: 'create', record: ['box-office.comp-request', requestId] })
   await approveWithinCap(unit, { id: requestId, performance_id: performanceId }, null, at)
   unit.add(sql`UPDATE box_office_order_lines SET ticket_type_id = ${type.id}, price_id = NULL, list_minor = 0, discount_minor = 0, amount_minor = 0, comp_request_id = ${requestId}, updated_at = ${at}
     WHERE order_id = ${order.id} AND state = 'live' AND comp_request_id IS NULL AND id IN (SELECT value FROM json_each(${ids}))`).expect(lines.length, GONE)
@@ -292,5 +298,6 @@ export async function compReservationLines(unit: UnitView, orderId: string, line
   unit.add(sql`UPDATE box_office_orders SET total_minor = ${totalMinor}, updated_at = ${at} WHERE id = ${order.id} AND state = 'reserved' AND total_minor = ${order.total_minor}`).expect(1, GONE)
   unit.add(sql`UPDATE box_office_comp_requests SET state = 'issued', updated_at = ${at} WHERE id = ${requestId} AND state = 'approved'`).expect(1, CHANGED)
   unit.announce('box-office.comp-request.decided', { requestId, state: 'issued' }, { record: ['box-office.comp-request', requestId] })
+  unit.audit({ action: 'state', record: ['box-office.comp-request', requestId], detail: { state: 'issued' } })
   return { requestId, totalMinor }
 }

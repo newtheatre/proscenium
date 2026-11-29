@@ -123,6 +123,11 @@ export interface ModuleManifest {
   settingsIn?: readonly string[]
   abilities?: Record<string, AbilityDecl>
   facts?: Record<string, FactDecl>
+  /**
+   * Abilities of this module offered to another module's fact (R3-28), such as a production's team
+   * lead: added to the theatre's mapping once, when both modules are first on, and never re-added.
+   */
+  factOffers?: Record<string, readonly string[]>
   records?: Record<string, RecordDecl>
   tables?: Record<string, unknown>
   /**
@@ -168,7 +173,7 @@ const SIGNING_MIN = 86_400 // not-policy: a signing key lives at least a day, in
 const KEBAB = '[a-z][a-z0-9]*(?:-[a-z0-9]+)*'
 const kebab = new RegExp(`^${KEBAB}$`)
 const SEMVER = /^\d+\.\d+\.\d+(-[0-9a-z.-]+)?$/
-const FIELDS = new Set(['id', 'manifest', 'since', 'stability', 'switchable', 'support', 'onAtSetup', 'requires', 'uses', 'settings', 'settingRules', 'settingGroups', 'settingPages', 'settingsIn', 'abilities', 'facts', 'records', 'tables', 'events', 'jobs', 'tasks', 'calls', 'points', 'contributes', 'secrets', 'credentials', 'signing', 'presets'])
+const FIELDS = new Set(['id', 'manifest', 'since', 'stability', 'switchable', 'support', 'onAtSetup', 'requires', 'uses', 'settings', 'settingRules', 'settingGroups', 'settingPages', 'settingsIn', 'abilities', 'facts', 'factOffers', 'records', 'tables', 'events', 'jobs', 'tasks', 'calls', 'points', 'contributes', 'secrets', 'credentials', 'signing', 'presets'])
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 export function snake(id: string): string {
@@ -212,6 +217,10 @@ export function validateManifest(m: ModuleManifest): void {
   if (m.settingsIn !== undefined && !validPlaces(m.settingsIn)) throw new DeclarationError('settingsIn', 'is a list of console entry or group ids, such as core.productions or membership')
   for (const key of Object.keys(m.abilities ?? {})) if (!own('', `${KEBAB}\\.${KEBAB}`).test(key)) throw new DeclarationError(`abilities.${key}`, `is <module>.<record>.<verb>: use defineAbilities('${id}', {...})`)
   for (const key of Object.keys(m.facts ?? {})) if (!own('', KEBAB).test(key)) throw new DeclarationError(`facts.${key}`, `is <module>.<name>: use defineFacts('${id}', {...})`)
+  for (const [fact, abilities] of Object.entries(m.factOffers ?? {})) {
+    if (fact.startsWith(`${id}.`)) throw new DeclarationError(`factOffers.${fact}`, 'is this module\'s own fact: give it defaults instead')
+    for (const name of abilities) if (!name.startsWith(`${id}.`)) throw new DeclarationError(`factOffers.${fact}`, `"${name}" is not an ability of ${id}: a module offers only its own`)
+  }
   for (const key of Object.keys(m.records ?? {})) if (!own('', KEBAB).test(key)) throw new DeclarationError(`records.${key}`, `is <module>.<noun>: use defineRecords('${id}', {...})`)
 
   for (const [key, table] of Object.entries(m.tables ?? {})) {

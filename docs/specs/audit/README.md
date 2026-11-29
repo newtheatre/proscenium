@@ -82,6 +82,47 @@ An audit entry (`unit.audit()`) may say two things more than its action, record 
   `updatedAt` is left out. A module that listed changed fields in its detail (`detail.fields`)
   still shows them in the history panel, without values.
 
+### Bookkeeping that is not an action
+
+A table whose rows are the kit's own bookkeeping says so with `audit: { housekeeping: '<why>' }` in
+`defineTable`, and writes to it need no audit entry. That is kept to tables that are themselves a
+log, or that hold nothing anyone chose to do:
+
+- The outbox: `core_notifications`, `core_notification_deliveries`, `core_inbox_items` (with
+  whether a person has read their copy) and `core_webhook_deliveries`. They record what was sent to
+  whom; the action that sent a message is audited where it happens.
+- One-use secrets: `core_passkey_challenges` and `core_account_tokens`. The sign-in or change a
+  token leads to is audited.
+- Logs of the outside world: `core_external_calls`, `payments_webhook_events` and
+  `core_email_events_set_aside`. The payment or delivery change an event makes is audited.
+- `core_policy_versions`, the text of each policy as first seen.
+- `availability_imported_blocks`, the busy times copied from a calendar outside the site and read
+  again on a schedule. Connecting, changing, refreshing and disconnecting the calendar are audited.
+
+Everything else is tracked. Some changes have no record of their own: a sweep audits against
+`['core.task', '<task>']`, and a key against `['core.credential', '<name>']`.
+
+A module that keeps its own history of a record writes the audit entry beside it: each row of a
+room booking's history (`spaces_booking_events`) has one, and every change to a person's availability
+is audited on their `core.account` with the dates it touched.
+
+## Refused attempts
+
+When a signed-in person asks for something their abilities do not allow, the route's check records
+the attempt before refusing it: a unit record and an entry with the action `refuse`, the ability
+asked for, `allowed_by` `refused`, the refusal's code in the detail, and the record when its id looks
+like an id (an address can hold anything, so anything else is left out). A visitor who is not signed
+in is not recorded; that is the rate limit's work. The log's view **Refused** and its **Allowed by**
+filter show them, headed "Refused: <what they asked for>".
+
+## In a person's download
+
+A person's data download (ID-15) already holds what they did, in full, through the audit tables'
+actor columns. It also holds `records/core/done-to-your-records.json`: every entry about them (their
+account, or naming them as its subject) made by someone else, with when, what, which record, the
+ability and what allowed it, and who did it only as a kind ("another person", background work, the
+system), never by name.
+
 ## Keeping it
 
 Audit entries and unit records are kept for `core.retention.audit` (seven years; at least one, at
@@ -99,7 +140,7 @@ Six slices, each its own pull request:
 2. The ratchet: CI fails on a route, job, listener or task that changes something with no audit entry, unless `audit-baseline.json` lists it; the list only shrinks.
 3. This module: the screens, the export and the ability.
 4. Who a change was about (`subject_account_id`) and which fields changed (`unit.audit({ change })`, values only for internal columns), with the Activity tab and the history panel.
-5. Refused attempts recorded, the retention sweep, and the audit in a person's data export.
+5. The retention sweep (5a), then refused attempts recorded and the audit in a person's data export (5b).
 6. Burning down the baseline.
 
 ## Tests
@@ -112,6 +153,10 @@ and itself recorded.
 `layers/audit/tests/integration/audit-log.test.ts`: the list's columns, order, filters, views and
 search; refusal without `core.audit.view`; each read recorded; one change with its causes and what it
 caused; the person lookup; the export's lines and its ability.
+
+`layers/audit/tests/integration/audit-refusals.test.ts`: a refused attempt recorded with its ability,
+code and unit record; none for a visitor; the Refused view; and the download's entries about the
+person, by others, naming no one.
 
 `tests/integration/audit-sweep.test.ts`: the sweep deletes entries and unit records older than the
 setting and keeps the rest, follows a change to the setting, records that it ran, and the triggers

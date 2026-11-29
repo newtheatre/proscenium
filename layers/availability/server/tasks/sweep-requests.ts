@@ -11,4 +11,5 @@ export default defineTask(async (unit) => {
   await sweepPastEntries(unit)
   await sweepPolls(unit)
   await sweepOldMeetings(unit)
+  unit.audit({ action: 'delete', record: ['core.task', 'availability.sweep-requests'] })
 })

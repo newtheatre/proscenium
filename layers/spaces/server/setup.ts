@@ -5,6 +5,7 @@ import { all, first, newId, nowMs, refuse, type UnitView } from '#kit'
 import { placeOf } from '#modules/core'
 import { clockMinutes, startingPurposes, type StartingList } from '../shared/setup'
 import type { BookableDetails, HoursInput, NewBookable, PurposeInput } from './inputs'
+import { describeOrigin, originRef } from './origins'
 
 const NOT_FOUND = { code: 'spaces.not-bookable', reason: 'There is no such room or resource to book.' }
 const CHANGED = { code: 'spaces.bookable.changed', reason: 'This room changed just now, so nothing was saved.', remedy: 'Reload it and try again.' }
@@ -106,7 +107,26 @@ export async function purposesOf(bookableId: string): Promise<{ purposeId: strin
  * Makes a space bookable (SP-05), or adds a resource (SP-10). A space's control follows core's
  * managed flag (rule C6): a space the theatre does not run is an external room (SP-11).
  */
-export function addBookable(unit: UnitView, input: NewBookable): string {
+/**
+ * SP-49: a resource made from another module's record. Its name, home venue and requirements come
+ * from the origin, which also guards every booking of it (SP-50); one bookable a record.
+ */
+export async function addOriginBookable(unit: UnitView, input: Extract<NewBookable, { origin: unknown }>): Promise<string> {
+  const d = await describeOrigin(input.origin.type, input.origin.id)
+  if (!d.usable) refuse('spaces.origin.unusable', `${d.name} cannot be booked as it is now.`, { status: 409, remedy: 'Bring it back into use first.' })
+  const id = newId('bkb')
+  const at = nowMs()
+  unit.add({
+    sql: `INSERT INTO spaces_bookables (id, kind, name, home_venue_id, control, approval_note, requirements, origin, created_at, updated_at)
+          SELECT ?, 'resource', ?, ?, 'own', ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM spaces_bookables WHERE origin = ? OR (kind = 'resource' AND lower(name) = lower(?)))`,
+    params: [id, d.name, d.homeVenueId, input.approvalNote ?? null, JSON.stringify(d.requirements), originRef(input.origin.type, d.id), at, at, originRef(input.origin.type, d.id), d.name],
+  }).expect(1, { code: 'spaces.origin.bookable', reason: `${d.name} is already bookable, or a resource has its name.`, remedy: 'Open the one that exists.' })
+  unit.announce('spaces.bookable.created', { bookableId: id }, { record: ['spaces.bookable', id] })
+  unit.audit({ action: 'create', record: ['spaces.bookable', id], detail: { kind: 'resource', origin: input.origin.type } })
+  return id
+}
+
+export function addBookable(unit: UnitView, input: Exclude<NewBookable, { origin: unknown }>): string {
   const id = newId('bkb')
   const at = nowMs()
   if ('spaceId' in input) {
@@ -322,7 +342,7 @@ export function orderPurposes(unit: UnitView, ids: string[]): void {
            WHERE id IN (SELECT value FROM json_each(?))`,
     params: [JSON.stringify(ids), nowMs(), JSON.stringify(ids)],
   })
-  unit.audit({ action: 'update', detail: { purposesOrdered: ids.length } })
+  unit.audit({ action: 'update', record: ['core.module', 'spaces'], detail: { purposesOrdered: ids.length } })
 }
 
 /**
@@ -340,7 +360,7 @@ export function startPurposes(unit: UnitView, list: StartingList): number {
             FROM json_each(?) WHERE NOT EXISTS (SELECT 1 FROM spaces_purposes)`,
     params: [at, at, JSON.stringify(rows)],
   }).expect(rows.length, { code: 'spaces.purposes.started', reason: 'Purposes have been set up already.', remedy: 'Reload the list.' })
-  unit.audit({ action: 'create', detail: { startingPurposes: list, count: rows.length } })
+  unit.audit({ action: 'create', record: ['core.module', 'spaces'], detail: { startingPurposes: list, count: rows.length } })
   return rows.length
 }
 

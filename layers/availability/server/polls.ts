@@ -12,12 +12,13 @@ import { entryDates } from './entries'
 import { MUST_MAX, peopleOf } from './find'
 import { resolveDay } from './levels'
 import { rowsOf } from './reading'
+import type { TargetSlot } from './points/target'
 
 const MINUTE_MS = 60_000 // not-policy: a minute
 
 export interface PollInput { title: string, groupIds: string[], accountIds: string[], must: string[], spaceIds: string[], length: number, slots: { date: string, start: number }[], answersBy: string }
 
-interface FindRow { id: string, title: string, length_minutes: number, created_by: string, answers_by: number, state: PollState, decided_slot_id: string | null, decided_at: number | null, abandoned_at: number | null, outcome_ref: string | null }
+interface FindRow { id: string, title: string, length_minutes: number, created_by: string, answers_by: number, state: PollState, decided_slot_id: string | null, decided_at: number | null, abandoned_at: number | null, outcome_ref: string | null, target_id: string | null, group_refs: string }
 export interface PollSlot { id: string, date: string, start: number, end: number }
 
 const local = async (ms: number) => {
@@ -68,6 +69,7 @@ export async function sendPoll(unit: UnitView, viewer: Actor, input: PollInput):
     VALUES (${id}, ${input.title}, ${input.length}, ${JSON.stringify(input.groupIds)}, ${JSON.stringify(input.spaceIds)}, ${viewer.accountId!}, ${answersBy}, 'polling', ${now}, ${now})`)
   unit.insertSet(findPeople, ids.map(accountId => ({ findId: id, accountId, mustHave: input.must.includes(accountId) })))
   unit.insertSet(findSlots, starts.map(at => ({ findId: id, startsAt: at, endsAt: at + input.length * MINUTE_MS })))
+  unit.audit({ action: 'create', record: ['availability.find', id], detail: { asked: ids.length, slots: starts.length } })
   const organiser = await first<{ name: string | null }>('SELECT name FROM core_accounts WHERE id = ?', viewer.accountId!)
   const locale = (await useSetting('core.locale.language') as string | null) ?? 'en-GB'
   const due = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(Date.parse(`${input.answersBy}T12:00:00Z`))
@@ -93,7 +95,7 @@ const isAsked = async (findId: string, accountId: string) =>
   !!await useDb().get(sql`SELECT 1 FROM availability_find_people WHERE find_id = ${findId} AND ${inAccountScope('account_id', accountId)}`)
 
 export interface PollView {
-  poll: { id: string, title: string, length: number, answersBy: number, state: PollState, open: boolean, decidedSlotId: string | null, organiser: string, meetingId: string | null }
+  poll: { id: string, title: string, length: number, answersBy: number, state: PollState, open: boolean, decidedSlotId: string | null, organiser: string, meetingId: string | null, targetId: string | null, groupIds: string[] }
   slots: PollSlot[]
   organiser: boolean
   asked: boolean
@@ -124,7 +126,7 @@ export async function pollView(id: string, viewer: Actor): Promise<PollView> {
   const mine = Object.fromEntries(votes.filter(v => v.account_id === viewer.accountId).map(v => [v.slot_id, v.answer]))
   const names = await useDb().all<{ id: string, name: string | null }>(sql`SELECT id, name FROM core_accounts WHERE id = ${f.created_by}`)
   const view: PollView = {
-    poll: { id, title: f.title, length: f.length_minutes, answersBy: f.answers_by, state: f.state, open: f.state === 'polling' && f.answers_by > nowMs(), decidedSlotId: f.decided_slot_id, organiser: names[0]?.name ?? '', meetingId: f.outcome_ref?.startsWith('availability.meeting:') ? f.outcome_ref.slice('availability.meeting:'.length) : null },
+    poll: { id, title: f.title, length: f.length_minutes, answersBy: f.answers_by, state: f.state, open: f.state === 'polling' && f.answers_by > nowMs(), decidedSlotId: f.decided_slot_id, organiser: names[0]?.name ?? '', meetingId: f.outcome_ref?.startsWith('availability.meeting:') ? f.outcome_ref.slice('availability.meeting:'.length) : null, targetId: f.target_id, groupIds: JSON.parse(f.group_refs) as string[] },
     slots,
     organiser,
     asked,
@@ -149,6 +151,7 @@ export async function vote(unit: UnitView, id: string, viewer: Actor, answers: {
   const at = nowMs()
   unit.add(sql`UPDATE availability_finds SET updated_at = ${at} WHERE id = ${id} AND state = 'polling' AND answers_by > ${at}`)
     .expect(1, { code: 'availability.poll.closed', reason: 'This poll is no longer taking answers.' })
+  unit.audit({ action: 'update', record: ['availability.find', id], detail: { answers: answers.length } })
   for (const a of answers) {
     unit.add(sql`INSERT INTO availability_find_votes (id, slot_id, account_id, answer, created_at, updated_at)
       VALUES (${newId('avfv')}, ${a.slotId}, ${viewer.accountId!}, ${a.answer}, ${at}, ${at})
@@ -165,8 +168,18 @@ export async function decide(unit: UnitView, id: string, slotId: string, actor: 
     .expect(1, { code: 'availability.poll.finished', reason: 'This poll is already decided or given up.' })
   const starts = instantOfLocal(slot.date, clockOf(slot.start), await theatreTimeZone())
   unit.announce('availability.poll.decided', { findId: id, from: starts, to: starts + f.length_minutes * MINUTE_MS }, { record: ['availability.find', id] })
+  unit.audit({ action: 'state', record: ['availability.find', id], detail: { to: 'decided', slotId } })
   const variables = words(f, { when: await whenOf(slot) })
   await notify(unit, 'availability.poll-decided', { to: (await peopleIds(id)).filter(a => a !== f.created_by).map(accountId => ({ accountId, variables, dedupeKey: `poll-decided:${id}` })) })
+}
+
+/** S10: a decided poll's time, people and groups, for its organiser to turn into something. */
+export async function decidedSlot(id: string, actor: Actor): Promise<TargetSlot> {
+  const f = await organised(id, actor)
+  const slot = f.state === 'decided' ? (await slotsOf(id, f.length_minutes)).find(s => s.id === f.decided_slot_id) : undefined
+  if (!slot) refuse('availability.poll.undecided', 'Decide on a time first.', { status: 409 })
+  const from = instantOfLocal(slot.date, clockOf(slot.start), await theatreTimeZone())
+  return { from, to: from + f.length_minutes * MINUTE_MS, accountIds: await peopleIds(id), groupIds: JSON.parse(f.group_refs) as string[], title: f.title }
 }
 
 /** F8: the organiser gives the poll up; everyone asked is told. */
@@ -175,6 +188,7 @@ export async function abandon(unit: UnitView, id: string, actor: Actor): Promise
   const at = nowMs()
   unit.add(sql`UPDATE availability_finds SET state = 'abandoned', abandoned_at = ${at}, updated_at = ${at} WHERE id = ${id} AND state = 'polling'`)
     .expect(1, { code: 'availability.poll.finished', reason: 'This poll is already decided or given up.' })
+  unit.audit({ action: 'state', record: ['availability.find', id], detail: { to: 'abandoned' } })
   const variables = words(f)
   await notify(unit, 'availability.poll-abandoned', { to: (await peopleIds(id)).filter(a => a !== f.created_by).map(accountId => ({ accountId, variables, dedupeKey: `poll-abandoned:${id}` })) })
 }
@@ -186,6 +200,7 @@ export async function sweepPolls(unit: UnitView): Promise<number> {
   const stale = await useDb().all<FindRow>(sql`SELECT * FROM availability_finds WHERE state = 'polling' AND answers_by + ${after} < ${at}`)
   for (const f of stale) {
     unit.add(sql`UPDATE availability_finds SET state = 'abandoned', abandoned_at = ${at}, updated_at = ${at} WHERE id = ${f.id} AND state = 'polling'`)
+    unit.audit({ action: 'state', record: ['availability.find', f.id], detail: { to: 'abandoned', stale: true } })
     const variables = words(f)
     await notify(unit, 'availability.poll-abandoned', { to: (await peopleIds(f.id)).filter(a => a !== f.created_by).map(accountId => ({ accountId, variables, dedupeKey: `poll-abandoned:${f.id}` })) })
     await notify(unit, 'availability.poll-expired', { to: [{ accountId: f.created_by, variables, dedupeKey: `poll-expired:${f.id}` }] })

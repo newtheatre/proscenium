@@ -11,6 +11,6 @@ export default defineRoute({
 }, async (_event, { input, unit }) => {
   unit.add({ sql: 'INSERT OR IGNORE INTO finance_tax_codes (code, label, rate_basis_points, active, in_scope) VALUES (?, ?, ?, 1, ?)', params: [input.code, input.label, input.rateBasisPoints, input.inScope ? 1 : 0] })
     .expect(1, { code: 'finance.tax-code.taken', reason: `There is already a tax code ${input.code}.` })
-  unit.audit({ action: 'create', detail: { taxCode: input.code, rateBasisPoints: input.rateBasisPoints } })
+  unit.audit({ action: 'create', record: ['finance.tax-code', input.code], detail: { taxCode: input.code, rateBasisPoints: input.rateBasisPoints } })
   return { code: input.code }
 })
