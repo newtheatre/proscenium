@@ -68,7 +68,8 @@ describe('a practice store (P-PM-1)', () => {
   it('run 3: refuses an update of an append-only table, through its trigger, as D1 does', async () => {
     const { stub, db } = await madeStore()
     const id = newId('aud')
-    await db.prepare("INSERT INTO core_audit (id, at, actor_kind, action) VALUES (?, 0, 'system', 'state')").bind(id).run()
+    // A recent row: the trail's sweep may delete one older than a year.
+    await db.prepare("INSERT INTO core_audit (id, at, actor_kind, action) VALUES (?, ?, 'system', 'state')").bind(id, Date.now()).run()
     await expect(db.prepare("UPDATE core_audit SET action = 'changed' WHERE id = ?").bind(id).run()).rejects.toThrow()
     await expect(db.prepare('DELETE FROM core_audit WHERE id = ?').bind(id).run()).rejects.toThrow()
     expect(await db.prepare('SELECT action FROM core_audit WHERE id = ?').bind(id).first('action')).toBe('state')
