@@ -119,6 +119,7 @@
     "route POST /api/fundraising/give/:token/pay",
     "route POST /api/inventory/departments/start",
     "route POST /api/inventory/inspection-kinds/start",
+    "route POST /api/inventory/items/move",
     "route POST /api/membership-fees/mine/:id/checkout",
     "route POST /api/membership-fees/mine/:id/pay",
     "route POST /api/payments/attempts/:id/reconcile",
