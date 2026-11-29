@@ -214,6 +214,13 @@ describe('a file the server makes (storeFile)', () => {
     expect((await send('GET', `/files/${id}`)).status).toBe(404)
   })
 
+  it('audits the pending row and the attach, each in its own unit, so neither unit is bare', async () => {
+    const id = await make()
+    const entries = await rows<{ action: string, unit_id: string }>('SELECT action, unit_id FROM core_audit WHERE record_type = \'core.file\' AND record_id = ? ORDER BY at, action', id)
+    expect(entries.map(e => e.action).sort()).toEqual(['create', 'update'])
+    expect(new Set(entries.map(e => e.unit_id)).size).toBe(2)
+  })
+
   it('cannot be uploaded into, and refuses a type the slot does not take', async () => {
     const response = await send('POST', '/api/core/files?slot=seats.door-list&owner=sp_x', { actor: person(['seats.settings.manage']), body: new TextEncoder().encode('{}') })
     expect(response.status).toBe(403)
