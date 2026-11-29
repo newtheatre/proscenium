@@ -16,7 +16,7 @@ import { dispatch, type JobMessage, type Lane } from './dispatch'
 import { log } from './log'
 import { refuseTokens } from './tokens'
 import { useSetting } from './settings-store'
-import { enabledModules } from './modules-store'
+import { afterSwitching, enabledModules } from './modules-store'
 import { unitRecord } from './audit-units'
 import { fieldChanges, type ChangeInput, type FieldChange } from './audit-changes'
 
@@ -300,7 +300,7 @@ export class UnitOfWork implements UnitView {
     const sets: { rows: number, param: string }[] = []
     const jobSets: { id: string, lane: Lane }[] = []
     const needsModules = this.items.some(i => i.kind === 'event')
-    const enabled = needsModules ? await enabledModules() : undefined
+    const enabled = needsModules ? afterSwitching(await enabledModules(), this.items.flatMap(i => i.kind === 'event' ? [i] : [])) : undefined
     const maxAttempts = await useSetting('core.jobs.attempts')
     // The webhook sender hears every event that is not internal, but is called only for an event some
     // active webhook names (or names its module's "<module>.*"), so a theatre without webhooks pays
