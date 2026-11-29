@@ -118,7 +118,7 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **Never the theatre's money.** A collection for another charity makes no donation and no ledger entry, and counts in no total, figure or claim.
 - **Health check.** Warns while any checked collection is still held `collections.hand-over-notice` after it was collected, naming the oldest.
 - **Deviations.** `checked_by_id` is empty until the second counter checks, as they confirm on their own sign-in; part 2 has it not null. The table declares no retention yet: it holds nothing about a person, and the Small Donations Scheme's retention (counted from the tax year claimed in) comes with that slice. The performance a collection was taken at is accepted by the API but not offered on screen, as performances have no search yet.
-- **Not yet built:** collections for a fund and banking them (FR-39) with the Small Donations Scheme (FR-45 to FR-47), and correcting a handed-over collection with a reason.
+- **Not yet built:** correcting a handed-over collection with a reason. Collections for a fund came with slice 16.
 
 ## Slice 13: grant applications and the reports they owe, FR-49 and FR-51 (29 November 2026)
 
@@ -143,3 +143,11 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **Figures (part 4).** `fundraising.grants-asked` (money, on the day each application was submitted), `fundraising.grants-awarded` (money, on the day decided), `fundraising.grants-received` (money, from the grant income accounts in the ledger alone, M7) and `fundraising.grant-success-rate` (won over decided, by count). Each needs `fundraising.grant.view`. Asked, awarded and the counts break down by production and month and answer a production or season scope; received answers the whole theatre or one production, with no breakdown. Money is never added across currencies.
 - **Production tab.** A production gains a Grants tab, for those who may see grants, listing its applications with what was asked, awarded and received.
 - **Deviations.** The success rate is worked out by core from two count figures this slice adds, `fundraising.grants-won` and `fundraising.grants-decided`. There is no `fundraising.reports.view` ability yet, so the figures need `grant.view` alone. Received has no breakdown, as the ledger's balances are read by account. No search source for applications yet.
+
+## Slice 16: the Small Donations Scheme and collections for a fund, FR-39, FR-47, SD1 to SD3 (29 November 2026)
+
+- **Settings.** `small-donations.enabled` (off), `small-donations.limit` (£30, public and quotable) and `small-donations.annual-cap` (£8,000). Each change asks for confirmation and is audited. The rule `small-donations-need-gift-aid` refuses switching the scheme on while Gift Aid is off (SD1).
+- **Recording.** With the scheme on, Collections offers a collection for one of the theatre's funds; with collections for other charities also on, the person recording chooses which. A fund collection records the fund, the day, the total and how much of it was in gifts over the limit, which cannot be more than the total. The second count works as for another charity's collection (SD3).
+- **Banking.** A checked fund collection is banked, not handed over: the day (on or after the day it was collected, not after today), the bank account and its reference. Payments' bank receipt service records the money and, in the same unit, Fundraising makes a donation for the counted part (`sds_status` eligible) and another for any part over the limit (excluded), both through the collection channel, received on the day it was collected (M1) and credited to the fund's donations account. Banking is audited and cannot be repeated; a banked collection cannot be refunded.
+- **Deviations.** The annual cap is stored but not yet applied: it limits what a Small Donations Scheme top-up may claim, which comes with that slice (FR-46). Handing over is refused for a fund collection with `fundraising.collection.not-for-charity`.
+- **Not yet built:** small till gifts (FR-45), the top-up claim (FR-46), and correcting a banked collection with a reason.

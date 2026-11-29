@@ -49,6 +49,10 @@ export default defineModule({
     'sponsorship.lapse-after': setting.duration({ default: '90d', min: '0d', max: '365d', units: ['week', 'day'], change, audience: 'staff' }),
     // Contact details on a finished sponsorship, counted from the end of its term.
     'retention.sponsorships': setting.duration({ default: '2555d', min: '1095d', max: '3650d', change, audience: 'staff', onChange: 'confirm' }),
+    // SD1, SD2, SD5: the Small Donations Scheme, only with Gift Aid on; HMRC's per-gift limit and yearly cap.
+    'small-donations.enabled': setting.boolean({ default: false, change, audience: 'staff', onChange: 'confirm' }),
+    'small-donations.limit': setting.money({ default: 3000, min: 100, max: 10000, change, audience: 'public', quotable: true, onChange: 'confirm' }),
+    'small-donations.annual-cap': setting.money({ default: 800000, min: 0, max: 800000, change, audience: 'staff', onChange: 'confirm' }),
     // SD8: cash collected for another charity, recorded and handed over; works with Gift Aid off.
     'collections.enabled': setting.boolean({ default: false, change, audience: 'staff' }),
     'collections.hand-over-notice': setting.duration({ default: '30d', min: '1d', max: '365d', units: ['week', 'day'], change, audience: 'staff' }),
@@ -65,6 +69,7 @@ export default defineModule({
     { id: 'min-below-max', check: s => (s['giving.min'] as number) < (s['giving.max'] as number) },
     { id: 'bands-rising', check: s => (s['acknowledgement.bands'] as number[]).every((edge, i, all) => i === 0 || edge > all[i - 1]!) },
     { id: 'presets-within', check: s => (s['giving.presets'] as number[]).every(p => p >= (s['giving.min'] as number) && p <= (s['giving.max'] as number)) },
+    { id: 'small-donations-need-gift-aid', check: s => !s['small-donations.enabled'] || !!s['gift-aid.enabled'] },
     { id: 'gift-aid-needs-charity', check: s => !s['gift-aid.enabled'] || (!!s['gift-aid.charity-name'] && !!s['gift-aid.hmrc-reference']) },
   ]),
 

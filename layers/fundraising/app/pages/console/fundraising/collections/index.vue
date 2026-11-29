@@ -1,10 +1,26 @@
-<!-- Collections for other charities (screen 25, FR-53, SD8): cash collected on a charity's behalf,
-     counted by one person and checked by a second, held until it is handed over. It is never the
-     theatre's money, so it is in no total or claim. -->
+<!-- Collections (screen 25, FR-39, FR-53): cash counted by one person and checked by a second, then
+     banked into a fund as donations, or held for another charity until handed over (SD8), never in
+     the theatre's totals. -->
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
 
-interface Collection { id: string, beneficiaryName: string, collectedOn: string, totalMinor: number, currency: string, countedBy: string, countedByName: string | null, checkedByName: string | null, handedOverOn: string | null, state: 'counted' | 'held' | 'handed-over' }
+interface Collection {
+  id: string
+  beneficiaryName: string | null
+  fundId: string | null
+  fundName: string | null
+  collectedOn: string
+  totalMinor: number
+  overLimitMinor: number
+  currency: string
+  countedBy: string
+  countedByName: string | null
+  checkedByName: string | null
+  handedOverOn: string | null
+  bankedOn: string | null
+  state: 'counted' | 'held' | 'handed-over' | 'banked'
+}
+interface Listing { enabled: boolean, forFunds: boolean, forCharities: boolean, collections: Collection[], funds: { id: string, name: string }[], accounts: { id: string, label: string }[], you: string | null }
 
 const { t } = useT()
 const { money } = useMoneyText()
@@ -12,18 +28,22 @@ const { day } = useDates()
 const { $api } = useNuxtApp()
 const { toRefusal } = useRefusal()
 const toast = useToast()
-const { data, status, error, refresh } = await useAPI<{ enabled: boolean, collections: Collection[], you: string | null }>('/api/fundraising/collections', { key: 'fundraising:collections' })
+const { data, status, error, refresh } = await useAPI<Listing>('/api/fundraising/collections', { key: 'fundraising:collections' })
 const recording = ref(false)
-const stepping = ref<{ collection: Collection, step: 'check' | 'hand-over' } | null>(null)
+const stepping = ref<{ collection: Collection, step: 'check' | 'hand-over' | 'bank' } | null>(null)
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
-const open = computed(() => (data.value?.collections ?? []).filter(c => c.state !== 'handed-over'))
-const done = computed(() => (data.value?.collections ?? []).filter(c => c.state === 'handed-over'))
-const TONES = { 'counted': 'neutral', 'held': 'warning', 'handed-over': 'success' } as const
+const finished = (c: Collection) => c.state === 'handed-over' || c.state === 'banked'
+const open = computed(() => (data.value?.collections ?? []).filter(c => !finished(c)))
+const done = computed(() => (data.value?.collections ?? []).filter(finished))
+const TONES = { 'counted': 'neutral', 'held': 'warning', 'handed-over': 'success', 'banked': 'success' } as const
+const nameOf = (c: Collection) => c.beneficiaryName ?? c.fundName ?? ''
 const describe = (c: Collection) => [
   money(c.totalMinor, c.currency),
   t('fundraising.collection.collected-on', { date: day(c.collectedOn) }),
   c.checkedByName ? t('fundraising.collection.counted-by-two', { first: c.countedByName ?? '', second: c.checkedByName }) : t('fundraising.collection.counted-by', { name: c.countedByName ?? '' }),
+  c.overLimitMinor ? t('fundraising.collection.over-limit-of', { amount: money(c.overLimitMinor, c.currency) }) : null,
   c.handedOverOn ? t('fundraising.collection.handed-over-on', { date: day(c.handedOverOn) }) : null,
+  c.bankedOn ? t('fundraising.collection.banked-on', { date: day(c.bankedOn) }) : null,
 ].filter(Boolean).join(' · ')
 
 async function discard(c: Collection) {
@@ -38,7 +58,10 @@ async function discard(c: Collection) {
   }
 }
 const menu = (c: Collection): DropdownMenuItem[][] => {
-  if (c.state === 'held') return [[{ label: t('fundraising.collection.step.hand-over'), icon: 'i-lucide-hand-coins', onSelect: () => { stepping.value = { collection: c, step: 'hand-over' } } }]]
+  if (c.state === 'held') {
+    const next = c.fundId ? 'bank' : 'hand-over'
+    return [[{ label: t(`fundraising.collection.step.${next}`), icon: c.fundId ? 'i-lucide-landmark' : 'i-lucide-hand-coins', onSelect: () => { stepping.value = { collection: c, step: next } } }]]
+  }
   if (c.state !== 'counted') return []
   const check = c.countedBy === data.value?.you ? [] : [{ label: t('fundraising.collection.step.check'), icon: 'i-lucide-check-check', onSelect: () => { stepping.value = { collection: c, step: 'check' } } }]
   return [check, [{ label: t('fundraising.collection.discard'), icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => { void discard(c) } }]].filter(g => g.length)
@@ -85,7 +108,7 @@ const menu = (c: Collection): DropdownMenuItem[][] => {
             v-for="c in open"
             :key="c.id"
             icon="i-lucide-coins"
-            :name="c.beneficiaryName"
+            :name="nameOf(c)"
             :description="describe(c)"
           >
             <StatusBadge
@@ -94,20 +117,20 @@ const menu = (c: Collection): DropdownMenuItem[][] => {
             />
             <RowActions
               :items="menu(c)"
-              :label="t('fundraising.collection.actions', { name: c.beneficiaryName })"
+              :label="t('fundraising.collection.actions', { name: nameOf(c) })"
             />
           </RecordListItem>
         </RecordList>
         <CollapsibleDivider
-          :label="t('fundraising.collections.handed-over')"
+          :label="t('fundraising.collections.finished')"
           :count="done.length"
         >
-          <RecordList :label="t('fundraising.collections.handed-over')">
+          <RecordList :label="t('fundraising.collections.finished')">
             <RecordListItem
               v-for="c in done"
               :key="c.id"
               icon="i-lucide-hand-coins"
-              :name="c.beneficiaryName"
+              :name="nameOf(c)"
               :description="describe(c)"
               muted
             />
@@ -117,10 +140,14 @@ const menu = (c: Collection): DropdownMenuItem[][] => {
     </DataBoundary>
     <FundraisingCollectionDialog
       v-model:open="recording"
+      :for-funds="data?.forFunds ?? false"
+      :for-charities="data?.forCharities ?? false"
+      :funds="data?.funds ?? []"
       @saved="refresh()"
     />
     <FundraisingCollectionStepDialog
       :stepping="stepping"
+      :accounts="data?.accounts ?? []"
       @close="stepping = null"
       @saved="refresh()"
     />
