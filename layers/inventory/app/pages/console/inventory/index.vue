@@ -20,7 +20,11 @@ const actions = computed(() => canAdd.value ? [{ label: t('inventory.items.add')
 const labelsFor = (ids: string[]) => `/console/inventory/labels?items=${ids.map(encodeURIComponent).join(',')}`
 // Labels for what the list shows, as many as one sheet takes.
 const SHEET = 200 // not-policy: the labels route's shape bound
-const menu = computed(() => current.value.length ? [{ label: t('inventory.labels.print-these', { count: Math.min(current.value.length, SHEET) }), icon: 'i-lucide-qr-code', to: labelsFor(current.value.slice(0, SHEET).map(i => i.id)) }] : [])
+const menu = computed(() => [
+  ...current.value.length ? [{ label: t('inventory.labels.print-these', { count: Math.min(current.value.length, SHEET) }), icon: 'i-lucide-qr-code', to: labelsFor(current.value.slice(0, SHEET).map(i => i.id)) }] : [],
+  // The schedule is a file, so the browser downloads it rather than the app opening it.
+  ...data.value?.exportable ? [{ label: t('inventory.items.schedule'), icon: 'i-lucide-download', to: '/api/inventory/items/schedule.csv', external: true, download: 'inventory-schedule.csv' }] : [],
+])
 const open = (id: string) => navigateTo(`/console/inventory/items/${encodeURIComponent(id)}`)
 watch(exact, (item) => { if (item) void open(item.id) })
 

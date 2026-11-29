@@ -15,6 +15,7 @@ export type Displacement
   = | { reason: 'performance', performanceId: string }
     | { reason: 'closure', closureId: string }
     | { reason: 'bookable-removed', spaceId?: string, venueId?: string }
+    | { reason: 'origin-removed', bookableId: string }
 
 /** The bookings a displacement reaches, as a predicate on spaces_bookings b: never a list of ids read beforehand. */
 function reach(d: Displacement): SQL {
@@ -28,6 +29,7 @@ function reach(d: Displacement): SQL {
       AND b.bookable_id IN (SELECT k.id FROM spaces_bookables k WHERE (k.kind = 'space' AND k.space_id IN (${closureSpaces(d.closureId)}))
         OR (k.kind = 'resource' AND EXISTS (SELECT 1 FROM core_closures c WHERE c.id = ${d.closureId} AND (c.venue_id IS NULL OR (c.space_id IS NULL AND c.venue_id = k.home_venue_id)))))`
   }
+  if (d.reason === 'origin-removed') return sql`b.bookable_id = ${d.bookableId}`
   return d.spaceId
     ? sql`b.bookable_id IN (SELECT id FROM spaces_bookables WHERE space_id = ${d.spaceId})`
     : sql`b.bookable_id IN (SELECT id FROM spaces_bookables WHERE space_id IN (SELECT id FROM core_spaces WHERE venue_id = ${d.venueId!}))`
@@ -56,7 +58,7 @@ export async function displace(unit: UnitView, d: Displacement): Promise<{ chang
   const more = found.length > limit
   const rows = found.slice(0, limit)
   if (!rows.length) return { changed: 0, more: false }
-  const removed = d.reason === 'bookable-removed'
+  const removed = d.reason === 'bookable-removed' || d.reason === 'origin-removed'
   const note = say(`spaces.displace.note.${d.reason}`)
   const words = new Map<string, Awaited<ReturnType<typeof bookingWords>>>()
   for (const r of rows) words.set(r.id, await bookingWords(r.id))

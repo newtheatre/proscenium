@@ -151,6 +151,7 @@ One topic, `rehearsals.calls`, side `members`, labelled "Rehearsal calls". Email
 | `rehearsals.call.changed` | Transactional | The people affected | Rule N2; urgent within short notice (N3) |
 | `rehearsals.call.cancelled` | Transactional | The people called | A published call is cancelled, with the note |
 | `rehearsals.call.uncalled` | Transactional | A person removed from a published call | Rule N2 |
+| `rehearsals.production.cancelled` | Transactional | Each person told about a call the production's end cancels | Rule L1, once, listing their calls |
 | `rehearsals.call.reminder` | Optional | Each person called | Rule N4 |
 | `rehearsals.call.confirm-nudge` | Optional | A person with no response | Rule A2 |
 | `rehearsals.manager.room-lost` | Transactional | The schedule's managers | Rule B5 |

@@ -27,4 +27,5 @@ export default defineTask(async (unit) => {
   await restartStalledUndos(unit)
   await closeMerges(unit)
   await sweepAgeMarkers(unit)
+  unit.audit({ action: 'delete', record: ['core.task', 'core.sweep-identity'], detail: { sweptBefore: at } })
 })

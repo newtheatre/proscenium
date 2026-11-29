@@ -52,6 +52,6 @@ Inventory is a new switchable module, `inventory`, that keeps a theatre's props,
 ## Open before it can be called settled
 
 - Ten questions for Matt (tab 9): all decided on 24 November 2026, each as recommended.
-- Four amendments to Spaces, recorded by Integration as pending (part 4). Until they land, an item cannot be made bookable and stories INV-40 and INV-41 wait.
+- Four amendments to Spaces (part 4), SP-49 to SP-52, built on 28 November 2026 with stories INV-40 and INV-41.
 - The module ids `productions`, `companies` and `governance` must be reserved before Inventory's `uses` may name them.
 - The lending proof (tab 8) has not been run.

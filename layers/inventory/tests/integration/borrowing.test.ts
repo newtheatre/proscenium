@@ -81,7 +81,7 @@ describe('asking and my loans (INV-20, INV-27, L2, L4, L16)', () => {
     expect(ok(await req('GET', '/api/inventory/my/loans', undefined, me)).loans.map((l: any) => l.id).sort()).toEqual([...loanIds].sort())
     expect(ok(await req('GET', '/api/inventory/my/loans', undefined, member())).loans).toEqual([])
     const mine = ok(await req('GET', `/api/inventory/my/loans/${loanIds[0]}`, undefined, me)).loan
-    expect(mine.can).toEqual({ approve: false, edit: false, cancel: true, submit: false })
+    expect(mine.can).toEqual({ approve: false, edit: false, cancel: true, submit: false, extend: false, askMoreTime: false })
     expect((await req('GET', `/api/inventory/my/loans/${loanIds[0]}`, undefined, member())).status).toBe(403)
   })
 
