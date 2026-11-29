@@ -101,6 +101,7 @@ export const externalCalls = defineTable('core_external_calls', {
   at: col.timestamp('at').notNull(),
 }, {
   id: 'ext',
+  audit: { housekeeping: 'the log of calls to providers, kept so a retried call is never made twice' },
   realm: 'system',
   appendOnly: true,
   extra: t => [
