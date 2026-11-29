@@ -1,12 +1,12 @@
 # 2. Data model
 
-Rehearsals owns `nine tables, all named rehearsals_*, with seven` id prefixes, all starting `rh`. It adds no column to a core, Productions or Spaces table: a call finds its room booking through Spaces' `bookingOfOrigin`, and its people through Productions' `listTeam`.
+Rehearsals owns ten tables, all named `rehearsals_*`, with seven id prefixes, all starting `rh`. It adds no column to a core, Productions or Spaces table: a call finds its room booking through Spaces' `bookingOfOrigin`, and its people through Productions' `listTeam`.
 
 ## Reading the tables
 
 Each table is in the layout the Foundations data-class registry fixes: a line of options, then one row per column. Types, classes and erasure behaviours are Foundations' own. `created_at`, and `updated_at` where rows change, are left out: both are timestamps, internal, kept. An instant is a timestamp in UTC milliseconds. A local time is text `HH:MM` in the theatre's time zone; a local date is text `YYYY-MM-DD`.
 
-## All nine tables
+## The tables
 
 | Table | Prefix | Holds | Rows grow with |
 | --- | --- | --- | --- |
@@ -172,7 +172,7 @@ What times a person cannot make is Availability's, not Rehearsals' (Integration 
 - **The room booking.** Spaces' row, found by origin `rehearsals.call` and the call's id. `room_state` is a copy for lists, kept by rule B4.
 - **Who else is busy.** Core's `personsBusy`, asked at the moment the planner draws.
 - **Who manages.** Grants and Productions' facts, held by Identity.
-- **Call kinds.** A core vocabulary, `rehearsals.call-kind`, with one extra field per term: the Spaces purpose slug its room booking uses (part 6).
+- **Call kinds.** A core vocabulary, `rehearsals.call-kind`. A term has no extra fields, so the Spaces purpose slug a kind's room booking uses is a tenth table, `rehearsals_kind_purposes` (term id, purpose slug), holding only kinds the theatre points away from their starting purpose (part 6; as built, part 12).
 
 ## When a person is erased
 
