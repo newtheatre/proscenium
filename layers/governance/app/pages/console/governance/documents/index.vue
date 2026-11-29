@@ -20,6 +20,8 @@ const uploading = ref<DocumentRow | null>(null)
 const uploadOpen = computed({ get: () => !!uploading.value, set: (v) => { if (!v) uploading.value = null } })
 const actions = useDocumentActions(refresh, (doc) => { uploading.value = doc })
 const kindItems = computed(() => [{ value: 'all', label: t('governance.documents.all-kinds') }, ...kinds().map(k => ({ value: k.id, label: t(k.label) }))])
+// The name carries the choice shown, so a speech-input user can say what they see (label-content-name-mismatch).
+const kindName = computed(() => `${t('governance.documents.filter-kind')}: ${kindItems.value.find(i => i.value === kind.value)?.label ?? ''}`)
 const shown = computed(() => {
   const words = q.value.trim().toLowerCase()
   return (data.value?.documents ?? []).filter(d => (kind.value === 'all' || d.kind === kind.value) && (!words || d.title.toLowerCase().includes(words)))
@@ -50,7 +52,7 @@ const to = (d: DocumentRow) => `/console/governance/documents/${encodeURICompone
         v-model="kind"
         value-key="value"
         :items="kindItems"
-        :aria-label="t('governance.documents.filter-kind')"
+        :aria-label="kindName"
         class="min-w-48"
       />
     </template>
