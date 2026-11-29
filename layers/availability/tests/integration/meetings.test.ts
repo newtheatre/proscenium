@@ -18,6 +18,7 @@ import pollView from '../../server/api/availability/polls/[id]/index.get'
 import decidePost from '../../server/api/availability/polls/[id]/decide.post'
 import findPost from '../../server/api/availability/find/index.post'
 import { sweepOldMeetings } from '../../server/meetings'
+import feed from '../../server/contributions/core.calendar-feed/meetings'
 
 const app = server({
   'POST /api/availability/meetings': arrangePost,
@@ -145,5 +146,20 @@ describe('retention (AV-23)', () => {
     await run(sweepOldMeetings)
     expect(await rows('SELECT count(*) AS n FROM availability_meetings WHERE id = ?', id)).toEqual([{ n: 0 }])
     expect(await rows('SELECT count(*) AS n FROM availability_meeting_invitees WHERE meeting_id = ?', id)).toEqual([{ n: 0 }])
+  })
+})
+
+describe('the calendar feed (M6, C-70)', () => {
+  it('puts the meeting in each invitee\'s and the organiser\'s feed, with the title and place only', async () => {
+    setClock(NOV_24)
+    const { body: { meetingId } } = await req(organiser, 'POST', '/api/availability/meetings', meeting({ title: 'Feed check', date: '2027-01-19', notes: 'Bring the budget' }))
+    const window = [Date.UTC(2027, 0, 19), Date.UTC(2027, 0, 20)] as const
+    const events = (who: Actor) => inContext(() => feed.events(who.accountId!, ...window))
+    expect(await events(ana)).toEqual([{ key: meetingId, startsAt: Date.UTC(2027, 0, 19, 18), endsAt: Date.UTC(2027, 0, 19, 19, 30), title: 'Feed check', location: 'Green room', status: 'tentative', updatedAt: expect.any(Number) }])
+    expect((await events(organiser)).map(e => e.status)).toEqual(['confirmed'])
+    await req(ana, 'POST', `/api/availability/meetings/${meetingId}/respond`, { response: 'going' })
+    await req(ben, 'POST', `/api/availability/meetings/${meetingId}/respond`, { response: 'not-going' })
+    expect([(await events(ana))[0]!.status, (await events(ben))[0]!.status]).toEqual(['confirmed', 'cancelled'])
+    expect(await events(person([]))).toEqual([])
   })
 })
