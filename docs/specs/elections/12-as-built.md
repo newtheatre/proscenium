@@ -126,6 +126,29 @@ RON is an option like any other. A seat it wins is counted as unfilled, as is a 
 - **A tie draw is keyed by stage and the tied set,** not by count. A recount reaches the same tie at the same stage and reuses the draw, so the outcome holds.
 - **Order of simultaneous election.** Two candidates reaching the quota in one stage are recorded in order of votes, then by the earliest stage they differed, then by id. No lot is drawn for the order alone.
 
+## Declaring and final results (EL-11)
+
+**Routes.**
+
+| Route | Who | Story |
+| --- | --- | --- |
+| `POST /api/elections/:id/declare` | `election.run` on the election | EL-11, D1: every contest's result at once |
+| `GET /api/elections/:id/results` | As the election's page: public where results are public, otherwise those who meet the electorate, and the console | Screen 9, from declaration: each contest's result, the elected by ballot name, unfilled seats, turnout and those entitled at close |
+
+**Declaring.** Allowed once the election is closed. Every contest still standing gets a provisional result in the one unit, so none is known early:
+- a seat contest without RON and with no more valid candidates than seats is returned unopposed with no count (E6), and the paper leaves it off;
+- a show of hands takes its latest tally (C7);
+- every other contest takes its latest count, and declaring is refused while one is uncounted.
+
+RON is taken out of the elected and counts as an unfilled seat. The quorum is checked on turnout, a share being of `eligible_at_close` in hundredths of a per cent. An inquorate election leaves every seat unfilled and every motion not carried (C6). The election moves to declared, the log counts contests and turnout, and `elections.election.declared` is announced for the notices (EL-22).
+
+**Final.** The clock makes every provisional result final once the challenge window has passed for all of them and none has a challenge open (D4). The election moves to final, and `elections.election.final` is announced. Applying a result to its subject (D6, EL-26) and the challenges themselves (EL-25) come with their stories, so `applied` stays false for now.
+
+### Where this differs
+
+- **Unopposed returns leave the paper.** E6 says such a contest has no ballot, so the paper (screen 6) leaves it off and nobody casts for it.
+- **The quorum share's unit.** `quorum_value` for a share is in hundredths of a per cent (5000 is half), the same scale as `LIMITS.share`.
+
 ### Still to come
 
-Declaration (EL-11), then the console screens, notices (EL-22) and the first-release stories.
+The console and public screens for the gate, then notices (EL-22) and the first-release stories.

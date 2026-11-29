@@ -81,6 +81,8 @@ export default defineModule({
       'elections.election.voting-opened': event({ version: 1, payload: election.extend({ entitledNow: z.number().int() }), internal: false }),
       'elections.election.voting-closed': event({ version: 1, payload: election.extend({ turnout: z.number().int() }), internal: false }),
       'elections.election.cancelled': event({ version: 1, payload: election, internal: false }),
+      'elections.election.declared': event({ version: 1, payload: election, internal: false }),
+      'elections.election.final': event({ version: 1, payload: election, internal: false }),
     },
   },
 

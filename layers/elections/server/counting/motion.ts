@@ -8,13 +8,17 @@ const MEETS: Record<NonNullable<CountContest['threshold']>, (yes: number, cast: 
   'three-quarters': (yes, cast) => yes * 4 >= cast * 3, // not-policy: three quarters
 }
 
+/** Whether a motion is carried by these yes and no votes under its threshold. */
+export function carriedBy(threshold: CountContest['threshold'], yes: number, no: number): boolean {
+  return yes + no > 0 && MEETS[threshold ?? 'majority'](yes, yes + no)
+}
+
 export function countMotion(ballots: CountBallot[], contest: CountContest): CountResult {
   const totals = { yes: 0, no: 0, abstain: 0 }
   for (const ballot of ballots) {
     const choice = ballot.choices[0] as keyof typeof totals | undefined
     if (!ballot.spoilt && choice && choice in totals) totals[choice]++
   }
-  const cast = totals.yes + totals.no
-  const carried = cast > 0 && MEETS[contest.threshold ?? 'majority'](totals.yes, cast)
+  const carried = carriedBy(contest.threshold, totals.yes, totals.no)
   return { stages: [{ stage: 1, kind: 'motion', totals }], outcome: { elected: [], unfilled: 0, carried } }
 }

@@ -12,6 +12,7 @@ import { meetsElectorate } from './electorate'
 import { sha256Hex } from './hash'
 import { ANSWERS, invalidChoices, RON } from './methods'
 import type { PaperContest } from './methods'
+import { unopposed } from './results'
 
 export const castInput = z.object({
   ballots: z.array(z.object({
@@ -38,7 +39,7 @@ function shuffled<T>(items: T[]): T[] {
   return out
 }
 
-/** EL-18: every contest decided by ballot, its candidates (valid nominees) and the choices it takes. */
+/** EL-18: every contest decided by ballot and not returned unopposed (E6), its candidates (valid nominees) and the choices it takes. */
 async function paperOf(election: ElectionRow): Promise<PaperEntry[]> {
   const [contests, nominees, shuffle] = await Promise.all([
     contestsOf(election.id),
@@ -46,7 +47,8 @@ async function paperOf(election: ElectionRow): Promise<PaperEntry[]> {
       JOIN elections_contests c ON c.id = n.contest_id WHERE c.election_id = ? AND n.state = 'valid' ORDER BY n.ballot_name, n.id`, election.id),
     useSetting('elections.ballots.shuffle-candidates') as Promise<boolean>,
   ])
-  return contests.filter(c => c.voting === 'ballot').map((c) => {
+  const returned = await Promise.all(contests.map(c => unopposed(c)))
+  return contests.filter((c, i) => c.voting === 'ballot' && !returned[i]).map((c) => {
     const listed = nominees.filter(n => n.contestId === c.id).map(({ id, ballotName }) => ({ id, ballotName }))
     const candidates = shuffle ? shuffled(listed) : listed
     const options = c.kind === 'motion' ? [...ANSWERS] : [...candidates.map(n => n.id), ...(c.includeRon ? [RON] : [])]

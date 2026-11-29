@@ -9,6 +9,7 @@ import type { ElectionRow } from './elections'
 import { entitledAccounts } from './entitled'
 import { logEntry } from './log'
 import { recheckAtClose } from './nominations'
+import { makeFinal, windowPassed } from './results'
 import { roleHolders, takesPart } from './officials'
 
 const SECOND = 1000 // not-policy: milliseconds in a second
@@ -70,16 +71,18 @@ export function nextStep(election: ElectionRow): Step | null {
   return STEPS.find(s => s.from === election.state && s.due(election)) ?? null
 }
 
-/** Elections the clock may move: published, not yet closed, and a time passed or no nominations. */
+/** Elections the clock may move: a time passed or no nominations, or declared with the challenge window over. */
 export async function dueElections(): Promise<ElectionRow[]> {
   const rows = await all<Parameters<typeof electionRow>[0]>(
     `SELECT ${ELECTION_COLUMNS} FROM elections_elections e
-      WHERE e.state IN ('scheduled', 'nominations', 'candidates', 'voting')
+      WHERE e.state IN ('scheduled', 'nominations', 'candidates', 'voting', 'declared')
         AND (e.nominations_open_at IS NULL OR e.nominations_open_at <= ?1 OR e.state <> 'scheduled')
+        AND (e.state <> 'declared' OR NOT EXISTS (SELECT 1 FROM elections_results r JOIN elections_contests c ON c.id = r.contest_id
+          WHERE c.election_id = e.id AND r.state = 'provisional' AND (r.challenges_open > 0 OR r.declared_at + e.challenge_for_seconds * ?3 > ?1)))
         AND (e.state <> 'nominations' OR e.nominations_close_at <= ?1)
         AND (e.state <> 'candidates' OR e.voting_opens_at <= ?1)
         AND (e.state <> 'voting' OR e.voting_closes_at <= ?1)
-      ORDER BY e.voting_opens_at LIMIT ?2`, nowMs(), PAGE)
+      ORDER BY e.voting_opens_at LIMIT ?2`, nowMs(), PAGE, SECOND)
   return rows.map(electionRow)
 }
 
@@ -131,4 +134,5 @@ export async function advance(unit: UnitView, election: ElectionRow): Promise<vo
     await moveTo(unit, current, step)
     current = { ...current, state: step.to }
   }
+  if (current.state === 'declared' && await windowPassed(current)) makeFinal(unit, current)
 }
