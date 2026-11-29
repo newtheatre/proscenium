@@ -51,4 +51,8 @@ export default withNuxt({
 }, {
   files: ['layers/core/kit/**/*.ts'],
   rules: { '@typescript-eslint/no-explicit-any': 'off' },
+}, {
+  // Vitest reads a hook's fixtures from its first parameter and wants a pattern there, even an empty one.
+  files: ['tests/integration/setup.ts'],
+  rules: { 'no-empty-pattern': ['error', { allowObjectPatternsAsParameters: true }] },
 })

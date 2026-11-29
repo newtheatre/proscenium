@@ -24,11 +24,11 @@ export async function readyMadeReports(): Promise<{ report: ReadyMade, module: s
   return out.sort((a, b) => a.report.area.localeCompare(b.report.area) || (a.report.order ?? 0) - (b.report.order ?? 0) || a.report.id.localeCompare(b.report.id))
 }
 
-/** The ready-made reports this reader may open: reports.report.view and the report's own ability. */
-export async function readyMadeFor(actor: Actor): Promise<{ report: ReadyMade, module: string }[]> {
-  if (!(await can(actor, 'reports.report.view' as never)).allowed) return []
+/** The ready-made reports this reader may open: reports.report.view and the report's own ability, on the record when one is named. */
+export async function readyMadeFor(actor: Actor, record?: readonly [string, string]): Promise<{ report: ReadyMade, module: string }[]> {
+  if (!(await can(actor, 'reports.report.view' as never, record)).allowed) return []
   const out = []
-  for (const entry of await readyMadeReports()) if ((await can(actor, entry.report.ability as never)).allowed) out.push(entry)
+  for (const entry of await readyMadeReports()) if ((await can(actor, entry.report.ability as never, record)).allowed) out.push(entry)
   return out
 }
 
@@ -36,7 +36,8 @@ export interface ViewQuery { scope?: { kind: ScopeKind, id: string } | null, per
 
 /** A ready-made report as the page draws it: its figures, the breakdowns they share and its dates. */
 export async function reportView(id: string, actor: Actor, query: ViewQuery): Promise<ReportView> {
-  const found = (await readyMadeFor(actor)).find(r => r.report.id === id) ?? refuse('reports.report.unknown', 'There is no such report, or you cannot open it.', { status: 404 })
+  const record = query.scope?.kind === 'production' ? ['core.production', query.scope.id] as const : undefined
+  const found = (await readyMadeFor(actor, record)).find(r => r.report.id === id) ?? refuse('reports.report.unknown', 'There is no such report, or you cannot open it.', { status: 404 })
   const { report, module } = found
   const columns = await figureColumns(report.figures, actor)
   const base = await viewBase(columns, actor, query, { scopeKind: report.scope, periodRule: report.period })
