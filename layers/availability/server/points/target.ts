@@ -17,4 +17,6 @@ export interface AvailabilityTarget {
   offered: (actor: Actor, slot: Pick<TargetSlot, 'groupIds'>) => Promise<boolean>
   /** Makes the owner's draft in the caller's unit; `ref` is what it made, `link` opens it. */
   open: (unit: UnitView, actor: Actor, slot: TargetSlot) => Promise<{ ref: readonly [string, string], link: string }>
+  /** F9: true when these groups' occasion is this target's alone, so Availability arranges no meeting of its own. */
+  replacesMeeting?: (groupIds: string[]) => boolean
 }

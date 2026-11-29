@@ -2,11 +2,12 @@
      the funds a donor may give to, each with a way to give, and the sponsors thanked (S4). -->
 <script setup lang="ts">
 import type { PublicSponsor } from '../../composables/useSponsorshipText'
+import type { OpenCampaign } from '../../components/FundraisingCampaignCards.vue'
 
 const { t } = useT()
 useSeoMeta({ title: () => t('fundraising.support.title') })
 const { data, status, error, refresh } = await useAPI<{
-  campaigns: { slug: string, title: string, summary: string, progress: { raisedMinor: number, targetMinor: number | null, currency: string } | null }[]
+  campaigns: OpenCampaign[]
   funds: { id: string, name: string, purpose: string | null, isDefault: boolean }[]
   sponsors: PublicSponsor[]
 }>('/api/fundraising/support', { key: 'fundraising:support' })
@@ -36,20 +37,7 @@ const { data, status, error, refresh } = await useAPI<{
           v-if="data?.campaigns.length"
           :title="t('fundraising.support.campaigns')"
         >
-          <div class="grid gap-4 sm:grid-cols-2">
-            <UPageCard
-              v-for="c in data.campaigns"
-              :key="c.slug"
-              :to="`/support/${c.slug}`"
-              :title="c.title"
-              :description="c.summary"
-            >
-              <FundraisingProgress
-                v-if="c.progress"
-                :progress="c.progress"
-              />
-            </UPageCard>
-          </div>
+          <FundraisingCampaignCards :campaigns="data.campaigns" />
         </PageSection>
         <PageSection :title="t('fundraising.support.funds')">
           <RecordList :label="t('fundraising.support.funds')">

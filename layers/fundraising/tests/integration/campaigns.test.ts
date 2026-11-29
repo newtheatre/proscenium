@@ -20,6 +20,8 @@ import optionsGet from '../../server/api/fundraising/give/options.get'
 import givePost from '../../server/api/fundraising/give/index.post'
 import payPost from '../../server/api/fundraising/give/[token]/pay.post'
 import donationsGet from '../../server/api/fundraising/donations/index.get'
+import openCampaignsGet from '../../server/api/fundraising/productions/[id]/open-campaigns.get'
+import showSection from '../../server/contributions/public-site.production-section/campaigns'
 
 const NOV_24 = Date.UTC(2026, 10, 24, 12) // not-policy: a test's moment
 const HOUR = 3_600_000 // not-policy: an hour in milliseconds
@@ -35,6 +37,7 @@ const handle = server({
   'POST /api/fundraising/give': givePost,
   'POST /api/fundraising/give/:token/pay': payPost,
   'GET /api/fundraising/donations': donationsGet,
+  'GET /api/fundraising/productions/:id/open-campaigns': openCampaignsGet,
 })
 const lead = person(['fundraising.campaign.manage', 'fundraising.fund.manage', 'fundraising.donation.view'])
 const visitor = null
@@ -216,5 +219,22 @@ describe('giving to a campaign (D4, K1, K2, K3)', () => {
     expect((await req('GET', '/api/fundraising/give/options', undefined, visitor)).body.funds.map((f: { id: string }) => f.id)).not.toContain(roof)
     const id = await give({ amountMinor: 1000, fundId: roof })
     expect((await rows<{ fund_id: string, campaign_id: string | null }>('SELECT fund_id, campaign_id FROM fundraising_donations WHERE id = ?', id))[0]).toEqual({ fund_id: roof, campaign_id: null })
+  })
+})
+
+describe('a show\'s campaigns on its public page (FR-13)', () => {
+  it('shows the campaigns open now that are tied to the production, and nothing for another', async () => {
+    const show = newId('prd')
+    await env.DB.prepare("INSERT INTO core_productions (id, slug, title, kind, state, listed, credits_public, interval_count, advisories_confirmed_none, created_at) VALUES (?, 'the-tempest', 'The Tempest', 'visiting', 'published', 1, 1, 0, 0, ?)").bind(show, NOV_24).run()
+    const open = (await req('POST', '/api/fundraising/campaigns', fields({ slug: 'tempest-set', title: 'Build the island', productionId: show }))).body.campaignId
+    await req('POST', '/api/fundraising/campaigns', fields({ slug: 'tempest-draft', productionId: show }))
+    const opened = async (id: string) => (await req('GET', `/api/fundraising/productions/${id}/open-campaigns`, undefined, visitor)).body.campaigns
+    expect(await inContext(() => showSection.appliesTo(show))).toBe(false)
+    await req('PATCH', `/api/fundraising/campaigns/${open}`, { step: 'publish' })
+    expect(await inContext(() => showSection.appliesTo(show))).toBe(true)
+    expect(await opened(show)).toEqual([{ slug: 'tempest-set', title: 'Build the island', summary: 'Help us keep the rain off the stage.', progress: { raisedMinor: 0, targetMinor: 50000, currency: 'GBP' } }])
+    expect(await opened(newId('prd'))).toEqual([])
+    await req('PATCH', `/api/fundraising/campaigns/${open}`, { step: 'close' })
+    expect(await opened(show)).toEqual([])
   })
 })
