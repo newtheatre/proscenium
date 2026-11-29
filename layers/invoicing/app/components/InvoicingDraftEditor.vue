@@ -2,7 +2,8 @@
      and address, then its lines, each with what it is, how many, the price, the income account and,
      while VAT-registered, the rate. The totals are worked out as the server will, to the penny. -->
 <script setup lang="ts">
-import type { DraftBody, DraftChoices, SavedDraft, SavedLine } from '../composables/useInvoiceDraft'
+import type { DraftChoices } from '../composables/useDraftLines'
+import type { DraftBody, SavedDraft, SavedLine } from '../composables/useInvoiceDraft'
 
 const props = defineProps<{
   choices: DraftChoices
@@ -13,38 +14,15 @@ const props = defineProps<{
   submit: (body: DraftBody) => Promise<void>
 }>()
 
-const { t } = useT()
-const { toRefusal, fieldErrors } = useRefusal()
-const text = useInvoiceText()
 const { form, worked, totals, load, addLine, removeLine, body, missing } = useInvoiceDraft(toRef(props, 'choices'))
 watch(() => props.saved, (now) => { if (now) load(now.invoice, now.lines) }, { immediate: true })
 const formEl = useFormRef('formEl')
-const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
-async function save() {
-  refusal.value = null
-  try {
-    await props.submit(body())
-  }
-  catch (e) {
-    refusal.value = toRefusal(e)
-    formEl.value?.setErrors(fieldErrors(refusal.value))
-  }
-}
+const { t, refusal, save, accountItems, taxItems, money, facts } = useDraftEditor(props, totals, body, formEl)
 
 const partyItems = computed(() => [
   { value: 'one-off', label: t('invoicing.screens.draft.party-one-off') },
   { value: 'account', label: t('invoicing.screens.draft.party-account') },
 ])
-const accountItems = computed(() => props.choices.accounts.map(a => ({ value: a.id, label: a.name, description: a.code })))
-const taxItems = computed(() => props.choices.taxCodes.map(c => ({ value: c.code, label: c.label })))
-const money = (minor: number) => text.money(minor, props.currency)
-const facts = computed(() => props.choices.registered
-  ? [
-      { label: t('invoicing.screens.invoices.net'), value: money(totals.value.netMinor) },
-      { label: t('invoicing.screens.invoices.vat'), value: money(totals.value.taxMinor) },
-      { label: t('invoicing.screens.invoices.total'), value: money(totals.value.totalMinor) },
-    ]
-  : [{ label: t('invoicing.screens.invoices.total'), value: money(totals.value.totalMinor) }])
 </script>
 
 <template>

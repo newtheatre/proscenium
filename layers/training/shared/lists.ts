@@ -78,3 +78,36 @@ export const competenciesList = defineList('training.competencies', {
   defaultView: 'active',
   defaultSort: { key: 'title', order: 'asc' },
 })
+
+/** How far ahead "lapsing within" looks, in days: choices a manager filters by, not a rule. */
+export const LAPSING_WITHIN = ['30', '60', '90'] as const // not-policy: filter choices, not a limit
+
+/** K5: one row per person and course, the latest training record of each, with its standing and dates. */
+export const recordsList = defineList('training.records', {
+  filters: {
+    course: { kind: 'choice', label: 'Course' },
+    competency: { kind: 'choice', label: 'Competency' },
+    standing: { kind: 'choice', label: 'Standing', options: [{ value: 'held', label: 'held' }, { value: 'lapsed', label: 'lapsed' }, { value: 'revoked', label: 'revoked' }] },
+    within: { kind: 'choice', label: 'Lapsing within', options: LAPSING_WITHIN.map(value => ({ value, label: value })) },
+  },
+  sorts: {
+    expires: { label: 'Expires', type: 'date', natural: 'asc' },
+    awarded: { label: 'Awarded', type: 'date', natural: 'desc' },
+  },
+  columns: {
+    person: { label: 'Person', always: true },
+    course: { label: 'Course', card: true },
+    standing: { label: 'Standing', card: true },
+    awarded: { label: 'Awarded', sort: 'awarded', card: true },
+    expires: { label: 'Expires', sort: 'expires', card: true },
+  },
+  views: {
+    held: { label: 'Held', filters: { standing: 'held' }, sort: 'expires', order: 'asc' },
+    lapsing: { label: 'Lapsing', filters: { standing: 'held', within: '30' }, sort: 'expires', order: 'asc' },
+    lapsed: { label: 'Lapsed', filters: { standing: 'lapsed' }, sort: 'expires', order: 'desc' },
+    revoked: { label: 'Revoked', filters: { standing: 'revoked' }, sort: 'awarded', order: 'desc' },
+    all: { label: 'All', sort: 'awarded', order: 'desc' },
+  },
+  defaultView: 'held',
+  defaultSort: { key: 'expires', order: 'asc' },
+})
