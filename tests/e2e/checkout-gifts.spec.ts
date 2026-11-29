@@ -55,9 +55,13 @@ test.beforeAll(async ({ playwright }) => {
   await api.dispose()
 })
 
-// The other specs share this site: the gift card goes off again, as a new site has it.
+// The other specs share this site: Fundraising and its gift card go off again, as a new site has them,
+// so no other till or checkout meets a gift it does not expect.
 test.afterAll(async ({ playwright }) => {
   await settings(playwright, [{ key: 'fundraising.checkout.enabled', value: false }])
+  const admin = await playwright.request.newContext({ ...base, ...as(owner) })
+  expect((await admin.put('/api/core/modules/fundraising', { data: { on: false } })).ok()).toBe(true)
+  await admin.dispose()
 })
 
 async function visit(page: Page, url: string) {
@@ -66,6 +70,8 @@ async function visit(page: Page, url: string) {
 }
 
 async function noViolations(page: Page) {
+  // A chosen amount's button changes colour over a moment; judging its contrast midway would be wrong.
+  await page.waitForFunction(() => document.getAnimations().length === 0)
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
   expect(results.violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(' | ')}`)).toEqual([])
 }
@@ -99,19 +105,21 @@ async function toCheckAndPay(page: Page, tickets: number) {
 
 test('a buyer adds a gift at Check and pay, sees it in the total, takes it off, and pays with it', async ({ page, playwright }) => {
   await settings(playwright, [{ key: 'fundraising.checkout.enabled', value: true }])
+  // The general fund is made when Fundraising is switched on, in the background.
+  await expect.poll(async () => (await (await page.request.get('/api/fundraising/checkout/options?amountMinor=2000')).json()).options, { timeout: 30_000 }).not.toBeNull()
   await payable(page, [offer])
   const sent = caught(page)
   await toCheckAndPay(page, 2)
   const card = page.getByRole('region', { name: 'Add a gift to support the theatre' })
   await expect(card).toBeVisible()
   await expect(card.getByText('A gift goes to General fund.', { exact: false })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Pay £20.00' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Pay £20.00', exact: true })).toBeVisible()
   await noViolations(page)
 
   // Chosen, the gift has its own line and the total and the Pay button include it.
   await card.getByRole('button', { name: '£5.00' }).click()
   await expect(page.getByRole('listitem').filter({ hasText: 'Gift to General fund' })).toContainText('£5.00')
-  await expect(page.getByRole('button', { name: 'Pay £25.00' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Pay £25.00', exact: true })).toBeVisible()
   // Reserving takes the tickets alone, and says so.
   await expect(page.getByRole('button', { name: 'Reserve and pay £20.00 at the box office' })).toBeVisible()
   await expect(page.getByText('is only taken when you pay now', { exact: false })).toBeVisible()
@@ -120,17 +128,17 @@ test('a buyer adds a gift at Check and pay, sees it in the total, takes it off, 
   // Removed, everything else is as it was.
   await card.getByRole('button', { name: 'Remove the gift' }).click()
   await expect(page.getByRole('listitem').filter({ hasText: 'Gift to General fund' })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Pay £20.00' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Pay £20.00', exact: true })).toBeVisible()
 
   await card.getByRole('button', { name: '£10.00' }).click()
-  await expect(page.getByRole('button', { name: 'Pay £30.00' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Pay £30.00', exact: true })).toBeVisible()
   await page.getByLabel('Your name').fill('Giving Buyer')
   await page.getByLabel('Email address').fill(`giving.buyer.${stamp}@example.org`)
-  await page.getByRole('button', { name: 'Pay £30.00' }).click()
+  await page.getByRole('button', { name: 'Pay £30.00', exact: true }).click()
   await expect(page.getByText('Gifts are not taken at checkout here.')).toBeVisible()
   expect(sent.body).toEqual({ expectedTotalMinor: 3000, email: `giving.buyer.${stamp}@example.org`, name: 'Giving Buyer', extras: [{ extra: 'fundraising', input: { amountMinor: 1000, giftAid: null } }] })
   // Refused for the gift, the card is cleared so the tickets can be paid for on their own.
-  await expect(page.getByRole('button', { name: 'Pay £20.00' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Pay £20.00', exact: true })).toBeVisible()
   await expect(page.getByRole('listitem').filter({ hasText: 'Gift to General fund' })).toHaveCount(0)
 })
 
@@ -139,12 +147,12 @@ test('with the gift card off, Check and pay offers nothing and sends what it alw
   await payable(page, [])
   const sent = caught(page)
   await toCheckAndPay(page, 1)
-  await expect(page.getByRole('button', { name: 'Pay £10.00' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Pay £10.00', exact: true })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Add a gift to support the theatre' })).toHaveCount(0)
   await expect(page.getByText('is only taken when you pay now', { exact: false })).toHaveCount(0)
   await page.getByLabel('Your name').fill('Plain Buyer')
   await page.getByLabel('Email address').fill(`plain.buyer.${stamp}@example.org`)
-  await page.getByRole('button', { name: 'Pay £10.00' }).click()
+  await page.getByRole('button', { name: 'Pay £10.00', exact: true }).click()
   await expect.poll(() => sent.body).toEqual({ expectedTotalMinor: 1000, email: `plain.buyer.${stamp}@example.org`, name: 'Plain Buyer' })
 })
 
