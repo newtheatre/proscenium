@@ -118,7 +118,7 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **Never the theatre's money.** A collection for another charity makes no donation and no ledger entry, and counts in no total, figure or claim.
 - **Health check.** Warns while any checked collection is still held `collections.hand-over-notice` after it was collected, naming the oldest.
 - **Deviations.** `checked_by_id` is empty until the second counter checks, as they confirm on their own sign-in; part 2 has it not null. The table declares no retention yet: it holds nothing about a person, and the Small Donations Scheme's retention (counted from the tax year claimed in) comes with that slice. The performance a collection was taken at is accepted by the API but not offered on screen, as performances have no search yet.
-- **Not yet built:** correcting a handed-over collection with a reason. Collections for a fund came with slice 16.
+- **Later:** correcting a handed-over collection came later (below). Collections for a fund came with slice 16.
 
 ## Slice 13: grant applications and the reports they owe, FR-49 and FR-51 (29 November 2026)
 
@@ -128,7 +128,7 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **Reminders (GR1, GR6).** The daily task tells the lead once, by email and in their inbox, when a planned or drafting application's deadline is within `grants.deadline-notice`, and when an award's report is within `grants.report-notice` of its day. The deadline is an instant, so the notice holds across a clock change. Screen 27 lists reports still due (overdue ones marked) and coming deadlines at the top; the health check warns while any report is overdue, naming the oldest.
 - **Private (GR7).** No public page, search source or audience source reads either table.
 - **Retention.** `fundraising.sweep-retention` also anonymises the contact's name and email on a declined, withdrawn or closed application once `retention.grants` has passed after it ended (`ended_on`, set by the step that finished it). The funder, amounts and dates stay.
-- **Deviations.** `ended_on`, `reason` and `funder_told` are added to part 2's table, to count the retention and keep GR3's facts. Attached files and the Companies picker are not offered yet; the funder is a typed name and `funder_company_id` stays empty. Conditions are shown on the application but not yet on its fund.
+- **Deviations.** `ended_on`, `reason` and `funder_told` are added to part 2's table, to count the retention and keep GR3's facts. Attached files are not offered yet. The Companies picker came later (below). Conditions are shown on the application but not yet on its fund.
 - **Not yet built:** attached files, Companies' merge repointing and showing conditions on the fund.
 
 ## Slice 14: payments from a funder, FR-50, GR5 and M7 (29 November 2026)
@@ -211,6 +211,24 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **The sweep.** The daily `fundraising.sweep-retention` task now clears a donor's details on a gift (name, email, how they asked to be thanked, their message and whether the amount shows) once `fundraising.retention.donations` (seven years) has passed since the gift was received, or since it was made for a gift never received. The amount, fund, campaign, dates, channel and Gift Aid status stay (E1), and one audit entry counts the gifts cleared.
 - **Gift Aid hold.** A gift claimed for Gift Aid (claimed or adjusted) keeps its details until `fundraising.retention.gift-aid` has also passed after the end of the accounting year it was received in, as its declaration is kept (E2).
 - **Not changed.** The gift's link to the donor's account stays: the account's own erasure anonymises it (E1). A declaration is not swept by this; only an erased donor's kept declaration is (slice 10).
+
+## Company merges: E3 (29 November 2026)
+
+- **The merge.** Fundraising now uses Companies and listens for `companies.company.merged`. A merge repoints `company_id` on gifts and sponsorships and `funder_company_id` on grant applications from the duplicate to the company kept, in one batch. The names written on them (`organisation_name`, `sponsor_name`, `funder_name`) stay as they were.
+- **The undo.** What moved is written down in `fundraising_company_moves`, so the undo event moves back exactly those rows and then forgets them. A gift or grant linked to the company kept after the merge stays with it. Hearing the same merge twice moves nothing more.
+- **Audit.** Each repoint and each undo leaves an `update` entry on the company kept, with the merge id and whether it was an undo.
+
+## A grant's funder from Companies (29 November 2026)
+
+- **The form.** While Companies is on, the application form offers a company as the funder, from the same list a sponsorship's form offers (`GET /api/fundraising/grants/options` now returns `companies`). Choosing one fills in the funder's name if none is typed; the name stays editable and is what the application shows.
+- **Saving.** `funder_company_id` is saved with the application and returned by its GET. A company that is not there is refused with `core.not-found` on `funderCompanyId`. Clearing the choice leaves a typed funder.
+
+## Correcting a collection handed over: SD8 (29 November 2026)
+
+- **Who.** A new ability, `fundraising.collection.correct` (privileged, on the collection, implying `collection.record`), for a fundraising manager. The collections list returns `canCorrect`, and a handed-over collection for another charity then has a "Correct" action.
+- **What.** `POST /api/fundraising/collections/<id>/correct` takes the charity's name, the amount, the day collected, the day handed over and a reason: `miscounted`, `wrong-charity` or `wrong-date`. The reason is a code, since audit detail holds no words. Only a handed-over collection is corrected (`fundraising.collection.not-handed-over`); the days keep the hand-over rule (`fundraising.collection.hand-over-date`); a correction that changes nothing is refused (`fundraising.collection.unchanged`).
+- **Kept.** The write is guarded on the values the screen saw. The audit entry is an `update` with the reason and the amount before and after. The counters and the check stay as they were, and nothing reaches the ledger.
+- **Still to come:** correcting a banked collection, which has donations and ledger entries behind it.
 
 ## Files on a grant application: FR-49 (29 November 2026)
 

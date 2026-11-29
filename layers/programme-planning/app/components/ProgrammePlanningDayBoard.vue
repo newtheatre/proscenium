@@ -4,6 +4,7 @@
      may see it. Its pencils are dotted (PP-12). With `movable`, a column takes a drop and a draft placement can be dragged (PP-04).
      At phone width it is a list by space and time. -->
 <script setup lang="ts">
+import { asksAttention } from '../../shared/warnings'
 import type { BoardDay, BoardItem, BoardSpace } from '../../shared/board'
 import { HOUR_PX } from '../utils/boardDrop'
 
@@ -37,6 +38,7 @@ function edgeOf(item: BoardItem): keyof typeof EDGE {
 }
 function stateOf(item: BoardItem, edge: keyof typeof EDGE): Block['state'] {
   if (item.placement?.warnings.some(w => w.hard)) return { label: t('programme-planning.warnings.will-not-publish'), edge }
+  if (item.placement?.warnings.some(asksAttention)) return { label: t('programme-planning.warnings.needs-a-look'), edge }
   if (item.pencil && item.pencil.option > 1) return { label: t('programme-planning.pencil.option', { option: item.pencil.option }), edge }
   return { label: kindWord(item.kind), edge, usual: !!item.placement && item.kind === 'performance-draft' }
 }

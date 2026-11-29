@@ -212,6 +212,8 @@ describe('BC-41: awards on the company\'s settlement', () => {
     const now = await notes()
     expect(now).toHaveLength(before + 1)
     expect(now.at(-1)).toEqual({ label: 'Set bursary, accepted', amountMinor: 30_000, currency: 'GBP', link: `/console/budgets/awards/${accepted}` })
+    await rows('UPDATE budgets_awards SET claimed_minor = 12000 WHERE id = ?', accepted)
+    expect((await notes()).at(-1).label).toBe('Set bursary, accepted, £120.00 claimed')
   })
 })
 
@@ -304,6 +306,26 @@ describe('BC-39: the company\'s contacts answer an offer', () => {
     const refused = await req('POST', `/api/budgets/funding/${late}/answer`, { answer: 'accept', note: null }, contact)
     setClock(NOV_29)
     expect(refused.body.code).toBe('budgets.award.too-late')
+  })
+
+  it('reminds the contacts once of an offer still unanswered as its day to answer by nears', async () => {
+    const { lineId } = await approvedBudget()
+    const { awardId } = await ok('POST', '/api/budgets/awards', fields(lineId, { title: 'Lighting grant' }), manager)
+    await step(awardId, 'offer')
+    const sweepOn = async (at: number) => {
+      setClock(at)
+      await inContext(async () => {
+        const unit = createUnit()
+        await sweep(unit.view())
+        await unit.commit()
+      })
+      setClock(NOV_29)
+    }
+    await sweepOn(Date.UTC(2026, 11, 9, 12))
+    expect(await told(awardId)).toHaveLength(1)
+    await sweepOn(Date.UTC(2026, 11, 10, 12))
+    await sweepOn(Date.UTC(2026, 11, 11, 12))
+    expect(await told(awardId)).toEqual([{ account_id: contact.accountId }, { account_id: contact.accountId }])
   })
 
   describe('BC-39: claiming against an award with receipts', () => {

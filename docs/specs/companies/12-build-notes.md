@@ -66,7 +66,7 @@ What the build has settled that the parts above leave open, slice by slice.
 
 - **CO-10.** `POST /api/companies/<id>/merge` (`company.merge`, privileged) merges this company into `intoId` in one batch: its engagements move to the company kept, its live contacts move without being primary, and a contact whose person already acts for the company kept is ended instead. The duplicate gets `merged_into_id`, is archived, and drops out of the list and its page. Linked productions take the company kept's public name (G3). `GET .../merge?intoId=` previews the counts first.
 - `companies_merges` records what moved, so `POST /api/companies/<survivor>/merges/<merge>/undo` puts exactly that back within `companies.merges.undo-for`: the engagements and contacts return, ended contacts reopen, the primary is restored and the archive state is as it was. An undo is refused once the company kept has itself been merged. `companies.company.merged` fires once each way.
-- Other modules that hold a company id (Programme planning's entries) follow the event; none rewrites yet. Merging an archived company is allowed; merging into one is not.
+- Other modules that hold a company id follow the event. Fundraising repoints its gifts, sponsorships and grant funders, and moves them back on an undo (its E3); Programme planning's entries do not rewrite yet. Merging an archived company is allowed; merging into one is not.
 - **CO-11** is not built: core erasure skips per-row columns, so a private hirer's company is not anonymised with its account yet.
 
 ## Panels from other modules

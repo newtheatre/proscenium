@@ -71,7 +71,7 @@ Where the build departs from, or is narrower than, this specification and the se
 - **Declarations** need a statement; the step's questions, if any, are sent to Forms' `addResponse` against the pinned version in the same unit (E5). A declaration's own end date, if given, brings the record forward as a certificate's does (E9).
 - **The queue** (`GET /api/training/evidence`) lists waiting evidence oldest first on the courses where the person may verify, filterable by kind and course, and marks what has waited past `training.evidence.chase-after` as overdue (E8). The console home card is "Training's home cards" below; the weekly digest is TR-26, later.
 - **Notifications.** `training.evidence-submitted` goes to the holders of `training.evidence.verify` at the course (optional, topic `training.records`); `training.evidence-decided` tells the person the outcome and cannot be switched off.
-- **Not yet:** deleting evidence files on erasure and in the retention sweep, and adding them to a person's download.
+- **Not yet:** deleting evidence files on erasure, and adding them to a person's download. The retention sweep deletes them (Retention, below).
 
 ## Expiry warnings, lapses and cut short (L3, V6), 24 November 2026
 
@@ -79,7 +79,17 @@ Where the build departs from, or is narrower than, this specification and the se
 - **Cut short.** Publishing a version that requires retraining enqueues the bulk-lane job `training.notify-holders`, which announces `training.record.cut-short` for each record it cut and tells the holders a page of 100 at a time (`training.record-cut-short`, which cannot be switched off), enqueuing itself for the next page.
 - **A warning already sent** is not repeated when a version later cuts the record short; the cut-short notice says the new date.
 - **Dates in messages** are written in words ("14 March 2027") by Training's `dayInWords`, since notice variables are text.
-- **Not yet:** `training.sweep-retention` (anonymising ended records and their sign-offs, deleting evidence and its files past their dates) and the weekly digest `training.send-digest`.
+- **Not yet:** the weekly digest `training.send-digest`.
+
+## Retention (part 2, TR-15), 29 November 2026
+
+- **The daily task** `training.sweep-retention` (03:30) takes up to 200 training records and 200 pieces of evidence a run; each run is one unit and safe to repeat, and the next run takes the rest (`server/retention.ts`).
+- **Training records** past `retention_due_at` that are no longer current (superseded, revoked, or lapsed) keep their rows, so counts and course history stay true, but `direct_reason` and `revoke_note` become "[removed]", and so do the notes of the sign-offs the record lists. A current record is never touched, whatever its column says.
+- **Evidence a sign-off points to** cannot be deleted, since the sign-off is append-only and keeps its reference. Once every training record listing that sign-off has ended at least `training.retention.evidence` ago, the evidence is anonymised instead: its file is deleted through core's file store, its details are cleared, the issuer and statement (which its kind requires) become "[removed]", and the new column `anonymised_at` is set. The day it was issued stays, because a certificate's row must have one. The person's own list (M5) leaves anonymised evidence out.
+- **Evidence turned down or withdrawn** that earned no sign-off is deleted, with its file, once `training.retention.evidence` has passed since it was decided or withdrawn. The spec counts evidence's time from the end of the record it earned; this evidence earned none, so it counts from its last change.
+- **Audit.** Each record and piece of evidence the sweep changes gets an entry (`update` or `delete`, detail `retention`).
+- **Deviations.** "Anonymised" keeps the row's link to the account: the spec's anonymisation of the person comes with erasure, when the account itself becomes a tombstone. Evidence earned by a sign-off is anonymised rather than deleted, as above.
+- **Not yet:** places, session trainers, lesson progress and quiz attempts are not swept after `training.retention.attendance` (the registry has no ordinary sweep yet, and sign-offs point to places and attempts); evidence still waiting, or verified on a course not yet complete, is kept until it earns a record.
 
 ## The members' area: learning (M1 to M6, M12), 24 November 2026
 

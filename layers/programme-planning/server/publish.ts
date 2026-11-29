@@ -7,6 +7,7 @@ import { occupancy } from '#modules/occupancy'
 import type { Warning } from '../shared/warnings'
 import { touchAt } from './plans'
 import type { Plan } from './plans'
+import { contextsFor } from './warning-context'
 import { warningsIn } from './warnings'
 
 const WINDOW = 31 * 86_400_000 // not-policy: occupancy's own bound on one read (O3)
@@ -29,15 +30,16 @@ function draftsOf(plan: Plan) {
 }
 
 /** Each draft's warnings, read a space and a month at a time from the occupancy service. */
-async function withWarnings(drafts: Awaited<ReturnType<typeof draftsOf>>, actor: Actor): Promise<DraftPlacement[]> {
+async function withWarnings(plan: Plan, drafts: Awaited<ReturnType<typeof draftsOf>>, actor: Actor): Promise<DraftPlacement[]> {
   const gap = await turnaroundMs()
+  const spaces = [...new Map(drafts.map(d => [d.spaceId, { id: d.spaceId, exclusive: d.exclusive }])).values()]
+  const contexts = await contextsFor(plan.id, spaces)
   const found = new Map<string, Warning[]>()
-  for (const spaceId of new Set(drafts.map(d => d.spaceId))) {
+  for (const { id: spaceId } of spaces) {
     const here = drafts.filter(d => d.spaceId === spaceId)
-    const placed = new Set(here.map(d => d.performanceId))
     for (let from = here[0]!.startsAt; from <= here.at(-1)!.startsAt; from += WINDOW) {
       const [space] = await occupancy({ spaceIds: [spaceId], from: from - gap, to: Math.min(from + WINDOW, here.at(-1)!.endsAt + gap) }, actor)
-      for (const [id, list] of warningsIn(space?.items ?? [], placed, !!here[0]!.exclusive, gap)) found.set(id, list)
+      for (const [id, list] of warningsIn(space?.items ?? [], contexts.get(spaceId)!)) if (here.some(d => d.performanceId === id)) found.set(id, list)
     }
   }
   return drafts.map(d => ({ ...d, exclusive: !!d.exclusive, warnings: found.get(d.performanceId) ?? [] }))
@@ -58,7 +60,7 @@ async function productionsOf(plan: Plan, drafts: DraftPlacement[]): Promise<Revi
 
 /** U2: what publishing will schedule, what stops it, and what it makes public. */
 export async function reviewOf(plan: Plan, actor: Actor): Promise<Review> {
-  const drafts = await withWarnings(await draftsOf(plan), actor)
+  const drafts = await withWarnings(plan, await draftsOf(plan), actor)
   return { version: plan.version, count: drafts.length, drafts, productions: await productionsOf(plan, drafts) }
 }
 
