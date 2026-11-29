@@ -1,6 +1,7 @@
 // Runs before each integration test file: installs the test registry (core plus the fixture
 // modules), applies migrations through the kit's own runner, switches the fixtures on, and replaces
 // the queues with a recorder so a test decides when jobs run.
+import { afterAll } from 'vitest'
 import { env } from 'cloudflare:workers'
 import { registry, migrations, release } from '#test-registry'
 import { installRegistry } from '#kit/registry'
@@ -10,6 +11,7 @@ import { setDispatcher } from '#kit/dispatch'
 import { runInContext, SYSTEM, type KitEnv } from '#kit/context'
 import { saveKey, sent, testAccess } from './helpers'
 import { credentialEntry } from '#kit/secrets'
+import { auditSeen } from './audit-watch'
 
 installRegistry(registry)
 installMigrations(migrations, release)
@@ -24,4 +26,8 @@ await runInContext({ env: env as unknown as KitEnv, actor: SYSTEM, cache: {} }, 
   for (const [name, value] of [['CORE_TURNSTILE_SECRET_KEY', 'test-turnstile-secret'], ['MEMBERSHIP_LIST_KEY', 'test-list-key-not-secret']]) {
     if (credentialEntry(name!)) await saveKey(name!, value!)
   }
+})
+// The audit ratchet (U10): the file's unit records travel to tests/audit/reporter.ts in its metadata.
+afterAll(async ({}, suite) => {
+  (suite.meta as { audit?: unknown }).audit = await auditSeen()
 })
