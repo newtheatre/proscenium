@@ -6,6 +6,8 @@ import { dayBounds, operatingDayOf } from '#modules/core'
 import { checkLength } from './lending'
 import type { Loan } from './loans'
 import { dayText, loanFacts, tellBorrowers, tellDepartment } from './messages'
+import { diaries } from './diaries'
+import type { Diary } from './points/diary'
 import { CLASH, heldSql, usableSql, whyNotFree } from './promise'
 import { productionDueBack } from './pull-lists'
 import { oneLoan } from './telling'
@@ -19,8 +21,8 @@ const ownSql = sql`(SELECT sum(x.quantity - coalesce(x.returned_quantity, 0)) FR
   WHERE x.loan_id = m.loan_id AND x.item_id = m.item_id AND x.state IN ('promised', 'out'))`
 
 /** No promised or out line of the loan would be unusable, or held twice, if the loan ran to `to`. */
-export function fitsSql(loanId: SQL | string, to: number, today: string): SQL {
-  const w = { from: startOf, to, startDay: today }
+export function fitsSql(loanId: SQL | string, to: number, today: string, diary: Diary[] = []): SQL {
+  const w = { from: startOf, to, startDay: today, diary }
   return sql`NOT EXISTS (SELECT 1 FROM inventory_loan_lines m WHERE m.loan_id = ${loanId} AND m.state IN ('promised', 'out') AND m.item_id IS NOT NULL
     AND NOT (${usableSql(sql`m.item_id`, departmentOf, w)}
       AND (SELECT q.quantity FROM inventory_items q WHERE q.id = m.item_id) >= ${ownSql} + ${heldSql(sql`m.item_id`, w, { loanId: sql`m.loan_id` })}))`
@@ -32,7 +34,7 @@ async function refuseTaken(loan: Loan, to: number, today: string): Promise<void>
     WHERE loan_id = ? AND state IN ('promised', 'out') AND item_id IS NOT NULL`, loan.id)
   const failing: Record<string, string> = {}
   for (const l of lines) {
-    const why = await whyNotFree({ itemId: l.item_id, quantity: l.left, departmentId: loan.departmentId, window: { from: loan.startsAt, to, startDay: today }, except: { loanId: loan.id } })
+    const why = await whyNotFree({ itemId: l.item_id, quantity: l.left, departmentId: loan.departmentId, window: { from: loan.startsAt, to, startDay: today, diary: await diaries() }, except: { loanId: loan.id } })
     if (why) failing[l.id] = why.reason === 'taken' ? `taken:${why.loanIds.join(',')}` : why.reason
   }
   if (Object.keys(failing).length) refuse(CLASH.code, 'Something on this loan is promised elsewhere by then.', { status: 409, detail: failing, remedy: 'Choose an earlier date, or take that line off.' })
@@ -48,8 +50,9 @@ export async function extendLoan(unit: UnitView, loan: Loan, dueBackOn: string):
   const today = await operatingDayOf(nowMs())
   await refuseTaken(loan, to, today)
   const facts = (await oneLoan(loan.id))!
+  const diary = await diaries()
   unit.add(sql`UPDATE inventory_loans SET due_back_on = ${dueBackOn}, due_back_at = ${to}, due_back_set = 'by-person', more_time_on = NULL, updated_at = ${nowMs()}
-    WHERE id = ${loan.id} AND state IN ('requested', 'approved', 'out') AND starts_at < ${to} AND ${fitsSql(loan.id, to, today)}`).expect(1, CLASH)
+    WHERE id = ${loan.id} AND state IN ('requested', 'approved', 'out') AND starts_at < ${to} AND ${fitsSql(loan.id, to, today, diary)}`).expect(1, CLASH)
   if (!facts.moreTimeOn) return
   const answer = dueBackOn >= facts.moreTimeOn ? 'yes' : 'some of it'
   await tellBorrowers(unit, 'inventory.loan-more-time-answered', [{
@@ -92,9 +95,10 @@ export async function followProduction(unit: UnitView, productionId: string): Pr
   if (!due) return
   const to = (await dayBounds(due)).end
   const today = await operatingDayOf(nowMs())
-  const kept = await loanFacts(sql`${following(productionId, due)} AND NOT (o.starts_at < ${to} AND ${fitsSql(sql`o.id`, to, today)})`)
+  const diary = await diaries()
+  const kept = await loanFacts(sql`${following(productionId, due)} AND NOT (o.starts_at < ${to} AND ${fitsSql(sql`o.id`, to, today, diary)})`)
   unit.add(sql`UPDATE inventory_loans AS o SET due_back_on = ${due}, due_back_at = ${to}, updated_at = ${nowMs()}
-    WHERE ${following(productionId, due)} AND o.starts_at < ${to} AND ${fitsSql(sql`o.id`, to, today)}`)
+    WHERE ${following(productionId, due)} AND o.starts_at < ${to} AND ${fitsSql(sql`o.id`, to, today, diary)}`)
   const wanted = await dayText(due)
   for (const loan of kept) {
     await tellDepartment(unit, 'inventory.loan-dates-kept', {

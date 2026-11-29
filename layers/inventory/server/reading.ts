@@ -5,7 +5,7 @@ import { operatingDayOf } from '#modules/core'
 import type { ItemDetail, ItemRow } from '../shared/items'
 
 // The departments this person may see the items of, or edit, by a grant anywhere above them.
-export async function departmentsFor(actor: Actor, ability: 'inventory.item.view' | 'inventory.item.edit' | 'inventory.inspection.record' | 'inventory.loan.view' | 'inventory.loan.approve' | 'inventory.loan.issue' | 'inventory.fault.manage'): Promise<{ id: string, name: string }[]> {
+export async function departmentsFor(actor: Actor, ability: 'inventory.item.view' | 'inventory.item.edit' | 'inventory.item.export' | 'inventory.inspection.record' | 'inventory.loan.view' | 'inventory.loan.approve' | 'inventory.loan.issue' | 'inventory.fault.manage'): Promise<{ id: string, name: string }[]> {
   const departments = await all<{ id: string, name: string }>('SELECT id, name FROM inventory_departments WHERE state = \'active\' ORDER BY sort, lower(name)')
   const allowed: { id: string, name: string }[] = []
   for (const d of departments) if ((await can(actor, ability, ['inventory.department', d.id])).allowed) allowed.push(d)
@@ -63,8 +63,8 @@ export async function itemDetail(id: string, showValues: boolean): Promise<ItemD
     FROM (${ITEM_SELECT} WHERE i.id = ?) x JOIN inventory_items i ON i.id = x.id LEFT JOIN inventory_items k ON k.id = i.container_id JOIN inventory_locations h ON h.id = i.home_location_id`, id)
   if (!r) return refuse('inventory.item.not-found', 'There is no such item.', { status: 404 })
   const [dues, tags, contents, history] = await Promise.all([
-    all<{ kind_id: string, kind: string, applies: number, next_due_on: string | null, blocks: number, source: 'category' | 'item', failed: number, contractor_allowed: number }>(
-      `SELECT u.kind_id, k.name AS kind, u.applies, u.next_due_on, k.blocks_when_overdue AS blocks, u.source, coalesce(n.result = 'fail', 0) AS failed, k.contractor_allowed
+    all<{ kind_id: string, kind: string, applies: number, next_due_on: string | null, blocks: number, source: 'category' | 'item', failed: number, contractor_allowed: number, certificate: 'none' | 'optional' | 'required' }>(
+      `SELECT u.kind_id, k.name AS kind, u.applies, u.next_due_on, k.blocks_when_overdue AS blocks, u.source, coalesce(n.result = 'fail', 0) AS failed, k.contractor_allowed, k.certificate
         FROM inventory_inspection_dues u JOIN inventory_inspection_kinds k ON k.id = u.kind_id LEFT JOIN inventory_inspections n ON n.id = u.last_inspection_id
         WHERE u.item_id = ? ORDER BY u.applies DESC, u.next_due_on, lower(k.name)`, id),
     all<{ id: string, label: string }>('SELECT t.id, t.label FROM inventory_item_tags it JOIN core_terms t ON t.id = it.term_id WHERE it.item_id = ? ORDER BY lower(t.label)', id),
@@ -81,7 +81,7 @@ export async function itemDetail(id: string, showValues: boolean): Promise<ItemD
     ownership: r.ownership, ownerDueBackOn: r.owner_due_back_on,
     staff: showValues ? { serialNumber: r.serial_number, replacementValue: r.replacement_value, currency: r.currency, ownerName: r.owner_name } : null,
     dues: dues.map(d => ({
-      kindId: d.kind_id, kind: d.kind, applies: !!d.applies, nextDueOn: d.next_due_on, blocks: !!d.blocks, source: d.source, failed: !!d.failed, contractorAllowed: !!d.contractor_allowed,
+      kindId: d.kind_id, kind: d.kind, applies: !!d.applies, nextDueOn: d.next_due_on, blocks: !!d.blocks, source: d.source, failed: !!d.failed, contractorAllowed: !!d.contractor_allowed, certificate: d.certificate,
     })),
     tags, contents,
     history: history.map(h => ({ id: h.id, kind: h.kind, at: h.at, condition: h.condition, from: h.from_location, to: h.to_location })),

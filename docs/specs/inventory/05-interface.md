@@ -14,7 +14,7 @@ Inventory requires only core and reaches every other module softly: through core
 | Tables | Fourteen (part 2) |
 | Settings, abilities | 13 settings, 16 abilities (part 6) |
 | Tasks | `inventory.remind-loans` (daily 09:00), `inventory.remind-inspections` (weekly, Monday 09:00), `inventory.sweep-retention` (daily 04:40, R5) |
-| Jobs | `inventory.recalculate-due-dates` (prompt lane, from L9's listener), `inventory.export-schedule` (bulk lane, the insurance schedule) |
+| Jobs | `inventory.recalculate-due-dates` (prompt lane, from L9's listener), and the insurance schedule as a download, `GET /api/inventory/items/schedule.csv` (as built: no job, see part 12) |
 
 ## Record types
 
@@ -85,7 +85,7 @@ All soft: each module may be off, and its point then has no contributors.
 
 | Point | Owner | What Inventory adds |
 | --- | --- | --- |
-| `spaces.resource-origin` | Spaces, asked for (below) | Record type `inventory.item`: describe, and the free predicate of rule B2 |
+| `spaces.resource-origin` | Spaces (SP-50) | Record type `inventory.item`: describe, and the free predicate of rule B2 |
 | `productions.schedule-entry` | Productions | Loan due-back dates on the production's schedule: `{ at, title: "Costume due back", kind: 'kit', to }` |
 | `governance.document-kind` | Governance | `inventory.risk-assessment` attached to `inventory.category`, and `inventory.item-risk-assessment` attached to `inventory.item` (a smoke machine, pyrotechnics), each reviewed every 365 days, signed off by `inventory.item.edit` |
 | `companies.settlement-charge` | Companies (their CO-44, later) | Later, INV-45: kit hire fees on a company's settlement |
@@ -145,6 +145,7 @@ All transactional, email and inbox, except where an outside borrower has no acco
 | `inventory.inspections-due` | Holders of `inventory.inspection.record` on the department | The weekly digest (R2) |
 | `inventory.fault-reported` | Holders of `inventory.fault.manage` on the department | A fault on an item, whether it is out of service |
 | `inventory.hired-in-due` | Holders of `inventory.item.edit` on the department | Hired-in kit going back to its owner soon (R4) |
+| `inventory.kit-withdrawn` | Holders of `inventory.loan.approve` on the loan | A disposed item came off a loan it was promised to (D3) |
 
 ## Routes
 
@@ -154,10 +155,10 @@ Every route is `/api/inventory/...`, names an ability and a rate-limit class (`d
 
 | Of | What | Story | State |
 | --- | --- | --- | --- |
-| Spaces | `spaces_bookables.origin`: a record reference (`inventory.item:``kit``_…`), unique where set, on kind `resource`; name, home venue, requirements and usability then come from the origin | SP-49 | Recorded by Integration as a pending amendment, 23 November 2026 |
-| Spaces | Declare the code point `spaces.resource-origin` { recordType, describe(ids), freePredicate(originId, from, to) } and put the predicate on every confirming statement (its rule C2) | SP-50 | Pending, as above |
-| Spaces | Contribute to `inventory.diary` the predicate that no confirmed booking overlaps | SP-51 | Pending, as above |
-| Spaces | Own "Make bookable": its route, and a `core.record-check` on `inventory.item`. Listen to `inventory.item.withdrawn` and pause or archive the bookable, telling bookers | SP-52 | Pending, as above |
+| Spaces | `spaces_bookables.origin`: a record reference (`inventory.item:``kit``_…`), unique where set, on kind `resource`; name, home venue, requirements and usability then come from the origin | SP-49 | Built, 28 November 2026 |
+| Spaces | Declare the code point `spaces.resource-origin` { recordType, describe(ids), freePredicate(originId) } and put the predicate on every confirming statement (its rule C2). `freePredicate` builds the test once per statement, so that "overdue today" uses the operating day | SP-50 | Built, 28 November 2026 |
+| Spaces | Contribute to `inventory.diary` the predicate that no confirmed booking overlaps | SP-51 | Built, 28 November 2026 |
+| Spaces | Own "Make bookable": its route, and a `core.record-check` on `inventory.item`. Listen to `inventory.item.withdrawn` and pause or archive the bookable, telling bookers | SP-52 | Built, 28 November 2026 |
 | Foundations | Enter the eleven prefixes in the index; reserve `inventory` | none | On acceptance |
 | Productions | Their point `productions.schedule-entry`; a "report a fault" link on show-report notes to `/console/inventory/faults/new?production=<id>` | theirs | Agreed 23 November 2026 |
 | Companies | Record type `companies.company` with a resolver; point `companies.settlement-charge` | their CO-44 | Agreed; Inventory's use is later |
@@ -179,4 +180,4 @@ Every route is `/api/inventory/...`, names an ability and a rate-limit class (`d
 | File slots | `inventory.item-photo`, `.item-document`, `.inspection-certificate`, `.fault-photo` |
 | Measures | `inventory.items`, `.inspections-due`, `.inspections-overdue`, `.inspections-done`, `.loans-out` |
 | Document kinds | `inventory.risk-assessment`, `inventory.item-risk-assessment` |
-| Refusal codes | `inventory.loan.clash`, `.not-lendable`, `.out-of-service`, `.inspection-overdue`, `.requirement-unmet`, `.wrong-department`, `.state-changed`, `inventory.item.in-use`, `.moved`, `inventory.inspection.not-due`, `.excused`, `.item-gone`, `.future`, `.no-contractor`, `.not-found`, `.superseded`, `inventory.fault.not-found`, `.closed`, `.state-changed`, `.not-reopenable`, `.item-gone`, `.no-production`, `inventory.disposal.own-proposal` |
+| Refusal codes | `inventory.loan.clash`, `.not-lendable`, `.out-of-service`, `.inspection-overdue`, `.requirement-unmet`, `.wrong-department`, `.state-changed`, `inventory.item.in-use`, `.moved`, `inventory.inspection.not-due`, `.excused`, `.item-gone`, `.future`, `.no-contractor`, `.not-found`, `.superseded`, `inventory.fault.not-found`, `.closed`, `.state-changed`, `.not-reopenable`, `.item-gone`, `.no-production`, `inventory.disposal.not-found`, `.exists`, `.quantity`, `.not-hired`, `.police-reference`, `.item-gone`, `.state-changed`, `.needs-approval` (a proposer approving their own is refused as `core.access.own-record`) |

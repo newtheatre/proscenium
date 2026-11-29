@@ -4,6 +4,7 @@
 import { sql, type SQL } from 'drizzle-orm'
 import { all, first, newId, nowMs, refuse, type UnitView } from '#kit'
 import { assertNoVenueClosure, assertSpaceFree, closuresBetween, listPerformances } from '#modules/core'
+import { originFree } from './origins'
 import { usesOf } from './uses'
 import { canMove, movesInto, type BookingEventKind, type BookingState, type ClosedReason } from '../shared/states'
 
@@ -14,6 +15,8 @@ export interface Bookable {
   homeVenueId: string | null
   control: 'own' | 'external'
   state: 'active' | 'paused' | 'archived'
+  /** SP-50: the origin's own free predicate, for a bookable made from another module's record. */
+  originFree?: (from: number | SQL, to: number | SQL) => SQL
 }
 
 export interface Booking {
@@ -63,8 +66,8 @@ const toBooking = (r: any): Booking => ({
 })
 
 export async function getBookable(id: string): Promise<Bookable | null> {
-  const row = await first('SELECT id, kind, space_id, home_venue_id, control, state FROM spaces_bookables WHERE id = ?', id)
-  return row ? toBookable(row) : null
+  const row = await first<{ origin: string | null }>('SELECT id, kind, space_id, home_venue_id, control, state, origin FROM spaces_bookables WHERE id = ?', id)
+  return row ? { ...toBookable(row), originFree: await originFree(row.origin) } : null
 }
 
 export async function requireBookable(id: string): Promise<Bookable> {
@@ -89,11 +92,13 @@ export function noOverlap(bookableId: string | SQL, from: number | SQL, to: numb
 /**
  * The predicate every confirming statement carries (rule C2): no Confirmed booking overlaps, and for
  * a space no scheduled performance or blocking closure does (core's assertSpaceFree); for a resource,
- * no blocking closure of its home venue or of the whole theatre. On the statement, never in a read.
+ * no blocking closure of its home venue or of the whole theatre, and its origin's own predicate when it
+ * is another module's record (SP-50). On the statement, never in a read.
  */
 export function bookableFree(bookable: Bookable, from: number | SQL, to: number | SQL, except: string | SQL | null = null): SQL {
   const place = bookable.kind === 'space' ? assertSpaceFree(bookable.spaceId!, from, to) : assertNoVenueClosure(bookable.homeVenueId, from, to)
-  return sql`(${noOverlap(bookable.id, from, to, except)} AND ${place})`
+  const origin = bookable.originFree ? sql` AND ${bookable.originFree(from, to)}` : sql``
+  return sql`(${noOverlap(bookable.id, from, to, except)} AND ${place}${origin})`
 }
 
 /** Everything in the way of a window, soonest first (rule C1). A read, for showing and for choosing a refusal. */

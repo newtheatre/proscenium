@@ -1,5 +1,6 @@
 // What is due (S7, R2), what a scan finds in a session (INV-29) and an item's results (N9).
 import { all, first, refuse } from '#kit'
+import { fileUrl } from '#modules/core'
 import type { DueRow, InspectionRow, SessionItem } from '../shared/inspections'
 
 // An applying due on an item still here; a fail leaves no date and means retest now.
@@ -48,15 +49,20 @@ export async function sessionItem(code: string, kindId: string): Promise<Omit<Se
   return { itemId: r.item_id, tag: r.tag, name: r.name, nextDueOn: r.next_due_on, lastResult: r.result, refs: JSON.parse(r.refs ?? '[]') as string[] }
 }
 
+export const CERTIFICATE_SLOT = 'inventory.inspection-certificate'
+
 /** Every result for an item, newest first, each saying whether a later one corrected it. */
 export async function itemInspections(itemId: string): Promise<InspectionRow[]> {
-  const rows = await all<{ id: string, kind_id: string, kind: string, done_on: string, result: InspectionRow['result'], readings: string | null, contractor: string | null, next_due_on: string | null, superseded: number, supersedes_id: string | null }>(
+  const rows = await all<{ id: string, kind_id: string, kind: string, done_on: string, result: InspectionRow['result'], readings: string | null, contractor: string | null, next_due_on: string | null, superseded: number, supersedes_id: string | null, file_id: string | null, file_name: string | null }>(
     `SELECT n.id, n.kind_id, k.name AS kind, n.done_on, n.result, n.readings, n.contractor, n.next_due_on, n.supersedes_id,
-        EXISTS (SELECT 1 FROM inventory_inspections s WHERE s.supersedes_id = n.id) AS superseded
-      FROM inventory_inspections n JOIN inventory_inspection_kinds k ON k.id = n.kind_id WHERE n.item_id = ?
-      ORDER BY n.done_on DESC, n.created_at DESC, n.id DESC LIMIT 100`, itemId) // not-policy: the page shows the latest hundred
+        EXISTS (SELECT 1 FROM inventory_inspections s WHERE s.supersedes_id = n.id) AS superseded, f.id AS file_id, f.original_name AS file_name
+      FROM inventory_inspections n JOIN inventory_inspection_kinds k ON k.id = n.kind_id
+      LEFT JOIN core_files f ON f.owner_type = 'inventory.inspection' AND f.owner_id = n.id AND f.slot = ? AND f.state = 'ready'
+      WHERE n.item_id = ?
+      ORDER BY n.done_on DESC, n.created_at DESC, n.id DESC LIMIT 100`, CERTIFICATE_SLOT, itemId) // not-policy: the page shows the latest hundred
   return rows.map(r => ({
     id: r.id, kindId: r.kind_id, kind: r.kind, doneOn: r.done_on, result: r.result, readings: r.readings, contractor: r.contractor,
     nextDueOn: r.next_due_on, superseded: !!r.superseded, supersedesId: r.supersedes_id,
+    certificate: r.file_id ? { url: fileUrl(r.file_id), name: r.file_name } : null,
   }))
 }
