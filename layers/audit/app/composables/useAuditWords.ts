@@ -1,10 +1,10 @@
 // How the audit screens put a change into words: who made it, what it did to which record, and
 // what ran it. Codes with no label of their own (a job's name, a route) are shown as they are.
-import type { Activity, ActivityEntry } from '../../shared/activity'
+import type { Activity, ActivityEntry, FieldChange } from '../../shared/activity'
 
 export function useAuditWords() {
   const { t, te } = useT()
-  const { nameOf } = useModuleWords()
+  const { nameOf, listOf: list } = useModuleWords()
   const label = (key: string, fallback: string) => (te(key) ? t(key) : fallback)
 
   const who = (c: Pick<Activity, 'who' | 'actorKind'>) => c.who?.name ?? label(`audit.actor.${c.actorKind}`, c.actorKind)
@@ -18,10 +18,19 @@ export function useAuditWords() {
     const [module, ...rest] = code.split('.')
     return label(`${module}.abilities.${rest.join('.')}.label`, code)
   }
-  /** "Changed: Production Hamlet", or the record's type and id when its module names no title. */
+  const value = (v: unknown) => (v === null || v === undefined || v === '' ? t('audit.change.empty') : String(v))
+  /** "title and status from draft to published": values only where the kit kept them. */
+  const changes = (recordType: string | null, fields: readonly FieldChange[]) => {
+    const name = (field: string) => {
+      const key = `${(recordType ?? '').split('.')[0]}.history-fields.${field}`
+      return te(key) ? t(key) : field.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase()
+    }
+    return list(fields.map(c => ('to' in c ? t('audit.change.from-to', { field: name(c.field), from: value(c.from), to: value(c.to) }) : name(c.field))))
+  }
+  /** "Changed: Production Hamlet", or the record's type and id when its module names no title; then the fields it changed. */
   const entry = (e: ActivityEntry) => {
-    if (!e.recordType) return action(e.action)
-    return t('audit.entry', { action: action(e.action), type: recordType(e.recordType), record: e.title ?? e.recordId ?? '' })
+    const said = e.recordType ? t('audit.entry', { action: action(e.action), type: recordType(e.recordType), record: e.title ?? e.recordId ?? '' }) : action(e.action)
+    return e.changes?.length ? t('audit.entry-changes', { entry: said, changes: changes(e.recordType, e.changes) }) : said
   }
   /** One line for a change: its first entry, else the ability used, else what ran it. */
   const headline = (c: Activity) => {
@@ -34,6 +43,6 @@ export function useAuditWords() {
   const allowedBy = (code: string | null) => (code ? label(`audit.allowed-by.${code}`, code) : t('audit.allowed-by.none'))
   const moduleName = (id: string | null) => (id ? nameOf(id) : t('audit.no-module'))
   /** "added and changed" for a table's verbs. */
-  const verbs = (letters: string) => new Intl.ListFormat('en-GB', { type: 'conjunction' }).format([...letters].map(v => t(`audit.verbs.${v}`)))
-  return { who, action, recordType, ability, entry, headline, sourceKind, allowedBy, moduleName, verbs }
+  const verbs = (letters: string) => list([...letters].map(v => t(`audit.verbs.${v}`)))
+  return { who, action, recordType, ability, entry, changes, headline, sourceKind, allowedBy, moduleName, verbs }
 }

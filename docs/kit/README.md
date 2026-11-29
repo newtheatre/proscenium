@@ -268,7 +268,10 @@ Every unit that writes a tracked table also writes a **unit record** to `core_au
 by the kit at commit (U10): who acted, the route as declared or the job, listener or task by name,
 the ability and what allowed it, each table written and how, and for a job the unit that queued it.
 Modules do nothing for it, and cannot leave it out. `unit.audit()` still says what the change
-meant. A write sent straight to the database (`env.DB.prepare('UPDATE ...')`) leaves no record, so
+meant. An entry names whose data it is about with `subject` (an account; a `core.account` record is
+its own subject), and an update passes `change: { table, before, after }` so the kit keeps which
+fields moved, with values only for short internal ones and never a personal value (the audit
+module's spec, `docs/specs/audit`, has the rules). A write sent straight to the database (`env.DB.prepare('UPDATE ...')`) leaves no record, so
 the conformance check refuses one unless the line ends `// outside-unit: why`, which is for the
 kit's bookkeeping only.
 
