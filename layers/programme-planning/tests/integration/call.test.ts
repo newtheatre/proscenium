@@ -1,0 +1,129 @@
+// The call (PP-08 to PP-11, C1 to C5, E4 to E6): the "Call for proposals" template attached to a
+// season; a proposal arriving makes its entry, sending changes back updates it while it is a
+// candidate, accepting in review makes the show once, and declining or withdrawing takes it off.
+import { beforeAll, describe, expect, it } from 'vitest'
+import { newId } from '#kit'
+import { call as callRoute, deliver, person, rows, server, setModule } from '../../../../tests/integration/helpers'
+import { OPEN, account, ready as formsReady, req as forms } from '../../../forms/tests/integration/stage'
+import call from '../../server/contributions/forms.template/call'
+import decisionPost from '../../server/api/programme-planning/plans/[id]/entries/[entry]/[decision].post'
+import { programmer, season, started } from './stage'
+
+const decide = server({ 'POST /api/programme-planning/plans/:id/entries/:entry/:decision': decisionPost })
+
+const mover = person(['forms.response.move', 'forms.response.decide'], { name: 'Mia Mover' })
+const proposer = person([], { name: 'Pat Proposer' })
+
+beforeAll(async () => {
+  await formsReady()
+  await setModule('forms', true)
+  for (const who of [mover, proposer]) await account(who)
+})
+
+// Started from the template, as a programmer would, so its arrival move is kept (system moves are a marker's to write).
+async function published() {
+  const made = await forms('POST', '/api/forms/forms', { title: 'Call for proposals', template: call.key })
+  expect(made.status, JSON.stringify(made.body)).toBe(200)
+  const formId = made.body.formId as string
+  expect((await forms('PATCH', `/api/forms/forms/${formId}`, { retentionDays: 365 })).status).toBe(200)
+  const { editRevision } = (await forms('GET', `/api/forms/forms/${formId}`)).body.draft
+  const done = await forms('POST', `/api/forms/forms/${formId}/publish`, { editRevision })
+  expect(done.status, JSON.stringify(done.body)).toBe(200)
+  return formId
+}
+const attach = (seasonId: string, formId: string) => forms('PUT', `/api/forms/slots/programme-planning.call/${seasonId}/${formId}`, { ...OPEN, audience: 'signed_in' }, programmer)
+async function attached(seasonId: string) {
+  const formId = await published()
+  const slug = (await forms('GET', `/api/forms/forms/${formId}`)).body.form.slug as string
+  const put = await attach(seasonId, formId)
+  expect(put.status, JSON.stringify(put.body)).toBe(200)
+  return { formId, slug, placementId: put.body.placementId as string }
+}
+
+const answers = { 'title': 'The Long Night', 'pitch': 'A new play in one act.', 'minutes': 75, 'wanted': 3, 'rights': false, 'get-in': 90, 'get-out': 30, 'needs': ['piano', 'blackout'] }
+async function proposed(at: { slug: string, placementId: string }, who = proposer) {
+  const made = await forms('POST', `/api/forms/open/${at.slug}/responses?place=${at.placementId}`, { responseId: newId('fres'), answers }, who)
+  expect(made.status, JSON.stringify(made.body)).toBe(200)
+  await deliver()
+  return made.body.responseId as string
+}
+const move = (formId: string, id: string, key: string, note?: string) => forms('POST', `/api/forms/forms/${formId}/responses/${id}/move`, note ? { move: key, note } : { move: key }, mover)
+const runs = (id: string) => rows<{ state: string, action_key: string, detail: string | null }>('SELECT state, action_key, detail FROM forms_action_runs WHERE response_id = ? ORDER BY created_at, id', id)
+const entryOf = async (responseId: string) => (await rows<any>(`SELECT id, plan_id, source, title, kind, state, applicant_account_id, minutes, get_in_minutes, get_out_minutes,
+  performances_wanted, rights_status, production_id, withdrawn_reason FROM programme_planning_entries WHERE source_ref = ?`, `forms:response:${responseId}`))[0]
+const needsOf = (entryId: string) => rows<{ slug: string, level: string }>('SELECT t.slug, n.level FROM programme_planning_entry_needs n JOIN core_terms t ON t.id = n.term_id WHERE n.entry_id = ? ORDER BY t.slug', entryId)
+
+describe('the call', () => {
+  it('turns a proposal into an entry on a plan it starts, with the answers bound to its fields', async () => {
+    const { id: seasonId } = await season()
+    const at = await attached(seasonId)
+    expect((await attach(seasonId, await published())).body.code).toBe('forms.slot.full')
+    const responseId = await proposed(at)
+    expect(await runs(responseId)).toEqual([{ state: 'done', action_key: 'programme-planning.make-entry', detail: null }])
+    const entry = await entryOf(responseId)
+    expect(entry).toMatchObject({ source: 'call', title: 'The Long Night', kind: 'own', state: 'candidate', applicant_account_id: proposer.accountId, minutes: 75, get_in_minutes: 90, get_out_minutes: 30, performances_wanted: 3, rights_status: 'none-needed' })
+    expect(await rows('SELECT season_id FROM programme_planning_plans WHERE id = ?', entry.plan_id)).toEqual([{ season_id: seasonId }])
+    expect(await needsOf(entry.id)).toEqual([{ slug: 'blackout', level: 'required' }, { slug: 'piano', level: 'required' }])
+  })
+
+  it('updates a candidate from changes sent back, and leaves one the programmer has decided', async () => {
+    const { id: seasonId, slug } = await season()
+    const planId = await started(slug)
+    const at = await attached(seasonId)
+    const responseId = await proposed(at)
+    expect((await move(at.formId, responseId, 'return', 'Say how long the get-in is.')).status).toBe(200)
+    const resend = (changes: Record<string, unknown>) => forms('PUT', `/api/forms/mine/${responseId}`, { answers: { ...answers, ...changes } }, proposer)
+    expect((await resend({ 'title': 'The Longest Night', 'get-in': 120, 'needs': ['projector'] })).status).toBe(200)
+    await deliver()
+    const entry = await entryOf(responseId)
+    expect(entry).toMatchObject({ plan_id: planId, title: 'The Longest Night', get_in_minutes: 120, state: 'candidate' })
+    expect(await needsOf(entry.id)).toEqual([{ slug: 'projector', level: 'required' }])
+
+    const version = (await rows<{ version: number }>('SELECT version FROM programme_planning_plans WHERE id = ?', planId))[0]!.version
+    const declined = await callRoute(decide, 'POST', `/api/programme-planning/plans/${planId}/entries/${entry.id}/decline`, { actor: programmer, body: { version }, headers: { 'idempotency-key': newId('req') } })
+    expect(declined.status).toBe(200)
+    expect((await move(at.formId, responseId, 'return')).status).toBe(200)
+    expect((await resend({ title: 'Too late' })).status).toBe(200)
+    await deliver()
+    expect(await entryOf(responseId)).toMatchObject({ title: 'The Longest Night', state: 'declined' })
+    expect(await runs(responseId)).toContainEqual({ state: 'skipped', action_key: 'programme-planning.make-entry', detail: 'The entry was not changed: it has been decided, so it is the programmer\'s now.' })
+  })
+
+  it('makes the show once when the proposal is accepted in review', async () => {
+    const { id: seasonId } = await season()
+    const at = await attached(seasonId)
+    const responseId = await proposed(at)
+    expect((await move(at.formId, responseId, 'accept')).status).toBe(200)
+    await deliver()
+    const entry = await entryOf(responseId)
+    expect(entry).toMatchObject({ state: 'accepted' })
+    expect(await rows('SELECT title, kind, running_minutes, state FROM core_productions WHERE id = ?', entry.production_id)).toEqual([{ title: 'The Long Night', kind: 'own', running_minutes: 75, state: 'draft' }])
+    expect((await runs(responseId)).map(r => `${r.action_key} ${r.state}`).sort()).toEqual(['programme-planning.accept-entry done', 'programme-planning.make-entry done'])
+    expect(await rows('SELECT record_type FROM forms_action_runs WHERE response_id = ? AND action_key = ?', responseId, 'programme-planning.accept-entry')).toEqual([{ record_type: 'core.production' }])
+  })
+
+  it('takes a proposal off the board when it is declined in review or withdrawn by its proposer', async () => {
+    const { id: seasonId } = await season()
+    const at = await attached(seasonId)
+    const declined = await proposed(at)
+    expect((await move(at.formId, declined, 'decline')).status).toBe(200)
+    await deliver()
+    expect(await entryOf(declined)).toMatchObject({ state: 'declined' })
+
+    expect((await forms('PATCH', `/api/forms/forms/${at.formId}`, { allowEdits: true })).status).toBe(200)
+    const withdrawn = await proposed(at)
+    expect((await move(at.formId, withdrawn, 'return')).status).toBe(200)
+    expect((await forms('POST', `/api/forms/mine/${withdrawn}/withdraw`, {}, proposer)).status).toBe(200)
+    await deliver()
+    expect(await entryOf(withdrawn)).toMatchObject({ state: 'withdrawn', withdrawn_reason: 'applicant' })
+  })
+
+  it('does not let anyone accept their own proposal', async () => {
+    const { id: seasonId } = await season()
+    const at = await attached(seasonId)
+    const responseId = await proposed(at, mover)
+    expect((await move(at.formId, responseId, 'accept')).status).toBe(403)
+    await deliver()
+    expect(await entryOf(responseId)).toMatchObject({ state: 'candidate', production_id: null })
+  })
+})

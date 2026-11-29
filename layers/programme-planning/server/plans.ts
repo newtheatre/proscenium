@@ -54,7 +54,7 @@ export async function requirePlan(id: string): Promise<Plan> {
 }
 
 /** Rule E1 and PP-01: one plan per season, with the season's dates and the settings' day hours. */
-export async function startPlan(unit: UnitOfWork, season: Season): Promise<{ planId: string, started: boolean }> {
+export async function startPlan(unit: UnitView, season: Season): Promise<{ planId: string, started: boolean }> {
   const existing = await planOfSeason(season.id)
   if (existing) return { planId: existing.id, started: false }
   const id = newId('pppl')
@@ -116,7 +116,7 @@ export async function mayOn(actor: Actor, seasonId: string, planId: string | nul
 }
 
 /** Every board write raises the version, so other open boards reload. A closed plan takes none. */
-function touch(unit: UnitOfWork, plan: Plan, at: number): void {
+function touch(unit: UnitView, plan: Plan, at: number): void {
   unit.add({ sql: 'UPDATE programme_planning_plans SET version = version + 1, updated_at = ? WHERE id = ? AND state <> \'closed\'', params: [at, plan.id] })
     .expect(1, { code: 'programme-planning.plan.closed', reason: 'This plan is closed.', remedy: 'Reopen the plan to change it.' })
 }
