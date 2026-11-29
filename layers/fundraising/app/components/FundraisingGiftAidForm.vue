@@ -3,26 +3,12 @@
 const props = defineProps<{ offer: GiftAidOffer, path: string, amountMinor: number, currency: string }>()
 const emit = defineEmits<{ added: [] }>()
 const { t } = useT()
-const { $api } = useNuxtApp()
-const { toRefusal, fieldErrors } = useRefusal()
-const toast = useToast()
 const { declaration, validate, body } = useGiftAidDeclaration(true)
 const formEl = useFormRef('formEl')
-const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
-let key = crypto.randomUUID()
+const { refusal, post } = useDeclarationPost(formEl)
 
 async function add() {
-  refusal.value = null
-  try {
-    await $api(props.path, { method: 'POST', body: body(props.offer), headers: { 'idempotency-key': key } })
-    toast.add({ title: t('fundraising.gift-aid.added'), color: 'success' })
-    emit('added')
-  }
-  catch (e) {
-    refusal.value = toRefusal(e)
-    formEl.value?.setErrors(fieldErrors(refusal.value))
-    key = crypto.randomUUID()
-  }
+  if (await post(props.path, body(props.offer), t('fundraising.gift-aid.added'))) emit('added')
 }
 </script>
 

@@ -63,6 +63,8 @@ export default defineModule({
     'donation.correct': ability({ on: 'fundraising.donation', risk: 'privileged', owner: 'refuses', implies: ['donation.view'] }),
     // FR-16: a cheque, a transfer or a gift made elsewhere, received at once.
     'donation.record': ability({ risk: 'privileged', implies: ['donation.view'] }),
+    'declaration.view': ability({ on: 'fundraising.declaration', risk: 'privileged', fresh: false, audit: 'read', implies: ['core.account.find'] }),
+    'declaration.manage': ability({ on: 'fundraising.declaration', risk: 'privileged', owner: 'refuses', implies: ['declaration.view'] }),
     'fund.manage': ability({ risk: 'privileged' }),
     'campaign.manage': ability({ on: 'fundraising.campaign' }),
     'settings.manage': ability({ risk: 'privileged' }),
@@ -161,6 +163,19 @@ export default defineModule({
         },
       },
     }, {
+      // G8: an enduring declaration ended, by the donor or by staff for them.
+      id: 'fundraising.declaration-ended',
+      category: 'transactional' as const,
+      side: 'audience' as const,
+      channels: ['email' as const],
+      variables: { charity: 'text' as const, date: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: 'Your Gift Aid declaration has ended',
+          body: 'Your Gift Aid declaration to {{ charity }} ends on {{ date }}. Gifts you made before then are still covered by it.\n\nIf this is a mistake, you can make a new declaration the next time you give.',
+        },
+      },
+    }, {
       // K2: once, when a campaign first reaches its target.
       id: 'fundraising.campaign-target-reached',
       category: 'transactional' as const,
@@ -194,6 +209,7 @@ export default defineModule({
     'core.record-tab': [{ id: 'fundraising.production', record: 'core.production', ability: 'fundraising.campaign.manage', component: 'FundraisingProductionTab', order: 60 }],
     'core.navigation': [
       { id: 'fundraising.donations', menu: 'console', group: 'money', section: 'everyday', to: '/console/fundraising/donations', icon: 'i-lucide-hand-heart', ability: 'fundraising.donation.view', order: 92 },
+      { id: 'fundraising.gift-aid', menu: 'console', group: 'money', section: 'everyday', to: '/console/fundraising/gift-aid/declarations', icon: 'i-lucide-receipt-pound-sterling', ability: 'fundraising.declaration.view', order: 94 },
       { id: 'fundraising.campaigns', menu: 'console', group: 'money', section: 'everyday', to: '/console/fundraising/campaigns', icon: 'i-lucide-megaphone', ability: 'fundraising.campaign.manage', order: 93 },
       { id: 'fundraising.funds', menu: 'admin', group: 'modules', to: '/admin/modules/fundraising/funds', icon: 'i-lucide-piggy-bank', ability: 'fundraising.fund.manage', order: 33 },
     ],
