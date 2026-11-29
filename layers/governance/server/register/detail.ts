@@ -12,13 +12,15 @@ export interface VersionView {
   number: number
   fileId: string | null
   url: string | null
+  /** GV-21: for a document following a policy page, the page's version this one is. */
+  policyVersion: { number: number, to: string } | null
   changeNote: string | null
   uploadedBy: string | null
   createdAt: number
   signOffs: { kind: string, by: string | null, capacity: string | null, signedAt: number }[]
 }
 
-type VersionRow = Omit<VersionView, 'signOffs' | 'uploadedBy' | 'url'> & { uploader: string | null }
+type VersionRow = Omit<VersionView, 'signOffs' | 'uploadedBy' | 'url' | 'policyVersion'> & { uploader: string | null, policy: string | null, policyNumber: number | null }
 type SignOffRow = { versionId: string, kind: string, accountId: string | null, capacity: string | null, signedAt: number }
 
 async function label(id: string | null): Promise<string | null> {
@@ -27,14 +29,16 @@ async function label(id: string | null): Promise<string | null> {
 
 export async function documentVersions(documentId: string): Promise<VersionView[]> {
   const [versions, signOffs] = await Promise.all([
-    all<VersionRow>(`SELECT id, number, file_id AS fileId, change_note AS changeNote, uploaded_by AS uploader, created_at AS createdAt
-      FROM governance_document_versions WHERE document_id = ? ORDER BY number DESC`, documentId),
+    all<VersionRow>(`SELECT v.id, v.number, v.file_id AS fileId, v.change_note AS changeNote, v.uploaded_by AS uploader, v.created_at AS createdAt,
+        p.policy, p.number AS policyNumber FROM governance_document_versions v LEFT JOIN core_policy_versions p ON p.id = v.policy_version_id
+      WHERE v.document_id = ? ORDER BY v.number DESC`, documentId),
     all<SignOffRow>(`SELECT s.version_id AS versionId, s.kind, s.account_id AS accountId, s.capacity, s.signed_at AS signedAt
       FROM governance_sign_offs s JOIN governance_document_versions v ON v.id = s.version_id WHERE v.document_id = ? ORDER BY s.signed_at, s.id`, documentId),
   ])
-  return Promise.all(versions.map(async ({ uploader, ...v }) => ({
+  return Promise.all(versions.map(async ({ uploader, policy, policyNumber, ...v }) => ({
     ...v,
     url: v.fileId ? fileUrl(v.fileId) : null,
+    policyVersion: policy && policyNumber ? { number: policyNumber, to: `/policies/${encodeURIComponent(policy)}/versions/${policyNumber}` } : null,
     uploadedBy: await label(uploader),
     signOffs: await Promise.all(signOffs.filter(s => s.versionId === v.id).map(async s => ({ kind: s.kind, by: await label(s.accountId), capacity: s.capacity, signedAt: s.signedAt }))),
   })))
@@ -63,7 +67,7 @@ export async function documentPermissions(actor: Actor, doc: DocumentRow): Promi
   const live = doc.retiredAt === null
   return {
     mayEdit: live && manage.allowed,
-    mayUpload: live && upload.allowed,
+    mayUpload: live && !doc.policyId && upload.allowed,
     maySignOff: live && signOff && doc.latest !== null,
     mayRetire: live && (manage.allowed || owner),
     mayPublish: live && kind.mayBePublic && doc.visibility !== 'public' && publish.allowed,

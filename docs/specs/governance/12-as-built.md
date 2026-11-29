@@ -521,3 +521,19 @@ then gives that record type:
 - **One readiness line for all required kinds of a record type**, naming them all, rather than one line per kind. A check contributes one line.
 
 The integration tests use the fixture module `staging` (`tests/fixtures/modules/staging`). Its required risk assessment stands in for Productions' until that module declares its own.
+
+## Policies tracked in the register (GV-21)
+
+When the kind is Policy, the document form offers **Follows a policy page**, a choice of the site's
+policy pages (`GET /api/governance/documents/policies`, for `governance.document.manage`). A document
+that follows a page:
+
+- **starts with the page as it reads now as version 1.** Its versions point at `core_policy_versions` rows instead of files, so it takes no upload (`governance.document.follows-policy`);
+- **records what was reviewed.** Signing a version off records that the theatre reviewed that version of the page, through the version's `policy_version_id`;
+- **gains a new version when the page changes.** The daily `governance.document-reviews` task first catches each document up with its page. When the page has come to read differently (its wording, a setting it quotes or the modules that are on), the task adds a version noted "The policy page's wording changed." That version is the latest and waits for sign-off. The version in force stays in force, and its review date is unchanged.
+
+The document's page shows each version as "Policy page version 3", and Open goes to that version of
+the public page (`/policies/<id>/versions/<n>`). Only the kind Policy may follow a page
+(`governance.document.not-a-policy`), and only a page that exists (`governance.document.no-policy`).
+
+Core now also exports `listPolicies` from its services.

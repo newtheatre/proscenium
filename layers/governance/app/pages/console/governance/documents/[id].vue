@@ -39,7 +39,8 @@ const summary = computed(() => {
   ]
 })
 function versionLine(v: VersionView): string {
-  return [v.uploadedBy ? t('governance.document-record.uploaded-by', { name: v.uploadedBy, when: dateTime(v.createdAt) }) : dateTime(v.createdAt), v.changeNote].filter(Boolean).join(' · ')
+  const page = v.policyVersion ? t('governance.document-record.policy-version', { number: v.policyVersion.number }) : null
+  return [page, v.uploadedBy ? t('governance.document-record.uploaded-by', { name: v.uploadedBy, when: dateTime(v.createdAt) }) : dateTime(v.createdAt), v.changeNote].filter(Boolean).join(' · ')
 }
 function signOffLine(s: VersionView['signOffs'][number]): string {
   const who = [s.by, s.capacity].filter(Boolean).join(', ')
@@ -95,8 +96,8 @@ const versionBadge = (v: VersionView, d: DocumentRow) => v.number === d.current
                   v-bind="versionBadge(v, d.document)!"
                 />
                 <UButton
-                  v-if="v.url"
-                  :to="v.url"
+                  v-if="v.url || v.policyVersion"
+                  :to="v.url ?? v.policyVersion!.to"
                   target="_blank"
                   color="neutral"
                   variant="ghost"

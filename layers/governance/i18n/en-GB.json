@@ -596,5 +596,9 @@
   "governance.record-documents.none.title": "No documents yet",
   "governance.record-documents.none.description": "Documents such as a risk assessment are kept here, with their versions and sign-offs.",
   "governance.record-documents.no-kinds.title": "Nothing is kept here",
-  "governance.record-documents.no-kinds.description": "No module that is switched on keeps documents for this record."
+  "governance.record-documents.no-kinds.description": "No module that is switched on keeps documents for this record.",
+  "governance.document-form.policy-page": "Follows a policy page",
+  "governance.document-form.policy-page-help": "Its versions are the page's own: a change of wording becomes a new version waiting for sign-off.",
+  "governance.document-form.policy-page-none": "No page: upload files instead",
+  "governance.document-record.policy-version": "Policy page version {number}"
 }

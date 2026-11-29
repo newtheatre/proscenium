@@ -9,7 +9,7 @@ interface Post { id: string, name: string, bodyName: string }
 const props = defineProps<{ kinds: Kind[], document?: DocumentRow, record?: { type: string, id: string, kind: string } }>()
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ saved: [id: string] }>()
-const blank = () => ({ kind: '', title: '', summary: '', ownedBy: 'post' as 'post' | 'person', ownerPostId: undefined as string | undefined, ownerAccountId: undefined as string | undefined, reviewEveryDays: undefined as number | undefined, visibility: 'staff' as 'staff' | 'members' })
+const blank = () => ({ kind: '', title: '', summary: '', ownedBy: 'post' as 'post' | 'person', ownerPostId: undefined as string | undefined, ownerAccountId: undefined as string | undefined, reviewEveryDays: undefined as number | undefined, visibility: 'staff' as 'staff' | 'members', policyId: undefined as string | undefined })
 const form = reactive(blank())
 const { t, act, refusal, busy, formEl, finish } = useGovernanceDialog(open, () => {
   const d = props.document
@@ -23,6 +23,10 @@ const { data: owners } = useAPI<{ posts: Post[] }>(() => ownersPath.value, { key
 const kindItems = computed(() => props.kinds.filter(k => (k.attachesTo ?? null) === (props.record?.type ?? null)).map(k => ({ value: k.id, label: t(k.label) })))
 const attached = computed(() => props.record ? { recordType: props.record.type, recordId: props.record.id } : {})
 const postItems = computed(() => (owners.value?.posts ?? []).map(p => ({ value: p.id, label: `${p.name} (${p.bodyName})` })))
+// GV-21: a policy may follow one of the site's policy pages, whose versions become its versions.
+const following = computed(() => !props.document && !props.record && form.kind === 'governance.policy')
+const { data: pages } = useAPI<{ policies: { id: string, title: string }[] }>('/api/governance/documents/policies', { key: 'governance:policy-pages', immediate: false, watch: [following] })
+const pageItems = computed(() => (pages.value?.policies ?? []).map(p => ({ value: p.id, label: p.title })))
 const ownedByItems = computed(() => [{ value: 'post', label: t('governance.document-form.owned-by-post') }, { value: 'person', label: t('governance.document-form.owned-by-person') }])
 const visibilityItems = computed(() => [{ value: 'staff', label: t('governance.visibilities.staff') }, { value: 'members', label: t('governance.visibilities.members') }])
 const owner = computed(() => form.ownedBy === 'post' ? { ownerPostId: form.ownerPostId } : { ownerAccountId: form.ownerAccountId })
@@ -35,7 +39,7 @@ async function save() {
   }
   const done = props.document
     ? await act(`/api/governance/documents/${encodeURIComponent(props.document.id)}`, { method: 'PATCH', body: fields }, formEl.value)
-    : await act<{ id: string }>('/api/governance/documents', { method: 'POST', body: { kind: form.kind, ...attached.value, ...fields } }, formEl.value)
+    : await act<{ id: string }>('/api/governance/documents', { method: 'POST', body: { kind: form.kind, ...attached.value, ...(following.value && form.policyId ? { policyId: form.policyId } : {}), ...fields } }, formEl.value)
   if (!done) return
   finish(t('governance.document-form.saved', { title: fields.title }))
   emit('saved', 'id' in done ? done.id : props.document!.id)
@@ -67,6 +71,20 @@ async function save() {
           <USelect
             v-model="form.kind"
             :items="kindItems"
+          />
+        </UFormField>
+        <UFormField
+          v-if="following"
+          name="policyId"
+          :label="t('governance.document-form.policy-page')"
+          :help="t('governance.document-form.policy-page-help')"
+        >
+          <USelectMenu
+            v-model="form.policyId"
+            value-key="value"
+            :items="pageItems"
+            :placeholder="t('governance.document-form.policy-page-none')"
+            clear
           />
         </UFormField>
         <UFormField

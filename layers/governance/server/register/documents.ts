@@ -9,6 +9,7 @@ import type { DocumentState, Visibility } from '../../shared/governance'
 import { optionalText } from '../patch'
 import { documentKinds, requireKind } from './kinds'
 import type { DocumentKind } from './kinds'
+import { addPolicyVersion, followedVersion } from './policies'
 import { documentState } from './state'
 
 const DAY = 86_400 // not-policy: seconds in a day
@@ -20,7 +21,7 @@ const fields = {
   visibility: z.enum(VISIBILITIES).exclude(['public']).optional(),
   ...owner,
 }
-export const documentInput = z.object({ kind: z.string().min(1), recordType: z.string().min(1).optional(), recordId: z.string().min(1).optional(), ...fields })
+export const documentInput = z.object({ kind: z.string().min(1), recordType: z.string().min(1).optional(), recordId: z.string().min(1).optional(), policyId: z.string().min(1).max(100).optional(), ...fields }) // not-policy: a sane length for an id
 export const documentPatch = z.object(fields).partial()
 
 export interface DocumentRow {
@@ -30,6 +31,8 @@ export interface DocumentRow {
   summary: string | null
   recordType: string | null
   recordId: string | null
+  /** GV-21: the policy page it follows, whose versions are its versions. */
+  policyId: string | null
   ownerPostId: string | null
   ownerAccountId: string | null
   reviewEveryDays: number | null
@@ -42,7 +45,7 @@ export interface DocumentRow {
   state: DocumentState
 }
 
-const COLUMNS = `d.id, d.kind, d.title, d.summary, d.record_type AS recordType, d.record_id AS recordId, d.owner_post_id AS ownerPostId,
+const COLUMNS = `d.id, d.kind, d.title, d.summary, d.record_type AS recordType, d.record_id AS recordId, d.policy_id AS policyId, d.owner_post_id AS ownerPostId,
   d.owner_account_id AS ownerAccountId, d.review_every_days AS reviewEveryDays, d.next_review_on AS nextReviewOn, d.visibility, d.retired_at AS retiredAt,
   (SELECT max(v.number) FROM governance_document_versions v WHERE v.document_id = d.id) AS latest,
   (SELECT max(v.number) FROM governance_document_versions v JOIN governance_sign_offs s ON s.version_id = v.id AND s.kind = 'approved' WHERE v.document_id = d.id) AS approved`
@@ -102,15 +105,18 @@ export async function createDocument(unit: UnitView, actor: Actor, input: z.infe
   await refuseCreate(actor, kind, input)
   await checkRecord(kind, input)
   await checkOwner(input)
+  const followed = input.policyId ? await followedVersion(kind.id, input.policyId) : null
   const id = newId('gvd')
   const at = nowMs()
   unit.add({
-    sql: `INSERT INTO governance_documents (id, kind, title, summary, record_type, record_id, owner_post_id, owner_account_id, review_every_days, visibility, created_by, created_at, updated_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    params: [id, kind.id, input.title, input.summary || null, input.recordType ?? null, input.recordId ?? null, input.ownerPostId ?? null, input.ownerAccountId ?? null,
+    sql: `INSERT INTO governance_documents (id, kind, title, summary, record_type, record_id, policy_id, owner_post_id, owner_account_id, review_every_days, visibility, created_by, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    params: [id, kind.id, input.title, input.summary || null, input.recordType ?? null, input.recordId ?? null, input.policyId ?? null, input.ownerPostId ?? null, input.ownerAccountId ?? null,
       input.reviewEveryDays ?? null, input.visibility ?? 'staff', actor.accountId ?? null, at, at],
   })
   unit.audit({ action: 'create', record: ['governance.document', id], detail: { kind: kind.id, recordType: input.recordType ?? null } })
+  // GV-21: a document following a policy page starts with the page as it reads now.
+  if (followed) addPolicyVersion(unit, { documentId: id, number: 1, policyVersionId: followed, by: actor.accountId ?? null, note: null })
   return id
 }
 

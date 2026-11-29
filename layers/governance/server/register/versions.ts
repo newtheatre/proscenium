@@ -25,6 +25,7 @@ function refuseRetired(doc: DocumentRow): void {
 /** D2: the next number, claimed by a conditional insert so two uploads at once cannot share it. */
 export async function uploadVersion(unit: UnitView, actor: Actor, doc: DocumentRow, input: z.infer<typeof versionInput>): Promise<{ id: string, number: number }> {
   refuseRetired(doc)
+  if (doc.policyId) refuse('governance.document.follows-policy', 'This document follows a policy page, so its versions come from the page.', { status: 409, remedy: 'Change the policy page; the new wording arrives as a version by the next morning.' })
   await attachFile(unit, input.fileId, { slot: SLOT, ownerType: 'governance.document', ownerId: doc.id })
   const id = newId('gdv')
   const number = (doc.latest ?? 0) + 1
