@@ -1,9 +1,10 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "2bbed7cb-7496-40b8-8e17-6609525178ed",
+  "id": "ead9e453-1f75-47f8-a323-e1d22e078d43",
   "prevIds": [
-    "e4c3f603-50a6-4ef7-9204-e843ba1c18fc"
+    "636de7ec-8ad2-4047-84c7-3ce9b88bc932",
+    "cc0534f1-9377-49ee-a87d-dbb88409709b"
   ],
   "ddl": [
     {
@@ -404,6 +405,10 @@
     },
     {
       "name": "core_audit",
+      "entityType": "tables"
+    },
+    {
+      "name": "core_audit_units",
       "entityType": "tables"
     },
     {
@@ -12059,6 +12064,126 @@
       "entityType": "columns"
     },
     {
+      "table": "core_audit_units",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "core_audit_units",
+      "name": "at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "core_audit_units",
+      "name": "actor_account_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "core_audit_units",
+      "name": "actor_kind",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "core_audit_units",
+      "name": "source_kind",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "core_audit_units",
+      "name": "source",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "core_audit_units",
+      "name": "module_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "core_audit_units",
+      "name": "ability",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "core_audit_units",
+      "name": "allowed_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "core_audit_units",
+      "name": "writes",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "core_audit_units",
+      "name": "origin_unit_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "core_audit_units",
+      "name": "request_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "core_authenticators",
       "name": "id",
       "type": "text",
@@ -13962,6 +14087,16 @@
       "table": "core_jobs",
       "name": "finished_at",
       "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "core_jobs",
+      "name": "origin_unit_id",
+      "type": "text",
       "notNull": false,
       "autoincrement": false,
       "default": null,
@@ -19792,6 +19927,36 @@
       "table": "front_of_house_assignments",
       "name": "freed_by_merge",
       "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "front_of_house_assignments",
+      "name": "shadowing",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "false",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "front_of_house_assignments",
+      "name": "shadow_confirmed_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "front_of_house_assignments",
+      "name": "shadow_confirmed_at",
+      "type": "integer",
       "notNull": false,
       "autoincrement": false,
       "default": null,
@@ -35749,6 +35914,66 @@
       "entityType": "indexes"
     },
     {
+      "table": "core_audit",
+      "name": "core_audit_unit",
+      "columns": [
+        {
+          "value": "unit_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "core_audit_units",
+      "name": "core_audit_units_at",
+      "columns": [
+        {
+          "value": "at",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "core_audit_units",
+      "name": "core_audit_units_actor",
+      "columns": [
+        {
+          "value": "actor_account_id",
+          "isExpression": false
+        },
+        {
+          "value": "at",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "core_audit_units",
+      "name": "core_audit_units_origin",
+      "columns": [
+        {
+          "value": "origin_unit_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "core_authenticators",
       "name": "core_authenticators_account",
       "columns": [
@@ -47982,6 +48207,15 @@
       "entityType": "pks"
     },
     {
+      "table": "core_audit_units",
+      "name": "core_audit_units_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
       "table": "core_authenticators",
       "name": "core_authenticators_pk",
       "columns": [
@@ -51450,6 +51684,12 @@
       "table": "front_of_house_assignments",
       "name": "front_of_house_assignments_minutes",
       "value": "\"minutes_worked\" IS NULL OR \"minutes_worked\" >= 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "front_of_house_assignments",
+      "name": "front_of_house_assignments_shadow",
+      "value": "(\"shadow_confirmed_at\" IS NULL) = (\"shadow_confirmed_by\" IS NULL) AND (\"shadow_confirmed_at\" IS NULL OR \"shadowing\" = 1)",
       "entityType": "checks"
     },
     {
