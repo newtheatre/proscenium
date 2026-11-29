@@ -15,7 +15,7 @@ export interface BoardItem {
   record: { type: string, id: string }
   label: string | null
   /** Set when the item is one of this plan's own placements. */
-  placement: { entryId: string, title: string, warnings: Warning[] } | null
+  placement: { entryId: string, title: string, warnings: Warning[], preferMet: boolean } | null
   /** Set when the item is one of this plan's pencils (P1); option 2 or 3 is an alternative. */
   pencil: { entryId: string, title: string, option: number } | null
 }

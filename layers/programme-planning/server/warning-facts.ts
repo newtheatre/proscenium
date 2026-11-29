@@ -1,0 +1,65 @@
+// What the board's warnings read besides occupancy (W4, W6, W8, W10, W11): each placement's entry,
+// each board space's changeover and features, and the plan's acknowledgements.
+import { all } from '#kit'
+import { changeoverMinutes } from '../shared/spaces'
+import type { NeedLevel, WindowKind } from '../shared/entry'
+import { changeoverRule } from './spaces'
+
+const MINUTE = 60_000 // not-policy: a minute in milliseconds
+
+export interface PlacedFacts {
+  entryId: string
+  getInMs: number
+  getOutMs: number
+  minutesMs: number | null
+  windows: { id: string, kind: WindowKind, from: number, to: number }[]
+  needs: { termId: string, level: NeedLevel, label: string }[]
+}
+export interface SpaceRule { changeoverMs: number, features: ReadonlySet<string> }
+
+/** Every placement of the plan, by its performance id, with its entry's get-in, get-out, windows and needs. */
+export async function placedFacts(planId: string): Promise<Map<string, PlacedFacts>> {
+  const rows = await all<{ performanceId: string, entryId: string, getIn: number, getOut: number, minutes: number | null }>(`SELECT pl.performance_id AS performanceId, e.id AS entryId,
+      e.get_in_minutes AS getIn, e.get_out_minutes AS getOut, coalesce(p.running_minutes, e.minutes) AS minutes
+    FROM programme_planning_placements pl JOIN programme_planning_entries e ON e.id = pl.entry_id LEFT JOIN core_productions p ON p.id = e.production_id
+    WHERE e.plan_id = ?`, planId)
+  const inPlan = 'SELECT id FROM programme_planning_entries WHERE plan_id = ?'
+  const windows = await all<{ entryId: string, id: string, kind: WindowKind, from: number, to: number }>(`SELECT entry_id AS entryId, id, kind, starts_at AS "from", ends_at AS "to"
+    FROM programme_planning_entry_windows WHERE entry_id IN (${inPlan}) ORDER BY starts_at`, planId)
+  const needs = await all<{ entryId: string, termId: string, level: NeedLevel, label: string }>(`SELECT n.entry_id AS entryId, n.term_id AS termId, n.level, t.label
+    FROM programme_planning_entry_needs n JOIN core_terms t ON t.id = n.term_id WHERE n.entry_id IN (${inPlan}) ORDER BY n.level DESC, lower(t.label)`, planId)
+  const of = <T extends { entryId: string }>(list: T[], entryId: string) => list.filter(x => x.entryId === entryId)
+  return new Map(rows.map(r => [r.performanceId, {
+    entryId: r.entryId,
+    getInMs: r.getIn * MINUTE,
+    getOutMs: r.getOut * MINUTE,
+    minutesMs: r.minutes ? r.minutes * MINUTE : null,
+    windows: of(windows, r.entryId).map(({ entryId: _, ...w }) => w),
+    needs: of(needs, r.entryId).map(({ entryId: _, ...n }) => n),
+  }]))
+}
+
+/** Each space's changeover in effect (W4) and the features it offers (W8). */
+export async function spaceRules(spaceIds: readonly string[]): Promise<Map<string, SpaceRule>> {
+  const rule = await changeoverRule()
+  const profiles = await all<{ spaceId: string, changeover: number | null, features: string | null }>(`SELECT s.value AS spaceId, pf.changeover_minutes AS changeover,
+      (SELECT json_group_array(f.term_id) FROM programme_planning_space_features f WHERE f.space_id = s.value) AS features
+    FROM json_each(?) s LEFT JOIN programme_planning_space_profiles pf ON pf.space_id = s.value`, JSON.stringify(spaceIds))
+  return new Map(profiles.map(p => [p.spaceId, {
+    changeoverMs: changeoverMinutes(p.changeover, rule.fallback, rule.turnaround) * MINUTE,
+    features: new Set(p.features ? JSON.parse(p.features) as string[] : []),
+  }]))
+}
+
+/** W11: the plan's standing acknowledgements, by warning key: the latest row for a key wins. */
+export async function acknowledged(planId: string): Promise<Map<string, { note: string | null }>> {
+  const rows = await all<{ key: string, withdrawn: number, note: string | null }>(`SELECT warning_key AS "key", withdrawn, note FROM programme_planning_acknowledgements a
+    WHERE plan_id = ? AND created_at = (SELECT max(created_at) FROM programme_planning_acknowledgements b WHERE b.plan_id = a.plan_id AND b.warning_key = a.warning_key)
+    ORDER BY created_at, id`, planId)
+  const out = new Map<string, { note: string | null }>()
+  for (const r of rows) {
+    if (r.withdrawn) out.delete(r.key)
+    else out.set(r.key, { note: r.note })
+  }
+  return out
+}

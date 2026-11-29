@@ -1,11 +1,13 @@
 <!-- Your posts (GV-22): the person's terms of office, current and upcoming first, then past ones; how
-     each current term is named on the public page, changed at any time; and resigning. -->
+     each current term is named on the public page, changed at any time; resigning; and packs to take over. -->
 <script setup lang="ts">
 import type { MyTerm } from '../../../../shared/governance'
 
+interface IncomingPack { id: string, postName: string, state: 'ready' | 'received' }
+
 const { t } = useT()
 const { day } = useDates()
-const { data, status, error, refresh } = await useAPI<{ terms: MyTerm[] }>('/api/governance/mine', { key: 'governance:mine' })
+const { data, status, error, refresh } = await useAPI<{ terms: MyTerm[], handovers: IncomingPack[] }>('/api/governance/mine', { key: 'governance:mine' })
 const listing = ref<MyTerm | null>(null)
 const resigning = ref<MyTerm | null>(null)
 const listingOpen = ref(false)
@@ -43,6 +45,26 @@ function resign(term: MyTerm) {
       :error="error"
       @retry="refresh()"
     >
+      <PageSection
+        v-if="data?.handovers.length"
+        :title="t('governance.mine.handovers')"
+        :description="t('governance.mine.handovers-help')"
+        class="mb-6"
+      >
+        <RecordList flush>
+          <RecordListItem
+            v-for="h in data.handovers"
+            :key="h.id"
+            :name="t('governance.handover-record.title', { post: h.postName })"
+            :to="`/account/posts/handover/${h.id}`"
+          >
+            <StatusBadge
+              :tone="h.state === 'ready' ? 'info' : 'success'"
+              :label="t(`governance.handover-states.${h.state}`)"
+            />
+          </RecordListItem>
+        </RecordList>
+      </PageSection>
       <EmptyState
         v-if="!data?.terms.length"
         icon="i-lucide-landmark"

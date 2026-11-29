@@ -128,7 +128,7 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **Reminders (GR1, GR6).** The daily task tells the lead once, by email and in their inbox, when a planned or drafting application's deadline is within `grants.deadline-notice`, and when an award's report is within `grants.report-notice` of its day. The deadline is an instant, so the notice holds across a clock change. Screen 27 lists reports still due (overdue ones marked) and coming deadlines at the top; the health check warns while any report is overdue, naming the oldest.
 - **Private (GR7).** No public page, search source or audience source reads either table.
 - **Retention.** `fundraising.sweep-retention` also anonymises the contact's name and email on a declined, withdrawn or closed application once `retention.grants` has passed after it ended (`ended_on`, set by the step that finished it). The funder, amounts and dates stay.
-- **Deviations.** `ended_on`, `reason` and `funder_told` are added to part 2's table, to count the retention and keep GR3's facts. Attached files and the Companies picker are not offered yet; the funder is a typed name and `funder_company_id` stays empty. Conditions are shown on the application but not yet on its fund.
+- **Deviations.** `ended_on`, `reason` and `funder_told` are added to part 2's table, to count the retention and keep GR3's facts. Attached files are not offered yet. The Companies picker came later (below). Conditions are shown on the application but not yet on its fund.
 - **Not yet built:** attached files, Companies' merge repointing and showing conditions on the fund.
 
 ## Slice 14: payments from a funder, FR-50, GR5 and M7 (29 November 2026)
@@ -205,6 +205,23 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 
 - **Choosing it.** The setting `fundraising.checkout.campaign` (a reference to a campaign, unset by default) is set on an open campaign's console page, from its menu: "Take checkout gifts for this campaign", or "Stop taking checkout gifts for this campaign" while it is the one (`POST /api/fundraising/campaigns/<id>/checkout`, `{ use }`, ability `fundraising.settings.manage`). The settings screen points there. A campaign that is not open is refused `fundraising.checkout.campaign-closed`. The campaign's page shows "Checkout gifts" in its summary while it is the one.
 - **Gifts.** While the campaign named is open, the checkout card says the gift goes to it, and the gift goes to its fund with its campaign and production, so it counts towards what the campaign has raised (K1, K2). The basket line and the owner's confirmation name the campaign. Once it closes, or with none named, gifts go to the default fund as before; reopening the campaign brings them back, since the setting stays until it is changed.
+
+## Donors' details on gifts: `retention.donations` (29 November 2026)
+
+- **The sweep.** The daily `fundraising.sweep-retention` task now clears a donor's details on a gift (name, email, how they asked to be thanked, their message and whether the amount shows) once `fundraising.retention.donations` (seven years) has passed since the gift was received, or since it was made for a gift never received. The amount, fund, campaign, dates, channel and Gift Aid status stay (E1), and one audit entry counts the gifts cleared.
+- **Gift Aid hold.** A gift claimed for Gift Aid (claimed or adjusted) keeps its details until `fundraising.retention.gift-aid` has also passed after the end of the accounting year it was received in, as its declaration is kept (E2).
+- **Not changed.** The gift's link to the donor's account stays: the account's own erasure anonymises it (E1). A declaration is not swept by this; only an erased donor's kept declaration is (slice 10).
+
+## Company merges: E3 (29 November 2026)
+
+- **The merge.** Fundraising now uses Companies and listens for `companies.company.merged`. A merge repoints `company_id` on gifts and sponsorships and `funder_company_id` on grant applications from the duplicate to the company kept, in one batch. The names written on them (`organisation_name`, `sponsor_name`, `funder_name`) stay as they were.
+- **The undo.** What moved is written down in `fundraising_company_moves`, so the undo event moves back exactly those rows and then forgets them. A gift or grant linked to the company kept after the merge stays with it. Hearing the same merge twice moves nothing more.
+- **Audit.** Each repoint and each undo leaves an `update` entry on the company kept, with the merge id and whether it was an undo.
+
+## A grant's funder from Companies (29 November 2026)
+
+- **The form.** While Companies is on, the application form offers a company as the funder, from the same list a sponsorship's form offers (`GET /api/fundraising/grants/options` now returns `companies`). Choosing one fills in the funder's name if none is typed; the name stays editable and is what the application shows.
+- **Saving.** `funder_company_id` is saved with the application and returned by its GET. A company that is not there is refused with `core.not-found` on `funderCompanyId`. Clearing the choice leaves a typed funder.
 
 ## Correcting a collection handed over: SD8 (29 November 2026)
 

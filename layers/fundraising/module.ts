@@ -15,7 +15,7 @@ export default defineModule({
   switchable: true,
   requires: ['payments', 'finance'],
   // A sponsorship is invoiced through Invoices when it is on (FR-32); without it its payment is banked.
-  uses: ['invoicing', 'public-site'],
+  uses: ['invoicing', 'public-site', 'companies'],
 
   settings: defineSettings('fundraising', {
     // The amount buttons on the Give page, in minor units.
@@ -144,7 +144,7 @@ export default defineModule({
       'fundraising.grant.closed': event({ version: 1, payload: z.object({ applicationId: z.string(), receivedMinor: z.number().int() }), internal: false }),
     },
     listens: {
-      'core.module.enabled': 'default-fund', 'fundraising.donation.received': 'campaign-target', 'core.production.cancelled': 'production-cancelled',
+      'core.module.enabled': 'default-fund', 'fundraising.donation.received': 'campaign-target', 'core.production.cancelled': 'production-cancelled', 'companies.company.merged': 'company-merged',
       'invoicing.invoice.issued': 'sponsorship-invoice', 'invoicing.invoice.paid': 'sponsorship-invoice', 'invoicing.invoice.credited': 'sponsorship-invoice',
     },
   },

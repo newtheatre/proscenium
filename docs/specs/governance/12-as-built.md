@@ -303,9 +303,18 @@ for the daily task, or goes to the pack already open; a post whose terms have no
 line, writes a note and marks it ready as the outgoing holder, and receives it as the incoming holder,
 with axe on each screen.
 
-**Not yet:** an incoming holder whose term has not started and who holds nothing else in the console
-cannot reach the console, so cannot open the pack until their term starts; a link from Your posts
-(GV-22) and a home card ("Your handover") come next. Attachments are not built.
+**From Your posts.** An incoming holder whose term has not started may hold nothing in the console, so
+Your posts (`/account/posts`) lists the packs they take over once each is ready, and opens the same
+pack screen at `/account/posts/handover/[id]` in the account area. `GET /api/governance/mine` returns
+them as `handovers` (`{ id, postName, state }`, ready first, then received). The ready notice
+(`governance.handover-ready`) links there too. The browser test receives the pack this way, as a person
+with no abilities.
+
+**On the members' home.** While a pack is ready for them, the incoming holder also sees the card "Your
+handover" (`governance.incoming-handover`, counted by the count of the same name) on the members' home.
+It opens the pack when there is one, and Your posts when there are more. It stops once they receive it.
+
+**Not yet:** attachments are not built.
 
 ## Meetings, server side (GV-23; M1 to M8)
 
@@ -502,7 +511,7 @@ The two document figures break down by `governance.document-kind`.
 **Deviations.**
 
 - **Figures answer for today only.** Past states of terms, documents and reports are not kept, so a figure answers only for a period that reaches today, with today's level, and answers `unsupported` for an earlier period or for any scope. For the same reason `governance.posts-vacant` has no `committee-year` breakdown.
-- **"Your handover" is on the console home**, beside the handover pages, rather than the members' home.
+- **"Your handover" is on the console home**, beside the handover pages, for whoever writes a pack. The incoming holder, who may hold nothing in the console, also gets a members' home card for a pack ready to receive (see Handover).
 
 ## Documents on other modules' records (GV-15, GV-16)
 

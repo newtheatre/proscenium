@@ -3,6 +3,7 @@
 import { z } from 'zod'
 import { all, first, newId, nowMs, refuse, today, useSetting, type UnitView } from '#kit'
 import type { GRANT_STATES } from './db/grants'
+import { companyOf } from './sponsors'
 
 export const grantFields = z.object({
   title: z.string().trim().min(1).max(120), // not-policy: the column's bound
@@ -13,6 +14,7 @@ export const grantFields = z.object({
   productionId: z.string().nullable(),
   leadId: z.string().min(1),
   deadlineAt: z.number().int().nullable(),
+  funderCompanyId: z.string().nullable().default(null),
 }).strict()
 export type GrantFields = z.infer<typeof grantFields>
 
@@ -43,7 +45,6 @@ export interface GrantLine {
   reportsDue: number
 }
 export interface Grant extends GrantLine, Omit<GrantFields, 'title' | 'funderName' | 'deadlineAt'> {
-  funderCompanyId: string | null
   productionTitle: string | null
   submittedOn: string | null
   decidedOn: string | null
@@ -85,10 +86,12 @@ async function checkFields(input: GrantFields): Promise<void> {
     field('productionId', 'core.not-found', 'There is no such production.', 404) // not-policy: HTTP status
   if (!await first('SELECT 1 FROM core_accounts WHERE id = ? AND anonymised_at IS NULL', input.leadId))
     field('leadId', 'core.not-found', 'There is no such person.', 404) // not-policy: HTTP status
+  if (input.funderCompanyId && !await companyOf(input.funderCompanyId))
+    field('funderCompanyId', 'core.not-found', 'There is no such company.', 404) // not-policy: HTTP status
 }
 
-const COLUMNS = 'title, funder_name, contact_name, contact_email, fund_id, production_id, lead_id, deadline_at'
-const values = (i: GrantFields) => [i.title, i.funderName, i.contactName || null, i.contactEmail?.trim().toLowerCase() || null, i.fundId, i.productionId, i.leadId, i.deadlineAt]
+const COLUMNS = 'title, funder_name, contact_name, contact_email, fund_id, production_id, lead_id, deadline_at, funder_company_id'
+const values = (i: GrantFields) => [i.title, i.funderName, i.contactName || null, i.contactEmail?.trim().toLowerCase() || null, i.fundId, i.productionId, i.leadId, i.deadlineAt, i.funderCompanyId ?? null]
 const CHANGED = { code: 'fundraising.grant.changed', reason: 'This application changed while you were looking at it.' }
 const FINISHED: State[] = ['declined', 'withdrawn', 'closed']
 
@@ -98,7 +101,7 @@ export async function createGrant(unit: UnitView, input: GrantFields): Promise<s
   const id = newId('gga')
   const at = nowMs()
   unit.add({
-    sql: `INSERT INTO fundraising_grant_applications (id, ${COLUMNS}, currency, state, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'planned', ?, ?)`,
+    sql: `INSERT INTO fundraising_grant_applications (id, ${COLUMNS}, currency, state, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'planned', ?, ?)`,
     params: [id, ...values(input), await useSetting('core.locale.currency') as string, at, at],
   })
   unit.audit({ action: 'create', record: ['fundraising.grant', id] })

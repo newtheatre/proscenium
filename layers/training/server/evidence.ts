@@ -313,7 +313,7 @@ export async function evidenceQueue(actor: Actor, filter: { kind?: 'certificate'
 
 /** The person's own evidence, newest first, each with the last reason it was not accepted (E6). */
 export async function myEvidence(accountId: string): Promise<EvidenceView[]> {
-  return view((await all<EvidenceRow>(`${EVIDENCE} WHERE account_id IN (${accountScopeSql('?1')}) ORDER BY created_at DESC, id DESC`, accountId)).map(row))
+  return view((await all<EvidenceRow>(`${EVIDENCE} WHERE anonymised_at IS NULL AND account_id IN (${accountScopeSql('?1')}) ORDER BY created_at DESC, id DESC`, accountId)).map(row))
 }
 
 /** One piece of evidence, for its subject or a verifier at its course; a verifier's opening is audited (E4). */

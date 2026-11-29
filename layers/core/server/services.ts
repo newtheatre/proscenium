@@ -95,3 +95,5 @@ export type { PersonMeasureAnswer, PersonMeasureListing } from './measures/peopl
 export type { MeasureAnswer, MeasureListing } from './measures/service'
 // A web address that is HTTPS and not on a private or local network (C-49), for any module that fetches one a person gave.
 export { refusedAddress } from './webhooks/address'
+// A short, stable hash of a string, for keys that must change when what they rest on does.
+export { shortHash } from '../shared/policies'

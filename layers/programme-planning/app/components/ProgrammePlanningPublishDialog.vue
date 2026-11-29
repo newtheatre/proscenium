@@ -1,6 +1,7 @@
 <!-- The publish review (PP-05, PP-06, U2 and U3): what will be scheduled, what stops it, and what
      goes public. The button carries the count, and the version and count it showed are sent with it. -->
 <script setup lang="ts">
+import { asksAttention } from '../../shared/warnings'
 import type { Warning } from '../../shared/warnings'
 
 interface Draft { performanceId: string, title: string, space: string, startsAt: number, warnings: Warning[] }
@@ -28,9 +29,9 @@ watch(open, async (v) => {
   }
 })
 const stopped = computed(() => (review.value?.drafts ?? []).filter(d => d.warnings.some(w => w.hard)))
-const noted = computed(() => (review.value?.drafts ?? []).filter(d => !d.warnings.some(w => w.hard) && d.warnings.length))
+const noted = computed(() => (review.value?.drafts ?? []).filter(d => !d.warnings.some(w => w.hard) && d.warnings.some(asksAttention)))
 const when = (d: Draft) => t('programme-planning.publish.when', { day: dayNamed(d.startsAt), time: time(d.startsAt), space: d.space })
-const said = (d: Draft) => [...new Set(d.warnings.map(w => t(`programme-planning.warnings.${w.kind}`)))].join(', ')
+const said = (d: Draft) => [...new Set(d.warnings.filter(w => w.hard || asksAttention(w)).map(w => t(`programme-planning.warnings.${w.kind}`)))].join(', ')
 
 async function go() {
   busy.value = true

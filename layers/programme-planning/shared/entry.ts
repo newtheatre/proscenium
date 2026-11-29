@@ -1,0 +1,31 @@
+// Screen 6's read of one entry.
+import type { EntryKind, EntryState, NEED_LEVELS, RIGHTS, WINDOW_KINDS } from './plans'
+
+export type WindowKind = typeof WINDOW_KINDS[number]
+export type NeedLevel = typeof NEED_LEVELS[number]
+
+export interface EntryDetail {
+  entry: {
+    id: string
+    planId: string
+    seasonSlug: string
+    seasonName: string
+    title: string
+    kind: EntryKind
+    state: EntryState
+    source: string
+    productionId: string | null
+    minutes: number | null
+    getInMinutes: number
+    getOutMinutes: number
+    performancesWanted: number
+    rightsStatus: typeof RIGHTS[number]
+    staffNote: string | null
+  }
+  windows: { id: string, kind: WindowKind, startsAt: number, endsAt: number }[]
+  needs: { termId: string, label: string, level: NeedLevel }[]
+  /** Its placements and pencils, soonest first; a pencil's state is its option, such as `option-2`. */
+  placed: { kind: 'placement' | 'pencil', id: string, space: string, startsAt: number, endsAt: number, state: string }[]
+  may: { manage: boolean }
+  needOptions: { id: string, label: string }[]
+}
