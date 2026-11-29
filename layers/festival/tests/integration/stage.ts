@@ -4,7 +4,7 @@ import { beforeAll, expect } from 'vitest'
 import { changeSetting, createUnit, newId, setClock } from '#kit'
 import type { Actor } from '#kit'
 import { resetRateLimits } from '#kit/ratelimit'
-import { call, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
+import { call, env, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
 import listGet from '../../server/api/festival/festivals/index.get'
 import createPost from '../../server/api/festival/festivals/index.post'
 import oneGet from '../../server/api/festival/festivals/[id]/index.get'
@@ -16,6 +16,9 @@ import announcePost from '../../server/api/festival/festivals/[id]/announce.post
 import withdrawPost from '../../server/api/festival/festivals/[id]/withdraw.post'
 import archivePost from '../../server/api/festival/festivals/[id]/archive.post'
 import restorePost from '../../server/api/festival/festivals/[id]/restore.post'
+import publicHome from '../../server/api/festival/public/[slug]/index.get'
+import publicDay from '../../server/api/festival/public/[slug]/day/[date].get'
+import publicNow from '../../server/api/festival/public/[slug]/now.get'
 import seasonState from '../../../core/server/api/core/seasons/[id]/state.post'
 import createVenue from '../../../core/server/api/core/venues/index.post'
 
@@ -31,6 +34,9 @@ export const app = server({
   'POST /api/festival/festivals/:id/withdraw': withdrawPost,
   'POST /api/festival/festivals/:id/archive': archivePost,
   'POST /api/festival/festivals/:id/restore': restorePost,
+  'GET /api/festival/public/:slug': publicHome,
+  'GET /api/festival/public/:slug/day/:date': publicDay,
+  'GET /api/festival/public/:slug/now': publicNow,
   'POST /api/core/seasons/:id/state': seasonState,
   'POST /api/core/venues': createVenue,
 })
@@ -98,3 +104,17 @@ beforeAll(async () => {
   await setModule('festival', true)
   await setting('core.locale.time-zone', 'Europe/London')
 })
+
+export async function production(seasonId: string, fields: { title?: string, state?: string, listed?: boolean } = {}): Promise<{ id: string, slug: string }> {
+  const id = newId('prd')
+  await env.DB.prepare('INSERT INTO core_productions (id, slug, title, kind, season_id, running_minutes, state, listed, credits_public, interval_count, advisories_confirmed_none, created_at) VALUES (?, ?, ?, \'visiting\', ?, 60, ?, ?, 1, 0, 0, 0)')
+    .bind(id, id, fields.title ?? 'Festival act', seasonId, fields.state ?? 'published', fields.listed === false ? 0 : 1).run()
+  return { id, slug: id }
+}
+
+export async function showing(productionId: string, place: { venueId: string, spaceId: string }, f: { startsAt: number, endsAt: number, day: string, state?: string, shape?: string, doorsAt?: number }): Promise<string> {
+  const id = newId('perf')
+  await env.DB.prepare('INSERT INTO core_performances (id, production_id, venue_id, space_id, starts_at, doors_at, ends_at, operating_day, state, shape, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)')
+    .bind(id, productionId, place.venueId, place.spaceId, f.startsAt, f.doorsAt ?? null, f.endsAt, f.day, f.state ?? 'scheduled', f.shape ?? 'timed').run()
+  return id
+}

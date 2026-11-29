@@ -19,6 +19,7 @@ export default defineModule({
     'wording.event': setting.text({ default: 'event', minLength: 1, maxLength: 30, change, audience: 'public' }),
     'wording.events': setting.text({ default: 'events', minLength: 1, maxLength: 30, change, audience: 'public' }),
     'wording.festival': setting.text({ default: 'festival', minLength: 1, maxLength: 30, change, audience: 'public' }),
+    'timetable.next-window': setting.duration({ default: '1h', min: '15m', max: '3h', change, audience: 'public', quotable: true }),
   }),
 
   records: defineRecords('festival', {

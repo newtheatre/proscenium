@@ -14,3 +14,16 @@ What the build has settled that the parts above leave open, slice by slice.
 - **FE-12.** Columns are saved as a whole set in the order sent (`sort` 0 upward). The list shows saved columns first, then any space with a performance in the season that has no column yet. A colour is a hex code; a marker colour below 3:1 against the white page is flagged on the column after saving ("hard to see"), rather than refused.
 - **TT-9.** Festival contributes `core.public-wording` for a season with an announced or archived festival: production, productions and season, from the row or the settings. The contract now takes `terms(seasonId)` and a word given as written (see spec 15's build notes, C-67). Staff screens keep the platform's words.
 - **Tests.** `layers/festival/tests/integration/festivals.test.ts` (FS-1 to FS-6, FE-01, FE-12, FE-13, TT-9) and `layers/festival/tests/unit/timing.test.ts` (running and over, grid bounds, season dates).
+
+## The public timetable
+
+- **Where it lives.** `server/timetable.ts`, the public routes under `/api/festival/public/<slug>` (the home, `day/<date>` and `now`), and the pages `/festival/<slug>`, `/festival/<slug>/<date>` and `/festival/<slug>/now`. A festival is found by its season's slug.
+- **TT-1.** A draft festival answers not found unless the reader holds `festival.timetable.preview`; then each page carries the "Not public yet" banner. A day outside the season is never shown, and a date that is not one of the festival's days answers not found.
+- **TT-2.** Listed productions that are published (or cancelled, for their cancelled performances), on the festival's operating days. Performances that are scheduled or completed always show; cancelled ones only while `public-site.listing.cancelled-visible` is on.
+- **TT-3.** A performance sits in its space's column when that column is shown, otherwise under "Other venues", which is always last. The grid is a minute to a pixel from the day's grid top to its foot; overlapping timed blocks in one column share it in lanes, and drop-in performances are bands behind them.
+- **TT-4.** The grid places each performance by its minutes from the operating day's midnight (past 1,440 after midnight); times read as the clock does.
+- **TT-5.** Now and next is worked out on the server at the theatre's clock, using `festival.timetable.next-window` (one hour by default, from 15 minutes to 3 hours), and the page reads it again every minute. The home shows it while the festival runs, and its "See the timetable" button opens today, or the first day still to come.
+- **FE-02.** A list below the large breakpoint and a grid above it; `?view=list` or `?view=grid` forces either, so a view can be shared. Day buttons link each day.
+- **TT-8.** The theatre's zone is named once at the top of each page when the browser's differs.
+- **Still to come.** Filters (TT-6), how to get in (TT-7), the map on the home, the `/seasons/<slug>` redirect (FE-11), and the front page and addresses for the festival shape (TT-10 to TT-13).
+- **Tests.** `layers/festival/tests/integration/timetable.test.ts` (TT-1, TT-2, TT-3, TT-5) and `layers/festival/tests/unit/timetable.test.ts` (now and next, the opening day, lanes).
