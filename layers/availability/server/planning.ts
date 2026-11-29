@@ -39,7 +39,7 @@ async function throughGroups(viewerId: string, accountIds: string[]): Promise<Se
   const asked = JSON.stringify(accountIds)
   for (const kind of await groupKinds()) {
     for (const g of await kind.list(viewerId)) {
-      const rows = await useDb().all<{ id: string }>(sql`SELECT value AS id FROM json_each(${asked}) WHERE value IN (${kind.members(g.id)})`)
+      const rows = await useDb().all<{ id: string }>(sql`SELECT value AS id FROM json_each(${asked}) WHERE value IN (${await kind.members(g.id)})`)
       rows.forEach(r => found.add(r.id))
       if (found.size === accountIds.length) return found
     }
@@ -65,7 +65,7 @@ export async function plannable(viewer: Actor, who: Who): Promise<Plannable> {
     const anyone = (await can(viewer, 'availability.find.anyone')).allowed
     const plans = await kind.canPlan(me, who.groupId)
     if (!plans && !anyone) refuse('availability.group.not-yours', 'You do not plan for this group.', { status: 403 })
-    const people = await ids(kind.members(who.groupId))
+    const people = await ids(await kind.members(who.groupId))
     if (people.length > PEOPLE_MAX) refuse('availability.too-many', `At most ${PEOPLE_MAX} people at once.`, { status: 422 })
     return { people, hidden: 0, reasons: new Set(plans ? people : people.filter(p => p === me)) }
   }

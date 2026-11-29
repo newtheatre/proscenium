@@ -9,8 +9,10 @@ export function useTurnInto(groupIds: () => string[]) {
   const toast = useToast()
   const { toRefusal, phrase } = useRefusal()
   const query = computed(() => ({ groupIds: groupIds() }))
-  const { data } = useAPI<{ targets: TargetOption[] }>('/api/availability/targets', { query, key: computed(() => `availability:targets:${groupIds().join(',')}`) })
+  const { data } = useAPI<{ targets: TargetOption[], replacesMeeting: boolean }>('/api/availability/targets', { query, key: computed(() => `availability:targets:${groupIds().join(',')}`) })
   const targets = computed(() => data.value?.targets ?? [])
+  // F9: a committee's meeting is made by its own module, so Arrange a meeting is not offered for it.
+  const replacesMeeting = computed(() => data.value?.replacesMeeting ?? false)
   const turning = ref(false)
 
   async function turn(target: TargetOption, body: TurnBody): Promise<boolean> {
@@ -33,5 +35,5 @@ export function useTurnInto(groupIds: () => string[]) {
       turning.value = false
     }
   }
-  return { targets, turning, turn }
+  return { targets, replacesMeeting, turning, turn }
 }

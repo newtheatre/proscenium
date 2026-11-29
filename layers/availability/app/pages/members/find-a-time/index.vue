@@ -18,6 +18,7 @@ const sending = ref(false)
 const meetings = await useAPI<{ meetings: MeetingRow[] }>('/api/availability/meetings/arranged', { key: 'availability:meetings-arranged' })
 const mwords = useMeetingWords()
 const arranging = ref<{ date: string, start: number, end: number } | null>(null)
+const offered = useTurnInto(() => choices.groupIds)
 async function arranged(meetingId: string) {
   arranging.value = null
   await navigateTo(`/members/availability/meetings/${meetingId}`)
@@ -400,7 +401,7 @@ const pollLine = (p: PollRow) => t('availability.poll.sent-line', { answered: p.
             @click="f.pick(chosen)"
           />
           <UButton
-            v-if="options.data.value?.arrange"
+            v-if="options.data.value?.arrange && !offered.replacesMeeting.value"
             :label="t('availability.meeting.arrange')"
             icon="i-lucide-calendar-plus"
             color="neutral"
