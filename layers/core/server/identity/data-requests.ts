@@ -3,7 +3,7 @@
 // then for core.privacy.cooling-off, then for every module's hold to clear, and runs once. Staff see
 // every request with its respond-by date and close it once each table that may hold rows linked to
 // no account has been searched by hand.
-import { type RequestEvent } from 'nuxt/server'
+import type { RequestEvent } from 'nuxt/server'
 import { all, createUnit, first, isEnabled, newId, nowMs, refuse, useSetting, siteUrl, type Actor, type UnitView } from '#kit'
 import { useRegistry } from '#kit/registry'
 import { formatDuration } from '#kit/duration'

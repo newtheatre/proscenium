@@ -1,7 +1,7 @@
 // Sessions: one row per signed-in browser. The cookie holds a random token; the row holds its
 // keyed hash. Every request reads the row, so ending a session takes effect on the next request
 // with no cache to wait out (ID-13, "ended session stops on next request").
-import { type RequestEvent } from 'nuxt/server'
+import type { RequestEvent } from 'nuxt/server'
 import { first, newId, nowMs, useContext, useSetting, type UnitView } from '#kit'
 import { digest, randomToken } from './crypto'
 import type { ProviderId } from './providers'

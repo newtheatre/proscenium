@@ -9,7 +9,7 @@
 // page points whoever is installing it to setup.
 import { bindings } from '#kit/bindings'
 import { defineHandler, getRequestURL, setResponseStatus } from 'nuxt/server'
-import { isEnabled, runInContext, usePoint, type KitEnv } from '#kit'
+import { isEnabled, runInContext, usePoint } from '#kit'
 import { everSwitched } from '#kit/modules-store'
 import { useAccessProvider } from '#kit/access'
 import { requestCache } from '#kit/route'

@@ -1,7 +1,7 @@
 // Recovering a lost passkey (ID-08; part 3, "Signing in"). A recovery code, or a single-use
 // enrolment link a member of staff issues, opens a session good for one thing: enrolling a new
 // passkey. Every recovery tells all the account's verified addresses.
-import { type RequestEvent } from 'nuxt/server'
+import type { RequestEvent } from 'nuxt/server'
 import { first, newId, nowMs, refuse, useSetting, siteUrl, type Actor, type UnitView } from '#kit'
 import { countAgainstRate } from '#kit/ratelimit'
 import { addressRow, accountById, isUsable, normaliseAddress } from './accounts'

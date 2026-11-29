@@ -3,7 +3,7 @@
 // parameter (`providers.ts`); nothing here is particular to one. The ID token comes straight from the
 // provider's token endpoint over TLS, so its signature is not checked again (OpenID Connect Core
 // 3.1.3.7); its issuer, audience, expiry, nonce, verified email and organisation are.
-import { type RequestEvent } from 'nuxt/server'
+import type { RequestEvent } from 'nuxt/server'
 import { first, newId, nowMs, refuse, useSetting, credential, siteUrl, type UnitView } from '#kit'
 import { base64url, fromBase64url, openValue, randomToken, sealValue } from './crypto'
 import { PROVIDER_COOKIE, PROVIDER_LINK_COOKIE, clearCookie, readCookie, setShortCookie } from './web'

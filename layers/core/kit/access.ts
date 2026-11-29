@@ -13,7 +13,7 @@ import { Refusal } from './refusal'
 import { currentContext } from './context-store'
 import type { Actor, Grant } from './context'
 import type { AbilityName } from './registry-types'
-import { type RequestEvent } from 'nuxt/server'
+import type { RequestEvent } from 'nuxt/server'
 
 export interface AccessProvider {
   /** Who is making this request. */

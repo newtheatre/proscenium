@@ -27,6 +27,10 @@ export default defineNuxtConfig({
   // Nuxt UI before Nuxt Content, so content pages use Nuxt UI's prose components.
   modules: ['@nuxt/ui', '@nuxt/content', '@nuxt/eslint'],
 
+  // `nuxt dev` runs the Worker's bindings in Miniflare, with local state in .wrangler/state. Migrations apply
+  // on the first request; jobs and the scheduler run in-process (layers/core/server/plugins/01.kit.ts).
+  $development: { nitro: { cloudflare: { wrangler: { vars: { PROSCENIUM_AUTO_MIGRATE: '1' } } } } },
+
   devtools: { enabled: false },
   content: { database: { type: 'd1', bindingName: 'DB' }, experimental: { sqliteConnector: 'native' } },
   // Fonts and icons are bundled: nothing loads from a third party (UI-24, Part B).
@@ -37,21 +41,6 @@ export default defineNuxtConfig({
   // Off: the Worker's maps are never uploaded, and making them took the build past its 4 GB heap.
   sourcemap: { server: false, client: false },
   compatibilityDate: COMPATIBILITY_DATE,
-  nitroLegacy: false,
-
-  hooks: {
-    // The prerenderer (Nuxt Content's pages) builds its own Nitro from this config and runs it in Node,
-    // so it must not get the Worker's server entry, which imports `cloudflare:workers`.
-    'nitro:init'(nitro) {
-      nitro.hooks.hook('prerender:config', (config) => {
-        config.serverEntry = false
-      })
-    },
-  },
-
-  // `nuxt dev` runs the Worker's bindings in Miniflare, with local state in .wrangler/state. Migrations apply
-  // on the first request; jobs and the scheduler run in-process (layers/core/server/plugins/01.kit.ts).
-  $development: { nitro: { cloudflare: { wrangler: { vars: { PROSCENIUM_AUTO_MIGRATE: '1' } } } } },
 
   nitro: {
     preset: 'cloudflare_module',
@@ -100,8 +89,19 @@ export default defineNuxtConfig({
     },
   },
 
+  hooks: {
+    // The prerenderer (Nuxt Content's pages) builds its own Nitro from this config and runs it in Node,
+    // so it must not get the Worker's server entry, which imports `cloudflare:workers`.
+    'nitro:init'(nitro) {
+      nitro.hooks.hook('prerender:config', (config) => {
+        config.serverEntry = false
+      })
+    },
+  },
+
   eslint: { config: { stylistic: true } },
   // Icons named in TypeScript (a module's menu entries, groups and cards in module.ts) are scanned too:
   // with no fallback to the Iconify API, an icon left out of the bundle would not show at all.
   icon: { fallbackToApi: false, serverBundle: 'local', clientBundle: { scan: { globInclude: ['**/*.{vue,ts,jsx,tsx,md,mdc,mdx,yml,yaml}'] } } },
+  nitroLegacy: false,
 })

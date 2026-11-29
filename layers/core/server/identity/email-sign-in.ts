@@ -2,7 +2,7 @@
 // nothing about whether an account exists, writes no account, and is limited per address without
 // saying so. The link works once; the code works once, only in the browser that asked, and dies
 // after a few wrong tries. Neither can make a session strong.
-import { type RequestEvent } from 'nuxt/server'
+import type { RequestEvent } from 'nuxt/server'
 import { all, first, newId, nowMs, refuse, useContext, useSetting, siteUrl, type UnitView } from '#kit'
 import { countAgainstRate, waitRemedy } from '#kit/ratelimit'
 import { digest, randomCode, randomToken, sealValue, sameText } from './crypto'

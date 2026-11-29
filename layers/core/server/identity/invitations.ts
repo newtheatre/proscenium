@@ -2,7 +2,7 @@
 // once and counts for nothing until they claim the account; the invitation is a single-use link
 // that signs them in and so claims it. After the link lapses an ordinary sign-in with the same
 // address does the same, because the grant waits on the account, not on the link.
-import { type RequestEvent } from 'nuxt/server'
+import type { RequestEvent } from 'nuxt/server'
 import { newId, nowMs, useSetting, siteUrl, type Actor, type UnitView } from '#kit'
 import { digest, randomToken } from './crypto'
 import { notify } from '../notifications/notify'

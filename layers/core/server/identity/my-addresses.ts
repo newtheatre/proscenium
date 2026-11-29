@@ -3,7 +3,7 @@
 // holds is never revealed: an unclaimed account's address can be added and verifying it merges that
 // account in; a claimed account's verified address cannot, and the refusal says only how to ask for
 // a merge.
-import { type RequestEvent } from 'nuxt/server'
+import type { RequestEvent } from 'nuxt/server'
 import { all, first, newId, nowMs, refuse, useSetting, siteUrl, type UnitView } from '#kit'
 import { countAgainstRate } from '#kit/ratelimit'
 import { accountById, addressRow, isUsable, normaliseAddress, type AccountRow, type AddressRow } from './accounts'

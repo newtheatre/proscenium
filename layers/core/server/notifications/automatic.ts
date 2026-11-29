@@ -1,7 +1,7 @@
 // C-52: what setting the sending domain up automatically would do on this site, for the sender
 // screen and the set-up route. The domain is the sending label before the site's own host, so a
 // site at tickets.example.org sends from mail.tickets.example.org. A host starting www. drops it.
-import { type RequestEvent } from 'nuxt/server'
+import type { RequestEvent } from 'nuxt/server'
 import { useSetting } from '#kit'
 import { relyingParty } from '../identity/web'
 import { cloudflareToken } from './cloudflare'

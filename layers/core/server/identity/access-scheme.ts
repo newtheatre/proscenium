@@ -4,7 +4,7 @@
 // sealed in special columns, never listed or searched, and read by a module only for a purpose the
 // person has switched on, through accessNeedsFor, which audits every read and answers nothing,
 // the same way, whatever the reason.
-import { type RequestEvent } from 'nuxt/server'
+import type { RequestEvent } from 'nuxt/server'
 import { all, can, createUnit, first, isEnabled, log, newId, nowMs, openSpecial, refuse, sealSpecial, usePoint, useSetting, siteUrl, type Actor, type UnitView } from '#kit'
 import { notify } from '../notifications/notify'
 import { notifyAddress } from '../notifications/send'

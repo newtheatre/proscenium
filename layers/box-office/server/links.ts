@@ -9,7 +9,7 @@
 // The kit's address is asked first: the one the site has recorded, or the request's own. So a
 // reservation paid at the till can be confirmed on a site where no booking has yet been made
 // online, which is where a theatre that brought its bookings from another system starts.
-import { type RequestEvent } from 'nuxt/server'
+import type { RequestEvent } from 'nuxt/server'
 import { cache, siteUrl as kitSiteUrl, useContext } from '#kit'
 import { relyingParty } from '#modules/core'
 

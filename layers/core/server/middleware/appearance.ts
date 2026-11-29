@@ -4,7 +4,7 @@
 // page's first script reads it, and into this request's own cookies, so the server render agrees.
 import { bindings } from '#kit/bindings'
 import { defineHandler, getCookie, getRequestHeader, getRequestURL, setCookie } from 'nuxt/server'
-import { runInContext, useSetting, type KitEnv } from '#kit'
+import { runInContext, useSetting } from '#kit'
 import { requestCache } from '#kit/route'
 import { CHOSEN_KEY, MODE_COOKIE_AGE, MODE_KEY, modeToApply } from '../../shared/appearance'
 

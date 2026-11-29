@@ -1,6 +1,6 @@
 // Checks the "me" routes make themselves, because a person acting on their own account needs no
 // ability: a fresh re-assertion before changing how they sign in, and the session they are using.
-import { type RequestEvent } from 'nuxt/server'
+import type { RequestEvent } from 'nuxt/server'
 import { nowMs, refuse, useSetting, type Actor } from '#kit'
 import { currentSession, type CurrentSession } from './sessions'
 

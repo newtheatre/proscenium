@@ -1,7 +1,7 @@
 // The site-readiness checklist (C-42; core domain specification, part 6): everything the public site
 // still lacks, each with where it is put right or the file to edit, and whether search engines are
 // being turned away. The theatre's pages are read here; the rest is the core's (coreReadiness).
-import { type RequestEvent } from 'nuxt/server'
+import type { RequestEvent } from 'nuxt/server'
 import { queryCollection } from '@nuxt/content/server'
 import { useSetting } from '#kit'
 import { enabledModules } from '#kit/modules-store'

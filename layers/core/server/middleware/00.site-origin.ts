@@ -5,7 +5,7 @@
 // a provider's webhook and first-run setup. Before an origin is recorded nothing is redirected.
 import { bindings } from '#kit/bindings'
 import { defineHandler, sendRedirect } from 'nuxt/server'
-import { runInContext, type KitEnv } from '#kit'
+import { runInContext } from '#kit'
 import { requestCache } from '#kit/route'
 import { configuredOrigin, requestUrl } from '#kit/origin'
 import { NOT_HOST_CHECKED } from '../identity/web'

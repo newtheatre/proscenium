@@ -1,7 +1,7 @@
 // Passkeys (ID-02, ID-03, ID-14, ID-37): registration and sign-in ceremonies with
 // @simplewebauthn/server. A challenge is a row read back once; a passkey must be discoverable and
 // verified by the device (a PIN, a fingerprint or a face), which is what makes its session strong.
-import { type RequestEvent } from 'nuxt/server'
+import type { RequestEvent } from 'nuxt/server'
 import {
   generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse,
   type AuthenticationResponseJSON, type RegistrationResponseJSON,

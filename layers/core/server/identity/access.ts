@@ -1,6 +1,6 @@
 // Identity's access provider: who is asking (from the session cookie), what they hold (from live
 // grants) and which abilities the theatre attached to facts. The kit's `can` does the rest.
-import { type RequestEvent } from 'nuxt/server'
+import type { RequestEvent } from 'nuxt/server'
 import type { AccessProvider, Actor } from '#kit'
 import { first, useContext } from '#kit'
 import { currentSession } from './sessions'

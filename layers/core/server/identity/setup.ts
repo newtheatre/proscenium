@@ -3,7 +3,7 @@
 // while no Owner role exists, and it will not finish without a passkey and a recovery code typed
 // back. Between steps, what has been given travels in a sealed cookie; nothing is written until the
 // last step, which writes everything in one batch guarded by "no Owner role yet".
-import { type RequestEvent } from 'nuxt/server'
+import type { RequestEvent } from 'nuxt/server'
 import { first, newId, nowMs, refuse, type UnitView } from '#kit'
 import { openValue, sealValue } from './crypto'
 import { SETUP_COOKIE, clearCookie, readCookie, setShortCookie } from './web'

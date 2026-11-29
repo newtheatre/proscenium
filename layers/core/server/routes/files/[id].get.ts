@@ -2,11 +2,15 @@
 // cached; anything else answers "not found" to anyone who may not see it, so its existence does not
 // leak. An SVG is served with a policy that stops it running anything, even after cleaning.
 import { bindings } from '#kit/bindings'
-import { defineHandler, getRequestHeader, getRouterParam, setResponseStatus } from 'nuxt/server'
+import { defineHandler, getRequestHeader, getRouterParam, setResponseStatus, type RequestEvent } from 'nuxt/server'
 import { runInContext } from '#kit/context'
 import { useAccessProvider } from '#kit/access'
 import { first, isId, nowMs, files as store } from '#kit'
 import { mayReadRecordFile } from '../../files/service'
+
+function setHeaders(event: RequestEvent, headers: Record<string, string>): void {
+  for (const [name, value] of Object.entries(headers)) event.res.headers.set(name, value)
+}
 
 export default defineHandler(async (event) => {
   const env = bindings(event)
@@ -15,7 +19,7 @@ export default defineHandler(async (event) => {
     const id = getRouterParam(event, 'id', { decode: true }) ?? ''
     const notFound = () => {
       setResponseStatus(event, 404) // not-policy: HTTP status
-      for (const [name, value] of Object.entries({ 'cache-control': 'no-store' })) event.res.headers.set(name, String(value))
+      event.res.headers.set('cache-control', 'no-store')
       return 'Not found'
     }
     if (!isId('fil', id)) return notFound()
@@ -44,7 +48,7 @@ export default defineHandler(async (event) => {
     }
     if (getRequestHeader(event, 'if-none-match') === etag) {
       setResponseStatus(event, 304) // not-policy: HTTP status
-      for (const [name, value] of Object.entries(headers)) event.res.headers.set(name, String(value))
+      setHeaders(event, headers)
       return null
     }
     const object = await store.get(row.object_key)
