@@ -88,8 +88,10 @@ export async function withDays(days: string[], fields: { startsOn?: string, ends
   return { id, seasonId: s.id }
 }
 
+let venues = 0
 export async function space(name = 'Festival venue'): Promise<{ venueId: string, spaceId: string }> {
-  const res = await req(person(['core.venue.manage']), 'POST', '/api/core/venues', { name })
+  venues++
+  const res = await req(person(['core.venue.manage']), 'POST', '/api/core/venues', { name: `${name} ${venues}` })
   expect(res.status, JSON.stringify(res.body)).toBe(200)
   return res.body
 }
@@ -123,7 +125,8 @@ export async function production(seasonId: string, fields: { title?: string, sta
 
 export async function showing(productionId: string, place: { venueId: string, spaceId: string }, f: { startsAt: number, endsAt: number, day: string, state?: string, shape?: string, doorsAt?: number }): Promise<string> {
   const id = newId('perf')
-  await env.DB.prepare('INSERT INTO core_performances (id, production_id, venue_id, space_id, starts_at, doors_at, ends_at, operating_day, state, shape, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)')
-    .bind(id, productionId, place.venueId, place.spaceId, f.startsAt, f.doorsAt ?? null, f.endsAt, f.day, f.state ?? 'scheduled', f.shape ?? 'timed').run()
+  const cancelled = f.state === 'cancelled'
+  await env.DB.prepare('INSERT INTO core_performances (id, production_id, venue_id, space_id, starts_at, doors_at, ends_at, operating_day, state, shape, cancelled_at, cancel_reason_term_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? THEN (SELECT id FROM core_terms LIMIT 1) END, 0)')
+    .bind(id, productionId, place.venueId, place.spaceId, f.startsAt, f.doorsAt ?? null, f.endsAt, f.day, f.state ?? 'scheduled', f.shape ?? 'timed', cancelled ? 1 : null, cancelled ? 1 : 0).run()
   return id
 }

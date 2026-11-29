@@ -2,6 +2,7 @@
 // columns performances fall under, and what is on now and next.
 import { describe, expect, it } from 'vitest'
 import { setClock } from '#kit'
+import { rows } from '../../../../tests/integration/helpers'
 import { director, made, NOV_29, previewer, production, req, season, setting, showing, space, stranger } from './stage'
 import { OTHER } from '../../shared/timetable'
 
@@ -12,7 +13,9 @@ const EVENING = Date.UTC(2027, 5, 12, 18)
 async function festival() {
   const s = await season()
   const id = await made(s.id)
-  await req(director, 'PUT', `/api/festival/festivals/${id}/days`, { days: [{ operatingDay: '2027-06-12', label: 'Opening night', gridFrom: null, gridUntil: null, note: null }, { operatingDay: '2027-06-25', label: null, gridFrom: null, gridUntil: null, note: null }] })
+  await req(director, 'PUT', `/api/festival/festivals/${id}/days`, { days: [{ operatingDay: '2027-06-12', label: 'Opening night', gridFrom: null, gridUntil: null, note: null }] })
+  // A day the season's dates later left behind (FS-6): saving refuses one, so it is written directly.
+  await rows('INSERT INTO festival_days (festival_id, operating_day, created_at, updated_at) VALUES (?, \'2027-06-25\', 0, 0)', id)
   return { ...s, festivalId: id }
 }
 
@@ -23,7 +26,7 @@ describe('who sees the timetable (TT-1)', () => {
     const f = await festival()
     expect((await req(stranger, 'GET', `/api/festival/public/${f.slug}`)).status).toBe(404)
     const preview = await req(previewer, 'GET', `/api/festival/public/${f.slug}`)
-    expect(preview.status).toBe(200)
+    expect(preview.status, JSON.stringify(preview.body)).toBe(200)
     expect(preview.body).toMatchObject({ preview: true, state: 'draft', name: f.name })
     await req(director, 'POST', `/api/festival/festivals/${f.festivalId}/announce`, {})
     const open = await req(stranger, 'GET', `/api/festival/public/${f.slug}`)
