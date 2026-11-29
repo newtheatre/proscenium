@@ -28,6 +28,8 @@ import reservePost from '../../server/api/box-office/baskets/[id]/reserve.post'
 import checkoutPost from '../../server/api/box-office/baskets/[id]/checkout.post'
 import payPost from '../../server/api/box-office/baskets/[id]/pay.post'
 import checkPost from '../../server/api/box-office/baskets/[id]/check.post'
+import extrasGet from '../../server/api/box-office/baskets/[id]/extras/index.get'
+import extrasSummaryPost from '../../server/api/box-office/baskets/[id]/extras/summary.post'
 import basketReleasePost from '../../server/api/box-office/baskets/[id]/release.post'
 import confirmPost from '../../server/api/box-office/reservations/confirm.post'
 import confirmGet from '../../server/api/box-office/reservations/confirm.get'
@@ -133,6 +135,8 @@ export const handle = server({
   'POST /api/box-office/baskets/:id/checkout': checkoutPost,
   'POST /api/box-office/baskets/:id/pay': payPost,
   'POST /api/box-office/baskets/:id/check': checkPost,
+  'GET /api/box-office/baskets/:id/extras': extrasGet,
+  'POST /api/box-office/baskets/:id/extras/summary': extrasSummaryPost,
   'POST /api/box-office/baskets/:id/release': basketReleasePost,
   'POST /api/box-office/reservations/confirm': confirmPost,
   'GET /api/box-office/reservations/confirm': confirmGet,
