@@ -129,7 +129,7 @@ export async function readFigure(figure: TonightFigure, performanceId: string): 
 export interface Board {
   performance: { id: string, title: string, startsAt: number, endsAt: number, venueId: string, venueName: string, spaceName: string }
   windowClosesAt: number | null
-  shifts: { id: string, dutyName: string, isLead: boolean, callAt: number, places: number, people: { assignmentId: string, name: string, state: string, checkedInAt: number | null, notArrived: boolean, phone: string | null }[] }[]
+  shifts: { id: string, dutyName: string, isLead: boolean, callAt: number, places: number, people: { assignmentId: string, name: string, state: string, checkedInAt: number | null, notArrived: boolean, phone: string | null, shadowing: boolean, shadowConfirmed: boolean }[] }[]
   timings: { kind: string, at: number }[]
   checklists: Awaited<ReturnType<typeof runsFor>>
   figures: ({ id: string, label: string, order: number } & FigureAnswer)[]
@@ -141,8 +141,8 @@ export async function board(performanceId: string, actor: Actor): Promise<Board>
   const now = nowMs()
   const late = await useSetting('front-of-house.shifts.late-after') as number
   const shifts = (await shiftsOf(performanceId)).filter(s => s.state === 'published' || s.state === 'completed')
-  const people = await all<{ id: string, shift_id: string, account_id: string, state: string, checked_in_at: number | null }>(
-    `SELECT a.id, a.shift_id, a.account_id, a.state, a.checked_in_at FROM front_of_house_assignments a JOIN front_of_house_shifts s ON s.id = a.shift_id
+  const people = await all<{ id: string, shift_id: string, account_id: string, state: string, checked_in_at: number | null, shadowing: number, shadow_confirmed_at: number | null }>(
+    `SELECT a.id, a.shift_id, a.account_id, a.state, a.checked_in_at, a.shadowing, a.shadow_confirmed_at FROM front_of_house_assignments a JOIN front_of_house_shifts s ON s.id = a.shift_id
       WHERE s.performance_id = ? AND a.state IN (${[...AUTHORITY_STATES, 'worked', 'no_show'].map(s => `'${s}'`).join(', ')}) ORDER BY a.created_at`, performanceId)
   // The lead may ring someone who has not come: the phone number is for them alone (NI-4).
   const lead = (await can(actor, 'front-of-house.assignment.check-in', ['core.performance', performanceId])).allowed
@@ -166,6 +166,7 @@ export async function board(performanceId: string, actor: Actor): Promise<Board>
       id: s.id, dutyName: s.dutyName, isLead: s.isLead, callAt: s.callAt, places: s.places,
       people: named.filter(p => p.shift_id === s.id).map(p => ({
         assignmentId: p.id, name: p.name, state: p.state, checkedInAt: p.checked_in_at, phone: p.phone,
+        shadowing: !!p.shadowing, shadowConfirmed: p.shadow_confirmed_at !== null,
         // A prompt to the lead, not a state.
         notArrived: p.state !== 'checked_in' && (AUTHORITY_STATES as readonly string[]).includes(p.state) && now > s.callAt + late * SECOND,
       })),
