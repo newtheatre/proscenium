@@ -141,6 +141,13 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - **W11, acknowledging (PP-16).** `POST /api/programme-planning/plans/<id>/acknowledgements` with `key` and an optional `note`, or `withdraw: true`, under `placement.manage`. Rows are appended; the latest for a key stands. A hard warning or a note refuses with `programme-planning.warning.hard`. The key is the kind, the placement and core's `shortHash` of every fact the warning rests on (both shows' times, the changeover, the windows, the need), so moving either show, or changing a window, makes a new warning that asks again. In the day's list, each soft warning is acknowledged from the placement's menu, with a note, or the acknowledgement withdrawn.
 - **W7 (in two places)** waits for the entry's people (PP-09); warnings on pencils and the board's side panel of warnings come later.
 
+## As built: the entries list, screen 5 (29 November 2026)
+
+- **`/console/programme/<season>/entries`**, "Entries", reached from the plan's "All entries". It lists the plan's entries with title (the production's once accepted), state, kind, where each came from and placed against wanted, from `GET /api/programme-planning/plans/<id>/entries/list` (`entry.view` on the plan), declared as the list `programme-planning.entries` (`shared/lists.ts`, `server/lists/entries.ts`).
+- **Views:** On the board (candidates and accepted, the default), To decide, and All. **Filters:** state, kind, where it came from, and whether it still wants placing (fewer live placements than wanted, W9). Sorted by title or when added.
+- A row opens the entry page; its menu, or a right-click, offers Open and, to holders of `entry.manage`, Accept, Decline and Withdraw through the same decision route as the board, with the plan's version.
+- **Not yet:** search by title (it needs a search index, so it comes with the next migration), the "has warnings" filter, and the collection filter.
+
 ## As built: My entries, screen 12 and PP-22 (29 November 2026)
 
 - **`/account/entries`**, "My entries", and a card on My account shown only to somebody who has applied (`core.account-section` `programme-planning.mine`, counted by `core.count` `programme-planning.mine`). Each entry the person applied for, newest first, with its season and its state in plain words: Being considered, Accepted, Not this time, Withdrawn.

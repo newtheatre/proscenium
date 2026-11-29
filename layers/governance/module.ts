@@ -192,12 +192,14 @@ export default defineModule({
     ],
     'core.count': [
       { id: 'governance.mine', file: 'mine' }, { id: 'governance.my-meetings', file: 'my-meetings' }, { id: 'governance.my-actions', file: 'my-actions' }, { id: 'governance.committee-home', file: 'committee-home' },
+      { id: 'governance.incoming-handover', file: 'incoming-handover' },
       { id: 'governance.my-handover', file: 'my-handover' }, { id: 'governance.documents-due', file: 'documents-due' }, { id: 'governance.feedback-waiting', file: 'feedback-waiting' },
     ],
-    // The members' home: the next meeting and open actions, for whoever has either.
-    // GV-20: a handover to write or receive, documents due for their owner, and new feedback for triagers.
+    // Members' home: the next meeting and open actions, and a pack to receive (the incoming holder may hold
+    // nothing in the console). GV-20: a handover to write or receive, documents due, feedback for triagers.
     'core.home-card': [
       { id: 'governance.committee', home: 'members', ability: 'signed-in', component: 'GovernanceCommitteeHomeCard', urgency: 'info', count: 'governance.committee-home' },
+      { id: 'governance.incoming-handover', home: 'members', ability: 'signed-in', component: 'GovernanceIncomingHandoverHomeCard', urgency: 'today', count: 'governance.incoming-handover' },
       { id: 'governance.handover', home: 'console', ability: 'governance.handover.write', component: 'GovernanceHandoverHomeCard', urgency: 'today', count: 'governance.my-handover' },
       { id: 'governance.documents-due', home: 'console', ability: 'governance.document.view', component: 'GovernanceDocumentsHomeCard', urgency: 'today', count: 'governance.documents-due' },
       { id: 'governance.feedback', home: 'console', ability: 'governance.feedback.triage', component: 'GovernanceFeedbackHomeCard', urgency: 'info', count: 'governance.feedback-waiting' },
