@@ -79,7 +79,7 @@ const outbox: Mailer = async (message) => {
     ? await env.DB.prepare('SELECT n.type_key FROM core_notification_deliveries d JOIN core_notifications n ON n.id = d.notification_id WHERE d.id = ?').bind(deliveryId).first<string>('type_key')
     : null
   const id = newId('pob')
-  await env.DB.prepare('INSERT INTO core_practice_outbox (id, type_key, channel, to_label, subject, body_html, body_text, at) VALUES (?, ?, \'email\', ?, ?, ?, ?, ?)')
+  await env.DB.prepare('INSERT INTO core_practice_outbox (id, type_key, channel, to_label, subject, body_html, body_text, at) VALUES (?, ?, \'email\', ?, ?, ?, ?, ?)') // outside-unit: practice mail goes to the store's outbox
     .bind(id, type ?? 'core.test-message', message.to.slice(0, 200), message.subject.slice(0, 300), `<p><strong>${escapeHtml(PRACTICE_NOT_SENT)}</strong></p>${message.html}`, `${PRACTICE_NOT_SENT}\n\n${message.text}`, nowMs()).run() // not-policy: the outbox's column limits
   return { messageId: id }
 }
