@@ -146,3 +146,9 @@ What the code does, slice by slice, and where it departs from parts 1 to 9.
 - **Leaving.** On `productions.team-member.left`, Rehearsals reads the leaving date from the team row. If the person still holds another place on the team after that date, nothing changes. Otherwise they come off the production's units at once, and off every draft or published call starting from the start of their leaving day (or from now, if that has passed). Calls already started keep them. Each published call goes up a version, the others called are marked told at it, and the person gets `rehearsals.call.uncalled` for each call they had been told about.
 - **Cancelled or withdrawn.** On `core.production.cancelled` or `core.production.withdrawn`, every draft and published call not yet started is cancelled in one statement with the note "The production has been cancelled", and its room booking is given up by origin. `rehearsals.call.cancelled` is announced for the published ones. Each person who had been told about one gets a single `rehearsals.production.cancelled` message listing their calls, instead of one message per call.
 
+## Calls on the production timeline (RH-39), 29 November 2026
+
+- **Contribution.** `productions.schedule-entry` `rehearsals.calls`: a production's published and done calls starting in the asked dates, each with its times, the kind and title as one line ("Rehearsal: Act 1"), and kind `rehearsal`. Drafts and cancelled calls stay in the planner. Productions shows them to readers holding `rehearsals.schedule.read` on the production. There is no link, because the planner is only for those who run the calls.
+- **Contract.** Productions' services now export the `ScheduleSource` and `ScheduleItem` types, so a module can type its contribution.
+- **Not yet.** Ticking tech and dress milestones from `rehearsals.call.published` is Productions' to build: it has no milestones yet.
+
