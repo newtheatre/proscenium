@@ -43,7 +43,8 @@ columns change: a versioned row whose only moving part is its state (Companies' 
 platform's own tables). An account subject column that may be empty needs
 `subject: { account: 'account_id', unlinked: 'staff' }`: staff reach the rows it cannot link by
 search. `col.internal()` and `col.personal()` take `encrypted: true`, sealed with the one core key as
-`col.special()` always is.
+`col.special()` always is. A table of the kit's own bookkeeping says
+`audit: { housekeeping: '<why>' }`; every other table is tracked, so a unit writing it leaves a unit record.
 
 A table whose rows must not be dateable, such as a secret ballot, says `timestamps: false`: it may
 hold no `createdAt`, `updatedAt`, `timestamp` or `localDate` column, needs `random: true` (a
@@ -158,7 +159,8 @@ Any module may import core's services without listing core: `import { notifyAddr
   transactional email from inside your job. Declare the type as a contribution to
   `core.notification-type` (wording inline, variables `url` or `text`, `{{ theatre }}` filled by
   core; a phrase your server code builds into a variable comes from your catalogue through
-  `wordsFrom(catalogue)` from `#kit`, never an English literal). It throws on failure, so your job
+  `wordsFrom(catalogue)` from `#kit`, never an English literal; `siteWords()` looks a key up in every
+  module's catalogue, for words naming another module's keys). It throws on failure, so your job
   retries; nothing is sent until the sending domain is set and verified. In tests, `setMailer(fn)` from `layers/core/server/notifications/mailer.ts`
   records messages instead of sending them.
 - `notify(unit, typeKey, { to, variables?, dedupeKey?, senderKey?, subject? })` tells accounts
@@ -193,7 +195,9 @@ Any module may import core's services without listing core: `import { notifyAddr
   your module makes itself, such as a download: it is ready and attached in your unit, with no
   upload check. Its slot says `source: 'server'` (and only such a slot may accept `json`, `zip` or
   `csv`); nobody can upload into it. With `expiresAt` the files sweep removes it, bytes and row,
-  once that passes, and it is not served after. A slot with `access: 'record'` is served only to
+  once that passes, and it is not served after. `storedFileBytes(fileId, { type, id })` gives a
+  ready file's bytes back to the module that owns it, for a route that serves the file itself (an
+  export it audits). A slot with `access: 'record'` is served only to
   someone your `core.file-access` contribution allows: key it by the owning record type and export
   `{ canRead(actor, record, file) }` (type `FileAccess` from `#modules/core`).
 - Write services for productions, performances and credits (C-68), each adding to your unit and
@@ -259,6 +263,14 @@ not at all. `unit.add(statement).expect(n)` guards a contended row: if the state
 exactly `n` rows the whole batch rolls back and the caller gets a 409 refusal (the guard is an
 insert into `core_guard` that a trigger aborts). A service receives the unit without `commit`.
 `unit.afterCommit(fn)` runs after a successful commit; its failure never undoes the commit.
+
+Every unit that writes a tracked table also writes a **unit record** to `core_audit_units`, added
+by the kit at commit (U10): who acted, the route as declared or the job, listener or task by name,
+the ability and what allowed it, each table written and how, and for a job the unit that queued it.
+Modules do nothing for it, and cannot leave it out. `unit.audit()` still says what the change
+meant. A write sent straight to the database (`env.DB.prepare('UPDATE ...')`) leaves no record, so
+the conformance check refuses one unless the line ends `// outside-unit: why`, which is for the
+kit's bookkeeping only.
 
 A unit holds at most `core.units.statement-limit` statements (50). A fan-out (one row for each of
 many people, performances or seats) is written set-wise, never one statement per row:
@@ -377,7 +389,8 @@ site-wide or on the scope record, all before the module is asked. It answers `{ 
 it outlasted `core.measures.read-budget`, or its answer held anything but asked keys and numbers (an
 account id, a stray field, money without a currency, a count with one). A bad answer is logged with
 the rule it broke, never the row. Unavailable is shown as unavailable, never as nought.
-`listMeasures(actor?)` lists the figures a reader may read somewhere.
+`listMeasures(actor?)` lists the figures a reader may read somewhere, each with its ability, so
+something kept from a read (a report's copy) can be checked against the reader again later.
 
 ## Email outcomes
 
@@ -579,6 +592,10 @@ A module declares what it reads under `secrets` (Worker secrets, set in the Clou
 break-glass `CORE_OWNER_RECOVERY` are secrets; every other key is a credential (Matt, 17 November),
 and nothing the site can hold is set on the Worker (Matt, 19 November). A new module declares no
 secret unless the app cannot run, or cannot be recovered, without it.
+
+The Deploy to Cloudflare button asks for every secret that is not `optional`, so each one is listed
+in `.dev.vars.example` (with no value) and described under `cloudflare.bindings` in `package.json`.
+The conformance check refuses a needed secret missing from either, and a name no module declares.
 
 ```ts
 credentials: {
