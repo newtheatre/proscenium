@@ -2,11 +2,12 @@
 // posts and terms of office, and the two facts by which holding office brings authority (GV-01 to
 // GV-04). The register, feedback, handover and meetings add to this file with their stories.
 import { z } from 'zod'
-import { ability, code, defineAbilities, defineFacts, defineModule, defineRecords, defineSettings, event, factDecl, point, setting } from '#kit'
+import { ability, code, defineAbilities, defineFacts, defineModule, defineRecords, defineSettings, event, factDecl, point, setting, task } from '#kit'
 import { tables } from './server/db/schema'
 import { CAPACITIES, END_REASONS, LISTING_DEFAULTS } from './shared/governance'
 
 const change = 'governance.settings.manage'
+const documentEvent = z.object({ documentId: z.string(), kind: code(), recordType: code().nullable(), recordId: z.string().nullable() })
 
 export default defineModule({
   id: 'governance',
@@ -84,7 +85,17 @@ export default defineModule({
       'governance.term.started': event({ version: 1, payload: z.object({ termId: z.string(), postId: z.string(), bodyId: z.string(), capacity: z.enum(CAPACITIES), startsOn: code() }), internal: true }),
       'governance.term.ended': event({ version: 1, payload: z.object({ termId: z.string(), postId: z.string(), endedOn: code(), reason: z.enum(END_REASONS) }), internal: true }),
       'governance.post.vacant': event({ version: 1, payload: z.object({ postId: z.string(), vacancies: z.number().int() }), internal: true }),
+      'governance.document.filed': event({ version: 1, payload: documentEvent.extend({ versionId: z.string() }), internal: true }),
+      'governance.document.signed-off': event({ version: 1, payload: documentEvent.extend({ versionId: z.string(), signedAt: z.number().int() }), internal: true }),
+      // Announced by the daily task, so up to a day late: nothing may decide on them.
+      'governance.document.review-due': event({ version: 1, payload: z.object({ documentId: z.string(), kind: code(), nextReviewOn: code() }), internal: true }),
+      'governance.document.lapsed': event({ version: 1, payload: documentEvent, internal: true }),
     },
+  },
+
+  tasks: {
+    // D7, GV-09: tells owners as documents enter review due, a digest a day, and announces lapses once.
+    'governance.document-reviews': task({ dailyAt: '07:00' }),
   },
 
   contributes: {
@@ -122,6 +133,34 @@ export default defineModule({
         'en-GB': {
           subject: 'You hold the post of {{ post }}',
           body: '{{ theatre }} has recorded you as **{{ post }}** on the {{ body }}.\n\nYou can choose whether your name is shown on the public committee page, and how it is written.\n\n[See my posts]({{ link }})',
+        },
+      },
+    }, {
+      id: 'governance.document-review-due',
+      category: 'transactional' as const,
+      side: 'members' as const,
+      channels: ['email' as const, 'inbox' as const],
+      link: '/console/governance/documents',
+      variables: { documents: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: 'Documents you own are due for review',
+          body: 'These documents you look after at {{ theatre }} are due for review soon:\n\n{{ documents }}\n\nReview each one and upload a new version, or ask a signer to confirm it needs no change.',
+          action: 'Open the register',
+        },
+      },
+    }, {
+      id: 'governance.document-lapsed',
+      category: 'transactional' as const,
+      side: 'members' as const,
+      channels: ['email' as const, 'inbox' as const],
+      link: '/console/governance/documents/{{ document }}',
+      variables: { title: 'text' as const, date: 'text' as const, document: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: '{{ title }} has lapsed',
+          body: '**{{ title }}** was due for review by {{ date }} and has not been signed off since, so it has lapsed.',
+          action: 'Open the document',
         },
       },
     }],

@@ -146,6 +146,9 @@ export const documents = defineTable('governance_documents', {
   nextReviewOn: col.localDate('next_review_on'),
   visibility: col.internal(text('visibility', { enum: VISIBILITIES }).notNull().default('staff')),
   policyId: col.internal(text('policy_id')),
+  // The review date each was last told for (D7): told once per review date, and again after a sign-off moves it.
+  reviewWarnedFor: col.localDate('review_warned_for'),
+  lapseAnnouncedFor: col.localDate('lapse_announced_for'),
   retiredAt: col.timestamp('retired_at'),
   retiredBy: col.account('retired_by', { role: 'actor', onMerge: 'alias', nullable: true }),
   createdBy: col.account('created_by', { role: 'actor', onMerge: 'alias', nullable: true }),

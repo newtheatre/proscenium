@@ -4,7 +4,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished } from 'vitest'
 import { changeSetting, createUnit, newId, setAccessProvider, setClock } from '#kit'
 import { resetRateLimits } from '#kit/ratelimit'
-import { env, inContext, owner, person, server, setModule, testAccess } from '../../../../tests/integration/helpers'
+import { env, inContext, owner, person, rows, server, setModule, testAccess } from '../../../../tests/integration/helpers'
 import bodiesPost from '../../server/api/governance/bodies/index.post'
 import postsPost from '../../server/api/governance/bodies/[id]/posts.post'
 import termsPost from '../../server/api/governance/posts/[id]/terms.post'
@@ -20,6 +20,7 @@ import ownersGet from '../../server/api/governance/documents/owners.get'
 import fileAccess from '../../server/contributions/core.file-access/document'
 import { requireDocument } from '../../server/register/documents'
 import { uploadVersion } from '../../server/register/versions'
+import reviews from '../../server/tasks/document-reviews'
 
 const handle = server({
   'POST /api/governance/bodies': bodiesPost,
@@ -262,5 +263,77 @@ describe('owners, retiring and publishing (D2, D8, D9)', () => {
     expect((await req('POST', `/api/governance/documents/${id}/publish`, {})).body.code).toBe('governance.document.not-public')
     expect((await req('PATCH', `/api/governance/documents/${id}`, { title: 'Renamed', ownerAccountId: manager.accountId, ownerPostId: null })).status).toBe(200)
     expect((await detail(id)).document).toMatchObject({ title: 'Renamed', ownerPostId: null, ownerAccountId: manager.accountId })
+  })
+})
+
+describe('review reminders and lapsing (D7, GV-09)', () => {
+  const sweep = () => inContext(async () => reviews(createUnit().view(), { dueAt: Date.now() }))
+  const notices = (type: string, accountId: string) => rows<{ payload: string }>('SELECT payload FROM core_notifications WHERE type_key = ? AND account_id = ?', type, accountId)
+  const events = (name: string, id: string) => rows('SELECT 1 FROM core_events WHERE name = ? AND record_id = ?', name, id)
+  async function signed(ownerAccountId: string, title: string): Promise<string> {
+    const id = await document({ title, ownerPostId: null, ownerAccountId, reviewEveryDays: 40 })
+    await upload(id)
+    expect((await signOff(id, 1)).body.nextReviewOn).toBe('2026-09-10')
+    return id
+  }
+
+  it('sends an owner one digest of everything that came due, once, and announces each lapse once', async () => {
+    const ownerId = await account('Olive Owner')
+    const first = await signed(ownerId, 'Fire policy')
+    const second = await signed(ownerId, 'Lone working policy')
+    await sweep()
+    expect(await notices('governance.document-review-due', ownerId)).toHaveLength(0)
+
+    setClock(Date.parse('2026-08-12T07:00:00Z'))
+    await sweep()
+    await sweep()
+    const digests = await notices('governance.document-review-due', ownerId)
+    expect(digests).toHaveLength(1)
+    expect(digests[0]!.payload).toContain('Fire policy')
+    expect(digests[0]!.payload).toContain('Lone working policy')
+    expect(await events('governance.document.review-due', first)).toHaveLength(1)
+
+    setClock(Date.parse('2026-09-11T07:00:00Z'))
+    await sweep()
+    await sweep()
+    expect(await events('governance.document.lapsed', first)).toHaveLength(1)
+    expect(await events('governance.document.lapsed', second)).toHaveLength(1)
+    expect(await notices('governance.document-lapsed', ownerId)).toHaveLength(2)
+  })
+
+  it('tells again once a sign-off moves the review date, and leaves retired documents alone', async () => {
+    const ownerId = await account('Rita Reviewer')
+    const id = await signed(ownerId, 'Ticketing policy')
+    const gone = await signed(ownerId, 'Old bar policy')
+    await req('POST', `/api/governance/documents/${gone}/retire`, {})
+    setClock(Date.parse('2026-08-12T07:00:00Z'))
+    await sweep()
+    expect(await events('governance.document.review-due', id)).toHaveLength(1)
+    expect(await events('governance.document.review-due', gone)).toHaveLength(0)
+    expect((await signOff(id, 1, signer, 'reviewed-unchanged')).body.nextReviewOn).toBe('2026-09-21')
+    setClock(Date.parse('2026-08-23T07:00:00Z'))
+    await sweep()
+    expect(await events('governance.document.review-due', id)).toHaveLength(2)
+  })
+
+  it('reminds whoever holds the owning post on the day', async () => {
+    const holder = await account('Pat Postholder')
+    const body = await req('POST', '/api/governance/bodies', { name: `Board ${++n}` })
+    const post = await req('POST', `/api/governance/bodies/${body.body.id}/posts`, { key: `welfare-${n}`, name: 'Welfare officer', termRule: 'open' })
+    await req('POST', `/api/governance/posts/${post.body.id}/terms`, { accountId: holder, capacity: 'elected', startsOn: '2026-08-01' })
+    const id = await document({ title: 'Welfare policy', ownerPostId: post.body.id, reviewEveryDays: 40 })
+    await upload(id)
+    await signOff(id, 1)
+    setClock(Date.parse('2026-08-12T07:00:00Z'))
+    await sweep()
+    expect(await notices('governance.document-review-due', holder)).toHaveLength(1)
+  })
+
+  it('announces filing and sign-off', async () => {
+    const id = await document()
+    await upload(id)
+    await signOff(id, 1)
+    expect(await events('governance.document.filed', id)).toHaveLength(1)
+    expect(await events('governance.document.signed-off', id)).toHaveLength(1)
   })
 })

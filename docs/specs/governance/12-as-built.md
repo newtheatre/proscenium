@@ -178,3 +178,18 @@ changed, "In force" or "Waiting for sign-off", a link to open the file, and each
 signer's name and posts. Upload a version is the main action; it sends the file, waits while it is
 checked, then files it. Sign off, Review unchanged, Make public and Retire ask first, and Edit
 details is in the same menu for managers.
+
+## Review reminders and lapsing (D7, GV-09)
+
+The task `governance.document-reviews` runs daily at 07:00. A document entering review due (from
+`governance.documents.due-warning` before its review date) is announced as
+`governance.document.review-due`, and each owner gets one `governance.document-review-due` digest a
+day listing every document of theirs that came due, linking to the register. A post-owned document's
+owners are whoever holds the post that day. From the day after the review date the document is
+announced once as `governance.document.lapsed`, and its owners and every holder of
+`governance.document.manage` get `governance.document-lapsed`, linking to the document. Each document
+is told once per review date: the columns `review_warned_for` and `lapse_announced_for` record the
+date it was told for, so a sign-off that moves the date makes it due to be told again, and running
+the task twice tells nobody twice. Retired documents are never told. Filing a version and signing off
+announce `governance.document.filed` and `governance.document.signed-off`. None of these events
+leaves for a webhook.

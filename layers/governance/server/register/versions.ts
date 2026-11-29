@@ -33,6 +33,7 @@ export async function uploadVersion(unit: UnitView, actor: Actor, doc: DocumentR
     params: [id, doc.id, number, input.fileId, input.changeNote ?? null, actor.accountId ?? null, nowMs(), doc.id, number],
   }).expect(1, { code: 'governance.document.version-taken', reason: 'Someone uploaded a version at the same time. Reload and try again.' })
   unit.audit({ action: 'create', record: ['governance.document', doc.id], detail: { version: number } })
+  unit.announce('governance.document.filed', { documentId: doc.id, versionId: id, kind: doc.kind, recordType: doc.recordType, recordId: doc.recordId }, { record: ['governance.document', doc.id] })
   return { id, number }
 }
 
@@ -75,6 +76,7 @@ export async function signOff(unit: UnitView, actor: Actor, doc: DocumentRow, in
   unit.add({ sql: 'UPDATE governance_documents SET next_review_on = ?, updated_at = ? WHERE id = ? AND retired_at IS NULL', params: [nextReviewOn, at, doc.id] })
     .expect(1, { code: 'governance.document.retired', reason: 'This document is retired.' })
   unit.audit({ action: 'update', record: ['governance.document', doc.id], detail: { signOff: input.kind, version: input.number } })
+  unit.announce('governance.document.signed-off', { documentId: doc.id, versionId: version.id, kind: doc.kind, recordType: doc.recordType, recordId: doc.recordId, signedAt: at }, { record: ['governance.document', doc.id] })
   return { nextReviewOn }
 }
 

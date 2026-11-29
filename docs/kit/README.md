@@ -300,6 +300,9 @@ Core alone may declare `events.listens: { deliverable: '<listener>' }`, the list
 `POST /api/core/jobs/<id>/cancel`, ability `core.job.manage`) cancels a job that has not started. A
 switched-off module's jobs wait. Tasks are declared with `every`, `dailyAt` or `weeklyOn` in the
 theatre's time zone (UTC until setup sets it); the cron trigger runs only the latest due slot, once.
+A task that sweeps many items gives each its own unit with `inOwnUnits(items, work, { event, what })`:
+it answers how many committed, passes over a refusal (another run got there first) and logs anything
+else under `event`, so one bad item never holds up the rest.
 
 ## Modules, records, facts and pages
 
