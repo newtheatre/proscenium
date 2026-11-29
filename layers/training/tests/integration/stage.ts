@@ -45,6 +45,7 @@ import walkIn from '../../server/api/training/sessions/[id]/walk-ins.post'
 import closeSession from '../../server/api/training/sessions/[id]/close.post'
 import cancelPlace from '../../server/api/training/places/[id]/cancel.post'
 import myPlaces from '../../server/api/training/me/places.get'
+import getSections from '../../server/api/training/courses/[id]/steps/[step]/sections.get'
 import putSections from '../../server/api/training/courses/[id]/steps/[step]/sections.put'
 import getLesson from '../../server/api/training/courses/[id]/steps/[step]/lesson.get'
 import reached from '../../server/api/training/courses/[id]/steps/[step]/sections/[section]/reached.post'
@@ -124,6 +125,7 @@ export const training = server({
   'POST /api/training/sessions/:id/close': closeSession,
   'POST /api/training/places/:id/cancel': cancelPlace,
   'GET /api/training/me/places': myPlaces,
+  'GET /api/training/courses/:id/steps/:step/sections': getSections,
   'PUT /api/training/courses/:id/steps/:step/sections': putSections,
   'GET /api/training/courses/:id/steps/:step/lesson': getLesson,
   'POST /api/training/courses/:id/steps/:step/sections/:section/reached': reached,
