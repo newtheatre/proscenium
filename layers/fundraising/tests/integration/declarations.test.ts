@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { changeSetting, createUnit, linkTokens, newId, setClock } from '#kit'
 import { currentPolicyVersion } from '#modules/core'
 import { recordAnswer } from '../../../payments/server/services'
-import { call, inContext, person, rows, saveKey, server, setModule } from '../../../../tests/integration/helpers'
+import { call, deliver, inContext, person, rows, saveKey, server, setModule } from '../../../../tests/integration/helpers'
 import defaultFund from '../../server/listeners/default-fund'
 import givePost from '../../server/api/fundraising/give/index.post'
 import payPost from '../../server/api/fundraising/give/[token]/pay.post'
@@ -14,6 +14,8 @@ import paperPost from '../../server/api/fundraising/declarations/index.post'
 import oneGet from '../../server/api/fundraising/declarations/[id]/index.get'
 import endPost from '../../server/api/fundraising/declarations/[id]/end.post'
 import supersedePost from '../../server/api/fundraising/declarations/[id]/supersede.post'
+import scansPost from '../../server/api/fundraising/declarations/scans.post'
+import sweepRetention from '../../server/tasks/sweep-retention'
 
 const NOV_24 = Date.UTC(2026, 10, 24, 12) // not-policy: a test's moment
 const handle = server({
@@ -24,6 +26,7 @@ const handle = server({
   'GET /api/fundraising/declarations/:id': oneGet,
   'POST /api/fundraising/declarations/:id/end': endPost,
   'POST /api/fundraising/declarations/:id/supersede': supersedePost,
+  'POST /api/fundraising/declarations/scans': scansPost,
 })
 const officer = person(['fundraising.declaration.manage'])
 const viewer = person(['fundraising.declaration.view'])
@@ -127,6 +130,37 @@ describe('a paper declaration (FR-24)', () => {
     const [row] = await rows<Record<string, unknown>>('SELECT kind, method, made_on, covers_from, recorded_by FROM fundraising_declarations WHERE id = ?', made.body.declarationId)
     expect(row).toEqual({ kind: 'enduring', method: 'paper', made_on: '2026-11-01', covers_from: '2022-04-06', recorded_by: officer.accountId })
     expect(await gift(earlier)).toEqual({ gift_aid: 'eligible', gift_aid_reason: null, declaration_id: made.body.declarationId })
+  })
+
+  const PDF = new TextEncoder().encode('%PDF-1.7\n1 0 obj << >> endobj\ntrailer << >>\n%%EOF')
+  async function upload(actor = officer): Promise<{ status: number, body: any }> {
+    const headers = { 'content-type': 'application/octet-stream', 'host': 'test', 'x-test-actor': JSON.stringify(actor) }
+    const response = await handle(new Request('http://test/api/fundraising/declarations/scans?name=form.pdf', { method: 'POST', headers, body: PDF }))
+    return { status: response.status, body: await response.json() }
+  }
+
+  it('keeps the scan of the signed form with the declaration, for whoever uploaded it and only once', async () => {
+    expect((await upload(viewer)).status).toBe(403)
+    const { state, ...scan } = (await upload()).body
+    expect(state).toBe('pending')
+    await deliver()
+    const form = { ...declarant({ firstName: 'Mary' }), email: 'mary@example.org', madeOn: '2026-11-20' }
+    const other = person(['fundraising.declaration.manage'])
+    expect((await req('POST', '/api/fundraising/declarations', { ...form, scan }, other)).status).toBe(404)
+    const made = await req('POST', '/api/fundraising/declarations', { ...form, scan })
+    expect(made.status, JSON.stringify(made.body)).toBe(200)
+    expect(made.body.declarationId).toBe(scan.declarationId)
+    const shown = (await req('GET', `/api/fundraising/declarations/${made.body.declarationId}`, undefined, viewer)).body.declaration
+    expect(shown.scan).toEqual({ name: 'form.pdf', state: 'ready', url: `/files/${scan.fileId}` })
+    expect((await req('POST', '/api/fundraising/declarations', { ...form, scan })).status).toBe(404)
+  })
+
+  it('removes a scan whose form was never entered after a day', async () => {
+    const scan = (await upload()).body
+    setClock(NOV_24 + 2 * 86_400_000)
+    await commit(unit => sweepRetention(unit))
+    setClock(NOV_24)
+    expect(await rows('SELECT state FROM core_files WHERE id = ?', scan.fileId)).toEqual([{ state: 'deleted' }])
   })
 })
 

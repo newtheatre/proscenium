@@ -173,3 +173,15 @@ Five `core.home-card` contributions, each absent while its count is nought:
 | `training.teaching` | members, information | `training.teaching.view` | `training.teaching-waiting` (people part-way through the person's courses and sessions to mark) | "3 people are waiting for you to sign them off", to M7 |
 
 The weekly digest (TR-26) stays later, as the stories say: the cards do its job for now.
+
+## Availability: waiting lists and sessions from a found time (part 5), 29 November 2026
+
+Training now also `uses: ['availability']` and contributes, without importing Availability's types:
+
+- **`availability.group` `training.course-waiting:<courseId>`** (`server/contributions/availability.group/course-waiting.ts`): the people waiting for any published session of the course yet to start, planned for by those who manage its sessions.
+- **`availability.target` `training.session`** (`server/contributions/availability.target/session.ts`): a time found for one course's waiting list becomes an unpublished session of that course (`createSession`, so P10 and the course's rules apply), for those who manage its sessions. Its capacity is the default.
+
+### Where this differs
+
+- **The ability is held per course.** Part 5 names `training.session.manage`; it is asked on the course, as the console asks it.
+- **The chosen people are not listed on the draft.** Part 5 lists them for staff to add as places once published. They are the course's waiting list already, so staff offer them places from it once the session is published, and no second list is kept.
