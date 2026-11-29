@@ -8,5 +8,6 @@
   "occupancy.kinds.performance-draft": "Draft",
   "occupancy.kinds.closure": "Closed",
   "occupancy.kinds.public-holiday": "Holiday",
+  "occupancy.kinds.pencil": "Pencilled",
   "occupancy.kinds.other": "In use"
 }

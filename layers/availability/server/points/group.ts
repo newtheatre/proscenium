@@ -8,7 +8,7 @@ export interface AvailabilityGroup {
   /** Groups the viewer may plan for, for the picker. */
   list: (viewerId: string) => Promise<{ id: string, label: string, hint?: string }[]>
   /** A subquery of current member account ids as `id`, never a list built from a result set (0006). */
-  members: (groupId: string) => SQL
+  members: (groupId: string) => SQL | Promise<SQL>
   canPlan: (viewerId: string, groupId: string) => Promise<boolean>
   /**
    * The person's groups of this kind, for sharing reasons (A7) and "Who can see my availability" (S6),

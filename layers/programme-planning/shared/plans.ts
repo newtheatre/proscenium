@@ -6,6 +6,9 @@ export const ENTRY_STATES = ['candidate', 'accepted', 'declined', 'withdrawn'] a
 export const ENTRY_SHAPES = ['timed', 'drop-in'] as const
 export const RIGHTS = ['none-needed', 'needed', 'held-by-company', 'unknown'] as const
 export const WITHDRAWN_REASONS = ['applicant', 'staff', 'production-cancelled', 'retention'] as const
+export const WINDOW_KINDS = ['can', 'cannot', 'prefer'] as const
+export const NEED_LEVELS = ['required', 'preferred'] as const
+export const NOTICE_KINDS = ['slots', 'changed', 'cancelled'] as const
 
 export type PlanState = typeof PLAN_STATES[number]
 export type EntryKind = typeof ENTRY_KINDS[number]

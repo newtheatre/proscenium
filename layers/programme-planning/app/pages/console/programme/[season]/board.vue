@@ -6,14 +6,15 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
 import { DragDropProvider, PointerSensor } from '@dnd-kit/vue'
-import type { BoardAnswer, BoardItem, PlaceTarget, TrayEntry as Entry } from '../../../../../shared/board'
+import type { BoardAnswer, PlaceTarget, TrayEntry as Entry } from '../../../../../shared/board'
+import type { Placed } from '../../../../composables/usePlacedToday'
 
 definePageMeta({ layout: 'console' })
 
 interface Page { season: { id: string, slug: string, name: string }, plan: { id: string } | null, may: { manage: boolean, publish: boolean, viewEntries: boolean, manageEntries: boolean } }
 
 const { t } = useT()
-const { dayBrief, dayLong, time } = useDates()
+const { dayBrief, dayLong } = useDates()
 const route = useRoute()
 const router = useRouter()
 const key = computed(() => String(route.params.season))
@@ -41,52 +42,43 @@ const go = (to: string | null) => { if (to) router.push({ query: { ...route.quer
 
 const reload = () => Promise.all([refresh(), refreshEntries()])
 const writes = usePlanBoard(() => planId.value, () => board.value?.plan.version, reload)
-const { decide, remove } = writes
-const titleOf = (kind: 'entry' | 'placement', id: string) => kind === 'entry'
-  ? tray.value.find(e => e.id === id)?.title
-  : board.value?.occupancy.flatMap(o => o.items).find(i => i.record.id === id)?.placement?.title
-const { onDragEnd } = useBoardDrag(() => day.value, titleOf, writes)
+const { decide, remove, rubOut } = writes
+const { placed: placedToday, words: placedWords, targetOf } = usePlacedToday(() => board.value, () => day.value, () => tray.value)
+const { onDragEnd } = useBoardDrag(() => day.value, targetOf, writes)
 const sensors = [PointerSensor]
-const draggable = (e: Entry) => !!page.value?.may.manage && e.state === 'accepted' && !!e.minutes
+const draggable = (e: Entry) => !!page.value?.may.manage && !!e.minutes
 const placing = ref(false)
 const publishing = ref(false)
 const target = ref<PlaceTarget | null>(null)
 const startOf = computed(() => day.value ? day.value.start : 0)
-function placeEntry(e: Entry) {
-  target.value = { kind: 'place', entryId: e.id, title: e.title }
+function open(to: PlaceTarget) {
+  target.value = to
   placing.value = true
 }
 function entryActions(e: Entry): DropdownMenuItem[] {
   if (!page.value?.may.manageEntries) return []
   const withdraw = { label: t('programme-planning.decide.withdraw'), icon: 'i-lucide-undo-2', onSelect: () => decide(e, 'withdraw') }
-  if (e.state === 'accepted') return [{ label: t('programme-planning.placement.place'), icon: 'i-lucide-calendar-plus', onSelect: () => placeEntry(e) }, withdraw]
+  if (e.state === 'accepted') return [{ label: t('programme-planning.placement.place'), icon: 'i-lucide-calendar-plus', onSelect: () => open({ kind: 'place', entryId: e.id, title: e.title }) }, withdraw]
   return [
+    { label: t('programme-planning.pencil.add'), icon: 'i-lucide-pencil', onSelect: () => open({ kind: 'pencil', entryId: e.id, title: e.title }) },
     { label: t('programme-planning.decide.accept'), icon: 'i-lucide-circle-check', onSelect: () => decide(e, 'accept') },
     { label: t('programme-planning.decide.decline'), icon: 'i-lucide-circle-x', onSelect: () => decide(e, 'decline') },
     withdraw,
   ]
 }
 
-interface Placed { item: BoardItem, space: string, title: string, hard: boolean }
-const placedToday = computed<Placed[]>(() => {
-  if (!board.value || !day.value) return []
-  const names = new Map(board.value.spaces.map(s => [s.id, s.name]))
-  return board.value.occupancy.flatMap(o => o.items.filter(i => i.placement && i.day === day.value!.day).map(i => ({
-    item: i, space: names.get(o.spaceId) ?? '', title: i.placement!.title, hard: i.placement!.warnings.some(w => w.hard),
-  }))).sort((a, b) => a.item.from - b.item.from)
-})
-const placedWords = (p: Placed) => [
-  `${time(p.item.from)}–${time(p.item.to)}`, p.space,
-  t(p.item.kind === 'performance-draft' ? 'programme-planning.placement.draft' : 'programme-planning.placement.scheduled'),
-  ...[...new Set(p.item.placement!.warnings.map(w => t(`programme-planning.warnings.${w.kind}`)))],
-].join(' · ')
 function placedActions(p: Placed): DropdownMenuItem[] {
-  if (!page.value?.may.manage || p.item.kind !== 'performance-draft') return []
-  const spaceId = board.value!.occupancy.find(o => o.items.includes(p.item))!.spaceId
-  return [
-    { label: t('programme-planning.placement.move'), icon: 'i-lucide-move', onSelect: () => { target.value = { kind: 'move', performanceId: p.item.record.id, title: p.title, spaceId, startsAt: p.item.from }; placing.value = true } },
-    { label: t('programme-planning.placement.remove'), icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => remove({ id: p.item.record.id, title: p.title }) },
-  ]
+  if (!page.value?.may.manage || !p.movable) return []
+  const at = { title: p.title, spaceId: p.spaceId, startsAt: p.item.from }
+  return p.pencil
+    ? [
+        { label: t('programme-planning.placement.move'), icon: 'i-lucide-move', onSelect: () => open({ kind: 'move-pencil', pencilId: p.item.record.id, ...at }) },
+        { label: t('programme-planning.pencil.remove'), icon: 'i-lucide-eraser', color: 'error' as const, onSelect: () => rubOut({ id: p.item.record.id, title: p.title }) },
+      ]
+    : [
+        { label: t('programme-planning.placement.move'), icon: 'i-lucide-move', onSelect: () => open({ kind: 'move', performanceId: p.item.record.id, ...at }) },
+        { label: t('programme-planning.placement.remove'), icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => remove({ id: p.item.record.id, title: p.title }) },
+      ]
 }
 
 const describe = (e: Entry) => [
@@ -207,7 +199,7 @@ useSeoMeta({ title: () => t('programme-planning.board.title-for', { season: page
                   <RecordListItem
                     v-for="p in placedToday"
                     :key="p.item.record.id"
-                    :icon="p.hard ? 'i-lucide-octagon-x' : 'i-lucide-calendar'"
+                    :icon="p.hard ? 'i-lucide-octagon-x' : p.pencil ? 'i-lucide-pencil' : 'i-lucide-calendar'"
                     :name="p.title"
                     :description="placedWords(p)"
                   >

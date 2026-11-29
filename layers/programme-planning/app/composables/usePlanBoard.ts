@@ -1,4 +1,4 @@
-// The board's writes (PP-04, PP-07): each sent with the version the board loaded (P8), said in a toast,
+// The board's writes (PP-04, PP-07, PP-12): each sent with the version the board loaded (P8), said in a toast,
 // and the board read again. A stale board is reloaded at once, as the refusal says.
 interface Named { id: string, title: string }
 export type Decision = 'accept' | 'decline' | 'withdraw'
@@ -27,6 +27,7 @@ export function usePlanBoard(planId: () => string | undefined, version: () => nu
 
   const decide = (entry: Named, decision: Decision) => send(`/entries/${entry.id}/${decision}`, 'POST', {}, t(`programme-planning.decide.done.${decision}`, { title: entry.title }))
   const remove = (placement: Named) => send(`/placements/${placement.id}`, 'DELETE', {}, t('programme-planning.placement.removed', { title: placement.title }))
+  const rubOut = (pencil: Named) => send(`/pencils/${pencil.id}`, 'DELETE', {}, t('programme-planning.pencil.removed', { title: pencil.title }))
 
-  return { send, decide, remove }
+  return { send, decide, remove, rubOut }
 }

@@ -1,4 +1,4 @@
-<!-- Connect a calendar (S14, AV-26): the person's own calendar addresses, read for busy times only.
+<!-- Connect a calendar (S14, AV-26, AV-31): the person's own calendars, read for busy times only.
      Each shows when it last read, what tentative events become, "Refresh now" and "Disconnect". -->
 <script setup lang="ts">
 import { TENTATIVE_AS, type TentativeAs } from '../../../../shared/levels'
@@ -8,14 +8,27 @@ const { t } = useT()
 const dates = useDates()
 const { confirm } = useConfirm()
 const c = await useCalendars()
-const { data, status, error, refresh } = c
+const { data, status, error, refresh, naming } = c
 const adding = ref(false)
+const offered = computed(() => !!data.value && Object.values(data.value.offers).some(Boolean))
+onMounted(c.arrived)
 const tentative = computed(() => TENTATIVE_AS.map(v => ({ value: v, label: t(`availability.calendars.tentative.${v}`) })))
 const KEPT = ['times', 'not-titles', 'disconnect'] as const
 
 async function saved() {
   adding.value = false
   await refresh()
+}
+
+async function named(label: string) {
+  const conn = naming.value
+  naming.value = null
+  if (conn) await c.rename(conn, label)
+}
+
+function described(conn: Connection) {
+  const read = conn.lastSyncedAt ? t('availability.calendars.synced', { when: dates.dateTime(conn.lastSyncedAt) }) : t('availability.calendars.never-synced')
+  return `${t(`availability.calendars.kinds.${conn.kind}`)} · ${read}`
 }
 
 async function remove(conn: Connection) {
@@ -32,7 +45,7 @@ async function remove(conn: Connection) {
   >
     <template #primary>
       <UButton
-        v-if="data?.offers.ics && data.connections.length < data.max"
+        v-if="offered && data && data.connections.length < data.max"
         icon="i-lucide-plus"
         :label="t('availability.calendars.connect')"
         @click="adding = true"
@@ -61,7 +74,7 @@ async function remove(conn: Connection) {
               :key="conn.id"
               icon="i-lucide-calendar"
               :name="conn.label"
-              :description="conn.lastSyncedAt ? t('availability.calendars.synced', { when: dates.dateTime(conn.lastSyncedAt) }) : t('availability.calendars.never-synced')"
+              :description="described(conn)"
             >
               <StatusBadge
                 :tone="c.tone(conn.state)"
@@ -69,6 +82,7 @@ async function remove(conn: Connection) {
               />
               <template #trailing>
                 <USelect
+                  v-if="conn.kind !== 'google'"
                   :model-value="conn.tentativeAs"
                   :items="tentative"
                   :aria-label="t('availability.calendars.tentative-label')"
@@ -112,7 +126,25 @@ async function remove(conn: Connection) {
       :description="t('availability.calendars.connect-help')"
     >
       <template #body>
-        <AvailabilityCalendarForm @saved="saved" />
+        <AvailabilityCalendarConnect
+          v-if="data"
+          :offers="data.offers"
+          @saved="saved"
+        />
+      </template>
+    </UModal>
+    <UModal
+      :open="!!naming"
+      :title="t('availability.calendars.name-title')"
+      :description="t('availability.calendars.name-help')"
+      @update:open="v => { if (!v) naming = null }"
+    >
+      <template #body>
+        <AvailabilityCalendarName
+          v-if="naming"
+          :label="naming.label"
+          @save="named"
+        />
       </template>
     </UModal>
   </PageFrame>

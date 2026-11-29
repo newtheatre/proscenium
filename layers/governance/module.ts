@@ -17,7 +17,7 @@ export default defineModule({
   switchable: true,
   // Meetings write busy time and calendar events (C-66, C-70).
   requires: ['calendar-feed', 'person-busy'],
-  uses: ['elections'],
+  uses: ['elections', 'availability'],
 
   // Part 6. Every number is a proposed default for the workshops; settings land with their stories.
   settings: defineSettings('governance', {
@@ -150,6 +150,9 @@ export default defineModule({
   },
 
   contributes: {
+    // Availability (part 5): each body is a group of its holders, and a time found for one becomes its meeting.
+    'availability.group': [{ id: 'governance.body', file: 'body' }],
+    'availability.target': [{ id: 'governance.meeting', file: 'meeting' }],
     // GV-18: committee posts are what an election's seat contests fill.
     'elections.subject': [{ id: 'governance.post', file: 'post' }],
     'governance.handover-section': [

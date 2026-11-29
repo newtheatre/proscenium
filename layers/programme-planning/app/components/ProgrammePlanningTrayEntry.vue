@@ -11,7 +11,7 @@ const row = ref<ComponentPublicInstance | null>(null)
 const handle = shallowRef<HTMLElement | null>(null)
 // Without a handle the row is left alone: registered, dnd-kit would turn the whole row into a button.
 const { isDragging } = useDraggable({
-  id: () => dragKey({ kind: 'entry', id: props.id }),
+  id: () => dragKey({ kind: props.accepted ? 'entry' : 'candidate', id: props.id }),
   element: () => handle.value ? row.value?.$el as HTMLElement : null,
   handle,
 })

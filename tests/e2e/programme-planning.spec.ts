@@ -100,7 +100,7 @@ test('a programmer accepts an entry, drags it onto a space and publishes the sea
   await visit(page, `/console/programme/${seasonId}/board?day=2034-01-03`)
   await page.getByRole('button', { name: 'Actions for Night Music' }).click()
   await page.getByRole('menuitem', { name: 'Accept' }).click()
-  await expect(page.getByText('Night Music accepted. It is now a draft production.')).toBeVisible()
+  await expect(page.getByText('Night Music accepted. It is now a draft production.').first()).toBeVisible()
 
   const handle = page.getByRole('button', { name: 'Drag Night Music onto the board' })
   const column = page.getByRole('region', { name: `Board Hall ${RUN}` })
@@ -115,7 +115,7 @@ test('a programmer accepts an entry, drags it onto a space and publishes the sea
   // The row's top edge lands two hours into the day, which starts at 09:00.
   await page.mouse.move(space.x + space.width / 2, space.y + 2 * 56 + (from.y - row.y), { steps: 12 })
   await page.mouse.up()
-  await expect(page.getByText('Night Music placed')).toBeVisible()
+  await expect(page.getByText('Night Music placed').first()).toBeVisible()
   const placed = page.getByRole('region', { name: 'Placed on this day' })
   await expect(placed.getByRole('listitem').filter({ hasText: 'Night Music' })).toContainText('11:00')
   await noViolations(page)

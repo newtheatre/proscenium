@@ -2,7 +2,7 @@
 // putting entries in the tray by hand or by bringing a draft production of the season onto it.
 import { z } from 'zod'
 import { all, can, first, newId, nowMs, refuse, requireAbility, useSetting } from '#kit'
-import type { Actor, UnitOfWork } from '#kit'
+import type { Actor, UnitOfWork, UnitView } from '#kit'
 import { ENTRY_KINDS, ENTRY_LIMITS, ENTRY_SHAPES } from '../shared/plans'
 import type { EntryKind, EntryState, PlanState } from '../shared/plans'
 
@@ -124,7 +124,7 @@ function touch(unit: UnitOfWork, plan: Plan, at: number): void {
 const STALE = { code: 'programme-planning.plan.changed', reason: 'Someone else changed the plan just now.', remedy: 'The board has been reloaded; try again.' }
 
 /** Rule P8: a board write made against the version the screen loaded, refused when anyone has written since. */
-export function touchAt(unit: UnitOfWork, plan: Plan, version: number, at = nowMs()): void {
+export function touchAt(unit: UnitView, plan: Plan, version: number, at = nowMs()): void {
   if (plan.state === 'closed') refuse('programme-planning.plan.closed', 'This plan is closed.', { status: 409, remedy: 'Reopen the plan to change it.' })
   if (plan.version !== version) refuse(STALE.code, STALE.reason, { status: 409, remedy: STALE.remedy })
   unit.add({ sql: 'UPDATE programme_planning_plans SET version = version + 1, updated_at = ? WHERE id = ? AND version = ? AND state <> \'closed\'', params: [at, plan.id, version] })
