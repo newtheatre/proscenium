@@ -1,0 +1,80 @@
+// Retention (part 2): an ended training record keeps its row past training.retention.records but loses
+// its free text and that of the sign-offs it lists; evidence goes once the training it earned has ended.
+import { all, nowMs, useSetting, type UnitView } from '#kit'
+import { ERASED } from '#kit/db'
+
+const SECOND = 1000 // not-policy: milliseconds in a second
+const BATCH = 200 // not-policy: one run's share; the next run takes the rest
+const REDACT = `'${ERASED.redact}'`
+const unredacted = (c: string) => `(${c} IS NOT NULL AND ${c} <> ${REDACT})`
+const redacted = (c: string) => `${c} = CASE WHEN ${c} IS NULL THEN NULL ELSE ${REDACT} END`
+const share = (ids: string[]) => JSON.stringify(ids)
+const IN_SHARE = (param: string) => `(SELECT value FROM json_each(${param}))`
+
+// ?1 is now. A record is past its date only once it is no longer current, whatever the column says.
+const DUE_RECORDS = `SELECT r.id FROM training_records r WHERE r.retention_due_at <= ?1 AND (r.status <> 'awarded' OR r.expires_at <= ?1)
+  AND (${unredacted('r.direct_reason')} OR ${unredacted('r.revoke_note')}
+    OR EXISTS (SELECT 1 FROM json_each(r.sign_off_ids) j JOIN training_sign_offs s ON s.id = j.value WHERE ${unredacted('s.note')}))
+  ORDER BY r.retention_due_at, r.id LIMIT ${BATCH}`
+
+/** Redacts a share of the ended records past their date, with the notes of the sign-offs they list. */
+export async function sweepRecords(unit: UnitView, at: number): Promise<number> {
+  const ids = (await all<{ id: string }>(DUE_RECORDS, at)).map(r => r.id)
+  if (!ids.length) return 0
+  unit.add({
+    sql: `UPDATE training_sign_offs SET note = ${REDACT} WHERE ${unredacted('note')}
+      AND id IN (SELECT j.value FROM training_records r, json_each(r.sign_off_ids) j WHERE r.id IN ${IN_SHARE('?1')})`,
+    params: [share(ids)],
+  })
+  unit.add({ sql: `UPDATE training_records SET ${redacted('direct_reason')}, ${redacted('revoke_note')}, updated_at = ?1 WHERE id IN ${IN_SHARE('?2')}`, params: [at, share(ids)] })
+  unit.audit(ids.map(id => ({ action: 'update' as const, record: ['training.record', id] as const, detail: { retention: 'anonymised' } })))
+  return ids.length
+}
+
+// The records listing a sign-off of evidence e, and when each stopped being current (null while it is).
+const LISTING = `FROM training_sign_offs s
+  JOIN training_records r ON r.course_id = s.course_id AND EXISTS (SELECT 1 FROM json_each(r.sign_off_ids) j WHERE j.value = s.id)
+  WHERE s.evidence_id = e.id`
+const ENDED = 'CASE WHEN r.status = \'awarded\' THEN r.expires_at ELSE r.ended_at END'
+// ?1 is the latest end that is long enough ago. A sign-off keeps its evidence's row, so that is anonymised.
+const DUE_ANONYMISE = `SELECT e.id FROM training_evidence e WHERE e.anonymised_at IS NULL AND EXISTS (SELECT 1 ${LISTING})
+  AND NOT EXISTS (SELECT 1 ${LISTING} AND (${ENDED} IS NULL OR ${ENDED} > ?1)) ORDER BY e.id LIMIT ${BATCH}`
+const DUE_DELETE = `SELECT e.id FROM training_evidence e WHERE e.state IN ('rejected', 'withdrawn') AND e.updated_at <= ?1
+  AND NOT EXISTS (SELECT 1 FROM training_sign_offs s WHERE s.evidence_id = e.id) ORDER BY e.id LIMIT ${BATCH}`
+// The issuer and statement are required of their kind, so they keep a marker; the issue day stays.
+const CLEARED = ['reference', 'expires_on', 'qualification', 'organisation', 'done_from', 'done_to', 'link_url', 'referee', 'file_id']
+const MARKED = ['issuer', 'statement', 'reject_reason']
+
+function dropFiles(unit: UnitView, at: number, ids: string[]): void {
+  unit.add({
+    sql: `UPDATE core_files SET state = 'deleted', deleted_at = ?1, purge_after = ?1 WHERE state IN ('pending', 'ready', 'rejected')
+      AND id IN (SELECT file_id FROM training_evidence WHERE file_id IS NOT NULL AND id IN ${IN_SHARE('?2')})`,
+    params: [at, share(ids)],
+  })
+}
+
+/** Anonymises signed-off evidence and deletes evidence that earned nothing, once each is past its date. */
+export async function sweepEvidence(unit: UnitView, at: number): Promise<number> {
+  const cut = at - (await useSetting('training.retention.evidence') as number) * SECOND
+  const anonymise = (await all<{ id: string }>(DUE_ANONYMISE, cut)).map(r => r.id)
+  const remove = (await all<{ id: string }>(DUE_DELETE, cut)).map(r => r.id)
+  if (!anonymise.length && !remove.length) return 0
+  const both = [...anonymise, ...remove]
+  dropFiles(unit, at, both)
+  unit.add({
+    sql: `UPDATE training_evidence SET ${CLEARED.map(c => `${c} = NULL`).join(', ')}, ${MARKED.map(redacted).join(', ')}, anonymised_at = ?1, updated_at = ?1 WHERE id IN ${IN_SHARE('?2')}`,
+    params: [at, share(anonymise)],
+  })
+  unit.add({ sql: `DELETE FROM training_evidence WHERE id IN ${IN_SHARE('?1')}`, params: [share(remove)] })
+  unit.audit([
+    ...anonymise.map(id => ({ action: 'update' as const, record: ['training.evidence', id] as const, detail: { retention: 'anonymised' } })),
+    ...remove.map(id => ({ action: 'delete' as const, record: ['training.evidence', id] as const, detail: { retention: 'deleted' } })),
+  ])
+  return both.length
+}
+
+/** The daily sweep's whole work, for the task. */
+export async function sweepRetention(unit: UnitView, at = nowMs()): Promise<void> {
+  await sweepRecords(unit, at)
+  await sweepEvidence(unit, at)
+}
