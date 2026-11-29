@@ -3,7 +3,7 @@
 // Whether a person is trained is read from sign-offs and dates when asked; nothing stores it.
 import { integer, text, check, index, primaryKey, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import { sql } from 'drizzle-orm'
-import { col, defineTable } from '#kit/db'
+import { ANONYMOUS_ACCOUNT, col, defineTable } from '#kit/db'
 import {
   ATTEMPT_KINDS, CANCEL_KINDS, CHANGE_KINDS, COMPETENCY_STATES, COURSE_STATES, EVIDENCE_EXPIRY, EVIDENCE_FILE, EVIDENCE_KINDS, EVIDENCE_STATES,
   NEEDED_FOR, PLACE_STATES, RECORD_ORIGINS, RECORD_STATES, REVOKE_CODES, ROUTE_ITEM_KINDS, ROUTE_STATES, SECTION_KINDS, SESSION_STATES,
@@ -432,7 +432,7 @@ export const attempts = defineTable('training_quiz_attempts', {
 
 export const signOffs = defineTable('training_sign_offs', {
   id: col.id(),
-  accountId: col.account('account_id', { role: 'subject' }),
+  accountId: col.account('account_id', { role: 'subject', detachable: true }),
   courseId: col.ref('training_courses'),
   stepId: col.ref('training_course_steps'),
   kind: col.internal(text('kind', { enum: SIGN_OFF_KINDS }).notNull()),
@@ -497,8 +497,8 @@ export const records = defineTable('training_records', {
   id: 'trec',
   realm: 'members',
   extra: t => [
-    // One live training record per person and course, as written; merged accounts read through the scope (C7).
-    uniqueIndex('training_records_awarded').on(t.accountId, t.courseId).where(sql`status = 'awarded'`),
+    // One live training record per person and course, as written (C7); the anonymous account holds many.
+    uniqueIndex('training_records_awarded_person').on(t.accountId, t.courseId).where(sql`status = 'awarded' AND account_id <> ${sql.raw(`'${ANONYMOUS_ACCOUNT}'`)}`),
     index('training_records_course').on(t.courseId, t.status, t.expiresAt),
     index('training_records_expiry').on(t.status, t.expiresAt),
     check('training_records_origin', sql`${t.origin} IN (${inList(RECORD_ORIGINS)})`),

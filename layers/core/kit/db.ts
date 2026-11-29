@@ -19,7 +19,7 @@ export interface ColumnMeta {
   reason?: string
   helper: 'id' | 'ref' | 'account' | 'timestamp' | 'localDate' | 'minor' | 'currency' | 'email' | 'wrapped' | 'special'
   ref?: { table: string, nullable: boolean }
-  account?: { role: 'subject' | 'actor', onMerge: 'move' | 'alias' | 'handler', nullable: boolean, reason?: string }
+  account?: { role: 'subject' | 'actor', onMerge: 'move' | 'alias' | 'handler', nullable: boolean, reason?: string, detachable?: boolean }
   classColumn?: string
   /** Sealed with the core key before it is written (`seal`/`open`). Always so for special. */
   encrypted?: boolean
@@ -100,6 +100,10 @@ const MERGE_REASON_MAX = 200 // not-policy: one line of prose
 
 export const ERASED = { anonymise: 'Former member', redact: '[removed]' } as const
 
+// The one account that rows detached from their person by retention belong to. It has no row in
+// core_accounts, so every reader names it "Former member"; counts and history still add up.
+export const ANONYMOUS_ACCOUNT = 'acc_anonymous'
+
 const ALLOWED: Record<DataClass, Erasure[]> = {
   public: ['keep', 'anonymise'],
   internal: ['keep', 'clear'],
@@ -154,16 +158,18 @@ export const col = {
    * has to rebuild a table. `onMerge` is 'alias' when left out: the column keeps the id it was
    * written with and reads follow the merge through the account scope (inAccountScope). 'move'
    * rewrites it to the survivor and needs a one-line `reason`; 'handler' leaves it to the module's
-   * merge handler.
+   * merge handler. `detachable` lets retention move an append-only row to ANONYMOUS_ACCOUNT.
    */
-  account: (name: string, options: { role: 'subject' | 'actor', onMerge?: 'move' | 'alias' | 'handler', reason?: string, nullable?: boolean }) => {
+  account: (name: string, options: { role: 'subject' | 'actor', onMerge?: 'move' | 'alias' | 'handler', reason?: string, nullable?: boolean, detachable?: boolean }) => {
     const onMerge = options.onMerge ?? 'alias'
     if (onMerge === 'move' && !(typeof options.reason === 'string' && options.reason.trim() && !options.reason.includes('\n') && options.reason.length <= MERGE_REASON_MAX))
       throw new DeclarationError(`col.account('${name}')`, `onMerge: 'move' needs a one-line reason (at most ${MERGE_REASON_MAX} characters): why the stored id must be the survivor's`)
     if (onMerge !== 'move' && options.reason !== undefined) throw new DeclarationError(`col.account('${name}')`, "a reason is given only for onMerge: 'move'")
+    if (options.detachable && options.role !== 'subject') throw new DeclarationError(`col.account('${name}')`, 'only a subject column is detachable: an actor keeps who did it')
     const builder = text(name)
     if (!options.nullable) builder.notNull()
-    return tag(builder, { class: 'internal', helper: 'account', account: { role: options.role, onMerge, nullable: !!options.nullable, ...(options.reason ? { reason: options.reason.trim() } : {}) } })
+    const extra = { ...(options.reason ? { reason: options.reason.trim() } : {}), ...(options.detachable ? { detachable: true } : {}) }
+    return tag(builder, { class: 'internal', helper: 'account', account: { role: options.role, onMerge, nullable: !!options.nullable, ...extra } })
   },
   /** When the row was made, in UTC milliseconds, from the kit's clock. */
   createdAt: () => tag(integer('created_at').notNull().$defaultFn(() => nowMs()), { class: 'internal', helper: 'timestamp' }),
@@ -365,6 +371,7 @@ export function appendOnlyTriggers(meta: TableMeta): { name: string, sql: string
     const same = `NEW.${quote(sql)} IS OLD.${quote(sql)}`
     // A column classed row by row is erased as its row's class says: emptied, or replaced by a marker.
     if (m.class === 'perRow') return `(${same} OR NEW.${quote(sql)} IS NULL OR NEW.${quote(sql)} IN ('${ERASED.anonymise}', '${ERASED.redact}'))`
+    if (m.account?.detachable) return `(${same} OR NEW.${quote(sql)} IS '${ANONYMOUS_ACCOUNT}')`
     return erased ? `(${same} OR NEW.${quote(sql)} IS ${erased})` : same
   })
   const swept = meta.options.sweptAfter

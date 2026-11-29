@@ -1,32 +1,36 @@
-// Retention (part 2): an ended training record keeps its row past training.retention.records but loses
-// its free text and that of the sign-offs it lists; evidence goes once the training it earned has ended.
+// Retention (part 2): past training.retention.records an ended record and the sign-offs it lists move to
+// the one anonymous account with their notes gone, so counts hold; evidence goes once its training ends.
 import { all, nowMs, useSetting, type UnitView } from '#kit'
-import { ERASED } from '#kit/db'
+import { ANONYMOUS_ACCOUNT, ERASED } from '#kit/db'
 
 const SECOND = 1000 // not-policy: milliseconds in a second
 const BATCH = 200 // not-policy: one run's share; the next run takes the rest
 const REDACT = `'${ERASED.redact}'`
-const unredacted = (c: string) => `(${c} IS NOT NULL AND ${c} <> ${REDACT})`
 const redacted = (c: string) => `${c} = CASE WHEN ${c} IS NULL THEN NULL ELSE ${REDACT} END`
 const share = (ids: string[]) => JSON.stringify(ids)
 const IN_SHARE = (param: string) => `(SELECT value FROM json_each(${param}))`
+const ANON = `'${ANONYMOUS_ACCOUNT}'`
 
 // ?1 is now. A record is past its date only once it is no longer current, whatever the column says.
 const DUE_RECORDS = `SELECT r.id FROM training_records r WHERE r.retention_due_at <= ?1 AND (r.status <> 'awarded' OR r.expires_at <= ?1)
-  AND (${unredacted('r.direct_reason')} OR ${unredacted('r.revoke_note')}
-    OR EXISTS (SELECT 1 FROM json_each(r.sign_off_ids) j JOIN training_sign_offs s ON s.id = j.value WHERE ${unredacted('s.note')}))
-  ORDER BY r.retention_due_at, r.id LIMIT ${BATCH}`
+  AND r.account_id <> ${ANON} ORDER BY r.retention_due_at, r.id LIMIT ${BATCH}` // exact-account: the one anonymous account, never merged
+// A sign-off a current record still lists stays with its person.
+const STILL_COUNTED = `EXISTS (SELECT 1 FROM training_records c, json_each(c.sign_off_ids) k WHERE c.course_id = training_sign_offs.course_id
+  AND c.status = 'awarded' AND (c.expires_at IS NULL OR c.expires_at > ?2) AND c.account_id <> ${ANON} AND k.value = training_sign_offs.id)` // exact-account: the one anonymous account, never merged
 
-/** Redacts a share of the ended records past their date, with the notes of the sign-offs they list. */
+/** Detaches a share of the ended records past their date, with the sign-offs they list, from their person. */
 export async function sweepRecords(unit: UnitView, at: number): Promise<number> {
   const ids = (await all<{ id: string }>(DUE_RECORDS, at)).map(r => r.id)
   if (!ids.length) return 0
   unit.add({
-    sql: `UPDATE training_sign_offs SET note = ${REDACT} WHERE ${unredacted('note')}
-      AND id IN (SELECT j.value FROM training_records r, json_each(r.sign_off_ids) j WHERE r.id IN ${IN_SHARE('?1')})`,
-    params: [share(ids)],
+    sql: `UPDATE training_sign_offs SET account_id = ${ANON}, ${redacted('note')}
+      WHERE account_id <> ${ANON} AND id IN (SELECT j.value FROM training_records r, json_each(r.sign_off_ids) j WHERE r.id IN ${IN_SHARE('?1')}) AND NOT ${STILL_COUNTED}`, // exact-account: the one anonymous account, never merged
+    params: [share(ids), at],
   })
-  unit.add({ sql: `UPDATE training_records SET ${redacted('direct_reason')}, ${redacted('revoke_note')}, updated_at = ?1 WHERE id IN ${IN_SHARE('?2')}`, params: [at, share(ids)] })
+  unit.add({
+    sql: `UPDATE training_records SET account_id = ${ANON}, ${redacted('direct_reason')}, ${redacted('revoke_note')}, updated_at = ?1 WHERE id IN ${IN_SHARE('?2')}`,
+    params: [at, share(ids)],
+  })
   unit.audit(ids.map(id => ({ action: 'update' as const, record: ['training.record', id] as const, detail: { retention: 'anonymised' } })))
   return ids.length
 }
@@ -62,7 +66,7 @@ export async function sweepEvidence(unit: UnitView, at: number): Promise<number>
   const both = [...anonymise, ...remove]
   dropFiles(unit, at, both)
   unit.add({
-    sql: `UPDATE training_evidence SET ${CLEARED.map(c => `${c} = NULL`).join(', ')}, ${MARKED.map(redacted).join(', ')}, anonymised_at = ?1, updated_at = ?1 WHERE id IN ${IN_SHARE('?2')}`,
+    sql: `UPDATE training_evidence SET account_id = ${ANON}, ${CLEARED.map(c => `${c} = NULL`).join(', ')}, ${MARKED.map(redacted).join(', ')}, anonymised_at = ?1, updated_at = ?1 WHERE id IN ${IN_SHARE('?2')}`,
     params: [at, share(anonymise)],
   })
   unit.add({ sql: `DELETE FROM training_evidence WHERE id IN ${IN_SHARE('?1')}`, params: [share(remove)] })

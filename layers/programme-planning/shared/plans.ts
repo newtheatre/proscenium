@@ -13,6 +13,7 @@ export const TECH_NEED = 'programme-planning.tech-need'
 /** The vocabulary's first terms, which the call templates also offer by name. */
 export const NEEDS_OFFERED = ['Blackout', 'Piano', 'Projector', 'Sprung floor', 'Haze allowed', 'Live band', 'Fly bars', 'Wheelchair access to the stage']
 export const NOTICE_KINDS = ['slots', 'changed', 'cancelled'] as const
+export type NoticeKind = typeof NOTICE_KINDS[number]
 
 export type PlanState = typeof PLAN_STATES[number]
 export type EntryKind = typeof ENTRY_KINDS[number]

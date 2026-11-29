@@ -3,6 +3,8 @@
 // for itself; an attested one (cash, a standalone card machine) has a person state the outcome.
 export type Capability = 'online-card' | 'reader' | 'cash' | 'attested' | 'refund' | 'partial-refund' | 'fees-reported' | 'payouts-reported' | 'webhooks' | 'test-mode'
 export type Method = 'card_online' | 'card_reader' | 'card_attested' | 'cash' | 'other_attested'
+/** How a card met a reader (PAY-09): tapped (a phone or watch counts), inserted with its PIN, or anything else. */
+export type CardEntry = 'contactless' | 'chip' | 'other'
 
 /** What a provider is told about one attempt. */
 export interface ProviderAttempt {
@@ -39,7 +41,7 @@ export interface ProviderAttempt {
 /** The provider's truth about an attempt, now. */
 export type ProviderAnswer
   = | { state: 'pending', providerRef?: string }
-    | { state: 'succeeded', providerRef?: string, feeMinor?: number }
+    | { state: 'succeeded', providerRef?: string, feeMinor?: number, cardEntry?: CardEntry }
     | { state: 'failed', providerRef?: string, failureCode: string }
     | { state: 'cancelled', providerRef?: string }
 
