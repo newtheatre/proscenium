@@ -150,6 +150,7 @@ export async function runMergeMove(unit: UnitView, payload: MergeMovePayload, jo
   else {
     for (const { table, column } of parts[step - module.handlers.length] ?? []) moveAccountColumn(unit, { mergeId: merge.id, table, column, survivorId: ref.survivorId, mergedAccountId: ref.mergedAccountId })
   }
+  unit.audit({ action: 'state', record: ['core.account', merge.survivor_id], detail: { mergeId: merge.id, moved: module.module, step } })
   if (step + 1 < steps) {
     unit.enqueue('core.merge-move', { mergeId: merge.id, stage: 'module', module: module.module, step: step + 1 }, { dedupeKey: `${merge.id}:${module.module}:${step + 1}` })
     return
@@ -168,6 +169,7 @@ function finish(unit: UnitView, ref: MergeRef, modules: MoveModule[]): void {
     sql: `UPDATE core_account_merges SET completed_at = ? WHERE id = ? AND completed_at IS NULL AND undone_at IS NULL AND ${noneLeft(moves)}`,
     params: [nowMs(), ref.mergeId, ...moves.map(() => ref.mergedAccountId)],
   })
+  unit.audit({ action: 'state', record: ['core.account', ref.survivorId], detail: { mergeId: ref.mergeId, moved: 'all' } })
 }
 
 /** How long a merge may stay unfinished before the sweep runs it again, and before health warns. */

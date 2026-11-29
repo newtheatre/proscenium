@@ -23,6 +23,6 @@ export default defineRoute({
     sql: 'UPDATE finance_tax_codes SET label = ?, rate_basis_points = ?, in_scope = ?, active = ? WHERE code = ?',
     params: [input.label ?? row!.label, rate, inScope ? 1 : 0, input.active === undefined ? row!.active : (input.active ? 1 : 0), row!.code],
   }).expect(1)
-  unit.audit({ action: 'update', detail: { taxCode: row!.code, label: input.label !== undefined, rateBasisPoints: rate, active: input.active ?? null } })
+  unit.audit({ action: 'update', record: ['finance.tax-code', row!.code], detail: { taxCode: row!.code, label: input.label !== undefined, rateBasisPoints: rate, active: input.active ?? null } })
   return { code: row!.code }
 })

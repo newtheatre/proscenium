@@ -3,7 +3,7 @@
 import { sql } from 'drizzle-orm'
 import { inAccountScope, newId, nowMs, openSpecial, refuse, sealSpecial, theatreTimeZone, useDb, useSetting, type UnitView } from '#kit'
 import { localDateOf } from '#kit/clock'
-import { notify, refusedAddress } from '#modules/core'
+import { notify, refusedAddress, siteMarker } from '#modules/core'
 import { personsBusy } from '#modules/person-busy'
 import type { ConnectionKind, ConnectionState, TentativeAs } from '../shared/levels'
 import { importedBlocks } from './db/schema'
@@ -36,7 +36,8 @@ async function windowNow(): Promise<{ from: number, to: number }> {
 
 /** One fetch and read of a calendar address; throws when it does not answer as a calendar. */
 async function fetchBlocks(url: string, tentativeAs: TentativeAs): Promise<ReadBlock[]> {
-  return readCalendar(await fetchCalendar(url), { ...await windowNow(), zone: await theatreTimeZone(), tentativeAs })
+  const marker = `@${await siteMarker()}`
+  return readCalendar(await fetchCalendar(url), { ...await windowNow(), zone: await theatreTimeZone(), tentativeAs, ours: uid => uid.endsWith(marker) })
 }
 
 /** I4: drop blocks that are one of the person's own firm commitments, which the site already counts. */

@@ -167,6 +167,7 @@ export async function sendReceipts(unit: UnitView, intent: IntentRow, parts: Par
     if (to.accountId) await notify(unit, type, { to: to.accountId, variables, subject: ['payments.intent', intent.id], dedupeKey: `till-receipt:${row.id}` })
     else await notifyAddress(unit, type, { address: to.email!, variables, record: ['payments.intent', intent.id], dedupeKey: `till-receipt:${row.id}` })
     unit.add({ sql: 'UPDATE payments_till_splits SET receipt_sent_at = ?, receipt_to = NULL WHERE id = ? AND receipt_sent_at IS NULL', params: [nowMs(), row.id] }).expect(1, { code: 'payments.till.receipt-sent', reason: 'That receipt has been sent already.' })
+    unit.audit({ action: 'update', record: ['payments.intent', intent.id], detail: { receiptSent: row.position } })
     sent++
   }
   return sent

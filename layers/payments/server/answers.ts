@@ -63,6 +63,7 @@ function recordMove(unit: UnitView, attempt: AttemptRow, answer: Answer, source:
     sql: 'INSERT INTO payments_attempt_events (id, attempt_id, kind, source, webhook_event_id, by, at) VALUES (?, ?, ?, ?, ?, ?, ?)',
     params: [newId('ate'), attempt.id, eventKind(answer, source), source.kind, source.kind === 'webhook' ? source.webhookEventId : null, by, at],
   })
+  unit.audit({ action: 'state', record: ['payments.attempt', attempt.id], detail: { from: attempt.state, to: answer.state, source: source.kind, intentId: attempt.intent_id } })
 }
 
 /** A fee the provider reported with its answer: an expense, out of the clearing account. */
@@ -267,6 +268,7 @@ export function addAttempt(unit: UnitView, input: { intentId: string, providerAc
     params: [id, input.intentId, input.providerAccountId, input.method, input.amountMinor, row.idempotency_key, row.reader_id, input.tenderedMinor ?? null, input.note ?? null, at, at],
   })
   unit.add({ sql: "INSERT INTO payments_attempt_events (id, attempt_id, kind, source, at) VALUES (?, ?, 'started', 'system', ?)", params: [newId('ate'), id, at] })
+  unit.audit({ action: 'create', record: ['payments.attempt', id], detail: { intentId: input.intentId, method: input.method, amountMinor: input.amountMinor } })
   return row
 }
 
