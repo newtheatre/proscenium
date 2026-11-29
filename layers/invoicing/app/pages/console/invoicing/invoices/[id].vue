@@ -42,6 +42,7 @@ interface InvoiceView {
   sends: { id: string, step: 'sent' | 'before-due' | 'overdue-1' | 'overdue-2' | 'manual', at: number }[]
   canSend: boolean
   canEdit: boolean
+  canDelete: boolean
   canIssue: boolean
   canRecordPayment: boolean
   canCredit: boolean
@@ -119,7 +120,7 @@ const actions = computed(() => [
 ])
 const everSent = computed(() => !!data.value?.sends.some(s => s.step === 'sent'))
 const menu = computed(() => [
-  ...(data.value?.canEdit ? [{ label: t('invoicing.screens.draft.delete'), icon: 'i-lucide-trash-2', onSelect: remove }] : []),
+  ...(data.value?.canDelete ? [{ label: t('invoicing.screens.draft.delete'), icon: 'i-lucide-trash-2', onSelect: remove }] : []),
   ...(data.value?.canWriteOff ? [{ label: t('invoicing.screens.write-off.title'), icon: 'i-lucide-circle-slash', onSelect: () => { writingOff.value = true } }] : []),
   ...(data.value?.pdfUrl ? [{ label: t('invoicing.screens.invoices.pdf'), icon: 'i-lucide-file-down', to: data.value.pdfUrl, external: true, target: '_blank' }] : []),
   ...(data.value?.canSend && (!everSent.value || invoice.value?.state === 'open') ? [{ label: t(everSent.value ? 'invoicing.screens.send.remind' : 'invoicing.screens.send.send'), icon: 'i-lucide-mail', onSelect: send }] : []),
