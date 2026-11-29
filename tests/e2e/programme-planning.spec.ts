@@ -1,5 +1,5 @@
 // Programme planning in a real browser: start a season's plan and fill its tray (PP-01, PP-02), the
-// Day view (PP-03), the entries list (screen 5), and an entry accepted, dragged onto a space and published (PP-04, PP-06, PP-07).
+// Day view (PP-03), the entries list (screen 5), the call's offered slots (screens 7 and 8), and an entry accepted, dragged onto a space and published (PP-04, PP-06, PP-07).
 import { test, expect, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
@@ -82,6 +82,26 @@ test('the entries list shows the plan\'s entries and filters them (screen 5)', a
   await expect(page.getByRole('heading', { name: 'Entries' })).toBeVisible()
   await expect(page.getByText('Brass Quintet', { exact: true }).first()).toBeVisible()
   await expect(page.getByText(draftTitle, { exact: true }).first()).toBeVisible()
+  await noViolations(page)
+})
+
+test('the call page offers a slot made from start times (screens 7 and 8)', async ({ page }) => {
+  await visit(page, '/console/programme')
+  await page.getByRole('link', { name: new RegExp(seasonName) }).click()
+  await page.getByRole('link', { name: 'Call and slots' }).click()
+  await expect(page.getByRole('heading', { name: 'Call and slots', level: 1 })).toBeVisible()
+  await expect(page.getByText('No slots offered yet')).toBeVisible()
+  await noViolations(page)
+
+  await page.getByRole('button', { name: 'Add slot' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Name').fill('Week one')
+  await expect(dialog.getByText('3 performances in these days.')).toBeVisible()
+  await noViolations(page)
+  await dialog.getByRole('button', { name: 'Add slot' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page.getByText('Week one', { exact: true })).toBeVisible()
+  await expect(page.getByText(/0 of 1 taken/)).toBeVisible()
   await noViolations(page)
 })
 
