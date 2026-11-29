@@ -41,6 +41,7 @@ export interface RunRow {
   id: string
   report_key: string | null
   definition_id: string | null
+  schedule_id: string | null
   question: string
   requested_by: string
   state: 'queued' | 'running' | 'done' | 'failed' | 'expired' | 'stale'
@@ -63,7 +64,7 @@ export const viewOf = (id: string, actor: Actor, query: ViewQuery) => id.startsW
 const wordsOf = (words: Words) => 'key' in words ? siteWords()(words.key) : words.text
 
 /** Queues a copy of a report as the reader sees it now (R1, R4). */
-export async function queueRun(unit: UnitView, actor: Actor, reportId: string, query: ViewQuery & { by?: string[] }): Promise<{ id: string }> {
+export async function queueRun(unit: UnitView, actor: Actor, reportId: string, query: ViewQuery & { by?: string[], scheduleId?: string }): Promise<{ id: string }> {
   const view = await viewOf(reportId, actor, query)
   if (view.kind === 'people') refuse('reports.run.people', 'A report about people is kept as a copy from its own page.', { status: 422 })
   if (view.scopeKind !== 'none' && !view.scope.id) refuse('reports.run.no-scope', 'Choose what the report is about first.', { status: 422, fields: { scope: 'Choose one.' } })
@@ -77,8 +78,8 @@ export async function queueRun(unit: UnitView, actor: Actor, reportId: string, q
   const id = newId('rpr')
   const saved = view.source === 'saved'
   unit.add({
-    sql: "INSERT INTO reports_runs (id, report_key, definition_id, question, requested_by, state, unavailable, created_at) VALUES (?, ?, ?, ?, ?, 'queued', '[]', ?)",
-    params: [id, saved ? null : view.id, saved ? view.id : null, JSON.stringify(question), actor.accountId!, nowMs()],
+    sql: "INSERT INTO reports_runs (id, report_key, definition_id, schedule_id, question, requested_by, state, unavailable, created_at) VALUES (?, ?, ?, ?, ?, ?, 'queued', '[]', ?)",
+    params: [id, saved ? null : view.id, saved ? view.id : null, query.scheduleId ?? null, JSON.stringify(question), actor.accountId!, nowMs()],
   })
   unit.enqueue('reports.run-report', { runId: id })
   unit.audit({ action: 'create', record: [OWNER, id], detail: { report: view.id, columns: view.columns.length } })
@@ -92,6 +93,7 @@ export async function runReport(runId: string): Promise<void> {
   try {
     const claim = createUnit()
     claim.add({ sql: "UPDATE reports_runs SET state = 'running', started_at = ? WHERE id = ? AND state = 'queued'", params: [nowMs(), runId] }).expect(1)
+    claim.audit({ action: 'state', record: [OWNER, runId], detail: { to: 'running' } })
     await claim.commit()
   }
   catch (error) {
@@ -114,6 +116,7 @@ export async function runReport(runId: string): Promise<void> {
       sql: "UPDATE reports_runs SET state = 'done', rows_count = ?, unavailable = ?, headline = ?, file_id = ?, data_file_id = ?, finished_at = ? WHERE id = ? AND state = 'running'",
       params: [table.rows.length, JSON.stringify(unavailableOf(table)), JSON.stringify(headlineOf(table)), fileId, dataFileId, at, runId],
     }).expect(1)
+    view.audit({ action: 'state', record: [OWNER, runId], detail: { to: 'done', rows: table.rows.length } })
     await unit.commit()
   }
   catch (error) {
@@ -125,6 +128,7 @@ export async function runReport(runId: string): Promise<void> {
 async function failRun(runId: string, code: string): Promise<void> {
   const unit = createUnit()
   unit.add({ sql: "UPDATE reports_runs SET state = 'failed', failure = ?, finished_at = ? WHERE id = ? AND state = 'running'", params: [code, nowMs(), runId] })
+  unit.audit({ action: 'state', record: [OWNER, runId], detail: { to: 'failed', code } })
   await unit.commit()
 }
 
@@ -187,7 +191,7 @@ function cell(value: string | number | null | undefined): string {
 }
 
 /** The question in words, as the page says it, with the pivot and the filter. */
-async function questionWords(question: RunQuestion): Promise<string[]> {
+export async function questionWords(question: RunQuestion): Promise<string[]> {
   const say = siteWords()
   const language = (await useSetting('core.locale.language') as string | null) ?? 'en-GB'
   const date = new Intl.DateTimeFormat(language, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
@@ -344,6 +348,7 @@ export async function expireRuns(): Promise<void> {
   const before = nowMs() - keepFor * 1000 // not-policy: seconds to milliseconds
   const unit = createUnit()
   unit.add({ sql: "UPDATE reports_runs SET state = 'expired', file_id = NULL, data_file_id = NULL WHERE state IN ('done', 'failed') AND coalesce(json_extract(question, '$.kind'), 'figures') <> 'people' AND finished_at < ?", params: [before] })
+  unit.audit({ action: 'state', record: ['core.task', 'reports.expire-runs'], detail: { expiredBefore: before } })
   await unit.commit()
   await expirePeople()
 }

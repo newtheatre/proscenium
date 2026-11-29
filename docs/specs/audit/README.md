@@ -96,9 +96,15 @@ log, or that hold nothing anyone chose to do:
 - Logs of the outside world: `core_external_calls`, `payments_webhook_events` and
   `core_email_events_set_aside`. The payment or delivery change an event makes is audited.
 - `core_policy_versions`, the text of each policy as first seen.
+- `availability_imported_blocks`, the busy times copied from a calendar outside the site and read
+  again on a schedule. Connecting, changing, refreshing and disconnecting the calendar are audited.
 
 Everything else is tracked. Some changes have no record of their own: a sweep audits against
 `['core.task', '<task>']`, and a key against `['core.credential', '<name>']`.
+
+A module that keeps its own history of a record writes the audit entry beside it: each row of a
+room booking's history (`spaces_booking_events`) has one, and every change to a person's availability
+is audited on their `core.account` with the dates it touched.
 
 ## Refused attempts
 
@@ -135,7 +141,7 @@ Six slices, each its own pull request:
 3. This module: the screens, the export and the ability.
 4. Who a change was about (`subject_account_id`) and which fields changed (`unit.audit({ change })`, values only for internal columns), with the Activity tab and the history panel.
 5. The retention sweep (5a), then refused attempts recorded and the audit in a person's data export (5b).
-6. Burning down the baseline.
+6. Burning down the baseline, in four parts (6a to 6d), until `audit-baseline.json` listed nothing.
 
 ## Tests
 

@@ -268,6 +268,7 @@ export async function createBasket(unit: UnitView, input: BasketInput): Promise<
     params: [orderId, reference, plan.currency, plan.totalMinor, await hashOf(token), expiresAt, at, at],
   })
   unit.add({ sql: "INSERT INTO box_office_holds (id, kind, order_id, created_at, updated_at) VALUES (?, 'basket', ?, ?, ?)", params: [holdId, orderId, at, at] })
+  unit.audit({ action: 'create', record: ['box-office.order', orderId], detail: { basket: true, totalMinor: plan.totalMinor } })
   // The buyer's own basket in another browser, holding tickets of a type with a limit for each
   // holder, would count against this one until it lapses: starting again here lets it go (B18).
   if (account) await letGoOtherBaskets(unit, account, input.performanceId, plan.lines.filter(l => l.requirement?.accountId === account).map(l => l.ticketTypeId), at)
@@ -340,4 +341,5 @@ async function letGoOtherBaskets(unit: UnitView, account: string, performanceId:
     unit.add({ sql: "UPDATE box_office_claims SET state = 'released', released_at = ?, release_reason = 'abandoned' WHERE state = 'held' AND hold_id IN (SELECT id FROM box_office_holds WHERE order_id = ? AND kind = 'basket')", params: [at, other.id] })
     unit.announce('box-office.order.expired', { orderId: other.id }, { record: ['box-office.order', other.id] })
   }
+  if (others.length) unit.audit(others.map(o => ({ action: 'state', record: ['box-office.order', o.id] as const, detail: { to: 'expired', replaced: true } })))
 }

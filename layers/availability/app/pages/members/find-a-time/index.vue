@@ -408,6 +408,11 @@ const pollLine = (p: PollRow) => t('availability.poll.sent-line', { answered: p.
             class="ms-2"
             @click="arranging = chosen; chosen = null"
           />
+          <AvailabilityTurnInto
+            class="ms-2"
+            :group-ids="choices.groupIds"
+            :body="{ date: chosen.date, start: chosen.start, end: chosen.end, title: null, groupIds: choices.groupIds, accountIds: [] }"
+          />
           <AvailabilityUnder18Notes :late="f.lateAt(chosen)" />
           <UAlert
             v-for="(s, i) in takenHere"

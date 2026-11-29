@@ -299,7 +299,10 @@ the rows in a single JSON parameter, and returns the ids it made in order. Ids a
 unit does not read. Every row gives the same columns; a column no row gives takes its SQL default.
 Binary values cannot travel in a set. `announce` and `audit` take one item or a set; a set is one
 statement, plus one statement per listener for the listener jobs, and each event in it is
-delivered as its own event. A set holds at most `core.units.set-rows-limit` rows (500 by default;
+delivered as its own event. Every audit entry of a unit, from however many calls, goes in one
+statement, so auditing never pushes a unit past its limit. An entry's `action` is a kind of change
+(`create`, `update`, `delete`, `state`, `grant`, `sign-in`, `export`, `erase`, `read`, `refuse`) or
+the ability used; any other word is refused when it is added. A set holds at most `core.units.set-rows-limit` rows (500 by default;
 the setting refuses more than 2,000) and its JSON parameter at most 1 MB, a fixed kit constant,
 because row width varies by table and D1 refuses a string over 2 MB. Either limit refuses the unit
 with `core.unit.too-large` before anything is written; larger work is a job in chunks. Job messages go to the queues a
@@ -320,6 +323,9 @@ Core alone may declare `events.listens: { deliverable: '<listener>' }`, the list
 `POST /api/core/jobs/<id>/cancel`, ability `core.job.manage`) cancels a job that has not started. A
 switched-off module's jobs wait. Tasks are declared with `every`, `dailyAt` or `weeklyOn` in the
 theatre's time zone (UTC until setup sets it); the cron trigger runs only the latest due slot, once.
+A task that sweeps many items gives each its own unit with `inOwnUnits(items, work, { event, what })`:
+it answers how many committed, passes over a refusal (another run got there first) and logs anything
+else under `event`, so one bad item never holds up the rest.
 
 ## Modules, records, facts and pages
 
@@ -808,7 +814,10 @@ itself, unless `audit-baseline.json` lists it under `bare`; a listed one now aud
 it is taken off, so the list only shrinks. `bun run test:integration` with `AUDIT_BASELINE=write`
 rewrites the list, for removing what is fixed; adding to it is for review to refuse. `quiet` lists the
 abilities still declared `audit: false` under which a changing route runs, which the conformance check
-otherwise refuses. `bun run metrics` counts both lists as "Actions with no audit entry".
+otherwise refuses. `bun run metrics` counts both lists as "Actions with no audit entry". Both lists are empty
+since 29 November 2026, so every change the tests run is audited. The run's summary names any listed
+source it never saw: one that now writes only bookkeeping tables leaves no unit record, so a full
+run that does not see it means it can come off.
 
 ## Measurements still owed
 

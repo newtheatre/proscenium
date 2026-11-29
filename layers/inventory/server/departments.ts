@@ -123,7 +123,7 @@ export function startDepartments(unit: UnitView): number {
             FROM json_each(?) WHERE NOT EXISTS (SELECT 1 FROM inventory_departments)`,
     params: [at, at, JSON.stringify(rows)],
   }).expect(rows.length, { code: 'inventory.departments.started', reason: 'Kit departments have been set up already.', remedy: 'Reload the list.' })
-  unit.audit({ action: 'create', detail: { startingDepartments: rows.length } })
+  unit.audit({ action: 'create', record: ['core.module', 'inventory'], detail: { startingDepartments: rows.length } })
   return rows.length
 }
 

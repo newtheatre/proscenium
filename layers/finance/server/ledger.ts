@@ -229,6 +229,7 @@ export async function postEntries(unit: UnitView, posting: PostingInput): Promis
   })))
   unit.expect(posting.entries.length)
   unit.add({ sql: 'INSERT INTO finance_seals (posting_id, entry_count, created_at) VALUES (?, ?, ?)', params: [postingId, posting.entries.length, nowMs()] })
+  unit.audit({ action: 'create', record: [posting.source.type, posting.source.id], detail: { posting: postingId, kind: posting.kind } })
   return postingId
 }
 

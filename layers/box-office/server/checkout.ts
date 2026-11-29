@@ -108,6 +108,7 @@ export async function startCheckout(unit: UnitView, input: CheckoutInput): Promi
   unit.add(sql`UPDATE box_office_orders SET state = 'awaiting_payment', account_id = ${accountId}, signed_in = ${signedIn}, intent_id = ${intentId}, expires_at = ${expiresAt}, updated_at = ${at},
       confirm_token_hash = NULL, confirm_expires_at = NULL, confirm_email = NULL, confirm_name = NULL, booked_with = ${found ? input.email ?? null : null}
     WHERE id = ${order.id} AND state = 'basket' AND expires_at > ${at} AND total_minor = ${order.total_minor}`).expect(1, RAN_OUT)
+  unit.audit({ action: 'state', record: ['box-office.order', order.id], subject: accountId, detail: { to: 'awaiting_payment', intentId } })
   // The seats move into the payment window, all of them still held.
   unit.add(sql`UPDATE box_office_claims SET expires_at = ${expiresAt}
     WHERE state = 'held' AND displaced_for_id IS NULL AND hold_id IN (SELECT id FROM box_office_holds WHERE order_id = ${order.id})`).expect(lines.length, RAN_OUT)

@@ -213,6 +213,7 @@ export async function deskPrepare(unit: UnitView, context: DeskContext): Promise
     // The seats stay as they are, confirmed under the reservation's hold: only the order moves.
     unit.add(sql`UPDATE box_office_orders SET state = 'awaiting_payment', session_id = ${context.sessionId}, sold_by = ${actor.accountId ?? null}, admit_on_payment = ${input.reservation.admit ? 1 : 0}, updated_at = ${at}
       WHERE id = ${order.id} AND state = 'reserved' AND total_minor = ${order.total_minor}`).expect(1, CHANGED)
+    unit.audit({ action: 'state', record: ['box-office.order', order.id], detail: { from: 'reserved', to: 'awaiting_payment' } })
     return { owner: { module: 'box-office', record: order.id }, amountMinor: order.total_minor }
   }
 
@@ -249,6 +250,7 @@ async function writeDeskOrder(unit: UnitView, sale: SaleInput, plan: OrderPlan, 
   unit.add(sql`INSERT INTO box_office_orders (id, reference, channel, state, account_id, signed_in, currency, total_minor, sold_by, expires_at, keep, created_at, updated_at)
     VALUES (${order.id}, ${order.reference}, ${taken.channel}, 'basket', ${order.account_id}, 0, ${order.currency}, ${order.total_minor}, ${order.sold_by}, ${expiresAt}, 0, ${at}, ${at})`)
   unit.add(sql`INSERT INTO box_office_holds (id, kind, order_id, held_by, created_at, updated_at) VALUES (${holdId}, 'basket', ${order.id}, ${actor.accountId ?? null}, ${at}, ${at})`)
+  unit.audit({ action: 'create', record: ['box-office.order', order.id], detail: { channel: taken.channel } })
   // A pass's holder given by address is the account for it, made unclaimed if there is none.
   // Each address once, and the buyer's own address is the buyer.
   const made = new Map<string, string>(sale.email && order.account_id ? [[sale.email.toLowerCase(), order.account_id]] : [])
@@ -586,6 +588,7 @@ export async function amendReservation(unit: UnitView, orderId: string, input: A
   }
   const totalMinor = after.reduce((sum, l) => sum + l.amountMinor, 0) + await passSalesMinor(order.id)
   unit.add(sql`UPDATE box_office_orders SET total_minor = ${totalMinor}, updated_at = ${at} WHERE id = ${order.id} AND state = 'reserved' AND total_minor = ${order.total_minor}`).expect(1, CHANGED)
+  unit.audit({ action: 'update', record: ['box-office.order', order.id], detail: { totalMinor } })
   return { orderId: order.id, totalMinor, amountDueMinor: totalMinor }
 }
 

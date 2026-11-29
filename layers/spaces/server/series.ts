@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm'
 import { all, can, first, newId, nowMs, refuse, theatreTimeZone, useSetting, type Actor, type UnitView } from '#kit'
 import { instantOfLocal, localParts } from '#kit/clock'
 import { seriesDates } from '../shared/series'
-import { bookableFree, CLASH, requireBookable } from './bookings'
+import { bookableFree, CLASH, requireBookable, auditBookings } from './bookings'
 import { bookingEvents } from './db/schema'
 import type { SeriesInput } from './inputs'
 import { checkRequest, type Rule } from './rules'
@@ -90,6 +90,7 @@ export async function createSeries(unit: UnitView, actor: Actor, input: SeriesIn
     FROM (SELECT json_extract(value, '$.id') AS id, json_extract(value, '$.s') AS s, json_extract(value, '$.e') AS e FROM json_each(${JSON.stringify(rows)})) j
     JOIN spaces_purposes p ON p.id = ${input.purposeId} WHERE ${guard}`).expect(rows.length, CLASH)
   unit.insertSet(bookingEvents, rows.map(r => ({ bookingId: r.id, kind: state, actor: actor.accountId ?? null, at })))
+  auditBookings(unit, rows.map(r => r.id), state, true)
   unit.announce(`spaces.booking.${state}`, rows.map(r => ({
     payload: { bookingId: r.id, bookableId: bookable.id, startsAt: r.s, endsAt: r.e, seriesId, ...(state === 'confirmed' ? { decided: false } : {}) },
     record: ['spaces.booking', r.id] as const,
@@ -127,6 +128,7 @@ export async function cancelSeries(unit: UnitView, actor: Actor, id: string, fro
     unit.add(sql`UPDATE spaces_bookings SET state = ${to}, closed_reason = ${reason}, updated_at = ${at} WHERE id IN (SELECT value FROM json_each(${ids})) AND state = ${was} AND starts_at > ${at}`)
       .expect(rows.length, { code: 'spaces.series.moved', reason: 'A date of the series changed just now.', remedy: 'Reload it.' })
     unit.insertSet(bookingEvents, rows.map(r => ({ bookingId: r.id, kind: to, actor: actor.accountId ?? null, at })))
+    auditBookings(unit, rows.map(r => r.id), to)
     unit.announce(`spaces.booking.${to}`, rows.map(r => ({
       payload: { bookingId: r.id, bookableId: series.bookable_id, ...(to === 'cancelled' ? { reason, late: false } : {}) },
       record: ['spaces.booking', r.id] as const,
@@ -163,6 +165,7 @@ export async function confirmSeries(unit: UnitView, actor: Actor, id: string, no
         AND ${bookableFree(bookable, sql`spaces_bookings.starts_at`, sql`spaces_bookings.ends_at`, sql`spaces_bookings.id`)}`)
     .expect(ids.length, { ...CLASH, remedy: 'Decide the dates one by one.' })
   unit.insertSet(bookingEvents, ids.map(b => ({ bookingId: b, kind: 'confirmed', actor: actor.accountId ?? null, at, note })))
+  auditBookings(unit, ids, 'confirmed')
   unit.announce('spaces.booking.confirmed', times.map(r => ({
     payload: { bookingId: r.id, bookableId: bookable.id, startsAt: r.starts_at, endsAt: r.ends_at, seriesId: id, decided: true },
     record: ['spaces.booking', r.id] as const,
@@ -180,6 +183,7 @@ export async function declineSeries(unit: UnitView, actor: Actor, id: string, no
       WHERE id IN (SELECT value FROM json_each(${list})) AND state = 'requested'`)
     .expect(ids.length, { code: 'spaces.series.moved', reason: 'A date of the series changed just now.', remedy: 'Reload it.' })
   unit.insertSet(bookingEvents, ids.map(b => ({ bookingId: b, kind: 'declined', actor: actor.accountId ?? null, at, note: note.trim() })))
+  auditBookings(unit, ids, 'declined')
   unit.announce('spaces.booking.declined', ids.map(b => ({ payload: { bookingId: b, bookableId: series.bookable_id }, record: ['spaces.booking', b] as const })))
   unit.add(sql`UPDATE spaces_booking_series SET state = 'ended', updated_at = ${at} WHERE id = ${id}`)
   return { declined: ids.length, bookedFor: series.booked_for }

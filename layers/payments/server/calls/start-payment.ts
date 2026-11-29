@@ -12,8 +12,10 @@ const attemptOf = (reference: string) => reference.slice(reference.indexOf(':') 
 
 export default defineCall({
   async outcome(unit, outcome, call) {
-    if (outcome.providerReference)
+    if (outcome.providerReference) {
       unit.add({ sql: 'UPDATE payments_attempts SET provider_ref = coalesce(provider_ref, ?) WHERE id = ?', params: [outcome.providerReference, attemptOf(call.reference)] })
+      unit.audit({ action: 'update', record: ['payments.attempt', attemptOf(call.reference)], detail: { providerAnswered: true } })
+    }
     if (!useContext().practice) return
     const attempt = await first<AttemptRow>('SELECT * FROM payments_attempts WHERE id = ?', attemptOf(call.reference))
     if (!attempt) return
