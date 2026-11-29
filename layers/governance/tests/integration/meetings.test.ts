@@ -12,6 +12,7 @@ import meetingsGet from '../../server/api/governance/meetings/index.get'
 import meetingsPost from '../../server/api/governance/meetings/index.post'
 import meetingGet from '../../server/api/governance/meetings/[id].get'
 import meetingPatch from '../../server/api/governance/meetings/[id].patch'
+import optionsGet from '../../server/api/governance/meetings/options.get'
 import itemsPost from '../../server/api/governance/meetings/[id]/items.post'
 import itemPatch from '../../server/api/governance/meetings/[id]/items/[itemId].patch'
 import itemDelete from '../../server/api/governance/meetings/[id]/items/[itemId].delete'
@@ -40,6 +41,7 @@ const handle = server({
   'POST /api/governance/meetings': meetingsPost,
   'GET /api/governance/meetings/:id': meetingGet,
   'PATCH /api/governance/meetings/:id': meetingPatch,
+  'GET /api/governance/meetings/options': optionsGet,
   'POST /api/governance/meetings/:id/items': itemsPost,
   'PATCH /api/governance/meetings/:id/items/:itemId': itemPatch,
   'DELETE /api/governance/meetings/:id/items/:itemId': itemDelete,
@@ -153,7 +155,25 @@ describe('drafts and the agenda (GV-23.1 to 23.3, M1 to M3)', () => {
     expect(await notices('governance.agenda-sent', c.later.accountId!)).toHaveLength(0)
     expect(await events('governance.meeting.agenda-sent', id)).toHaveLength(1)
     const seen = await ok(req('GET', `/api/governance/meetings/${id}`, undefined, c.holders[0]))
-    expect(seen.access).toEqual({ manage: false, mine: 'expected' })
+    expect(seen.access).toEqual({ manage: false, member: true, mine: 'expected' })
+    expect(seen.notice).toBeNull()
+  })
+
+  it('says what the screens need: lateness before sending, started and past, and the form\'s choices', async () => {
+    const c = await committee()
+    const soon = await meeting(c, NOV_1 + 3 * DAY)
+    const fine = await meeting(c)
+    expect((await ok(req('GET', `/api/governance/meetings/${soon}`))).notice).toEqual({ late: true, days: 7 })
+    expect((await ok(req('GET', `/api/governance/meetings/${fine}`))).notice).toEqual({ late: false, days: 7 })
+    expect((await ok(req('GET', `/api/governance/meetings/${fine}`))).meeting).toMatchObject({ started: false, past: false })
+    setClock(NOV_1 + 14 * DAY + HOUR)
+    expect((await ok(req('GET', `/api/governance/meetings/${fine}`))).meeting).toMatchObject({ started: true, past: false })
+    setClock(NOV_1 + 15 * DAY)
+    expect((await ok(req('GET', `/api/governance/meetings/${fine}`))).meeting).toMatchObject({ started: true, past: true })
+    const choices = await ok(req('GET', `/api/governance/meetings/options?bodyId=${c.bodyId}`))
+    expect(choices.posts.map((p: { id: string }) => p.id)).toEqual([c.postId])
+    expect(Array.isArray(choices.spaces)).toBe(true)
+    expect((await req('GET', `/api/governance/meetings/options?bodyId=${c.bodyId}`, undefined, c.holders[0])).status).toBe(403)
   })
 
   it('tells those sent the agenda when it moves or an item changes, never naming a reserved one', async () => {

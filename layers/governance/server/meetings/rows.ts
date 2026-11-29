@@ -5,6 +5,7 @@ import type { Actor } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
 import { accountLabel, placeName } from '#modules/core'
 import { actionsOfMeeting, openActionsOfBody } from '../actions/rows'
+import { lateness } from './notice'
 import type { AttendanceRow, AttendanceStatus, MeetingDetail, MeetingItem, MeetingRow } from '../../shared/governance'
 
 const PAGE = 200 // not-policy: a page of meetings
@@ -16,8 +17,11 @@ export const MEETING = `SELECT m.id, m.body_id AS bodyId, b.name AS bodyName, m.
     (SELECT count(*) FROM governance_meeting_attendance a WHERE a.meeting_id = m.id AND a.status = 'present') AS present
   FROM governance_meetings m JOIN governance_bodies b ON b.id = m.body_id`
 
-type Raw = Omit<MeetingRow, 'quorumMet'> & { quorumMet: number | null }
-const shape = ({ quorumMet, ...r }: Raw): MeetingRow => ({ ...r, quorumMet: quorumMet === null ? null : !!quorumMet })
+type Raw = Omit<MeetingRow, 'quorumMet' | 'started' | 'past'> & { quorumMet: number | null }
+function shape({ quorumMet, ...r }: Raw): MeetingRow {
+  const now = nowMs()
+  return { ...r, quorumMet: quorumMet === null ? null : !!quorumMet, started: r.startsAt <= now, past: r.endsAt < now }
+}
 
 export async function requireMeeting(id: string): Promise<MeetingRow> {
   const row = await first<Raw>(`${MEETING} WHERE m.id = ?`, id)
@@ -90,6 +94,7 @@ export async function meetingDetail(actor: Actor, meeting: MeetingRow, manage: b
     attendance: manage ? await attendance(meeting.id) : [],
     actions: member ? await actionsOfMeeting(meeting.id) : [],
     arising: member ? await openActionsOfBody(meeting.bodyId) : [],
-    access: { manage, mine: await myStatus(actor, meeting.id) },
+    access: { manage, member, mine: await myStatus(actor, meeting.id) },
+    notice: manage && meeting.state === 'draft' ? await lateness(meeting) : null,
   }
 }

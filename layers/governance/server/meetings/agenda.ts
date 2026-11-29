@@ -1,7 +1,7 @@
 // Sending the agenda (GV-23.3, M2, M3): never refused, but late it takes a reason shown on it. Who is
 // expected is fixed now, the body's holders today by subquery; as members they see reserved items (M8).
 import { z } from 'zod'
-import { nowMs, refuse, today, useSetting } from '#kit'
+import { nowMs, refuse, today } from '#kit'
 import type { UnitView } from '#kit'
 import { notify } from '#modules/core'
 import { MEETING_LIMITS } from '../../shared/governance'
@@ -10,19 +10,11 @@ import { officeHolders } from '../office'
 import { optionalText } from '../patch'
 import { LAST_DAY } from '../terms'
 import { calendarLink } from './calendar'
+import { lateness } from './notice'
 import { meetingItems } from './rows'
 import { whenInWords, whereInWords } from './words'
 
-const SECOND = 1000 // not-policy: settings are whole seconds
-const DAY = 86_400 // not-policy: seconds in a day
-
 export const agendaInput = z.object({ lateReason: optionalText(MEETING_LIMITS.reason) })
-
-/** M2: whether sending now is inside the notice period, and how long that period is in days. */
-export async function lateness(meeting: Pick<MeetingRow, 'startsAt'>): Promise<{ late: boolean, days: number }> {
-  const notice = await useSetting('governance.meetings.agenda-notice') as number
-  return { late: meeting.startsAt - nowMs() < notice * SECOND, days: Math.round(notice / DAY) }
-}
 
 export async function sendAgenda(unit: UnitView, meeting: MeetingRow, input: z.infer<typeof agendaInput>): Promise<void> {
   if (meeting.state !== 'draft') refuse('governance.meeting.agenda-already-sent', 'The agenda has already been sent.', { status: 409 })

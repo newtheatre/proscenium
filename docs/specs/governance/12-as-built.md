@@ -383,3 +383,46 @@ The task `governance.action-reminders` (08:00) sends each action one reminder pe
 handover section `governance.actions` ("Open actions") gives a post's open and overdue counts and a
 link, never the words. `openActions({ ownerAccountId })` is exported from `#modules/governance` for
 an account home card.
+
+## Meeting screens (screens, "Meeting"; GV-23, GV-29)
+
+**Meetings** in the console (`/console/governance/meetings`, under Governance for whoever holds
+`governance.meeting.view`) lists the coming meetings, soonest first, with the past and cancelled ones
+below a divider, latest first. Each row gives the title, when, the body, the kind when it is not an
+ordinary meeting, and the state ("Minutes to write" for a held meeting). **New meeting** shows to
+whoever manages a body's meetings: body, kind, title, start and end in the theatre's time, one of the
+theatre's spaces or a place in words, and an online link.
+
+**The meeting** (`/console/governance/meetings/[id]`, a record page) gives when, where, the body and
+the kind. Its main action follows the state for a manager: **Send agenda** (confirmed first; inside the
+notice period it asks why it is late, and the reason heads the email), **Mark as held** from the start
+(confirmed, then it goes to the minutes), then **Write minutes**. For a holder sent the agenda it is
+**Send apologies** or **Withdraw apologies** until the start. The menu has Edit details and Cancel
+meeting (with a reason) until it is held. Tabs:
+
+- **Agenda:** the items in order with their presenters, "Members only" on a reserved item, and the
+  body's open actions under "Matters arising". A manager adds and changes items in a side sheet, removes
+  them (confirmed), and reorders them by dragging the handle, its arrow keys, or Move up and Move down
+  in the row's menu.
+- **Attendance** (managers): everyone sent the agenda and anyone added since. From the start each person
+  is marked Present, Apologies, Absent or Not recorded, and the quorum line counts the body's holders
+  present against the body's quorum. Someone not sent the agenda is added by name; they count towards
+  the quorum only if they hold a post of the body that day.
+- **Minutes** (members and managers): the link to the minutes document, opened when the meeting is
+  marked held, and for a manager **Download a draft** (the Markdown draft as a file).
+- **Actions** (members and managers): the actions raised at the meeting, marked overdue or "Needs a new
+  owner". A manager adds an action (words, one owner, a due date, the item it came from), edits an open
+  one, marks it done or drops it (confirmed).
+
+`GET /api/governance/meetings/options?bodyId=` (`meeting.manage` on the body) gives the forms their
+choices: the body's live posts and the theatre's live spaces, or people found by name with `q`. A
+meeting now carries `started` and `past`, said by the server's clock, and a manager's draft carries
+`notice` (`{ late, days }`), so the screen asks for a late reason before sending rather than after a
+refusal. `access.member` says whether the reader sees reserved business.
+
+`tests/e2e/governance-meetings.spec.ts` opens New meeting, adds a members-only item and sends the agenda
+as a manager, sends apologies as a holder, and gives an action to a post, with axe on each screen.
+
+**Not yet:** Your meetings and Your actions on My account, the console's actions list and home card,
+and recording attendance and marking held in the browser test (they need the clock moved past the
+start).

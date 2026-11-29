@@ -163,6 +163,7 @@ export default defineModule({
     'core.navigation': [
       { id: 'governance.committee', menu: 'console', group: 'governance', section: 'everyday', to: '/console/governance', match: '/console/governance', icon: 'i-lucide-landmark', ability: 'governance.term.view', order: 10 },
       { id: 'governance.documents', menu: 'console', group: 'governance', section: 'everyday', to: '/console/governance/documents', match: '/console/governance/documents', icon: 'i-lucide-file-text', ability: 'governance.document.view', order: 20 },
+      { id: 'governance.meetings', menu: 'console', group: 'governance', section: 'everyday', to: '/console/governance/meetings', match: '/console/governance/meetings', icon: 'i-lucide-calendar-days', ability: 'governance.meeting.view', order: 22 },
       { id: 'governance.handover', menu: 'console', group: 'governance', section: 'everyday', to: '/console/governance/handover', match: '/console/governance/handover', icon: 'i-lucide-package-open', ability: 'governance.handover.write', order: 25 },
       { id: 'governance.feedback', menu: 'console', group: 'governance', section: 'everyday', to: '/console/governance/feedback', match: '/console/governance/feedback', icon: 'i-lucide-message-square-warning', ability: 'governance.feedback.triage', order: 30 },
       { id: 'governance.mine', menu: 'account', group: 'theatre', to: '/account/posts', icon: 'i-lucide-landmark', ability: 'signed-in', order: 38, count: 'governance.mine', hideEmpty: true },

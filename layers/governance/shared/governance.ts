@@ -154,6 +154,9 @@ export interface MeetingRow {
   agendaSentAt: number | null
   expected: number
   present: number
+  /** Said by the server's clock, so a screen need not do time arithmetic. */
+  started: boolean
+  past: boolean
 }
 
 export interface MeetingItem {
@@ -178,7 +181,9 @@ export interface MeetingDetail {
   actions: ActionRow[]
   arising: ActionRow[]
   /** What the reader may do: manage is the body's meeting.manage; mine is their own attendance row. */
-  access: { manage: boolean, mine: AttendanceStatus | null }
+  access: { manage: boolean, member: boolean, mine: AttendanceStatus | null }
+  /** For a manager's draft: whether sending the agenda now is late (M2), so a reason is asked first. */
+  notice: { late: boolean, days: number } | null
 }
 
 // Actions (GV-29, X1 to X4): what a meeting agreed, owned by a post or a person.
