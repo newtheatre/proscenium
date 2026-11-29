@@ -11,6 +11,7 @@ const date = computed(() => String(route.params.date))
 const { home, showPath } = await usePublicFestival(slug)
 const { data } = await useAPI<{ day: string, entries: TimetableEntry[] }>(() => `/api/festival/public/${encodeURIComponent(slug.value)}/day/${date.value}`, { key: `festival:day:${slug.value}:${date.value}` })
 if (!data.value) throw createError({ statusCode: 404, statusMessage: t('festival.public.not-found'), fatal: true })
+const plan = useFestivalPlan(() => home.value.id, () => home.value.state === 'announced')
 const day = computed(() => home.value.days.find(d => d.operatingDay === date.value))
 const view = computed(() => route.query.view === 'grid' || route.query.view === 'list' ? route.query.view : null)
 const views = computed(() => [
@@ -54,6 +55,15 @@ useSeoMeta({ title: () => `${day.value?.label ?? dayNamed(date.value)} · ${home
         color="neutral"
         size="sm"
       />
+      <UButton
+        :to="`/festival/${home.slug}/plan`"
+        :label="t('festival.public.my-plan')"
+        icon="i-lucide-star"
+        color="neutral"
+        variant="ghost"
+        size="sm"
+        class="ms-auto"
+      />
     </div>
     <FestivalTimetableList
       v-if="data"
@@ -61,6 +71,8 @@ useSeoMeta({ title: () => `${day.value?.label ?? dayNamed(date.value)} · ${home
       :entries="data.entries"
       :columns="home.columns"
       :show-path="showPath"
+      :star-of="plan.starOf"
+      @star="plan.toggle"
     />
     <FestivalTimetableGrid
       v-if="data && data.entries.length"
@@ -69,6 +81,8 @@ useSeoMeta({ title: () => `${day.value?.label ?? dayNamed(date.value)} · ${home
       :columns="home.columns"
       :day="day"
       :show-path="showPath"
+      :star-of="plan.starOf"
+      @star="plan.toggle"
     />
   </PageFrame>
 </template>

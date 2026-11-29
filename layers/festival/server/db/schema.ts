@@ -1,9 +1,10 @@
 // Festival (spec part 2): a season made a festival, its days and the columns of its timetable.
 // Running and over are worked out from the days, never stored. Later slices add plans, works and notes.
-import { integer, text, check, primaryKey, uniqueIndex } from 'drizzle-orm/sqlite-core'
+import { integer, text, check, index, primaryKey, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import { sql } from 'drizzle-orm'
 import { col, defineTable } from '#kit/db'
 import { FESTIVAL_STATES, LIMITS, OPENS } from '../../shared/festival'
+import { PLAN_SOURCES } from '../../shared/plan'
 
 const inList = (values: readonly string[]) => sql.raw(values.map(v => `'${v}'`).join(', '))
 const upTo = (c: unknown, n: number) => sql`(${c} IS NULL OR length(${c}) BETWEEN 1 AND ${sql.raw(String(n))})`
@@ -83,4 +84,26 @@ export const columns = defineTable('festival_columns', {
   ],
 })
 
-export const tables = { festivals, days, columns }
+/**
+ * One starred performance in a person's plan (PL-1 to PL-8). The performance is held without a
+ * foreign key, so core may still remove one it just made; reads join it and the prune task tidies up.
+ */
+export const planEntries = defineTable('festival_plan_entries', {
+  accountId: col.account('account_id', { role: 'subject' }),
+  performanceId: col.internal(text('performance_id').notNull()),
+  festivalId: col.ref('festival_festivals'),
+  cameFrom: col.internal(text('came_from', { enum: PLAN_SOURCES }).notNull().default('star')),
+  createdAt: col.createdAt(),
+  updatedAt: col.updatedAt(),
+}, {
+  realm: 'audience',
+  onErasure: 'delete-row',
+  extra: t => [
+    primaryKey({ columns: [t.accountId, t.performanceId] }),
+    index('festival_plan_entries_festival').on(t.festivalId, t.accountId),
+    index('festival_plan_entries_performance').on(t.performanceId),
+    check('festival_plan_entries_came_from', sql`${t.cameFrom} IN (${inList(PLAN_SOURCES)})`),
+  ],
+})
+
+export const tables = { festivals, days, columns, planEntries }

@@ -5,7 +5,7 @@ import type { TimetableEntry } from '../../shared/timetable'
 
 const MIN = 60_000
 const at = Date.UTC(2027, 5, 12, 19)
-const entry = (over: Partial<TimetableEntry>): TimetableEntry => ({ id: 'p', productionSlug: 's', title: 'T', category: null, startsAt: at, endsAt: at + 60 * MIN, doorsAt: null, dropIn: false, cancelled: false, column: 'a', space: 'Studio', ...over })
+const entry = (over: Partial<TimetableEntry>): TimetableEntry => ({ id: 'p', productionSlug: 's', title: 'T', category: null, startsAt: at, endsAt: at + 60 * MIN, doorsAt: null, dropIn: false, cancelled: false, column: 'a', space: 'Studio', venueId: 'v', day: '2027-06-12', ...over })
 
 describe('now-next', () => {
   it('counts doors to end as now', () => {

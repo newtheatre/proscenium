@@ -3,6 +3,7 @@
 import { z } from 'zod'
 import { ability, defineAbilities, defineModule, defineRecords, defineSettings, event, setting, task } from '#kit'
 import { tables } from './server/db/schema'
+import { LIMITS } from './shared/festival'
 
 const change = 'festival.settings.manage'
 const festival = z.object({ festivalId: z.string(), seasonId: z.string() })
@@ -20,6 +21,9 @@ export default defineModule({
     'wording.events': setting.text({ default: 'events', minLength: 1, maxLength: 30, change, audience: 'public' }),
     'wording.festival': setting.text({ default: 'festival', minLength: 1, maxLength: 30, change, audience: 'public' }),
     'timetable.next-window': setting.duration({ default: '1h', min: '15m', max: '3h', change, audience: 'public', quotable: true }),
+    'plan.travel-time': setting.duration({ default: '10m', min: '0m', max: '1h', change, audience: 'public', quotable: true }),
+    'plan.max-entries': setting.integer({ default: 200, min: 20, max: LIMITS.planMax, change, audience: 'staff' }),
+    'plan.keep-for': setting.duration({ default: '90d', min: '7d', max: '730d', change, audience: 'public', quotable: true, onChange: 'confirm' }),
   }),
 
   records: defineRecords('festival', {
@@ -47,6 +51,8 @@ export default defineModule({
   tasks: {
     // FS-2: announces each festival that opens at a set time once that time has passed.
     'festival.open-timetables': task({ every: '5m' }),
+    // PL-8: plans go once their festival is long enough over.
+    'festival.prune-plans': task({ dailyAt: '03:30' }),
   },
 
   contributes: {
@@ -55,6 +61,14 @@ export default defineModule({
     ],
     'core.record-resolver': [{ id: 'festival.festival', file: 'festival' }],
     'core.public-wording': [{ id: 'festival.wording', file: 'wording' }],
+    'core.calendar-feed': [{ id: 'festival.plan', file: 'plan', from: ['core_productions.title', 'core_spaces.name', 'core_venues.name'] }],
+    'core.upcoming': [{ id: 'festival.plan', file: 'plan' }],
+    'core.browser-storage': [
+      { id: 'festival.device-plan', names: ['Events you starred before signing in'], kind: 'storage', purpose: 'So the events you star are kept on this device until you sign in', essential: false, order: 300 },
+    ],
+    'core.privacy-record': [
+      { id: 'festival.plans', holds: 'The festival events you star', why: 'To remind you what you chose and tell you of changes', basis: 'Our legitimate interests in helping you plan your festival', keptFor: 'festival.plan.keep-for', order: 450 },
+    ],
     'core.health-check': [
       { id: 'festival.days-outside-season', file: 'days-outside-season' },
       { id: 'festival.no-columns', file: 'no-columns' },

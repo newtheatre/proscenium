@@ -20,13 +20,21 @@ useSeoMeta({ title: () => home.value.name, description: () => markdownText(home.
       :preview="home.preview"
       :time-zone="home.timeZone"
     />
-    <UButton
-      v-if="home.opensOn"
-      :to="`/festival/${home.slug}/${home.opensOn}`"
-      :label="t('festival.public.see-timetable')"
-      icon="i-lucide-calendar-days"
-      class="mb-6"
-    />
+    <div class="mb-6 flex flex-wrap gap-2">
+      <UButton
+        v-if="home.opensOn"
+        :to="`/festival/${home.slug}/${home.opensOn}`"
+        :label="t('festival.public.see-timetable')"
+        icon="i-lucide-calendar-days"
+      />
+      <UButton
+        :to="`/festival/${home.slug}/plan`"
+        :label="t('festival.public.my-plan')"
+        icon="i-lucide-star"
+        color="neutral"
+        variant="outline"
+      />
+    </div>
     <div class="space-y-8">
       <PageSection
         v-if="home.running"

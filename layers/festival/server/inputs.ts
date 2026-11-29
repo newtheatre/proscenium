@@ -1,6 +1,6 @@
 // Request bodies for the festival routes, bounded as the data model bounds the columns.
 import { z } from 'zod'
-import { idSchema } from '#kit'
+import { idSchema, refuse } from '#kit'
 import { LIMITS, OPENS } from '../shared/festival'
 
 const text = (max: number) => z.string().trim().max(max).transform(v => v || null).nullable()
@@ -37,3 +37,14 @@ const column = z.object({
 export const columnsInput = z.object({ columns: z.array(column).max(LIMITS.columns) }).strict()
 
 export const emptyInput = z.object({}).strict()
+
+const NOT_FOUND = () => refuse('core.not-found', 'There is nothing here.', { status: 404 })
+const param = (prefix: string) => (value: string | undefined): string => {
+  const parsed = idSchema(prefix).safeParse(value)
+  return parsed.success ? parsed.data : NOT_FOUND()
+}
+export const festivalParam = param('fvl')
+export const performanceParam = param('perf')
+
+// The setting's ceiling, so a device plan is never longer than any plan may be (PL-4).
+export const keepDeviceInput = z.object({ performanceIds: z.array(idSchema('perf')).max(LIMITS.planMax) }).strict()

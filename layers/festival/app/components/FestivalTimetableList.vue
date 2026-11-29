@@ -3,7 +3,8 @@
 <script setup lang="ts">
 import type { TimetableColumn, TimetableEntry } from '../../shared/timetable'
 
-const props = defineProps<{ entries: TimetableEntry[], columns: TimetableColumn[], showPath: (slug: string) => string }>()
+const props = defineProps<{ entries: TimetableEntry[], columns: TimetableColumn[], showPath: (slug: string) => string, starOf?: (e: TimetableEntry) => boolean | null }>()
+defineEmits<{ star: [id: string] }>()
 const { t } = useT()
 const dropIn = computed(() => props.entries.filter(e => e.dropIn))
 const timed = computed(() => props.entries.filter(e => !e.dropIn))
@@ -33,6 +34,8 @@ const where = (e: TimetableEntry) => props.columns.find(c => c.id === e.column)?
               :entry="e"
               :to="showPath(e.productionSlug)"
               :where="where(e)"
+              :starred="starOf?.(e)"
+              @star="$emit('star', e.id)"
             />
           </li>
         </ul>
@@ -51,6 +54,8 @@ const where = (e: TimetableEntry) => props.columns.find(c => c.id === e.column)?
           :entry="e"
           :to="showPath(e.productionSlug)"
           :where="where(e)"
+          :starred="starOf?.(e)"
+          @star="$emit('star', e.id)"
         />
       </li>
     </ul>

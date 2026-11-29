@@ -7,7 +7,8 @@ import { clockOf } from '../../shared/festival'
 import { lanesOf } from '../../shared/timetable'
 import type { TimetableColumn, TimetableEntry } from '../../shared/timetable'
 
-const props = defineProps<{ entries: TimetableEntry[], columns: TimetableColumn[], day: FestivalDay | undefined, showPath: (slug: string) => string }>()
+const props = defineProps<{ entries: TimetableEntry[], columns: TimetableColumn[], day: FestivalDay | undefined, showPath: (slug: string) => string, starOf?: (e: TimetableEntry) => boolean | null }>()
+defineEmits<{ star: [id: string] }>()
 const { t } = useT()
 const HOUR = 60 // not-policy: minutes in an hour
 
@@ -78,23 +79,34 @@ function blocks(column: string) {
         class="relative border-l border-default"
         :style="{ height: `${foot - top}px` }"
       >
-        <NuxtLink
+        <div
           v-for="b in blocks(c.id)"
           :key="b.e.id"
-          :to="showPath(b.e.productionSlug)"
-          class="absolute overflow-hidden rounded-sm border px-1.5 py-1 text-xs"
+          class="absolute flex items-start gap-1 overflow-hidden rounded-sm border px-1.5 py-1 text-xs"
           :class="b.band ? 'z-0 border-dashed border-default bg-elevated/60 text-muted' : 'z-10 border-default bg-default hover:bg-elevated'"
           :style="b.style"
         >
-          <span
-            class="block font-medium"
-            :class="b.e.cancelled && 'line-through'"
-          >{{ b.e.title }}</span>
-          <span
-            v-if="b.e.cancelled"
-            class="text-error"
-          >{{ t('festival.public.cancelled') }}</span>
-        </NuxtLink>
+          <NuxtLink
+            :to="showPath(b.e.productionSlug)"
+            class="min-w-0 flex-1"
+          >
+            <span
+              class="block font-medium"
+              :class="b.e.cancelled && 'line-through'"
+            >{{ b.e.title }}</span>
+            <span
+              v-if="b.e.cancelled"
+              class="text-error"
+            >{{ t('festival.public.cancelled') }}</span>
+          </NuxtLink>
+          <FestivalStar
+            v-if="starOf && starOf(b.e) !== null"
+            small
+            :starred="starOf(b.e)!"
+            :title="b.e.title"
+            @toggle="$emit('star', b.e.id)"
+          />
+        </div>
       </div>
     </div>
   </div>

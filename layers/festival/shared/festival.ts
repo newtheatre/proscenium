@@ -9,6 +9,7 @@ export const LIMITS = {
   word: 30, // not-policy: the data model's bound on a festival's words
   info: 5000, // not-policy: the data model's bound on visitor information
   travel: 60, // not-policy: the data model's bound on travel minutes
+  planMax: 1000, // not-policy: the ceiling of festival.plan.max-entries
   dayLabel: 40, // not-policy: the data model's bound on a day's label
   dayNote: 200, // not-policy: the data model's bound on a day's note
   shortLabel: 20, // not-policy: the data model's bound on a column's short label

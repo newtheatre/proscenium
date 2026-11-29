@@ -10,15 +10,16 @@ import type { FestivalState } from '../shared/festival'
 import { nowAndNext, openingDay, OTHER } from '../shared/timetable'
 import type { FestivalHome, NowAndNext, TimetableColumn, TimetableEntry } from '../shared/timetable'
 
-interface Found { id: string, seasonId: string, state: FestivalState, info: string | null, slug: string, name: string, startsOn: string, endsOn: string, preview: boolean }
+interface Found { id: string, seasonId: string, state: FestivalState, info: string | null, slug: string, name: string, startsOn: string, endsOn: string, travelMinutes: number | null, preview: boolean }
 
 const DAY_MINUTES = 1440 // not-policy: minutes in a day
 const HOUR = 60 // not-policy: minutes in an hour
+const MINUTE_SECONDS = 60 // not-policy: seconds in a minute
 const NOT_FOUND = () => refuse('core.not-found', 'There is nothing here.', { status: 404 })
 
 /** TT-1: an announced or archived festival for everyone; a draft one only for holders of preview. */
 export async function festivalBySlug(slug: string, actor: Actor): Promise<Found> {
-  const row = await first<Omit<Found, 'preview'>>(`SELECT f.id, f.season_id AS seasonId, f.state, f.info, s.slug, s.name, s.starts_on AS startsOn, s.ends_on AS endsOn
+  const row = await first<Omit<Found, 'preview'>>(`SELECT f.id, f.season_id AS seasonId, f.state, f.info, f.travel_minutes AS travelMinutes, s.slug, s.name, s.starts_on AS startsOn, s.ends_on AS endsOn
     FROM festival_festivals f JOIN core_seasons s ON s.id = f.season_id WHERE s.slug = ?`, slug)
   if (!row) NOT_FOUND()
   if (row!.state !== 'draft') return { ...row!, preview: false }
@@ -39,9 +40,10 @@ export async function columnsShown(festivalId: string): Promise<TimetableColumn[
 }
 
 export async function festivalHome(f: Found): Promise<FestivalHome> {
-  const [days, columns, wording, timeZone, on] = await Promise.all([daysInside(f), columnsShown(f.id), publicWordingFor(f.seasonId), theatreTimeZone(), today()])
+  const [days, columns, wording, timeZone, on, travel] = await Promise.all([daysInside(f), columnsShown(f.id), publicWordingFor(f.seasonId), theatreTimeZone(), today(), useSetting('festival.plan.travel-time')])
   const { running, over } = timing(days, on)
-  return { id: f.id, slug: f.slug, name: f.name, startsOn: f.startsOn, endsOn: f.endsOn, info: f.info, state: f.state, running, over, preview: f.preview, days, opensOn: openingDay(days, on), columns, wording, timeZone }
+  const travelMs = (f.travelMinutes === null ? Number(travel) : f.travelMinutes * MINUTE_SECONDS) * 1000 // not-policy: seconds to milliseconds
+  return { id: f.id, slug: f.slug, name: f.name, startsOn: f.startsOn, endsOn: f.endsOn, info: f.info, state: f.state, running, over, preview: f.preview, travelMs, days, opensOn: openingDay(days, on), columns, wording, timeZone }
 }
 
 interface EntryRow extends Omit<TimetableEntry, 'dropIn' | 'cancelled'> { dropIn: number, cancelled: number }
@@ -50,7 +52,7 @@ interface EntryRow extends Omit<TimetableEntry, 'dropIn' | 'cancelled'> { dropIn
 async function entriesOn(f: Found, days: readonly string[]): Promise<TimetableEntry[]> {
   const cancelled = await useSetting('public-site.listing.cancelled-visible') ? ', \'cancelled\'' : ''
   const rows = await all<EntryRow>(`SELECT p.id, pr.slug AS productionSlug, pr.title, t.label AS category, p.starts_at AS startsAt, p.ends_at AS endsAt,
-      p.doors_at AS doorsAt, p.shape = 'drop-in' AS dropIn, p.state = 'cancelled' AS cancelled, coalesce(c.space_id, '${OTHER}') AS "column", s.name AS space
+      p.doors_at AS doorsAt, p.shape = 'drop-in' AS dropIn, p.state = 'cancelled' AS cancelled, coalesce(c.space_id, '${OTHER}') AS "column", s.name AS space, p.venue_id AS venueId, p.operating_day AS day
     FROM core_performances p JOIN core_productions pr ON pr.id = p.production_id JOIN core_spaces s ON s.id = p.space_id
       LEFT JOIN core_terms t ON t.id = pr.category_term_id
       LEFT JOIN festival_columns c ON c.festival_id = ?1 AND c.space_id = p.space_id AND c.shown = 1
@@ -58,6 +60,11 @@ async function entriesOn(f: Found, days: readonly string[]): Promise<TimetableEn
       AND p.operating_day IN (SELECT value FROM json_each(?3)) AND p.state IN ('scheduled', 'completed'${cancelled})
     ORDER BY p.starts_at, lower(pr.title), p.id`, f.id, f.seasonId, JSON.stringify(days))
   return rows.map(r => ({ ...r, dropIn: !!r.dropIn, cancelled: !!r.cancelled }))
+}
+
+/** Every performance on the festival's days, for My plan (P5). */
+export async function allOf(f: Found): Promise<{ entries: TimetableEntry[] }> {
+  return { entries: await entriesOn(f, (await daysInside(f)).map(d => d.operatingDay)) }
 }
 
 /** One festival day's performances; a date that is not one of its days answers not found. */

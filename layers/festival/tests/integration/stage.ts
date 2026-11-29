@@ -19,6 +19,11 @@ import restorePost from '../../server/api/festival/festivals/[id]/restore.post'
 import publicHome from '../../server/api/festival/public/[slug]/index.get'
 import publicDay from '../../server/api/festival/public/[slug]/day/[date].get'
 import publicNow from '../../server/api/festival/public/[slug]/now.get'
+import publicEvents from '../../server/api/festival/public/[slug]/events.get'
+import planGet from '../../server/api/festival/plan/[id].get'
+import planPut from '../../server/api/festival/plan/[id].put'
+import planDelete from '../../server/api/festival/plan/[id].delete'
+import keepDevicePost from '../../server/api/festival/plan/[id]/keep-device.post'
 import seasonState from '../../../core/server/api/core/seasons/[id]/state.post'
 import createVenue from '../../../core/server/api/core/venues/index.post'
 
@@ -37,6 +42,11 @@ export const app = server({
   'GET /api/festival/public/:slug': publicHome,
   'GET /api/festival/public/:slug/day/:date': publicDay,
   'GET /api/festival/public/:slug/now': publicNow,
+  'GET /api/festival/public/:slug/events': publicEvents,
+  'GET /api/festival/plan/:id': planGet,
+  'PUT /api/festival/plan/:id': planPut,
+  'DELETE /api/festival/plan/:id': planDelete,
+  'POST /api/festival/plan/:id/keep-device': keepDevicePost,
   'POST /api/core/seasons/:id/state': seasonState,
   'POST /api/core/venues': createVenue,
 })

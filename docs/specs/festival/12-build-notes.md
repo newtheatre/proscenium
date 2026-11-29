@@ -27,3 +27,17 @@ What the build has settled that the parts above leave open, slice by slice.
 - **TT-8.** The theatre's zone is named once at the top of each page when the browser's differs.
 - **Still to come.** Filters (TT-6), how to get in (TT-7), the map on the home, the `/seasons/<slug>` redirect (FE-11), and the front page and addresses for the festival shape (TT-10 to TT-13).
 - **Tests.** `layers/festival/tests/integration/timetable.test.ts` (TT-1, TT-2, TT-3, TT-5) and `layers/festival/tests/unit/timetable.test.ts` (now and next, the opening day, lanes).
+
+## My plan
+
+- **Where it lives.** `server/plan.ts`, the routes under `/api/festival/plan` (`GET <festival>`, `PUT` and `DELETE <performance>`, `POST <festival>/keep-device`), `app/composables/useFestivalPlan.ts`, the star (`FestivalStar`) on the day list, the grid and the plan, and P5 at `/festival/<slug>/plan`. The settings `festival.plan.travel-time`, `festival.plan.max-entries` and `festival.plan.keep-for` are in.
+- **The table.** `festival_plan_entries`, keyed by account and performance. The performance is held without a foreign key, so core can still remove a performance it has just made (the run's undo window); every read joins `core_performances`, and the prune task removes entries whose performance has gone.
+- **Merging accounts.** The account column is `alias` rather than a merge handler: every read and write goes through the account scope, so a merged person sees both plans as one, and a performance starred on both accounts counts once. The limit counts rows, so after a merge it may count a performance twice until one is unstarred.
+- **PL-1.** A scheduled performance of a published, listed production, not yet ended, in an announced festival. The insert carries the same test, and starring one already starred changes nothing. Unstarring is always allowed. The star shows only where it can be used, and always on a starred event so it can be taken out.
+- **PL-2.** Signed out, the plan is the device's (`festival-plan-<festival id>`, declared as `festival.device-plan`) and the first star says so once in a toast. Signed in with a device plan, P5 asks to keep it. Keeping is one `INSERT ... SELECT` from the list that leaves out what cannot be starred or is already there, up to the limit, so running it twice adds nothing. Either answer clears the device copy.
+- **PL-3.** `clashesOf` in `shared/plan.ts`, worked out on the page from the festival's travel time (`travel_minutes`, else the setting), which the home now carries as `travelMs`. The page heads the plan "9 events, 2 clashes" and notes each clash under both events.
+- **PL-4.** The insert's predicate counts the person's rows for the festival in the same statement; at the limit it refuses `festival.plan-full`, naming the number.
+- **PL-7.** `core.calendar-feed` (`festival.plan`) and `core.upcoming` ("In your plan") are contributed. P5 links "Add to calendar" to `/account/calendar` while the calendar feed module is on.
+- **PL-8.** Task `festival.prune-plans`, daily at 03:30, deletes a festival's plans once `festival.plan.keep-for` has passed since its last day.
+- **Still to come.** A1 (`/account/plan`, every festival) and the account menu entry, telling planners of changes (PL-5, FE-19, with BO-74), and the merge handler should the double count above matter.
+- **Tests.** `layers/festival/tests/integration/plan.test.ts` (PL-1, PL-2, PL-4, PL-7, PL-8) and `layers/festival/tests/unit/plan.test.ts` (PL-3).

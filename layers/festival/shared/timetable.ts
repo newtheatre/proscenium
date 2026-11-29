@@ -19,6 +19,9 @@ export interface TimetableEntry {
   cancelled: boolean
   column: string
   space: string
+  venueId: string
+  /** The operating day it is on (TT-4). */
+  day: string
   /** Minutes from the operating day's midnight, past 1,440 after midnight (TT-4); for drawing the grid. */
   from?: number
   until?: number
@@ -36,6 +39,8 @@ export interface FestivalHome {
   over: boolean
   /** Shown to holders of the preview ability before the festival is announced (TT-1). */
   preview: boolean
+  /** PL-3: the time to allow between two venues, in milliseconds. */
+  travelMs: number
   days: FestivalDay[]
   /** The day the timetable opens on (FE-02): today while running, else the first still to come. */
   opensOn: string | null
