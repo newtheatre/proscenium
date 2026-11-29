@@ -1,6 +1,5 @@
-// Fundraising (third round, spec 10, part 2): funds and donations so far. A donation is what a
-// charity needs about a gift; its money lives in Payments and Finance. Gift Aid, campaigns,
-// sponsorships, collections and grants add their tables with their slices.
+// Fundraising (third round, spec 10, part 2): funds, campaigns, donations, Gift Aid declarations and
+// claims so far. A donation is what a charity needs about a gift; its money lives in Payments and Finance.
 import { check, index, integer, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import { sql } from 'drizzle-orm'
 import { col, defineTable } from '#kit/db'
@@ -11,6 +10,14 @@ export const HOW_RECEIVED = ['card', 'cash', 'cheque', 'bank-transfer', 'elsewhe
 export const DONATION_STATES = ['pending', 'received', 'abandoned', 'refunded'] as const
 export const GIFT_AID = ['none', 'eligible', 'claimed', 'adjusted', 'ineligible'] as const
 export const SDS = ['none', 'eligible', 'claimed', 'excluded'] as const
+export const CAMPAIGN_STATES = ['draft', 'open', 'closed', 'archived'] as const
+export const LIST_AMOUNTS = ['none', 'band', 'exact'] as const
+export const DECLARATION_KINDS = ['single', 'enduring'] as const
+export const DECLARATION_METHODS = ['online', 'paper', 'oral'] as const
+export const ENDING_REASONS = ['donor-cancelled', 'superseded', 'not-a-taxpayer', 'entered-in-error'] as const
+export const GIFT_AID_REASONS = ['no-declaration', 'organisation', 'benefit', 'too-late'] as const
+export const CLAIM_STATES = ['draft', 'ready', 'submitted', 'paid', 'cancelled'] as const
+export const CLAIM_LINE_KINDS = ['claim', 'adjustment'] as const
 
 const inList = (values: readonly string[]) => sql.raw(values.map(v => `'${v}'`).join(', '))
 
@@ -37,6 +44,51 @@ export const funds = defineTable('fundraising_funds', {
     check('fundraising_funds_name_length', sql`length(${t.name}) BETWEEN 1 AND 80`),
     check('fundraising_funds_purpose', sql`${t.restricted} = 0 OR length(coalesce(${t.purpose}, '')) > 0`),
     check('fundraising_funds_default_active', sql`${t.isDefault} = 0 OR ${t.state} = 'active'`),
+  ],
+})
+
+/** Appeals with a page of their own (part 2, Campaigns). Every gift to one goes to its fund (D4). */
+export const campaigns = defineTable('fundraising_campaigns', {
+  id: col.id(),
+  slug: col.public(text('slug').notNull()),
+  title: col.public(text('title').notNull()),
+  summary: col.public(text('summary').notNull()),
+  body: col.public(text('body')),
+  fundId: col.ref('fundraising_funds'),
+  productionId: col.internal(text('production_id')),
+  targetMinor: col.minor('target_minor'),
+  currency: col.currency('currency').notNull(),
+  offsetMinor: col.minor('offset_minor').notNull().default(0),
+  offsetNote: col.internal(text('offset_note')),
+  opensAt: col.timestamp('opens_at').notNull(),
+  closesAt: col.timestamp('closes_at'),
+  // Published but waiting for opens_at: the task opens it then.
+  publishedAt: col.timestamp('published_at'),
+  state: col.internal(text('state', { enum: CAMPAIGN_STATES }).notNull().default('draft')),
+  showTotal: col.internal(integer('show_total', { mode: 'boolean' }).notNull()),
+  countGiftAid: col.internal(integer('count_gift_aid', { mode: 'boolean' }).notNull()),
+  listNames: col.internal(integer('list_names', { mode: 'boolean' }).notNull().default(false)),
+  listAmounts: col.internal(text('list_amounts', { enum: LIST_AMOUNTS }).notNull().default('none')),
+  targetReachedAt: col.timestamp('target_reached_at'),
+  createdBy: col.account('created_by', { role: 'actor', onMerge: 'alias' }),
+  createdAt: col.createdAt(),
+  updatedAt: col.updatedAt(),
+}, {
+  id: 'gcp',
+  realm: 'operational',
+  subject: 'none',
+  extra: t => [
+    uniqueIndex('fundraising_campaigns_slug').on(t.slug),
+    index('fundraising_campaigns_state').on(t.state, t.opensAt),
+    index('fundraising_campaigns_production').on(t.productionId),
+    check('fundraising_campaigns_state', sql`${t.state} IN (${inList(CAMPAIGN_STATES)})`),
+    check('fundraising_campaigns_list_amounts', sql`${t.listAmounts} IN (${inList(LIST_AMOUNTS)})`),
+    check('fundraising_campaigns_slug_shape', sql`${t.slug} GLOB '[a-z0-9]*' AND ${t.slug} NOT GLOB '*[^a-z0-9-]*' AND ${t.slug} NOT LIKE '%-' AND length(${t.slug}) <= 80`),
+    check('fundraising_campaigns_title', sql`length(${t.title}) BETWEEN 1 AND 120`),
+    check('fundraising_campaigns_summary', sql`length(${t.summary}) BETWEEN 1 AND 200`),
+    check('fundraising_campaigns_target', sql`${t.targetMinor} IS NULL OR ${t.targetMinor} > 0`),
+    check('fundraising_campaigns_offset', sql`${t.offsetMinor} >= 0 AND (${t.offsetMinor} = 0 OR length(coalesce(${t.offsetNote}, '')) > 0)`),
+    check('fundraising_campaigns_closes', sql`${t.closesAt} IS NULL OR ${t.closesAt} > ${t.opensAt}`),
   ],
 })
 
@@ -72,6 +124,8 @@ export const donations = defineTable('fundraising_donations', {
   declarationId: col.internal(text('declaration_id')),
   // The thanks page's link (P4): its keyed hash only, never the token.
   linkHash: col.internal(text('link_hash')),
+  // G6: the Add Gift Aid link a till or guest thanks email carries, single-use; its keyed hash only.
+  giftAidLinkHash: col.internal(text('gift_aid_link_hash')),
   recordedBy: col.account('recorded_by', { role: 'actor', onMerge: 'alias', nullable: true }),
   postingId: col.internal(text('posting_id')),
   createdAt: col.createdAt(),
@@ -85,6 +139,7 @@ export const donations = defineTable('fundraising_donations', {
     uniqueIndex('fundraising_donations_reference').on(t.reference).where(sql`reference IS NOT NULL`),
     uniqueIndex('fundraising_donations_part').on(t.partId).where(sql`part_id IS NOT NULL`),
     uniqueIndex('fundraising_donations_link').on(t.linkHash).where(sql`link_hash IS NOT NULL`),
+    uniqueIndex('fundraising_donations_gift_aid_link').on(t.giftAidLinkHash).where(sql`gift_aid_link_hash IS NOT NULL`),
     index('fundraising_donations_account').on(t.accountId, t.receivedOn),
     index('fundraising_donations_email').on(t.contactEmail),
     index('fundraising_donations_campaign').on(t.campaignId, t.state),
@@ -104,4 +159,127 @@ export const donations = defineTable('fundraising_donations', {
   ],
 })
 
-export const tables = { funds, donations }
+// HMRC needs the declaration for as long as a claim on it may be checked (rule E2).
+const kept = { erase: 'retain', until: 'fundraising.retention.gift-aid', reason: 'fundraising.retain.gift-aid' } as const
+
+/** A Gift Aid declaration (G1, G7): never edited; a new name or address supersedes it. */
+export const declarations = defineTable('fundraising_declarations', {
+  id: col.id(),
+  accountId: col.account('account_id', { role: 'subject', onMerge: 'alias', nullable: true }),
+  contactEmail: col.email('contact_email', kept),
+  title: col.personal(text('title'), kept),
+  firstName: col.personal(text('first_name'), kept),
+  lastName: col.personal(text('last_name'), kept),
+  house: col.personal(text('house'), kept),
+  postcode: col.personal(text('postcode'), kept),
+  address: col.personal(text('address'), kept),
+  overseas: col.internal(integer('overseas', { mode: 'boolean' }).notNull().default(false)),
+  kind: col.internal(text('kind', { enum: DECLARATION_KINDS }).notNull()),
+  donationId: col.ref('fundraising_donations', { nullable: true }),
+  coversFrom: col.localDate('covers_from').notNull(),
+  madeOn: col.localDate('made_on').notNull(),
+  method: col.internal(text('method', { enum: DECLARATION_METHODS }).notNull()),
+  // The version of the declaration policy the donor was shown (G9).
+  wordingVersionId: col.ref('core_policy_versions'),
+  evidenceFileId: col.ref('core_files', { nullable: true }),
+  recordSentAt: col.timestamp('record_sent_at'),
+  supersedesId: col.ref('fundraising_declarations', { nullable: true }),
+  recordedBy: col.account('recorded_by', { role: 'actor', onMerge: 'alias', nullable: true }),
+  createdAt: col.createdAt(),
+}, {
+  id: 'gdc',
+  realm: 'audience',
+  subject: { account: 'account_id', unlinked: 'staff' },
+  appendOnly: true,
+  extra: t => [
+    uniqueIndex('fundraising_declarations_donation').on(t.donationId).where(sql`donation_id IS NOT NULL`),
+    index('fundraising_declarations_account').on(t.accountId, t.coversFrom),
+    index('fundraising_declarations_email').on(t.contactEmail),
+    check('fundraising_declarations_kind', sql`${t.kind} IN (${inList(DECLARATION_KINDS)})`),
+    check('fundraising_declarations_method', sql`${t.method} IN (${inList(DECLARATION_METHODS)})`),
+    check('fundraising_declarations_single', sql`${t.kind} <> 'single' OR ${t.donationId} IS NOT NULL`),
+    check('fundraising_declarations_title', sql`${t.title} IS NULL OR length(${t.title}) <= 4`),
+    check('fundraising_declarations_names', sql`(${t.firstName} IS NULL OR length(${t.firstName}) <= 35) AND (${t.lastName} IS NULL OR length(${t.lastName}) <= 35)`),
+  ],
+})
+
+/** The one ending of a declaration (G7, G8): gifts received on or after `ends_on` are not covered. */
+export const declarationEnds = defineTable('fundraising_declaration_ends', {
+  declarationId: col.ref('fundraising_declarations').primaryKey(),
+  endsOn: col.localDate('ends_on').notNull(),
+  reason: col.internal(text('reason', { enum: ENDING_REASONS }).notNull()),
+  recordedBy: col.account('recorded_by', { role: 'actor', onMerge: 'alias', nullable: true }),
+  createdAt: col.createdAt(),
+}, {
+  realm: 'audience',
+  subject: { via: 'declaration_id' },
+  appendOnly: true,
+  extra: t => [
+    check('fundraising_declaration_ends_reason', sql`${t.reason} IN (${inList(ENDING_REASONS)})`),
+  ],
+})
+
+/** A Gift Aid claim to HMRC (C1 to C6). Its schedule is built on download and never stored. */
+export const claims = defineTable('fundraising_claims', {
+  id: col.id(),
+  number: col.internal(integer('number').notNull()),
+  state: col.internal(text('state', { enum: CLAIM_STATES }).notNull().default('draft')),
+  upTo: col.localDate('up_to').notNull(),
+  // The current rate while draft; fixed when made ready (C4).
+  ratePercent: col.internal(integer('rate_percent').notNull()),
+  lineCount: col.internal(integer('line_count').notNull().default(0)),
+  donationsMinor: col.minor('donations_minor').notNull().default(0),
+  claimedMinor: col.minor('claimed_minor').notNull().default(0),
+  currency: col.currency('currency').notNull(),
+  readyBy: col.account('ready_by', { role: 'actor', onMerge: 'alias', nullable: true }),
+  hmrcReference: col.internal(text('hmrc_reference')),
+  submittedOn: col.localDate('submitted_on'),
+  submittedBy: col.account('submitted_by', { role: 'actor', onMerge: 'alias', nullable: true }),
+  paidOn: col.localDate('paid_on'),
+  paidMinor: col.minor('paid_minor'),
+  note: col.internal(text('note')),
+  createdBy: col.account('created_by', { role: 'actor', onMerge: 'alias' }),
+  createdAt: col.createdAt(),
+  updatedAt: col.updatedAt(),
+}, {
+  id: 'gcl',
+  realm: 'operational',
+  subject: 'none',
+  extra: t => [
+    uniqueIndex('fundraising_claims_number').on(t.number),
+    // C1: one claim being prepared at a time.
+    uniqueIndex('fundraising_claims_one_open').on(sql`(1)`).where(sql`state IN ('draft', 'ready')`),
+    check('fundraising_claims_state', sql`${t.state} IN (${inList(CLAIM_STATES)})`),
+    check('fundraising_claims_lines', sql`${t.lineCount} BETWEEN 0 AND 1000`),
+    check('fundraising_claims_submitted', sql`${t.state} NOT IN ('submitted', 'paid') OR (${t.hmrcReference} IS NOT NULL AND ${t.submittedOn} IS NOT NULL)`),
+    check('fundraising_claims_paid', sql`${t.state} <> 'paid' OR (${t.paidOn} IS NOT NULL AND ${t.paidMinor} IS NOT NULL)`),
+    check('fundraising_claims_note', sql`${t.note} IS NULL OR length(${t.note}) <= 500`),
+  ],
+})
+
+/**
+ * What a claim holds: a gift once (kind claim), and a gift refunded after it was claimed once more
+ * (kind adjustment, negative). Cancelling a claim deletes its lines, so the unique index frees them.
+ */
+export const claimLines = defineTable('fundraising_claim_lines', {
+  claimId: col.ref('fundraising_claims'),
+  donationId: col.ref('fundraising_donations'),
+  kind: col.internal(text('kind', { enum: CLAIM_LINE_KINDS }).notNull()),
+  amountMinor: col.minor('amount_minor').notNull(),
+  taxMinor: col.minor('tax_minor').notNull(),
+  // The schedule row an aggregated small gift falls in (C2); null for a row of its own.
+  aggregate: col.internal(integer('aggregate')),
+  declarationId: col.ref('fundraising_declarations'),
+  createdAt: col.createdAt(),
+}, {
+  realm: 'operational',
+  subject: 'none',
+  extra: t => [
+    uniqueIndex('fundraising_claim_lines_once').on(t.donationId, t.kind),
+    index('fundraising_claim_lines_claim').on(t.claimId, t.kind),
+    check('fundraising_claim_lines_kind', sql`${t.kind} IN (${inList(CLAIM_LINE_KINDS)})`),
+    check('fundraising_claim_lines_sign', sql`(${t.kind} = 'claim' AND ${t.amountMinor} > 0 AND ${t.taxMinor} >= 0) OR (${t.kind} = 'adjustment' AND ${t.amountMinor} < 0 AND ${t.taxMinor} <= 0)`),
+  ],
+})
+
+export const tables = { funds, campaigns, donations, declarations, declarationEnds, claims, claimLines }
