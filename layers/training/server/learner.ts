@@ -165,7 +165,7 @@ export async function learnerCourse(actor: Actor, slug: string): Promise<Learner
 export interface NextSession { id: string, startsAt: number, placesLeft: number }
 
 /** The soonest published session of a course still taking sign-ups, for a renewal nudge (M1). */
-async function nextSessionOf(courseId: string): Promise<NextSession | null> {
+export async function nextSessionOf(courseId: string): Promise<NextSession | null> {
   const closes = (await useSetting('training.sessions.sign-up-closes-before') as number) * SECOND
   return first<NextSession>(
     'SELECT id, starts_at AS startsAt, max(0, capacity - places_taken) AS placesLeft FROM training_sessions WHERE course_id = ? AND status = \'published\' AND sign_up = \'open\' AND starts_at > ? ORDER BY starts_at LIMIT 1',

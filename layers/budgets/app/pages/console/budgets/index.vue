@@ -14,7 +14,10 @@ watch(data, (d) => { if (d && !year.value) year.value = d.year }, { immediate: t
 const years = computed(() => (data.value?.years ?? []).map(y => ({ value: y, label: text.year(y) })))
 const open = computed(() => (data.value?.budgets ?? []).filter(b => b.state !== 'closed'))
 const closed = computed(() => (data.value?.budgets ?? []).filter(b => b.state === 'closed'))
-const creating = ref(false)
+// A production's Budget tab links here with ?new=production&productionId=… to start its budget.
+const route = useRoute()
+const forProduction = computed(() => route.query.new === 'production' && typeof route.query.productionId === 'string' ? route.query.productionId : undefined)
+const creating = ref(!!forProduction.value)
 
 function describe(b: Row) {
   const parts = [t(`budgets.screens.scopes.${b.scope}`), b.subject && b.subject !== b.name ? b.subject : null, text.state(b.state).label]
@@ -23,6 +26,8 @@ function describe(b: Row) {
 function spent(b: Row) {
   return t('budgets.screens.list.spent-of', { spent: text.money(b.totals.actualMinor + b.totals.committedMinor, b.currency), budgeted: text.money(b.totals.budgetedMinor, b.currency) })
 }
+// The year's budgets and every line's figures as a spreadsheet (BC-37).
+const exportMenu = computed(() => [{ label: t('budgets.screens.list.export'), icon: 'i-lucide-download', to: `/api/budgets/export.csv${year.value ? `?year=${year.value}` : ''}`, external: true }])
 const over = (b: Row) => b.totals.remainingMinor < 0
 const share = (b: Row) => b.totals.budgetedMinor ? Math.min(100, Math.round(100 * (b.totals.actualMinor + b.totals.committedMinor) / b.totals.budgetedMinor)) : 0 // not-policy: a percentage
 </script>
@@ -31,8 +36,8 @@ const share = (b: Row) => b.totals.budgetedMinor ? Math.min(100, Math.round(100 
   <PageFrame :title="t('budgets.navigation.budgets.label')">
     <template #primary>
       <PageActions
-        v-if="data?.canManage"
-        :actions="[{ label: t('budgets.screens.new.title'), icon: 'i-lucide-plus', onSelect: () => { creating = true } }]"
+        :actions="data?.canManage ? [{ label: t('budgets.screens.new.title'), icon: 'i-lucide-plus', onSelect: () => { creating = true } }] : []"
+        :menu="exportMenu"
       />
     </template>
     <template #toolbar>
@@ -105,6 +110,7 @@ const share = (b: Row) => b.totals.budgetedMinor ? Math.min(100, Math.round(100 
     </DataBoundary>
     <BudgetsNewDialog
       v-model:open="creating"
+      :production-id="forProduction"
       @created="(id: string) => navigateTo(`/console/budgets/${id}`)"
     />
   </PageFrame>
