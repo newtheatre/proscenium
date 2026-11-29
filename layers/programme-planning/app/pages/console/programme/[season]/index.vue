@@ -48,6 +48,12 @@ const facts = computed(() => {
 const actions = computed(() => {
   if (!plan.value) return []
   const board = { label: t('programme-planning.board.open'), icon: 'i-lucide-layout-dashboard', to: `/console/programme/${data.value!.season.slug}/board`, lesser: true }
+  const seen = data.value?.may.viewEntries ? [board, { label: t('programme-planning.entries.open'), icon: 'i-lucide-list', to: `/console/programme/${data.value!.season.slug}/entries`, lesser: true }] : [board]
+  if (!data.value?.may.manageEntries || plan.value.state === 'closed') return seen
+  return [
+    { label: t('programme-planning.entry.add'), icon: 'i-lucide-plus', onSelect: () => { adding.value = true } },
+    { label: t('programme-planning.entry.bring'), icon: 'i-lucide-drama', lesser: true, onSelect: () => { bringing.value = true } },
+    ...seen,
   // Screen 10, N5: telling acts by hand, once the plan is published.
   const tell = plan.value.state === 'published' && data.value?.may.publish ? [{ label: t('programme-planning.tell.open'), icon: 'i-lucide-send', lesser: true, onSelect: () => { telling.value = true } }] : []
   if (!data.value?.may.manageEntries || plan.value.state === 'closed') return [board, ...tell]

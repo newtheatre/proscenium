@@ -23,6 +23,7 @@ import receivePost from '../../server/api/governance/handover/[id]/receive.post'
 import incomingTerm from '../../server/listeners/incoming-term'
 import openHandovers from '../../server/tasks/open-handovers'
 import mineGet from '../../server/api/governance/mine.get'
+import incomingCount from '../../server/contributions/core.count/incoming-handover'
 import { decideAccess } from '../../../core/server/interface/access'
 
 const handle = server({
@@ -240,6 +241,20 @@ describe('receiving (GV-14, H4, H5)', () => {
     expect((await req('GET', '/api/governance/mine', undefined, outgoing)).body.handovers).toEqual([])
     expect(await inContext(() => decideAccess(incoming, `/account/posts/handover/${packId}`))).toEqual({ decision: 'allow' })
     expect(await inContext(() => decideAccess(incoming, `/console/governance/handover/${packId}`))).toEqual({ decision: 'not-found' })
+  })
+
+  it('puts a ready pack on the incoming holder\'s members\' home until they receive it', async () => {
+    const outgoing = await someone([], 'Hal Home')
+    const incoming = await someone([], 'Ivy Home')
+    const { postId, packId } = await openedFor(outgoing)
+    await term(postId, incoming, '2027-08-01')
+    const count = (actor: Actor) => inContext(() => incomingCount.value(actor))
+    expect(await count(incoming)).toBe(0)
+    await req('POST', `/api/governance/handover/${packId}/ready`, {}, outgoing)
+    expect(await count(incoming)).toBe(1)
+    expect(await count(outgoing)).toBe(0)
+    expect((await req('POST', `/api/governance/handover/${packId}/receive`, {}, incoming)).status).toBe(200)
+    expect(await count(incoming)).toBe(0)
   })
 
   it('makes a pack still open ready when the grace ends, and the outgoing holder loses it (task-readies-at-grace-end)', async () => {

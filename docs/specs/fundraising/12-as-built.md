@@ -128,7 +128,7 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **Reminders (GR1, GR6).** The daily task tells the lead once, by email and in their inbox, when a planned or drafting application's deadline is within `grants.deadline-notice`, and when an award's report is within `grants.report-notice` of its day. The deadline is an instant, so the notice holds across a clock change. Screen 27 lists reports still due (overdue ones marked) and coming deadlines at the top; the health check warns while any report is overdue, naming the oldest.
 - **Private (GR7).** No public page, search source or audience source reads either table.
 - **Retention.** `fundraising.sweep-retention` also anonymises the contact's name and email on a declined, withdrawn or closed application once `retention.grants` has passed after it ended (`ended_on`, set by the step that finished it). The funder, amounts and dates stay.
-- **Deviations.** `ended_on`, `reason` and `funder_told` are added to part 2's table, to count the retention and keep GR3's facts. Attached files and the Companies picker are not offered yet; the funder is a typed name and `funder_company_id` stays empty. Conditions are shown on the application but not yet on its fund.
+- **Deviations.** `ended_on`, `reason` and `funder_told` are added to part 2's table, to count the retention and keep GR3's facts. Attached files are not offered yet. The Companies picker came later (below). Conditions are shown on the application but not yet on its fund.
 - **Not yet built:** attached files, Companies' merge repointing and showing conditions on the fund.
 
 ## Slice 14: payments from a funder, FR-50, GR5 and M7 (29 November 2026)
@@ -217,3 +217,8 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **The merge.** Fundraising now uses Companies and listens for `companies.company.merged`. A merge repoints `company_id` on gifts and sponsorships and `funder_company_id` on grant applications from the duplicate to the company kept, in one batch. The names written on them (`organisation_name`, `sponsor_name`, `funder_name`) stay as they were.
 - **The undo.** What moved is written down in `fundraising_company_moves`, so the undo event moves back exactly those rows and then forgets them. A gift or grant linked to the company kept after the merge stays with it. Hearing the same merge twice moves nothing more.
 - **Audit.** Each repoint and each undo leaves an `update` entry on the company kept, with the merge id and whether it was an undo.
+
+## A grant's funder from Companies (29 November 2026)
+
+- **The form.** While Companies is on, the application form offers a company as the funder, from the same list a sponsorship's form offers (`GET /api/fundraising/grants/options` now returns `companies`). Choosing one fills in the funder's name if none is typed; the name stays editable and is what the application shows.
+- **Saving.** `funder_company_id` is saved with the application and returned by its GET. A company that is not there is refused with `core.not-found` on `funderCompanyId`. Clearing the choice leaves a typed funder.

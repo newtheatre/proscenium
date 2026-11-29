@@ -47,7 +47,7 @@
   "training.settings.retention.records.label": "Keep ended or lapsed training records for",
   "training.settings.retention.records.help": "Then they are anonymised. Shortening this lets the next clear-out anonymise records that cannot be brought back.",
   "training.settings.retention.evidence.label": "Keep certificates and their files after the training they earned ends for",
-  "training.settings.retention.evidence.help": "Then they are deleted. Shortening this lets the next clear-out delete files that cannot be brought back.",
+  "training.settings.retention.evidence.help": "Then their details and files are removed. Shortening this lets the next clear-out remove files that cannot be brought back.",
   "training.settings.retention.attendance.label": "Keep places on sessions and quiz attempts for",
   "training.settings.retention.attendance.help": "Then they are removed. Shortening this lets the next clear-out remove rows that cannot be brought back.",
   "training.settings.rules.warn-inside-validity": "The warning before training lapses must be shorter than how long a new course stays valid.",
