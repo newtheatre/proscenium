@@ -1,15 +1,16 @@
-// Programme planning's first slice in a real browser (PP-01, PP-02): start a season's plan from the
-// Programme list, add an entry to the tray, and bring a draft production onto the board.
+// Programme planning in a real browser: start a season's plan and fill its tray (PP-01, PP-02), the
+// Day view (PP-03), and an entry accepted, dragged onto a space and published (PP-04, PP-06, PP-07).
 import { test, expect, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
 const grant = (ability: string) => ({ ability, via: 'test' })
 const owner = { kind: 'person', accountId: 'acc_e2eowner', name: 'Browser Tests', assurance: 'strong', reassertedAt: Date.now(), grants: ['core.modules.manage', 'core.settings.manage'].map(grant) }
-const programmer = { kind: 'person', accountId: 'acc_planprogrammer', name: 'Pat Programmer', assurance: 'strong', reassertedAt: Date.now(), grants: ['programme-planning.plan.manage', 'core.production.view', 'core.production.create', 'core.season.manage', 'core.venue.manage'].map(grant) }
+const programmer = { kind: 'person', accountId: 'acc_planprogrammer', name: 'Pat Programmer', assurance: 'strong', reassertedAt: Date.now(), grants: ['programme-planning.plan.manage', 'programme-planning.plan.publish', 'programme-planning.entry.decide', 'core.production.view', 'core.production.create', 'core.season.manage', 'core.venue.manage'].map(grant) }
 const as = (actor: object) => ({ extraHTTPHeaders: { 'x-test-actor': JSON.stringify(actor) } })
 const RUN = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
 const seasonName = `Planning ${RUN}`
 const draftTitle = `Draft Play ${RUN}`
+let seasonId = ''
 
 test.describe.configure({ mode: 'serial' })
 
@@ -23,7 +24,7 @@ test.beforeAll(async ({ playwright }) => {
   const api = await playwright.request.newContext({ baseURL: 'http://localhost:8788', ...as(programmer) })
   const season = await api.post('/api/core/seasons', { data: { name: seasonName, startsOn: '2034-01-01', endsOn: '2034-06-30' } })
   expect(season.status(), await season.text()).toBe(200)
-  const seasonId = (await season.json()).id as string
+  seasonId = (await season.json()).id as string
   const made = await api.post('/api/core/productions', { data: { title: draftTitle, kind: 'own', seasonId } })
   expect(made.status(), await made.text()).toBe(200)
   const venue = await api.post('/api/core/venues', { data: { name: `Board Hall ${RUN}` } })
@@ -88,4 +89,41 @@ test('the board shows a day at a time, spaces across, and moves on fourteen days
   await page.getByRole('button', { name: 'Later' }).click()
   await expect(page.getByRole('heading', { name: '15 January 2034' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Earlier' })).toBeEnabled()
+})
+
+test('a programmer accepts an entry, drags it onto a space and publishes the season', async ({ page }) => {
+  const overview = await page.request.get(`/api/programme-planning/seasons/${seasonId}`)
+  const planId = (await overview.json()).plan.id as string
+  const added = await page.request.post(`/api/programme-planning/plans/${planId}/entries`, { data: { title: 'Night Music', kind: 'own', minutes: 90 }, headers: { 'idempotency-key': `e2e-${RUN}-entry` } })
+  expect(added.status(), await added.text()).toBe(200)
+
+  await visit(page, `/console/programme/${seasonId}/board?day=2034-01-03`)
+  await page.getByRole('button', { name: 'Actions for Night Music' }).click()
+  await page.getByRole('menuitem', { name: 'Accept' }).click()
+  await expect(page.getByText('Night Music accepted. It is now a draft production.')).toBeVisible()
+
+  const handle = page.getByRole('button', { name: 'Drag Night Music onto the board' })
+  const column = page.getByRole('region', { name: `Board Hall ${RUN}` })
+  await column.scrollIntoViewIfNeeded()
+  const grip = (await handle.boundingBox())!
+  const row = (await page.getByRole('listitem').filter({ has: handle }).boundingBox())!
+  const space = (await column.boundingBox())!
+  const from = { x: grip.x + grip.width / 2, y: grip.y + grip.height / 2 }
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(from.x + 20, from.y + 10, { steps: 4 })
+  // The row's top edge lands two hours into the day, which starts at 09:00.
+  await page.mouse.move(space.x + space.width / 2, space.y + 2 * 56 + (from.y - row.y), { steps: 12 })
+  await page.mouse.up()
+  await expect(page.getByText('Night Music placed')).toBeVisible()
+  const placed = page.getByRole('region', { name: 'Placed on this day' })
+  await expect(placed.getByRole('listitem').filter({ hasText: 'Night Music' })).toContainText('11:00')
+  await noViolations(page)
+
+  await page.getByRole('button', { name: 'Publish', exact: true }).click()
+  const review = page.getByRole('dialog')
+  await review.getByRole('button', { name: 'Publish 1 performance' }).click()
+  await expect(review).toBeHidden()
+  await expect(page.getByText('1 performance scheduled').first()).toBeVisible()
+  await expect(placed.getByRole('listitem').filter({ hasText: 'Night Music' })).toContainText('Scheduled')
 })
