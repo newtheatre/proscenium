@@ -2,7 +2,7 @@
 // programme worked out on a board before it is scheduled. This file grows with the build; it
 // declares what the code so far uses.
 import { z } from 'zod'
-import { ability, defineAbilities, defineModule, defineRecords, defineSettings, event, job, point, setting } from '#kit'
+import { ability, defineAbilities, defineModule, defineRecords, defineSettings, event, job, point, setting, task } from '#kit'
 import { tables } from './server/db/schema'
 import { NEEDS_OFFERED, NOTICE_KINDS, RIGHTS, TECH_NEED, WITHDRAWN_REASONS } from './shared/plans'
 
@@ -51,12 +51,17 @@ export default defineModule({
 
   tables,
 
-  // PP-29: a season's board days from another module, such as a festival's own days.
   // N1, N4: telling acts their slots, after a publish and as changes settle.
   jobs: {
     'programme-planning.send-slot-notices': job({ payload: z.object({ planId: z.string(), published: z.boolean().optional() }), lane: 'prompt' }),
   },
 
+  // PP-24: unsuccessful entries past the retention period go, so a shortened period bites within a week.
+  tasks: {
+    'programme-planning.sweep-unsuccessful': task({ weeklyOn: { day: 'monday', at: '04:20' } }),
+  },
+
+  // PP-29: a season's board days from another module, such as a festival's own days.
   points: {
     'programme-planning.board-days': point({ kind: 'code', contract: 'board-days' }),
   },

@@ -174,3 +174,9 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - **By hand (N5, screen 10).** With `programme-planning.notices.send` set to manual, the job sends nothing. "Tell acts" on a published plan's overview (`plan.publish`) shows each act owed a word, what they will read and who will be told (`GET /api/programme-planning/plans/<id>/notices`), and sends them all (`POST`, with the count it showed; a different count refuses with `programme-planning.notice.changed`).
 - **Who (N2, as far as built).** The entry's applicant, while their account stands. An entry with nobody to tell stays owed and says "Nobody to tell yet". The entry's contacts and `programme-planning.entry-contacts` come with `entry_people`.
 - **Deviations.** The two message types are transactional, so there is no `programme-planning.slots` topic to opt out of. Each entry is its own message, rather than one message per person across all their entries.
+
+## As built: keeping unsuccessful entries, PP-24 (29 November 2026)
+
+- **The sweep.** The weekly task `programme-planning.sweep-unsuccessful` (Mondays, 04:20) deletes every declined or withdrawn entry decided longer ago than `programme-planning.retention.unsuccessful`, with its entry windows, needs, slot choices, pencils, placement rows and notice rows, in one unit. Candidates and accepted entries are never touched, and core's performances and productions stay: a withdrawn entry's drafts went when it was withdrawn, and a cancelled performance is core's. The form response is forms' to keep or delete under its own retention.
+- **Shortening.** The setting is `onChange: confirm`, so the settings page asks again before saving, and the next run deletes by the new period.
+- **Not yet:** the confirmation says what will change but not how many entries will go; that needs a way for a setting to state its consequence, which the kit does not have yet.
