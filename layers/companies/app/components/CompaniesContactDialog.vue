@@ -13,7 +13,7 @@ const { $api } = useNuxtApp()
 const form = reactive({ email: '', name: '', role: '', primary: false, receives: [...RECEIVES] as Receives[], dayPhone: '' })
 const receiveItems = RECEIVES.map(value => ({ value, label: t(`companies.receives.${value}`) }))
 
-const { formEl, refusal, submit: send } = useDialogForm(open, () => {
+const { formEl, refusal, submit: send } = useDialogSave(open, () => {
   const c = props.contact
   Object.assign(form, c
     ? { email: c.email ?? '', name: c.name, role: c.role ?? '', primary: c.isPrimary, receives: [...c.receives], dayPhone: c.dayPhone ?? '' }

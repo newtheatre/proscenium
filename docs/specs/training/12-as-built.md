@@ -69,7 +69,7 @@ Where the build departs from, or is narrower than, this specification and the se
 - **Checking.** Verifying or approving writes the `evidence` sign-off, dated the day it was checked, and evaluates the award in the same unit (E1); evidence that expired while it waited is refused (E3). Rejecting needs a reason, which the person sees on their list (E6). Nobody decides their own (`training.own-evidence`), whatever their role.
 - **Qualifications.** With a list on the step, a qualification must be chosen; one not on the list is refused unless the step allows another, and the queue marks it `notOnList` (E7).
 - **Declarations** need a statement; the step's questions, if any, are sent to Forms' `addResponse` against the pinned version in the same unit (E5). A declaration's own end date, if given, brings the record forward as a certificate's does (E9).
-- **The queue** (`GET /api/training/evidence`) lists waiting evidence oldest first on the courses where the person may verify, filterable by kind and course, and marks what has waited past `training.evidence.chase-after` as overdue (E8). The console home card and the weekly digest come with the screens and the digest job.
+- **The queue** (`GET /api/training/evidence`) lists waiting evidence oldest first on the courses where the person may verify, filterable by kind and course, and marks what has waited past `training.evidence.chase-after` as overdue (E8). The console home card is "Training's home cards" below; the weekly digest is TR-26, later.
 - **Notifications.** `training.evidence-submitted` goes to the holders of `training.evidence.verify` at the course (optional, topic `training.records`); `training.evidence-decided` tells the person the outcome and cannot be switched off.
 - **Not yet:** deleting evidence files on erasure and in the retention sweep, and adding them to a person's download.
 
@@ -159,3 +159,17 @@ Where the build departs from, or is narrower than, this specification and the se
 - **The preview** shows the chosen section (the one last kept, or picked with "Preview") as M10 draws it, in a frame the width of a phone.
 - **A published version's** lesson is listed with a preview but no handles, menu or Save, under "This version is published, so its lesson cannot change."
 - **Not yet:** images in a section, uploads to Stream and their states (TR-55 to TR-57), and refusing to publish a video without its caption note.
+
+## Training's home cards, 28 November 2026
+
+Five `core.home-card` contributions, each absent while its count is nought:
+
+| Card | Home | Ability | Count | Says, and goes to |
+| --- | --- | --- | --- | --- |
+| `training.evidence` | console, today | `training.evidence.verify` | `training.evidence-waiting` | "4 certificates and declarations to check", to K9 |
+| `training.sessions` | console, today | `training.session.manage` | `training.sessions-unmarked` | "2 sessions have attendance to mark", to K3's Needs marking view |
+| `training.lapsing` | console, information | `training.record.view` | `training.lapsing-soon` (held records lapsing within K5's first window, 30 days) | "7 training records lapse in the next 30 days", to K5's Lapsing view |
+| `training.mine` | members, information | `training.course.view` | `training.members-home` (M1's cards: lapsed or ending records, places, courses part-way, evidence turned down) | M1's most urgent card with its action, and "N more" to M1 |
+| `training.teaching` | members, information | `training.teaching.view` | `training.teaching-waiting` (people part-way through the person's courses and sessions to mark) | "3 people are waiting for you to sign them off", to M7 |
+
+The weekly digest (TR-26) stays later, as the stories say: the cards do its job for now.
