@@ -1,10 +1,11 @@
 // The sweep (part 3, "Sweeps and reminders"), every 15 minutes: finished calls become Done, long-past
-// drafts go, and the people called are reminded (N4) and nudged (A2). Each step is safe to repeat.
+// drafts go, the people called are reminded (N4) and nudged (A2), and unconfirmed rooms flagged (B6). Each step is safe to repeat.
 import { sql } from 'drizzle-orm'
 import { all, nowMs, useSetting, type UnitView } from '#kit'
-import { notify } from '#modules/core'
+import { holdersOf, notify } from '#modules/core'
 import { giveUpRoom } from './rooms'
 import { callTexts, lineFor, type Person } from './telling'
+import { callWords } from './words'
 
 const NUDGE_BEFORE = 48 * 3_600_000 // not-policy: rule A2's 48 hours
 
@@ -69,7 +70,20 @@ async function nudge(unit: UnitView, at: number): Promise<number> {
   return due.length
 }
 
-export async function sweep(unit: UnitView): Promise<{ done: number, expired: number, reminded: number, nudged: number }> {
+/** B6: a published call whose room is still requested within rehearsals.rooms.warn-before; its managers hear once. */
+async function unconfirmed(unit: UnitView, at: number): Promise<number> {
+  const before = (await useSetting('rehearsals.rooms.warn-before') as number) * 1000 // not-policy: seconds to milliseconds
+  const due = await all<{ id: string }>('SELECT id FROM rehearsals_calls WHERE state = \'published\' AND room_state = \'requested\' AND starts_at > ? AND starts_at <= ? ORDER BY id', at, at + before)
+  for (const { id } of due) {
+    const managers = await holdersOf('rehearsals.schedule.manage', ['rehearsals.call', id])
+    if (!managers.length) continue
+    const w = await callWords(id)
+    await notify(unit, 'rehearsals.manager.room-unconfirmed', { to: managers, variables: { production: w.production, call: w.call, when: w.when, room: w.room || 'The room', slug: w.slug, callId: id }, dedupeKey: `room-unconfirmed:${id}`, subject: ['rehearsals.call', id] })
+  }
+  return due.length
+}
+
+export async function sweep(unit: UnitView): Promise<{ done: number, expired: number, reminded: number, nudged: number, unconfirmed: number }> {
   const at = nowMs()
-  return { done: await finish(unit, at), expired: await expire(unit, at), reminded: await remind(unit, at), nudged: await nudge(unit, at) }
+  return { done: await finish(unit, at), expired: await expire(unit, at), reminded: await remind(unit, at), nudged: await nudge(unit, at), unconfirmed: await unconfirmed(unit, at) }
 }

@@ -5,11 +5,20 @@ export const notificationTopics = [{ id: 'rehearsals.calls', side: 'members' as 
 
 const text = 'text' as const
 const callLink = '/account/rehearsals/{{ callId }}'
-const managerLink = '/members/productions/{{ slug }}?tab=rehearsals&call={{ callId }}'
+const managerLink = '/members/productions/{{ slug }}?tab=rehearsals.rehearsals&call={{ callId }}'
 const aboutCall = { production: text, call: text, when: text, slug: text, callId: text }
 const told = { category: 'transactional' as const, ...members }
 
 export const notificationTypes = [{
+  // R2, R3: a sent report, or a note added after it, for rehearsals.reports.send-to's people.
+  id: 'rehearsals.report.sent',
+  category: 'optional' as const,
+  ...members,
+  topic: 'rehearsals.calls',
+  link: '/members/productions/{{ slug }}',
+  variables: { ...aboutCall, report: text },
+  wording: { 'en-GB': { subject: 'Rehearsal report: {{ call }}, {{ when }}', body: 'The rehearsal report for **{{ call }}** ({{ production }}, {{ when }}).\n\n{{ report }}', action: 'Open the production' } },
+}, {
   // S1, S2, S3: one message each when a sheet is issued, holding only the person's own calls.
   id: 'rehearsals.sheet.yours',
   ...told,
@@ -36,6 +45,13 @@ export const notificationTypes = [{
   link: callLink,
   variables: { ...aboutCall, note: text },
   wording: { 'en-GB': { subject: 'Cancelled: {{ call }}, {{ when }}', body: '**{{ call }}** for {{ production }} on {{ when }} is cancelled.\n\n{{ note }}', action: 'See the schedule' } },
+}, {
+  // L1: the production cancelled or withdrawn, once to each person, listing the calls they had.
+  id: 'rehearsals.production.cancelled',
+  ...told,
+  link: '/account/rehearsals',
+  variables: { production: text, slug: text, calls: text },
+  wording: { 'en-GB': { subject: 'Rehearsals cancelled: {{ production }}', body: '{{ production }} has been cancelled, so its rehearsals are too. These were your calls:\n\n{{ calls }}', action: 'See your calls' } },
 }, {
   // N2: someone taken off a published call they had been told about.
   id: 'rehearsals.call.uncalled',
@@ -70,6 +86,20 @@ export const notificationTypes = [{
   link: managerLink,
   variables: { ...aboutCall, person: text, note: text },
   wording: { 'en-GB': { subject: 'Cannot come: {{ person }}, {{ call }}', body: '{{ person }} cannot make **{{ call }}** ({{ production }}, {{ when }}).\n\n{{ note }}\n\nThey are still called; you decide what changes.', action: 'Open the call' } },
+}, {
+  // B6: a published call's room is still awaiting a decision close to the day; once per call.
+  id: 'rehearsals.manager.room-unconfirmed',
+  category: 'transactional' as const,
+  ...members,
+  link: managerLink,
+  variables: { ...aboutCall, room: text },
+  wording: {
+    'en-GB': {
+      subject: 'Room not confirmed: {{ call }}, {{ when }}',
+      body: 'The room for **{{ call }}** ({{ production }}, {{ when }}) is still waiting for a decision: {{ room }} has not been confirmed.\n\nThe people called see "room to be confirmed". Ask whoever manages the room, or choose another room or time.',
+      action: 'Open the call',
+    },
+  },
 }, {
   // B5: a call's room was declined, expired, bumped or cancelled; the people called are not told.
   id: 'rehearsals.manager.room-lost',
