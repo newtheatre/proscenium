@@ -5,11 +5,12 @@ import { changeSetting, createUnit, newId, setAccessProvider, setClock } from '#
 import { call, inContext, person, rows, server, testAccess } from '../../../../tests/integration/helpers'
 import myCalls from '../../server/api/rehearsals/me/calls/index.get'
 import respond from '../../server/api/rehearsals/me/calls/[id]/response.post'
+import others from '../../server/api/rehearsals/me/calls/[id]/others.get'
 import feed from '../../server/contributions/core.calendar-feed/calls'
 import { sweep } from '../../server/sweep'
 import { DAY, NOV_24, at, castMember, code, grantedManager, kind, manager, ok, positions, production, ready, req } from './stage'
 
-const mine = server({ 'GET /api/rehearsals/me/calls': myCalls, 'POST /api/rehearsals/me/calls/:id/response': respond })
+const mine = server({ 'GET /api/rehearsals/me/calls': myCalls, 'POST /api/rehearsals/me/calls/:id/response': respond, 'GET /api/rehearsals/me/calls/:id/others': others })
 const sm = manager()
 const as = (accountId: string) => person([], { accountId })
 async function me<T = any>(accountId: string, method: string, path: string, body?: unknown): Promise<{ status: number, body: T }> {
@@ -66,6 +67,27 @@ describe('my rehearsals (I-14; V1, A1)', () => {
     expect(await rows('SELECT account_id, type_key FROM core_notifications WHERE type_key = \'rehearsals.manager.cannot-come\' AND subject_id = ?', theirs)).toEqual([{ account_id: lead, type_key: 'rehearsals.manager.cannot-come' }])
     expect((await me(newId('acc'), 'POST', `/api/rehearsals/me/calls/${theirs}/response`, { response: 'seen' })).status).toBe(404)
     expect(ok(await me(ann, 'GET', '/api/rehearsals/me/calls')).calls[0].response).toBe('seen')
+  })
+})
+
+describe('who else is called (M2; V2)', () => {
+  it('names the others on a call, at their own times, only to someone called and only while the team sees the whole schedule', async () => {
+    setClock(NOV_24)
+    const { productionId } = await production()
+    const [ann, ben, cat] = [await castMember(productionId, 'Ann'), await castMember(productionId, 'Ben'), await castMember(productionId, 'Cat')]
+    const kindId = await kind()
+    const id = ok(await req(sm, 'POST', '/api/rehearsals/calls', { ...callBody(productionId, kindId, 25), people: [...named(ann), { accountId: ben, fromAt: at(25, 20), untilAt: at(25, 21) }, ...named(cat)] })).callId
+    expect((await me(ann, 'GET', `/api/rehearsals/me/calls/${id}/others`)).status).toBe(404)
+    ok(await req(sm, 'POST', `/api/rehearsals/calls/${id}/publish`, {}))
+
+    expect(ok(await me(ann, 'GET', `/api/rehearsals/me/calls/${id}/others`)).others).toEqual([
+      { name: 'Cat', fromAt: null, untilAt: null },
+      { name: 'Ben', fromAt: at(25, 20), untilAt: at(25, 21) },
+    ])
+    expect((await me(newId('acc'), 'GET', `/api/rehearsals/me/calls/${id}/others`)).status).toBe(404)
+    await setting('rehearsals.schedule.team-sees', 'own')
+    expect(ok(await me(ann, 'GET', `/api/rehearsals/me/calls/${id}/others`)).others).toBeNull()
+    await setting('rehearsals.schedule.team-sees', 'full')
   })
 })
 
