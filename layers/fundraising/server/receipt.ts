@@ -3,6 +3,7 @@
 import { first, localDate, nowMs, refuse, type UnitView } from '#kit'
 import { notify, notifyAddress } from '#modules/core'
 import type { OwnerEntry, Part } from '#modules/payments'
+import { recordedRow } from './recording'
 import { wordsFor } from './words'
 
 export interface DonationRow { id: string, account_id: string | null, contact_email: string | null, amount_minor: number, refunded_minor: number, currency: string, fund_id: string, campaign_id: string | null, production_id: string | null, channel: string, state: string, intent_id: string | null, reference: string | null }
@@ -25,17 +26,18 @@ async function thank(unit: UnitView, gift: DonationRow, receivedOn: string): Pro
   else if (gift.contact_email) await notifyAddress(unit, 'fundraising.donation-thanks', { address: gift.contact_email, variables, dedupeKey: gift.id, record })
 }
 
-/** Payments' settle: the pending gift is received, its reference the next in turn. */
+/** Payments' settle: the pending gift is received, its reference the next in turn. A gift being recorded has no intent of its own. */
 export async function receive(unit: UnitView, part: Part): Promise<OwnerEntry[]> {
-  const gift = await donationFor(part)
-  if (!gift || gift.state !== 'pending' || gift.intent_id !== part.intentId || gift.amount_minor !== part.amountMinor)
+  const recorded = recordedRow(part.record)
+  const gift = recorded ?? await donationFor(part)
+  if (!gift || gift.state !== 'pending' || gift.intent_id !== (recorded ? null : part.intentId) || gift.amount_minor !== part.amountMinor)
     refuse(NOT_WAITING.code, NOT_WAITING.reason, { status: 409 })
-  const receivedOn = await localDate()
+  const receivedOn = recorded && part.receivedOn ? part.receivedOn : await localDate()
   unit.add({
     sql: `UPDATE fundraising_donations SET state = 'received', received_on = ?, updated_at = ?,
       reference = ${NEXT_REFERENCE}
-      WHERE id = ? AND state = 'pending' AND intent_id = ?`,
-    params: [receivedOn, nowMs(), gift!.id, part.intentId],
+      WHERE id = ? AND state = 'pending' AND ${recorded ? "intent_id IS NULL AND channel = 'recorded'" : 'intent_id = ?'}`,
+    params: [receivedOn, nowMs(), gift!.id, ...(recorded ? [] : [part.intentId])],
   }).expect(1, NOT_WAITING)
   unit.announce('fundraising.donation.received', {
     donationId: gift!.id, fundId: gift!.fund_id, campaignId: gift!.campaign_id, productionId: gift!.production_id,
