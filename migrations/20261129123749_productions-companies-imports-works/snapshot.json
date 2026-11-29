@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "e063e686-583c-4877-9f04-85ef6ec34a34",
+  "id": "f034dd9d-003c-4648-81b0-6873a97b33ec",
   "prevIds": [
-    "e3d12971-ed2f-437d-83be-80a1bb93a734"
+    "02065881-c2f0-4a23-9ea3-c28f3f054d02"
   ],
   "ddl": [
     {
@@ -288,6 +288,10 @@
     },
     {
       "name": "box_office_tickets",
+      "entityType": "tables"
+    },
+    {
+      "name": "budgets_awards",
       "entityType": "tables"
     },
     {
@@ -9184,6 +9188,196 @@
     },
     {
       "table": "box_office_tickets",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "production_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "company_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "line_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "title",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "amount_minor",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "paid_as",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "conditions",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "state",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'draft'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "respond_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "claim_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "note",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "offered_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "responded_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "offered_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "responded_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "closed_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_awards",
       "name": "updated_at",
       "type": "integer",
       "notNull": true,
@@ -44371,6 +44565,60 @@
       "entityType": "indexes"
     },
     {
+      "table": "budgets_awards",
+      "name": "budgets_awards_line",
+      "columns": [
+        {
+          "value": "line_id",
+          "isExpression": false
+        },
+        {
+          "value": "state",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "budgets_awards_production",
+      "columns": [
+        {
+          "value": "production_id",
+          "isExpression": false
+        },
+        {
+          "value": "state",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "budgets_awards_company",
+      "columns": [
+        {
+          "value": "company_id",
+          "isExpression": false
+        },
+        {
+          "value": "state",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "budgets_budgets",
       "name": "budgets_budgets_production",
       "columns": [
@@ -54037,6 +54285,36 @@
       "entityType": "fks"
     },
     {
+      "table": "budgets_awards",
+      "name": "fk_budgets_awards_production_id_core_productions_id_fk",
+      "columns": [
+        "production_id"
+      ],
+      "tableTo": "core_productions",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "fk_budgets_awards_line_id_budgets_lines_id_fk",
+      "columns": [
+        "line_id"
+      ],
+      "tableTo": "budgets_lines",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "budgets_budgets",
       "name": "fk_budgets_budgets_production_id_core_productions_id_fk",
       "columns": [
@@ -60988,6 +61266,15 @@
       "entityType": "pks"
     },
     {
+      "table": "budgets_awards",
+      "name": "budgets_awards_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
       "table": "budgets_budgets",
       "name": "budgets_budgets_pk",
       "columns": [
@@ -64150,6 +64437,48 @@
       "table": "box_office_tickets",
       "name": "box_office_tickets_requirement",
       "value": "\"requirement_ref\" IS NULL OR \"requirement_account_id\" IS NOT NULL OR \"requirement_evidence_id\" IS NOT NULL",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "budgets_awards_amount",
+      "value": "\"amount_minor\" > 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "budgets_awards_title",
+      "value": "length(\"title\") BETWEEN 1 AND 80",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "budgets_awards_conditions",
+      "value": "\"conditions\" IS NULL OR length(\"conditions\") <= 2000",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "budgets_awards_note",
+      "value": "\"note\" IS NULL OR length(\"note\") <= 500",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "budgets_awards_state",
+      "value": "\"state\" IN ('draft', 'offered', 'accepted', 'declined', 'withdrawn', 'closed')",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "budgets_awards_paid_as",
+      "value": "\"paid_as\" IN ('receipts', 'lump-sum')",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "budgets_awards_withdrawn",
+      "value": "\"state\" <> 'withdrawn' OR \"note\" IS NOT NULL",
       "entityType": "checks"
     },
     {
