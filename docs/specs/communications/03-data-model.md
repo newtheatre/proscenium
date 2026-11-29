@@ -210,8 +210,8 @@ In the one batch identity's erasure runs:
 | Table | What happens |
 | --- | --- |
 | communications\_subscriptions | Rows deleted: those for the account, and email-subject rows for every address verified on it |
-| communications\_consent\_records | `account_id` and `email` cleared, `statement` redacted. The row remains as a count |
-| communications\_campaign\_recipients | `account_id` and `email` cleared |
+| communications\_consent\_records | `email` cleared, `statement` redacted; `account_id` stays, naming the anonymised account (the platform's tombstone). The row remains as a count |
+| communications\_campaign\_recipients | `email` cleared; `account_id` stays, naming the anonymised account |
 
 No erasure hold is contributed: nothing here must outlive the person. Core's suppression hash is what stops later mail to the address, including from a re-import.
 

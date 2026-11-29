@@ -55,7 +55,8 @@ describe('the audience-source point (COM-19)', () => {
     const sources = await inContext(() => audienceSources('members'))
     expect(sources.map(s => s.key)).toEqual(expect.arrayContaining(['communications.production-team', 'communications.role-holders', 'communications.ability-holders', 'communications.members']))
     expect(sources.find(s => s.key === 'communications.production-team')).toMatchObject({ module: 'communications', side: 'members', notices: true, ability: 'core.production.view', abilityOn: 'production' })
-    expect(await inContext(() => audienceSources('audience'))).not.toContainEqual(expect.objectContaining({ module: 'communications' }))
+    // A list's subscribers are on the list's side, so that source is offered on both.
+    expect((await inContext(() => audienceSources('audience'))).filter(s => s.module === 'communications').map(s => s.key)).toEqual(['communications.list-subscribers'])
   })
 
   it('reads role holders, ability holders and members, as accounts and nothing else', async () => {
