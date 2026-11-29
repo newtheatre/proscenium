@@ -17,6 +17,7 @@ interface Provider {
   found?: { ok: true, issuer: string, authoriseUrl: string, tokenUrl: string } | { ok: false, problem: string } | null
   secret: { saved: boolean, hint: string | null, start: string | null }
   callbackUrl: string
+  calendarCallbackUrl?: string
   missing: ('client-id' | 'secret' | 'label' | 'discovery')[]
 }
 
@@ -262,6 +263,27 @@ async function copy(text: string) {
                   color="neutral"
                   variant="outline"
                   @click="copy(p.callbackUrl)"
+                />
+              </div>
+            </UFormField>
+            <UFormField
+              v-if="p.calendarCallbackUrl"
+              :label="t('core.sign-in-providers.calendar-redirect')"
+              :help="t('core.sign-in-providers.calendar-redirect.help', { provider: p.label })"
+            >
+              <div class="flex gap-2">
+                <UInput
+                  :model-value="p.calendarCallbackUrl"
+                  readonly
+                  class="min-w-0 flex-1"
+                  :ui="{ base: 'font-mono text-xs' }"
+                />
+                <UButton
+                  :label="t('core.sign-in-providers.copy')"
+                  icon="i-lucide-copy"
+                  color="neutral"
+                  variant="outline"
+                  @click="copy(p.calendarCallbackUrl)"
                 />
               </div>
             </UFormField>
