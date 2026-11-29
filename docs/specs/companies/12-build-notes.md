@@ -66,3 +66,7 @@ What the build has settled that the parts above leave open, slice by slice.
 - `companies_merges` records what moved, so `POST /api/companies/<survivor>/merges/<merge>/undo` puts exactly that back within `companies.merges.undo-for`: the engagements and contacts return, ended contacts reopen, the primary is restored and the archive state is as it was. An undo is refused once the company kept has itself been merged. `companies.company.merged` fires once each way.
 - Other modules that hold a company id (Programme planning's entries) follow the event; none rewrites yet. Merging an archived company is allowed; merging into one is not.
 - **CO-11** is not built: core erasure skips per-row columns, so a private hirer's company is not anonymised with its account yet.
+
+## Calls on festival sheets
+
+- **Part 4.** Companies contributes `companies.calls` to `festival.sheet-section` and so `uses` Festival. A venue-day sheet lists the calls that start in that space on that operating day, for engagements not cancelled, in time order: the time, the company's public name, the call (an `other` call by its label), and the company's primary contact with their day phone. The section shows to holders of `companies.engagement.view`; the phone is left blank unless the viewer holds `companies.contact.manage`, as on the company's page. The spec's `companies.contact.view-details` is not an ability yet. Tested in `layers/companies/tests/integration/schedule.test.ts`.

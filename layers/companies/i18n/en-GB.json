@@ -453,5 +453,11 @@
   "companies.merge.preview": "{engagements} engagements and {contacts} contacts will move to {name}.",
   "companies.merge.preview-ended": "{count} people already act for both, so they stay as they are at the company kept.",
   "companies.merge.button": "Merge",
-  "companies.merge.done": "{name} merged into {into}"
+  "companies.merge.done": "{name} merged into {into}",
+  "companies.sheet.calls": "Company calls",
+  "companies.sheet.time": "Time",
+  "companies.sheet.company": "Company",
+  "companies.sheet.call": "Call",
+  "companies.sheet.contact": "Contact on the day",
+  "companies.sheet.phone": "Phone"
 }

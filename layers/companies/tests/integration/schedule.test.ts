@@ -4,7 +4,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { newId, setAccessProvider, setClock } from '#kit'
 import type { Actor } from '#kit'
-import { call, person, rows, server, setModule, testAccess } from '../../../../tests/integration/helpers'
+import { call, inContext, person, rows, server, setModule, testAccess } from '../../../../tests/integration/helpers'
 import { house, NOV_16, ready } from '../../../box-office/tests/integration/stage'
 import companiesPost from '../../server/api/companies/index.post'
 import contactsPost from '../../server/api/companies/[id]/contacts.post'
@@ -16,6 +16,7 @@ import callDelete from '../../server/api/companies/engagements/[id]/calls/[call]
 import peoplePost from '../../server/api/companies/engagements/[id]/people.post'
 import personPatch from '../../server/api/companies/engagements/[id]/people/[person].patch'
 import personDelete from '../../server/api/companies/engagements/[id]/people/[person].delete'
+import sheetCalls from '../../server/contributions/festival.sheet-section/calls'
 
 const app = server({
   'POST /api/companies': companiesPost,
@@ -128,5 +129,22 @@ describe('company people (CO-24, D3)', () => {
     const stranger = person([])
     expect((await req(stranger, 'POST', `${s.base}/people`, { name: 'Gatecrasher' })).status).toBe(403)
     expect((await req(stranger, 'GET', `${s.base}/schedule`)).status).toBe(403)
+  })
+})
+
+describe('calls on a festival venue-day sheet (part 4)', () => {
+  it('lists a space\'s calls for the day in order with the day-of contact, the phone only for contact managers', async () => {
+    const s = await stage('Sheet Players')
+    await rows('UPDATE companies_contacts SET day_phone = \'07700 900123\' WHERE account_id = ?', s.contact.accountId)
+    await req(admin, 'POST', `${s.base}/calls`, { kind: 'get-out', spaceId: s.spaceId, startsAt: DEC_1 + 22 * HOUR, endsAt: DEC_1 + 23 * HOUR })
+    await req(admin, 'POST', `${s.base}/calls`, { kind: 'other', label: 'Sound check', spaceId: s.spaceId, startsAt: DEC_1 + 9 * HOUR, endsAt: DEC_1 + 10 * HOUR })
+    await req(admin, 'POST', `${s.base}/calls`, { kind: 'get-in', spaceId: s.spaceId, startsAt: DEC_1 + 33 * HOUR, endsAt: DEC_1 + 34 * HOUR })
+    const seen = await inContext(() => sheetCalls.rows(s.spaceId, '2026-12-01'), admin)
+    expect(seen).toEqual([
+      ['09:00 to 10:00', 'Sheet Players', 'Sound check', 'Contact', '07700 900123'],
+      ['22:00 to 23:00', 'Sheet Players', 'Get-out', 'Contact', '07700 900123'],
+    ])
+    const viewer = person(['companies.engagement.view'])
+    expect((await inContext(() => sheetCalls.rows(s.spaceId, '2026-12-01'), viewer)).map(r => r[4])).toEqual([null, null])
   })
 })
