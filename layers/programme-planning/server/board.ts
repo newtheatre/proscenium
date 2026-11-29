@@ -10,17 +10,17 @@ import { BOARD_MAX_DAYS } from '../shared/board'
 import type { BoardDay, BoardItem, BoardSpace } from '../shared/board'
 import type { Plan } from './plans'
 import type { BoardDayChoice, BoardDays } from './points/board-days'
+import { BOARD_ORDER, PERFORMABLE } from './spaces'
 import { warningsIn } from './warnings'
 
 const BOARD_MAX_SPACES = 30 // not-policy: occupancy's own bound (O3)
 
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) // not-policy: a day in milliseconds
 
-/** The spaces a show can be put in, in the theatre's own order. Planning profiles (screen 11) will narrow it. */
+/** The spaces a show can be put in that are on the board, in its order (screen 11). */
 export function boardSpaces(): Promise<BoardSpace[]> {
-  return all<BoardSpace>(`SELECT s.id, s.name, v.name AS venue, s.exclusive FROM core_spaces s JOIN core_venues v ON v.id = s.venue_id
-    WHERE s.state = 'active' AND s.performable = 1 AND v.state = 'active'
-    ORDER BY v.name, v.id, s.sort, s.name LIMIT ${BOARD_MAX_SPACES}`)
+  return all<BoardSpace>(`SELECT s.id, s.name, v.name AS venue, s.exclusive ${PERFORMABLE} AND coalesce(pf.on_board, 1) = 1
+    ${BOARD_ORDER} LIMIT ${BOARD_MAX_SPACES}`)
 }
 
 /** The fourteen-day stretch of the plan's board holding a day, counted from the board's first day, and the days either side of it. */
