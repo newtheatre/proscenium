@@ -2,7 +2,8 @@
 // with the lines, categories and payment routes they may choose and their approved requests a claim may fulfil.
 import { can, defineRoute, refuse } from '#kit'
 import { myRequests, offeredLines } from '../../requests'
-import { myClaims, payRoutes } from '../../claims'
+import { payRoutes } from '../../claims'
+import { myClaims } from '../../claims-mine'
 import { listCategories } from '../../categories'
 
 export default defineRoute({ ability: 'signed-in', rateLimit: 'default' }, async (_event, { actor }) => {

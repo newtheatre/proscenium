@@ -22,6 +22,8 @@ import readyPost from '../../server/api/governance/handover/[id]/ready.post'
 import receivePost from '../../server/api/governance/handover/[id]/receive.post'
 import incomingTerm from '../../server/listeners/incoming-term'
 import openHandovers from '../../server/tasks/open-handovers'
+import mineGet from '../../server/api/governance/mine.get'
+import { decideAccess } from '../../../core/server/interface/access'
 
 const handle = server({
   'POST /api/governance/bodies': bodiesPost,
@@ -39,6 +41,7 @@ const handle = server({
   'POST /api/governance/handover/:id/items/:itemId/tick': tickPost,
   'POST /api/governance/handover/:id/ready': readyPost,
   'POST /api/governance/handover/:id/receive': receivePost,
+  'GET /api/governance/mine': mineGet,
 })
 const MANAGE = ['governance.body.manage', 'governance.post.manage', 'governance.term.view', 'governance.term.manage', 'governance.handover.manage']
 const START = Date.parse('2026-08-01T11:00:00Z')
@@ -223,6 +226,20 @@ describe('receiving (GV-14, H4, H5)', () => {
     expect(pack).toMatchObject({ state: 'received', incoming: 'Ines In', outgoing: 'Otto Out' })
     expect((await req('POST', `/api/governance/handover/${packId}/notes`, { heading: 'Late', body: 'Too late' }, outgoing)).body.code).toBe('governance.handover.received')
     expect((await req('POST', `/api/governance/handover/${packId}/items/${item}/tick`, { done: true }, incoming)).status).toBe(200)
+  })
+
+  it('reaches an incoming holder with nothing else in the console through Your posts', async () => {
+    const outgoing = await someone([], 'Rita Ready')
+    const incoming = await someone([], 'Nell New')
+    const { postId, packId } = await openedFor(outgoing)
+    await term(postId, incoming, '2027-08-01')
+    expect((await req('GET', '/api/governance/mine', undefined, incoming)).body.handovers).toEqual([])
+    await req('POST', `/api/governance/handover/${packId}/ready`, {}, outgoing)
+    const [post] = await rows<{ name: string }>('SELECT name FROM governance_posts WHERE id = ?', postId)
+    expect((await req('GET', '/api/governance/mine', undefined, incoming)).body.handovers).toEqual([{ id: packId, postName: post!.name, state: 'ready' }])
+    expect((await req('GET', '/api/governance/mine', undefined, outgoing)).body.handovers).toEqual([])
+    expect(await inContext(() => decideAccess(incoming, `/account/posts/handover/${packId}`))).toEqual({ decision: 'allow' })
+    expect(await inContext(() => decideAccess(incoming, `/console/governance/handover/${packId}`))).toEqual({ decision: 'not-found' })
   })
 
   it('makes a pack still open ready when the grace ends, and the outgoing holder loses it (task-readies-at-grace-end)', async () => {

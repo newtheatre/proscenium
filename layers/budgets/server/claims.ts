@@ -7,6 +7,7 @@ import { accountLabel, holdersOf, notify, stageUpload } from '#modules/core'
 import { financeYearOf } from '#modules/finance'
 import { requireLine, theatreCurrency } from './budgets'
 import { formatMoney } from './money'
+import { lockedTo, withinAward } from './award-limits'
 
 export type ClaimState = 'draft' | 'submitted' | 'returned' | 'approved' | 'declined' | 'withdrawn' | 'voided' | 'paid'
 
@@ -101,9 +102,10 @@ export function budgetsOf(items: readonly Item[]): string[] {
   return [...new Set(items.map(i => i.budgetId).filter((b): b is string => !!b))]
 }
 
-/** Who may approve on which budgets: all of them for the treasurer, else those the actor holds. */
-export async function heldBudgets(actor: Actor, budgetIds: readonly string[]): Promise<{ any: boolean, held: Set<string> }> {
+/** Who may approve on which budgets: all of them for the treasurer, else those the actor holds. A claim against an award is its manager's (BC-39). */
+export async function heldBudgets(actor: Actor, budgetIds: readonly string[], awardId?: string | null): Promise<{ any: boolean, held: Set<string> }> {
   const any = (await can(actor, 'budgets.claim.approve-any')).allowed
+  if (awardId) return { any, held: new Set((await can(actor, 'budgets.award.manage')).allowed ? budgetIds : []) }
   const held = new Set<string>()
   for (const id of budgetIds) if (any || (await can(actor, 'budgets.budget.hold', ['budgets.budget', id])).allowed) held.add(id)
   return { any, held }
@@ -114,7 +116,7 @@ export async function mayView(actor: Actor, claim: Claim, items?: Item[]): Promi
   if (await isClaimant(claim, actor)) return true
   if ((await can(actor, 'budgets.claim.view-all')).allowed) return true
   if (claim.state === 'draft') return false
-  const { held } = await heldBudgets(actor, budgetsOf(items ?? await itemsOf(claim.id)))
+  const { held } = await heldBudgets(actor, budgetsOf(items ?? await itemsOf(claim.id)), claim.awardId)
   return held.size > 0
 }
 
@@ -206,8 +208,9 @@ function retotal(unit: UnitView, claimId: string): void {
 
 const whileEditable = "claim_id IN (SELECT id FROM budgets_claims WHERE id = ? AND state IN ('draft', 'returned'))"
 
-export async function addItem(unit: UnitView, actor: Actor, claim: Claim, input: ItemInput): Promise<string> {
+export async function addItem(unit: UnitView, actor: Actor, claim: Claim, sent: ItemInput): Promise<string> {
   await requireOwnEditable(actor, claim)
+  const input = await lockedTo(claim, sent)
   const categoryId = await checkItem(input)
   const id = newId('eci')
   unit.add({
@@ -226,9 +229,10 @@ export async function requireItem(claim: Claim, itemId: string | undefined): Pro
   return item!
 }
 
-export async function updateItem(unit: UnitView, actor: Actor, on: { claim: Claim, item: Item }, input: ItemInput): Promise<void> {
+export async function updateItem(unit: UnitView, actor: Actor, on: { claim: Claim, item: Item }, sent: ItemInput): Promise<void> {
   const { claim, item } = on
   await requireOwnEditable(actor, claim)
+  const input = await lockedTo(claim, sent)
   const categoryId = await checkItem(input)
   unit.add({
     sql: `UPDATE budgets_claim_items SET spent_on = ?, description = ?, supplier = ?, amount_minor = ?, line_id = ?, category_id = ?, no_receipt_reason = ?, updated_at = ?
@@ -295,7 +299,8 @@ async function submitProblems(items: readonly Item[]): Promise<Record<string, st
 /** The approvers a new claim is waiting on: holders of its budgets, or the treasurer when none hold them. */
 export async function approversOf(claim: Claim, items: readonly Item[]): Promise<string[]> {
   const out = new Set<string>()
-  for (const budgetId of budgetsOf(items)) for (const id of await holdersOf('budgets.budget.hold', ['budgets.budget', budgetId])) out.add(id)
+  if (claim.awardId) for (const id of await holdersOf('budgets.award.manage')) out.add(id)
+  else for (const budgetId of budgetsOf(items)) for (const id of await holdersOf('budgets.budget.hold', ['budgets.budget', budgetId])) out.add(id)
   if (!out.size) for (const id of await holdersOf('budgets.claim.approve-any')) out.add(id)
   if (claim.claimantId) out.delete(claim.claimantId)
   return [...out]
@@ -310,6 +315,7 @@ export async function submit(unit: UnitView, actor: Actor, claim: Claim, input: 
   const items = await itemsOf(claim.id)
   const problems = await submitProblems(items)
   if (Object.keys(problems).length) refuse('budgets.claim.incomplete', 'Finish the claim before submitting it.', { status: 422, fields: problems })
+  await withinAward(claim)
   const at = nowMs()
   const number = claim.number ?? await takeNumber(unit)
   unit.add({ sql: 'UPDATE budgets_claims SET number = ? WHERE id = ? AND number IS NULL', params: [number, claim.id] })
@@ -382,14 +388,4 @@ export async function marksOf(claim: Claim, items: readonly Item[]): Promise<{ l
     lateItems: items.filter(i => i.spentOn < cutoff).map(i => i.id),
     notAskedFirst: expected !== null && !claim.requestId && claim.totalMinor > expected,
   }
-}
-
-export interface ClaimSummary { id: string, number: string | null, title: string, state: ClaimState, currency: string, totalMinor: number, approvedMinor: number | null, submittedAt: number | null, createdAt: number }
-const SUMMARY = 'c.id, c.number, c.title, c.state, c.currency, c.total_minor AS totalMinor, c.approved_minor AS approvedMinor, c.submitted_at AS submittedAt, c.created_at AS createdAt'
-
-/** The person's own claims, open ones first, newest first. */
-export async function myClaims(accountId: string): Promise<ClaimSummary[]> {
-  return all<ClaimSummary>(
-    `SELECT ${SUMMARY} FROM budgets_claims c WHERE c.claimant_id IN (${accountScopeSql('?1')})
-      ORDER BY c.state NOT IN ('draft', 'returned', 'submitted', 'approved'), c.created_at DESC`, accountId)
 }

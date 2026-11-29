@@ -1,5 +1,6 @@
 // Governance's handover (GV-12 to GV-14): a manager writes a post's checklist and opens its pack early;
-// the outgoing holder adds a note and marks it ready; the incoming holder receives it. Axe on each screen.
+// the outgoing holder adds a note and marks it ready; the incoming holder, not yet in the console, receives it
+// from Your posts. Axe on each screen.
 import { test, expect, type Browser, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
@@ -27,7 +28,7 @@ async function noViolations(page: Page) {
   expect(results.violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(' | ')}`)).toEqual([])
 }
 
-// Both already use the console as holders of another post; an incoming holder who does not reaches the pack later (as-built).
+// The outgoing holder uses the console as a holder; the incoming one holds nothing yet and comes in through Your posts.
 const holder = (accountId: string, name: string) => ({ kind: 'person', accountId, name, assurance: 'strong', reassertedAt: stamp, grants: ['governance.term.view', 'governance.handover.write'].map(grant) })
 async function pageAs(browser: Browser, actor: object): Promise<Page> {
   return (await browser.newContext({ extraHTTPHeaders: as(actor) })).newPage()
@@ -102,9 +103,10 @@ test.describe.serial('handover', () => {
     expect(recorded.ok(), await recorded.text()).toBe(true)
     await api.dispose()
 
-    const page = await pageAs(browser, holder(incomingId, `Ines Incoming ${stamp}`))
-    await visit(page, '/console/governance/handover')
+    const page = await pageAs(browser, { kind: 'person', accountId: incomingId, name: `Ines Incoming ${stamp}`, assurance: 'strong', reassertedAt: stamp, grants: [] })
+    await visit(page, '/account/posts')
     await page.getByRole('link', { name: new RegExp(postName) }).click()
+    await expect(page).toHaveURL(/\/account\/posts\/handover\//)
     await expect(page.getByRole('heading', { name: 'Suppliers', level: 3 })).toBeVisible()
     await page.getByRole('button', { name: 'Mark as received' }).first().click()
     await page.getByRole('dialog').getByRole('button', { name: 'Mark as received' }).click()
