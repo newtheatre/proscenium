@@ -85,6 +85,7 @@ describe('quizzes (TR-42 to TR-45; Q1 to Q6)', () => {
     expect(read.status, JSON.stringify(read.body)).toBe(200)
     expect(JSON.stringify(read.body.definition)).not.toMatch(/"answer"|passMark/)
     expect(read.body.state).toMatchObject({ tries: 2, used: 0, passed: false })
+    expect(read.body.today).toMatch(/^\d{4}-\d{2}-\d{2}$/)
 
     const wrong = { exit: 'right', alone: true }
     const first = await req(person, 'POST', `/api/training/courses/${courseId}/steps/${stepId}/quiz`, { answers: wrong })
@@ -103,7 +104,7 @@ describe('quizzes (TR-42 to TR-45; Q1 to Q6)', () => {
     const pass = await req(person, 'POST', `/api/training/courses/${courseId}/steps/${stepId}/quiz`, { answers: { exit: 'left', alone: false } })
     expect(pass.status, JSON.stringify(pass.body)).toBe(200)
     expect(pass.body).toMatchObject({ score: 2, outOf: 2, passed: true })
-    expect(pass.body.questions).toEqual([{ questionId: 'exit', correct: true, feedback: 'Yes' }, { questionId: 'alone', correct: true }])
+    expect(pass.body.questions).toEqual([{ questionId: 'exit', label: 'Question exit', correct: true, feedback: 'Yes' }, { questionId: 'alone', label: 'Question alone', correct: true }])
     expect(pass.body.recordId).toBeNull()
     expect(await rows('SELECT kind, attempt_id FROM training_sign_offs WHERE account_id = ?', person.accountId)).toEqual([{ kind: 'quiz', attempt_id: pass.body.attemptId }])
     expect((await req(person, 'POST', `/api/training/courses/${courseId}/steps/${stepId}/quiz`, { answers: { exit: 'left', alone: false } })).body.code).toBe('training.quiz.passed')
