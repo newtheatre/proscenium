@@ -13,7 +13,7 @@ const DAY = 86_400_000 // not-policy: unit of time
 const WINDOW_DAYS = 62 // not-policy: rule F2's widest window
 
 /** The survivor of a row's account, so rows of merged accounts read as their survivor's. */
-const owner = (column: string) => sql.raw(`coalesce((SELECT a.merged_into_id FROM core_accounts a WHERE a.id = ${column}), ${column})`)
+export const owner = (column: string) => sql.raw(`coalesce((SELECT a.merged_into_id FROM core_accounts a WHERE a.id = ${column}), ${column})`)
 const among = (column: string, people: string[]): SQL => sql`${owner(column)} IN (SELECT value FROM json_each(${JSON.stringify(people)}))`
 
 export interface PersonRows { unmarked: Unmarked | null, changedAt: number | null, checkedTo: string | null, lines: LineRow[], exceptions: ExceptionRow[], imported: Record<string, ImportSpan[]> }
