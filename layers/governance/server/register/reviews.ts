@@ -37,11 +37,13 @@ export async function ownersOf(doc: Pick<DueDocument, 'ownerPostId' | 'ownerAcco
 export async function sendDigest(unit: UnitView, accountId: string, docs: DueDocument[]): Promise<void> {
   const lines = docs.map(d => `- ${d.title}, by ${dayInWords(d.nextReviewOn)}`).join('\n')
   await notify(unit, 'governance.document-review-due', { to: accountId, variables: { documents: lines }, dedupeKey: `review-due:${await today()}` })
+  unit.audit(docs.map(d => ({ action: 'update', record: ['governance.document', d.id] as const, detail: { reviewDigest: true } })))
 }
 
 export function markWarned(unit: UnitView, doc: DueDocument): void {
   unit.add({ sql: 'UPDATE governance_documents SET review_warned_for = ?, updated_at = ? WHERE id = ? AND next_review_on = ? AND review_warned_for IS NOT next_review_on', params: [doc.nextReviewOn, nowMs(), doc.id, doc.nextReviewOn] })
     .expect(1, { code: 'governance.document.warned', reason: 'This review was told a moment ago.' })
+  unit.audit({ action: 'update', record: ['governance.document', doc.id], detail: { reviewWarnedFor: doc.nextReviewOn } })
   unit.announce('governance.document.review-due', { documentId: doc.id, kind: doc.kind, nextReviewOn: doc.nextReviewOn }, { record: ['governance.document', doc.id] })
 }
 
@@ -49,6 +51,7 @@ export function markWarned(unit: UnitView, doc: DueDocument): void {
 export async function announceLapse(unit: UnitView, doc: DueDocument): Promise<void> {
   unit.add({ sql: 'UPDATE governance_documents SET lapse_announced_for = ?, updated_at = ? WHERE id = ? AND next_review_on = ? AND lapse_announced_for IS NOT next_review_on', params: [doc.nextReviewOn, nowMs(), doc.id, doc.nextReviewOn] })
     .expect(1, { code: 'governance.document.lapse-announced', reason: 'This lapse was announced a moment ago.' })
+  unit.audit({ action: 'update', record: ['governance.document', doc.id], detail: { lapseAnnouncedFor: doc.nextReviewOn } })
   unit.announce('governance.document.lapsed', { documentId: doc.id, kind: doc.kind, recordType: doc.recordType, recordId: doc.recordId }, { record: ['governance.document', doc.id] })
   const to = [...new Set([...await ownersOf(doc), ...await holdersOf('governance.document.manage')])]
   if (!to.length) return
