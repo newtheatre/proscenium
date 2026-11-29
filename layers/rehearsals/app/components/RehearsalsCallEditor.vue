@@ -1,5 +1,5 @@
 <!-- The call editor (screen P2), a side panel over the planner: kind, day and times, a room or a place
-     in words, the running order's units and the people named directly, and notes. Warnings show after
+     in words, the running order's units, the people named directly, own times and notes. Warnings show after
      saving and never stop it. A draft can be published or deleted; a published call cancelled with a note. -->
 <script setup lang="ts">
 import { parseTime } from '@internationalized/date'
@@ -200,6 +200,11 @@ async function cancel() {
             multiple
           />
         </UFormField>
+        <RehearsalsCallTimes
+          v-model="form"
+          :call="call"
+          :name-of="nameOf"
+        />
         <UFormField
           name="notes"
           :label="t('rehearsals.planner.notes')"
