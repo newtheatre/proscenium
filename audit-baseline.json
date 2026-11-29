@@ -83,7 +83,6 @@
     "route POST /api/calendar-feed/me/reset",
     "route POST /api/core/access-scheme/people",
     "route POST /api/core/credentials",
-    "route POST /api/core/imports",
     "route POST /api/core/me/access/confirm",
     "route POST /api/core/me/access/options-seen",
     "route POST /api/core/me/addresses",
