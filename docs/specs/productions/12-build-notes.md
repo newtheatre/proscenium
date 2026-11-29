@@ -48,6 +48,19 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
 - The Overview shows the leads as "who to ask" and the next three schedule entries; tasks and the
   latest show report join with their stories. The Team tab has no contact sheet until PD-08.
 
+## Availability's groups (part 4)
+
+- **Three contributions** to `availability.group`, one prefix each:
+  - `productions.team:<production>`: the whole current team.
+  - `productions.department:<production>:<department slug>`: one department of the team.
+  - `productions.position:<production>:<position id>`: one position on the team.
+  They live in `server/groups.ts` and `server/contributions/availability.group/`. Productions lists Availability in `uses`, so the groups appear only while it is on.
+- **Members** are the current team (no leaving date) of a production not cancelled, as a subquery, with a merged person given as their survivor.
+- **Who may plan.** A current lead on the production (the `productions.team-lead` fact), or a holder of `productions.team.manage` on it.
+- **Listing.** A planner's picker lists every production with a current team they may plan for. A person's own groups name "The production's leads" as who plans for them.
+- **Labels.** A team is the production's title; a department or position is the title and its name, such as "Hamlet: Lighting".
+- **Tests.** `layers/productions/tests/integration/groups.test.ts`.
+
 ## Not built yet
 
 - PD-07 (offer credited people), PD-08 (contact sheet), the PD-09 daily job, PD-10 (telling the
