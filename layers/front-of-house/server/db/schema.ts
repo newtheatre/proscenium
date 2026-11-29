@@ -252,6 +252,10 @@ export const assignments = defineTable('front_of_house_assignments', {
   movedAt: col.timestamp('moved_at'),
   // The merge that released this assignment because both accounts were on the shift (part 3).
   freedByMerge: col.internal(text('freed_by_merge')),
+  // FH-51: shadowing someone on this shift, extra to its places; the lead confirms it after check-in.
+  shadowing: col.internal(integer('shadowing', { mode: 'boolean' }).notNull().default(false)),
+  shadowConfirmedBy: col.account('shadow_confirmed_by', { role: 'actor', onMerge: 'alias', nullable: true }),
+  shadowConfirmedAt: col.timestamp('shadow_confirmed_at'),
   createdAt: col.createdAt(),
   updatedAt: col.updatedAt(),
 }, {
@@ -267,6 +271,7 @@ export const assignments = defineTable('front_of_house_assignments', {
     check('front_of_house_assignments_source', sql`${t.source} IN ('sign-up', 'assigned', 'cover')`),
     check('front_of_house_assignments_reason', sql`${t.releaseReason} IS NULL OR length(${t.releaseReason}) <= 300`),
     check('front_of_house_assignments_minutes', sql`${t.minutesWorked} IS NULL OR ${t.minutesWorked} >= 0`),
+    check('front_of_house_assignments_shadow', sql`(${t.shadowConfirmedAt} IS NULL) = (${t.shadowConfirmedBy} IS NULL) AND (${t.shadowConfirmedAt} IS NULL OR ${t.shadowing} = 1)`),
   ],
 })
 

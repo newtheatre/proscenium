@@ -10,10 +10,13 @@ const { day } = useDates()
 const act = useTrainingAct()
 const { toRefusal } = useRefusal()
 const toast = useToast()
-const [{ data, status, error, refresh }, { data: sent, refresh: refreshSent }] = await Promise.all([
+interface Held { competencyId: string, title: string, slug: string, until: number | null, heldBy: string | null }
+const [{ data, status, error, refresh }, { data: sent, refresh: refreshSent }, { data: held }] = await Promise.all([
   useAPI<{ records: RecordView[] }>('/api/training/me/records', { key: 'training:me:records' }),
   useAPI<{ evidence: EvidenceView[] }>('/api/training/me/evidence', { key: 'training:me:evidence', default: () => ({ evidence: [] }) }),
+  useAPI<{ competencies: Held[] }>('/api/training/me/competencies', { key: 'training:me:competencies', default: () => ({ competencies: [] }) }),
 ])
+const heldLine = (c: Held) => [c.until ? t('training.ways.held-until', { date: day(c.until) }) : t('training.ways.held'), c.heldBy].filter(Boolean).join(' · ')
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 
 const STANDING: Record<RecordView['standing'], 'success' | 'warning' | 'danger' | 'neutral'> = { current: 'success', expiring: 'warning', lapsed: 'danger', superseded: 'neutral', revoked: 'neutral' }
@@ -59,6 +62,21 @@ const trail = computed(() => [{ label: t('training.navigation.home.label'), to: 
         </template>
         <div class="space-y-8">
           <RefusalNotice :refusal="refusal" />
+          <PageSection
+            v-if="held?.competencies.length"
+            :title="t('training.mine.competencies')"
+          >
+            <RecordList :label="t('training.mine.competencies')">
+              <RecordListItem
+                v-for="c in held.competencies"
+                :key="c.competencyId"
+                icon="i-lucide-badge-check"
+                :name="c.title"
+                :description="heldLine(c)"
+                :to="`/members/training/competencies/${encodeURIComponent(c.slug)}`"
+              />
+            </RecordList>
+          </PageSection>
           <PageSection :title="t('training.mine.records')">
             <EmptyState
               v-if="!d.records.length"

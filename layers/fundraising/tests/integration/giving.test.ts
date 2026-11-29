@@ -18,7 +18,7 @@ import thanksGet from '../../server/api/fundraising/give/[token]/index.get'
 import payPost from '../../server/api/fundraising/give/[token]/pay.post'
 import checkPost from '../../server/api/fundraising/give/[token]/check.post'
 import donationsGet from '../../server/api/fundraising/donations/index.get'
-import donationGet from '../../server/api/fundraising/donations/[id].get'
+import donationGet from '../../server/api/fundraising/donations/[id]/index.get'
 
 const NOV_24 = Date.UTC(2026, 10, 24, 12) // not-policy: a test's moment
 const handle = server({
@@ -131,7 +131,7 @@ describe('giving online', () => {
     expect(await rows("SELECT count(*) AS n FROM core_events WHERE name = 'fundraising.donation.received'")).toEqual([{ n: 1 }])
 
     const thanks = await req('GET', `/api/fundraising/give/${token}`, undefined, anonymous)
-    expect(thanks.body).toEqual({ state: 'received', reference: expect.stringMatching(/^G-/), amountMinor: 2500, currency: 'GBP', fund: 'General fund', receivedOn: '2026-11-24' })
+    expect(thanks.body).toEqual({ state: 'received', reference: expect.stringMatching(/^G-/), amountMinor: 2500, currency: 'GBP', fund: 'General fund', receivedOn: '2026-11-24', giftAid: 'none', addGiftAid: null })
     expect((await req('GET', '/api/fundraising/give/not-a-real-token', undefined, anonymous)).status).toBe(404)
     expect((await req('POST', `/api/fundraising/give/${token}/pay`, {}, anonymous)).body.code).toBe('fundraising.give.not-waiting')
     expect((await req('POST', `/api/fundraising/give/${token}/check`, {}, anonymous)).status).toBe(200)

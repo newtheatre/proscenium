@@ -1,0 +1,65 @@
+<!-- A venue-day sheet (C5, VD-2 to VD-5): the running order, other modules' sections and the day's
+     notes, read live. Printing gives one A4 page, black on white, with the time it was printed. -->
+<script setup lang="ts">
+import type { Sheet } from '../../../../../../../shared/sheet'
+
+definePageMeta({ layout: 'console' })
+
+const { t } = useT()
+const { dayNamed, time } = useDates()
+const route = useRoute()
+const path = computed(() => `/api/festival/sheet/${encodeURIComponent(String(route.params.id))}/${encodeURIComponent(String(route.params.space))}/${encodeURIComponent(String(route.params.date))}`)
+const { data, status, error, refresh } = await useAPI<Sheet>(() => path.value, { key: `festival:sheet:${path.value}` })
+const printedAt = ref(Date.now())
+function print() {
+  printedAt.value = Date.now()
+  void nextTick(() => window.print())
+}
+const actions = computed(() => [{ label: t('festival.sheet.print'), icon: 'i-lucide-printer', onSelect: print }])
+
+useSeoMeta({ title: () => data.value ? `${data.value.space}, ${dayNamed(data.value.operatingDay)}` : t('festival.sheets.title') })
+</script>
+
+<template>
+  <PageFrame
+    :title="data?.space ?? t('festival.sheets.title')"
+    :description="data ? [dayNamed(data.operatingDay), data.venue === data.space ? null : data.venue, data.festival].filter(Boolean).join(' · ') : undefined"
+    :trail="[{ label: t('festival.sheets.title'), to: `/console/festival/${route.params.id}/sheets` }]"
+  >
+    <template #primary>
+      <PageActions :actions="actions" />
+    </template>
+    <DataBoundary
+      :data="data"
+      :status="status"
+      :error="error"
+      @retry="refresh()"
+    >
+      <template #default="{ data: d }">
+        <p class="hidden text-sm print:block">
+          {{ t('festival.sheet.printed', { time: time(printedAt) }) }}
+        </p>
+        <div class="space-y-8 print:space-y-4">
+          <PageSection :title="t('festival.sheet.running.title')">
+            <FestivalRunningOrder :items="d.running" />
+          </PageSection>
+          <PageSection
+            v-for="s in d.sections"
+            :key="s.id"
+            :title="t(s.label)"
+          >
+            <FestivalSheetSection :section="s" />
+          </PageSection>
+          <PageSection :title="t('festival.sheet.notes.title')">
+            <FestivalSheetNotes
+              :notes="d.notes"
+              :can-note="d.canNote"
+              :post="`${path}/notes`"
+              @added="refresh()"
+            />
+          </PageSection>
+        </div>
+      </template>
+    </DataBoundary>
+  </PageFrame>
+</template>

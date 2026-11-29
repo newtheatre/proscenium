@@ -127,6 +127,12 @@ export function requestCache(event: H3Event): KitContext['cache'] {
   return cache
 }
 
+/** The route as declared (`POST /api/box-office/orders/:id/cancel`), or its path with any link token taken out. */
+function routeName(event: H3Event): string {
+  const matched = (event.context as { matchedRoute?: { path?: string } }).matchedRoute?.path
+  return `${event.method.toUpperCase()} ${matched ?? withoutTokens(event.path.split('?')[0]!)}`
+}
+
 function moduleOfPath(path: string): string | undefined {
   return /^\/api\/([a-z][a-z0-9-]*)(\/|$|\?)/.exec(path)?.[1]
 }
@@ -181,6 +187,7 @@ export function defineRoute<I extends z.ZodType | undefined = undefined, R = unk
     const module = moduleOfPath(event.path) ?? decl.module
     if (!module || !registry.modules.has(module)) throw new Refusal('core.not-found', 'There is nothing here.', { status: 404 })
     context.module = module
+    context.source = { kind: 'route', name: routeName(event) }
     if (!(await isEnabled(module))) throw new Refusal('core.not-found', 'There is nothing here.', { status: 404 })
 
     const provider = useAccessProvider()
@@ -280,7 +287,7 @@ export function defineRoute<I extends z.ZodType | undefined = undefined, R = unk
       await unit.commit()
     }
     else if (idempotency) {
-      await context.env.DB.prepare('INSERT OR REPLACE INTO core_idempotency_keys (key, route, account_id, request_hash, status, response, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(idempotency.key, idempotency.route, actor.accountId ?? null, idempotency.hash, 200, JSON.stringify(body), nowMs()).run() // not-policy: HTTP OK
+      await context.env.DB.prepare('INSERT OR REPLACE INTO core_idempotency_keys (key, route, account_id, request_hash, status, response, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(idempotency.key, idempotency.route, actor.accountId ?? null, idempotency.hash, 200, JSON.stringify(body), nowMs()).run() // not-policy: HTTP OK // outside-unit: the replay record of a request whose unit has committed
     }
     if (context.practice && (!reads || decl.practice === 'ticks') && (await afterPracticeChange({ path: event.path.split('?')[0]!, body })).length)
       setResponseHeader(event, PRACTICE_TICKED_HEADER, '1')
