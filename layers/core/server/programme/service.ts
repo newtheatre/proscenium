@@ -6,6 +6,7 @@ import type { GuardQuestion } from '../points/change-guard'
 import { sql } from 'drizzle-orm'
 import { all, first, newId, nowMs, refuse, useSetting } from '#kit'
 import type { Actor, UnitView } from '#kit'
+import { productions } from '../db/domain'
 import { assertTerm } from '../vocabularies/service'
 import { orderWarnings, type WarningLevel } from './guidance'
 import { changeImpact, firstRefusal, runGuards, syncProductionDates } from './performances'
@@ -422,7 +423,8 @@ export async function updateProduction(unit: UnitView, id: string, input: Partia
   unit.add(sql`UPDATE core_productions SET ${sql.join(sets, sql`, `)} WHERE id = ${id} AND state = ${row.state} AND ${categoryGuard} AND ${seasonGuard}`)
     .expect(1, binding ? { code: 'core.production.in-season-collection', reason: `It is in ${binding}, which is for its present season only.`, remedy: `Remove it from ${binding} first.` } : CATEGORY_REFUSED)
   const fields = [...changed.filter(([, , pub]) => pub).map(([key]) => key as string), ...(slugChanged ? ['slug'] : [])]
-  unit.audit({ action: 'update', record: ['core.production', id], detail: { fields } })
+  const after = Object.fromEntries([...changed.map(([key, column]) => [column, value(input[key])]), ...(slugChanged ? [['slug', input.slug]] : [])])
+  unit.audit({ action: 'update', record: ['core.production', id], detail: { fields }, change: { table: productions, before: row, after } })
   if (row.state === 'published' && fields.length) unit.announce('core.production.updated', { productionId: id, fields }, { record: ['core.production', id] })
   return fields
 }

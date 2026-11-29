@@ -2,7 +2,7 @@
 // campaign the page was opened from, who is giving, then the payment. Starting makes a pending gift and its link; paying goes to the
 // provider's card form here, or its own page and back to the thanks page.
 export interface GiveCampaign { id: string, slug: string, title: string, open: boolean, fund: { id: string, name: string }, listAmounts: 'none' | 'band' | 'exact', listNames: boolean }
-export interface GiveOptions { presets: number[], minMinor: number, maxMinor: number, currency: string, online: boolean, funds: { id: string, name: string, purpose: string | null, isDefault: boolean }[], campaign: GiveCampaign | null }
+export interface GiveOptions { presets: number[], minMinor: number, maxMinor: number, currency: string, online: boolean, funds: { id: string, name: string, purpose: string | null, isDefault: boolean }[], campaign: GiveCampaign | null, giftAid: GiftAidOffer | null }
 export interface CardStep { kind: 'client-secret', provider: string, secret: string, publishableKey: string }
 
 export async function useGive() {
@@ -21,6 +21,7 @@ export async function useGive() {
   const mayShowAmount = computed(() => !!campaign.value?.listNames && campaign.value.listAmounts !== 'none' && !!form.acknowledgeAs.trim())
 
   const form = reactive({ amountMinor: null as number | null, other: false, fundId: param('fund'), name: '', email: '', acknowledgeAs: '', message: '', showAmount: false })
+  const giftAid = useGiftAidDeclaration()
   const challenge = ref('')
   const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
   const card = ref<CardStep | null>(null)
@@ -38,7 +39,7 @@ export async function useGive() {
     if (!form.amountMinor) errors.push({ name: 'amountMinor', message: t('fundraising.give.amount-needed') })
     else if (o && (form.amountMinor < o.minMinor || form.amountMinor > o.maxMinor)) errors.push({ name: 'amountMinor', message: t('fundraising.give.amount-range') })
     if (!viewer.value.signedIn && !form.email.trim()) errors.push({ name: 'email', message: t('fundraising.give.email-needed') })
-    return errors
+    return [...errors, ...giftAid.validate()]
   }
 
   async function begin(): Promise<string> {
@@ -55,6 +56,7 @@ export async function useGive() {
         email: viewer.value.signedIn ? undefined : form.email.trim(),
         acknowledgeAs: form.acknowledgeAs.trim() || undefined,
         message: form.message.trim() || undefined,
+        giftAid: giftAid.body(options.data.value?.giftAid ?? null),
       },
     })
     token.value = started.token
@@ -78,5 +80,5 @@ export async function useGive() {
     }
   }
 
-  return { options, campaign, mayShowAmount, fund, purpose, form, challenge, refusal, card, token, choose, validate, give, signedIn: computed(() => viewer.value.signedIn) }
+  return { options, campaign, mayShowAmount, fund, purpose, form, declaration: giftAid.declaration, challenge, refusal, card, token, choose, validate, give, signedIn: computed(() => viewer.value.signedIn) }
 }
