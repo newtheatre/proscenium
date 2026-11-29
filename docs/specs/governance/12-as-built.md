@@ -474,3 +474,32 @@ options except seat-booking schemes (`GET /api/governance/requirement-options`, 
 summary lists them. A stored requirement no longer offered stays selected and reads "A requirement no
 longer offered".
 
+
+## Health checks, home cards and figures (GV-20)
+
+**Health** gains four checks beside "Minutes not written", each a warning with a link to put it right:
+
+- **Committee page may be out of date** (`governance.committee-out-of-date`) names the listed bodies with no term of the new committee year once the grace has passed (the public notice's rule, GV-05.3, so it is quiet while that notice is switched off).
+- **Empty seats** (`governance.posts-vacant`): posts of live bodies with fewer holders in office today than seats.
+- **Lapsed documents** (`governance.documents-lapsed`): documents in force past their review date. Retired documents and drafts never count.
+- **Holders who no longer meet a requirement** (`governance.holders-unmet`): one line per holder and post, asked through `core.requirement` today. The holder keeps the term; staff decide.
+
+**Home cards** on the console home, each absent while its count is nought:
+
+- "Your handover" (`governance.handover`, for `governance.handover.write`): packs still open for their outgoing holder, and packs marked ready for someone holding a term of the post from the pack's year.
+- "Documents due" (`governance.documents-due`, for `governance.document.view`): the person's documents, named or owned by a post they hold today, that are lapsed or within `governance.documents.due-warning`.
+- "Feedback waiting" (`governance.feedback`, for `governance.feedback.triage`): new reports.
+
+**Figures** on `core.measure`, all `level`:
+
+- `governance.documents-overdue`, documents due for review: inside the warning, not yet lapsed;
+- `governance.documents-lapsed`;
+- `governance.feedback-open`: new, acknowledged or forwarded;
+- `governance.posts-vacant`.
+
+The two document figures break down by `governance.document-kind`.
+
+**Deviations.**
+
+- **Figures answer for today only.** Past states of terms, documents and reports are not kept, so a figure answers only for a period that reaches today, with today's level, and answers `unsupported` for an earlier period or for any scope. For the same reason `governance.posts-vacant` has no `committee-year` breakdown.
+- **"Your handover" is on the console home**, beside the handover pages, rather than the members' home.

@@ -182,12 +182,22 @@ export default defineModule({
       { id: 'governance.my-meetings', target: 'account' as const, side: 'members' as const, ability: 'signed-in', component: 'GovernanceMyMeetings', order: 39, to: '/account/meetings', icon: 'i-lucide-calendar-days', count: 'governance.my-meetings', hideEmpty: true },
       { id: 'governance.my-actions', target: 'account' as const, side: 'members' as const, ability: 'signed-in', component: 'GovernanceMyActions', order: 40, to: '/account/actions', icon: 'i-lucide-square-check-big', count: 'governance.my-actions', hideEmpty: true },
     ],
-    'core.count': [{ id: 'governance.mine', file: 'mine' }, { id: 'governance.my-meetings', file: 'my-meetings' }, { id: 'governance.my-actions', file: 'my-actions' }, { id: 'governance.committee-home', file: 'committee-home' }],
+    'core.count': [
+      { id: 'governance.mine', file: 'mine' }, { id: 'governance.my-meetings', file: 'my-meetings' }, { id: 'governance.my-actions', file: 'my-actions' }, { id: 'governance.committee-home', file: 'committee-home' },
+      { id: 'governance.my-handover', file: 'my-handover' }, { id: 'governance.documents-due', file: 'documents-due' }, { id: 'governance.feedback-waiting', file: 'feedback-waiting' },
+    ],
     // The members' home: the next meeting and open actions, for whoever has either.
-    'core.home-card': [{ id: 'governance.committee', home: 'members', ability: 'signed-in', component: 'GovernanceCommitteeHomeCard', urgency: 'info', count: 'governance.committee-home' }],
+    // GV-20: a handover to write or receive, documents due for their owner, and new feedback for triagers.
+    'core.home-card': [
+      { id: 'governance.committee', home: 'members', ability: 'signed-in', component: 'GovernanceCommitteeHomeCard', urgency: 'info', count: 'governance.committee-home' },
+      { id: 'governance.handover', home: 'console', ability: 'governance.handover.write', component: 'GovernanceHandoverHomeCard', urgency: 'today', count: 'governance.my-handover' },
+      { id: 'governance.documents-due', home: 'console', ability: 'governance.document.view', component: 'GovernanceDocumentsHomeCard', urgency: 'today', count: 'governance.documents-due' },
+      { id: 'governance.feedback', home: 'console', ability: 'governance.feedback.triage', component: 'GovernanceFeedbackHomeCard', urgency: 'info', count: 'governance.feedback-waiting' },
+    ],
+    'core.measure': ['documents-overdue', 'documents-lapsed', 'feedback-open', 'posts-vacant'].map(file => ({ id: `governance.${file}`, file })),
     'core.calendar-feed': [{ id: 'governance.meetings', file: 'meetings', from: ['governance_bodies.name', 'governance_meetings.kind', 'governance_meetings.place', 'core_spaces.name', 'core_venues.name'] }],
     'core.person-busy': [{ id: 'governance' }],
-    'core.health-check': [{ id: 'governance.minutes-unwritten', file: 'minutes-unwritten' }],
+    'core.health-check': ['minutes-unwritten', 'committee-out-of-date', 'posts-vacant', 'documents-lapsed', 'holders-unmet'].map(file => ({ id: `governance.${file}`, file })),
     'core.requirement': [{ id: 'governance.member-of', file: 'member-of' }, { id: 'governance.post-holder', file: 'post-holder' }],
     // A holder who has not yet said whether they are named publicly is asked on My account (GV-06.1).
     'core.account-notice': [{ id: 'governance.listing', file: 'listing' }],

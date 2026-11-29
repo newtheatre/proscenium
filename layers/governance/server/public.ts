@@ -10,7 +10,7 @@ import { mayBeOutOfDate } from './term-dates'
 const DAY = 86_400 // not-policy: seconds in a day
 
 /** GV-05.3: the newest start among a body's terms, so a term of the new committee year clears the notice. */
-async function outOfDate(bodyId: string, on: string): Promise<boolean> {
+export async function bodyOutOfDate(bodyId: string, on: string): Promise<boolean> {
   const yearEnd = await useSetting('core.organisation.year-end') as string | null
   if (!yearEnd || !await useSetting('governance.committee.out-of-date-notice')) return false
   const grace = Math.floor((await useSetting('governance.handover.grace') as number) / DAY)
@@ -25,7 +25,7 @@ async function publicBody(body: { id: string, name: string, description: string 
     id: body.id,
     name: body.name,
     description: body.description,
-    outOfDate: await outOfDate(body.id, on),
+    outOfDate: await bodyOutOfDate(body.id, on),
     posts: listed.map((p): PublicPost => {
       const holders = terms.filter(t => t.postId === p.id).map(t => ({ name: t.showName ? t.name : null, bio: t.showName ? t.bio : null }))
       return { key: p.key, name: p.name, description: p.description, roleAddress: p.roleAddress, holders, vacant: !holders.length }

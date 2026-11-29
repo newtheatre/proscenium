@@ -6,8 +6,12 @@ import { accountScopeSql } from '#kit/accounts'
 import { canonicalAccount } from '#modules/core'
 import { LAST_DAY } from './terms'
 
-const IN_OFFICE = `FROM governance_terms t LEFT JOIN governance_term_ends e ON e.term_id = t.id JOIN governance_posts p ON p.id = t.post_id
+export const IN_OFFICE = `FROM governance_terms t LEFT JOIN governance_term_ends e ON e.term_id = t.id JOIN governance_posts p ON p.id = t.post_id
   WHERE t.starts_on <= ?1 AND coalesce(${LAST_DAY}, '9999-12-31') >= ?1`
+
+/** The posts an account (and any merged with it) holds on a day: SQL taking the account and the day as parameters. */
+export const postsHeldSql = (account: string, day: string) =>
+  `SELECT t.post_id ${IN_OFFICE.replaceAll('?1', day)} AND t.account_id IN (${accountScopeSql(account)})`
 
 export type Office = { post: string } | { body: string } | Record<string, never>
 

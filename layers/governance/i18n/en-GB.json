@@ -571,5 +571,22 @@
   "governance.actions-list.none.title": "No actions yet",
   "governance.actions-list.none.description": "Actions are added from a meeting's page, or here for one body.",
   "governance.actions-list.none-open": "No open actions.",
-  "governance.actions-list.closed-divider": "Done and dropped"
+  "governance.actions-list.closed-divider": "Done and dropped",
+  "governance.measures.documents-overdue": "Documents due for review",
+  "governance.measures.documents-overdue.help": "Documents in force whose review date falls within the warning period, today.",
+  "governance.measures.documents-lapsed": "Documents lapsed",
+  "governance.measures.documents-lapsed.help": "Documents in force whose review date has passed without a sign-off, today.",
+  "governance.measures.feedback-open": "Feedback open",
+  "governance.measures.feedback-open.help": "Reports new, acknowledged or forwarded, and not yet done or dismissed, today.",
+  "governance.measures.posts-vacant": "Posts with an empty seat",
+  "governance.measures.posts-vacant.help": "Posts of bodies in use with fewer holders in office than seats, today.",
+  "governance.home-cards.handover.one": "A handover pack is waiting for you.",
+  "governance.home-cards.handover.other": "{count} handover packs are waiting for you.",
+  "governance.home-cards.handover-action": "Open handovers",
+  "governance.home-cards.documents.one": "One of your documents is due for review.",
+  "governance.home-cards.documents.other": "{count} of your documents are due for review.",
+  "governance.home-cards.documents-action": "Open documents",
+  "governance.home-cards.feedback.one": "One new feedback report is waiting.",
+  "governance.home-cards.feedback.other": "{count} new feedback reports are waiting.",
+  "governance.home-cards.feedback-action": "Open feedback"
 }
