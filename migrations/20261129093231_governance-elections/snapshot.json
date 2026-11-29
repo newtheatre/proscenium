@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "11b7a504-6c57-4e91-a2ca-edbbc1f697b3",
+  "id": "48d449ae-3a2c-4fc7-9b74-cc047e0785b4",
   "prevIds": [
-    "305408e8-0026-4844-9e02-c1fbbc25c6a9"
+    "99f6062e-578b-4b5c-9788-78c8f71eb784"
   ],
   "ddl": [
     {
@@ -1248,6 +1248,46 @@
     },
     {
       "name": "promotions_targets",
+      "entityType": "tables"
+    },
+    {
+      "name": "rehearsals_call_people",
+      "entityType": "tables"
+    },
+    {
+      "name": "rehearsals_call_units",
+      "entityType": "tables"
+    },
+    {
+      "name": "rehearsals_calls",
+      "entityType": "tables"
+    },
+    {
+      "name": "rehearsals_kind_purposes",
+      "entityType": "tables"
+    },
+    {
+      "name": "rehearsals_report_notes",
+      "entityType": "tables"
+    },
+    {
+      "name": "rehearsals_reports",
+      "entityType": "tables"
+    },
+    {
+      "name": "rehearsals_schedules",
+      "entityType": "tables"
+    },
+    {
+      "name": "rehearsals_sheets",
+      "entityType": "tables"
+    },
+    {
+      "name": "rehearsals_unit_people",
+      "entityType": "tables"
+    },
+    {
+      "name": "rehearsals_units",
       "entityType": "tables"
     },
     {
@@ -30340,6 +30380,16 @@
     },
     {
       "table": "inventory_loans",
+      "name": "more_time_on",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "inventory_loans",
       "name": "created_at",
       "type": "integer",
       "notNull": true,
@@ -35619,6 +35669,1026 @@
       "entityType": "columns"
     },
     {
+      "table": "rehearsals_call_people",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_call_people",
+      "name": "call_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_call_people",
+      "name": "account_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_call_people",
+      "name": "source",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_call_people",
+      "name": "from_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_call_people",
+      "name": "until_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_call_people",
+      "name": "response",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'none'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_call_people",
+      "name": "response_note",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_call_people",
+      "name": "responded_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_call_people",
+      "name": "attendance",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_call_people",
+      "name": "attendance_note",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_call_people",
+      "name": "told_version",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "-1",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_call_people",
+      "name": "clash",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "false",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_call_people",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_call_people",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_call_units",
+      "name": "call_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_call_units",
+      "name": "unit_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_call_units",
+      "name": "sort",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_call_units",
+      "name": "at_local",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_call_units",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_calls",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_calls",
+      "name": "schedule_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_calls",
+      "name": "production_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_calls",
+      "name": "kind_term_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_calls",
+      "name": "title",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_calls",
+      "name": "starts_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_calls",
+      "name": "ends_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_calls",
+      "name": "bookable_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_calls",
+      "name": "place",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_calls",
+      "name": "room_state",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'none'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_calls",
+      "name": "room_lost_reason",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_calls",
+      "name": "state",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_calls",
+      "name": "version",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_calls",
+      "name": "sheet_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_calls",
+      "name": "notes",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_calls",
+      "name": "private_notes",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_calls",
+      "name": "attendance_taken",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "false",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_calls",
+      "name": "cancel_note",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_calls",
+      "name": "published_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_calls",
+      "name": "cancelled_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_calls",
+      "name": "created_by",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_calls",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_calls",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_kind_purposes",
+      "name": "term_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_kind_purposes",
+      "name": "purpose_slug",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_kind_purposes",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_report_notes",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_report_notes",
+      "name": "report_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_report_notes",
+      "name": "department_term_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_report_notes",
+      "name": "body",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_report_notes",
+      "name": "is_action",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "false",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_report_notes",
+      "name": "done_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_report_notes",
+      "name": "done_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_report_notes",
+      "name": "added_after_send",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "false",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_report_notes",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_reports",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_reports",
+      "name": "call_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_reports",
+      "name": "summary",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_reports",
+      "name": "written_by",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_reports",
+      "name": "state",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'draft'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_reports",
+      "name": "sent_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_reports",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_reports",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_schedules",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_schedules",
+      "name": "production_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_schedules",
+      "name": "first_date",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_schedules",
+      "name": "last_date",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_schedules",
+      "name": "default_bookable_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_schedules",
+      "name": "default_place",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_schedules",
+      "name": "default_start",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_schedules",
+      "name": "default_length_minutes",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_schedules",
+      "name": "team_sees",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_schedules",
+      "name": "next_sheet_number",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "1",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_schedules",
+      "name": "state",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'active'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_schedules",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_schedules",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_sheets",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_sheets",
+      "name": "schedule_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_sheets",
+      "name": "number",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_sheets",
+      "name": "covers_from",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_sheets",
+      "name": "covers_to",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_sheets",
+      "name": "message",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_sheets",
+      "name": "issued_by",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_sheets",
+      "name": "issued_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_sheets",
+      "name": "calls_published",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_sheets",
+      "name": "people_told",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_sheets",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_unit_people",
+      "name": "unit_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_unit_people",
+      "name": "account_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_unit_people",
+      "name": "part",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_unit_people",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_units",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_units",
+      "name": "schedule_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_units",
+      "name": "label",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_units",
+      "name": "name",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_units",
+      "name": "group_label",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_units",
+      "name": "pages",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_units",
+      "name": "minutes",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_units",
+      "name": "sort",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_units",
+      "name": "state",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'active'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_units",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_units",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "reports_definitions",
       "name": "id",
       "type": "text",
@@ -36205,6 +37275,16 @@
       "notNull": true,
       "autoincrement": false,
       "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "spaces_bookables",
+      "name": "origin",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
       "generated": null,
       "entityType": "columns"
     },
@@ -47467,6 +48547,224 @@
       "entityType": "indexes"
     },
     {
+      "table": "rehearsals_call_people",
+      "name": "rehearsals_call_people_called",
+      "columns": [
+        {
+          "value": "call_id",
+          "isExpression": false
+        },
+        {
+          "value": "account_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "rehearsals_call_people",
+      "name": "rehearsals_call_people_account",
+      "columns": [
+        {
+          "value": "account_id",
+          "isExpression": false
+        },
+        {
+          "value": "call_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "rehearsals_call_people",
+      "name": "rehearsals_call_people_attendance",
+      "columns": [
+        {
+          "value": "call_id",
+          "isExpression": false
+        },
+        {
+          "value": "attendance",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "rehearsals_calls",
+      "name": "rehearsals_calls_production",
+      "columns": [
+        {
+          "value": "production_id",
+          "isExpression": false
+        },
+        {
+          "value": "starts_at",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "rehearsals_calls",
+      "name": "rehearsals_calls_sweep",
+      "columns": [
+        {
+          "value": "state",
+          "isExpression": false
+        },
+        {
+          "value": "starts_at",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "rehearsals_calls",
+      "name": "rehearsals_calls_bookable",
+      "columns": [
+        {
+          "value": "bookable_id",
+          "isExpression": false
+        },
+        {
+          "value": "starts_at",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "rehearsals_calls",
+      "name": "rehearsals_calls_schedule",
+      "columns": [
+        {
+          "value": "schedule_id",
+          "isExpression": false
+        },
+        {
+          "value": "state",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "rehearsals_report_notes",
+      "name": "rehearsals_report_notes_report",
+      "columns": [
+        {
+          "value": "report_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "rehearsals_reports",
+      "name": "rehearsals_reports_call",
+      "columns": [
+        {
+          "value": "call_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "rehearsals_schedules",
+      "name": "rehearsals_schedules_production",
+      "columns": [
+        {
+          "value": "production_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "rehearsals_sheets",
+      "name": "rehearsals_sheets_number",
+      "columns": [
+        {
+          "value": "schedule_id",
+          "isExpression": false
+        },
+        {
+          "value": "number",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "rehearsals_unit_people",
+      "name": "rehearsals_unit_people_account",
+      "columns": [
+        {
+          "value": "account_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "rehearsals_units",
+      "name": "rehearsals_units_label",
+      "columns": [
+        {
+          "value": "schedule_id",
+          "isExpression": false
+        },
+        {
+          "value": "lower(\"label\")",
+          "isExpression": true
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "reports_definitions",
       "name": "reports_definitions_state",
       "columns": [
@@ -47577,6 +48875,20 @@
       ],
       "isUnique": true,
       "where": "kind = 'resource'",
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "spaces_bookables",
+      "name": "spaces_bookables_origin",
+      "columns": [
+        {
+          "value": "origin",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": "origin IS NOT NULL",
       "origin": "manual",
       "entityType": "indexes"
     },
@@ -54371,6 +55683,261 @@
       "entityType": "fks"
     },
     {
+      "table": "rehearsals_call_people",
+      "name": "fk_rehearsals_call_people_call_id_rehearsals_calls_id_fk",
+      "columns": [
+        "call_id"
+      ],
+      "tableTo": "rehearsals_calls",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "rehearsals_call_units",
+      "name": "fk_rehearsals_call_units_call_id_rehearsals_calls_id_fk",
+      "columns": [
+        "call_id"
+      ],
+      "tableTo": "rehearsals_calls",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "rehearsals_call_units",
+      "name": "fk_rehearsals_call_units_unit_id_rehearsals_units_id_fk",
+      "columns": [
+        "unit_id"
+      ],
+      "tableTo": "rehearsals_units",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "rehearsals_calls",
+      "name": "fk_rehearsals_calls_schedule_id_rehearsals_schedules_id_fk",
+      "columns": [
+        "schedule_id"
+      ],
+      "tableTo": "rehearsals_schedules",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "rehearsals_calls",
+      "name": "fk_rehearsals_calls_production_id_core_productions_id_fk",
+      "columns": [
+        "production_id"
+      ],
+      "tableTo": "core_productions",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "rehearsals_calls",
+      "name": "fk_rehearsals_calls_kind_term_id_core_terms_id_fk",
+      "columns": [
+        "kind_term_id"
+      ],
+      "tableTo": "core_terms",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "rehearsals_calls",
+      "name": "fk_rehearsals_calls_bookable_id_spaces_bookables_id_fk",
+      "columns": [
+        "bookable_id"
+      ],
+      "tableTo": "spaces_bookables",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "rehearsals_calls",
+      "name": "fk_rehearsals_calls_sheet_id_rehearsals_sheets_id_fk",
+      "columns": [
+        "sheet_id"
+      ],
+      "tableTo": "rehearsals_sheets",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "rehearsals_kind_purposes",
+      "name": "fk_rehearsals_kind_purposes_term_id_core_terms_id_fk",
+      "columns": [
+        "term_id"
+      ],
+      "tableTo": "core_terms",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "rehearsals_report_notes",
+      "name": "fk_rehearsals_report_notes_report_id_rehearsals_reports_id_fk",
+      "columns": [
+        "report_id"
+      ],
+      "tableTo": "rehearsals_reports",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "rehearsals_report_notes",
+      "name": "fk_rehearsals_report_notes_department_term_id_core_terms_id_fk",
+      "columns": [
+        "department_term_id"
+      ],
+      "tableTo": "core_terms",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "rehearsals_reports",
+      "name": "fk_rehearsals_reports_call_id_rehearsals_calls_id_fk",
+      "columns": [
+        "call_id"
+      ],
+      "tableTo": "rehearsals_calls",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "rehearsals_schedules",
+      "name": "fk_rehearsals_schedules_production_id_core_productions_id_fk",
+      "columns": [
+        "production_id"
+      ],
+      "tableTo": "core_productions",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "rehearsals_schedules",
+      "name": "fk_rehearsals_schedules_default_bookable_id_spaces_bookables_id_fk",
+      "columns": [
+        "default_bookable_id"
+      ],
+      "tableTo": "spaces_bookables",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "rehearsals_sheets",
+      "name": "fk_rehearsals_sheets_schedule_id_rehearsals_schedules_id_fk",
+      "columns": [
+        "schedule_id"
+      ],
+      "tableTo": "rehearsals_schedules",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "rehearsals_unit_people",
+      "name": "fk_rehearsals_unit_people_unit_id_rehearsals_units_id_fk",
+      "columns": [
+        "unit_id"
+      ],
+      "tableTo": "rehearsals_units",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "rehearsals_units",
+      "name": "fk_rehearsals_units_schedule_id_rehearsals_schedules_id_fk",
+      "columns": [
+        "schedule_id"
+      ],
+      "tableTo": "rehearsals_schedules",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "reports_person_rows",
       "name": "fk_reports_person_rows_run_id_reports_runs_id_fk",
       "columns": [
@@ -55584,6 +57151,35 @@
       "columns": [
         "performance_id",
         "entry_id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "rehearsals_call_units",
+      "name": "rehearsals_call_units_pk",
+      "columns": [
+        "call_id",
+        "unit_id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "rehearsals_kind_purposes",
+      "name": "rehearsals_kind_purposes_pk",
+      "columns": [
+        "term_id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "rehearsals_unit_people",
+      "name": "rehearsals_unit_people_pk",
+      "columns": [
+        "unit_id",
+        "account_id"
       ],
       "nameExplicit": false,
       "entityType": "pks"
@@ -58037,6 +59633,69 @@
     {
       "table": "promotions_targets",
       "name": "promotions_targets_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "rehearsals_call_people",
+      "name": "rehearsals_call_people_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "rehearsals_calls",
+      "name": "rehearsals_calls_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "rehearsals_report_notes",
+      "name": "rehearsals_report_notes_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "rehearsals_reports",
+      "name": "rehearsals_reports_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "rehearsals_schedules",
+      "name": "rehearsals_schedules_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "rehearsals_sheets",
+      "name": "rehearsals_sheets_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "rehearsals_units",
+      "name": "rehearsals_units_pk",
       "columns": [
         "id"
       ],
@@ -63114,6 +64773,222 @@
       "table": "promotions_targets",
       "name": "promotions_targets_quantity",
       "value": "\"quantity\" >= 1",
+      "entityType": "checks"
+    },
+    {
+      "table": "rehearsals_call_people",
+      "name": "rehearsals_call_people_source",
+      "value": "\"source\" IN ('unit', 'added')",
+      "entityType": "checks"
+    },
+    {
+      "table": "rehearsals_call_people",
+      "name": "rehearsals_call_people_times",
+      "value": "\"until_at\" IS NULL OR \"from_at\" IS NULL OR \"until_at\" > \"from_at\"",
+      "entityType": "checks"
+    },
+    {
+      "table": "rehearsals_call_people",
+      "name": "rehearsals_call_people_response",
+      "value": "\"response\" IN ('none', 'seen', 'cannot')",
+      "entityType": "checks"
+    },
+    {
+      "table": "rehearsals_call_people",
+      "name": "rehearsals_call_people_attendance",
+      "value": "\"attendance\" IS NULL OR \"attendance\" IN ('present', 'late', 'absent', 'excused')",
+      "entityType": "checks"
+    },
+    {
+      "table": "rehearsals_call_people",
+      "name": "rehearsals_call_people_response_note",
+      "value": "\"response_note\" IS NULL OR length(\"response_note\") <= 300",
+      "entityType": "checks"
+    },
+    {
+      "table": "rehearsals_call_people",
+      "name": "rehearsals_call_people_attendance_note",
+      "value": "\"attendance_note\" IS NULL OR length(\"attendance_note\") <= 200",
+      "entityType": "checks"
+    },
+    {
+      "table": "rehearsals_call_units",
+      "name": "rehearsals_call_units_at",
+      "value": "\"at_local\" IS NULL OR \"at_local\" GLOB '[0-2][0-9]:[0-5][0-9]'",
+      "entityType": "checks"
+    },
+    {
+      "table": "rehearsals_calls",
+      "name": "rehearsals_calls_times",
+      "value": "\"ends_at\" > \"starts_at\" AND \"ends_at\" - \"starts_at\" <= 57600000",
+      "entityType": "checks"
+    },
+    {
+      "table": "rehearsals_calls",
+      "name": "rehearsals_calls_where",
+      "value": "(\"bookable_id\" IS NULL) != (\"place\" IS NULL)",
+      "entityType": "checks"
+    },
+    {
+      "table": "rehearsals_calls",
+      "name": "rehearsals_calls_room",
+      "value": "\"room_state\" IN ('none', 'requested', 'confirmed', 'lost') AND (\"bookable_id\" IS NOT NULL OR \"room_state\" = 'none')",
+      "entityType": "checks"
+    },
+    {
+      "table": "rehearsals_calls",
+      "name": "rehearsals_calls_lost",
+      "value": "(\"room_state\" = 'lost') = (\"room_lost_reason\" IS NOT NULL) AND (\"room_lost_reason\" IS NULL OR \"room_lost_reason\" IN ('declined', 'expired', 'bumped', 'cancelled'))",
+      "entityType": "checks"
+    },
+    {
+      "table": "rehearsals_calls",
+      "name": "rehearsals_calls_state",
+      "value": "\"state\" IN ('draft', 'published', 'cancelled', 'done')",
+      "entityType": "checks"
+    },
+    {
+      "table": "rehearsals_calls",
+      "name": "rehearsals_calls_title",
+      "value": "\"title\" IS NULL OR length(\"title\") <= 120",
+      "entityType": "checks"
+    },
+    {
+      "table": "rehearsals_calls",
+      "name": "rehearsals_calls_place",
+      "value": "\"place\" IS NULL OR length(\"place\") <= 200",
+      "entityType": "checks"
+    },
+    {
+      "table": "rehearsals_calls",
+      "name": "rehearsals_calls_notes",
+      "value": "\"notes\" IS NULL OR length(\"notes\") <= 2000",
+      "entityType": "checks"
+    },
+    {
+      "table": "rehearsals_calls",
+      "name": "rehearsals_calls_private_notes",
+      "value": "\"private_notes\" IS NULL OR length(\"private_notes\") <= 2000",
+      "entityType": "checks"
+    },
+    {
+      "table": "rehearsals_calls",
+      "name": "rehearsals_calls_cancel_note",
+      "value": "\"cancel_note\" IS NULL OR length(\"cancel_note\") <= 300",
+      "entityType": "checks"
+    },
+    {
+      "table": "rehearsals_report_notes",
+      "name": "rehearsals_report_notes_body",
+      "value": "length(\"body\") BETWEEN 1 AND 2000",
+      "entityType": "checks"
+    },
+    {
+      "table": "rehearsals_report_notes",
+      "name": "rehearsals_report_notes_done",
+      "value": "\"done_at\" IS NULL OR \"is_action\" = 1",
+      "entityType": "checks"
+    },
+    {
+      "table": "rehearsals_reports",
+      "name": "rehearsals_reports_summary",
+      "value": "\"summary\" IS NULL OR length(\"summary\") <= 4000",
+      "entityType": "checks"
+    },
+    {
+      "table": "rehearsals_reports",
+      "name": "rehearsals_reports_state",
+      "value": "\"state\" IN ('draft', 'sent')",
+      "entityType": "checks"
+    },
+    {
+      "table": "rehearsals_schedules",
+      "name": "rehearsals_schedules_period",
+      "value": "\"last_date\" >= \"first_date\"",
+      "entityType": "checks"
+    },
+    {
+      "table": "rehearsals_schedules",
+      "name": "rehearsals_schedules_place",
+      "value": "\"default_place\" IS NULL OR length(\"default_place\") <= 200",
+      "entityType": "checks"
+    },
+    {
+      "table": "rehearsals_schedules",
+      "name": "rehearsals_schedules_start",
+      "value": "\"default_start\" IS NULL OR \"default_start\" GLOB '[0-2][0-9]:[0-5][0-9]'",
+      "entityType": "checks"
+    },
+    {
+      "table": "rehearsals_schedules",
+      "name": "rehearsals_schedules_length",
+      "value": "\"default_length_minutes\" IS NULL OR \"default_length_minutes\" > 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "rehearsals_schedules",
+      "name": "rehearsals_schedules_team_sees",
+      "value": "\"team_sees\" IS NULL OR \"team_sees\" IN ('full', 'own')",
+      "entityType": "checks"
+    },
+    {
+      "table": "rehearsals_schedules",
+      "name": "rehearsals_schedules_state",
+      "value": "\"state\" IN ('active', 'closed')",
+      "entityType": "checks"
+    },
+    {
+      "table": "rehearsals_sheets",
+      "name": "rehearsals_sheets_covers",
+      "value": "\"covers_to\" >= \"covers_from\"",
+      "entityType": "checks"
+    },
+    {
+      "table": "rehearsals_sheets",
+      "name": "rehearsals_sheets_message",
+      "value": "\"message\" IS NULL OR length(\"message\") <= 1000",
+      "entityType": "checks"
+    },
+    {
+      "table": "rehearsals_unit_people",
+      "name": "rehearsals_unit_people_part",
+      "value": "\"part\" IS NULL OR length(\"part\") <= 60",
+      "entityType": "checks"
+    },
+    {
+      "table": "rehearsals_units",
+      "name": "rehearsals_units_label_length",
+      "value": "length(\"label\") BETWEEN 1 AND 40",
+      "entityType": "checks"
+    },
+    {
+      "table": "rehearsals_units",
+      "name": "rehearsals_units_name",
+      "value": "\"name\" IS NULL OR length(\"name\") <= 120",
+      "entityType": "checks"
+    },
+    {
+      "table": "rehearsals_units",
+      "name": "rehearsals_units_group",
+      "value": "\"group_label\" IS NULL OR length(\"group_label\") <= 40",
+      "entityType": "checks"
+    },
+    {
+      "table": "rehearsals_units",
+      "name": "rehearsals_units_pages",
+      "value": "\"pages\" IS NULL OR length(\"pages\") <= 20",
+      "entityType": "checks"
+    },
+    {
+      "table": "rehearsals_units",
+      "name": "rehearsals_units_minutes",
+      "value": "\"minutes\" IS NULL OR \"minutes\" > 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "rehearsals_units",
+      "name": "rehearsals_units_state",
+      "value": "\"state\" IN ('active', 'cut')",
       "entityType": "checks"
     },
     {
