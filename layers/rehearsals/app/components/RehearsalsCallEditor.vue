@@ -171,6 +171,11 @@ async function cancel() {
           </UFormField>
         </div>
         <RehearsalsCallWhere v-model="form" />
+        <RehearsalsRoomCheck
+          v-model="form"
+          :production-id="productionId"
+          :call-id="call?.id ?? null"
+        />
         <UFormField
           name="units"
           :label="t('rehearsals.planner.units')"

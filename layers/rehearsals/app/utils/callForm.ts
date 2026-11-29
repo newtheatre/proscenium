@@ -39,7 +39,7 @@ export function newCallForm(s: Schedule | null, kindTermId: string, day: string)
 }
 
 /** The instants the form describes; an end at or before the start is past midnight. */
-function callSpanOf(form: CallForm, zone: string): { startsAt: number, endsAt: number } | null {
+export function callSpanOf(form: CallForm, zone: string): { startsAt: number, endsAt: number } | null {
   if (!form.day || !form.from || !form.until) return null
   try {
     const startsAt = toZoned(parseDateTime(`${form.day}T${form.from}`), zone).toDate().getTime()

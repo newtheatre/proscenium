@@ -264,5 +264,10 @@
   "rehearsals.actions-card.failed": "The action could not be ticked off.",
   "rehearsals.measures.person-hours-attended": "Rehearsal hours attended",
   "rehearsals.measures.person-hours-attended.help": "Time at rehearsal calls each person was marked present or late at. Only where attendance is taken.",
-  "rehearsals.schedule-entry.calls": "Rehearsal calls"
+  "rehearsals.schedule-entry.calls": "Rehearsal calls",
+  "rehearsals.room-check.free": "The room is free: it is booked when you save.",
+  "rehearsals.room-check.request": "The room is free, but its manager decides: it is asked for when you save.",
+  "rehearsals.room-check.refused": "The room cannot be booked then.",
+  "rehearsals.room-check.nearest": "Nearest free time: {when} to {until}.",
+  "rehearsals.room-check.use-nearest": "Use that time"
 }

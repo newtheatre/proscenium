@@ -95,7 +95,7 @@ What the code does, slice by slice, and where it departs from parts 1 to 9.
 
   A new call takes the schedule's usual start, length and place, else 19:00 for three hours. The lineup is sent only when it changed, so people's own times stay as they were. Saving shows the warnings (W1 to W7) worded beside the form and keeps the panel open; a new call with warnings becomes that call in the panel. Removing people already told asks first, then "Save and tell them". A draft can be published or deleted; a published call is cancelled with a note everyone called gets.
 - **P5.** "Issue call sheet" opens a dialog: the days covered (the week shown, to start with) and an optional covering note. The toast gives the sheet's number, the calls published and the people told.
-- **Not yet.** Dragging a call to move it, the live room check as the manager types, own times per person and the sheet preview (P5).
+- **Not yet.** Dragging a call to move it, own times per person and the sheet preview (P5). The live room check is below.
 
 ## The printable call sheet (RH-35, P6), 29 November 2026
 
@@ -157,4 +157,9 @@ What the code does, slice by slice, and where it departs from parts 1 to 9.
 - **Download.** Nothing is Rehearsals' own: core's data download takes every table by its columns' classes, so a person gets their call rows (response, note and attendance), their unit places, and the calls, sheets and reports they wrote.
 - **Erasure.** Core's erasure takes the same route. Attendance is cleared rather than anonymised: the "Former member" placeholder is not one of its values, so before this the check on the column refused the whole erasure of anyone with a mark. The kit now refuses to declare a column limited to set values with anonymise or redact.
 - **Free text a person wrote** (a call's notes, a sheet's message, a report's summary and notes) is redacted when its writer is erased, as the kit does for all free text; part 2 now says redact where it said keep. Calls stay standing for everyone else.
+
+## The room check as the manager types (RH-18; C6, P2), 29 November 2026
+
+- **Read.** `GET /api/rehearsals/calls/room-check?productionId&kindTermId&bookableId&startsAt&endsAt[&callId]` (`rehearsals.schedule.manage` on the production) asks Spaces' own check with the purpose the call kind books for, for the person asking. It answers `confirm`, `request` or `refused`, with Spaces' reason and remedy and its nearest free time. A call being changed passes its id, so its own booking is not in its way. Nothing is booked.
+- **P2.** Under "Where", once a room, a kind, a day and times are chosen, the editor says, after a pause in typing, whether the room is free (booked when you save), free but its manager decides, or taken. When it is taken, the nearest free time comes with "Use that time", which moves the call there, keeping its length.
 
