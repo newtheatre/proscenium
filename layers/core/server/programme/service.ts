@@ -27,6 +27,11 @@ async function freeSlug(base: string, taken: (candidate: string) => Promise<bool
   return slug
 }
 
+/** A free slug for a new production, passing over those already chosen for others in the same unit. */
+export async function freeProductionSlug(title: string, chosen: ReadonlySet<string>): Promise<string> {
+  return freeSlug(slugFrom(title, 'production'), async s => chosen.has(s) || await productionSlugTaken(s))
+}
+
 /** True if a production has, or ever had, this slug. Past slugs are never given to another. */
 async function productionSlugTaken(slug: string, except?: string): Promise<boolean> {
   return !!await first(`SELECT 1 FROM core_productions WHERE slug = ? AND id IS NOT ?
@@ -136,6 +141,9 @@ export interface ProductionInput {
   creditsPublic?: boolean
   listed?: boolean
   usualSpaceId?: string | null
+  /** The programme import that made it and the source's own id (C-63). */
+  importId?: string | null
+  externalRef?: string | null
 }
 
 export interface Production {
@@ -343,10 +351,10 @@ export async function createProduction(unit: UnitView, input: ProductionInput, a
   const creditsPublic = input.creditsPublic ?? await useSetting('core.programme.credits-public') as boolean
   const at = nowMs()
   unit.add(sql`INSERT INTO core_productions (id, slug, title, subtitle, summary, description, kind, category_term_id, season_id, company_name, age_min, age_restricted,
-      effects_confirmed_none, advisories_confirmed_none, content_note, running_minutes, interval_count, interval_minutes, doors_before_minutes, capacity, usual_space_id, external_booking_url, latecomers, credits_public, state, listed, created_by, created_at)
+      effects_confirmed_none, advisories_confirmed_none, content_note, running_minutes, interval_count, interval_minutes, doors_before_minutes, capacity, usual_space_id, external_booking_url, latecomers, credits_public, state, listed, created_by, import_id, external_ref, created_at)
     SELECT ${id}, ${slug}, ${input.title}, ${input.subtitle ?? null}, ${input.summary ?? null}, ${input.description ?? null}, ${input.kind}, ${input.categoryTermId ?? null},
       ${input.seasonId ?? null}, ${input.companyName ?? null}, ${input.ageMin ?? null}, ${input.ageRestricted ? 1 : 0}, ${input.effectsConfirmedNone ? 1 : 0}, ${input.advisoriesConfirmedNone ? 1 : 0}, ${input.contentNote ?? null},
-      ${input.runningMinutes ?? null}, ${input.intervalCount ?? await useSetting('core.programme.intervals') as number}, ${input.intervalMinutes ?? null}, ${input.doorsBeforeMinutes ?? null}, ${input.capacity ?? null}, ${input.usualSpaceId ?? null}, ${input.externalBookingUrl ?? null}, ${input.latecomers ?? null}, ${creditsPublic ? 1 : 0}, 'draft', ${input.listed === false ? 0 : 1}, ${actorId}, ${at}
+      ${input.runningMinutes ?? null}, ${input.intervalCount ?? await useSetting('core.programme.intervals') as number}, ${input.intervalMinutes ?? null}, ${input.doorsBeforeMinutes ?? null}, ${input.capacity ?? null}, ${input.usualSpaceId ?? null}, ${input.externalBookingUrl ?? null}, ${input.latecomers ?? null}, ${creditsPublic ? 1 : 0}, 'draft', ${input.listed === false ? 0 : 1}, ${actorId}, ${input.importId ?? null}, ${input.externalRef ?? null}, ${at}
     WHERE ${input.categoryTermId ? assertTerm(input.categoryTermId, 'core.production-category') : sql`1`}`).expect(1, CATEGORY_REFUSED)
   unit.audit({ action: 'create', record: ['core.production', id] })
   return id

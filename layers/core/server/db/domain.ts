@@ -346,6 +346,9 @@ export const productions = defineTable('core_productions', {
   firstStartsAt: col.public(integer('first_starts_at')),
   lastEndsAt: col.public(integer('last_ends_at')),
   createdBy: col.account('created_by', { role: 'actor', onMerge: 'alias', nullable: true }),
+  // The programme import that made it (C-63), for undo, and the source's own id, so importing again updates it.
+  importId: col.internal(text('import_id').references((): AnySQLiteColumn => imports.id, { onDelete: 'set null' })),
+  externalRef: col.internal(text('external_ref')),
   createdAt: col.createdAt(),
 }, {
   id: 'prd',
@@ -353,6 +356,8 @@ export const productions = defineTable('core_productions', {
   subject: 'none',
   extra: t => [
     uniqueIndex('core_productions_slug').on(t.slug),
+    uniqueIndex('core_productions_external_ref').on(t.externalRef).where(sql`${t.externalRef} IS NOT NULL`),
+    index('core_productions_import').on(t.importId).where(sql`${t.importId} IS NOT NULL`),
     index('core_productions_listing').on(t.state, t.lastEndsAt),
     index('core_productions_season').on(t.seasonId),
     index('core_productions_category').on(t.categoryTermId),
@@ -397,6 +402,42 @@ export const collections = defineTable('core_collections', {
     check('core_collections_summary_length', sql`${t.summary} IS NULL OR length(${t.summary}) <= 300`),
     check('core_collections_description_length', sql`${t.description} IS NULL OR length(${t.description}) <= 5000`),
     check('core_collections_colour', sql`${t.colour} GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'`),
+  ],
+})
+
+/**
+ * A programme import (C-63): a spreadsheet or a pretalx export, previewed with its mapping, applied
+ * in chunks and undone in chunks. The source is kept as a file for core.import.keep-files.
+ */
+export const imports = defineTable('core_imports', {
+  id: col.id(),
+  kind: col.internal(text('kind').notNull()),
+  fileId: col.internal(text('file_id').references((): AnySQLiteColumn => files.id, { onDelete: 'set null' })),
+  sourceUrl: col.internal(text('source_url')),
+  seasonId: col.internal(text('season_id').notNull().references(() => seasons.id, { onDelete: 'restrict' })),
+  collectionId: col.internal(text('collection_id').references((): AnySQLiteColumn => collections.id, { onDelete: 'set null' })),
+  // Source room names to spaces, categories to terms and tracks to collections: ids and names only.
+  mapping: col.internal(text('mapping').notNull()),
+  // The preview's counts and each refused row by its number.
+  summary: col.internal(text('summary').notNull()),
+  state: col.internal(text('state').notNull().default('previewed')),
+  // How many items applying or undoing has done, so a failed one shows where it stopped.
+  done: col.internal(integer('done').notNull().default(0)),
+  failure: col.internal(text('failure')),
+  createdBy: col.account('created_by', { role: 'actor', onMerge: 'alias', nullable: true }),
+  createdAt: col.createdAt(),
+  appliedAt: col.timestamp('applied_at'),
+  undoneAt: col.timestamp('undone_at'),
+}, {
+  id: 'imp',
+  realm: 'operational',
+  subject: 'none',
+  extra: t => [
+    index('core_imports_created').on(t.createdAt),
+    check('core_imports_kind', sql`${t.kind} IN ('spreadsheet', 'pretalx')`),
+    check('core_imports_state', sql`${t.state} IN ('previewed', 'applying', 'applied', 'undoing', 'undone', 'failed')`),
+    check('core_imports_source', sql`${t.sourceUrl} IS NULL OR (${t.sourceUrl} LIKE 'https://_%' AND length(${t.sourceUrl}) <= 500)`),
+    check('core_imports_failure', sql`${t.failure} IS NULL OR length(${t.failure}) <= 300`),
   ],
 })
 
@@ -765,6 +806,9 @@ export const performances = defineTable('core_performances', {
   // Timed, or drop-in: open from starts_at until ends_at, no doors or intervals (C-62, DI1 to DI6).
   // Bounded by the route's input and the service, not a CHECK, so adding it rebuilds nothing.
   shape: col.public(text('shape').notNull().default('timed')),
+  // The programme import that made it and the source's own id (C-63); bounded by the import, not a CHECK.
+  importId: col.internal(text('import_id').references((): AnySQLiteColumn => imports.id, { onDelete: 'set null' })),
+  externalRef: col.internal(text('external_ref')),
   createdAt: col.createdAt(),
 }, {
   id: 'perf',
@@ -779,6 +823,8 @@ export const performances = defineTable('core_performances', {
     index('core_performances_venue').on(t.venueId, t.startsAt),
     index('core_performances_space').on(t.spaceId, t.startsAt),
     uniqueIndex('core_performances_run').on(t.runId, t.startsAt).where(sql`${t.runId} IS NOT NULL`),
+    uniqueIndex('core_performances_external_ref').on(t.externalRef).where(sql`${t.externalRef} IS NOT NULL`),
+    index('core_performances_import').on(t.importId).where(sql`${t.importId} IS NOT NULL`),
     check('core_performances_state', sql`${t.state} IN ('draft', 'scheduled', 'cancelled', 'completed')`),
     check('core_performances_period', sql`${t.endsAt} > ${t.startsAt}`),
     check('core_performances_doors', sql`${t.doorsAt} IS NULL OR ${t.doorsAt} <= ${t.startsAt}`),
@@ -915,4 +961,4 @@ export const policyVersions = defineTable('core_policy_versions', {
   ],
 })
 
-export const tables = { policyVersions, webhooks, webhookDeliveries, performanceLineUps, collections, collectionProductions, collectionSlugs, venues, spaces, placeAccess, closures, seasons, productions, productionSlugs, productionAdvisories, productionEffects, termGroups, productionCredits, runPresets, performanceRuns, performances, performanceAccess, performanceEffectExceptions, files, senderIdentities, notificationRouting, vocabularies, terms, notifications, deliveries, inboxItems, notificationPreferences, emailSuppressions, emailEventsSetAside }
+export const tables = { policyVersions, webhooks, webhookDeliveries, performanceLineUps, collections, imports, collectionProductions, collectionSlugs, venues, spaces, placeAccess, closures, seasons, productions, productionSlugs, productionAdvisories, productionEffects, termGroups, productionCredits, runPresets, performanceRuns, performances, performanceAccess, performanceEffectExceptions, files, senderIdentities, notificationRouting, vocabularies, terms, notifications, deliveries, inboxItems, notificationPreferences, emailSuppressions, emailEventsSetAside }

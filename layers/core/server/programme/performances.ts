@@ -62,6 +62,9 @@ export interface PerformanceInput {
   runningMinutes?: number | null
   /** How many minutes before the start the doors open: sets doors when no doors time is given. */
   doorsBeforeMinutes?: number | null
+  /** The programme import that made it and the source's own id (C-63). */
+  importId?: string | null
+  externalRef?: string | null
 }
 
 export interface PerformanceRow {
@@ -263,9 +266,9 @@ export async function createPerformance(unit: UnitView, productionId: string, in
   if (shape === 'drop-in') await checkDropIn(input.startsAt, endsAt)
   const intervals = shape === 'drop-in' ? { count: 0, minutes: null } : { count: input.intervalCount ?? null, minutes: input.intervalMinutes ?? null }
   const id = newId('perf')
-  unit.add(sql`INSERT INTO core_performances (id, production_id, venue_id, space_id, starts_at, doors_at, ends_at, operating_day, interval_count, interval_minutes, capacity, label, external_booking_url, state, shape, created_at)
+  unit.add(sql`INSERT INTO core_performances (id, production_id, venue_id, space_id, starts_at, doors_at, ends_at, operating_day, interval_count, interval_minutes, capacity, label, external_booking_url, state, shape, import_id, external_ref, created_at)
     SELECT ${id}, ${productionId}, ${input.venueId}, ${input.spaceId}, ${input.startsAt}, ${doorsAt}, ${endsAt}, ${await operatingDayOf(input.startsAt)},
-      ${intervals.count}, ${intervals.minutes}, ${input.capacity ?? null}, ${input.label ?? null}, ${input.externalBookingUrl ?? null}, 'draft', ${shape}, ${nowMs()}
+      ${intervals.count}, ${intervals.minutes}, ${input.capacity ?? null}, ${input.label ?? null}, ${input.externalBookingUrl ?? null}, 'draft', ${shape}, ${input.importId ?? null}, ${input.externalRef ?? null}, ${nowMs()}
     WHERE ${spaceFits(input.venueId, input.spaceId)} AND EXISTS (SELECT 1 FROM core_productions WHERE id = ${productionId} AND state <> 'cancelled')`).expect(1, production ? SPACE_UNSUITABLE : NOT_PLACED)
   unit.audit({ action: 'create', record: record(id), detail: { productionId, by: actorId } })
   return id
