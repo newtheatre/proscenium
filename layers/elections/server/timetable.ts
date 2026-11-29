@@ -102,6 +102,7 @@ async function undecided(electionId: string): Promise<number> {
 async function moveTo(unit: UnitView, election: ElectionRow, step: Step): Promise<void> {
   unit.add({ sql: 'UPDATE elections_elections SET state = ?3, updated_at = ?4 WHERE id = ?1 AND state = ?2', params: [election.id, step.from, step.to, nowMs()] })
     .expect(1, { code: 'elections.election.moved', reason: 'Another run moved this election first.' })
+  unit.audit({ action: 'update', record: ['elections.election', election.id], detail: { state: step.to } })
   if (step.to === 'nominations') logEntry(unit, election.id, 'nominations-opened', { role: 'system' })
   if (step.from === 'nominations') {
     lapseUnsubmitted(unit, election.id)
