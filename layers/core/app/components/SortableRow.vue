@@ -13,7 +13,8 @@ const handle = shallowRef<HTMLElement | null>(null)
 const { isDragging } = useSortable({
   id: () => props.id,
   index: () => props.index,
-  element: row,
+  // Without a handle the row is read-only: registered, dnd-kit would turn the whole row into a button.
+  element: () => handle.value ? row.value : null,
   handle,
 })
 // Found again after each update: a row that redraws (an inline rename opening) gets a new handle element.

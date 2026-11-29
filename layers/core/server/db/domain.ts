@@ -176,6 +176,7 @@ export const notifications = defineTable('core_notifications', {
   createdAt: col.createdAt(),
 }, {
   id: 'ntf',
+  audit: { housekeeping: 'the outbox is its own record of what was sent to whom; the action behind a message is audited' },
   realm: { column: 'side' },
   subject: { account: 'account_id', unlinked: 'staff' },
   retention: 'core.delivery.log-retention',
@@ -209,6 +210,7 @@ export const deliveries = defineTable('core_notification_deliveries', {
   createdAt: col.createdAt(),
 }, {
   id: 'ndl',
+  audit: { housekeeping: 'the state of each delivery of a message, which the outbox already records' },
   realm: { column: 'side' },
   subject: { via: 'notification_id' },
   extra: t => [
@@ -235,6 +237,7 @@ export const inboxItems = defineTable('core_inbox_items', {
   createdAt: col.createdAt(),
 }, {
   id: 'inb',
+  audit: { housekeeping: 'a person\'s copy of a message and whether they have read it' },
   realm: { column: 'side' },
   retention: 'core.delivery.inbox-retention',
   onErasure: 'delete-row',
@@ -864,6 +867,7 @@ export const emailEventsSetAside = defineTable('core_email_events_set_aside', {
   setAsideAt: col.internal(integer('set_aside_at').notNull()),
 }, {
   realm: 'system',
+  audit: { housekeeping: 'mail provider events the kit could not match, kept briefly for diagnosis' },
   subject: 'none',
   retention: { fixed: '30d' },
   extra: t => [
@@ -925,6 +929,7 @@ export const webhookDeliveries = defineTable('core_webhook_deliveries', {
   sentAt: col.timestamp('sent_at'),
 }, {
   id: 'whd',
+  audit: { housekeeping: 'the state of each webhook delivery, the outbox for webhooks' },
   realm: 'operational',
   subject: 'none',
   retention: 'core.webhooks.log-retention',
@@ -953,6 +958,7 @@ export const policyVersions = defineTable('core_policy_versions', {
   createdAt: col.timestamp('created_at').notNull(),
 }, {
   id: 'pvn',
+  audit: { housekeeping: 'the text of each policy as it was first seen, so acceptances can quote it' },
   realm: 'system',
   subject: 'none',
   extra: t => [

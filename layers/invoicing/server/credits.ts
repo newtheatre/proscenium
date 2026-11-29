@@ -73,6 +73,8 @@ export async function creditLines(invoice: Invoice, asked: z.infer<typeof credit
       taxMinor: whole ? line!.taxMinor : lineTax(a.netMinor, line!.taxRateBp),
       accountId: line!.accountId,
       productionId: line!.productionId,
+      budgetLineId: line!.budgetLineId,
+      budgetRequestId: null,
       ownerKey: line!.ownerKey,
     }
   })

@@ -6,6 +6,7 @@ import { all, first, newId, nowMs, Refusal, useSetting, type UnitView } from '#k
 import { intentParts } from './db/schema'
 import type { Part } from './points/settlement'
 import { sessionChanged } from './sessions'
+import { attachExtras, prepareExtras, type ExtraInput } from './checkout-extras'
 import { settlements } from './settlements'
 
 export { settlements } from './settlements'
@@ -67,12 +68,30 @@ export async function createIntent(unit: UnitView, input: IntentInput): Promise<
   unit.add({ sql: 'UPDATE payments_intents SET updated_at = updated_at WHERE id = ? AND amount_minor = (SELECT sum(amount_minor) FROM payments_intent_parts WHERE intent_id = ?)', params: [intentId, intentId] })
     .expect(1, { code: 'payments.intent.parts-differ', reason: 'The parts of this payment do not add up to its total.' })
   sessionChanged(unit, input.sessionId)
+  unit.audit({ action: 'create', record: ['payments.intent', intentId], detail: { channel: input.channel, amountMinor: amount, parts: input.parts.length } })
   return { intentId, partIds }
 }
 
-/** The online counterpart of the till, for an owner with its own checkout page. */
-export function collect(unit: UnitView, input: Omit<IntentInput, 'channel' | 'sessionId'>): Promise<{ intentId: string, partIds: string[] }> {
-  return createIntent(unit, { ...input, channel: 'online' })
+export interface CollectInput extends Omit<IntentInput, 'channel' | 'sessionId'> {
+  /** What the buyer chose of other modules' checkout extras; the first part is the owner's. */
+  extras?: ExtraInput[]
+  /** The buyer's account, for the extras' context. */
+  accountId?: string | null
+}
+
+/**
+ * The online counterpart of the till, for an owner with its own checkout page. Each extra chosen
+ * adds its own part after the owner's (FR-03); `amountMinor` is what the buyer pays in all.
+ */
+export async function collect(unit: UnitView, input: CollectInput): Promise<{ intentId: string, partIds: string[], amountMinor: number }> {
+  const { extras, accountId, ...intent } = input
+  const owner = intent.parts[0]!
+  const context = { owner: owner.owner, amountMinor: owner.amountMinor, currency: intent.currency ?? await useSetting('core.locale.currency') as string, accountId: accountId ?? null }
+  const prepared = extras?.length ? await prepareExtras(unit, context, extras) : []
+  const parts = [...intent.parts, ...prepared.map(p => p.part)]
+  const made = await createIntent(unit, { ...intent, parts, channel: 'online' })
+  await attachExtras(unit, prepared, made.intentId)
+  return { ...made, amountMinor: parts.reduce((sum, p) => sum + p.amountMinor, 0) }
 }
 
 /** Calls every owner's release for the parts of an intent that did not complete. */
@@ -95,6 +114,7 @@ export async function cancelIntent(unit: UnitView, intentId: string): Promise<{ 
   }).expect(1, { code: 'payments.intent.paid-in-part', reason: 'Money has been taken for this payment, so it cannot be cancelled.', remedy: 'Take the rest, or refund what was taken.' })
   await releaseParts(unit, intent, await partsOf(intentId))
   sessionChanged(unit, intent.session_id)
+  unit.audit({ action: 'state', record: ['payments.intent', intentId], detail: { to: 'cancelled' } })
   const waiting = await all<{ id: string }>("SELECT id FROM payments_attempts WHERE intent_id = ? AND state IN ('started', 'pending', 'unknown')", intentId)
   return { waiting: waiting.map(w => w.id) }
 }

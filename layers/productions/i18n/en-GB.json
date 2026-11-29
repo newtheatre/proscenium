@@ -573,5 +573,6 @@
   "productions.contacts.unshared": "Your contact details are off the sheet",
   "productions.contacts.empty": "Nobody has shared their contact details yet.",
   "productions.settings.team.contact-sheet.label": "Team contact sheet",
-  "productions.settings.team.contact-sheet.help": "Shows a contact sheet on each production's workspace. Each person still chooses whether to appear on it."
+  "productions.settings.team.contact-sheet.help": "Shows a contact sheet on each production's workspace. Each person still chooses whether to appear on it.",
+  "productions.schedule.kinds.rehearsal": "Rehearsal"
 }

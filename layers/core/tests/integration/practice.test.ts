@@ -79,9 +79,9 @@ describe('starting practice (PM-08, S1 to S4, S8)', () => {
     expect(status).toBe(200)
     expect(body.to).toMatch(/^\/practice\/live\/door\/sp_/)
     const store = storeOf(me.accountId!)
-    // Copied: the theatre's own performances (practice: 'copy'); never its ledger or audit.
+    // Copied: the theatre's own performances (practice: 'copy'); never its ledger or audit, only the store's own seeding.
     expect(await store.prepare('SELECT capacity FROM seats_performances WHERE id = ?').bind(real).first('capacity')).toBe(20)
-    expect(await store.prepare('SELECT count(*) AS n FROM core_audit').first('n')).toBe(0)
+    expect(await store.prepare('SELECT count(*) AS n FROM core_audit WHERE json_extract(detail, \'$.seeded\') IS NULL').first('n')).toBe(0)
     const session = await readSessionAs(me.accountId!)
     expect(session).toMatchObject({ scenario_id: 'seats.door', scenario_version: 1 })
     expect(await fingerprint()).toEqual(before)

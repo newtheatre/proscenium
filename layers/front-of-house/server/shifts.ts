@@ -54,7 +54,7 @@ export function createDuty(unit: UnitView, input: DutyInput): string {
       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM front_of_house_duties WHERE name = ? AND archived_at IS NULL)`,
     params: [id, input.name, input.description ?? null, input.isLead ? 1 : 0, input.callBeforeMinutes, input.stayAfterMinutes, JSON.stringify(input.requirements ?? []), input.sortOrder ?? 0, at, at, input.name],
   }).expect(1, { code: 'front-of-house.duty-name-taken', reason: 'There is already a duty with that name.', remedy: 'Choose another name, or edit the duty that exists.' })
-  unit.audit({ action: 'create', detail: { duty: id } })
+  unit.audit({ action: 'create', record: ['front-of-house.duty', id] })
   return id
 }
 
@@ -174,4 +174,5 @@ export function moveShifts(unit: UnitView, input: { performanceId: string, start
       WHERE performance_id = ? AND state IN ('draft', 'published')`,
     params: [s, s, s, e, s, MINUTE, e, s, MINUTE, nowMs(), input.performanceId],
   })
+  unit.audit({ action: 'update', record: ['core.performance', input.performanceId], detail: { shiftsMovedBy: s } })
 }

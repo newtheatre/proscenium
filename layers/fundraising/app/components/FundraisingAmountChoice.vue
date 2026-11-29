@@ -3,7 +3,7 @@
 <script setup lang="ts">
 import type { GiveOptions } from '../composables/useGive'
 
-const props = defineProps<{ options: GiveOptions }>()
+const props = defineProps<{ options: Pick<GiveOptions, 'presets' | 'minMinor' | 'maxMinor' | 'currency'> }>()
 const model = defineModel<number | null>({ required: true })
 const other = defineModel<boolean>('other', { required: true })
 const emit = defineEmits<{ choose: [amount: number | null] }>()

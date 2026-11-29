@@ -1,0 +1,27 @@
+// Who may vote, judged live at the moment asked (R1, R5): the electorate's requirements, all met,
+// unless an official let the person in or struck them off with a reason (EL-20).
+import { can, first, refuse, requirements } from '#kit'
+import { accountScopeSql } from '#kit/accounts'
+import type { Actor } from '#kit'
+import type { ElectionRow } from './elections'
+
+export interface Standing { met: boolean, reason?: string, unavailable?: boolean }
+
+export async function meetsElectorate(accountId: string, election: Pick<ElectionRow, 'id' | 'electorateRefs'>): Promise<Standing> {
+  const row = await first<{ added: number, removed: number }>(`SELECT max(added_by IS NOT NULL AND removed = 0) AS added, max(removed) AS removed
+    FROM elections_register WHERE election_id = ?2 AND account_id IN (${accountScopeSql('?1')})`, accountId, election.id)
+  if (row?.removed) return { met: false, reason: 'The returning officer has struck you off for this election.' }
+  if (row?.added) return { met: true }
+  const answers = await requirements.check({ accounts: [accountId], refs: election.electorateRefs, record: ['elections.election', election.id], whenUnavailable: 'not-met' })
+  const unmet = answers.find(a => a.verdict !== 'met')
+  return unmet ? { met: false, reason: unmet.reason ?? 'You are not among those who may vote in this election.', unavailable: unmet.unavailable } : { met: true }
+}
+
+/** Screen 1 and 2: who may read an election's page. A draft, or a members' election to others, is not found. */
+export async function mayRead(actor: Actor, election: ElectionRow): Promise<void> {
+  if ((await can(actor, 'elections.election.view', ['elections.election', election.id])).allowed) return
+  const hidden = () => refuse('core.not-found', 'There is no such election.', { status: 404 })
+  if (election.state === 'draft') hidden()
+  if (election.resultsAudience === 'public') return
+  if (!actor.accountId || !(await meetsElectorate(actor.accountId, election)).met) hidden()
+}

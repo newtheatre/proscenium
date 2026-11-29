@@ -24,6 +24,8 @@ export type BookableDetails = z.infer<typeof bookableDetails>
 export const newBookable = z.union([
   z.object({ spaceId: z.string().min(1).max(40), externalContact: note(200), approvalNote: note(500) }).strict(), // not-policy: shape bound
   z.object({ name: z.string().trim().min(1).max(80), homeVenueId: z.string().min(1).max(40).nullish(), control: z.enum(CONTROLS), externalContact: note(200), approvalNote: note(500) }).strict(), // not-policy: shape bound
+  // SP-49: another module's record, such as an inventory item, described by its module.
+  z.object({ origin: z.object({ type: z.string().regex(/^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/), id: z.string().min(1).max(40) }).strict(), approvalNote: note(500) }).strict(), // not-policy: shape bound
 ])
 export type NewBookable = z.infer<typeof newBookable>
 

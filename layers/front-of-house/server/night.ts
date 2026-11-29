@@ -43,7 +43,7 @@ export async function checkIn(unit: UnitView, assignmentId: string): Promise<voi
     WHERE id = ${assignmentId} AND state IN ('confirmed', 'release_requested', 'checked_in')
       AND EXISTS (SELECT 1 FROM front_of_house_shifts s WHERE s.id = shift_id AND s.state = 'published' AND ${at} BETWEEN s.window_opens_at AND s.window_closes_at)`)
     .expect(1, refusal)
-  if (row.state !== 'checked_in') unit.audit({ action: 'state', record: ['front-of-house.assignment', assignmentId], detail: { from: row.state, to: 'checked_in' } })
+  unit.audit({ action: 'state', record: ['front-of-house.assignment', assignmentId], detail: { from: row.state, to: 'checked_in' } })
 }
 
 /**

@@ -27,6 +27,7 @@ export function touched(unit: UnitView, accountId: string, from: string, to: str
   unit.add(sql`INSERT INTO availability_profiles (account_id, changed_at, created_at, updated_at) VALUES (${accountId}, ${at}, ${at}, ${at})
     ON CONFLICT (account_id) DO UPDATE SET changed_at = excluded.changed_at, updated_at = excluded.updated_at`)
   unit.announce('availability.entry.updated', { accountId, from, to }, { record: ['core.account', accountId] })
+  unit.audit({ action: 'update', record: ['core.account', accountId], detail: { availabilityFrom: from, availabilityTo: to } })
 }
 
 async function step(): Promise<number> {
@@ -178,6 +179,7 @@ export async function setUnmarked(unit: UnitView, accountId: string, means: Unma
     ON CONFLICT (account_id) DO UPDATE SET unmarked_means = excluded.unmarked_means, changed_at = excluded.changed_at, updated_at = excluded.updated_at`)
   const { today, horizon } = await entryDates()
   unit.announce('availability.entry.updated', { accountId, from: today, to: horizon }, { record: ['core.account', accountId] })
+  unit.audit({ action: 'update', record: ['core.account', accountId], detail: { unmarkedMeans: means } })
 }
 
 /** Retention, daily: exceptions whose last date is further back than `retention.past` go (A3). */

@@ -25,6 +25,7 @@ async function write(unit: UnitView, accountId: string, generation: number): Pro
       ON CONFLICT (account_id) DO UPDATE SET token_hash = excluded.token_hash, generation = excluded.generation, created_at = excluded.created_at`,
     params: [accountId, hash, generation, nowMs()],
   })
+  unit.audit({ action: generation > 1 ? 'update' : 'create', record: ['core.account', accountId], detail: { calendarFeed: generation } })
   // The marker is fixed the first time anyone has an address, so every UID carries it from the start.
   await siteMarker(unit)
   return addressOf(accountId, generation)

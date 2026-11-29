@@ -20,6 +20,8 @@ const p = computed(() => data.value?.poll)
 const options = await useAPI<FindOptions>('/api/availability/find/options', { key: 'availability:find-options' })
 const decided = computed(() => data.value?.slots.find(s => s.id === p.value?.decidedSlotId))
 const arranging = ref(false)
+const offered = useTurnInto(() => p.value?.groupIds ?? [])
+const made = computed(() => offered.targets.value.find(x => x.id === p.value?.targetId)?.label ?? (p.value?.targetId ? t('availability.target.made-other') : null))
 async function arranged(meetingId: string) {
   arranging.value = false
   await navigateTo(`/members/availability/meetings/${meetingId}`)
@@ -99,7 +101,23 @@ async function abandon() {
             :actions="d.poll.meetingId
               ? [{ label: t('availability.meeting.open'), to: `/members/availability/meetings/${d.poll.meetingId}`, color: 'neutral', variant: 'outline' }]
               : options.data.value?.arrange ? [{ label: t('availability.meeting.arrange'), icon: 'i-lucide-calendar-plus', color: 'neutral', variant: 'outline', onClick: () => { arranging = true } }] : []"
-          />
+          >
+            <template
+              v-if="!d.poll.meetingId"
+              #description
+            >
+              <p v-if="made">
+                {{ t('availability.target.made', { what: made }) }}
+              </p>
+              <AvailabilityTurnInto
+                v-else
+                class="mt-2"
+                :group-ids="d.poll.groupIds"
+                :body="{ findId: d.poll.id }"
+                @turned="refresh()"
+              />
+            </template>
+          </UAlert>
           <PageSection
             :title="t('availability.poll.times')"
             :description="t('availability.poll.times-help')"

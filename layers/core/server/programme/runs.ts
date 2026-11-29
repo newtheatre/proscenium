@@ -305,7 +305,10 @@ export async function runChunk(unit: UnitView, runId: string): Promise<void> {
   const row = await first<RunRow>('SELECT * FROM core_performance_runs WHERE id = ?', runId)
   if (!row) return
   if (row.state === 'running') return makeChunk(unit, row)
-  if (row.state === 'removing') return removeChunk(unit, row)
+  if (row.state === 'removing') {
+    unit.audit({ action: 'delete', record: ['core.production', row.production_id], detail: { runId: row.id } })
+    return removeChunk(unit, row)
+  }
 }
 
 async function makeChunk(unit: UnitView, row: RunRow): Promise<void> {
@@ -327,6 +330,7 @@ async function makeChunk(unit: UnitView, row: RunRow): Promise<void> {
     announceScheduled(chunk, row.production_id, ids)
   }
   if (next < row.total) chunk.enqueue('core.create-run', { runId: row.id }, { dedupeKey: `${row.id}:${next}` })
+  chunk.audit({ action: 'create', record: ['core.production', row.production_id], detail: { runId: row.id, performances: ids.length } })
   try {
     await chunk.commit()
   }
@@ -336,6 +340,7 @@ async function makeChunk(unit: UnitView, row: RunRow): Promise<void> {
     if (!now || now.done !== row.done || now.state !== 'running') return // another delivery made this chunk
     const why = await firstProblem(row, items)
     unit.add(sql`UPDATE core_performance_runs SET state = 'stopped', stop_reason = ${why}, updated_at = ${nowMs()} WHERE id = ${row.id} AND state = 'running' AND done = ${row.done}`)
+    unit.audit({ action: 'state', record: ['core.production', row.production_id], detail: { runId: row.id, stopped: true } })
   }
 }
 

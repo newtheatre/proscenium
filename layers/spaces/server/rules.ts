@@ -236,10 +236,18 @@ export async function checkRequest(actor: Actor, input: AskInput): Promise<Verdi
   return { outcome: needsDecision ? 'request' : 'confirm', external, blockers: [], waiting, overridden }
 }
 
+/** Throws the verdict's refusal, with the nearest free time (C3) where there is one. */
+export function refuseVerdict(v: Verdict): never {
+  const detail = v.nearest ? { nearestStartsAt: String(v.nearest.startsAt), nearestEndsAt: String(v.nearest.endsAt) } : undefined
+  return refuse(v.code!, v.reason!, { status: v.code === 'spaces.clash' ? 409 : 422, remedy: v.remedy, detail }) // not-policy: HTTP statuses
+}
+
 export interface RequestInput extends AskInput {
   title: string
   notes?: string | null
   attendees?: number | null
+  /** SP-37: another module's record that makes and owns the booking, saved in that module's unit. */
+  origin?: { type: string, id: string } | null
 }
 
 /**
@@ -248,7 +256,7 @@ export interface RequestInput extends AskInput {
  */
 export async function requestBooking(unit: UnitView, actor: Actor, input: RequestInput): Promise<{ bookingId: string, state: 'confirmed' | 'requested', verdict: Verdict }> {
   const verdict = await checkRequest(actor, input)
-  if (verdict.outcome === 'refused') refuse(verdict.code!, verdict.reason!, { status: verdict.code === 'spaces.clash' ? 409 : 422, remedy: verdict.remedy }) // not-policy: HTTP statuses
+  if (verdict.outcome === 'refused') refuseVerdict(verdict)
   const bookable = await requireBookable(input.bookableId)
   const state = verdict.outcome === 'confirm' ? 'confirmed' : 'requested'
   const who = input.bookedFor ?? actor.accountId!
@@ -264,6 +272,7 @@ export async function requestBooking(unit: UnitView, actor: Actor, input: Reques
     notes: input.notes ?? null,
     attendees: input.attendees ?? null,
     productionId: input.productionId ?? null,
+    origin: input.origin ?? null,
     overrideReason: verdict.overridden.length ? input.overrideReason!.trim() : null,
     bumps: !!verdict.bumps,
   }, actor.accountId ?? null)
