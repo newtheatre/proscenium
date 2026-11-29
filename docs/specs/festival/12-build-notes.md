@@ -141,3 +141,10 @@ FE-35 to FE-38, with TT-10 to TT-13 (29 November 2026).
 - **Past festivals (FE-38).** The footer links `/festival`, which lists every festival that is over or archived, newest first; each keeps its `/festival/<slug>` for good.
 - **Not yet.** The venue list (`/venues`) has no section point, so it does not yet mark which venues are in the current festival (FE-37's first half); the confirmation does not name the front page the public will see.
 - **Tests.** `layers/festival/tests/integration/site.test.ts`: the current festival's three cases and past festivals' order; the front page, menu, footer, production address and venue section appearing and going with the shape.
+
+## Festival information on an engagement
+
+FE-26 (29 November 2026). Companies now declares `companies.engagement-panel` and Festival answers it with `festival.information`, so Festival `uses` Companies. An engagement whose season (its production's, else its own) has a festival that is not archived shows a Festival information section: the festival's name and days with their labels, the act's own performances in order with their spaces (a cancelled one marked), the visitor information, and a link to the public timetable once the festival is announced. It shows on Your engagement for the company's contacts and on the staff engagement page's Overview. Companies checks the viewer before Festival's part is read.
+
+- **Not yet.** The map: the `festival.map` file slot (data model, part 3) is not built, so the panel has no map until it is.
+- **Tests.** `layers/festival/tests/integration/engagement-panel.test.ts`: the days, slots in order with the cancelled one marked, and the information; nothing on an engagement outside a festival; a stranger refused.

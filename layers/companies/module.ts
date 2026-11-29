@@ -78,6 +78,8 @@ export default defineModule({
   points: {
     // BO-75: the selling module that issues a company's guests their tickets (part 4).
     'companies.guest-issuer': point({ kind: 'code', contract: 'guest-issuer' }),
+    // A block of another module's own on an engagement's page, such as Festival's information (FE-26).
+    'companies.engagement-panel': point({ kind: 'code', contract: 'engagement-panel' }),
   },
 
   tasks: {
