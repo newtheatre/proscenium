@@ -44,6 +44,32 @@ The module `elections` is switchable and requires nothing; it uses Membership, G
 - **A draft's contest is deleted, not withdrawn,** while it has no nominations; once the notice is out a contest is withdrawn until voting opens.
 - **Editing after the notice.** A scheduled election's details can change (logged as `changed`) until nominations open; an election further on refuses with `elections.election.started`. Extending voting (E7) comes with EL-23.
 
+## Nominations (EL-05, EL-06)
+
+**Routes.**
+
+| Route | Who | Story |
+| --- | --- | --- |
+| `POST /api/elections/contests/:id/nominations` | Signed in, meeting the contest's `candidate_refs` | EL-05: stand, with a ballot name and a manifesto |
+| `PATCH /api/elections/nominations/:id` | The nominee | Correct the ballot name or manifesto while nominations are open and it is undecided |
+| `POST /api/elections/nominations/:id/decide` | `election.run` on the nomination's election | EL-06: valid, or rejected with a reason |
+| `GET /api/elections/:id/nominations` | `election.view` on the election | Screen 14b: every nomination, named; a rejection's reason only to whoever may decide |
+| `GET /api/elections/nominations/mine` | Signed in | Screen 11: one's own nominations, their states and any reason |
+| `GET /api/elections/:id/candidates` | Public where results are public; otherwise those who meet the electorate, and the console | Screen 2: contests and, from the close of nominations, the valid candidates (N8) |
+
+**Standing.** A nomination is taken only while nominations are open, for a seat contest not withdrawn. Every one of the contest's `candidate_refs` must be met (`whenUnavailable: 'not-met'`), and the source's reason is given when one is not. The returning officer and their deputies cannot stand (E1). One live nomination per person per contest, judged across the account scope, is guarded by the insert itself; with `elections.nominations.one-contest` on, it is one per election. The manifesto is held to `elections.nominations.manifesto-length`, and none is taken when that is 0. A contest that needs no proposers or seconders submits the nomination at once; one that does leaves it awaiting support.
+
+**Deciding.** While nominations are open the returning officer can decide a submitted nomination, and can change a decision either way (N5). Once they close, only a submitted nomination can be decided and decisions stand. Each decision is a `nomination-decided` log entry, counting valid or rejected and naming no one.
+
+**At close (N1).** After lapsing what was not submitted, the clock checks every submitted and valid nominee against the contest's `candidate_refs` again. Anyone who no longer meets them is rejected, with the source's reason; the log counts them as `rejectedAtClose`.
+
+**Who may read an election.** `elections.election.view` sees every election. Otherwise a draft is not found, an election whose results audience is public is open to everyone, and a members' election is found only by someone who meets its electorate now (the live check of R1, with officials' let-ins and strikes-off applied).
+
+### Where this differs
+
+- **Supporters wait for EL-13.** A contest that needs proposers or seconders leaves its nominations awaiting support, and nothing yet asks or confirms supporters, so those nominations lapse at close. Contests in the first release should need none until EL-13 lands.
+- **Nominating someone else** (EL-12, awaiting acceptance) and **withdrawing** (EL-14) come with their stories.
+
 ### Still to come
 
-Nominations (EL-05, EL-06), the live register and casting (EL-07, EL-08), counting and ties (EL-09, EL-10), declaration (EL-11), then the console screens, notices (EL-22) and the first-release stories.
+The live register and casting (EL-07, EL-08), counting and ties (EL-09, EL-10), declaration (EL-11), then the console screens, notices (EL-22) and the first-release stories.

@@ -8,6 +8,7 @@ import { checkTimes, ELECTION_COLUMNS, electionRow } from './elections'
 import type { ElectionRow } from './elections'
 import { entitledAccounts } from './entitled'
 import { logEntry } from './log'
+import { recheckAtClose } from './nominations'
 import { roleHolders, takesPart } from './officials'
 
 const SECOND = 1000 // not-policy: milliseconds in a second
@@ -104,6 +105,7 @@ async function moveTo(unit: UnitView, election: ElectionRow, step: Step): Promis
   if (step.to === 'nominations') logEntry(unit, election.id, 'nominations-opened', { role: 'system' })
   if (step.from === 'nominations') {
     lapseUnsubmitted(unit, election.id)
+    await recheckAtClose(unit, election.id, await contestsOf(election.id))
     logEntry(unit, election.id, 'nominations-closed', { role: 'system' })
   }
   if (step.to === 'voting') {
