@@ -4,7 +4,7 @@
 import { getTableConfig } from 'drizzle-orm/sqlite-core'
 import { all, useSetting } from '#kit'
 import { useRegistry } from '#kit/registry'
-import { ERASED, type ColumnMeta, type TableMeta } from '#kit/db'
+import { defaultErasure, ERASED, type ColumnMeta, type DataClass, type TableMeta } from '#kit/db'
 import type { Statement } from '#kit/database'
 
 /** The tables to copy, each after the tables it references, so every reference finds its row. */
@@ -25,10 +25,21 @@ function copiedTables(): { meta: TableMeta, table: unknown }[] {
   return ordered.map(({ meta, table }) => ({ meta, table }))
 }
 
+const ROW_CLASSES: DataClass[] = ['public', 'internal', 'personal', 'freeText', 'special']
+
+/** A per-row column as the class its row names, read from the row's class column; null with none. */
+function ownClass(meta: ColumnMeta, row?: Record<string, unknown>): ColumnMeta | null {
+  if (meta.class !== 'perRow') return meta
+  const own = meta.classColumn ? row?.[meta.classColumn] : undefined
+  if (!ROW_CLASSES.includes(own as DataClass)) return null
+  return { ...meta, class: own as DataClass, erase: defaultErasure(own as DataClass) }
+}
+
 /** A value as the copy writes it: personal data through its erasure rule, special and sealed data never. */
-export function copiedValue(meta: ColumnMeta, value: unknown, staffId: string): unknown {
-  if (value === null || value === undefined) return null
-  if (meta.class === 'special' || meta.encrypted || meta.class === 'perRow') return null
+export function copiedValue(column: ColumnMeta, value: unknown, staffId: string, row?: Record<string, unknown>): unknown {
+  const meta = ownClass(column, row)
+  if (value === null || value === undefined || !meta) return null
+  if (meta.class === 'special' || meta.encrypted) return null
   if (meta.helper === 'account') return staffId
   if (meta.class !== 'personal' && meta.class !== 'freeText') return value
   if (meta.erase === 'anonymise') return ERASED.anonymise
@@ -64,8 +75,9 @@ async function tableStatements(meta: TableMeta, staffId: string, pageSize: numbe
   const sql = `INSERT INTO "${meta.name}" (${columns.map(c => `"${c.sql}"`).join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`
   const out: Statement[] = []
   for (let offset = 0; ; offset += pageSize) {
-    const rows = await all<Record<string, unknown>>(`SELECT * FROM "${meta.name}" ORDER BY 1 LIMIT ? OFFSET ?`, pageSize, offset)
-    for (const row of rows.filter(r => !keptBack(meta.name, r))) out.push({ sql, params: columns.map(c => copiedValue(c.meta, row[c.sql], staffId)) })
+    const where = meta.options.practiceRows ? ` WHERE ${meta.options.practiceRows}` : ''
+    const rows = await all<Record<string, unknown>>(`SELECT * FROM "${meta.name}"${where} ORDER BY 1 LIMIT ? OFFSET ?`, pageSize, offset)
+    for (const row of rows.filter(r => !keptBack(meta.name, r))) out.push({ sql, params: columns.map(c => copiedValue(c.meta, row[c.sql], staffId, row)) })
     if (rows.length < pageSize) return out
   }
 }

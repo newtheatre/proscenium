@@ -39,7 +39,11 @@ Every column has a data class (`public`, `internal`, `personal`, `freeText`, `sp
 without one fails the build. Ids are `<prefix>_<26 characters>`, sorted by creation time unless
 `random: true`. `appendOnly: true` adds database triggers that refuse updates and deletes, except
 erasure writing its placeholder. `appendOnly: { except: ['state'] }` does the same but lets the named
-columns change: a versioned row whose only moving part is its state (Companies' agreements). A realm is `audience`, `members`, `operational` or `system` (the
+columns change: a versioned row whose only moving part is its state (Companies' agreements).
+`sweptAfter: { column: 'at', floor: '365d' }` lets the retention sweep of an append-only table with a
+retention setting delete rows, but only those whose timestamp is older than `floor` (the least the
+setting allows): the delete trigger refuses anything younger, and `db:generate` remakes a table's
+triggers when they change. The audit trail is swept this way. A realm is `audience`, `members`, `operational` or `system` (the
 platform's own tables). An account subject column that may be empty needs
 `subject: { account: 'account_id', unlinked: 'staff' }`: staff reach the rows it cannot link by
 search. `col.internal()` and `col.personal()` take `encrypted: true`, sealed with the one core key as
@@ -193,7 +197,7 @@ Any module may import core's services without listing core: `import { notifyAddr
   `POST /api/core/files?slot=<id>&owner=<record id>` and are checked and cleaned by a job.
 - `storeFile(unit, { slot, ownerType, ownerId, bytes, mediaType, title?, expiresAt? })` for a file
   your module makes itself, such as a download: it is ready and attached in your unit, with no
-  upload check. Its slot says `source: 'server'` (and only such a slot may accept `json`, `zip` or
+  upload check. The kit audits both the pending row it commits first and the attach in your unit. Its slot says `source: 'server'` (and only such a slot may accept `json`, `zip` or
   `csv`); nobody can upload into it. With `expiresAt` the files sweep removes it, bytes and row,
   once that passes, and it is not served after. `storedFileBytes(fileId, { type, id })` gives a
   ready file's bytes back to the module that owns it, for a route that serves the file itself (an
@@ -753,6 +757,9 @@ declares only what the kit needs.
   rows come across the same way, for the module's sample set to swap for stand-ins (Payments keeps
   the theatre's cash account and adds the practice card reader). The build refuses
   `copy` on an audience or members table, an append-only table, or one with a required special column.
+  `practiceRows`, a fixed SQL condition on the table's own columns, copies only the rows it matches:
+  `core_files` copies its public, ready files that are neither deleted nor temporary. A per-row
+  column (`col.perRow`) is copied as the class its row names, through that class's erasure rule.
 - **Contributing.** A scenario is a `core.practice-scenario` entry (the live page it opens, the pages
   it allows, the abilities it acts with, its sample sets and tasks). A sample set is a
   `core.practice-sample` file, `definePracticeSample({ after, seed })`, whose `seed(unit, context)`
