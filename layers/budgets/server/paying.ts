@@ -73,7 +73,7 @@ export async function claimsToPay(actor: Actor, route?: string): Promise<ClaimTo
         AND (c.claimant_id IS NULL OR ?1 IS NULL OR c.claimant_id NOT IN (${accountScopeSql('?1')}))
       ORDER BY c.decided_at, c.id`, actor.accountId ?? null, route ?? null)
   const out: ClaimToPay[] = []
-  for (const row of rows) out.push({ ...row, claimant: row.claimantId ? await accountLabel(row.claimantId) : row.awardId ? await awardCompanyName(row.awardId) : '', owedMinor: row.approvedMinor - row.paidMinor })
+  for (const row of rows) out.push({ ...row, claimant: row.awardId ? await awardCompanyName(row.awardId) : row.claimantId ? await accountLabel(row.claimantId) : '', owedMinor: row.approvedMinor - row.paidMinor })
   return out
 }
 

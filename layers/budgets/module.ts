@@ -78,6 +78,8 @@ export default defineModule({
     'reminders.approver-after': setting.duration({ default: '7d', min: '1d', max: '60d', change: 'budgets.settings.manage', audience: 'staff' }),
     // An offered award asks the company to answer within this (BC-38).
     'awards.respond-within': setting.duration({ default: '14d', min: '1d', max: '90d', units: ['week', 'day'], change: 'budgets.settings.manage', audience: 'staff' }),
+    // How long before its day to answer by the company is reminded of an offer it has not answered (BC-39).
+    'awards.remind-before': setting.duration({ default: '3d', min: '1d', max: '30d', units: ['week', 'day'], change: 'budgets.settings.manage', audience: 'staff' }),
     'retention.claims': setting.duration({ default: '6y', min: '2y', max: '10y', change: 'budgets.settings.manage', audience: 'staff', onChange: 'confirm' }),
   }),
 
@@ -87,7 +89,7 @@ export default defineModule({
   ]),
 
   tasks: {
-    // Lapses approved requests past their date, anonymises decided ones past retention, and closes lapsed awards.
+    // Lapses approved requests past their date, anonymises decided ones past retention, closes lapsed awards and reminds of unanswered offers.
     'budgets.sweep-requests': task({ dailyAt: '04:50' }),
     // Chases undecided claims and requests, anonymises claims past retention, and checks lines over budget.
     'budgets.sweep-claims': task({ dailyAt: '05:00' }),

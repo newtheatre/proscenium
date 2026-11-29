@@ -355,7 +355,8 @@ export default defineModule({
       category: 'transactional' as const,
       side: 'members' as const,
       channels: ['email' as const, 'inbox' as const],
-      link: '/console/governance/handover/{{ pack }}',
+      // Your posts, not the console: the incoming holder may not be in the console yet.
+      link: '/account/posts/handover/{{ pack }}',
       variables: { post: 'text' as const, pack: 'text' as const },
       wording: {
         'en-GB': {

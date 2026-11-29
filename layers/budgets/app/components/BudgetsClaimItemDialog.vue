@@ -1,13 +1,14 @@
 <!-- One purchase on a claim (BC-19): when and where it was bought, what it was, what it cost and the
      line it comes out of, the line's category unless another fits. Receipts are added on the claim's
-     page once the item is saved; without one, the claimant says why. -->
+     page once the item is saved; without one, the claimant says why. A claim against an award charges
+     the award's line, so the line is not asked for (BC-39). -->
 <script setup lang="ts">
 import type { ClaimItem } from '../composables/useClaim'
 
 interface OfferedLine { id: string, name: string, budgetId: string, budgetName: string, currency: string }
 interface Category { id: string, name: string, description: string }
 
-const props = defineProps<{ claimId: string, item: ClaimItem | null, lines: OfferedLine[], categories: Category[], currency: string }>()
+const props = defineProps<{ claimId: string, item: ClaimItem | null, lines: OfferedLine[], categories: Category[], currency: string, fixedLine?: boolean }>()
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ saved: [] }>()
 
@@ -23,7 +24,7 @@ watch(open, (now) => {
   const i = props.item
   Object.assign(form, i
     ? { spentOn: i.spentOn, description: i.description, supplier: i.supplier ?? '', amountMinor: i.amountMinor, lineId: i.lineId ?? undefined, categoryId: i.categoryId ?? undefined, noReceiptReason: i.noReceiptReason ?? '' }
-    : blank())
+    : { ...blank(), lineId: props.fixedLine ? props.lines[0]?.id : undefined })
   refusal.value = null
 })
 const lineItems = computed(() => props.lines.map(l => ({ value: l.id, label: l.name, description: l.budgetName })))
@@ -111,6 +112,7 @@ async function save() {
           />
         </UFormField>
         <UFormField
+          v-if="!fixedLine"
           name="lineId"
           :label="t('budgets.screens.claims.line')"
           :help="t('budgets.screens.claims.line-help')"

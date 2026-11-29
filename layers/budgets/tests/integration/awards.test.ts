@@ -29,6 +29,12 @@ import disbursementsPost from '../../../payments/server/api/payments/disbursemen
 import fundingGet from '../../server/api/budgets/funding/index.get'
 import fundingOneGet from '../../server/api/budgets/funding/[id]/index.get'
 import answerPost from '../../server/api/budgets/funding/[id]/answer.post'
+import fundingClaimsPost from '../../server/api/budgets/funding/[id]/claims.post'
+import claimGet from '../../server/api/budgets/claims/[id].get'
+import itemsPost from '../../server/api/budgets/claims/[id]/items/index.post'
+import receiptsPost from '../../server/api/budgets/claims/[id]/items/[itemId]/receipts/index.post'
+import submitPost from '../../server/api/budgets/claims/[id]/submit.post'
+import claimApprovePost from '../../server/api/budgets/claims/[id]/approve.post'
 import settlementsGet from '../../../companies/server/api/companies/engagements/[id]/settlements.get'
 
 const handle = server({
@@ -49,6 +55,12 @@ const handle = server({
   'GET /api/budgets/funding': fundingGet,
   'GET /api/budgets/funding/:id': fundingOneGet,
   'POST /api/budgets/funding/:id/answer': answerPost,
+  'POST /api/budgets/funding/:id/claims': fundingClaimsPost,
+  'GET /api/budgets/claims/:id': claimGet,
+  'POST /api/budgets/claims/:id/items': itemsPost,
+  'POST /api/budgets/claims/:id/items/:itemId/receipts': receiptsPost,
+  'POST /api/budgets/claims/:id/submit': submitPost,
+  'POST /api/budgets/claims/:id/approve': claimApprovePost,
   'POST /api/budgets/claims/:id/void': voidPost,
   'POST /api/payments/disbursements': disbursementsPost,
 })
@@ -200,6 +212,8 @@ describe('BC-41: awards on the company\'s settlement', () => {
     const now = await notes()
     expect(now).toHaveLength(before + 1)
     expect(now.at(-1)).toEqual({ label: 'Set bursary, accepted', amountMinor: 30_000, currency: 'GBP', link: `/console/budgets/awards/${accepted}` })
+    await rows('UPDATE budgets_awards SET claimed_minor = 12000 WHERE id = ?', accepted)
+    expect((await notes()).at(-1).label).toBe('Set bursary, accepted, £120.00 claimed')
   })
 })
 
@@ -224,7 +238,7 @@ describe('BC-40: a lump sum paid as one claim', () => {
     expect(await figures(budgetId, lineId)).toMatchObject({ committedMinor: 0, actualMinor: 30_000 })
     const shown = await ok('GET', `/api/budgets/awards/${awardId}`, undefined, manager)
     expect(shown.award.claimedMinor).toBe(30_000)
-    expect(shown.claims).toEqual([{ id: claim!.id, number: claim!.number, state: 'approved', approvedMinor: 30_000, paidMinor: 0 }])
+    expect(shown.claims).toEqual([{ id: claim!.id, number: claim!.number, title: 'Touring grant', state: 'approved', totalMinor: 30_000, approvedMinor: 30_000, paidMinor: 0, claimantId: null }])
     const owed = (await ok('GET', '/api/budgets/to-pay', undefined, payer)).claims.find((c: { id: string }) => c.id === claim!.id)
     expect(owed).toMatchObject({ claimant: 'Lantern Theatre Company', owedMinor: 30_000, awardId })
   })
@@ -292,5 +306,91 @@ describe('BC-39: the company\'s contacts answer an offer', () => {
     const refused = await req('POST', `/api/budgets/funding/${late}/answer`, { answer: 'accept', note: null }, contact)
     setClock(NOV_29)
     expect(refused.body.code).toBe('budgets.award.too-late')
+  })
+
+  it('reminds the contacts once of an offer still unanswered as its day to answer by nears', async () => {
+    const { lineId } = await approvedBudget()
+    const { awardId } = await ok('POST', '/api/budgets/awards', fields(lineId, { title: 'Lighting grant' }), manager)
+    await step(awardId, 'offer')
+    const sweepOn = async (at: number) => {
+      setClock(at)
+      await inContext(async () => {
+        const unit = createUnit()
+        await sweep(unit.view())
+        await unit.commit()
+      })
+      setClock(NOV_29)
+    }
+    await sweepOn(Date.UTC(2026, 11, 9, 12))
+    expect(await told(awardId)).toHaveLength(1)
+    await sweepOn(Date.UTC(2026, 11, 10, 12))
+    await sweepOn(Date.UTC(2026, 11, 11, 12))
+    expect(await told(awardId)).toEqual([{ account_id: contact.accountId }, { account_id: contact.accountId }])
+  })
+
+  describe('BC-39: claiming against an award with receipts', () => {
+    const PDF = new TextEncoder().encode('%PDF-1.7\n1 0 obj << >> endobj\ntrailer << >>\n%%EOF')
+    const item = (amountMinor: number, lineId: string | null = null) => ({ spentOn: '2026-11-28', description: 'Timber', supplier: 'Wickes', amountMinor, lineId, noReceiptReason: null })
+    async function acceptedAward(over: Record<string, unknown> = {}): Promise<{ budgetId: string, lineId: string, awardId: string }> {
+      const { budgetId, lineId } = await approvedBudget()
+      const { awardId } = await ok('POST', '/api/budgets/awards', fields(lineId, over), manager)
+      await step(awardId, 'offer')
+      await ok('POST', `/api/budgets/funding/${awardId}/answer`, { answer: 'accept', note: null }, contact)
+      return { budgetId, lineId, awardId }
+    }
+    async function submitted(awardId: string, amountMinor: number): Promise<{ claimId: string, itemId: string }> {
+      const { claimId } = await ok('POST', `/api/budgets/funding/${awardId}/claims`, { title: 'Set build' }, contact)
+      const { itemId } = await ok('POST', `/api/budgets/claims/${claimId}/items`, { ...item(amountMinor), noReceiptReason: 'Lost in the get-in' }, contact)
+      await ok('POST', `/api/budgets/claims/${claimId}/submit`, { declared: true }, contact)
+      return { claimId, itemId }
+    }
+    const approve = async (claimId: string, itemId: string, lineId: string, approvedMinor: number) => {
+      const { claim } = await ok('GET', `/api/budgets/claims/${claimId}`, undefined, manager)
+      return req('POST', `/api/budgets/claims/${claimId}/approve`, { version: claim.version, items: [{ id: itemId, lineId, approvedMinor }] }, manager)
+    }
+
+    it('lets a contact claim on the award\'s line with a receipt, decided by the award\'s manager and paid to the company', async () => {
+      const { lineId, awardId } = await acceptedAward()
+      expect((await req('POST', `/api/budgets/funding/${awardId}/claims`, { title: 'Set build' }, stranger)).status).toBe(404)
+      const { claimId } = await ok('POST', `/api/budgets/funding/${awardId}/claims`, { title: 'Set build' }, contact)
+      const other = (await approvedBudget()).lineId
+      const { itemId } = await ok('POST', `/api/budgets/claims/${claimId}/items`, item(12_000, other), contact)
+      const headers = { 'content-type': 'application/octet-stream', 'host': 'test', 'x-test-actor': JSON.stringify(contact) }
+      const upload = await handle(new Request(`http://test/api/budgets/claims/${claimId}/items/${itemId}/receipts?name=receipt.pdf`, { method: 'POST', headers, body: PDF }))
+      expect(upload.status).toBe(200)
+      const view = await ok('GET', `/api/budgets/claims/${claimId}`, undefined, contact)
+      expect(view.items[0]).toMatchObject({ lineId, receipts: [{ name: 'receipt.pdf' }] })
+      expect(view.award).toMatchObject({ id: awardId, lineId, leftMinor: 30_000 })
+      await ok('POST', `/api/budgets/claims/${claimId}/submit`, { declared: true }, contact)
+      const asked = await rows<{ account_id: string }>("SELECT account_id FROM core_notifications WHERE type_key = 'budgets.claim-to-approve' AND subject_id = ?", claimId)
+      expect(asked.map(r => r.account_id).sort()).toEqual([manager.accountId, treasurer.accountId].sort())
+      expect((await approve(claimId, itemId, lineId, 12_000)).status).toBe(200)
+      expect((await ok('GET', `/api/budgets/awards/${awardId}`, undefined, manager)).award.claimedMinor).toBe(12_000)
+      const owed = (await ok('GET', '/api/budgets/to-pay', undefined, payer)).claims.find((c: { id: string }) => c.id === claimId)
+      expect(owed).toMatchObject({ claimant: 'Lantern Theatre Company', owedMinor: 12_000 })
+      const shown = await ok('GET', `/api/budgets/funding/${awardId}`, undefined, contact)
+      expect(shown.claims).toMatchObject([{ id: claimId, state: 'approved', approvedMinor: 12_000, mine: true }])
+    })
+
+    it('never claims more than is left: refused at submission, and the second of two approvals that would overrun', async () => {
+      const { lineId, awardId } = await acceptedAward()
+      const { claimId: tooMuch } = await ok('POST', `/api/budgets/funding/${awardId}/claims`, { title: 'Everything' }, contact)
+      await ok('POST', `/api/budgets/claims/${tooMuch}/items`, { ...item(31_000), noReceiptReason: 'Lost' }, contact)
+      expect((await req('POST', `/api/budgets/claims/${tooMuch}/submit`, { declared: true }, contact)).body.code).toBe('budgets.award.over')
+      const first = await submitted(awardId, 20_000)
+      const second = await submitted(awardId, 20_000)
+      expect((await approve(first.claimId, first.itemId, lineId, 20_000)).status).toBe(200)
+      expect((await approve(second.claimId, second.itemId, lineId, 20_000)).body.code).toBe('budgets.award.over')
+      expect((await ok('GET', `/api/budgets/awards/${awardId}`, undefined, manager)).award.claimedMinor).toBe(20_000)
+    })
+
+    it('takes claims only against an accepted award paid against receipts', async () => {
+      const { lineId } = await approvedBudget()
+      const offered = (await ok('POST', '/api/budgets/awards', fields(lineId), manager)).awardId
+      await step(offered, 'offer')
+      expect((await req('POST', `/api/budgets/funding/${offered}/claims`, { title: 'Early' }, contact)).body.code).toBe('budgets.award.wrong-state')
+      const { awardId: lump } = await acceptedAward({ paidAs: 'lump-sum' })
+      expect((await req('POST', `/api/budgets/funding/${lump}/claims`, { title: 'Twice' }, contact)).body.code).toBe('budgets.award.wrong-state')
+    })
   })
 })

@@ -1,6 +1,6 @@
 # 2. Data model
 
-Thirteen tables, all prefixed `fundraising_`: twelve in the first release and one later. Id prefixes start with `g` for giving; none is in Foundations' index or in the built schemas as of merge 654, and Integration should enter them in the index. Money is integer minor units with a currency column beside it, as everywhere. Fundraising reads no other module's tables: a production, a season, a company, an invoice or a payment is held as an id and named through `core.record-resolver`.
+Fourteen tables, all prefixed `fundraising_`: thirteen in the first release and one later. Id prefixes start with `g` for giving; none is in Foundations' index or in the built schemas as of merge 654, and Integration should enter them in the index. Money is integer minor units with a currency column beside it, as everywhere. Fundraising reads no other module's tables: a production, a season, a company, an invoice or a payment is held as an id and named through `core.record-resolver`.
 
 | Table | Prefix | Release | Holds |
 | --- | --- | --- | --- |
@@ -309,6 +309,19 @@ A collection for another charity is never banked through Payments: `banked_on` a
 | `note` | text | nullable; at most 500 characters | internal | keep | What was sent, or why it was waived |
 
 A grant payment is not a donation row: it posts to `fundraising.grant-income` for the fund (M7) and raises `received_minor`. Grants never carry Gift Aid (G2).
+
+## Company moves
+
+**`fundraising_company_moves`** (realm operational; no subject; no id prefix): what a company merge moved (E3), so its undo puts back exactly those rows. Primary key (`merge_id`, `kind`, `row_id`).
+
+| Column | Type | Constraints | Class | On erasure | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `merge_id` | text | not null | internal | keep | The `companies.company.merged` merge id |
+| `kind` | text | not null; one of `donation`, `sponsorship`, `grant` | internal | keep | Which table the row is in |
+| `row_id` | text | not null | internal | keep | The gift, sponsorship or grant application moved |
+| `created_at` | timestamp | not null | internal | keep | When the merge was applied |
+
+Undoing the merge deletes its rows.
 
 ## Later tables
 
