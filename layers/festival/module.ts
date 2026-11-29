@@ -16,8 +16,8 @@ export default defineModule({
   switchable: true,
   // The festival's public feed is written by the calendar writer, and My plan joins the personal feed.
   requires: ['calendar-feed'],
-  // The funder return is a ready-made report when Reports is on.
-  uses: ['reports'],
+  // The funder return is a ready-made report when Reports is on; the board offers the festival's days.
+  uses: ['reports', 'programme-planning'],
 
   // Part 6. A festival's own words are columns on its row; these are the words when it sets none.
   settings: defineSettings('festival', {
@@ -172,6 +172,7 @@ export default defineModule({
       ability: 'festival.attendance.view',
       order: 40,
     }],
+    'programme-planning.board-days': [{ id: 'festival.days', file: 'festival' }],
     'core.health-check': [
       { id: 'festival.days-outside-season', file: 'days-outside-season' },
       { id: 'festival.no-columns', file: 'no-columns' },

@@ -1,6 +1,7 @@
 // The board's answer (PP-03), shared by the server and the screen.
 export interface BoardSpace { id: string, name: string, venue: string, exclusive: boolean }
-export interface BoardDay { day: string, start: number, end: number }
+/** A board day; `label` is a festival day's own name (PP-29). */
+export interface BoardDay { day: string, start: number, end: number, label?: string | null }
 export interface BoardItem {
   kind: string
   module: string
