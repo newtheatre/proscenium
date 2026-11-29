@@ -2,7 +2,7 @@
 // budgets for a production, a department and year, a season or a general purpose, approved by someone
 // other than who proposed them, with spent read from Finance; spending requests, expense claims and
 // funding awards to companies.
-import { ability, defineAbilities, defineFacts, defineModule, defineRecords, defineSettingRules, defineSettings, event, factDecl, setting, task } from '#kit'
+import { ability, defineAbilities, defineFacts, defineModule, defineRecords, defineSettingRules, defineSettings, event, factDecl, point, setting, task } from '#kit'
 import { z } from 'zod'
 import { tables } from './server/db/schema'
 
@@ -95,6 +95,11 @@ export default defineModule({
 
   tables,
 
+  points: {
+    // BC-39: who acts for an award's company, answered by Companies.
+    'budgets.award-company': point({ kind: 'code', contract: 'award-company' }),
+  },
+
   events: {
     announces: {
       'budgets.budget.approved': event({ version: 1, payload: z.object({ budgetId: z.string(), scope: z.enum(['production', 'department', 'season', 'general']), productionId: z.string().optional(), totalMinor: z.number().int(), currency: z.enum(['GBP', 'EUR', 'USD']) }), internal: false }),
@@ -129,6 +134,20 @@ export default defineModule({
     // The theatre owes the person money, or has their claim still to decide (spec part 2).
     'core.erasure-hold': [{ id: 'budgets.claims', file: 'claims' }],
     'core.notification-type': [
+      {
+        id: 'budgets.award-offered',
+        category: 'transactional' as const,
+        side: 'audience' as const,
+        channels: ['email' as const, 'inbox' as const],
+        variables: { company: 'text' as const, title: 'text' as const, amount: 'text' as const, respond: 'text' as const, link: 'text' as const },
+        link: '/account/funding',
+        wording: {
+          'en-GB': {
+            subject: '{{ theatre }} offers {{ company }} {{ amount }}',
+            body: '{{ theatre }} offers **{{ company }}** a funding award: {{ title }}, **{{ amount }}**.\n\nPlease accept or decline it by {{ respond }}.\n\n[See the offer]({{ link }})',
+          },
+        },
+      },
       {
         id: 'budgets.request-to-approve',
         category: 'transactional' as const,
@@ -200,7 +219,7 @@ export default defineModule({
         },
       },
     ],
-    'core.count': [{ id: 'budgets.approvals', file: 'approvals' }],
+    'core.count': [{ id: 'budgets.approvals', file: 'approvals' }, { id: 'budgets.funding', file: 'funding' }],
     // Figures for Reports (BC-35): aggregates only, keyed by production, season, line and department.
     'core.measure': [
       { id: 'budgets.budgeted', file: 'budgeted' },
@@ -223,6 +242,8 @@ export default defineModule({
       { id: 'budgets.approvals', menu: 'console', group: 'money', section: 'everyday', to: '/console/budgets/approvals', icon: 'i-lucide-inbox', order: 86, count: 'budgets.approvals', hideEmpty: true },
       { id: 'budgets.awards', menu: 'console', group: 'money', section: 'everyday', to: '/console/budgets/awards', icon: 'i-lucide-award', ability: 'budgets.award.manage', order: 88 },
       { id: 'budgets.to-pay', menu: 'console', group: 'money', section: 'everyday', to: '/console/budgets/to-pay', icon: 'i-lucide-banknote-arrow-up', ability: 'budgets.claim.pay', order: 87 },
+      // BC-39: on My account only for a contact of a company with a live award.
+      { id: 'budgets.funding', menu: 'account', group: 'theatre', to: '/account/funding', match: '/account/funding', icon: 'i-lucide-hand-coins', ability: 'signed-in', order: 39, count: 'budgets.funding', hideEmpty: true },
       { id: 'budgets.expenses', menu: 'members', to: '/members/expenses', icon: 'i-lucide-receipt', ability: ['budgets.claim.make', 'budgets.request.make'], order: 40 },
       { id: 'budgets.categories', menu: 'admin', group: 'modules', to: '/admin/modules/budgets/categories', icon: 'i-lucide-tags', ability: 'budgets.category.manage', order: 35 },
     ],

@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { all, first, newId, nowMs, refuse, today, usePoint, useSetting, type Actor, type UnitView } from '#kit'
 import { requireLine } from './budgets'
 import { lumpSumClaim } from './award-claims'
+import { tellContacts } from './award-contacts'
 import { PAID_AS, type AWARD_STATES } from './db/schema'
 
 const SECOND = 1000 // not-policy: settings are whole seconds
@@ -157,10 +158,12 @@ export async function moveAward(unit: UnitView, actor: Actor, award: Award, { st
   if (!move.from.includes(award.state)) refuse('budgets.award.wrong-state', 'This award cannot do that now.', { status: 409, detail: { state: award.state } })
   if (step === 'withdraw' && !note) field('note', 'budgets.award.note-needed', 'Say why the award is withdrawn.')
   if (step === 'offer') await checkFields(award)
+  const answerBy = step === 'offer' ? await respondBy() : null
   unit.add({
     sql: `UPDATE budgets_awards SET state = ?1, ${STAMP[step]}, note = coalesce(?6, note), updated_at = ?4 WHERE id = ?7 AND state = ?2`,
-    params: [move.to, award.state, actor.accountId ?? null, nowMs(), step === 'offer' ? await respondBy() : null, note, award.id],
+    params: [move.to, award.state, actor.accountId ?? null, nowMs(), answerBy, note, award.id],
   }).expect(1, CHANGED)
+  if (answerBy) await tellContacts(unit, award, answerBy)
   unit.audit({ action: 'state', record: ['budgets.award', award.id], detail: { from: award.state, to: move.to } })
   if (step === 'accept' && award.paidAs === 'lump-sum') await lumpSumClaim(unit, actor, award)
   const announced = { offer: 'budgets.award.offered', accept: 'budgets.award.accepted', decline: 'budgets.award.declined' } as const
