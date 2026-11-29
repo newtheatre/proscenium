@@ -78,7 +78,7 @@ export async function credential(name: string, scope = ''): Promise<string | nul
   if (manifest.secrets?.[name]) return workerSecret(name)
   const [row] = await storedRows(manifest.id, name, scope)
   if (!row) return null
-  useContext().env.DB.prepare('UPDATE core_credentials SET last_used_at = ? WHERE module_id = ? AND name = ? AND scope = ?').bind(nowMs(), manifest.id, name, row.scope).run().catch(() => {})
+  useContext().env.DB.prepare('UPDATE core_credentials SET last_used_at = ? WHERE module_id = ? AND name = ? AND scope = ?').bind(nowMs(), manifest.id, name, row.scope).run().catch(() => {}) // outside-unit: when a credential was last used, stamped on read
   return open(row.ciphertext)
 }
 
