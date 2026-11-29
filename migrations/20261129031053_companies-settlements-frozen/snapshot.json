@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "44f3a5ee-be14-4534-8a4e-7c0aa4792884",
+  "id": "5bf4f7b4-bc93-4721-bcc6-3ad4627ba62f",
   "prevIds": [
-    "834ae57e-6f61-4ee8-be60-b026a2d9e166"
+    "34e8e580-b0e3-439a-ae27-027d8769b263"
   ],
   "ddl": [
     {
@@ -315,6 +315,10 @@
       "entityType": "tables"
     },
     {
+      "name": "budgets_spending_requests",
+      "entityType": "tables"
+    },
+    {
       "name": "calendar_feed_tokens",
       "entityType": "tables"
     },
@@ -404,6 +408,10 @@
     },
     {
       "name": "core_audit",
+      "entityType": "tables"
+    },
+    {
+      "name": "core_audit_units",
       "entityType": "tables"
     },
     {
@@ -823,6 +831,10 @@
       "entityType": "tables"
     },
     {
+      "name": "fundraising_campaigns",
+      "entityType": "tables"
+    },
+    {
       "name": "fundraising_donations",
       "entityType": "tables"
     },
@@ -1040,6 +1052,10 @@
     },
     {
       "name": "reports_definitions",
+      "entityType": "tables"
+    },
+    {
+      "name": "reports_person_rows",
       "entityType": "tables"
     },
     {
@@ -9353,6 +9369,176 @@
       "entityType": "columns"
     },
     {
+      "table": "budgets_spending_requests",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "requested_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "line_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "amount_minor",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "description",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "needed_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "state",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "decided_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "decided_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "decision_note",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "fulfilled_minor",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "lapses_on",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "source_module",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "source_type",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "source_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "calendar_feed_tokens",
       "name": "account_id",
       "type": "text",
@@ -12073,6 +12259,126 @@
       "entityType": "columns"
     },
     {
+      "table": "core_audit_units",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "core_audit_units",
+      "name": "at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "core_audit_units",
+      "name": "actor_account_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "core_audit_units",
+      "name": "actor_kind",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "core_audit_units",
+      "name": "source_kind",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "core_audit_units",
+      "name": "source",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "core_audit_units",
+      "name": "module_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "core_audit_units",
+      "name": "ability",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "core_audit_units",
+      "name": "allowed_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "core_audit_units",
+      "name": "writes",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "core_audit_units",
+      "name": "origin_unit_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "core_audit_units",
+      "name": "request_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "core_authenticators",
       "name": "id",
       "type": "text",
@@ -13976,6 +14282,16 @@
       "table": "core_jobs",
       "name": "finished_at",
       "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "core_jobs",
+      "name": "origin_unit_id",
+      "type": "text",
       "notNull": false,
       "autoincrement": false,
       "default": null,
@@ -19814,6 +20130,36 @@
     },
     {
       "table": "front_of_house_assignments",
+      "name": "shadowing",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "false",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "front_of_house_assignments",
+      "name": "shadow_confirmed_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "front_of_house_assignments",
+      "name": "shadow_confirmed_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "front_of_house_assignments",
       "name": "created_at",
       "type": "integer",
       "notNull": true,
@@ -21874,6 +22220,236 @@
     },
     {
       "table": "front_of_house_timings",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "slug",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "title",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "summary",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "body",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "fund_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "production_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "target_minor",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "currency",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "offset_minor",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "offset_note",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "opens_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "closes_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "published_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "state",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'draft'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "show_total",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "count_gift_aid",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "list_names",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "false",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "list_amounts",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'none'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "target_reached_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "created_by",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_campaigns",
       "name": "updated_at",
       "type": "integer",
       "notNull": true,
@@ -29343,6 +29919,66 @@
       "entityType": "columns"
     },
     {
+      "table": "reports_person_rows",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_person_rows",
+      "name": "run_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_person_rows",
+      "name": "account_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_person_rows",
+      "name": "measure",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_person_rows",
+      "name": "breakdown_value",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_person_rows",
+      "name": "value",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "reports_runs",
       "name": "id",
       "type": "text",
@@ -34775,6 +35411,82 @@
       "entityType": "indexes"
     },
     {
+      "table": "budgets_spending_requests",
+      "name": "budgets_spending_requests_line",
+      "columns": [
+        {
+          "value": "line_id",
+          "isExpression": false
+        },
+        {
+          "value": "state",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "budgets_spending_requests_by",
+      "columns": [
+        {
+          "value": "requested_by",
+          "isExpression": false
+        },
+        {
+          "value": "created_at",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "budgets_spending_requests_state",
+      "columns": [
+        {
+          "value": "state",
+          "isExpression": false
+        },
+        {
+          "value": "created_at",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "budgets_spending_requests_source",
+      "columns": [
+        {
+          "value": "source_module",
+          "isExpression": false
+        },
+        {
+          "value": "source_type",
+          "isExpression": false
+        },
+        {
+          "value": "source_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": "source_id IS NOT NULL",
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "calendar_feed_tokens",
       "name": "calendar_feed_tokens_token",
       "columns": [
@@ -35284,6 +35996,66 @@
         },
         {
           "value": "at",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "core_audit",
+      "name": "core_audit_unit",
+      "columns": [
+        {
+          "value": "unit_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "core_audit_units",
+      "name": "core_audit_units_at",
+      "columns": [
+        {
+          "value": "at",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "core_audit_units",
+      "name": "core_audit_units_actor",
+      "columns": [
+        {
+          "value": "actor_account_id",
+          "isExpression": false
+        },
+        {
+          "value": "at",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "core_audit_units",
+      "name": "core_audit_units_origin",
+      "columns": [
+        {
+          "value": "origin_unit_id",
           "isExpression": false
         }
       ],
@@ -37799,6 +38571,52 @@
       "entityType": "indexes"
     },
     {
+      "table": "fundraising_campaigns",
+      "name": "fundraising_campaigns_slug",
+      "columns": [
+        {
+          "value": "slug",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "fundraising_campaigns_state",
+      "columns": [
+        {
+          "value": "state",
+          "isExpression": false
+        },
+        {
+          "value": "opens_at",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "fundraising_campaigns_production",
+      "columns": [
+        {
+          "value": "production_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "fundraising_donations",
       "name": "fundraising_donations_reference",
       "columns": [
@@ -39526,6 +40344,38 @@
         },
         {
           "value": "name",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "reports_person_rows",
+      "name": "reports_person_rows_run",
+      "columns": [
+        {
+          "value": "run_id",
+          "isExpression": false
+        },
+        {
+          "value": "account_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "reports_person_rows",
+      "name": "reports_person_rows_account",
+      "columns": [
+        {
+          "value": "account_id",
           "isExpression": false
         }
       ],
@@ -42183,6 +43033,21 @@
       "entityType": "fks"
     },
     {
+      "table": "budgets_spending_requests",
+      "name": "fk_budgets_spending_requests_line_id_budgets_lines_id_fk",
+      "columns": [
+        "line_id"
+      ],
+      "tableTo": "budgets_lines",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "companies_agreement_responses",
       "name": "fk_companies_agreement_responses_agreement_id_companies_agreements_id_fk",
       "columns": [
@@ -43884,6 +44749,21 @@
       "entityType": "fks"
     },
     {
+      "table": "fundraising_campaigns",
+      "name": "fk_fundraising_campaigns_fund_id_fundraising_funds_id_fk",
+      "columns": [
+        "fund_id"
+      ],
+      "tableTo": "fundraising_funds",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "fundraising_donations",
       "name": "fk_fundraising_donations_fund_id_fundraising_funds_id_fk",
       "columns": [
@@ -45255,6 +46135,21 @@
         "promotion_id"
       ],
       "tableTo": "promotions_promotions",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "reports_person_rows",
+      "name": "fk_reports_person_rows_run_id_reports_runs_id_fk",
+      "columns": [
+        "run_id"
+      ],
+      "tableTo": "reports_runs",
       "columnsTo": [
         "id"
       ],
@@ -47108,6 +48003,15 @@
       "entityType": "pks"
     },
     {
+      "table": "budgets_spending_requests",
+      "name": "budgets_spending_requests_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
       "table": "companies_agreement_responses",
       "name": "companies_agreement_responses_pk",
       "columns": [
@@ -47263,6 +48167,15 @@
     {
       "table": "core_audit",
       "name": "core_audit_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "core_audit_units",
+      "name": "core_audit_units_pk",
       "columns": [
         "id"
       ],
@@ -47999,6 +48912,15 @@
       "entityType": "pks"
     },
     {
+      "table": "fundraising_campaigns",
+      "name": "fundraising_campaigns_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
       "table": "fundraising_donations",
       "name": "fundraising_donations_pk",
       "columns": [
@@ -48451,6 +49373,15 @@
     {
       "table": "reports_definitions",
       "name": "reports_definitions_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "reports_person_rows",
+      "name": "reports_person_rows_pk",
       "columns": [
         "id"
       ],
@@ -49703,6 +50634,48 @@
       "entityType": "checks"
     },
     {
+      "table": "budgets_spending_requests",
+      "name": "budgets_spending_requests_amount",
+      "value": "\"amount_minor\" > 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "budgets_spending_requests_fulfilled",
+      "value": "\"fulfilled_minor\" BETWEEN 0 AND \"amount_minor\"",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "budgets_spending_requests_description",
+      "value": "length(\"description\") <= 500",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "budgets_spending_requests_note",
+      "value": "\"decision_note\" IS NULL OR length(\"decision_note\") <= 500",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "budgets_spending_requests_state",
+      "value": "\"state\" IN ('requested', 'approved', 'declined', 'withdrawn', 'fulfilled', 'lapsed')",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "budgets_spending_requests_declined",
+      "value": "\"state\" <> 'declined' OR \"decision_note\" IS NOT NULL",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "budgets_spending_requests_source",
+      "value": "(\"source_module\" IS NULL) = (\"source_id\" IS NULL) AND (\"source_type\" IS NULL) = (\"source_id\" IS NULL)",
+      "entityType": "checks"
+    },
+    {
       "table": "companies_agreement_responses",
       "name": "companies_agreement_responses_answer",
       "value": "\"answer\" IN ('accepted', 'declined')",
@@ -50705,6 +51678,12 @@
       "entityType": "checks"
     },
     {
+      "table": "front_of_house_assignments",
+      "name": "front_of_house_assignments_shadow",
+      "value": "(\"shadow_confirmed_at\" IS NULL) = (\"shadow_confirmed_by\" IS NULL) AND (\"shadow_confirmed_at\" IS NULL OR \"shadowing\" = 1)",
+      "entityType": "checks"
+    },
+    {
       "table": "front_of_house_checklist_entries",
       "name": "front_of_house_checklist_entries_outcome",
       "value": "\"outcome\" IN ('done', 'exception', 'not_applicable')",
@@ -51068,6 +52047,54 @@
       "table": "front_of_house_timings",
       "name": "front_of_house_timings_kind_check",
       "value": "\"kind\" IN ('house_open', 'curtain_up', 'interval_start', 'interval_end', 'curtain_down', 'house_clear')",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "fundraising_campaigns_state",
+      "value": "\"state\" IN ('draft', 'open', 'closed', 'archived')",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "fundraising_campaigns_list_amounts",
+      "value": "\"list_amounts\" IN ('none', 'band', 'exact')",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "fundraising_campaigns_slug_shape",
+      "value": "\"slug\" GLOB '[a-z0-9]*' AND \"slug\" NOT GLOB '*[^a-z0-9-]*' AND \"slug\" NOT LIKE '%-' AND length(\"slug\") <= 80",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "fundraising_campaigns_title",
+      "value": "length(\"title\") BETWEEN 1 AND 120",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "fundraising_campaigns_summary",
+      "value": "length(\"summary\") BETWEEN 1 AND 200",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "fundraising_campaigns_target",
+      "value": "\"target_minor\" IS NULL OR \"target_minor\" > 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "fundraising_campaigns_offset",
+      "value": "\"offset_minor\" >= 0 AND (\"offset_minor\" = 0 OR length(coalesce(\"offset_note\", '')) > 0)",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "fundraising_campaigns_closes",
+      "value": "\"closes_at\" IS NULL OR \"closes_at\" > \"opens_at\"",
       "entityType": "checks"
     },
     {
@@ -52376,6 +53403,12 @@
       "table": "reports_definitions",
       "name": "reports_definitions_name",
       "value": "length(\"name\") BETWEEN 1 AND 80",
+      "entityType": "checks"
+    },
+    {
+      "table": "reports_person_rows",
+      "name": "reports_person_rows_value",
+      "value": "\"value\" >= 0",
       "entityType": "checks"
     },
     {
