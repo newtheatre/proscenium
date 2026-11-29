@@ -2,7 +2,7 @@
 // current team, one department of it, or one position on it. Planned for by its leads and team managers.
 import { sql } from 'drizzle-orm'
 import type { SQL } from 'drizzle-orm'
-import { can, useDb } from '#kit'
+import { can, nowMs, useDb, useSetting } from '#kit'
 import { inAccountScope } from '#kit/accounts'
 import { holdsTeamFact } from './team-facts'
 
@@ -26,9 +26,16 @@ const NARROW: Record<GroupKind, (key: string | null) => SQL> = {
   position: key => sql` AND m.position_id = ${key}`,
 }
 
+// Core has no archived state: a production is current while not cancelled or withdrawn and, for the
+// picker and a person's groups, within the team's standing period after its last performance.
 const CURRENT = sql`FROM productions_team_members m JOIN productions_positions pos ON pos.id = m.position_id
     JOIN core_terms d ON d.id = pos.department_term_id JOIN core_productions p ON p.id = m.production_id
-  WHERE m.left_on IS NULL AND p.state <> 'cancelled'`
+  WHERE m.left_on IS NULL AND p.state NOT IN ('cancelled', 'withdrawn')`
+
+async function standing(): Promise<SQL> {
+  const after = (await useSetting('core.programme.team-standing-after') as number) * 1000 // not-policy: seconds to milliseconds
+  return sql` AND (p.last_ends_at IS NULL OR p.last_ends_at + ${after} > ${nowMs()})`
+}
 
 /** The current team's accounts, as a subquery (0006); a merged person is their survivor. */
 export function membersOf(groupId: string): SQL {
@@ -63,7 +70,7 @@ function groupsFrom(kind: GroupKind, rows: readonly Row[]): { id: string, label:
 
 /** The groups of this kind on productions with a current team that the viewer plans for. */
 export async function plannable(kind: GroupKind, viewerId: string): Promise<{ id: string, label: string }[]> {
-  const groups = groupsFrom(kind, await rowsOf(sql``))
+  const groups = groupsFrom(kind, await rowsOf(await standing()))
   const allowed = new Map<string, boolean>()
   for (const id of new Set(groups.map(g => g.productionId))) allowed.set(id, await canPlanFor(viewerId, id))
   return groups.filter(g => allowed.get(g.productionId)).map(({ id, label }) => ({ id, label }))
@@ -71,5 +78,5 @@ export async function plannable(kind: GroupKind, viewerId: string): Promise<{ id
 
 /** The person's own groups of this kind, for Availability's sharing reasons and privacy page. */
 export async function groupsOfPerson(kind: GroupKind, accountId: string): Promise<{ id: string, label: string, plannedBy: string }[]> {
-  return groupsFrom(kind, await rowsOf(sql` AND ${inAccountScope('m.account_id', accountId)}`)).map(({ id, label }) => ({ id, label, plannedBy: PLANNED_BY }))
+  return groupsFrom(kind, await rowsOf(sql`${await standing()} AND ${inAccountScope('m.account_id', accountId)}`)).map(({ id, label }) => ({ id, label, plannedBy: PLANNED_BY }))
 }

@@ -87,6 +87,16 @@ describe('Availability groups (part 4)', () => {
     expect(await inContext(() => team.list(s.ben))).not.toEqual(expect.arrayContaining([expect.objectContaining({ id: `productions.team:${s.id}` })]))
   })
 
+  it('leaves out a production long over, and one withdrawn', async () => {
+    const [over, withdrawn] = [await show(), await show()]
+    await rows('UPDATE core_productions SET last_ends_at = 1 WHERE id = ?', over.id)
+    await rows('UPDATE core_productions SET state = \'withdrawn\' WHERE id = ?', withdrawn.id)
+    const ids = (await inContext(() => team.groupsOf(over.ada))).map(g => g.id)
+    expect(ids).not.toContain(`productions.team:${over.id}`)
+    expect((await inContext(() => team.list(withdrawn.ada))).map(g => g.id)).not.toContain(`productions.team:${withdrawn.id}`)
+    expect(await members(team, `productions.team:${withdrawn.id}`)).toEqual([])
+  })
+
   it('names a person\'s own groups, with who plans for them', async () => {
     const s = await show()
     expect(await inContext(() => team.groupsOf(s.ben))).toEqual(expect.arrayContaining([{ id: `productions.team:${s.id}`, label: s.title, plannedBy: 'The production\'s leads' }]))
