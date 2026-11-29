@@ -9,7 +9,7 @@ const allowed: Record<string, [Record<string, readonly string[]>, readonly strin
   item: [ITEM_MOVES, ITEM_STATES, [['active', 'out-of-service'], ['active', 'missing'], ['active', 'disposed'], ['out-of-service', 'active'], ['out-of-service', 'missing'], ['out-of-service', 'disposed'], ['missing', 'active'], ['missing', 'disposed']]],
   loan: [LOAN_MOVES, LOAN_STATES, [['draft', 'requested'], ['draft', 'approved'], ['draft', 'cancelled'], ['requested', 'approved'], ['requested', 'declined'], ['requested', 'cancelled'], ['approved', 'out'], ['approved', 'cancelled'], ['out', 'returned']]],
   line: [LINE_MOVES, LINE_STATES, [['wanted', 'listed'], ['wanted', 'promised'], ['wanted', 'cancelled'], ['listed', 'promised'], ['listed', 'cancelled'], ['promised', 'out'], ['promised', 'cancelled'], ['out', 'returned'], ['out', 'lost']]],
-  fault: [FAULT_MOVES, FAULT_STATES, [['open', 'repaired'], ['open', 'written-off']]],
+  fault: [FAULT_MOVES, FAULT_STATES, [['open', 'repaired'], ['open', 'written-off'], ['repaired', 'open']]],
   disposal: [DISPOSAL_MOVES, DISPOSAL_STATES, [['proposed', 'approved'], ['proposed', 'declined'], ['proposed', 'done'], ['approved', 'done']]],
 }
 
