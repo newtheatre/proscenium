@@ -120,7 +120,7 @@ export function requestCache(event: RequestEvent): KitContext['cache'] {
 
 /** The route as declared (`POST /api/box-office/orders/:id/cancel`), or its path with any link token taken out. */
 function routeName(event: RequestEvent): string {
-  const matched = (event.context as { matchedRoute?: { path?: string } }).matchedRoute?.path
+  const matched = (event.context as { matchedRoute?: { route?: string } }).matchedRoute?.route
   return `${event.req.method.toUpperCase()} ${matched ?? withoutTokens(event.url.pathname)}`
 }
 
