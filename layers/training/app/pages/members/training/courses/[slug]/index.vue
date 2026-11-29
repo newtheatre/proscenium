@@ -2,8 +2,8 @@
      lasts and where the person stands, then tabs for the steps with an action each, the sessions to
      come and what changed between versions. The primary action follows the first step not yet done. -->
 <script setup lang="ts">
-import type { LearnerCourse } from '../../../../../server/learner'
-import type { EvidenceStep } from '../../../../composables/useEvidenceForm'
+import type { LearnerCourse } from '../../../../../../server/learner'
+import type { EvidenceStep } from '../../../../../composables/useEvidenceForm'
 
 const { t } = useT()
 const { day, dayLong } = useDates()
@@ -46,6 +46,8 @@ const primary = computed(() => {
   if (!c || !s) return null
   if (s.action.kind === 'session' && s.action.place) return { label: t('training.steps.view-place'), to: `/members/training/sessions/${encodeURIComponent(s.action.place.sessionId)}` }
   if (s.action.kind === 'session' && c.sessions.length) return { label: t('training.steps.sign-up'), to: `/members/training/sessions/${encodeURIComponent((c.sessions.find(x => x.placesLeft) ?? c.sessions[0]!).id)}` }
+  const online = onlineStep(s, slug.value)
+  if (online) return { label: t(online.label), to: online.to }
   if ((s.action.kind === 'certificate' || s.action.kind === 'declaration') && !s.action.waiting && !(s.action.kind === 'declaration' && s.action.hasQuestions)) {
     const step: EvidenceStep = { id: s.id, title: s.title, action: s.action }
     return { label: t(s.action.kind === 'certificate' ? 'training.steps.send-certificate' : 'training.steps.declare'), run: () => { panel.value = step } }
@@ -100,6 +102,7 @@ const trail = computed(() => [{ label: t('training.navigation.home.label'), to: 
           <TrainingCourseSteps
             v-if="tab === 'steps'"
             :course-id="c.course.id"
+            :slug="c.course.slug"
             :steps="c.steps"
             :sessions="c.sessions.length"
             @sessions="tab = 'sessions'"
