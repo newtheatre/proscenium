@@ -4,7 +4,7 @@
 <script setup lang="ts">
 import type { BillState } from '../../../../composables/useBill'
 
-interface Row { id: string, number: string | null, supplier: string, issueOn: string | null, dueOn: string | null, totalMinor: number, allocatedMinor: number, state: BillState, currency: string, mine: boolean, mayApprove: boolean }
+interface Row { id: string, kind: 'invoice' | 'credit_note', number: string | null, supplier: string, issueOn: string | null, dueOn: string | null, totalMinor: number, allocatedMinor: number, state: BillState, currency: string, mine: boolean, mayApprove: boolean }
 type Tone = 'neutral' | 'info' | 'success' | 'warning'
 
 const { t } = useT()
@@ -22,7 +22,10 @@ const current = computed(() => rows.value.filter(b => b.state !== 'closed'))
 const paid = computed(() => rows.value.filter(b => b.state === 'closed'))
 const TONES: Record<BillState, Tone> = { draft: 'neutral', submitted: 'warning', open: 'info', closed: 'success' }
 
-const name = (b: Row) => b.number ? t('invoicing.screens.bills.numbered', { number: b.number, name: b.supplier }) : b.supplier
+const name = (b: Row) => b.kind === 'credit_note'
+  ? t('invoicing.screens.supplier-credit.numbered', { number: b.number ?? '', name: b.supplier })
+  : b.number ? t('invoicing.screens.bills.numbered', { number: b.number, name: b.supplier }) : b.supplier
+const iconOf = (b: Row) => b.kind === 'credit_note' ? 'i-lucide-receipt' : 'i-lucide-file-input'
 const describe = (b: Row) => [
   text.money(b.totalMinor, b.currency),
   b.dueOn && b.state === 'open' ? t('invoicing.screens.invoices.due', { date: day(b.dueOn) }) : null,
@@ -64,7 +67,7 @@ const describe = (b: Row) => [
               v-for="b in current"
               :key="b.id"
               :to="`/console/invoicing/bills/${b.id}`"
-              icon="i-lucide-file-input"
+              :icon="iconOf(b)"
               :name="name(b)"
               :description="describe(b)"
             >
@@ -83,7 +86,7 @@ const describe = (b: Row) => [
                 v-for="b in paid"
                 :key="b.id"
                 :to="`/console/invoicing/bills/${b.id}`"
-                icon="i-lucide-file-input"
+                :icon="iconOf(b)"
                 :name="name(b)"
                 :description="describe(b)"
                 muted

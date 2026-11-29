@@ -138,7 +138,7 @@ async function tellApprovers(unit: UnitView, bill: Invoice, version: number): Pr
 }
 
 /** Refuses whoever logged the bill, under any of their merged accounts (I-10: four eyes, Owners included). */
-async function requireSecondPerson(actor: Actor, bill: Invoice): Promise<void> {
+export async function requireSecondPerson(actor: Actor, bill: Invoice): Promise<void> {
   if (!actor.accountId || !bill.createdBy) return
   const same = await first(`SELECT 1 AS same WHERE ? IN (${accountScopeSql('?2')})`, bill.createdBy, actor.accountId)
   if (same) refuse('invoicing.bill.own', 'You logged this bill, so someone else approves it.', { status: 403 })
@@ -178,6 +178,7 @@ export async function approveBill(unit: UnitView, actor: Actor, bill: Invoice, i
 
 /** Sends a submitted bill back to whoever logged it, with a note they read. */
 export async function returnBill(unit: UnitView, actor: Actor, bill: Invoice, input: { version: number, note: string }): Promise<void> {
+  if (bill.kind === 'credit_note') refuse('invoicing.credit.not-returned', 'A supplier\'s credit note is discarded, not sent back.', { status: 409 })
   if (bill.state !== 'submitted') refuse('invoicing.bill.not-submitted', 'Only a submitted bill can be sent back.', { status: 409 })
   await requireSecondPerson(actor, bill)
   unit.add({
@@ -187,14 +188,14 @@ export async function returnBill(unit: UnitView, actor: Actor, bill: Invoice, in
   unit.audit({ action: 'state', record: ['invoicing.invoice', bill.id], detail: { from: 'submitted', to: 'draft' } })
 }
 
-export interface BillRow { id: string, number: string | null, supplier: string, issueOn: string | null, dueOn: string | null, totalMinor: number, allocatedMinor: number, state: string, currency: string, createdBy: string | null, mine: boolean, mayApprove: boolean }
+export interface BillRow { id: string, kind: 'invoice' | 'credit_note', number: string | null, supplier: string, issueOn: string | null, dueOn: string | null, totalMinor: number, allocatedMinor: number, state: string, currency: string, createdBy: string | null, mine: boolean, mayApprove: boolean }
 
-/** S3: drafts, then those waiting for approval, then approved by due date, then paid. */
+/** S3: drafts, then those waiting for approval, then approved by due date, then paid; suppliers' credit notes among them. */
 export async function listBills(actor: Actor): Promise<BillRow[]> {
-  const rows = await all<{ id: string, number: string | null, supplier: string, issueOn: string | null, dueOn: string | null, totalMinor: number, allocatedMinor: number, state: string, currency: string, createdBy: string | null, mine: number }>(
-    `SELECT i.id, i.number, i.bill_to_name AS supplier, i.issue_on AS issueOn, i.due_on AS dueOn, i.total_minor AS totalMinor, i.allocated_minor AS allocatedMinor, i.state,
+  const rows = await all<{ id: string, kind: 'invoice' | 'credit_note', number: string | null, supplier: string, issueOn: string | null, dueOn: string | null, totalMinor: number, allocatedMinor: number, state: string, currency: string, createdBy: string | null, mine: number }>(
+    `SELECT i.id, i.kind, i.number, i.bill_to_name AS supplier, i.issue_on AS issueOn, i.due_on AS dueOn, i.total_minor AS totalMinor, i.allocated_minor AS allocatedMinor, i.state,
       i.currency, i.created_by AS createdBy, CASE WHEN i.created_by IN (${accountScopeSql('?1')}) THEN 1 ELSE 0 END AS mine
-      FROM invoicing_invoices i WHERE i.direction = 'in' AND i.kind = 'invoice'
+      FROM invoicing_invoices i WHERE i.direction = 'in'
       ORDER BY CASE i.state WHEN 'draft' THEN 0 WHEN 'submitted' THEN 1 WHEN 'open' THEN 2 ELSE 3 END, coalesce(i.due_on, ''), i.created_at DESC`, actor.accountId ?? '') // not-policy: the states' order
   const approver = (await can(actor, 'invoicing.bill.approve')).allowed
   return rows.map(r => ({ ...r, mine: !!r.mine, mayApprove: approver && r.state === 'submitted' && !r.mine }))

@@ -241,4 +241,21 @@ Recording what was paid against an approved bill. Where the build differs from t
 - S5's We owe gains a "Paid by the parent body" view: each payment the parent body made for a bill,
   newest first, leaving out reversed ones, so a society can give the union one list.
 - The allocation's date is the day the payment is recorded; the disbursement keeps the day it was paid.
-- Not yet: credit notes from suppliers (the rest of IE-15) and budget lines on bill lines (IE-24).
+- Not yet: budget lines on bill lines (IE-24).
+
+## As built: credit notes from suppliers, slice 7 (IE-15, I-29)
+
+The rest of IE-15. Where the build differs from the parts above:
+
+- A holder of `invoicing.bill.log` logs a supplier's credit note from an approved bill's screen: the
+  lines it credits, each whole or for part of its net (VAT at the line's rate, as for credit notes
+  out), the supplier's own credit note number and its date. It waits as `submitted`, listed among
+  the bills, and is approved by a holder of `invoicing.bill.approve` other than whoever logged it
+  (I-10), Owners included. Credit notes together never come to more than the bill (I-27), and the
+  same number is refused twice on one bill.
+- It is never sent back: one logged in error, or not accepted, is discarded while it waits.
+- Approval posts with purpose `credit_note`: Dr Creditors the total, Cr each line's account its net
+  with its code and VAT, Cr input VAT. It is allocated against the bill up to what the bill still
+  owes. Whatever is left (a bill already paid) is money the supplier owes back: the credit note
+  stays open and records it as a payment received, through Payments' office channel, crediting
+  Creditors (I-29). The ledger check (I-40) already counts it.

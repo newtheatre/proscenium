@@ -41,8 +41,20 @@ export async function creditable(invoice: Invoice): Promise<number> {
   return invoice.totalMinor - (earlier?.sum ?? 0)
 }
 
+/** The credit's total, refused when it differs from what was shown or is more than is left to credit (I-27). */
+export async function checkedCredit(original: Invoice, worked: Worked, expectedTotalMinor: number, what: 'invoice' | 'bill') {
+  const total = worked.netMinor + worked.taxMinor
+  const money = (minor: number) => formatMoney(minor, original.currency)
+  if (total !== expectedTotalMinor)
+    refuse('invoicing.credit.total-differs', `The credit shown was ${await money(expectedTotalMinor)} but it comes to ${await money(total)}.`, { status: 409, remedy: 'Reload it and check the total.' })
+  const left = await creditable(original)
+  const over = { code: 'invoicing.credit.over', reason: `Only ${await money(left)} of this ${what} is left to credit.`, remedy: 'Credit less.' }
+  if (total > left) refuse(over.code, over.reason, { status: 409, remedy: over.remedy })
+  return { total, over }
+}
+
 /** The credit note's lines: each named line's account, code and rate, for the net given, VAT at the original's rate. */
-async function creditLines(invoice: Invoice, asked: z.infer<typeof creditFields>['lines']): Promise<Worked> {
+export async function creditLines(invoice: Invoice, asked: z.infer<typeof creditFields>['lines']): Promise<Worked> {
   const originals = new Map((await linesOf(invoice.id)).map(l => [l.id, l]))
   const lines = asked.map((a, position) => {
     const line = originals.get(a.lineId)
@@ -71,13 +83,7 @@ export async function creditInvoice(unit: UnitView, actor: Actor, invoice: Invoi
     refuse('invoicing.credit.not-issued', 'Only an issued invoice can be credited.', { status: 409 })
   await refuseIssuer(actor, invoice, 'invoicing.credit.own', 'You issued this invoice, so someone else credits it.')
   const worked = await creditLines(invoice, input.lines)
-  const total = worked.netMinor + worked.taxMinor
-  const money = (minor: number) => formatMoney(minor, invoice.currency)
-  if (total !== input.expectedTotalMinor)
-    refuse('invoicing.credit.total-differs', `The credit shown was ${await money(input.expectedTotalMinor)} but it comes to ${await money(total)}.`, { status: 409, remedy: 'Reload it and check the total.' })
-  const left = await creditable(invoice)
-  const over = { code: 'invoicing.credit.over', reason: `Only ${await money(left)} of this invoice is left to credit.`, remedy: 'Credit less.' }
-  if (total > left) refuse(over.code, over.reason, { status: 409, remedy: over.remedy })
+  const { total, over } = await checkedCredit(invoice, worked, input.expectedTotalMinor, 'invoice')
   const series = await defaultSeries('credit_note')
   if (!series) refuse('invoicing.series.none', 'There is no credit note series to number it from.', { status: 409, remedy: 'Make one under Admin, Modules, Invoices.' })
   const number = await takeNumber(unit, series!.id)
@@ -85,14 +91,7 @@ export async function creditInvoice(unit: UnitView, actor: Actor, invoice: Invoi
   const at = nowMs()
   const on = await today()
   const allocated = invoice.state === 'open' ? Math.min(total, invoice.totalMinor - invoice.allocatedMinor) : 0
-  // The predicate on the statement keeps two credit notes from together crediting more than the total.
-  unit.add(sql`INSERT INTO invoicing_invoices (id, direction, kind, credits_id, series_id, number, party_module, party_id, party_account_id, bill_to_name, bill_to_address, bill_to_email,
-      tax_number, seller_tax_number, reference, issue_on, due_on, currency, net_minor, tax_minor, total_minor, allocated_minor, state, reminders_on, created_by, issued_by, issued_at, created_at, updated_at)
-    SELECT ${id}, 'out', 'credit_note', o.id, ${series!.id}, ${number}, o.party_module, o.party_id, o.party_account_id, o.bill_to_name, o.bill_to_address, o.bill_to_email,
-      o.tax_number, o.seller_tax_number, o.reference, ${on}, ${on}, o.currency, ${worked.netMinor}, ${worked.taxMinor}, ${total}, ${allocated}, 'draft', 0, ${actor.accountId ?? null}, ${actor.accountId ?? null}, ${at}, ${at}, ${at}
-    FROM invoicing_invoices o WHERE o.id = ${invoice.id}
-      AND o.total_minor - (SELECT coalesce(sum(c.total_minor), 0) FROM invoicing_invoices c WHERE c.credits_id = o.id AND c.kind = 'credit_note') >= ${total}`).expect(1, over)
-  writeLines(unit, id, worked)
+  insertCredit(unit, invoice, { id, direction: 'out', seriesId: series!.id, number, issueOn: on, worked, allocated, by: actor.accountId ?? null, at }, over)
   const postingId = await postEntries(unit, {
     key: `invoicing:credit-note:${id}:issue`,
     source: { module: 'invoicing', type: 'invoicing.invoice', id },
@@ -112,6 +111,20 @@ export async function creditInvoice(unit: UnitView, actor: Actor, invoice: Invoi
   return { creditNoteId: id, number }
 }
 
+export interface CreditRow { id: string, direction: 'out' | 'in', seriesId: string | null, number: string, issueOn: string, worked: Worked, allocated: number, by: string | null, at: number }
+
+/** Writes a credit note as a draft with its lines; the predicate keeps credit notes together within the original's total (I-27). */
+export function insertCredit(unit: UnitView, original: Invoice, c: CreditRow, over: { code: string, reason: string, remedy?: string }): void {
+  const total = c.worked.netMinor + c.worked.taxMinor
+  unit.add(sql`INSERT INTO invoicing_invoices (id, direction, kind, credits_id, series_id, number, party_module, party_id, party_account_id, bill_to_name, bill_to_address, bill_to_email,
+      tax_number, seller_tax_number, reference, issue_on, due_on, currency, net_minor, tax_minor, total_minor, allocated_minor, state, reminders_on, created_by, issued_by, issued_at, created_at, updated_at)
+    SELECT ${c.id}, ${c.direction}, 'credit_note', o.id, ${c.seriesId}, ${c.number}, o.party_module, o.party_id, o.party_account_id, o.bill_to_name, o.bill_to_address, o.bill_to_email,
+      o.tax_number, o.seller_tax_number, o.reference, ${c.issueOn}, ${c.issueOn}, o.currency, ${c.worked.netMinor}, ${c.worked.taxMinor}, ${total}, ${c.allocated}, 'draft', 0, ${c.by}, ${c.direction === 'out' ? c.by : null}, ${c.direction === 'out' ? c.at : null}, ${c.at}, ${c.at}
+    FROM invoicing_invoices o WHERE o.id = ${original.id}
+      AND o.total_minor - (SELECT coalesce(sum(n.total_minor), 0) FROM invoicing_invoices n WHERE n.credits_id = o.id AND n.kind = 'credit_note') >= ${total}`).expect(1, over)
+  writeLines(unit, c.id, c.worked)
+}
+
 /** The reverse of issue (I-44): Dr each line's account its net with its code and VAT, Dr output VAT, Cr Debtors. */
 function creditEntries(worked: Worked, total: number): EntryInput[] {
   const entries: EntryInput[] = []
@@ -122,7 +135,7 @@ function creditEntries(worked: Worked, total: number): EntryInput[] {
 }
 
 /** Raises what is allocated, predicated on what was read, closing the invoice when nothing is left. */
-function allocate(unit: UnitView, invoice: Invoice, a: { kind: 'credit' | 'write_off', amountMinor: number, on: string, at: number, by: string | null, creditNoteId?: string, postingId?: string, reasonTermId?: string }): void {
+export function allocate(unit: UnitView, invoice: Invoice, a: { kind: 'credit' | 'write_off', amountMinor: number, on: string, at: number, by: string | null, creditNoteId?: string, postingId?: string, reasonTermId?: string }): void {
   unit.add({
     sql: `UPDATE invoicing_invoices SET allocated_minor = allocated_minor + ?1, state = CASE WHEN allocated_minor + ?1 = total_minor THEN 'closed' ELSE state END, updated_at = ?2
       WHERE id = ?3 AND state = 'open' AND allocated_minor = ?4`, // not-policy: numbered parameters
@@ -182,8 +195,15 @@ export async function creditPowers(actor: Actor, invoice: Invoice) {
     creditableMinor: left,
     canCredit: issued && left > 0 && !issuer && (await can(actor, 'invoicing.invoice.credit', on)).allowed,
     canWriteOff: issued && invoice.state === 'open' && !issuer && await writeOffAllowedOn(invoice, await today()) && (await can(actor, 'invoicing.invoice.write-off', on)).allowed,
-    creditNotes: await all<{ id: string, number: string, totalMinor: number, issueOn: string }>(
-      "SELECT id, number, total_minor AS totalMinor, issue_on AS issueOn FROM invoicing_invoices WHERE credits_id = ? AND kind = 'credit_note' ORDER BY created_at", invoice.id),
+    ...(await creditNotesOf(invoice)),
+  }
+}
+
+/** The credit notes against an invoice or bill, and the one a credit note is against. */
+export async function creditNotesOf(invoice: Invoice) {
+  return {
+    creditNotes: await all<{ id: string, number: string, totalMinor: number, issueOn: string, state: string }>(
+      "SELECT id, number, total_minor AS totalMinor, issue_on AS issueOn, state FROM invoicing_invoices WHERE credits_id = ? AND kind = 'credit_note' ORDER BY created_at", invoice.id),
     credits: invoice.creditsId ? await first<{ id: string, number: string }>('SELECT id, number FROM invoicing_invoices WHERE id = ?', invoice.creditsId) : null,
   }
 }

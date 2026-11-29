@@ -1,6 +1,6 @@
 <!-- The credit notes against an invoice, or the invoice a credit note is against. -->
 <script setup lang="ts">
-defineProps<{ notes: { id: string, number: string, totalMinor: number, issueOn: string }[], credits: { id: string, number: string } | null, currency: string }>()
+withDefaults(defineProps<{ notes: { id: string, number: string, totalMinor: number, issueOn: string }[], credits: { id: string, number: string } | null, currency: string, base?: 'invoices' | 'bills' }>(), { base: 'invoices' })
 
 const { t } = useT()
 const { day } = useDates()
@@ -14,7 +14,7 @@ const text = useInvoiceText()
   >
     <RecordList :label="t('invoicing.screens.credit.against')">
       <RecordListItem
-        :to="`/console/invoicing/invoices/${credits.id}`"
+        :to="`/console/invoicing/${base}/${credits.id}`"
         icon="i-lucide-receipt-text"
         :name="credits.number"
       />
@@ -28,7 +28,7 @@ const text = useInvoiceText()
       <RecordListItem
         v-for="n in notes"
         :key="n.id"
-        :to="`/console/invoicing/invoices/${n.id}`"
+        :to="`/console/invoicing/${base}/${n.id}`"
         icon="i-lucide-receipt"
         :name="n.number"
         :description="day(n.issueOn)"

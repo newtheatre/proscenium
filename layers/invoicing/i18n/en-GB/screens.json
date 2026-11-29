@@ -411,5 +411,19 @@
   "invoicing.screens.owed.show": "Show",
   "invoicing.screens.owed.show-owed": "Still to pay",
   "invoicing.screens.owed.show-parent-body": "Paid by the parent body",
-  "invoicing.screens.owed.parent-body-line": "{number}, paid on {date}"
+  "invoicing.screens.owed.parent-body-line": "{number}, paid on {date}",
+  "invoicing.screens.supplier-credit.numbered": "Credit note {number} from {name}",
+  "invoicing.screens.supplier-credit.title": "Log a supplier's credit note",
+  "invoicing.screens.supplier-credit.log": "Log a supplier's credit note",
+  "invoicing.screens.supplier-credit.number": "Supplier's credit note number",
+  "invoicing.screens.supplier-credit.issue-on": "Date on the credit note",
+  "invoicing.screens.supplier-credit.logged": "Credit note logged. Someone else approves it.",
+  "invoicing.screens.supplier-credit.discard": "Discard",
+  "invoicing.screens.supplier-credit.discard-consequence": "It is removed and nothing is posted.",
+  "invoicing.screens.supplier-credit.receive": "Record money received",
+  "invoicing.screens.supplier-credit.owed-back": "Owed back by the supplier",
+  "invoicing.screens.supplier-credit.states.draft": "Draft",
+  "invoicing.screens.supplier-credit.states.submitted": "Waiting for approval",
+  "invoicing.screens.supplier-credit.states.open": "Money owed back",
+  "invoicing.screens.supplier-credit.states.closed": "Settled"
 }

@@ -276,7 +276,7 @@ const lineDescription = (l: InvoiceView['lines'][number]) => [
       :lines="data.lines"
       :creditable-minor="data.creditableMinor"
       :currency="invoice.currency"
-      @credited="number => done(t('invoicing.screens.credit.done', { number }))"
+      @credited="made => done(t('invoicing.screens.credit.done', { number: made.number }))"
     />
     <InvoicingWriteOffDialog
       v-if="invoice && data?.canWriteOff"

@@ -1,8 +1,10 @@
-// Approves a submitted bill and posts it once (IE-20); never by whoever logged it (I-10).
+// Approves a submitted bill, or a supplier's credit note, and posts it once (IE-20, IE-15); never by
+// whoever logged it (I-10).
 import { getRouterParam } from 'h3'
 import { z } from 'zod'
 import { defineRoute } from '#kit'
 import { approveBill, requireBill } from '../../../../bills'
+import { approveSupplierCredit } from '../../../../supplier-credits'
 
 export default defineRoute({
   ability: 'invoicing.bill.approve',
@@ -11,6 +13,7 @@ export default defineRoute({
   input: z.object({ version: z.number().int().min(0), expectedTotalMinor: z.number().int().min(0) }).strict(),
 }, async (_event, { record, input, unit, actor }) => {
   const bill = await requireBill(record!.id)
-  await approveBill(unit, actor, bill, input)
+  if (bill.kind === 'credit_note') await approveSupplierCredit(unit, actor, bill, input)
+  else await approveBill(unit, actor, bill, input)
   return { billId: bill.id }
 })

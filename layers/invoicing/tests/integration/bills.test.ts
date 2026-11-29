@@ -19,6 +19,9 @@ import creditorsGet from '../../server/api/invoicing/creditors.get'
 import vatGet from '../../server/api/invoicing/vat/index.get'
 import returnPost from '../../server/api/invoicing/bills/[id]/return.post'
 import payPost from '../../server/api/invoicing/bills/[id]/pay.post'
+import creditPost from '../../server/api/invoicing/bills/[id]/credit.post'
+import receivedPost from '../../server/api/invoicing/invoices/[id]/payments.post'
+import ledgerAgrees from '../../server/contributions/core.health-check/ledger-agrees'
 import reversePost from '../../../payments/server/api/payments/disbursements/[id]/reverse.post'
 import { call, deliver, env, inContext, person, rows, server, setModule, testAccess } from '../../../../tests/integration/helpers'
 
@@ -38,6 +41,8 @@ const handle = server({
   'GET /api/invoicing/creditors': creditorsGet,
   'GET /api/invoicing/vat': vatGet,
   'POST /api/invoicing/bills/:id/pay': payPost,
+  'POST /api/invoicing/bills/:id/credit': creditPost,
+  'POST /api/invoicing/invoices/:id/payments': receivedPost,
   'POST /api/payments/disbursements/:id/reverse': reversePost,
 })
 const logger = person(['invoicing.bill.log'])
@@ -342,5 +347,75 @@ describe('paying a bill (IE-22, IE-23)', () => {
     await set('invoicing.exports.starter', 'union')
     expect((await bill(paid, payer)).pay.methods[0]).toBe('parent-body')
     await set('invoicing.exports.starter', 'journal')
+  })
+})
+
+describe('credit notes from suppliers (IE-15; I-10, I-27 to I-29)', () => {
+  const balance = async (key: string) => (await rows<{ total: number }>(
+    'SELECT coalesce(sum(e.amount_minor), 0) AS total FROM finance_entries e JOIN finance_accounts a ON a.id = e.account_id WHERE a.system_key = ?', key))[0]!.total
+  const receiver = person(['invoicing.bill.view', 'invoicing.payment.record'])
+  async function approved(): Promise<string> {
+    const id = await submitted()
+    const shown = (await bill(id)).bill
+    expect((await json('POST', `/api/invoicing/bills/${id}/approve`, { version: shown.version, expectedTotalMinor: shown.totalMinor }, approver)).status).toBe(200)
+    return id
+  }
+  async function credited(billId: string, netMinor: number, number: string, actor = logger) {
+    const lineId = (await bill(billId)).lines[0].id
+    return json('POST', `/api/invoicing/bills/${billId}/credit`, { lines: [{ lineId, netMinor }], number, issueOn: '2026-11-23', expectedTotalMinor: netMinor }, actor)
+  }
+  const approve = async (id: string, actor = approver) => {
+    const shown = (await bill(id)).bill
+    return json('POST', `/api/invoicing/bills/${id}/approve`, { version: shown.version, expectedTotalMinor: shown.totalMinor }, actor)
+  }
+  let billId = ''
+
+  it('logs one against an approved bill for someone else to approve, which reverses the bill for what it credits', async () => {
+    billId = await approved()
+    expect((await bill(billId, treasurer)).canCredit).toBe(true)
+    const [payable, expenses] = [await balance('invoicing.payable'), await balance('invoicing.general-expenses')]
+    const made = await credited(billId, 2000, 'CN-1', treasurer)
+    expect(made.status, JSON.stringify(made.body)).toBe(200)
+    const note = await bill(made.body.creditNoteId)
+    expect(note.bill).toMatchObject({ kind: 'credit_note', state: 'submitted', totalMinor: 2000, number: 'CN-1' })
+    expect(note.credits.id).toBe(billId)
+    const own = await approve(made.body.creditNoteId, treasurer)
+    expect([own.status, own.body.code]).toEqual([403, 'invoicing.bill.own'])
+    expect((await approve(made.body.creditNoteId)).status).toBe(200)
+    expect((await bill(made.body.creditNoteId)).bill).toMatchObject({ state: 'closed', allocatedMinor: 2000 })
+    expect((await bill(billId)).bill).toMatchObject({ state: 'open', allocatedMinor: 2000 })
+    expect([await balance('invoicing.payable') - payable, await balance('invoicing.general-expenses') - expenses]).toEqual([2000, -2000])
+  })
+
+  it('refuses more than is left to credit, and the same credit note twice', async () => {
+    const over = await credited(billId, 11000, 'CN-2')
+    expect([over.status, over.body.code]).toEqual([409, 'invoicing.credit.over'])
+    const twice = await credited(billId, 1000, 'CN-1')
+    expect([twice.status, twice.body.code]).toEqual([409, 'invoicing.credit.duplicate'])
+  })
+
+  it('on a paid bill leaves money owed back, recorded as a payment received, and the ledger agrees', async () => {
+    const paid = await approved()
+    expect((await json('POST', `/api/invoicing/bills/${paid}/pay`, { amountMinor: 12000, method: 'bank-transfer', paidOn: '2026-11-24' }, payer)).status).toBe(200)
+    const made = await credited(paid, 3000, 'CN-9')
+    expect((await approve(made.body.creditNoteId)).status).toBe(200)
+    const note = await bill(made.body.creditNoteId, receiver)
+    expect(note.bill).toMatchObject({ state: 'open', allocatedMinor: 0 })
+    expect(note.canReceive).toBe(true)
+    const account = newId('ppa')
+    await env.DB.prepare("INSERT INTO payments_provider_accounts (id, provider, label, channels, mode, active, created_at, updated_at) VALUES (?, 'other', 'Bank transfer', '[\"desk\"]', 'live', 1, ?, ?)").bind(account, NOV_24, NOV_24).run()
+    const back = await json('POST', `/api/invoicing/invoices/${made.body.creditNoteId}/payments`, { amountMinor: 3000, providerAccountId: account, receivedOn: '2026-11-24', reference: 'Refund 4471' }, receiver)
+    expect(back.status, JSON.stringify(back.body)).toBe(200)
+    expect((await bill(made.body.creditNoteId)).bill).toMatchObject({ state: 'closed', allocatedMinor: 3000 })
+    expect((await inContext(() => ledgerAgrees.check())).state).toBe('ok')
+  })
+
+  it('discards one waiting for approval, and never sends one back', async () => {
+    const made = await credited(billId, 500, 'CN-3')
+    const back = await json('POST', `/api/invoicing/bills/${made.body.creditNoteId}/return`, { version: 0, note: 'Wrong supplier' }, approver)
+    expect(back.body.code).toBe('invoicing.credit.not-returned')
+    const { version } = (await bill(made.body.creditNoteId)).bill
+    expect((await json('DELETE', `/api/invoicing/bills/${made.body.creditNoteId}`, { version })).status).toBe(200)
+    expect((await json('GET', `/api/invoicing/bills/${made.body.creditNoteId}`, undefined, viewer)).status).toBe(404)
   })
 })
