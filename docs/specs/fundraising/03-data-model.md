@@ -9,6 +9,7 @@ Thirteen tables, all prefixed `fundraising_`: twelve in the first release and on
 | `fundraising_donations` | `gdn` | First | Every gift |
 | `fundraising_declarations` | `gdc` | First | Gift Aid declarations (append-only) |
 | `fundraising_declaration_ends` | keyed by declaration | First | When a declaration stopped (append-only) |
+| `fundraising_declaration_erasures` | keyed by declaration | First | Declarations kept after their donor was erased, until the Gift Aid retention passes |
 | `fundraising_claims` | `gcl` | First | Gift Aid claims to HMRC |
 | `fundraising_claim_lines` | keyed by claim, donation, kind | First | What each claim contains |
 | `fundraising_sponsorships` | `gsp` | First | Sponsorships |
@@ -104,7 +105,7 @@ Each fund has its own ledger accounts, made in the unit that creates the fund wi
 | `posting_id` | id of a Finance posting | nullable | internal | keep | The settle posting, for tracing |
 | `created_at`, `updated_at` | timestamp | not null | internal | keep |  |
 
-A donation's money record lives in Payments and Finance; this row is what a charity needs about the gift. Erasure anonymises the donor but keeps the amount, fund and dates, because the accounts need them. A donation on a claimed Gift Aid line keeps `donor_name` and the declaration until the Gift Aid retention ends (rule E2).
+A donation's money record lives in Payments and Finance; this row is what a charity needs about the gift. Erasure anonymises the donor but keeps the amount, fund and dates, because the accounts need them. A donation on a claimed Gift Aid line keeps its declaration until the Gift Aid retention ends (rule E2); `donor_name` is anonymised with the rest, because the declaration carries the name HMRC checks.
 
 ## Gift Aid declarations
 
@@ -145,6 +146,13 @@ The declaration text is not stored per row. Each version of the wording is a con
 | `reason` | text | `donor-cancelled`, `superseded`, `not-a-taxpayer`, `entered-in-error` | internal | keep |  |
 | `recorded_by` | account, actor | nullable | internal | keep | Null when the donor cancelled it themselves. On merge: alias |
 | `created_at` | timestamp | not null | internal | keep |  |
+
+**`fundraising_declaration_erasures`**: keyed by `declaration_id`; realm audience; subject inherited, `via: declaration_id`; not append-only. A row is added when a donor is erased and a declaration of theirs covered a claimed gift; the daily retention sweep anonymises the declaration and deletes the row once `fundraising.retention.gift-aid` has passed after the end of the accounting year of the last claimed gift it covers (rule E2).
+
+| Column | Type | Constraints | Class | On erasure | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `declaration_id` | ref `fundraising_declarations` | primary key | internal | keep |  |
+| `created_at` | timestamp | not null | internal | keep | When the donor was erased |
 
 ## Gift Aid claims
 

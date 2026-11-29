@@ -1,10 +1,11 @@
 // Gift Aid claims (C7, C8, FR-25 to FR-28; rules C1 to C5, M2, M3): one claim at a time, gathered up to
-// a day; ready only while its gifts are unchanged; a second person submits and records payment; the schedule.
+// a day; ready only while its gifts are unchanged; a second person submits and records payment; the
+// schedule; the warning before a claim deadline.
 import { env } from 'cloudflare:test'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { changeSetting, createUnit, newId, setClock } from '#kit'
+import { changeSetting, createUnit, newId, setAccessProvider, setClock } from '#kit'
 import { currentPolicyVersion } from '#modules/core'
-import { call, inContext, person, rows, saveKey, server, setModule } from '../../../../tests/integration/helpers'
+import { call, inContext, person, rows, saveKey, server, setModule, testAccess } from '../../../../tests/integration/helpers'
 import defaultFund from '../../server/listeners/default-fund'
 import listGet from '../../server/api/fundraising/claims/index.get'
 import startPost from '../../server/api/fundraising/claims/index.post'
@@ -13,6 +14,8 @@ import stepPost from '../../server/api/fundraising/claims/[id]/step.post'
 import submitPost from '../../server/api/fundraising/claims/[id]/submit.post'
 import paidPost from '../../server/api/fundraising/claims/[id]/paid.post'
 import scheduleGet from '../../server/api/fundraising/claims/[id]/schedule.get'
+import deadlineCheck from '../../server/contributions/core.health-check/claim-deadline'
+import deadlineTask from '../../server/tasks/claim-deadline'
 
 const NOV_24 = Date.UTC(2026, 10, 24, 12) // not-policy: a test's moment
 const handle = server({
@@ -60,6 +63,17 @@ async function gift(amountMinor: number, receivedOn: string, declarationId: stri
   await env.DB.prepare("INSERT INTO fundraising_donations (id, reference, contact_email, amount_minor, currency, fund_id, channel, state, received_on, gift_aid, gift_aid_reason, declaration_id, created_at, updated_at) VALUES (?, ?, 'donor@example.org', ?, 'GBP', ?, 'online', 'received', ?, ?, ?, ?, ?, ?)")
     .bind(id, `G-${reference}`, amountMinor, fund, receivedOn, declarationId ? 'eligible' : 'ineligible', declarationId ? null : 'no-declaration', declarationId, NOV_24, NOV_24).run()
   return id
+}
+
+// A real account with a role holding claim.prepare, so holdersOf finds it.
+async function preparer(): Promise<string> {
+  const accountId = newId('acc')
+  const roleId = newId('rol')
+  await env.DB.prepare('INSERT INTO core_accounts (id, name, origin, created_at, first_signed_in_at) VALUES (?, \'Gift Aid officer\', \'self\', ?, ?)').bind(accountId, NOV_24, NOV_24).run()
+  await env.DB.prepare('INSERT INTO core_roles (id, key, name, fixed, opens_members_area, needs_managed_identity, expiry_rule, created_at) VALUES (?, \'gift-aid-officer\', \'Gift Aid officer\', 0, 1, 0, \'none\', ?)').bind(roleId, NOV_24).run()
+  await env.DB.prepare('INSERT INTO core_role_abilities (role_id, ability) VALUES (?, \'fundraising.claim.prepare\')').bind(roleId).run()
+  await env.DB.prepare('INSERT INTO core_grants (id, account_id, role_id, scope, starts_at, granted_by, granted_at) VALUES (?, ?, ?, \'site\', ?, \'acc_testgranter\', ?)').bind(newId('gra'), accountId, roleId, NOV_24 - 1000, NOV_24 - 1000).run()
+  return accountId
 }
 
 const status = async (id: string) => (await rows<{ gift_aid: string }>('SELECT gift_aid FROM fundraising_donations WHERE id = ?', id))[0]!.gift_aid
@@ -181,5 +195,30 @@ describe('later claims (FR-28)', () => {
     const fourth = await req('POST', '/api/fundraising/claims', { upTo: '2026-11-24' })
     expect(fourth.status).toBe(200)
     expect((await req('GET', `/api/fundraising/claims/${fourth.body.claimId}`)).body.schedule.rows.map((r: { donationId: string }) => r.donationId)).toEqual([fresh])
+  })
+})
+
+describe('the claim deadline (FR-29, C6)', () => {
+  it('warns once an eligible gift is within the warning of four years after its accounting year', async () => {
+    expect((await inContext(() => deadlineCheck.check())).state).toBe('ok')
+    await gift(4000, '2022-09-01', ada)
+    expect((await inContext(() => deadlineCheck.check())).state).toBe('ok')
+    await commit(unit => changeSetting(unit, 'fundraising.gift-aid.deadline-warning', '365d'))
+    const near = await inContext(() => deadlineCheck.check())
+    expect(near).toMatchObject({ state: 'warning' })
+    expect(near.sentence).toBe('One gift with Gift Aid must be claimed by 31 July 2027, or HMRC will not pay it.')
+  })
+
+  it('emails those who prepare claims once a week while a gift is near its deadline', async () => {
+    const holder = await preparer()
+    setAccessProvider({ ...testAccess, grants: async actor => (actor.accountId === holder ? [{ ability: 'fundraising.claim.prepare', via: 'role' }] : actor.grants ?? []) as never })
+    try {
+      await commit(unit => deadlineTask(unit))
+      await commit(unit => deadlineTask(unit))
+    }
+    finally {
+      setAccessProvider(testAccess)
+    }
+    expect(await rows("SELECT 1 FROM core_notifications WHERE type_key = 'fundraising.claim-deadline-near' AND account_id = ?", holder)).toHaveLength(1)
   })
 })

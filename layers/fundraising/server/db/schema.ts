@@ -282,4 +282,13 @@ export const claimLines = defineTable('fundraising_claim_lines', {
   ],
 })
 
-export const tables = { funds, campaigns, donations, declarations, declarationEnds, claims, claimLines }
+/** A declaration kept after its donor was erased (E2), until the retention sweep anonymises it. */
+export const declarationErasures = defineTable('fundraising_declaration_erasures', {
+  declarationId: col.ref('fundraising_declarations').primaryKey(),
+  createdAt: col.createdAt(),
+}, {
+  realm: 'audience',
+  subject: { via: 'declaration_id' },
+})
+
+export const tables = { funds, campaigns, donations, declarations, declarationEnds, declarationErasures, claims, claimLines }
