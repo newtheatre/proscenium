@@ -123,6 +123,7 @@ A pass sets the next date; a fail takes the item out and opens a fault in the sa
 | (new) | open | Reported, found on return (L14) or by a failed inspection (N6) |
 | open | repaired | A holder of `inventory.fault.manage`, with what was done |
 | open | written off | The same, which proposes a disposal (F3) |
+| repaired | open | The same, when the repair did not hold; an unsafe fault takes the item out again |
 
 - **F1. Reporting is open, deciding is not.** Anyone holding `inventory.fault.report` may report a fault on an item they can see; the reporter chooses whether it takes the item out of service, and a manager may change that.
 - **F2. Repaired brings it back.** Closing a fault as repaired returns the item to service if no other reason remains, and sets its condition.
