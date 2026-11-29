@@ -1,6 +1,6 @@
 <!-- An engagement's Settlement tab for finance (CO-30 to CO-34): the current version's figures and its
      next step (propose, approve, record a payment), then earlier versions. Approving is never the
-     preparer's (S7), so the server only offers it to someone else. -->
+     preparer's (S7), so the server only offers it to someone else. Other modules' notes follow (BC-41). -->
 <script setup lang="ts">
 import type { SettlementVersion } from '../../shared/views'
 
@@ -116,6 +116,7 @@ function recorded(paid: boolean) {
           </div>
         </div>
       </PageSection>
+      <CompaniesSettlementNotes :notes="data.notes" />
       <PageSection
         v-if="earlier.length"
         :title="t('companies.settlements.earlier')"

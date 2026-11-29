@@ -1,8 +1,9 @@
 // What the console's Companies list and a company's record page show (spec part 5): read only.
-import { all, can, first, refuse } from '#kit'
+import { all, can, first, refuse, usePoint } from '#kit'
 import type { Actor } from '#kit'
 import { addressesFor } from '#modules/core'
 import type { EngagementKind, Receives } from '../shared/companies'
+import type { NoteEngagement, NoteLine, SettlementNote } from './points/settlement-note'
 import type { AllocationRow, CompanyDetail, CompanyRow, ContactRow, EngagementDetail, EngagementListRow, EngagementRow, GuestRow } from '../shared/views'
 
 const LAST_DATE = '(SELECT max(p.starts_at) FROM core_performances p WHERE p.production_id = e.production_id)'
@@ -67,6 +68,12 @@ export async function listEngagements(): Promise<EngagementListRow[]> {
 }
 
 /** One engagement for its staff page: the outline, the production, and its history newest first. */
+/** What the modules funding a company note against an engagement (BC-41), in contribution order. */
+export async function settlementNotes(engagement: NoteEngagement): Promise<NoteLine[]> {
+  const found = await usePoint<SettlementNote>('companies.settlement-note')
+  return (await Promise.all(found.map(c => c.value.lines(engagement)))).flat()
+}
+
 export async function engagementDetail(actor: Actor, id: string): Promise<EngagementDetail> {
   const engagement = await first<Omit<EngagementDetail, 'history' | 'canManage'>>(`SELECT e.id, e.title, e.kind, e.state, e.cancel_reason AS cancelReason, e.currency,
       e.production_id AS productionId, p.title AS production, e.season_id AS seasonId, c.id AS companyId, c.name AS company, e.created_at AS createdAt,

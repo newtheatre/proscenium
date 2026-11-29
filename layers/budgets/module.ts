@@ -215,6 +215,8 @@ export default defineModule({
     'payments.disbursement': [{ id: 'budgets' }],
     // A bill line charged to a budget line, warning when over, fulfilling a request on approval (IE-24).
     'invoicing.cost-coding': [{ id: 'budgets' }],
+    // BC-41: awards shown on a company's settlement, never posted.
+    'companies.settlement-note': [{ id: 'awards' }],
     'core.navigation': [
       { id: 'budgets.budgets', menu: 'console', group: 'money', section: 'everyday', to: '/console/budgets', icon: 'i-lucide-piggy-bank', ability: 'budgets.budget.view', order: 85 },
       // Shown to whoever has a request waiting on them: holders hold budgets one by one, so no ability names them all.

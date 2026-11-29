@@ -199,6 +199,8 @@ export const claims = defineTable('budgets_claims', {
   // Null once anonymised at the end of retention.
   claimantId: col.account('claimant_id', { role: 'subject', onMerge: 'move', reason: 'The surviving account is owed the money', nullable: true }),
   requestId: col.ref('budgets_spending_requests', { nullable: true }),
+  // A claim against a funding award (BC-39, BC-40); a lump sum's claim has no claimant.
+  awardId: col.ref('budgets_awards', { nullable: true }),
   title: col.freeText(text('title').notNull(), kept),
   state: col.internal(text('state', { enum: CLAIM_STATES }).notNull().default('draft')),
   currency: col.currency('currency').notNull(),
@@ -228,6 +230,7 @@ export const claims = defineTable('budgets_claims', {
     index('budgets_claims_claimant').on(t.claimantId, t.createdAt),
     index('budgets_claims_state').on(t.state, t.submittedAt),
     index('budgets_claims_request').on(t.requestId),
+    index('budgets_claims_award').on(t.awardId),
     check('budgets_claims_state', sql`${t.state} IN ('draft', 'submitted', 'returned', 'approved', 'declined', 'withdrawn', 'voided', 'paid')`),
     check('budgets_claims_route', sql`${t.payRoute} IN ('bank-transfer', 'parent-body', 'cash', 'cheque')`),
     check('budgets_claims_title', sql`length(${t.title}) <= 80`),
@@ -307,6 +310,8 @@ export const awards = defineTable('budgets_awards', {
   lineId: col.ref('budgets_lines'),
   title: col.internal(text('title').notNull()),
   amountMinor: col.minor('amount_minor').notNull(),
+  // Approved on claims against it; what is left stays committed while it is accepted.
+  claimedMinor: col.minor('claimed_minor').notNull().default(0),
   paidAs: col.internal(text('paid_as', { enum: PAID_AS }).notNull()),
   // What the money is for, shown to the company's contacts.
   conditions: col.internal(text('conditions')),
