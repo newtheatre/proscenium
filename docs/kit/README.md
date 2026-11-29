@@ -39,7 +39,11 @@ Every column has a data class (`public`, `internal`, `personal`, `freeText`, `sp
 without one fails the build. Ids are `<prefix>_<26 characters>`, sorted by creation time unless
 `random: true`. `appendOnly: true` adds database triggers that refuse updates and deletes, except
 erasure writing its placeholder. `appendOnly: { except: ['state'] }` does the same but lets the named
-columns change: a versioned row whose only moving part is its state (Companies' agreements). A realm is `audience`, `members`, `operational` or `system` (the
+columns change: a versioned row whose only moving part is its state (Companies' agreements).
+`sweptAfter: { column: 'at', floor: '365d' }` lets the retention sweep of an append-only table with a
+retention setting delete rows, but only those whose timestamp is older than `floor` (the least the
+setting allows): the delete trigger refuses anything younger, and `db:generate` remakes a table's
+triggers when they change. The audit trail is swept this way. A realm is `audience`, `members`, `operational` or `system` (the
 platform's own tables). An account subject column that may be empty needs
 `subject: { account: 'account_id', unlinked: 'staff' }`: staff reach the rows it cannot link by
 search. `col.internal()` and `col.personal()` take `encrypted: true`, sealed with the one core key as
@@ -238,7 +242,9 @@ Any module may import core's services without listing core: `import { notifyAddr
   words (contract in `layers/core/server/points/person-busy.ts`). Core calls it with at most 90
   accounts at a time, drops and logs any row about someone not asked, leaves out a contributor that
   throws, and refuses a window over 400 days. Core's own entry makes a credited person busy for each
-  scheduled (firm) or draft performance of the production, from doors or the start to the end.
+  scheduled (firm) or draft timed performance the credit covers, from doors or the start to the end:
+  every performance of the production, or only its own for a per-performance or line-up credit. A
+  drop-in performance makes nobody busy.
 - `getBrand()`: the theatre's name, logos and colour tokens for light and dark.
 - Vocabularies, the shared lists of options such as production categories and advisories. Declare
   yours, with its starting terms, as a contribution to `core.vocabulary` (`id` is
@@ -751,6 +757,9 @@ declares only what the kit needs.
   rows come across the same way, for the module's sample set to swap for stand-ins (Payments keeps
   the theatre's cash account and adds the practice card reader). The build refuses
   `copy` on an audience or members table, an append-only table, or one with a required special column.
+  `practiceRows`, a fixed SQL condition on the table's own columns, copies only the rows it matches:
+  `core_files` copies its public, ready files that are neither deleted nor temporary. A per-row
+  column (`col.perRow`) is copied as the class its row names, through that class's erasure rule.
 - **Contributing.** A scenario is a `core.practice-scenario` entry (the live page it opens, the pages
   it allows, the abilities it acts with, its sample sets and tasks). A sample set is a
   `core.practice-sample` file, `definePracticeSample({ after, seed })`, whose `seed(unit, context)`
@@ -779,6 +788,16 @@ Worker under wrangler. Everything runs on Linux.
 
 In an integration test that calls a route, send a `Host` header (the `call()` helper does): h3
 builds the request URL from it, and without one origin checks see `localhost`.
+
+**The audit ratchet.** After each integration file, `tests/integration/setup.ts` reads the file's unit
+records (U10), and `tests/audit/reporter.ts` judges the whole run: every route, job, listener and task
+the tests ran that changed something must have written an audit entry naming a record
+(`unit.audit({ action, record })`) in each of those units. One that did not fails the run, naming
+itself, unless `audit-baseline.json` lists it under `bare`; a listed one now audited fails too until
+it is taken off, so the list only shrinks. `bun run test:integration` with `AUDIT_BASELINE=write`
+rewrites the list, for removing what is fixed; adding to it is for review to refuse. `quiet` lists the
+abilities still declared `audit: false` under which a changing route runs, which the conformance check
+otherwise refuses. `bun run metrics` counts both lists as "Actions with no audit entry".
 
 ## Measurements still owed
 

@@ -21,6 +21,12 @@ describe('the practice option on a table (T-PM-08)', () => {
     expect(() => defineTable('pt_needs', { id: col.id(), owner: col.account('account_id', { role: 'subject' }), needs: special }, { id: 'ptn', realm: 'operational', practice: 'copy' })).toThrow(/special data/)
     expect(() => defineTable('pt_odd', { id: col.id() }, { id: 'pto', realm: 'operational', practice: 'all' as never })).toThrow(/'empty', 'copy' or 'replace'/)
   })
+
+  it('copies only the rows a table names, and names rows only for a table it copies', () => {
+    expect(() => defineTable('pt_pics', { id: col.id(), access: col.internal(text('access').notNull()) }, { id: 'ptp', realm: 'operational', practice: 'copy', practiceRows: "access = 'public'" })).not.toThrow()
+    expect(() => defineTable('pt_pics2', { id: col.id() }, { id: 'ptq', realm: 'operational', practiceRows: "access = 'public'" })).toThrow(/practice: 'copy' or 'replace'/)
+    expect(() => defineTable('pt_pics3', { id: col.id() }, { id: 'ptz', realm: 'operational', practice: 'copy', practiceRows: ' ' })).toThrow(/SQL condition/)
+  })
 })
 
 describe('a copied value (T-PM-07)', () => {
@@ -38,6 +44,13 @@ describe('a copied value (T-PM-07)', () => {
     expect(copiedValue(meta(col.special('needs')), 'sealed', 's')).toBeNull()
     expect(copiedValue(meta(col.internal(text('secret'), { encrypted: true })), 'sealed', 's')).toBeNull()
     expect(copiedValue(meta(col.personal(text('contact'))), null, 's')).toBeNull()
+  })
+
+  it('reads a per-row column\'s class from its row, and copies nothing without one', () => {
+    const title = meta(col.perRow(text('title'), { classColumn: 'text_class' }))
+    expect(copiedValue(title, 'Hamlet poster', 's', { text_class: 'public' })).toBe('Hamlet poster')
+    expect(copiedValue(title, 'Jo at the door', 's', { text_class: 'personal' })).toBe(ERASED.anonymise)
+    expect(copiedValue(title, 'Hamlet poster', 's')).toBeNull()
   })
 })
 

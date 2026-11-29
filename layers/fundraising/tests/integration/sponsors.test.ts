@@ -6,6 +6,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { changeSetting, createUnit, newId, setClock } from '#kit'
 import { call, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
 import { sectionsFor } from '../../../public-site/server/shape'
+import { ensureVocabularies } from '../../../core/server/vocabularies/service'
 import terms from '../../server/tasks/sponsorship-terms'
 import listPost from '../../server/api/fundraising/sponsorships/index.post'
 import optionsGet from '../../server/api/fundraising/sponsorships/options.get'
@@ -65,6 +66,8 @@ beforeAll(async () => {
   setClock(DEC_1)
   await commit(unit => changeSetting(unit, 'core.locale.time-zone', 'Europe/London', { confirm: true }))
   for (const id of ['finance', 'payments', 'fundraising', 'companies', 'public-site']) await setModule(id, true)
+  // Enabling a module seeds its vocabularies (core's seed-vocabularies listener), which setModule skips.
+  await inContext(() => ensureVocabularies())
   production = newId('prd')
   await env.DB.prepare("INSERT INTO core_productions (id, slug, title, kind, state, listed, credits_public, interval_count, advisories_confirmed_none, created_at) VALUES (?, 'hamlet', 'Hamlet', 'own', 'published', 1, 1, 0, 0, ?)").bind(production, DEC_1).run()
   company = newId('com')
