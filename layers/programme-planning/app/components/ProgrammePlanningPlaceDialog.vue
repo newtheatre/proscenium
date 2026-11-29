@@ -1,7 +1,8 @@
-<!-- PP-04 from the keyboard: put an accepted entry in a space at a start, or move a draft placement.
-     Its length is the entry's running time; a move keeps the length it has. -->
+<!-- PP-04 and PP-12 from the keyboard: put an accepted entry in a space at a start or pencil a candidate,
+     or move a draft placement or a pencil. Its length is the entry's running time; a move keeps it. -->
 <script setup lang="ts">
 import type { BoardSpace, PlaceTarget } from '../../shared/board'
+import { writeFor } from '../utils/boardDrop'
 
 const props = defineProps<{ planId: string, version: number, spaces: BoardSpace[], target: PlaceTarget | null, startsAt: number }>()
 const open = defineModel<boolean>('open', { required: true })
@@ -14,7 +15,7 @@ const form = ref({ spaceId: undefined as string | undefined, startsAt: null as n
 watch(open, (v) => {
   if (!v || !props.target) return
   refusal.value = null
-  form.value = props.target.kind === 'move'
+  form.value = props.target.kind === 'move' || props.target.kind === 'move-pencil'
     ? { spaceId: props.target.spaceId, startsAt: props.target.startsAt }
     : { spaceId: props.spaces[0]?.id, startsAt: props.startsAt }
 })
@@ -23,11 +24,10 @@ const items = computed(() => props.spaces.map(s => ({ value: s.id, label: s.venu
 function save() {
   const target = props.target!
   const body = { spaceId: form.value.spaceId, startsAt: form.value.startsAt, version: props.version }
+  const w = writeFor(target)
   return submit(
-    () => target.kind === 'place'
-      ? $api(`/api/programme-planning/plans/${props.planId}/placements` as string, { method: 'POST', body: { ...body, entryId: target.entryId } })
-      : $api(`/api/programme-planning/plans/${props.planId}/placements/${target.performanceId}` as string, { method: 'PATCH', body }),
-    t(target.kind === 'place' ? 'programme-planning.placement.placed' : 'programme-planning.placement.moved', { title: target.title }),
+    () => $api(`/api/programme-planning/plans/${props.planId}${w.path}` as string, { method: w.method, body: { ...body, ...w.body } }),
+    t(w.done, { title: target.title }),
   )
 }
 </script>
@@ -35,8 +35,8 @@ function save() {
 <template>
   <UModal
     v-model:open="open"
-    :title="t(target?.kind === 'move' ? 'programme-planning.placement.move-title' : 'programme-planning.placement.place-title', { title: target?.title ?? '' })"
-    :description="t(target?.kind === 'move' ? 'programme-planning.placement.move-description' : 'programme-planning.placement.place-description')"
+    :title="t(`programme-planning.placement.${target?.kind ?? 'place'}-title`, { title: target?.title ?? '' })"
+    :description="t(`programme-planning.placement.${target?.kind ?? 'place'}-description`)"
   >
     <template #body>
       <RefusalNotice :refusal="refusal" />

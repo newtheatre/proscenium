@@ -1,7 +1,7 @@
-// The board's drag and drop (PP-04): a tray entry dropped on a space is placed, a draft placement
-// dropped is moved, each through the board's own writes so the version and the reload are the same.
-import type { BoardDay } from '../../shared/board'
-import { dropStart, readDragKey, readDropKey } from '../utils/boardDrop'
+// The board's drag and drop (PP-04, PP-12): a tray entry dropped on a space is placed or pencilled, a
+// draft placement or a pencil dropped is moved, each through the board's own writes and version.
+import type { BoardDay, PlaceTarget } from '../../shared/board'
+import { dropStart, readDragKey, readDropKey, writeFor, type Dragged } from '../utils/boardDrop'
 
 interface Rect { top: number }
 export interface DragEnd {
@@ -14,7 +14,7 @@ export interface DragEnd {
 }
 interface Writes { send: (path: string, method: 'POST' | 'PATCH', body: Record<string, unknown>, done: string) => Promise<boolean> }
 
-export function useBoardDrag(day: () => BoardDay | null, titleOf: (kind: 'entry' | 'placement', id: string) => string | undefined, writes: Writes) {
+export function useBoardDrag(day: () => BoardDay | null, targetOf: (dragged: Dragged) => PlaceTarget | null, writes: Writes) {
   const { t } = useT()
 
   function onDragEnd(event: DragEnd): Promise<boolean> | undefined {
@@ -24,11 +24,11 @@ export function useBoardDrag(day: () => BoardDay | null, titleOf: (kind: 'entry'
     const columnTop = event.operation.target?.element?.getBoundingClientRect().top
     const d = day()
     if (event.canceled || !dragged || !spaceId || blockTop === undefined || columnTop === undefined || !d) return
+    const target = targetOf(dragged)
+    if (!target) return
+    const w = writeFor(target)
     const startsAt = dropStart({ blockTop, columnTop, dayStart: d.start, dayEnd: d.end })
-    const title = titleOf(dragged.kind, dragged.id) ?? ''
-    return dragged.kind === 'entry'
-      ? writes.send('/placements', 'POST', { entryId: dragged.id, spaceId, startsAt }, t('programme-planning.placement.placed', { title }))
-      : writes.send(`/placements/${dragged.id}`, 'PATCH', { spaceId, startsAt }, t('programme-planning.placement.moved', { title }))
+    return writes.send(w.path, w.method, { ...w.body, spaceId, startsAt }, t(w.done, { title: target.title }))
   }
 
   return { onDragEnd }
