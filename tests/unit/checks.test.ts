@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { publicComponentProblems } from '../../scripts/checks/site'
 import { deployButtonProblems, exampleNames } from '../../scripts/checks/deploy'
 import { parseRoute, RESERVED_PREFIXES } from '../../scripts/checks/routes'
-import { checkAccountComparisons } from '../../scripts/checks/source'
+import { checkAccountComparisons, checkTranslations } from '../../scripts/checks/source'
 import { ROOT } from '../../scripts/lib/paths'
 
 function route(path: string, source: string) {
@@ -86,6 +86,26 @@ describe('the account scope check', () => {
     expect(problems("sql: 'UPDATE lost_property_claims SET account_id = ?, updated_at = ? WHERE id = ?'")).toEqual([])
     expect(problems("sql: 'UPDATE lost_property_claims SET note = ? WHERE account_id = ?'")).toHaveLength(1)
     expect(problems('export function exactAccount(column: string, accountId: string) {')).toEqual([])
+  })
+})
+
+describe('figure help (REP-17)', () => {
+  const registry = { settings: new Map(), settingRules: new Map(), abilities: new Map(), settingPages: new Map() }
+  const problems = (strings: Record<string, string>, contributions: Record<string, Record<string, { label: string }>>) => {
+    const root = mkdtempSync(join(tmpdir(), 'figures-'))
+    mkdirSync(join(root, 'i18n'), { recursive: true })
+    writeFileSync(join(root, 'i18n', 'en-GB.json'), JSON.stringify({ 'x-tally.module.name': 'Tally', 'x-tally.module.description': 'Counts', ...strings }, null, 2))
+    return checkTranslations([{ found: { root: relative(ROOT, root) }, manifest: { id: 'x-tally' }, handlers: { contributions } } as any], registry)
+  }
+
+  it('needs every figure\'s name and help text, per person too', () => {
+    const found = problems({ 'x-tally.measures.heads': 'Heads' }, { 'core.measure': { heads: { label: 'x-tally.measures.heads' } }, 'core.person-measure': { shifts: { label: 'x-tally.measures.shifts' } } })
+    expect(found).toHaveLength(3)
+    expect(found.join('\n')).toContain('x-tally.measures.heads.help')
+    expect(found.join('\n')).toContain('x-tally.measures.shifts.help')
+  })
+  it('passes a figure with both', () => {
+    expect(problems({ 'x-tally.measures.heads': 'Heads', 'x-tally.measures.heads.help': 'People through the door.' }, { 'core.measure': { heads: { label: 'x-tally.measures.heads' } } })).toEqual([])
   })
 })
 
