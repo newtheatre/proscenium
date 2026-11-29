@@ -7,7 +7,7 @@ import { png } from './images'
 const grant = (ability: string) => ({ ability, via: 'test' })
 const stamp = Date.now()
 const COMMITTEE = ['core.settings.manage', 'core.organisation.edit', 'core.modules.manage', 'governance.body.manage', 'governance.post.manage', 'governance.term.view', 'governance.term.manage']
-const manager = { kind: 'person', accountId: `acc_register_${stamp}`, name: 'Reg Manager', assurance: 'strong', reassertedAt: stamp, grants: [...COMMITTEE, 'governance.document.manage', 'governance.document.sign-off'].map(grant) }
+const manager = { kind: 'person', accountId: `acc_register_${stamp}`, name: 'Reg Manager', assurance: 'strong', reassertedAt: stamp, grants: [...COMMITTEE, 'governance.document.manage', 'governance.document.sign-off', 'core.account.create'].map(grant) }
 const signer = { kind: 'person', accountId: `acc_signer_${stamp}`, name: 'Sig Signer', assurance: 'strong', reassertedAt: stamp, grants: ['governance.document.view', 'governance.document.sign-off'].map(grant) }
 const as = (actor: object) => ({ 'x-test-actor': JSON.stringify(actor) })
 const title = `Safeguarding policy ${stamp}`
@@ -36,6 +36,8 @@ test.beforeAll(async ({ playwright }) => {
   }
   await send('put', '/api/core/settings', { changes: [{ key: 'core.locale.time-zone', value: 'Europe/London' }, { key: 'core.rate-limits.default', value: { count: 10000, per: '1m' } }], confirm: true })
   await send('put', '/api/core/modules/governance', { on: true })
+  // A real account, so the sign-off names the signer rather than "Former member".
+  signer.accountId = (await send('post', '/api/core/accounts', { name: 'Sig Signer', address: `sig.${stamp}@example.org` })).id
   const body = await send('post', '/api/governance/bodies', { name: `Executive ${stamp}` })
   await send('post', `/api/governance/bodies/${body.id}/posts`, { key: `welfare-${stamp}`, name: `Welfare officer ${stamp}`, termRule: 'open' })
   await api.dispose()
