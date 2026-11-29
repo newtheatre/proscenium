@@ -1,5 +1,5 @@
 <!-- A grant application's files (FR-49): the funder's guidance, the bid sent and the award letter.
-     Each opens in a new tab; a manager adds one, which the platform checks first, or removes one. -->
+     Each opens from its row; a manager adds one, which the platform checks first, or removes one. -->
 <script setup lang="ts">
 import type { GrantFile } from '../composables/useGrantText'
 
@@ -9,33 +9,13 @@ const { t } = useT()
 const { $api } = useNuxtApp()
 const { toRefusal } = useRefusal()
 const input = useTemplateRef<HTMLInputElement>('input')
-const busy = ref(false)
-const problem = ref('')
 const base = computed(() => `/api/fundraising/grants/${props.grantId}/files`)
+const { busy, problem, upload } = useFileUploads(() => base.value, (name, reason) => t('fundraising.grant-files.not-added', { name, reason }))
 const nameOf = (f: GrantFile) => f.name ?? t('fundraising.grant-files.file')
 const stateWord = (f: GrantFile) => f.state === 'pending' ? t('fundraising.grant-files.checking') : f.state === 'rejected' ? t('fundraising.grant-files.refused') : null
 
 async function add(event: Event) {
-  const target = event.target as HTMLInputElement
-  const chosen = [...(target.files ?? [])]
-  target.value = ''
-  if (!chosen.length) return
-  problem.value = ''
-  busy.value = true
-  try {
-    for (const file of chosen) {
-      try {
-        await $api(base.value as string, { method: 'POST', query: { name: file.name }, body: file, headers: { 'content-type': file.type || 'application/octet-stream' } })
-      }
-      catch (e) {
-        problem.value = t('fundraising.grant-files.not-added', { name: file.name, reason: toRefusal(e).reason })
-      }
-    }
-  }
-  finally {
-    busy.value = false
-    emit('changed')
-  }
+  if (await upload(event)) emit('changed')
 }
 async function remove(f: GrantFile) {
   problem.value = ''

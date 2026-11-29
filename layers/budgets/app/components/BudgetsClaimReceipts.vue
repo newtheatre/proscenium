@@ -10,32 +10,12 @@ const { t } = useT()
 const { $api } = useNuxtApp()
 const { toRefusal } = useRefusal()
 const input = useTemplateRef<HTMLInputElement>('input')
-const busy = ref(false)
-const problem = ref('')
 const full = computed(() => props.item.receipts.filter(r => r.state !== 'rejected').length >= 5) // not-policy: the server's bound on one item's receipts
 const base = computed(() => `/api/budgets/claims/${props.claimId}/items/${props.item.id}/receipts`)
+const { busy, problem, upload } = useFileUploads(() => base.value, (name, reason) => t('budgets.screens.claims.receipt-not-added', { name, reason }))
 
 async function add(event: Event) {
-  const target = event.target as HTMLInputElement
-  const chosen = [...(target.files ?? [])]
-  target.value = ''
-  if (!chosen.length) return
-  problem.value = ''
-  busy.value = true
-  try {
-    for (const file of chosen) {
-      try {
-        await $api(base.value as string, { method: 'POST', query: { name: file.name }, body: file, headers: { 'content-type': file.type || 'application/octet-stream' } })
-      }
-      catch (e) {
-        problem.value = t('budgets.screens.claims.receipt-not-added', { name: file.name, reason: toRefusal(e).reason })
-      }
-    }
-  }
-  finally {
-    busy.value = false
-    emit('changed')
-  }
+  if (await upload(event)) emit('changed')
 }
 async function remove(fileId: string) {
   try {
