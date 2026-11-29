@@ -342,7 +342,7 @@ export function orderPurposes(unit: UnitView, ids: string[]): void {
            WHERE id IN (SELECT value FROM json_each(?))`,
     params: [JSON.stringify(ids), nowMs(), JSON.stringify(ids)],
   })
-  unit.audit({ action: 'update', detail: { purposesOrdered: ids.length } })
+  unit.audit({ action: 'update', record: ['core.module', 'spaces'], detail: { purposesOrdered: ids.length } })
 }
 
 /**
@@ -360,7 +360,7 @@ export function startPurposes(unit: UnitView, list: StartingList): number {
             FROM json_each(?) WHERE NOT EXISTS (SELECT 1 FROM spaces_purposes)`,
     params: [at, at, JSON.stringify(rows)],
   }).expect(rows.length, { code: 'spaces.purposes.started', reason: 'Purposes have been set up already.', remedy: 'Reload the list.' })
-  unit.audit({ action: 'create', detail: { startingPurposes: list, count: rows.length } })
+  unit.audit({ action: 'create', record: ['core.module', 'spaces'], detail: { startingPurposes: list, count: rows.length } })
   return rows.length
 }
 

@@ -130,6 +130,7 @@ export async function takeTaps(performanceId: string, items: TapItem[], options:
     results.push({ id: item.id, result })
   }
   announceFull(taking.unit.view(), { performanceId, before: tally(existing), after: tally([...existing, ...taking.added]), capacity })
+  if (taking.added.length) taking.unit.view().audit({ action: 'update', record: ['core.performance', performanceId], detail: { taps: taking.added.length, offline: options.offline } })
   await taking.unit.commit()
   return { results, headcount: (await headcountFor([performanceId]))[performanceId]! }
 }
@@ -146,7 +147,7 @@ export async function correctTap(performanceId: string, input: { id: string, rev
   }
   const unit = createUnit()
   insert(unit.view(), performanceId, { id: input.id, kind: 'undo', quantity: Number(found.tap.quantity), reversesId: found.tap.id, reasonTermId: term!.id, deviceLabel: input.deviceLabel, at: nowMs(), offline: false })
-  unit.audit({ action: 'correct-headcount', record: ['core.performance', performanceId], detail: { tapId: found.tap.id, kind: found.tap.kind, quantity: Number(found.tap.quantity), reason: term!.slug } })
+  unit.audit({ action: 'update', record: ['core.performance', performanceId], detail: { corrected: true, tapId: found.tap.id, kind: found.tap.kind, quantity: Number(found.tap.quantity), reason: term!.slug } })
   await unit.commit()
   return (await headcountFor([performanceId]))[performanceId]!
 }

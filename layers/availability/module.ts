@@ -11,7 +11,7 @@ export default defineModule({
   id: 'availability',
   manifest: 1,
   // Find a time shows when the chosen rooms are taken (F5) and where people are committed elsewhere (F4).
-  requires: ['occupancy', 'person-busy'],
+  requires: ['occupancy', 'person-busy', 'calendar-feed'],
   since: '0.1.0',
   stability: 'experimental',
 
@@ -86,6 +86,7 @@ export default defineModule({
     ],
     // Stated busy time, so other modules warn about it (part 4).
     'core.person-busy': [{ id: 'availability' }],
+    'core.calendar-feed': [{ id: 'availability', file: 'meetings', from: ['availability_meetings.title', 'availability_meetings.place'] }],
     // Erasure: invitations to meetings still to come go; past ones stay as the tombstone.
     'core.erasure-handler': [{ id: 'availability', file: 'invitations' }],
     'core.record-resolver': [{ id: 'availability.request', file: 'request' }, { id: 'availability.find', file: 'find' }, { id: 'availability.meeting', file: 'meeting' }],

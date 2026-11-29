@@ -68,6 +68,7 @@ export async function createIntent(unit: UnitView, input: IntentInput): Promise<
   unit.add({ sql: 'UPDATE payments_intents SET updated_at = updated_at WHERE id = ? AND amount_minor = (SELECT sum(amount_minor) FROM payments_intent_parts WHERE intent_id = ?)', params: [intentId, intentId] })
     .expect(1, { code: 'payments.intent.parts-differ', reason: 'The parts of this payment do not add up to its total.' })
   sessionChanged(unit, input.sessionId)
+  unit.audit({ action: 'create', record: ['payments.intent', intentId], detail: { channel: input.channel, amountMinor: amount, parts: input.parts.length } })
   return { intentId, partIds }
 }
 
@@ -113,6 +114,7 @@ export async function cancelIntent(unit: UnitView, intentId: string): Promise<{ 
   }).expect(1, { code: 'payments.intent.paid-in-part', reason: 'Money has been taken for this payment, so it cannot be cancelled.', remedy: 'Take the rest, or refund what was taken.' })
   await releaseParts(unit, intent, await partsOf(intentId))
   sessionChanged(unit, intent.session_id)
+  unit.audit({ action: 'state', record: ['payments.intent', intentId], detail: { to: 'cancelled' } })
   const waiting = await all<{ id: string }>("SELECT id FROM payments_attempts WHERE intent_id = ? AND state IN ('started', 'pending', 'unknown')", intentId)
   return { waiting: waiting.map(w => w.id) }
 }

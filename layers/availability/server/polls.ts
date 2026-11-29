@@ -69,6 +69,7 @@ export async function sendPoll(unit: UnitView, viewer: Actor, input: PollInput):
     VALUES (${id}, ${input.title}, ${input.length}, ${JSON.stringify(input.groupIds)}, ${JSON.stringify(input.spaceIds)}, ${viewer.accountId!}, ${answersBy}, 'polling', ${now}, ${now})`)
   unit.insertSet(findPeople, ids.map(accountId => ({ findId: id, accountId, mustHave: input.must.includes(accountId) })))
   unit.insertSet(findSlots, starts.map(at => ({ findId: id, startsAt: at, endsAt: at + input.length * MINUTE_MS })))
+  unit.audit({ action: 'create', record: ['availability.find', id], detail: { asked: ids.length, slots: starts.length } })
   const organiser = await first<{ name: string | null }>('SELECT name FROM core_accounts WHERE id = ?', viewer.accountId!)
   const locale = (await useSetting('core.locale.language') as string | null) ?? 'en-GB'
   const due = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(Date.parse(`${input.answersBy}T12:00:00Z`))
@@ -150,6 +151,7 @@ export async function vote(unit: UnitView, id: string, viewer: Actor, answers: {
   const at = nowMs()
   unit.add(sql`UPDATE availability_finds SET updated_at = ${at} WHERE id = ${id} AND state = 'polling' AND answers_by > ${at}`)
     .expect(1, { code: 'availability.poll.closed', reason: 'This poll is no longer taking answers.' })
+  unit.audit({ action: 'update', record: ['availability.find', id], detail: { answers: answers.length } })
   for (const a of answers) {
     unit.add(sql`INSERT INTO availability_find_votes (id, slot_id, account_id, answer, created_at, updated_at)
       VALUES (${newId('avfv')}, ${a.slotId}, ${viewer.accountId!}, ${a.answer}, ${at}, ${at})
@@ -166,6 +168,7 @@ export async function decide(unit: UnitView, id: string, slotId: string, actor: 
     .expect(1, { code: 'availability.poll.finished', reason: 'This poll is already decided or given up.' })
   const starts = instantOfLocal(slot.date, clockOf(slot.start), await theatreTimeZone())
   unit.announce('availability.poll.decided', { findId: id, from: starts, to: starts + f.length_minutes * MINUTE_MS }, { record: ['availability.find', id] })
+  unit.audit({ action: 'state', record: ['availability.find', id], detail: { to: 'decided', slotId } })
   const variables = words(f, { when: await whenOf(slot) })
   await notify(unit, 'availability.poll-decided', { to: (await peopleIds(id)).filter(a => a !== f.created_by).map(accountId => ({ accountId, variables, dedupeKey: `poll-decided:${id}` })) })
 }
@@ -185,6 +188,7 @@ export async function abandon(unit: UnitView, id: string, actor: Actor): Promise
   const at = nowMs()
   unit.add(sql`UPDATE availability_finds SET state = 'abandoned', abandoned_at = ${at}, updated_at = ${at} WHERE id = ${id} AND state = 'polling'`)
     .expect(1, { code: 'availability.poll.finished', reason: 'This poll is already decided or given up.' })
+  unit.audit({ action: 'state', record: ['availability.find', id], detail: { to: 'abandoned' } })
   const variables = words(f)
   await notify(unit, 'availability.poll-abandoned', { to: (await peopleIds(id)).filter(a => a !== f.created_by).map(accountId => ({ accountId, variables, dedupeKey: `poll-abandoned:${id}` })) })
 }
@@ -196,6 +200,7 @@ export async function sweepPolls(unit: UnitView): Promise<number> {
   const stale = await useDb().all<FindRow>(sql`SELECT * FROM availability_finds WHERE state = 'polling' AND answers_by + ${after} < ${at}`)
   for (const f of stale) {
     unit.add(sql`UPDATE availability_finds SET state = 'abandoned', abandoned_at = ${at}, updated_at = ${at} WHERE id = ${f.id} AND state = 'polling'`)
+    unit.audit({ action: 'state', record: ['availability.find', f.id], detail: { to: 'abandoned', stale: true } })
     const variables = words(f)
     await notify(unit, 'availability.poll-abandoned', { to: (await peopleIds(f.id)).filter(a => a !== f.created_by).map(accountId => ({ accountId, variables, dedupeKey: `poll-abandoned:${f.id}` })) })
     await notify(unit, 'availability.poll-expired', { to: [{ accountId: f.created_by, variables, dedupeKey: `poll-expired:${f.id}` }] })

@@ -1,9 +1,9 @@
 // Telling people their training is running out (second-round part 3, L3; V6). Nothing here decides
 // anything: a verdict reads the dates. Each warning, lapse and cut short is told once, through a
 // marker column written on the statement's predicate, so a task run twice tells nobody twice.
-import { all, first, nowMs, useSetting, type UnitView } from '#kit'
+import { all, dayInWords, first, nowMs, useSetting, type UnitView } from '#kit'
 import { notify } from '#modules/core'
-import { dayInWords, theatreDay } from './days'
+import { theatreDay } from './days'
 
 const SECOND = 1000 // not-policy: settings are whole seconds
 const PAGE = 100 // not-policy: how many holders one run of the job tells
