@@ -36,7 +36,7 @@ async function account(name: string): Promise<string> {
 
 const positionOf = async (name: string) => (await rows<{ id: string, slug: string }>('SELECT p.id, d.slug FROM productions_positions p JOIN core_terms d ON d.id = p.department_term_id WHERE p.name = ? AND p.archived_at IS NULL', name))[0]!
 const members = (contribution: { members: (id: string) => unknown }, id: string) =>
-  inContext(async () => (await useDb().all<{ id: string }>(contribution.members(id) as never)).map(r => r.id).sort())
+  inContext(async () => (await useDb().all<{ id: string }>(await contribution.members(id) as never)).map(r => r.id).sort())
 
 let titled = 0
 async function show() {
@@ -93,6 +93,8 @@ describe('Availability groups (part 4)', () => {
     await rows('UPDATE core_productions SET state = \'withdrawn\' WHERE id = ?', withdrawn.id)
     const ids = (await inContext(() => team.groupsOf(over.ada))).map(g => g.id)
     expect(ids).not.toContain(`productions.team:${over.id}`)
+    expect(await members(team, `productions.team:${over.id}`)).toEqual([])
+    expect(await members(position, `productions.position:${over.id}:${over.cast.id}`)).toEqual([])
     expect((await inContext(() => team.list(withdrawn.ada))).map(g => g.id)).not.toContain(`productions.team:${withdrawn.id}`)
     expect(await members(team, `productions.team:${withdrawn.id}`)).toEqual([])
   })

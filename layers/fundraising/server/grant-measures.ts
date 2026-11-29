@@ -38,12 +38,15 @@ export async function grantFigure(query: MeasureQuery, figure: { day: Dated, sta
 }
 
 /** M7: payments from funders credited to grant income in the period, by currency, for a production or all. */
-export async function grantsReceived(query: MeasureQuery): Promise<{ rows: MeasureRow[] } | 'unsupported'> {
+export const grantsReceived = (query: MeasureQuery) => ledgerIncome(query, 'fundraising.grant-income')
+
+/** What a Fundraising income account was credited in the period, by currency, for a production or all. */
+export async function ledgerIncome(query: MeasureQuery, systemKey: string): Promise<{ rows: MeasureRow[] } | 'unsupported'> {
   const [kind, id] = Object.entries(query.scope ?? {})[0] ?? []
   if (kind && kind !== 'production') return 'unsupported'
   const { startsAt, endsAt } = await rangeOf(query.from, query.to)
   const totals = new Map<string, number>()
-  for (const b of await balances({ systemKeys: ['fundraising.grant-income'], from: startsAt, to: endsAt, ...(id ? { productionId: id } : {}) }))
+  for (const b of await balances({ systemKeys: [systemKey], from: startsAt, to: endsAt, ...(id ? { productionId: id } : {}) }))
     totals.set(b.currency, (totals.get(b.currency) ?? 0) - b.balanceMinor)
   return { rows: [...totals].map(([currency, value]) => ({ keys: {}, value, currency })) }
 }

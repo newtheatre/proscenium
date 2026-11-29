@@ -26,8 +26,8 @@ const NARROW: Record<GroupKind, (key: string | null) => SQL> = {
   position: key => sql` AND m.position_id = ${key}`,
 }
 
-// Core has no archived state: a production is current while not cancelled or withdrawn and, for the
-// picker and a person's groups, within the team's standing period after its last performance.
+// Core has no archived state: a production is current while not cancelled or withdrawn and within
+// the team's standing period after its last performance.
 const CURRENT = sql`FROM productions_team_members m JOIN productions_positions pos ON pos.id = m.position_id
     JOIN core_terms d ON d.id = pos.department_term_id JOIN core_productions p ON p.id = m.production_id
   WHERE m.left_on IS NULL AND p.state NOT IN ('cancelled', 'withdrawn')`
@@ -38,11 +38,11 @@ async function standing(): Promise<SQL> {
 }
 
 /** The current team's accounts, as a subquery (0006); a merged person is their survivor. */
-export function membersOf(groupId: string): SQL {
+export async function membersOf(groupId: string): Promise<SQL> {
   const g = parseGroup(groupId)
   if (!g) return sql`SELECT NULL AS id WHERE 0`
   return sql`SELECT DISTINCT coalesce((SELECT a.merged_into_id FROM core_accounts a WHERE a.id = m.account_id), m.account_id) AS id
-    ${CURRENT} AND m.production_id = ${g.productionId}${NARROW[g.kind](g.key)}`
+    ${CURRENT}${await standing()} AND m.production_id = ${g.productionId}${NARROW[g.kind](g.key)}`
 }
 
 export async function canPlanFor(viewerId: string, productionId: string): Promise<boolean> {

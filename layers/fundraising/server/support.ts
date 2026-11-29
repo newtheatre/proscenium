@@ -1,7 +1,7 @@
 // The public Support pages (P1, P2; FR-09, FR-11, rule K3): open campaigns and offered funds, and a
 // campaign's own page with its progress and the names of donors who chose to be named. Drafts and
 // archived campaigns are not public.
-import { all, refuse, useSetting } from '#kit'
+import { all, first, refuse, useSetting } from '#kit'
 import { getCampaign, RAISED, type Campaign } from './campaigns'
 import { offeredFunds, type OfferedFund } from './giving'
 import { publicSponsors, type PublicSponsor } from './sponsors'
@@ -64,19 +64,32 @@ export async function publicCampaign(slug: string): Promise<PublicCampaign> {
   }
 }
 
+export interface OpenCampaign { slug: string, title: string, summary: string, progress: Progress | null }
+
+/** The campaigns open now, newest first, with their progress where they show it: all, or those tied to a production (FR-13). */
+export async function openCampaigns(productionId?: string): Promise<OpenCampaign[]> {
+  const tied = productionId === undefined ? '' : 'AND c.production_id = ?'
+  const rows = await all<{ slug: string, title: string, summary: string, showTotal: number, raisedMinor: number, targetMinor: number | null, currency: string }>(
+    `SELECT c.slug, c.title, c.summary, c.show_total AS showTotal, ${RAISED} AS raisedMinor, c.target_minor AS targetMinor, c.currency
+      FROM fundraising_campaigns c WHERE c.state = 'open' ${tied} ORDER BY c.opens_at DESC`, ...(productionId === undefined ? [] : [productionId]))
+  return rows.map(({ showTotal, raisedMinor, targetMinor, currency, ...c }) => ({ ...c, progress: showTotal ? { raisedMinor, targetMinor, currency } : null }))
+}
+
+/** Whether a production's page has an open campaign to show: one cheap read. */
+export async function hasOpenCampaigns(productionId: string): Promise<boolean> {
+  return !!await first("SELECT 1 FROM fundraising_campaigns WHERE state = 'open' AND production_id = ?", productionId)
+}
+
 export interface SupportPage {
-  campaigns: { slug: string, title: string, summary: string, progress: Progress | null }[]
+  campaigns: OpenCampaign[]
   funds: OfferedFund[]
   sponsors: PublicSponsor[]
 }
 
 /** P1: the open campaigns, the funds a donor may choose and the sponsors thanked (S4). */
 export async function supportPage(): Promise<SupportPage> {
-  const campaigns = await all<{ slug: string, title: string, summary: string, showTotal: number, raisedMinor: number, targetMinor: number | null, currency: string }>(
-    `SELECT c.slug, c.title, c.summary, c.show_total AS showTotal, ${RAISED} AS raisedMinor, c.target_minor AS targetMinor, c.currency
-      FROM fundraising_campaigns c WHERE c.state = 'open' ORDER BY c.opens_at DESC`)
   return {
-    campaigns: campaigns.map(({ showTotal, raisedMinor, targetMinor, currency, ...c }) => ({ ...c, progress: showTotal ? { raisedMinor, targetMinor, currency } : null })),
+    campaigns: await openCampaigns(),
     funds: await offeredFunds(),
     sponsors: await publicSponsors(),
   }
