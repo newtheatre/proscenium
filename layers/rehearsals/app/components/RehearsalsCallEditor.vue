@@ -55,7 +55,8 @@ const required = () => needs({
 })
 const editable = computed(() => !props.call || props.call.state === 'draft' || props.call.state === 'published')
 const title = computed(() => props.call ? t('rehearsals.planner.edit') : t('rehearsals.planner.new'))
-const afterStart = computed(() => !!props.attendance && !!props.call && (props.call.state === 'published' || props.call.state === 'done') && props.call.startsAt <= Date.now())
+const startedForManager = computed(() => !!props.call && (props.call.state === 'published' || props.call.state === 'done') && props.call.startsAt <= Date.now())
+const afterStart = computed(() => !!props.attendance && startedForManager.value)
 
 async function save() {
   const made = !props.call
@@ -88,6 +89,11 @@ async function cancel() {
         :call="call"
         :name-of="nameOf"
         @marked="emit('saved')"
+      />
+      <RehearsalsReport
+        v-if="startedForManager && call"
+        class="mb-4"
+        :call-id="call.id"
       />
       <UForm
         id="rehearsals-call"

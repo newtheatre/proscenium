@@ -10,6 +10,15 @@ const aboutCall = { production: text, call: text, when: text, slug: text, callId
 const told = { category: 'transactional' as const, ...members }
 
 export const notificationTypes = [{
+  // R2, R3: a sent report, or a note added after it, for rehearsals.reports.send-to's people.
+  id: 'rehearsals.report.sent',
+  category: 'optional' as const,
+  ...members,
+  topic: 'rehearsals.calls',
+  link: '/members/productions/{{ slug }}',
+  variables: { ...aboutCall, report: text },
+  wording: { 'en-GB': { subject: 'Rehearsal report: {{ call }}, {{ when }}', body: 'The rehearsal report for **{{ call }}** ({{ production }}, {{ when }}).\n\n{{ report }}', action: 'Open the production' } },
+}, {
   // S1, S2, S3: one message each when a sheet is issued, holding only the person's own calls.
   id: 'rehearsals.sheet.yours',
   ...told,

@@ -58,6 +58,8 @@ export default defineModule({
 
   events: {
     announces: {
+      // R2: a report or an addition sent.
+      'rehearsals.report.sent': event({ version: 1, payload: z.object({ reportId: z.string(), ...call }), internal: true }),
       'rehearsals.call.published': event({ version: 1, payload: z.object({ ...call, ...times, kindSlug: code(), sheetId: z.string().nullable() }), internal: true }),
       'rehearsals.call.changed': event({ version: 1, payload: z.object({ ...call, ...times, kindSlug: code(), version: z.number().int(), oldStartsAt: z.number().int(), oldEndsAt: z.number().int() }), internal: true }),
       'rehearsals.call.cancelled': event({ version: 1, payload: z.object({ ...call, kindSlug: code() }), internal: true }),
@@ -95,6 +97,7 @@ export default defineModule({
     'core.record-resolver': [
       { id: 'rehearsals.schedule', file: 'schedule' },
       { id: 'rehearsals.call', file: 'call' },
+      { id: 'rehearsals.report', file: 'report' },
     ],
     // Part 5: the members' workspace tab. Team members reach it with schedule.read once it lands.
     'core.navigation': [{ id: 'rehearsals.mine', menu: 'account', group: 'theatre', to: '/account/rehearsals', icon: 'i-lucide-clapperboard', ability: 'signed-in', order: 33, count: 'rehearsals.mine', hideEmpty: true }, { id: 'rehearsals.week', menu: 'console', group: 'programme', section: 'everyday', to: '/console/rehearsals', icon: 'i-lucide-calendar-range', ability: 'rehearsals.schedule.view', order: 20 }, { id: 'rehearsals.kinds', menu: 'admin', group: 'modules', to: '/admin/modules/rehearsals/kinds', icon: 'i-lucide-clapperboard', ability: 'rehearsals.settings.manage', order: 60 }],

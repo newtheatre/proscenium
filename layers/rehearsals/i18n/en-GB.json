@@ -237,5 +237,22 @@
   "rehearsals.attendance.absent": "Absent",
   "rehearsals.attendance.excused": "Excused",
   "rehearsals.attendance.failed": "Attendance could not be saved.",
-  "rehearsals.attendance.rest-present": "Mark the rest present ({count})"
+  "rehearsals.attendance.rest-present": "Mark the rest present ({count})",
+  "rehearsals.report.title": "Rehearsal report",
+  "rehearsals.report.state-sent": "Sent",
+  "rehearsals.report.summary": "Summary",
+  "rehearsals.report.department": "Department",
+  "rehearsals.report.note": "Note",
+  "rehearsals.report.action": "Action",
+  "rehearsals.report.add-note": "Add a note",
+  "rehearsals.report.remove-note": "Remove this note",
+  "rehearsals.report.goes-to": "Goes to: {people}",
+  "rehearsals.report.nobody": "nobody yet",
+  "rehearsals.report.save": "Save draft",
+  "rehearsals.report.send": "Send report",
+  "rehearsals.report.send-additions": "Send new notes",
+  "rehearsals.report.saved": "Report saved",
+  "rehearsals.report.added": "New notes sent",
+  "rehearsals.report.sent": "Report sent",
+  "rehearsals.report.failed": "The report could not be saved."
 }
