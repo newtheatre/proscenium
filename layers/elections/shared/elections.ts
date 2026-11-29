@@ -28,7 +28,7 @@ export const TIE_HOW = ['app', 'room'] as const
 export const LOG_ACTIONS = [
   'notice-published', 'nominations-opened', 'nominations-closed', 'eligible-counted', 'voter-added', 'voter-struck-off',
   'voting-opened', 'voting-extended', 'voting-closed', 'counted', 'tie-drawn', 'declared', 'challenged', 'made-final',
-  'voided', 'cancelled', 'official-appointed', 'official-stood-down', 'changed', 'contest-withdrawn',
+  'voided', 'cancelled', 'official-appointed', 'official-stood-down', 'changed', 'contest-withdrawn', 'accounts-merged',
 ] as const
 export type LogAction = typeof LOG_ACTIONS[number]
 export const ACTOR_ROLES = [...OFFICIAL_ROLES, 'system'] as const

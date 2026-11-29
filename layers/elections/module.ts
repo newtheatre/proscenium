@@ -86,6 +86,7 @@ export default defineModule({
 
   contributes: {
     'core.health-check': [{ id: 'elections.electorate', file: 'electorate' }],
+    'core.merge-handler': [{ id: 'elections.voters', file: 'voters' }],
     'core.record-resolver': ['election', 'contest', 'nomination', 'result'].map(file => ({ id: `elections.${file}`, file })),
     'core.navigation': [
       { id: 'elections.elections', menu: 'console', group: 'people', section: 'everyday', to: '/console/elections', match: '/console/elections', icon: 'i-lucide-vote', ability: 'elections.election.view', order: 50 },

@@ -27,6 +27,8 @@ The module `elections` is switchable and requires nothing; it uses Membership, G
 
 **The clock.** The task `elections.advance-elections` runs every five minutes. Each election whose time has come gets a unit of its own, and a run that comes late makes every move now due, in order, in that one unit. An election with no nominations goes from scheduled to candidates on the first run. At the close of nominations anything not yet submitted lapses to withdrawn (N6), and voting does not open while a submitted nomination is undecided. Opening voting announces how many are entitled now (R5); closing it logs and announces the turnout so far.
 
+**Merging accounts.** The merge handler `elections.voters` settles both handler columns. Of two live nominations in one contest it keeps the more advanced (valid, then submitted, then awaiting support, then awaiting acceptance, then draft; the older when equal) and withdraws the other (M2). Where both accounts voted in an election not yet final, both register rows and both ballots stay, and the merged-away row is listed as set aside and kept (M1). Each election affected gets an `accounts-merged` log entry counting what happened. Undoing the merge leaves a withdrawn nomination withdrawn and says so (`elections.nomination-withdrawn`); the nominee can stand again while nominations are open.
+
 **Health.** `elections.electorate` warns when the default electorate names a fact of a module that is off, or a fact nobody declares, since nobody can meet it (EL-01).
 
 ### Where this differs from parts 1 to 11
@@ -35,7 +37,8 @@ The module `elections` is switchable and requires nothing; it uses Membership, G
 - **The ballot box is not declared append-only.** The kit's append-only triggers refuse deletes, but the prune and a cancellation delete an election's ballots whole. No route updates a ballot. It is `WITHOUT ROWID` with random ids and no time, as part 2 says.
 - **A receipt's hash repeats within one paper.** Rule B6 stores the one receipt's hash on every ballot of the paper, so `receipt_hash` is indexed, not unique.
 - **Columns part 2 did not name:** `elections_elections.paper_entry_done_at` (C1's "paper entry finished"), `elections_ballots.spoilt` (a paper entered as spoilt, counted as invalid), and `elections_results.challenges_open` (D4's open challenges, whose words are in the returning officer's inbox).
-- **More log codes.** Besides part 2's list the log records `nominations-closed`, `official-appointed`, `official-stood-down`, `changed` and `contest-withdrawn`, so every change E5 asks for is an entry.
+- **More log codes.** Besides part 2's list the log records `nominations-closed`, `official-appointed`, `official-stood-down`, `changed`, `contest-withdrawn` and `accounts-merged`, so every change E5 asks for, and every merge that touches an election, is an entry.
+- **M1 keeps both register rows.** Reads of the register go through the account scope, so two rows for one person after a merge answer "has voted" and "struck off" correctly without being folded into one. Only a double vote is listed and logged.
 - **`election.run` is of normal risk.** A fact's default abilities may not be privileged, and authority to run an election comes only from the returning officer's fact. Appointing one needs `election.manage`, which is privileged.
 - **Abilities land with their stories.** `register.export`, `ballot.export`, `nomination.view` and `nomination.redact` are declared by the slices that use them, since the conformance check refuses an ability nothing requires.
 - **A draft's contest is deleted, not withdrawn,** while it has no nominations; once the notice is out a contest is withdrawn until voting opens.
