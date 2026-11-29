@@ -63,7 +63,7 @@ What the code does, slice by slice, and where it departs from parts 1 to 9.
 
 - **Where.** My rehearsals is `/account/rehearsals`, in My account's menu under the theatre's entries for anyone signed in, shown once they have a published call still to come (`core.count` `rehearsals.mine`). Part 5 put it at `/members/account/rehearsals`; My account's pages live at `/account`, and only an account entry may be open to anyone signed in. A call is `/account/rehearsals/<id>`, a page rather than a side panel, so a message's link opens it: every message to the people called now links there (the sheet to My rehearsals), while the managers' messages still open the production's rehearsals tab.
 - **M1.** Coming calls by day, the person's own time leading ("20:00 to 22:00"), then the place ("Room to be confirmed" while the room is requested) and the running order. Each call shows Cancelled (struck through, with its note), Changed, Can't make it or Seen. Below it are Seen, done at once with Undo for ten seconds, and Can't make it, which opens a short optional note and tells the stage manager. Calls that ended in the last week follow, then the link to the person's calendar feed. Buttons are at least 44 pixels high.
-- **M2.** One call in full: the day, the person's own time and the place as facts, the running order, the notes, a banner when it was cancelled or changed since last seen, and the same answer buttons. Who else is called is not shown yet.
+- **M2.** One call in full: the day, the person's own time and the place as facts, the running order, the notes, a banner when it was cancelled or changed since last seen, and the same answer buttons. Who else is called follows the running order while the team sees the whole schedule (V2): each name, with their own time when it differs from the call's, from `GET /api/rehearsals/me/calls/<id>/others`, which answers `others: null` under `own` and 404 to anyone not called.
 - **Undo.** The response route also takes `none`, which Undo sends to take back a "seen".
 - **Calendar feed.** Rehearsals now requires the support module `calendar-feed`, so the feed it contributes to is on whenever Rehearsals is.
 
@@ -83,7 +83,7 @@ What the code does, slice by slice, and where it departs from parts 1 to 9.
 ## The planner and the call editor (P1, P2, P5; RH-10, RH-13, RH-26), 29 November 2026
 
 - **Where.** The Rehearsals tab now shows the planner between the rehearsal period and the breakdown. The week is in the address (`week=<date>`); without it the planner opens on this week, or on the period's first week if that is still ahead. The open call is in the address too (`call=<id>`, or `new=<date>` for a new one), so every link to `?tab=rehearsals.rehearsals&call=<id>` opens that call in the editor: the managers' messages and the record links now name the tab by its id, `rehearsals.rehearsals`, where before they said `rehearsals` and opened the Overview.
-- **P1.** One week from Monday on core's shared calendar (UI-35), and a list by day on a phone. Each block shows the kind and title, the room or place, the room state in words when there is a room, and the units. Drafts are dashed and labelled Draft, and cancelled calls are dotted. A lost room, or one still unconfirmed under B6, is drawn in the warning colour. Choosing a day's heading opens a new call on that day. "New call" starts on the first day of the week in the period. "Issue call sheet (n drafts)" counts the week's drafts.
+- **P1.** One week from Monday on core's shared calendar (UI-35), and a list by day on a phone. Each block shows the kind and title, the room or place, the room state in words when there is a room, and the units. Drafts are dashed and labelled Draft, and cancelled calls are dotted. A lost room, or one still unconfirmed under B6, is drawn in the warning colour. Choosing a day's heading opens a new call on that day. A manager can drag a draft or published call still to come to another day of the week: it keeps its clock times, room or place, lineup and own times, and is saved like any change (Spaces is asked again, warnings are counted, people are told of a published call's change). The toast says where it went, with the warning count, and offers Undo, which moves it back. The editor's day field is the way to move a call without dragging. "New call" starts on the first day of the week in the period. "Issue call sheet (n drafts)" counts the week's drafts.
 - **P2.** A side panel with these fields:
   - the kind (call kinds still in use, from the breakdown read, for managers only);
   - an optional title;
@@ -91,11 +91,11 @@ What the code does, slice by slice, and where it departs from parts 1 to 9.
   - a room from Spaces' booking options, or a place in words;
   - the running order's units;
   - the people called directly;
+  - own times (U4): for each person named directly or already called through a unit, an optional later start and earlier finish as clock times on the call (one before the call's start is past midnight). A unit's person is sent with `timesOnly`, which times them without naming them directly, so they still leave with their unit. Moving the call carries own times with it;
   - notes, and private notes.
 
-  A new call takes the schedule's usual start, length and place, else 19:00 for three hours. The lineup is sent only when it changed, so people's own times stay as they were. Saving shows the warnings (W1 to W7) worded beside the form and keeps the panel open; a new call with warnings becomes that call in the panel. Removing people already told asks first, then "Save and tell them". A draft can be published or deleted; a published call is cancelled with a note everyone called gets.
-- **P5.** "Issue call sheet" opens a dialog: the days covered (the week shown, to start with) and an optional covering note. The toast gives the sheet's number, the calls published and the people told.
-- **Not yet.** Dragging a call to move it, the live room check as the manager types, own times per person and the sheet preview (P5).
+  A new call takes the schedule's usual start, length and place, else 19:00 for three hours. The lineup is sent only when it or someone's own times changed. Saving shows the warnings (W1 to W7) worded beside the form and keeps the panel open; a new call with warnings becomes that call in the panel. Removing people already told asks first, then "Save and tell them". A draft can be published or deleted; a published call is cancelled with a note everyone called gets.
+- **P5.** "Issue call sheet" opens a dialog: the days covered (the week shown, to start with) and an optional covering note. Below them, after each pause in typing, a preview from `GET /api/rehearsals/productions/<id>/sheets/preview` (same ability; nothing changes): the calls covered, the drafts it publishes, the people told, and the message the first person called gets, covering note and their own calls, worded exactly as it will be sent. The toast gives the sheet's number, the calls published and the people told.
 
 ## The printable call sheet (RH-35, P6), 29 November 2026
 
@@ -145,4 +145,21 @@ What the code does, slice by slice, and where it departs from parts 1 to 9.
 
 - **Leaving.** On `productions.team-member.left`, Rehearsals reads the leaving date from the team row. If the person still holds another place on the team after that date, nothing changes. Otherwise they come off the production's units at once, and off every draft or published call starting from the start of their leaving day (or from now, if that has passed). Calls already started keep them. Each published call goes up a version, the others called are marked told at it, and the person gets `rehearsals.call.uncalled` for each call they had been told about.
 - **Cancelled or withdrawn.** On `core.production.cancelled` or `core.production.withdrawn`, every draft and published call not yet started is cancelled in one statement with the note "The production has been cancelled", and its room booking is given up by origin. `rehearsals.call.cancelled` is announced for the published ones. Each person who had been told about one gets a single `rehearsals.production.cancelled` message listing their calls, instead of one message per call.
+
+## Calls on the production timeline (RH-39), 29 November 2026
+
+- **Contribution.** `productions.schedule-entry` `rehearsals.calls`: a production's published and done calls starting in the asked dates, each with its times, the kind and title as one line ("Rehearsal: Act 1"), and kind `rehearsal`. Drafts and cancelled calls stay in the planner. Productions shows them to readers holding `rehearsals.schedule.read` on the production. There is no link, because the planner is only for those who run the calls.
+- **Contract.** Productions' services now export the `ScheduleSource` and `ScheduleItem` types, so a module can type its contribution.
+- **Not yet.** Ticking tech and dress milestones from `rehearsals.call.published` is Productions' to build: it has no milestones yet.
+
+## Data download and erasure (RH-40), 29 November 2026
+
+- **Download.** Nothing is Rehearsals' own: core's data download takes every table by its columns' classes, so a person gets their call rows (response, note and attendance), their unit places, and the calls, sheets and reports they wrote.
+- **Erasure.** Core's erasure takes the same route. Attendance is cleared rather than anonymised: the "Former member" placeholder is not one of its values, so before this the check on the column refused the whole erasure of anyone with a mark. The kit now refuses to declare a column limited to set values with anonymise or redact.
+- **Free text a person wrote** (a call's notes, a sheet's message, a report's summary and notes) is redacted when its writer is erased, as the kit does for all free text; part 2 now says redact where it said keep. Calls stay standing for everyone else.
+
+## The room check as the manager types (RH-18; C6, P2), 29 November 2026
+
+- **Read.** `GET /api/rehearsals/calls/room-check?productionId&kindTermId&bookableId&startsAt&endsAt[&callId]` (`rehearsals.schedule.manage` on the production) asks Spaces' own check with the purpose the call kind books for, for the person asking. It answers `confirm`, `request` or `refused`, with Spaces' reason and remedy and its nearest free time. A call being changed passes its id, so its own booking is not in its way. Nothing is booked.
+- **P2.** Under "Where", once a room, a kind, a day and times are chosen, the editor says, after a pause in typing, whether the room is free (booked when you save), free but its manager decides, or taken. When it is taken, the nearest free time comes with "Use that time", which moves the call there, keeping its length.
 

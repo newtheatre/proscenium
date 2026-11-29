@@ -24,6 +24,8 @@ export interface CalendarItem {
   state: { label: string, edge: 'solid' | 'dashed' | 'dotted' | 'double', usual?: boolean }
   /** Where acting on the block goes: the record's page. */
   to?: string
+  /** In the week view, it can be dragged to another day; the board emits `move`. */
+  movable?: boolean
 }
 export type CalendarView = 'month' | 'week' | 'day' | 'list'
 
@@ -40,7 +42,7 @@ const props = withDefaults(defineProps<{
   empty?: string
 }>(), { month: undefined, columns: () => [], empty: 'Nothing in this period.' })
 
-const emit = defineEmits<{ day: [day: string] }>()
+const emit = defineEmits<{ day: [day: string], move: [move: { id: string, day: string }] }>()
 /** `day-note`: a line under each day's heading in the week and list views, such as who is away. */
 defineSlots<{ 'day-note'?: (props: { day: string }) => unknown }>()
 const dates = useDates()
@@ -164,42 +166,22 @@ watch(() => props.columns, (cols) => {
     </div>
 
     <!-- Week -->
-    <ol
+    <CalendarWeek
       v-else-if="view === 'week'"
-      class="hidden gap-2 sm:grid sm:grid-cols-7"
+      :days="days"
+      :on="on"
+      :when="when"
+      :edges="edge"
+      @day="emit('day', $event)"
+      @move="emit('move', $event)"
     >
-      <li
-        v-for="d in days"
-        :key="d"
-        class="min-w-0"
-      >
-        <UButton
-          :label="dates.dayNamed(d)"
-          variant="ghost"
-          color="neutral"
-          size="xs"
-          class="mb-1 w-full justify-center"
-          @click="emit('day', d)"
-        />
+      <template #day-note="{ day: d }">
         <slot
           name="day-note"
           :day="d"
         />
-        <ul class="space-y-1">
-          <li
-            v-for="item in on(d)"
-            :key="item.id"
-          >
-            <CalendarBlock
-              :item="item"
-              :when="when(item)"
-              :edge="edge[item.state.edge]"
-              compact
-            />
-          </li>
-        </ul>
-      </li>
-    </ol>
+      </template>
+    </CalendarWeek>
 
     <!-- Day: what spans every column first, then one column for each, or the chosen one on a phone. -->
     <div
