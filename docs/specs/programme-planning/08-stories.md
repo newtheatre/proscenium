@@ -114,3 +114,12 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - Pencils reach everyone else through `core.space-busy` (kind `pencil`, yielding), so core, Spaces' calendar and Rehearsals' planner show "Pencilled" and are never stopped by one; the entry's title shows only to holders of `entry.view` on its plan. Only candidates' pencils are offered.
 - **E4 to E7.** Accepting turns the entry's option-1 pencils (not line-up ones) into draft performances of the new production in the same unit, and every pencil of the entry goes; declining and withdrawing rub them all out.
 - **Not yet:** pencils into a line-up (PP-18) and into an offered slot (PP-17); warnings on pencils.
+
+## As built: planning spaces, PP-23 (29 November 2026)
+
+- **Screen 11** is `/admin/modules/programme-planning/spaces`, "Planning spaces", a tab of the board's cog window as well as Admin. Its spaces on the board are listed in the board's order, left to right; each is dragged by its handle, moved with the arrow keys on the handle, or moved left and right from its menu (`PUT /api/programme-planning/spaces/order`). "Take off the board" folds a space below a divider, from which "Put on the board" brings it back.
+- **Changeover and features** are set per space in one dialogue (`PATCH /api/programme-planning/spaces/<space>`, any of `onBoard`, `changeoverMinutes` (null for the setting) and `featureIds`). The list says the changeover in effect: the space's own, the default, or "raised to the turnaround" when core's `core.programme.turnaround` is longer (W4, `shared/spaces.ts`). A feature not in `programme-planning.tech-need`, or retired, refuses with `programme-planning.space.feature`; a space that is not active and performable refuses with `programme-planning.space.unknown`.
+- **The vocabulary** `programme-planning.tech-need` ("Tech needs") ships with the eight starting terms of part 4 and is the theatre's to edit on the module's Lists tab.
+- **The board** shows only spaces on the board, set-up ones first in their order, then any never set up in core's order. Every space listed in a reorder gets a profile, so the order holds.
+- **Who.** Set-up is theatre-wide, so its routes check `programme-planning.plan.manage` with no season: a holder for one season alone does not reach it.
+- **Not yet:** the board's warnings that use the changeover and the features (W4, W8) come with PP-13 to PP-16.

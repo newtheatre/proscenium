@@ -4,7 +4,7 @@
 import { z } from 'zod'
 import { ability, defineAbilities, defineModule, defineRecords, defineSettings, event, point, setting } from '#kit'
 import { tables } from './server/db/schema'
-import { RIGHTS, WITHDRAWN_REASONS } from './shared/plans'
+import { RIGHTS, TECH_NEED, WITHDRAWN_REASONS } from './shared/plans'
 
 const change = 'programme-planning.plan.manage'
 const entry = z.object({ entryId: z.string(), planId: z.string() })
@@ -57,8 +57,18 @@ export default defineModule({
   contributes: {
     // P1: pencils take a space tentatively and yield to everything.
     'core.space-busy': [{ id: 'programme-planning.pencils', file: 'pencils' }],
+    // W8: what an entry may need and a space may offer; the theatre's own from the first time it is on.
+    'core.vocabulary': [{
+      id: TECH_NEED,
+      label: 'Tech needs',
+      description: 'What a show may need from a space, and what each space offers, so the board can warn when they do not match.',
+      ordering: 'alphabetical' as const,
+      terms: ['Blackout', 'Piano', 'Projector', 'Sprung floor', 'Haze allowed', 'Live band', 'Fly bars', 'Wheelchair access to the stage'].map(label => ({ slug: label.toLowerCase().replaceAll(' ', '-'), label })),
+    }],
     'core.navigation': [
       { id: 'programme-planning.plans', menu: 'console', group: 'programme', section: 'everyday', to: '/console/programme', match: '/console/programme/plans', icon: 'i-lucide-layout-dashboard', ability: 'programme-planning.plan.view', order: 5 },
+      // Screen 11, PP-23: set up from the board's cog as well as in Admin.
+      { id: 'programme-planning.spaces', menu: 'admin', group: 'modules', to: '/admin/modules/programme-planning/spaces', icon: 'i-lucide-door-open', ability: 'programme-planning.plan.manage', order: 70, settingsIn: ['programme-planning.plans'] },
     ],
     'core.record-resolver': [
       { id: 'programme-planning.plan', file: 'plan' },
