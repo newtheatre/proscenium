@@ -84,6 +84,8 @@ export default defineModule({
     ],
     // Stated busy time, so other modules warn about it (part 4).
     'core.person-busy': [{ id: 'availability' }],
+    // Erasure: invitations to meetings still to come go; past ones stay as the tombstone.
+    'core.erasure-handler': [{ id: 'availability', file: 'invitations' }],
     'core.record-resolver': [{ id: 'availability.request', file: 'request' }, { id: 'availability.find', file: 'find' }, { id: 'availability.meeting', file: 'meeting' }],
     'core.notification-type': [{
       id: 'availability.request-opened',

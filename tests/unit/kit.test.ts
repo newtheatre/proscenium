@@ -286,6 +286,16 @@ describe('tables', () => {
     for (const table of ['finance_ledger_lines', 'lost_property_prices', 'lost_property_stock_movements', 'core_audit'])
       expect(() => defineTable(table, columns(), { id: 'lpt', realm: 'operational', subject: 'none', appendOnly: { except: ['state'] } })).toThrow(/decision 0010/)
   })
+  it('let a swept append-only table delete only rows older than its floor', () => {
+    const columns = () => ({ id: col.id(), at: col.timestamp('at').notNull(), state: col.internal(text('state')) })
+    const options = { id: 'lpl', realm: 'operational', subject: 'none', appendOnly: true, retention: 'core.retention.audit' } as const
+    const log = defineTable('lost_property_log', columns(), { ...options, sweptAfter: { column: 'at', floor: '365d' } })
+    const remove = appendOnlyTriggers(tableMeta(log)!).find(t => t.name.endsWith('_delete'))!.sql
+    expect(remove).toContain('WHEN NOT (OLD.`at` < unixepoch() * 1000 - 31536000000)')
+    expect(() => defineTable('lost_property_log', columns(), { ...options, sweptAfter: { column: 'state', floor: '365d' } })).toThrow(/timestamp column/)
+    expect(() => defineTable('lost_property_log', columns(), { ...options, sweptAfter: { column: 'at', floor: 'a year' } })).toThrow(/duration/)
+    expect(() => defineTable('lost_property_log', columns(), { ...options, appendOnly: false, sweptAfter: { column: 'at', floor: '365d' } })).toThrow(/append-only table with a retention setting/)
+  })
   it('mark a column to be sealed with the core key', () => {
     expect(columnMeta(col.internal(text('secret'), { encrypted: true }))?.encrypted).toBe(true)
     expect(columnMeta(col.special('needs'))?.encrypted).toBe(true)

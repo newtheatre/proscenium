@@ -2303,7 +2303,7 @@
   },
   "scripts/db-generate.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 6
+      "count": 1
     },
     "max-depth": {
       "count": 1

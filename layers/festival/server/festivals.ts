@@ -138,9 +138,9 @@ export async function wordDefaults(): Promise<FestivalView['defaults']> {
 }
 
 export async function viewFestival(actor: Actor, row: FestivalRow): Promise<FestivalView> {
-  const [season, days, columns, on, defaults, manage, sheets] = await Promise.all([
+  const [season, days, columns, on, defaults, manage, sheets, attendance] = await Promise.all([
     seasonById(row.seasonId), daysOf(row.id), columnsOf(row.id, row.seasonId), today(), wordDefaults(), allowed(actor, 'festival.festival.manage', row.seasonId),
-    can(actor, 'festival.sheet.view').then(d => d.allowed),
+    can(actor, 'festival.sheet.view').then(d => d.allowed), can(actor, 'festival.attendance.view').then(d => d.allowed),
   ])
-  return { ...row, season, days, columns, ...timing(days, on), defaults, may: { manage, sheets } }
+  return { ...row, season, days, columns, ...timing(days, on), defaults, may: { manage, sheets, attendance } }
 }
