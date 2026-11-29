@@ -4,7 +4,7 @@
 import type { MyStep, StepAction } from '../../server/learner'
 import type { EvidenceStep } from '../composables/useEvidenceForm'
 
-const props = defineProps<{ courseId: string, steps: MyStep[], sessions: number }>()
+const props = defineProps<{ courseId: string, slug: string, steps: MyStep[], sessions: number }>()
 const emit = defineEmits<{ sessions: [], evidence: [step: EvidenceStep], changed: [] }>()
 const { t } = useT()
 const { dateTime } = useDates()
@@ -50,6 +50,7 @@ function progress(step: MyStep): string | undefined {
   if (step.needed > 1) return t('training.steps.times', { done: step.done, needed: step.needed })
   return (NEXT[step.action.kind] as (a: StepAction) => string | undefined)(step.action)
 }
+const online = (step: MyStep) => onlineStep(step, props.slug)
 const evidence = (step: MyStep) => step.action.kind === 'certificate' || step.action.kind === 'declaration' ? { id: step.id, title: step.title, action: step.action } : null
 </script>
 
@@ -107,6 +108,13 @@ const evidence = (step: MyStep) => step.action.kind === 'certificate' || step.ac
             />
           </div>
         </template>
+        <UButton
+          v-else-if="online(s)"
+          color="neutral"
+          variant="outline"
+          :label="t(online(s)!.label)"
+          :to="online(s)!.to"
+        />
         <StatusBadge
           v-else-if="evidence(s)?.action.waiting"
           tone="info"

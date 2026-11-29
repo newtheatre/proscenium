@@ -38,7 +38,7 @@ export async function mergeAccounts(unit: UnitView, ref: MergeRef): Promise<void
   recordMergeItems(unit, { mergeId: ref.mergeId, table: 'front_of_house_assignments', column: 'account_id', mergedAccountId: ref.mergedAccountId, action: 'set-aside', onClose: 'keep', where: losers(ref) })
   unit.add(sql`UPDATE front_of_house_assignments SET state = 'released', freed_by_merge = ${ref.mergeId}, ended_at = ${at}, updated_at = ${at} WHERE ${losers(ref)}`)
   // Places are recounted from the stamp, never from a count of changed rows: a second run changes nothing.
-  unit.add(sql`UPDATE front_of_house_shifts SET places_taken = (SELECT count(*) FROM front_of_house_assignments a WHERE a.shift_id = front_of_house_shifts.id AND a.state IN (${sql.raw(live)})), updated_at = ${at}
+  unit.add(sql`UPDATE front_of_house_shifts SET places_taken = (SELECT count(*) FROM front_of_house_assignments a WHERE a.shift_id = front_of_house_shifts.id AND a.shadowing = 0 AND a.state IN (${sql.raw(live)})), updated_at = ${at}
     WHERE id IN (SELECT shift_id FROM front_of_house_assignments WHERE freed_by_merge = ${ref.mergeId})`)
 }
 
@@ -67,7 +67,7 @@ export async function undoMerge(unit: UnitView, ref: MergeRef): Promise<MergeUnd
   if (back.length) {
     unit.add(sql`UPDATE front_of_house_assignments SET state = ${state}, freed_by_merge = NULL, ended_at = NULL, updated_at = ${at}
       WHERE id IN (SELECT value FROM json_each(${JSON.stringify(back)})) AND state = 'released'`)
-    unit.add(sql`UPDATE front_of_house_shifts SET places_taken = (SELECT count(*) FROM front_of_house_assignments a WHERE a.shift_id = front_of_house_shifts.id AND a.state IN (${sql.raw(live)})), updated_at = ${at}
+    unit.add(sql`UPDATE front_of_house_shifts SET places_taken = (SELECT count(*) FROM front_of_house_assignments a WHERE a.shift_id = front_of_house_shifts.id AND a.shadowing = 0 AND a.state IN (${sql.raw(live)})), updated_at = ${at}
       WHERE id IN (SELECT shift_id FROM front_of_house_assignments WHERE id IN (SELECT value FROM json_each(${JSON.stringify(back)})))`)
   }
   return reasons.length ? { notRestored: reasons.length, reason: reasons[0] } : { notRestored: 0 }

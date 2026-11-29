@@ -256,6 +256,23 @@ describe('practice coverage (PM-20)', () => {
   })
 })
 
+describe('writes outside the unit of work (U10)', () => {
+  it('finds a write sent straight to the database unless its line says why', async () => {
+    const { outsideUnitWrites } = await import('../../scripts/checks/audit')
+    expect(outsideUnitWrites([
+      "await env.DB.prepare('UPDATE core_sessions SET last_seen_at = ? WHERE id = ?').bind(at, id).run()",
+      "await env.DB.prepare('SELECT * FROM core_jobs WHERE id = ?').bind(id).first()",
+      "await env.DB.prepare('UPDATE core_jobs SET state = ?').bind(s).run() // outside-unit: the job runner's own bookkeeping",
+      'await db.prepare(`${made.sql} ON CONFLICT DO NOTHING`).run()',
+      "await all('DELETE FROM bar_items WHERE id = ?', id)",
+      'const part = await panel.value.prepare(unit, { input })',
+      'await env.DB.exec(sql)',
+      "// env.DB.prepare('DELETE FROM x') in a comment is fine",
+      'const found = REGEX.exec(line)',
+    ].join('\n'))).toEqual([1, 4, 5, 7])
+  })
+})
+
 describe('the deploy button check', () => {
   const described = { CORE_SESSION_KEY: { description: 'Any long random string.' } }
   it('reads the names a dotenv file sets', () => {
