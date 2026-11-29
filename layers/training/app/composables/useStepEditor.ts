@@ -67,7 +67,7 @@ export function useStepEditor(courseId: Ref<string>, steps: Ref<Step[]>) {
   const act = useTrainingAct()
   const toast = useToast()
   const { toRefusal } = useRefusal()
-  const { drafts, put, move, remove } = useDraftList<StepDraft>()
+  const { drafts, put, move, remove, menu } = useDraftList<StepDraft>()
   watch(steps, (s) => { drafts.value = s.map(draftOf) }, { immediate: true })
   const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
   const saving = ref(false)
@@ -90,5 +90,5 @@ export function useStepEditor(courseId: Ref<string>, steps: Ref<Step[]>) {
     }
   }
 
-  return { drafts, refusal, saving, editing, put, move, remove, save }
+  return { drafts, refusal, saving, editing, put, move, remove, menu, save }
 }

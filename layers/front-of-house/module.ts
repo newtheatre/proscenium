@@ -18,6 +18,8 @@ export default defineModule({
   // A crew call's sign-up questions are a form in forms' slot (FH-49). Forms is always on. Shifts go
   // into each person's one calendar feed (C-70).
   requires: ['forms', 'calendar-feed'],
+  // A shadowed shift counts as a Training step when Training is on (FH-51).
+  uses: ['training', 'festival'],
 
   settings: defineSettings('front-of-house', {
     // Read when a shift is made or its times change; a later change does not move shifts that exist.
@@ -26,6 +28,8 @@ export default defineModule({
     'shifts.sign-up-closes': setting.duration({ default: '2h', min: '0m', max: '14d', change, audience: 'staff' }),
     'shifts.confirmation': setting.choice({ default: 'automatic', options: ['automatic', 'manager'], change, audience: 'staff' }),
     // Inside this before the call time, giving up a place waits for cover or a manager.
+    // Shadow places per shift, extra to its places (FH-51, SH1); 0 turns shadowing at sign-up off.
+    'shifts.shadow-places': setting.integer({ default: 1, min: 0, max: 5, change, audience: 'staff' }),
     'shifts.release-notice': setting.duration({ default: '48h', min: '0m', max: '14d', change, audience: 'staff' }),
     // 0 turns a reminder off.
     'reminders.first': setting.duration({ default: '48h', min: '0m', max: '14d', change, audience: 'staff' }),
@@ -63,9 +67,11 @@ export default defineModule({
   abilities: defineAbilities('front-of-house', {
     'shift.sign-up': ability(),
     'shift.view': ability({ on: 'core.performance' }),
-    'shift.manage': ability({ on: 'core.performance', implies: ['shift.view', 'assignment.check-in'] }),
+    'shift.manage': ability({ on: 'core.performance', implies: ['shift.view', 'assignment.check-in', 'shadow.confirm'] }),
     // Mark others arrived, record timings, extend tonight.
     'assignment.check-in': ability({ on: 'core.performance', implies: ['shift.view'] }),
+    // FH-51 (SH2): the lead or a manager confirms that someone shadowed; nobody confirms their own.
+    'shadow.confirm': ability({ on: 'core.performance', implies: ['shift.view'] }),
     'checklist.complete': ability({ on: 'core.performance' }),
     'checklist.manage': ability(),
     'duty.manage': ability(),
@@ -93,7 +99,7 @@ export default defineModule({
   facts: defineFacts('front-of-house', {
     // Each brings the abilities part 7 suggests, mapped when the module is first switched on (FH-4).
     'on-shift': factDecl({ on: 'core.performance', standing: true, defaults: ['front-of-house.shift.view', 'front-of-house.checklist.complete', 'front-of-house.incident.report'] }),
-    'leading-shift': factDecl({ on: 'core.performance', defaults: ['front-of-house.assignment.check-in', 'front-of-house.night-report.sign-off'] }),
+    'leading-shift': factDecl({ on: 'core.performance', defaults: ['front-of-house.assignment.check-in', 'front-of-house.night-report.sign-off', 'front-of-house.shadow.confirm'] }),
     'rostered': factDecl({ standing: true, defaults: ['front-of-house.emergency-card.view'] }),
   }),
 
@@ -107,6 +113,8 @@ export default defineModule({
       'front-of-house.assignment.confirmed': event({ version: 1, payload: assignment, internal: true }),
       // Released, withdrawn, declined or removed; the state is on the record.
       'front-of-house.assignment.released': event({ version: 1, payload: assignment, internal: true }),
+      // FH-51 (SH3): Training reads its occurrences again; about a person, so internal.
+      'front-of-house.shadow.confirmed': event({ version: 1, payload: z.object({ assignmentId: z.string(), accountId: z.string() }), internal: true }),
       // Never offered to webhooks: who was involved is not for outside systems.
       'front-of-house.incident.reported': event({ version: 1, payload: z.object({ incidentId: z.string(), severity: z.enum(['minor', 'moderate', 'serious']) }), internal: true }),
       'front-of-house.incident.closed': event({ version: 1, payload: z.object({ incidentId: z.string() }), internal: true }),
@@ -144,6 +152,11 @@ export default defineModule({
   },
 
   contributes: {
+    'training.step-source': [{ id: 'front-of-house.shadowed-shift', file: 'shadowed-shift' }],
+    // FH-52, the sheet half: crew on shift on a festival's venue-day sheet.
+    'festival.sheet-section': [{ id: 'front-of-house.crew', file: 'crew' }],
+    // FH-52: who is on shift, for planners that warn of clashes (C-66).
+    'core.person-busy': [{ id: 'front-of-house' }],
     // Practice mode (FH-55). In a store the on-shift fact grants nothing, as the theatre's fact mappings
     // are not copied, so each scenario lists what being on shift tonight gives for real.
     'core.practice-scenario': [

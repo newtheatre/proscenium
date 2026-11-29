@@ -78,7 +78,8 @@ A card on the Tonight hub is a tile that opens a live screen. It may name a `gat
 | --- | --- |
 | `id` | `<module>.<name>` |
 | `record` | The record type it extends, such as `core.production` |
-| `ability` | Who sees the tab, checked against that record |
+| `ability` | Who sees the tab: anyone who holds it, on any record (F-38) |
+| `onRecord` | Optional. When true, the tab shows only where the ability holds on this very record, so a grant on one production shows it on that production alone (REP-18) |
 | `component` | The tab's contents |
 | `order` | Position after the owner's own tabs |
 | `count` | Optional count on the tab |
