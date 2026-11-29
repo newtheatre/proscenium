@@ -2,7 +2,7 @@
 // programme worked out on a board before it is scheduled. This file grows with the build; it
 // declares what the code so far uses.
 import { z } from 'zod'
-import { ability, defineAbilities, defineModule, defineRecords, defineSettings, event, setting } from '#kit'
+import { ability, defineAbilities, defineModule, defineRecords, defineSettings, event, point, setting } from '#kit'
 import { tables } from './server/db/schema'
 
 const change = 'programme-planning.plan.manage'
@@ -45,6 +45,11 @@ export default defineModule({
   }),
 
   tables,
+
+  // PP-29: a season's board days from another module, such as a festival's own days.
+  points: {
+    'programme-planning.board-days': point({ kind: 'code', contract: 'board-days' }),
+  },
 
   contributes: {
     'core.navigation': [
