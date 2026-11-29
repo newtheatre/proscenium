@@ -166,4 +166,5 @@ export function seedTemplate(unit: UnitView): void {
       params: [newId('ptpi'), id, kind, title, owner, anchor, offset, team ? rule!.slice('team:'.length) : rule, i + 1, id],
     })
   })
+  unit.audit({ action: 'create', record: ['productions.template', id], detail: { seed: 'main-house-play' } })
 }

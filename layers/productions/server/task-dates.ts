@@ -34,4 +34,5 @@ export function redate(unit: UnitView, productionId: string): void {
             AND template_item_id IN (SELECT id FROM productions_template_items WHERE anchor <> 'created')`,
     params: [productionId],
   })
+  unit.audit({ action: 'update', record: ['core.production', productionId], detail: { tasks: 'redated' } })
 }
