@@ -8,6 +8,7 @@ import { attachFile, holdersOf, notify } from '#modules/core'
 import { ledgerAccounts, listTaxCodes, postEntries, type EntryInput } from '#modules/finance'
 import { billFields, type BillInput } from '../shared/invoices'
 import { COLUMNS, dueFrom, lineRules, linesOf, partyOf, workedOf, workLine, writeLines, type Invoice, type Worked } from './invoices'
+import { checkCoding, fulfilRequests } from './cost-coding'
 import { formatMoney } from './money'
 
 export const BILL_FILE_SLOT = 'invoicing.bill-file'
@@ -46,13 +47,19 @@ async function workBill(input: BillInput, partyTaxCode: string | null): Promise<
   }))
 }
 
+async function workCoded(input: BillInput, partyTaxCode: string | null): Promise<Worked> {
+  const worked = await workBill(input, partyTaxCode)
+  await checkCoding(worked.lines)
+  return worked
+}
+
 const partyInput = (input: BillInput) => ({ party: input.party, billToName: input.billToName, billToAddress: '', billToEmail: null })
 
 /** Logs a bill as a draft (IE-19). */
 export async function createBill(unit: UnitView, actor: Actor, raw: BillInput): Promise<string> {
   const input = billFields.parse(raw)
   const party = await partyOf(partyInput(input))
-  const worked = await workBill(input, party.taxCode)
+  const worked = await workCoded(input, party.taxCode)
   await refuseDuplicate(party, input.supplierNumber || null, null)
   const id = newId('ivc')
   const at = nowMs()
@@ -74,7 +81,7 @@ export async function updateBill(unit: UnitView, bill: Invoice, raw: BillInput &
   const { version, ...rest } = raw
   const input = billFields.parse(rest)
   const party = await partyOf(partyInput(input))
-  const worked = await workBill(input, party.taxCode)
+  const worked = await workCoded(input, party.taxCode)
   await refuseDuplicate(party, input.supplierNumber || null, bill.id)
   unit.add({
     sql: `UPDATE invoicing_invoices SET party_module = ?, party_id = ?, party_account_id = ?, bill_to_name = ?, tax_number = ?, number = ?, issue_on = ?, due_on = ?,
@@ -153,7 +160,7 @@ export async function approveBill(unit: UnitView, actor: Actor, bill: Invoice, i
   const lines = await linesOf(bill.id)
   const entries: EntryInput[] = []
   for (const line of lines) {
-    if (line.netMinor || line.taxMinor) entries.push({ account: line.accountId!, amountMinor: line.netMinor, taxCode: line.taxCode, taxMinor: line.taxMinor, productionId: line.productionId })
+    if (line.netMinor || line.taxMinor) entries.push({ account: line.accountId!, amountMinor: line.netMinor, taxCode: line.taxCode, taxMinor: line.taxMinor, productionId: line.productionId, budgetLineId: line.budgetLineId })
   }
   if (bill.taxMinor) entries.push({ account: { key: 'finance.vat-input' }, amountMinor: bill.taxMinor, forModule: 'finance' })
   entries.push({ account: { key: 'invoicing.payable' }, amountMinor: -bill.totalMinor })
@@ -172,6 +179,7 @@ export async function approveBill(unit: UnitView, actor: Actor, bill: Invoice, i
     sql: "UPDATE invoicing_invoices SET state = 'open', posting_id = ?, issued_by = ?, issued_at = ?, version = version + 1, updated_at = ? WHERE id = ? AND direction = 'in' AND state = 'submitted' AND version = ? AND total_minor = ?",
     params: [postingId, actor.accountId ?? null, at, at, bill.id, input.version, input.expectedTotalMinor],
   }).expect(1, changed)
+  await fulfilRequests(unit, bill.id, lines)
   unit.audit({ action: 'state', record: ['invoicing.invoice', bill.id], detail: { from: 'submitted', to: 'open', totalMinor: bill.totalMinor } })
   unit.announce('invoicing.bill.approved', { invoiceId: bill.id, totalMinor: bill.totalMinor }, { record: ['invoicing.invoice', bill.id] })
 }

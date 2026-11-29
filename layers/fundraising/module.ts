@@ -1,7 +1,6 @@
 // Fundraising (third round, spec 10): gifts of money and the records a charity needs to claim tax
-// back on them. So far funds, giving, campaigns, donations, recorded gifts, Gift Aid declarations and
-// claims, sponsorships, collections for other charities, grant applications and gifts at the till.
-// Checkout gifts and the small donations top-up follow.
+// back on them: funds, giving online, at checkout and at the till, campaigns, donations, Gift Aid,
+// sponsorships, collections, small donations and grant applications.
 import { z } from 'zod'
 import { ability, defineAbilities, defineModule, defineRecords, defineSettingRules, defineSettings, event, setting, task } from '#kit'
 import { CHANNELS, tables } from './server/db/schema'
@@ -24,6 +23,10 @@ export default defineModule({
     // D1: the smallest and largest gift taken online; above it, the donor is asked to contact the theatre.
     'giving.min': setting.money({ default: 100, min: 100, max: 10000, change, audience: 'public', quotable: true }),
     'giving.max': setting.money({ default: 500000, min: 1000, max: 10000000, change, audience: 'public', quotable: true }),
+    // FR-14: a gift offered in other modules' online payments, with its smaller buttons and round up (D2).
+    'checkout.enabled': setting.boolean({ default: false, change, audience: 'public', onChange: 'confirm' }),
+    'checkout.presets': setting.custom({ schema: z.array(z.number().int().min(1)).min(1).max(4), default: [200, 500, 1000], change, audience: 'public' }),
+    'checkout.round-up': setting.choice({ default: 'pound', options: ['off', 'pound', 'five-pounds'], change, audience: 'public' }),
     // How long a gift's payment stays open.
     'giving.pay-within': setting.duration({ default: '30m', min: '10m', max: '2h', change, audience: 'staff' }),
     // FR-15: the Donation panel in the till.
@@ -73,6 +76,7 @@ export default defineModule({
     { id: 'min-below-max', check: s => (s['giving.min'] as number) < (s['giving.max'] as number) },
     { id: 'bands-rising', check: s => (s['acknowledgement.bands'] as number[]).every((edge, i, all) => i === 0 || edge > all[i - 1]!) },
     { id: 'presets-within', check: s => (s['giving.presets'] as number[]).every(p => p >= (s['giving.min'] as number) && p <= (s['giving.max'] as number)) },
+    { id: 'checkout-presets-within', check: s => (s['checkout.presets'] as number[]).every(p => p >= (s['giving.min'] as number) && p <= (s['giving.max'] as number)) },
     { id: 'small-donations-need-gift-aid', check: s => !s['small-donations.enabled'] || !!s['gift-aid.enabled'] },
     { id: 'gift-aid-needs-charity', check: s => !s['gift-aid.enabled'] || (!!s['gift-aid.charity-name'] && !!s['gift-aid.hmrc-reference']) },
   ]),
@@ -172,6 +176,7 @@ export default defineModule({
     'invoicing.counterparty': [{ id: 'fundraising' }],
     // FR-02: a gift is its own part of a payment.
     'payments.settlement': [{ id: 'fundraising' }],
+    'payments.checkout-extra': [{ id: 'fundraising' }],
     'core.record-resolver': [{ id: 'fundraising.fund', file: 'fund' }, { id: 'fundraising.campaign', file: 'campaign' }, { id: 'fundraising.donation', file: 'donation' }, { id: 'fundraising.claim', file: 'claim' }, { id: 'fundraising.sponsorship', file: 'sponsorship' }, { id: 'fundraising.collection', file: 'collection' }, { id: 'fundraising.grant', file: 'grant' }],
     'core.vocabulary': [{
       id: 'fundraising.sponsor-level',
