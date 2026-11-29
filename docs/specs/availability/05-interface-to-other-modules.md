@@ -12,7 +12,7 @@ Availability reads other modules only through two points it declares, `core.pers
 | `uses` | `communications`, `productions`, `rehearsals`, `governance`, `training`, `front-of-house`, `occupancy` |
 | Required by | `rehearsals` (R3-04 as amended, R3-26) |
 | Tables | fourteen, `availability_*` (part 2) |
-| Tasks | `availability.daily` at 04:30: joiners and leavers on open requests (R2, R6), lapsing (R5), closing at period end (R7), abandoning stale polls (F8), retention sweeps. `availability.reminders` hourly, prompt lane. availability.calendar-sync every availability.import.refresh, bulk lane (I5). Outside calls, each declared with a timeout and a reconcile: fetch a calendar address; Google and Microsoft free/busy reads; token revoke on disconnect and erasure |
+| Tasks | `availability.daily` at 04:30: joiners and leavers on open requests (R2, R6), lapsing (R5), closing at period end (R7), abandoning stale polls (F8), retention sweeps. `availability.reminders` hourly, prompt lane. availability.calendar-sync every availability.import.refresh, bulk lane (I5). Outside reads, each with a timeout and counted on the connection when they fail: fetch a calendar address; Google and Microsoft free/busy reads. Token revoke on disconnect and erasure is the job `availability.revoke-calendar`, bulk lane, retried |
 | Menu | Members' area: "My availability", "Find a time" (shown to anyone who may plan for at least one group). Console: none of its own; settings on Admin > Modules > Availability |
 
 ## Services
