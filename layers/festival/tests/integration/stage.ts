@@ -2,7 +2,7 @@
 // season, a festival with days, and a space.
 import { beforeAll, expect } from 'vitest'
 import { changeSetting, createUnit, newId, setClock } from '#kit'
-import type { Actor } from '#kit'
+import type { Actor, defineTask } from '#kit'
 import { resetRateLimits } from '#kit/ratelimit'
 import { call, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
 import listGet from '../../server/api/festival/festivals/index.get'
@@ -59,7 +59,7 @@ let n = 0
 export async function season(fields: { startsOn?: string, endsOn?: string, state?: string } = {}): Promise<{ id: string, slug: string, name: string }> {
   n++
   const id = newId('sea')
-  const slug = `festival-season-${n}`
+  const slug = `festival-season-${id.slice(-8)}`
   const name = `Festival season ${n}`
   await rows('INSERT INTO core_seasons (id, slug, name, starts_on, ends_on, state, created_at) VALUES (?, ?, ?, ?, ?, ?, 0)', id, slug, name, fields.startsOn ?? '2027-06-10', fields.endsOn ?? '2027-06-20', fields.state ?? 'published')
   return { id, slug, name }
@@ -86,6 +86,15 @@ export async function space(name = 'Festival venue'): Promise<{ venueId: string,
   const res = await req(person(['core.venue.manage']), 'POST', '/api/core/venues', { name })
   expect(res.status, JSON.stringify(res.body)).toBe(200)
   return res.body
+}
+
+/** Runs a task as the scheduler does: in a job's context, with its own unit, committed. */
+export async function runTask(task: Parameters<typeof defineTask>[0]): Promise<void> {
+  await inContext(async () => {
+    const unit = createUnit()
+    await task(unit.view(), { dueAt: Date.now() })
+    await unit.commit()
+  }, { kind: 'job' })
 }
 
 export async function state(id: string): Promise<string> {

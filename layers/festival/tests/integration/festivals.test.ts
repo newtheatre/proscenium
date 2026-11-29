@@ -7,7 +7,7 @@ import { publicWordingFor } from '../../../core/server/programme/wording'
 import openTimetables from '../../server/tasks/open-timetables'
 import daysOutside from '../../server/contributions/core.health-check/days-outside-season'
 import noColumns from '../../server/contributions/core.health-check/no-columns'
-import { day, director, made, NOV_29, previewer, req, season, seasons, setting, space, state, stranger, withDays } from './stage'
+import { day, director, made, NOV_29, previewer, req, season, seasons, setting, space, state, stranger, withDays, runTask } from './stage'
 
 const events = async (id: string, name: string) => (await rows('SELECT id FROM core_events WHERE record_id = ? AND name = ?', id, name)).length
 
@@ -133,7 +133,7 @@ describe('announcing (FE-13, FS-2)', () => {
     const { id } = await withDays(['2027-06-12'])
     expect((await req(director, 'PATCH', `/api/festival/festivals/${id}`, { opens: 'at-time', opensAt: null })).body.code).toBe('festival.opens-at-needed')
     expect((await req(director, 'PATCH', `/api/festival/festivals/${id}`, { opens: 'at-time', opensAt: NOV_29 + 60_000 })).status).toBe(200)
-    const run = () => inContext(() => (openTimetables as unknown as () => Promise<void>)(), { kind: 'job' })
+    const run = () => runTask(openTimetables)
     await run()
     expect(await state(id)).toBe('draft')
     setClock(NOV_29 + 120_000)
