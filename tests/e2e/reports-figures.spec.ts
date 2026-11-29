@@ -7,6 +7,16 @@ const grant = (ability: string) => ({ ability, via: 'test' })
 const reader = { kind: 'person', accountId: 'acc_figuresreader', name: 'Fern Figures', assurance: 'strong', reassertedAt: Date.now(), grants: ['reports.report.view', 'box-office.report.view'].map(grant) }
 test.use({ extraHTTPHeaders: { 'x-test-actor': JSON.stringify(reader) } })
 
+test.beforeAll(async ({ playwright }) => {
+  const admin = { ...reader, accountId: 'acc_figuresadmin', grants: [grant('core.modules.manage')] }
+  const api = await playwright.request.newContext({ baseURL: 'http://localhost:8788', extraHTTPHeaders: { 'x-test-actor': JSON.stringify(admin) } })
+  for (const id of ['finance', 'payments', 'box-office', 'reports']) {
+    const on = await api.put(`/api/core/modules/${id}`, { data: { on: true } })
+    expect(on.ok(), `${id}: ${await on.text()}`).toBe(true)
+  }
+  await api.dispose()
+})
+
 async function visit(page: Page, url: string) {
   await page.goto(url)
   await page.waitForFunction(() => (window as unknown as { useNuxtApp?: () => { isHydrating: boolean } }).useNuxtApp?.().isHydrating === false)
