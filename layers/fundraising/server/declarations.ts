@@ -43,8 +43,9 @@ export interface Making {
   donationId: string | null
   method: 'online' | 'paper'
   recordedBy?: string | null
-  // Staff entering a paper form give the day it was signed; superseding names the one replaced.
+  // Staff entering a paper form give the day it was signed, and the id its scan was uploaded under; superseding names the one replaced.
   madeOn?: string
+  scan?: { declarationId: string, fileId: string }
   coversFrom?: string
   supersedes?: string
 }
@@ -66,13 +67,16 @@ async function replaced(making: Making): Promise<Covering | undefined> {
   return (await declarationsOf(making.donor)).find(d => d.kind === 'enduring' && d.endsOn === null)
 }
 
+/** The new declaration's id and scan: those its scan was uploaded under (FR-24), or a fresh id and none. */
+const madeAs = (making: Making): [string, string | null] => making.scan ? [making.scan.declarationId, making.scan.fileId] : [newId('gdc'), null]
+
 /** Adds a declaration to the unit, ending the enduring one it supersedes, and tells the donor. */
 export async function declare(unit: UnitView, making: Making): Promise<{ made: Covering, change: Change }> {
   const { donor, fields } = making
   const { charity, versionId, postcode } = await checked(making)
   const madeOn = making.madeOn ?? await today()
   const at = nowMs()
-  const id = newId('gdc')
+  const [id, scanId] = madeAs(making)
   const single = fields.scope === 'single'
   const by = making.recordedBy ?? null
   const superseded = await replaced(making)
@@ -83,10 +87,10 @@ export async function declare(unit: UnitView, making: Making): Promise<{ made: C
   const coversFrom = making.coversFrom ?? (single ? madeOn : pastFourYears(madeOn))
   const donationId = single ? making.donationId : null
   unit.add({
-    sql: `INSERT INTO fundraising_declarations (id, account_id, contact_email, title, first_name, last_name, house, postcode, address, overseas, kind, donation_id, covers_from, made_on, method, wording_version_id, supersedes_id, recorded_by, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    sql: `INSERT INTO fundraising_declarations (id, account_id, contact_email, title, first_name, last_name, house, postcode, address, overseas, kind, donation_id, covers_from, made_on, method, wording_version_id, evidence_file_id, supersedes_id, recorded_by, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     params: [id, donor.accountId, donor.accountId ? null : donor.email, fields.title || null, fields.firstName, fields.lastName, fields.house, postcode, fields.address || null, fields.overseas ? 1 : 0,
-      fields.scope, donationId, coversFrom, madeOn, making.method, versionId, superseded?.id ?? null, by, at],
+      fields.scope, donationId, coversFrom, madeOn, making.method, versionId, scanId, superseded?.id ?? null, by, at],
   })
   unit.audit({ action: 'create', record: ['fundraising.declaration', id], detail: { kind: fields.scope, method: making.method } })
   await confirm(unit, donor, { id, scope: fields.scope, charity })

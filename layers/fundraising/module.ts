@@ -365,7 +365,12 @@ export default defineModule({
       { id: 'fundraising.company-sponsorships', record: 'companies.company', ability: 'fundraising.sponsorship.view', component: 'FundraisingCompanySponsorships', order: 50 },
     ],
     // S4: a sponsor's logo, shown on the supporters page and the production it covers (FR-33).
-    'core.file-slot': [{ id: 'fundraising.sponsor-logo', owner: 'fundraising.sponsorship', ability: 'fundraising.sponsorship.manage', accepts: ['png' as const, 'jpeg' as const, 'webp' as const], limit: 'core.files.image-limit', access: 'public' as const, textClass: 'public' as const, clean: true }],
+    'core.file-slot': [
+      { id: 'fundraising.sponsor-logo', owner: 'fundraising.sponsorship', ability: 'fundraising.sponsorship.manage', accepts: ['png' as const, 'jpeg' as const, 'webp' as const], limit: 'core.files.image-limit', access: 'public' as const, textClass: 'public' as const, clean: true },
+      // FR-24: the scanned paper form, kept with its declaration for HMRC.
+      { id: 'fundraising.declaration-scan', owner: 'fundraising.declaration', ability: 'fundraising.declaration.manage', accepts: ['png' as const, 'jpeg' as const, 'webp' as const, 'pdf' as const], limit: 'core.files.document-limit', access: 'record' as const, textClass: 'personal' as const, clean: true },
+    ],
+    'core.file-access': [{ id: 'fundraising.declaration', file: 'declaration' }],
     'public-site.production-section': [{ id: 'fundraising.campaigns', file: 'campaigns' }, { id: 'fundraising.sponsors', file: 'sponsors' }],
     'payments.desk-basket': [{ id: 'fundraising' }],
     // FR-52: grant figures for Reports; aggregates only.
