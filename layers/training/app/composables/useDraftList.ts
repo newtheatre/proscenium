@@ -12,5 +12,15 @@ export function useDraftList<T extends { key: string }>() {
     drafts.value.splice(to, 0, item!)
   }
   const remove = (key: string) => { drafts.value = drafts.value.filter(d => d.key !== key) }
-  return { drafts, put, move, remove }
+  const { t } = useT()
+  /** A row's menu: the editor's own entries, then moving up and down, then removing. */
+  const menu = <E extends object>(i: number, own: E[]) => [
+    [
+      ...own,
+      { label: t('training.step-editor.up'), icon: 'i-lucide-arrow-up', disabled: i === 0, onSelect: () => move(i, i - 1) },
+      { label: t('training.step-editor.down'), icon: 'i-lucide-arrow-down', disabled: i === drafts.value.length - 1, onSelect: () => move(i, i + 1) },
+    ],
+    [{ label: t('training.step-editor.remove'), icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => remove(drafts.value[i]!.key) }],
+  ]
+  return { drafts, put, move, remove, menu }
 }
