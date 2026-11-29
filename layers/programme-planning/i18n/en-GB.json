@@ -240,5 +240,22 @@
   "programme-planning.entry-page.performance.draft": "Draft",
   "programme-planning.entry-page.performance.scheduled": "Scheduled",
   "programme-planning.entry-page.performance.completed": "Performed",
-  "programme-planning.entry-page.open": "Open entry"
+  "programme-planning.entry-page.open": "Open entry",
+  "programme-planning.warnings.changeover": "Changeover too short",
+  "programme-planning.warnings.window": "Outside when it can play",
+  "programme-planning.warnings.need": "Space lacks a tech need",
+  "programme-planning.warnings.need-note": "Space lacks a preferred need",
+  "programme-planning.warnings.length": "Length differs from the running time",
+  "programme-planning.warnings.needs-a-look": "Needs a look",
+  "programme-planning.warnings.acknowledged": "{warning} (acknowledged)",
+  "programme-planning.warnings.prefer-met": "At a preferred time",
+  "programme-planning.acknowledge.open": "Acknowledge: {warning}",
+  "programme-planning.acknowledge.withdraw": "Withdraw acknowledgement: {warning}",
+  "programme-planning.acknowledge.withdrawn": "{warning} on {title} is asking for attention again",
+  "programme-planning.acknowledge.title": "{warning}: {title}",
+  "programme-planning.acknowledge.description": "Acknowledging says you have weighed this and it can stand. It comes back by itself if the shows or the facts behind it change.",
+  "programme-planning.acknowledge.note": "Note",
+  "programme-planning.acknowledge.note-help": "Optional. Why it can stand, for whoever looks next.",
+  "programme-planning.acknowledge.save": "Acknowledge",
+  "programme-planning.acknowledge.done": "{warning} on {title} acknowledged"
 }
