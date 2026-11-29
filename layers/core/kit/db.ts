@@ -63,6 +63,8 @@ export interface TableOptions {
    * erasure rule, or 'replace': copied as well, for the module's sample set to swap for stand-ins.
    */
   practice?: 'empty' | 'copy' | 'replace'
+  /** With practice 'copy' or 'replace', the rows copied: a fixed SQL condition on the table's own columns. */
+  practiceRows?: string
   /**
    * The kit's own bookkeeping (jobs, events, guards, the audit itself) says why it is not a trace of
    * anyone's action; a unit writing only such tables gets no unit record (U10). Every other table is tracked.
@@ -104,6 +106,9 @@ const ALLOWED: Record<DataClass, Erasure[]> = {
 const DEFAULT_ERASE: Record<DataClass, Erasure> = {
   public: 'keep', internal: 'keep', personal: 'anonymise', freeText: 'redact', special: 'clear', perRow: 'keep',
 }
+
+/** What erasure does to a column of this class when the column names no rule of its own. */
+export const defaultErasure = (cls: DataClass): Erasure => DEFAULT_ERASE[cls]
 
 type EraseOptions = { erase?: Erasure, until?: string, reason?: string }
 type Sealable = { encrypted?: boolean }
@@ -293,6 +298,10 @@ export function defineTable<TName extends string, TColumns extends Record<string
   }
   if (options.withoutRowid !== undefined && options.withoutRowid !== true) throw new DeclarationError(field('withoutRowid'), 'is true or left out')
   if (options.practice !== undefined && !['empty', 'copy', 'replace'].includes(options.practice)) throw new DeclarationError(field('practice'), "is 'empty', 'copy' or 'replace'")
+  if (options.practiceRows !== undefined) {
+    if (options.practice !== 'copy' && options.practice !== 'replace') throw new DeclarationError(field('practiceRows'), "names the rows a practice store copies, so it needs practice: 'copy' or 'replace'")
+    if (typeof options.practiceRows !== 'string' || !options.practiceRows.trim()) throw new DeclarationError(field('practiceRows'), 'is a SQL condition on the table\'s columns, such as "access = \'public\'"')
+  }
   if (options.practice === 'copy') {
     // The theatre's setup, never its people or its records of what happened.
     if (realm === 'audience' || realm === 'members' || typeof realm === 'object') throw new DeclarationError(field('practice'), `a table of the ${typeof realm === 'object' ? 'per-row' : realm} realm holds people's records, so a practice store never copies it`)
