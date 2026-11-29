@@ -364,4 +364,41 @@ export const sponsorshipBenefits = defineTable('fundraising_sponsorship_benefits
   ],
 })
 
-export const tables = { funds, campaigns, donations, declarations, declarationEnds, declarationErasures, claims, claimLines, sponsorships, sponsorshipBenefits }
+/**
+ * A counted collection (part 2, Small donations). With beneficiary_name it is cash held for another
+ * charity (SD8): never banked, posted or counted, only handed over.
+ */
+export const collections = defineTable('fundraising_collections', {
+  id: col.id(),
+  collectedOn: col.localDate('collected_on').notNull(),
+  performanceId: col.internal(text('performance_id')),
+  spaceId: col.internal(text('space_id')),
+  fundId: col.ref('fundraising_funds', { nullable: true }),
+  totalMinor: col.minor('total_minor').notNull(),
+  overLimitMinor: col.minor('over_limit_minor').notNull().default(0),
+  currency: col.currency('currency').notNull(),
+  countedBy: col.account('counted_by_id', { role: 'actor', onMerge: 'alias' }),
+  // SD3: the second counter confirms the count themselves, so it is empty until they do.
+  checkedBy: col.account('checked_by_id', { role: 'actor', onMerge: 'alias', nullable: true }),
+  checkedAt: col.timestamp('checked_at'),
+  bankedOn: col.localDate('banked_on'),
+  donationId: col.ref('fundraising_donations', { nullable: true }),
+  beneficiaryName: col.internal(text('beneficiary_name')),
+  handedOverOn: col.localDate('handed_over_on'),
+  createdAt: col.createdAt(),
+}, {
+  id: 'gco',
+  realm: 'operational',
+  subject: 'none',
+  extra: t => [
+    index('fundraising_collections_collected').on(t.collectedOn),
+    check('fundraising_collections_total', sql`${t.totalMinor} >= 0 AND ${t.overLimitMinor} >= 0 AND ${t.overLimitMinor} <= ${t.totalMinor}`),
+    check('fundraising_collections_for', sql`(${t.beneficiaryName} IS NULL) <> (${t.fundId} IS NULL)`),
+    check('fundraising_collections_beneficiary', sql`${t.beneficiaryName} IS NULL OR length(${t.beneficiaryName}) BETWEEN 1 AND 120`),
+    check('fundraising_collections_handed', sql`${t.handedOverOn} IS NULL OR (${t.beneficiaryName} IS NOT NULL AND ${t.checkedBy} IS NOT NULL)`),
+    check('fundraising_collections_banked', sql`${t.bankedOn} IS NULL OR ${t.beneficiaryName} IS NULL`),
+    check('fundraising_collections_counters', sql`${t.checkedBy} IS NULL OR ${t.checkedBy} <> ${t.countedBy}`),
+  ],
+})
+
+export const tables = { funds, campaigns, donations, declarations, declarationEnds, declarationErasures, claims, claimLines, sponsorships, sponsorshipBenefits, collections }

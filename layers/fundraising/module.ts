@@ -1,6 +1,6 @@
 // Fundraising (third round, spec 10): gifts of money and the records a charity needs to claim tax
-// back on them. So far funds, giving online, campaigns, the donations list, recorded gifts, Gift Aid
-// declarations and claims, and sponsorships. Checkout and till gifts, collections and grants follow.
+// back on them. So far funds, giving, campaigns, donations, recorded gifts, Gift Aid declarations and
+// claims, sponsorships and collections for other charities. Till gifts, small donations and grants follow.
 import { z } from 'zod'
 import { ability, defineAbilities, defineModule, defineRecords, defineSettingRules, defineSettings, event, setting, task } from '#kit'
 import { CHANNELS, tables } from './server/db/schema'
@@ -48,6 +48,9 @@ export default defineModule({
     'sponsorship.lapse-after': setting.duration({ default: '90d', min: '0d', max: '365d', units: ['week', 'day'], change, audience: 'staff' }),
     // Contact details on a finished sponsorship, counted from the end of its term.
     'retention.sponsorships': setting.duration({ default: '2555d', min: '1095d', max: '3650d', change, audience: 'staff', onChange: 'confirm' }),
+    // SD8: cash collected for another charity, recorded and handed over; works with Gift Aid off.
+    'collections.enabled': setting.boolean({ default: false, change, audience: 'staff' }),
+    'collections.hand-over-notice': setting.duration({ default: '30d', min: '1d', max: '365d', units: ['week', 'day'], change, audience: 'staff' }),
   }),
   settingGroups: {
     retention: { advanced: true },
@@ -66,6 +69,7 @@ export default defineModule({
     declaration: { table: 'fundraising_declarations', owner: 'account_id' },
     claim: { table: 'fundraising_claims' },
     sponsorship: { table: 'fundraising_sponsorships' },
+    collection: { table: 'fundraising_collections' },
   }),
   abilities: defineAbilities('fundraising', {
     // Gifts and their donors' names; every read is audited.
@@ -86,6 +90,8 @@ export default defineModule({
     'sponsorship.view': ability({ on: 'fundraising.sponsorship', fresh: false }),
     // Includes finding the person who looks after a sponsorship.
     'sponsorship.manage': ability({ on: 'fundraising.sponsorship', implies: ['sponsorship.view', 'core.account.find'] }),
+    // Counting and checking collections; the second counter needs it too (SD3).
+    'collection.record': ability({ on: 'fundraising.collection' }),
     'settings.manage': ability({ risk: 'privileged' }),
   }),
 
@@ -130,7 +136,7 @@ export default defineModule({
     ],
     // FR-02: a gift is its own part of a payment.
     'payments.settlement': [{ id: 'fundraising' }],
-    'core.record-resolver': [{ id: 'fundraising.fund', file: 'fund' }, { id: 'fundraising.campaign', file: 'campaign' }, { id: 'fundraising.donation', file: 'donation' }, { id: 'fundraising.claim', file: 'claim' }, { id: 'fundraising.sponsorship', file: 'sponsorship' }],
+    'core.record-resolver': [{ id: 'fundraising.fund', file: 'fund' }, { id: 'fundraising.campaign', file: 'campaign' }, { id: 'fundraising.donation', file: 'donation' }, { id: 'fundraising.claim', file: 'claim' }, { id: 'fundraising.sponsorship', file: 'sponsorship' }, { id: 'fundraising.collection', file: 'collection' }],
     'core.vocabulary': [{
       id: 'fundraising.sponsor-level',
       label: 'Sponsor levels',
@@ -292,7 +298,7 @@ export default defineModule({
       { id: 'fundraising.mine', target: 'account' as const, side: 'audience' as const, ability: 'signed-in', component: 'FundraisingMine', order: 40, to: '/account/giving', icon: 'i-lucide-hand-heart', count: 'fundraising.mine', hideEmpty: true },
     ],
     'core.count': [{ id: 'fundraising.mine', file: 'mine' }],
-    'core.health-check': [{ id: 'fundraising.claim-deadline', file: 'claim-deadline' }],
+    'core.health-check': [{ id: 'fundraising.claim-deadline', file: 'claim-deadline' }, { id: 'fundraising.collections-held', file: 'collections-held' }],
     // E2: declarations HMRC may check are kept past erasure; the rest are anonymised in it.
     'core.erasure-handler': [{ id: 'fundraising.gift-aid', file: 'gift-aid' }],
     'core.navigation': [
@@ -300,6 +306,7 @@ export default defineModule({
       { id: 'fundraising.donations', menu: 'console', group: 'money', section: 'everyday', to: '/console/fundraising/donations', icon: 'i-lucide-hand-heart', ability: 'fundraising.donation.view', order: 92 },
       { id: 'fundraising.gift-aid', menu: 'console', group: 'money', section: 'everyday', to: '/console/fundraising/gift-aid/declarations', icon: 'i-lucide-receipt-pound-sterling', ability: 'fundraising.declaration.view', order: 94 },
       { id: 'fundraising.claims', menu: 'console', group: 'money', section: 'everyday', to: '/console/fundraising/gift-aid/claims', icon: 'i-lucide-landmark', ability: 'fundraising.claim.prepare', order: 95 },
+      { id: 'fundraising.collections', menu: 'console', group: 'money', section: 'everyday', to: '/console/fundraising/collections', icon: 'i-lucide-coins', ability: 'fundraising.collection.record', order: 97 },
       { id: 'fundraising.sponsorships', menu: 'console', group: 'money', section: 'everyday', to: '/console/fundraising/sponsorships', icon: 'i-lucide-handshake', ability: 'fundraising.sponsorship.view', order: 96 },
       { id: 'fundraising.campaigns', menu: 'console', group: 'money', section: 'everyday', to: '/console/fundraising/campaigns', icon: 'i-lucide-megaphone', ability: 'fundraising.campaign.manage', order: 93 },
       { id: 'fundraising.funds', menu: 'admin', group: 'modules', to: '/admin/modules/fundraising/funds', icon: 'i-lucide-piggy-bank', ability: 'fundraising.fund.manage', order: 33 },
