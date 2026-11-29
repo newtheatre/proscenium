@@ -20,11 +20,12 @@ const fields = {
 // change keeps the call's lineup as it is.
 const lineup = {
   units: z.array(z.object({ unitId: id, atLocal: z.string().regex(/^[0-2]\d:[0-5]\d$/).nullish().transform(v => v ?? null) }).strict()).max(100).optional(), // not-policy: far beyond any call's running order
-  people: z.array(z.object({ accountId: id, fromAt: instant.nullish().transform(v => v ?? null), untilAt: instant.nullish().transform(v => v ?? null) }).strict()).max(300).optional(), // not-policy: far beyond any company
+  // timesOnly gives a unit's person their own times without naming them directly, so they leave with the unit.
+  people: z.array(z.object({ accountId: id, fromAt: instant.nullish().transform(v => v ?? null), untilAt: instant.nullish().transform(v => v ?? null), timesOnly: z.boolean().optional() }).strict()).max(300).optional(), // not-policy: far beyond any company
   // N2: removing people already told about the call needs saying so.
   confirmRemoval: z.boolean().optional(),
 }
-export type Lineup = { units?: { unitId: string, atLocal: string | null }[], people?: { accountId: string, fromAt: number | null, untilAt: number | null }[], confirmRemoval?: boolean }
+export type Lineup = { units?: { unitId: string, atLocal: string | null }[], people?: { accountId: string, fromAt: number | null, untilAt: number | null, timesOnly?: boolean }[], confirmRemoval?: boolean }
 
 const onePlace = (v: { bookableId: string | null, place: string | null }) => (v.bookableId === null) !== (v.place === null)
 const ONE_PLACE = { message: 'Choose a room, or say where it is.', path: ['place'] }
