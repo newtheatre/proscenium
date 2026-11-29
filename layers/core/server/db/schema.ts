@@ -1,4 +1,4 @@
-// The core's thirteen tables (Foundations part 2).
+// The core's fourteen tables (Foundations part 2).
 import { integer, text, primaryKey, index, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import { sql } from 'drizzle-orm'
 import { defineTable, col } from '#kit/db'
@@ -37,7 +37,7 @@ export const migrations = defineTable('core_migrations', {
   appliedAt: col.timestamp('applied_at').notNull(),
   durationMs: col.internal(integer('duration_ms').notNull()),
   release: col.internal(text('release').notNull()),
-}, { realm: 'system', appendOnly: true, extra: t => [primaryKey({ columns: [t.owner, t.name] })] })
+}, { realm: 'system', appendOnly: true, audit: { housekeeping: 'the record of migrations applied, written by the updater' }, extra: t => [primaryKey({ columns: [t.owner, t.name] })] })
 
 export const events = defineTable('core_events', {
   id: col.id(),
@@ -48,7 +48,7 @@ export const events = defineTable('core_events', {
   announcedAt: col.timestamp('announced_at').notNull(),
   unitId: col.internal(text('unit_id').notNull()),
   dispatchedAt: col.timestamp('dispatched_at'),
-}, { id: 'evt', realm: 'system', extra: t => [index('core_events_name').on(t.name, t.announcedAt)] })
+}, { id: 'evt', realm: 'system', audit: { housekeeping: 'events ride in the unit that announces them, which has its own trace' }, extra: t => [index('core_events_name').on(t.name, t.announcedAt)] })
 
 export const jobs = defineTable('core_jobs', {
   id: col.id(),
@@ -68,9 +68,12 @@ export const jobs = defineTable('core_jobs', {
   createdAt: col.timestamp('created_at').notNull(),
   startedAt: col.timestamp('started_at'),
   finishedAt: col.timestamp('finished_at'),
+  // The unit that queued the job, so the job's own unit record traces back to who caused it (U10).
+  originUnitId: col.internal(text('origin_unit_id')),
 }, {
   id: 'job',
   realm: 'system',
+  audit: { housekeeping: 'queueing and running jobs is the kit\'s bookkeeping; what a job changes is traced' },
   extra: t => [
     uniqueIndex('core_jobs_dedupe').on(t.name, t.dedupeKey).where(sql`dedupe_key IS NOT NULL AND state IN ('queued', 'running')`),
     index('core_jobs_due').on(t.state, t.runAfter),
@@ -84,7 +87,7 @@ export const taskRuns = defineTable('core_task_runs', {
   finishedAt: col.timestamp('finished_at'),
   outcome: col.internal(text('outcome')),
   jobId: col.internal(text('job_id')),
-}, { realm: 'system', extra: t => [primaryKey({ columns: [t.task, t.dueAt] })] })
+}, { realm: 'system', audit: { housekeeping: 'the slots of scheduled tasks, kept so each runs once' }, extra: t => [primaryKey({ columns: [t.task, t.dueAt] })] })
 
 export const externalCalls = defineTable('core_external_calls', {
   id: col.id(),
@@ -126,7 +129,8 @@ export const audit = defineTable('core_audit', {
   realm: 'system',
   appendOnly: true,
   retention: 'core.retention.audit',
-  extra: t => [index('core_audit_record').on(t.recordType, t.recordId, t.at), index('core_audit_actor').on(t.actorAccountId, t.at)],
+  audit: { housekeeping: 'the audit trail itself' },
+  extra: t => [index('core_audit_record').on(t.recordType, t.recordId, t.at), index('core_audit_actor').on(t.actorAccountId, t.at), index('core_audit_unit').on(t.unitId)],
 })
 
 export const credentials = defineTable('core_credentials', {
@@ -152,7 +156,7 @@ export const idempotencyKeys = defineTable('core_idempotency_keys', {
   status: col.internal(integer('status').notNull()),
   response: col.personal(text('response'), { erase: 'clear' }),
   createdAt: col.timestamp('created_at').notNull(),
-}, { realm: 'system', retention: 'core.idempotency.keep-for', extra: t => [primaryKey({ columns: [t.key, t.route] })] })
+}, { realm: 'system', retention: 'core.idempotency.keep-for', audit: { housekeeping: 'replayable responses, kept for retries of the same request' }, extra: t => [primaryKey({ columns: [t.key, t.route] })] })
 
 // The signing service's key pairs (F-37). The private part is sealed with CORE_ENCRYPTION_KEY, never
 // leaves this table, and is erased once the key stops signing; the public part is kept for ever.
@@ -177,6 +181,30 @@ export const signingKeys = defineTable('core_signing_keys', {
 export const guard = defineTable('core_guard', {
   ok: col.internal(integer('ok').notNull()),
   code: col.internal(text('code')),
-}, { realm: 'system' })
+}, { realm: 'system', audit: { housekeeping: 'never holds a row: a guard only reads' } })
 
-export const tables = { modules, settings, settingChanges, migrations, events, jobs, taskRuns, externalCalls, audit, credentials, idempotencyKeys, signingKeys, guard, ...identityTables }
+// The unit record (U10): one row per unit of work that wrote a tracked table, written by the kit at
+// commit. core_audit's entries say what a change meant; this says that it happened, who and how.
+export const auditUnits = defineTable('core_audit_units', {
+  id: col.id(),
+  at: col.timestamp('at').notNull(),
+  actorAccountId: col.account('actor_account_id', { role: 'actor', onMerge: 'alias', nullable: true }),
+  actorKind: col.internal(text('actor_kind').notNull()),
+  sourceKind: col.internal(text('source_kind').notNull()),
+  source: col.internal(text('source')),
+  moduleId: col.internal(text('module_id')),
+  ability: col.internal(text('ability')),
+  allowedBy: col.internal(text('allowed_by')),
+  writes: col.internal(text('writes').notNull()),
+  originUnitId: col.internal(text('origin_unit_id')),
+  requestId: col.internal(text('request_id')),
+}, {
+  id: 'unt',
+  realm: 'system',
+  appendOnly: true,
+  retention: 'core.retention.audit',
+  audit: { housekeeping: 'the audit trail itself' },
+  extra: t => [index('core_audit_units_at').on(t.at), index('core_audit_units_actor').on(t.actorAccountId, t.at), index('core_audit_units_origin').on(t.originUnitId)],
+})
+
+export const tables = { modules, settings, settingChanges, migrations, events, jobs, taskRuns, externalCalls, audit, auditUnits, credentials, idempotencyKeys, signingKeys, guard, ...identityTables }

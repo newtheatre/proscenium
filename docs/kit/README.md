@@ -43,7 +43,8 @@ columns change: a versioned row whose only moving part is its state (Companies' 
 platform's own tables). An account subject column that may be empty needs
 `subject: { account: 'account_id', unlinked: 'staff' }`: staff reach the rows it cannot link by
 search. `col.internal()` and `col.personal()` take `encrypted: true`, sealed with the one core key as
-`col.special()` always is.
+`col.special()` always is. A table of the kit's own bookkeeping says
+`audit: { housekeeping: '<why>' }`; every other table is tracked, so a unit writing it leaves a unit record.
 
 A table whose rows must not be dateable, such as a secret ballot, says `timestamps: false`: it may
 hold no `createdAt`, `updatedAt`, `timestamp` or `localDate` column, needs `random: true` (a
@@ -262,6 +263,14 @@ not at all. `unit.add(statement).expect(n)` guards a contended row: if the state
 exactly `n` rows the whole batch rolls back and the caller gets a 409 refusal (the guard is an
 insert into `core_guard` that a trigger aborts). A service receives the unit without `commit`.
 `unit.afterCommit(fn)` runs after a successful commit; its failure never undoes the commit.
+
+Every unit that writes a tracked table also writes a **unit record** to `core_audit_units`, added
+by the kit at commit (U10): who acted, the route as declared or the job, listener or task by name,
+the ability and what allowed it, each table written and how, and for a job the unit that queued it.
+Modules do nothing for it, and cannot leave it out. `unit.audit()` still says what the change
+meant. A write sent straight to the database (`env.DB.prepare('UPDATE ...')`) leaves no record, so
+the conformance check refuses one unless the line ends `// outside-unit: why`, which is for the
+kit's bookkeeping only.
 
 A unit holds at most `core.units.statement-limit` statements (50). A fan-out (one row for each of
 many people, performances or seats) is written set-wise, never one statement per row:
