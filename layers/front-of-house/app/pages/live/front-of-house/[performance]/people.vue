@@ -4,12 +4,12 @@
 <script setup lang="ts">
 import { useIntervalFn } from '@vueuse/core'
 
-interface Person { assignmentId: string, name: string, state: string, checkedInAt: number | null, notArrived: boolean, phone: string | null }
+interface Person { assignmentId: string, name: string, state: string, checkedInAt: number | null, notArrived: boolean, phone: string | null, shadowing: boolean, shadowConfirmed: boolean }
 interface Board {
   performance: { id: string, title: string, startsAt: number, venueName: string }
   shifts: { id: string, dutyName: string, isLead: boolean, callAt: number, places: number, people: Person[] }[]
   mine: string | null
-  can: { lead: boolean }
+  can: { lead: boolean, shadow: boolean }
 }
 const REFRESH = 30_000 // not-policy: how often the list reads again
 
@@ -48,6 +48,19 @@ async function notComing(p: Person) {
     refusal.value = toRefusal(e)
   }
 }
+// FH-51 (SH2): the lead's Shadowed tick, after check-in; never on their own row.
+async function shadowed(p: Person, confirmed: boolean) {
+  refusal.value = null
+  try {
+    await write(`/api/front-of-house/assignments/${encodeURIComponent(p.assignmentId)}/shadow`, { method: 'POST', body: { confirmed } })
+    toast.add({ title: t(confirmed ? 'front-of-house.live.shadow-confirmed' : 'front-of-house.live.shadow-cleared', { name: p.name }), color: 'success' })
+    await refresh()
+  }
+  catch (e) {
+    refusal.value = toRefusal(e)
+  }
+}
+const mayTickShadow = (p: Person, mine: string | null) => p.shadowing && p.state === 'checked_in' && p.assignmentId !== mine
 const waiting = (p: Person) => p.state === 'confirmed' || p.state === 'release_requested'
 const context = computed(() => data.value ? [data.value.performance.title, time(data.value.performance.startsAt)].join(' · ') : undefined)
 </script>
@@ -105,6 +118,18 @@ const context = computed(() => data.value ? [data.value.performance.title, time(
                     class="text-warning"
                   >{{ t('front-of-house.live.not-arrived-yet') }}</span>
                 </template>
+                <StatusBadge
+                  v-if="p.shadowing"
+                  tone="info"
+                  :label="t('front-of-house.live.shadowing')"
+                />
+                <UCheckbox
+                  v-if="d.can.shadow && mayTickShadow(p, d.mine)"
+                  :model-value="p.shadowConfirmed"
+                  :label="t('front-of-house.live.shadowed')"
+                  :aria-label="t('front-of-house.live.shadowed-for', { name: p.name })"
+                  @update:model-value="v => shadowed(p, v === true)"
+                />
                 <StatusBadge
                   v-if="p.state === 'checked_in'"
                   tone="success"
