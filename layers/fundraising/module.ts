@@ -16,7 +16,7 @@ export default defineModule({
   switchable: true,
   requires: ['payments', 'finance'],
   // A sponsorship is invoiced through Invoices when it is on (FR-32); without it its payment is banked.
-  uses: ['invoicing'],
+  uses: ['invoicing', 'public-site'],
 
   settings: defineSettings('fundraising', {
     // The amount buttons on the Give page, in minor units.
@@ -353,7 +353,11 @@ export default defineModule({
     'core.record-tab': [
       { id: 'fundraising.production', record: 'core.production', ability: 'fundraising.campaign.manage', component: 'FundraisingProductionTab', order: 60 },
       { id: 'fundraising.production-grants', record: 'core.production', ability: 'fundraising.grant.view', component: 'FundraisingProductionGrants', order: 61 },
+      { id: 'fundraising.company-sponsorships', record: 'companies.company', ability: 'fundraising.sponsorship.view', component: 'FundraisingCompanySponsorships', order: 50 },
     ],
+    // S4: a sponsor's logo, shown on the supporters page and the production it covers (FR-33).
+    'core.file-slot': [{ id: 'fundraising.sponsor-logo', owner: 'fundraising.sponsorship', ability: 'fundraising.sponsorship.manage', accepts: ['png' as const, 'jpeg' as const, 'webp' as const], limit: 'core.files.image-limit', access: 'public' as const, textClass: 'public' as const, clean: true }],
+    'public-site.production-section': [{ id: 'fundraising.sponsors', file: 'sponsors' }],
     // FR-52: grant figures for Reports; aggregates only.
     'core.measure': ['grants-asked', 'grants-awarded', 'grants-received', 'grants-won', 'grants-decided', 'grant-success-rate'].map(file => ({ id: `fundraising.${file}`, file })),
     // My account shows Your giving only to somebody who has given or declared.

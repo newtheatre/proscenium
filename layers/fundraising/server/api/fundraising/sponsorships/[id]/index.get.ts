@@ -1,9 +1,10 @@
-// C12 Sponsorship: its terms, its benefits checklist, its renewal and its money (FR-32).
+// C12 Sponsorship: its terms, its benefits checklist, its renewal, its money (FR-32) and its logo (FR-33).
 import { getRouterParam } from 'h3'
 import { can, defineRoute, isEnabled } from '#kit'
 import { outsideAccounts, paymentsOf } from '#modules/payments'
 import { requireSponsorship } from '../../../../sponsorships'
 import { benefitsOf } from '../../../../sponsorship-benefits'
+import { logoOf } from '../../../../sponsors'
 
 export default defineRoute({
   ability: 'fundraising.sponsorship.view',
@@ -12,8 +13,10 @@ export default defineRoute({
 }, async (_event, { actor, record }) => {
   const canManage = (await can(actor, 'fundraising.sponsorship.manage', ['fundraising.sponsorship', record!.id])).allowed
   const byInvoice = await isEnabled('invoicing')
+  const sponsorship = await requireSponsorship(record!.id)
   return {
-    sponsorship: await requireSponsorship(record!.id),
+    sponsorship,
+    logo: await logoOf(sponsorship.logoFileId),
     benefits: await benefitsOf(record!.id),
     canManage,
     byInvoice,

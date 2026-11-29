@@ -1,5 +1,5 @@
-<!-- Sponsorship (C12, FR-30 to FR-32): its state with the next step (agree, or renew once agreed),
-     its terms, the benefits checklist, its money (by invoice, or banked) and the terms either side. -->
+<!-- Sponsorship (C12, FR-30 to FR-33): its state with the next step (agree, or renew once agreed),
+     its terms, the benefits checklist, its money (by invoice, or banked), its logo and the terms either side. -->
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
 import type { BankPayment } from '../../../../components/FundraisingPaymentList.vue'
@@ -15,7 +15,7 @@ const { toRefusal } = useRefusal()
 const toast = useToast()
 const route = useRoute()
 const id = computed(() => String(route.params.id))
-const { data, status, error, refresh } = await useAPI<{ sponsorship: Sponsorship, benefits: Benefit[], canManage: boolean } & Money>(() => `/api/fundraising/sponsorships/${id.value}`, { key: `fundraising:sponsorship:${id.value}` })
+const { data, status, error, refresh } = await useAPI<{ sponsorship: Sponsorship, benefits: Benefit[], canManage: boolean, logo: { url: string, alt: string | null } | null } & Money>(() => `/api/fundraising/sponsorships/${id.value}`, { key: `fundraising:sponsorship:${id.value}` })
 const s = computed(() => data.value?.sponsorship)
 const editing = ref<Sponsorship | undefined>(undefined)
 const paying = ref(false)
@@ -123,7 +123,17 @@ const tabs = computed(() => [
         />
       </template>
       <template #tab-details>
-        <FundraisingSponsorshipDetails :sponsorship="s" />
+        <div class="space-y-8">
+          <FundraisingSponsorshipDetails :sponsorship="s" />
+          <FundraisingSponsorLogo
+            v-if="s.acknowledge"
+            :sponsorship-id="s.id"
+            :sponsor-name="s.sponsorName"
+            :logo="data?.logo ?? null"
+            :can-manage="!!data?.canManage && s.state !== 'withdrawn' && s.state !== 'lapsed'"
+            @changed="refresh()"
+          />
+        </div>
       </template>
     </PageRecord>
     <FundraisingPaymentDialog

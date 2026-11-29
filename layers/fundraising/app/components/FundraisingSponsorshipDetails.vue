@@ -6,6 +6,7 @@ import type { Sponsorship } from '../composables/useSponsorshipText'
 const props = defineProps<{ sponsorship: Sponsorship }>()
 const { t } = useT()
 const facts = computed(() => [
+  ...(props.sponsorship.companyName ? [{ label: t('fundraising.sponsorship.company'), value: props.sponsorship.companyName }] : []),
   { label: t('fundraising.sponsorship.contact-name'), value: props.sponsorship.contactName ?? t('fundraising.sponsorship.none') },
   { label: t('fundraising.sponsorship.contact-email'), value: props.sponsorship.contactEmail ?? t('fundraising.sponsorship.none') },
   { label: t('fundraising.sponsorship.looked-after-by'), value: props.sponsorship.lookedAfterName ?? t('fundraising.sponsorship.none') },

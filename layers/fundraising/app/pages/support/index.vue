@@ -1,11 +1,14 @@
-<!-- Support us (P1, FR-09): the campaigns open now, with their progress where they show it, and the
-     funds a donor may give to, each with a way to give. -->
+<!-- Support us (P1, FR-09, FR-33): the campaigns open now, with their progress where they show it,
+     the funds a donor may give to, each with a way to give, and the sponsors thanked (S4). -->
 <script setup lang="ts">
+import type { PublicSponsor } from '../../composables/useSponsorshipText'
+
 const { t } = useT()
 useSeoMeta({ title: () => t('fundraising.support.title') })
 const { data, status, error, refresh } = await useAPI<{
   campaigns: { slug: string, title: string, summary: string, progress: { raisedMinor: number, targetMinor: number | null, currency: string } | null }[]
   funds: { id: string, name: string, purpose: string | null, isDefault: boolean }[]
+  sponsors: PublicSponsor[]
 }>('/api/fundraising/support', { key: 'fundraising:support' })
 </script>
 
@@ -59,6 +62,13 @@ const { data, status, error, refresh } = await useAPI<{
               :description="f.purpose ?? undefined"
             />
           </RecordList>
+        </PageSection>
+        <PageSection
+          v-if="data?.sponsors.length"
+          :title="t('fundraising.sponsors.heading')"
+          :description="t('fundraising.sponsors.help')"
+        >
+          <FundraisingSponsorList :sponsors="data.sponsors" />
         </PageSection>
       </div>
     </DataBoundary>

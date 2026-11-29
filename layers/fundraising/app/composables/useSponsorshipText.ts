@@ -32,9 +32,13 @@ export interface Sponsorship extends SponsorshipLine {
   renewedById: string | null
   invoiceId: string | null
   receivedMinor: number
+  companyId: string | null
+  companyName: string | null
+  logoFileId: string | null
 }
 export interface Benefit { id: string, kindTermId: string, kind: string, detail: string | null, quantity: number, dueOn: string | null, deliveredAt: number | null, deliveredByName: string | null }
-export interface SponsorshipOptions { seasons: { id: string, name: string }[], levels: { id: string, label: string }[], benefitKinds: { id: string, label: string }[] }
+export interface SponsorshipOptions { seasons: { id: string, name: string }[], levels: { id: string, label: string }[], benefitKinds: { id: string, label: string }[], companies: { id: string, title: string }[] }
+export interface PublicSponsor { id: string, name: string, link: string | null, logoUrl: string | null, logoAlt: string | null }
 type Tone = 'success' | 'warning' | 'danger' | 'info' | 'neutral'
 
 export function useSponsorshipText() {

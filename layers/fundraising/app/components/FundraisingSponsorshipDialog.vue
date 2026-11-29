@@ -16,7 +16,7 @@ const { options, load } = await useSponsorshipOptions()
 const blank = () => ({
   sponsorName: '', contactName: '', contactEmail: '', levelTermId: undefined as string | undefined, covers: 'theatre' as Sponsorship['covers'],
   seasonId: undefined as string | undefined, productionId: null as string | null, amountMinor: 0 as number | null, inKind: '',
-  startsOn: '', endsOn: '', acknowledge: true, link: '', lookedAfterBy: undefined as string | undefined, note: '',
+  startsOn: '', endsOn: '', acknowledge: true, link: '', lookedAfterBy: undefined as string | undefined, note: '', companyId: undefined as string | undefined,
 })
 const form = reactive(blank())
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
@@ -27,6 +27,7 @@ const fromSponsorship = (s: Sponsorship) => ({
   sponsorName: s.sponsorName, contactName: s.contactName ?? '', contactEmail: s.contactEmail ?? '', levelTermId: s.levelTermId ?? undefined,
   covers: s.covers, seasonId: s.seasonId ?? undefined, productionId: s.productionId, amountMinor: s.amountMinor, inKind: s.inKind ?? '',
   startsOn: s.startsOn, endsOn: s.endsOn, acknowledge: s.acknowledge, link: s.link ?? '', lookedAfterBy: s.lookedAfterBy ?? undefined, note: s.note ?? '',
+  companyId: s.companyId ?? undefined,
 })
 watch(() => props.sponsorship, (s) => {
   if (s === undefined) return
@@ -35,6 +36,13 @@ watch(() => props.sponsorship, (s) => {
   refusal.value = null
   idempotency = crypto.randomUUID()
 })
+
+// A company chosen names the sponsor too, unless a name is already typed.
+function chooseCompany(id: string | null | undefined) {
+  form.companyId = id ?? undefined
+  const company = options.value?.companies.find(c => c.id === id)
+  if (company && !form.sponsorName.trim()) form.sponsorName = company.title
+}
 
 function validate() {
   const errors = needs({ sponsorName: form.sponsorName, startsOn: form.startsOn, endsOn: form.endsOn })
@@ -50,7 +58,7 @@ const body = () => ({
   levelTermId: form.levelTermId ?? null, covers: form.covers, seasonId: form.covers === 'season' ? form.seasonId ?? null : null,
   productionId: form.covers === 'production' ? form.productionId : null, amountMinor: form.amountMinor ?? 0, inKind: form.inKind.trim() || null,
   startsOn: form.startsOn, endsOn: form.endsOn, acknowledge: form.acknowledge, link: form.link.trim() || null,
-  lookedAfterBy: form.lookedAfterBy ?? null, note: form.note.trim() || null,
+  lookedAfterBy: form.lookedAfterBy ?? null, note: form.note.trim() || null, companyId: form.companyId ?? null,
 })
 
 async function save() {
@@ -88,6 +96,23 @@ async function save() {
       >
         <RefusalNotice :refusal="refusal" />
         <FieldGroup :title="t('fundraising.sponsorship.sponsor')">
+          <UFormField
+            v-if="options?.companies.length"
+            name="companyId"
+            :label="t('fundraising.sponsorship.company')"
+            :help="t('fundraising.sponsorship.company-help')"
+          >
+            <USelectMenu
+              :model-value="form.companyId"
+              :items="options.companies"
+              value-key="id"
+              label-key="title"
+              :search-input="{ placeholder: t('fundraising.sponsorship.company-search') }"
+              :placeholder="t('fundraising.sponsorship.no-company')"
+              clear
+              @update:model-value="chooseCompany"
+            />
+          </UFormField>
           <UFormField
             name="sponsorName"
             :label="t('fundraising.sponsorship.sponsor-name')"
