@@ -194,3 +194,24 @@ data download lists them, both from the table's declaration. Deviations: keeping
 that skips a fresh sign-in may not gate a route that writes; a saved report whose period rule is
 "chosen" opens on last month's dates until the reader chooses. See
 `layers/reports/tests/integration/people.test.ts`.
+
+REP-17 is built in Reports. `/console/reports/figures` ("Figures" in the Reports menu) reads
+`GET /api/reports/catalogue` and lists every figure the reader may read, figures per person
+included for holders of `reports.people.view`, under the module that owns it: its name, its help
+text, its unit, how its totals work (M6), what it breaks down and narrows by, and whether it counts
+per person. A search finds a figure by its name or its help. The conformance check (`bun run check`)
+fails a module whose `core.measure` or `core.person-measure` figure has no name or no
+`<label>.help` in its catalogue. See `tests/e2e/reports-figures.spec.ts` and the "figure help" tests
+in `tests/unit/checks.test.ts`.
+
+REP-18 is built in Reports for a production. Reports contributes the record tab `reports.production`
+("Numbers") on `core.production` with `onRecord: true`, a new optional field of `core.record-tab`:
+the record tabs route takes the record's id and shows such a tab only where its ability
+(`reports.report.view`) holds on that very production, so a producer granted reports on their own
+production sees Numbers there and on no other. The tab draws Box office's Sales and attendance for
+the production's whole run by performance, through the same `ReportAnswer` component as the report
+page, with "Open in Reports" to change the dates or the breakdown. Ready-made reports now check their
+abilities on the production a view is scoped to, so a grant on one production opens its report
+there. Without Box office the tab says there are no numbers. Deviation: a season has no record page
+in the console yet, so the season half of REP-18 waits for one. See
+`layers/reports/tests/integration/numbers-tab.test.ts` and `tests/e2e/reports-numbers.spec.ts`.

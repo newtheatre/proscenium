@@ -75,6 +75,54 @@ describe('what a module brings when it is switched on (FH-4)', () => {
   })
 })
 
+describe('abilities a module offers to another module\'s fact (R3-28)', () => {
+  const lead = async () => (await rows<{ ability: string }>('SELECT ability FROM core_fact_abilities WHERE fact = \'productions.team-lead\' ORDER BY ability')).map(r => r.ability)
+  async function bothOn(): Promise<void> {
+    for (const id of ['productions', 'spaces', 'availability', 'rehearsals']) await setModule(id, true)
+  }
+
+  it('adds the offer to the theatre\'s mapping once, whichever module comes on last, and keeps what was there', async () => {
+    const { env } = await import('./helpers')
+    const { ensureModuleDefaults } = await import('../../../server/identity/defaults')
+    await bothOn()
+    await env.DB.prepare('INSERT INTO core_fact_abilities (fact, ability, pinned_record, created_by, created_at) VALUES (\'productions.team-lead\', \'productions.team.view\', \'\', \'acc_test\', 1)').run()
+    // Productions coming on after Rehearsals completes the offer too.
+    await inContext(() => ensureModuleDefaults('productions', 'acc_test'))
+    expect(await lead()).toEqual(['productions.team.view', 'rehearsals.schedule.manage'])
+    expect(await rows('SELECT kind, key, module_id FROM core_module_defaults WHERE kind = \'offer\' ORDER BY key')).toEqual([
+      { kind: 'offer', key: 'rehearsals:productions.team-lead', module_id: 'rehearsals' },
+      { kind: 'offer', key: 'rehearsals:productions.team-member', module_id: 'rehearsals' },
+    ])
+    expect(await rows('SELECT detail FROM core_audit WHERE detail LIKE \'%offeredBy%\'')).toHaveLength(2)
+    expect(await inContext(() => ensureModuleDefaults('rehearsals', 'acc_test'))).toEqual({ facts: 0, roles: 0 })
+    expect(await lead()).toEqual(['productions.team.view', 'rehearsals.schedule.manage'])
+  })
+
+  it('is never made again once the theatre removes it', async () => {
+    const { env } = await import('./helpers')
+    const { ensureModuleDefaults, ensureEnabledModuleDefaults } = await import('../../../server/identity/defaults')
+    await bothOn()
+    await inContext(() => ensureModuleDefaults('rehearsals', 'acc_test'))
+    expect(await lead()).toContain('rehearsals.schedule.manage')
+    await env.DB.prepare('DELETE FROM core_fact_abilities WHERE fact = \'productions.team-lead\' AND ability = \'rehearsals.schedule.manage\'').run()
+    await setModule('rehearsals', false)
+    await setModule('rehearsals', true)
+    await inContext(() => ensureModuleDefaults('rehearsals', 'acc_test'))
+    await inContext(() => ensureModuleDefaults('productions', 'acc_test'))
+    await inContext(() => ensureEnabledModuleDefaults())
+    expect(await lead()).not.toContain('rehearsals.schedule.manage')
+  })
+
+  it('waits while either module is off', async () => {
+    const { ensureModuleDefaults } = await import('../../../server/identity/defaults')
+    await bothOn()
+    await setModule('rehearsals', false)
+    await inContext(() => ensureModuleDefaults('productions', 'acc_test'))
+    expect(await lead()).not.toContain('rehearsals.schedule.manage')
+    expect(await rows('SELECT key FROM core_module_defaults WHERE kind = \'offer\'')).toEqual([])
+  })
+})
+
 describe('defaults for modules already on, after a deploy (FH-4)', () => {
   const PRESET_KEYS = ['volunteer', 'front-of-house-manager']
 

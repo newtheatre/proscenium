@@ -6,7 +6,7 @@ import { newId, isId, idTime, idSchema } from '#kit/ids'
 import { parseDuration, formatDuration, unitsWithin, durationParts } from '#kit/duration'
 import { setting, defineSettings, validateSettingValue, formatSetting, optionsOf } from '#kit/settings'
 import { catalogueLabel, searchable } from '../../layers/core/shared/choices'
-import { ability, defineAbilities, record, defineRecords } from '#kit/abilities'
+import { ability, defineAbilities, defineFacts, record, defineRecords } from '#kit/abilities'
 import { code, defineModule, event, job, task } from '#kit/manifest'
 import { appendOnlyTriggers, col, columnMeta, defineTable, tableMeta, withoutRowidSql } from '#kit/db'
 import { latestSlot } from '#kit/jobs'
@@ -35,6 +35,11 @@ describe('ids', () => {
     expect(isId('ord', id)).toBe(true)
     expect(isId('tkt', id)).toBe(false)
     expect(idSchema('tkt').safeParse(id).success).toBe(false)
+  })
+  it('refuse a placeholder erasure on a column limited to set values, which its check would refuse', () => {
+    const columns = (erase?: 'clear') => ({ id: col.id(), finder: col.account('finder', { role: 'subject' }), mood: col.personal(text('mood', { enum: ['calm', 'cross'] }), erase ? { erase } : {}) })
+    expect(() => defineTable('lost_property_items', columns(), { id: 'lpi', realm: 'operational', subject: 'finder' })).toThrow(/mood.*clear/)
+    expect(() => defineTable('lost_property_moods', columns('clear'), { id: 'lpm', realm: 'operational', subject: 'finder' })).not.toThrow()
   })
   it('refuse a bad prefix', () => {
     expect(() => newId('ORDER')).toThrow()
@@ -286,9 +291,39 @@ describe('tables', () => {
     for (const table of ['finance_ledger_lines', 'lost_property_prices', 'lost_property_stock_movements', 'core_audit'])
       expect(() => defineTable(table, columns(), { id: 'lpt', realm: 'operational', subject: 'none', appendOnly: { except: ['state'] } })).toThrow(/decision 0010/)
   })
+  it('let a swept append-only table delete only rows older than its floor', () => {
+    const columns = () => ({ id: col.id(), at: col.timestamp('at').notNull(), state: col.internal(text('state')) })
+    const options = { id: 'lpl', realm: 'operational', subject: 'none', appendOnly: true, retention: 'core.retention.audit' } as const
+    const log = defineTable('lost_property_log', columns(), { ...options, sweptAfter: { column: 'at', floor: '365d' } })
+    const remove = appendOnlyTriggers(tableMeta(log)!).find(t => t.name.endsWith('_delete'))!.sql
+    expect(remove).toContain('WHEN NOT (OLD.`at` < unixepoch() * 1000 - 31536000000)')
+    expect(() => defineTable('lost_property_log', columns(), { ...options, sweptAfter: { column: 'state', floor: '365d' } })).toThrow(/timestamp column/)
+    expect(() => defineTable('lost_property_log', columns(), { ...options, sweptAfter: { column: 'at', floor: 'a year' } })).toThrow(/duration/)
+    expect(() => defineTable('lost_property_log', columns(), { ...options, appendOnly: false, sweptAfter: { column: 'at', floor: '365d' } })).toThrow(/append-only table with a retention setting/)
+  })
   it('mark a column to be sealed with the core key', () => {
     expect(columnMeta(col.internal(text('secret'), { encrypted: true }))?.encrypted).toBe(true)
     expect(columnMeta(col.special('needs'))?.encrypted).toBe(true)
+  })
+})
+
+describe('abilities offered to another module\'s fact (R3-28)', () => {
+  const entry = (manifest: object, root: string, handlers = {}) => ({ manifest: defineModule({ manifest: 1, since: '0.1.0', ...manifest } as any), root, owner: 'upstream', handlers }) as unknown as ModuleEntry
+  const cast = entry({ id: 'cast', facts: defineFacts('cast', { listed: {} }) }, 'layers/cast', { facts: { 'cast.listed': () => null } })
+  const props = (extra: object) => entry({ id: 'props', abilities: defineAbilities('props', { 'list.view': ability(), 'list.purge': ability({ risk: 'privileged' }) }), ...extra }, 'layers/props')
+
+  it('accept an offer of the module\'s own ability to a fact of a module it requires', () => {
+    expect(buildRegistry([cast, props({ requires: ['cast'], factOffers: { 'cast.listed': ['props.list.view'] } })]).modules.has('props')).toBe(true)
+  })
+  it('refuse an offer to a fact of a module it does not require', () => {
+    expect(() => buildRegistry([cast, props({ uses: ['cast'], factOffers: { 'cast.listed': ['props.list.view'] } })])).toThrow(/cast owns this fact, so list it in requires/)
+    expect(() => buildRegistry([cast, props({ requires: ['cast'], factOffers: { 'cast.missing': ['props.list.view'] } })])).toThrow(/not a declared fact/)
+  })
+  it('refuse another module\'s ability, an undeclared one, a privileged one, or an offer to its own fact', () => {
+    expect(() => props({ requires: ['cast'], factOffers: { 'cast.listed': ['core.account.read'] } })).toThrow(/offers only its own/)
+    expect(() => buildRegistry([cast, props({ requires: ['cast'], factOffers: { 'cast.listed': ['props.list.edit'] } })])).toThrow(/not an ability of props/)
+    expect(() => buildRegistry([cast, props({ requires: ['cast'], factOffers: { 'cast.listed': ['props.list.purge'] } })])).toThrow(/is privileged/)
+    expect(() => props({ facts: defineFacts('props', { owner: {} }), factOffers: { 'props.owner': ['props.list.view'] } })).toThrow(/give it defaults instead/)
   })
 })
 

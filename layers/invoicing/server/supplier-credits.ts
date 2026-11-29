@@ -39,7 +39,7 @@ export async function logSupplierCredit(unit: UnitView, actor: Actor, bill: Invo
 /** The reverse of a bill's approval (I-44): Dr Creditors, Cr each line's account its net with its code and VAT, Cr input VAT. */
 function supplierCreditEntries(worked: Worked, total: number): EntryInput[] {
   const entries: EntryInput[] = [{ account: { key: 'invoicing.payable' }, amountMinor: total }]
-  for (const line of worked.lines) if (line.netMinor) entries.push({ account: line.accountId!, amountMinor: -line.netMinor, taxCode: line.taxCode, taxMinor: -line.taxMinor, productionId: line.productionId })
+  for (const line of worked.lines) if (line.netMinor) entries.push({ account: line.accountId!, amountMinor: -line.netMinor, taxCode: line.taxCode, taxMinor: -line.taxMinor, productionId: line.productionId, budgetLineId: line.budgetLineId })
   if (worked.taxMinor) entries.push({ account: { key: 'finance.vat-input' }, amountMinor: -worked.taxMinor, forModule: 'finance' })
   return entries
 }

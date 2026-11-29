@@ -47,6 +47,11 @@ export interface TableOptions {
   retention?: string | { fixed: string }
   /** Rows are never deleted or changed, except erasure and the columns (SQL names) in `except`. */
   appendOnly?: boolean | { except: readonly string[] }
+  /**
+   * An append-only table its retention sweep may thin: a row may be deleted once `column` is older
+   * than `floor`, the least its retention setting allows. The delete trigger refuses anything younger.
+   */
+  sweptAfter?: { column: string, floor: string }
   onErasure?: 'keep-row' | 'delete-row'
   /** Indexes and other table extras, given the built columns. */
   extra?: (table: any) => any[]
@@ -63,6 +68,8 @@ export interface TableOptions {
    * erasure rule, or 'replace': copied as well, for the module's sample set to swap for stand-ins.
    */
   practice?: 'empty' | 'copy' | 'replace'
+  /** With practice 'copy' or 'replace', the rows copied: a fixed SQL condition on the table's own columns. */
+  practiceRows?: string
   /**
    * The kit's own bookkeeping (jobs, events, guards, the audit itself) says why it is not a trace of
    * anyone's action; a unit writing only such tables gets no unit record (U10). Every other table is tracked.
@@ -104,6 +111,9 @@ const ALLOWED: Record<DataClass, Erasure[]> = {
 const DEFAULT_ERASE: Record<DataClass, Erasure> = {
   public: 'keep', internal: 'keep', personal: 'anonymise', freeText: 'redact', special: 'clear', perRow: 'keep',
 }
+
+/** What erasure does to a column of this class when the column names no rule of its own. */
+export const defaultErasure = (cls: DataClass): Erasure => DEFAULT_ERASE[cls]
 
 type EraseOptions = { erase?: Erasure, until?: string, reason?: string }
 type Sealable = { encrypted?: boolean }
@@ -222,6 +232,8 @@ export function defineTable<TName extends string, TColumns extends Record<string
     if (!meta) throw new DeclarationError(field(key), 'this column has no data class. Wrap it in col.public, col.internal, col.personal, col.freeText, col.special or col.perRow, or use a helper such as col.id or col.ref')
     if (!ALLOWED[meta.class].includes(meta.erase)) throw new DeclarationError(field(key), `a ${meta.class} column cannot be erased with "${meta.erase}"; allowed: ${ALLOWED[meta.class].join(', ')}`)
     if (meta.erase === 'retain' && (!meta.until || !meta.reason)) throw new DeclarationError(field(key), "erase: 'retain' needs `until` (a duration setting) and `reason` (a translation key)")
+    if ((builder as any).config?.enumValues?.length && (meta.erase === 'anonymise' || meta.erase === 'redact'))
+      throw new DeclarationError(field(key), `a column limited to set values cannot be erased with "${meta.erase}": its placeholder is not one of them. Use erase: 'clear'`)
     const configured = (builder as any).config?.name as string | undefined
     const sql = configured || toSnake(key)
     metas[key] = { sql, meta }
@@ -283,6 +295,13 @@ export function defineTable<TName extends string, TColumns extends Record<string
       if (!all.some(c => c.sql === column)) throw new DeclarationError(field('appendOnly'), `"${column}" in except is not a column of this table`)
     }
   }
+  if (options.sweptAfter) {
+    const swept = options.sweptAfter
+    if (!options.appendOnly || typeof options.retention !== 'string') throw new DeclarationError(field('sweptAfter'), 'is for an append-only table with a retention setting, which its sweep follows')
+    if (all.find(c => c.sql === swept.column)?.meta.helper !== 'timestamp') throw new DeclarationError(field('sweptAfter'), `"${swept.column}" must be a timestamp column of this table`)
+    try { parseDuration(swept.floor) }
+    catch { throw new DeclarationError(field('sweptAfter.floor'), 'is a duration such as 365d') }
+  }
   if (options.timestamps !== undefined) {
     if (options.timestamps !== false) throw new DeclarationError(field('timestamps'), 'is false or left out; a table keeps times unless it says otherwise')
     for (const [key, c] of Object.entries(metas)) {
@@ -293,6 +312,10 @@ export function defineTable<TName extends string, TColumns extends Record<string
   }
   if (options.withoutRowid !== undefined && options.withoutRowid !== true) throw new DeclarationError(field('withoutRowid'), 'is true or left out')
   if (options.practice !== undefined && !['empty', 'copy', 'replace'].includes(options.practice)) throw new DeclarationError(field('practice'), "is 'empty', 'copy' or 'replace'")
+  if (options.practiceRows !== undefined) {
+    if (options.practice !== 'copy' && options.practice !== 'replace') throw new DeclarationError(field('practiceRows'), "names the rows a practice store copies, so it needs practice: 'copy' or 'replace'")
+    if (typeof options.practiceRows !== 'string' || !options.practiceRows.trim()) throw new DeclarationError(field('practiceRows'), 'is a SQL condition on the table\'s columns, such as "access = \'public\'"')
+  }
   if (options.practice === 'copy') {
     // The theatre's setup, never its people or its records of what happened.
     if (realm === 'audience' || realm === 'members' || typeof realm === 'object') throw new DeclarationError(field('practice'), `a table of the ${typeof realm === 'object' ? 'per-row' : realm} realm holds people's records, so a practice store never copies it`)
@@ -344,8 +367,11 @@ export function appendOnlyTriggers(meta: TableMeta): { name: string, sql: string
     if (m.class === 'perRow') return `(${same} OR NEW.${quote(sql)} IS NULL OR NEW.${quote(sql)} IN ('${ERASED.anonymise}', '${ERASED.redact}'))`
     return erased ? `(${same} OR NEW.${quote(sql)} IS ${erased})` : same
   })
+  const swept = meta.options.sweptAfter
+  // A swept table's trigger lets through only rows older than the floor, whatever the setting says.
+  const deletable = swept ? ` WHEN NOT (OLD.${quote(swept.column)} < unixepoch() * 1000 - ${parseDuration(swept.floor) * 1000})` : ''
   return [
-    { name: `${t}_append_only_delete`, sql: `CREATE TRIGGER ${quote(`${t}_append_only_delete`)} BEFORE DELETE ON ${quote(t)} BEGIN SELECT RAISE(ABORT, 'append-only: ${t}'); END;` },
+    { name: `${t}_append_only_delete`, sql: `CREATE TRIGGER ${quote(`${t}_append_only_delete`)} BEFORE DELETE ON ${quote(t)}${deletable} BEGIN SELECT RAISE(ABORT, 'append-only: ${t}'); END;` },
     { name: `${t}_append_only_update`, sql: `CREATE TRIGGER ${quote(`${t}_append_only_update`)} BEFORE UPDATE ON ${quote(t)} WHEN NOT (${conditions.join(' AND ')}) BEGIN SELECT RAISE(ABORT, 'append-only: ${t}'); END;` },
   ]
 }

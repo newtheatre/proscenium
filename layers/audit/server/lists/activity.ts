@@ -10,6 +10,7 @@ export default defineListSource(activityList, {
     person: { column: 'actorAccountId' },
     module: { column: 'moduleId' },
     source: { column: 'sourceKind' },
+    allowed: { column: 'allowedBy' },
     when: { column: 'at' },
   },
   sorts: {

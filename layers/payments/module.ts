@@ -77,6 +77,8 @@ export default defineModule({
     'payments.provider': point({ kind: 'code', contract: 'provider' }),
     'payments.settlement': point({ kind: 'code', contract: 'settlement' }),
     'payments.desk-basket': point({ kind: 'code', contract: 'desk-basket' }),
+    // Something optional another module offers in an owner's online payment, as its own part: a gift (FR-03).
+    'payments.checkout-extra': point({ kind: 'code', contract: 'checkout-extra' }),
     // What prices a sale before it is written: Promotions. Nobody contributing means list prices.
     'payments.pricing': point({ kind: 'code', contract: 'pricing' }),
     // Money paid out against an owner's record, such as a claim or a bill (P-A1). One per owner module.

@@ -96,3 +96,24 @@ FE-22, with AT-1, AT-3 and AT-4, and L2 (29 November 2026).
 - **Presets.** Front of house manager and technical manager now also get `control.view`. The spec's fact `front-of-house.leading-shift` is the theatre's to map, as the sheet facts are.
 - **Practice.** Scenarios `festival.control` (start `/live/festival`) and `festival.sheet` (start `/live/festival/{busy}`, task: leave a note). Core's new sample set `core.busy-day` adds a published season of today and tomorrow with something on in five spaces (the theatre's own first, then practice ones at tonight's venue), one of them drop-in; `festival.running` makes it an announced festival with a column per space; Box office's `box-office.door-counts` presses the door counter for what is on now so the tiles show under, amber and red. The failing "Not available just now" section of the spec's scenario is left out: practice data is real data in the store, and nothing branches on practice.
 - **Tests.** `layers/festival/tests/unit/control.test.ts` (tile state, staleness, now and next) and `layers/festival/tests/integration/control.test.ts` (tiles, amber and red from door counts, no counts with Box office off, refusal, nothing before a festival, and the Live sheet).
+
+## Attendance
+
+FE-23, with AT-2 and AT-3 (29 November 2026).
+
+- **The page (C6).** `/console/festival/<id>/attendance` (`festival.attendance.view`), linked from the festival's page: totals, then tables by day (every festival day inside the season), space, collection and production, each with tickets scanned (`box-office.admitted`), people counted in (`box-office.headcount-in`) and stars (`festival.stars`). The two door figures sit side by side and are never added together. A collection adds up its productions, so a production in two collections counts in both.
+- **Reading (AT-2).** Everything comes through `readMeasure`, scoped to the season, over the festival's first to last day; Festival stores no count. It reads as Festival, so a holder of `festival.attendance.view` needs no Box office report ability: the answers are keys and numbers only.
+- **Without counts (AT-3).** With Box office off the door columns are a dash and the page says "No door counts are being taken"; a figure that fails says the door figures are not available just now.
+- **Download.** `GET /api/festival/attendance/<id>/download` (export rate limit) gives the tables as CSV, one line per row, with a Breakdown column; each download is audited (`export` on the festival).
+- **Figures.** Festival gives `festival.stars` (sum, by performance, production, season, venue, space, day) and `festival.planners` (distinct people with a star, by season and day), both under `festival.attendance.view`.
+- **Funder return.** `reports.report` `festival.attendance-return` (season scope, by day: counted in, walk-ups, stars) when Reports is on; Festival now `uses` Reports. Reports has no festival area, so it sits under Box office's.
+- **Presets.** Front of house manager and committee member get `attendance.view`. The spec's finance officer and programmer presets get it once those presets exist with Festival on.
+- **Tests.** `layers/festival/tests/integration/attendance.test.ts`: the tables and totals from door counts and stars, refusal, the CSV and its audit entry, Box office off, and the stars figure.
+
+## The board's days
+
+FE-27 (29 November 2026). Programme planning now declares `programme-planning.board-days` (PP-29), and Festival answers it: a festival season's board offers the festival's days inside the season, with their labels on the tabs, unless the festival is archived; Festival `uses` Programme planning for it. With Festival off the board runs over the plan's own dates again. Tested in `layers/programme-planning/tests/integration/board.test.ts`.
+
+## The season's page
+
+`/seasons/<slug>` goes to the festival's home, `/festival/<slug>`, while the season's festival is announced or archived (a 302 on a first load, a replaced navigation in the browser). A route middleware in Festival's layer asks the public festival home; a draft festival, no festival, or Festival switched off leaves the season's page alone.

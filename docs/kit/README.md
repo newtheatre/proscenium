@@ -36,10 +36,16 @@ export const items = defineTable('lost_property_items', {
 ```
 
 Every column has a data class (`public`, `internal`, `personal`, `freeText`, `special`); a column
-without one fails the build. Ids are `<prefix>_<26 characters>`, sorted by creation time unless
+without one fails the build. A column limited to set values (`text(..., { enum })`) cannot be anonymised
+or redacted, because the placeholder is not one of its values and its check would stop the whole
+erasure: declare it with `{ erase: 'clear' }`. Ids are `<prefix>_<26 characters>`, sorted by creation time unless
 `random: true`. `appendOnly: true` adds database triggers that refuse updates and deletes, except
 erasure writing its placeholder. `appendOnly: { except: ['state'] }` does the same but lets the named
-columns change: a versioned row whose only moving part is its state (Companies' agreements). A realm is `audience`, `members`, `operational` or `system` (the
+columns change: a versioned row whose only moving part is its state (Companies' agreements).
+`sweptAfter: { column: 'at', floor: '365d' }` lets the retention sweep of an append-only table with a
+retention setting delete rows, but only those whose timestamp is older than `floor` (the least the
+setting allows): the delete trigger refuses anything younger, and `db:generate` remakes a table's
+triggers when they change. The audit trail is swept this way. A realm is `audience`, `members`, `operational` or `system` (the
 platform's own tables). An account subject column that may be empty needs
 `subject: { account: 'account_id', unlinked: 'staff' }`: staff reach the rows it cannot link by
 search. `col.internal()` and `col.personal()` take `encrypted: true`, sealed with the one core key as
@@ -193,7 +199,7 @@ Any module may import core's services without listing core: `import { notifyAddr
   `POST /api/core/files?slot=<id>&owner=<record id>` and are checked and cleaned by a job.
 - `storeFile(unit, { slot, ownerType, ownerId, bytes, mediaType, title?, expiresAt? })` for a file
   your module makes itself, such as a download: it is ready and attached in your unit, with no
-  upload check. Its slot says `source: 'server'` (and only such a slot may accept `json`, `zip` or
+  upload check. The kit audits both the pending row it commits first and the attach in your unit. Its slot says `source: 'server'` (and only such a slot may accept `json`, `zip` or
   `csv`); nobody can upload into it. With `expiresAt` the files sweep removes it, bytes and row,
   once that passes, and it is not served after. `storedFileBytes(fileId, { type, id })` gives a
   ready file's bytes back to the module that owns it, for a route that serves the file itself (an
@@ -335,7 +341,14 @@ fact resolver may give the accounts that hold it, `defineFact(resolve, { holders
 say `pin: true`: the theatre can then map it to abilities for one named record of that type (Admin >
 Roles > Automatic access, "For one post only"), and the fact is judged against that record whatever
 record the ability is used on. The type's `core.record-resolver` offers the records to pick from
-with `choices(limit)`. A pinned mapping whose record has gone grants nothing and shows as broken. A `core.navigation` entry
+with `choices(limit)`. A pinned mapping whose record has gone grants nothing and shows as broken.
+A fact's `defaults` name its own module's or core's abilities. A module may also offer its own
+abilities to another module's fact with `factOffers: { '<fact>': ['<own ability>'] }` (R3-28), such
+as Rehearsals giving `productions.team-lead` its `rehearsals.schedule.manage`. The fact must belong
+to core or a module listed under `requires`, and the abilities must be the module's own and of risk
+normal; the registry refuses anything else. An offer is additive and made once, when both modules
+are first on, whichever comes last; it is recorded in `core_module_defaults` (kind `offer`, key
+`<module>:<fact>`) and audited, so a mapping the theatre removes is never made again. A `core.navigation` entry
 names a `menu` (account, members, console or live) and may set `hideEmpty` beside `count`; only an
 account entry may use the ability `'signed-in'`. A theatre's page may not sit under a reserved
 address prefix (`RESERVED_PREFIXES` in `scripts/checks/routes.ts`) or start with an underscore.
@@ -380,7 +393,9 @@ A module answers figures about its own records through `core.measure`, one file 
 count, money, minutes or percent; `combine` is sum, distinct or level; `by` lists the breakdowns it
 answers, the shared ones (`performance`, `production`, `season`, `collection`, `venue`, `space`,
 `day`, `week`, `month`, `committee-year`) or the module's own `<module>.<noun>`; `filters` the keys
-it narrows by. `read(query)` answers `{ rows: [{ keys, value, currency? }] }` or `'unsupported'`.
+it narrows by. `label` is a catalogue key, and the module's catalogue needs `<label>.help`, a
+sentence saying what the figure counts for the Figures catalogue; `bun run check` fails without it.
+`read(query)` answers `{ rows: [{ keys, value, currency? }] }` or `'unsupported'`.
 A ratio has no read: `ratio: { of, over }` names two figures and core divides them group by group,
 leaving out a group with nothing under it. The registry refuses a figure not named under its module,
 an ability nobody declares, another module's own key, and a ratio of a figure that does not exist or
@@ -753,6 +768,9 @@ declares only what the kit needs.
   rows come across the same way, for the module's sample set to swap for stand-ins (Payments keeps
   the theatre's cash account and adds the practice card reader). The build refuses
   `copy` on an audience or members table, an append-only table, or one with a required special column.
+  `practiceRows`, a fixed SQL condition on the table's own columns, copies only the rows it matches:
+  `core_files` copies its public, ready files that are neither deleted nor temporary. A per-row
+  column (`col.perRow`) is copied as the class its row names, through that class's erasure rule.
 - **Contributing.** A scenario is a `core.practice-scenario` entry (the live page it opens, the pages
   it allows, the abilities it acts with, its sample sets and tasks). A sample set is a
   `core.practice-sample` file, `definePracticeSample({ after, seed })`, whose `seed(unit, context)`
