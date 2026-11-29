@@ -134,5 +134,5 @@ export async function advance(unit: UnitView, election: ElectionRow): Promise<vo
     await moveTo(unit, current, step)
     current = { ...current, state: step.to }
   }
-  if (current.state === 'declared' && await windowPassed(current)) makeFinal(unit, current)
+  if (current.state === 'declared' && await windowPassed(current)) await makeFinal(unit, current)
 }
