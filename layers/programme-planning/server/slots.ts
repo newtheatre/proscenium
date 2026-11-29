@@ -1,11 +1,13 @@
 // Screens 7 and 8 (PP-17): the offered slots a season's call holds out, each a space, a run of days, a
 // pattern of start times and how many entries it takes. Edited against the board's version (P8).
 import { z } from 'zod'
-import { all, first, newId, nowMs, refuse } from '#kit'
+import { all, first, newId, nowMs, refuse, theatreTimeZone } from '#kit'
 import type { UnitView } from '#kit'
+import { instantOfLocal } from '#kit/clock'
+import { createPerformance } from '#modules/core'
 import { SLOT_LIMITS, slotTimes } from '../shared/slots'
 import type { OfferedSlot, SlotPattern } from '../shared/slots'
-import { touchAt } from './plans'
+import { requireEntry, touchAt } from './plans'
 import type { Plan } from './plans'
 
 const DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/) // not-policy: a date's shape
@@ -22,6 +24,7 @@ const fields = {
 export const slotInput = z.object({ ...fields, takes: fields.takes.default(1), version: z.number().int() })
 export const slotChange = z.object({ ...fields, version: z.number().int() }).partial({ label: true, spaceId: true, firstDay: true, lastDay: true, pattern: true, takes: true })
 export const slotRemove = z.object({ version: z.number().int() })
+export const slotPlaceInput = z.object({ entryId: z.string(), version: z.number().int() })
 
 interface SlotRow { id: string, label: string, spaceId: string, space: string, venue: string, firstDay: string, lastDay: string, pattern: string, takes: number, taken: number }
 
@@ -100,4 +103,40 @@ export async function removeSlot(unit: UnitView, plan: Plan, id: string | undefi
   unit.add({ sql: 'DELETE FROM programme_planning_offered_slots WHERE id = ? AND NOT EXISTS (SELECT 1 FROM programme_planning_placements WHERE offered_slot_id = ?)', params: [slot.id, slot.id] })
     .expect(1, IN_USE)
   unit.audit({ action: 'delete', record: ['programme-planning.plan', plan.id], detail: { slot: slot.id } })
+}
+
+const MINUTE = 60_000 // not-policy: a minute in milliseconds
+
+/** P4: one draft for each of the slot's times, in order, up to what the entry still wants; refused once the slot holds `takes` entries. */
+export async function placeInSlot(unit: UnitView, plan: Plan, id: string | undefined, input: z.infer<typeof slotPlaceInput>): Promise<string[]> {
+  const slot = await requireSlot(plan, id)
+  const entry = await requireEntry(plan, input.entryId)
+  if (entry.state !== 'accepted' || !entry.productionId)
+    refuse('programme-planning.placement.not-accepted', `${entry.title} has not been accepted yet.`, { status: 409, remedy: 'Accept it first; until then it can only be pencilled.' })
+  const facts = (await first<{ minutes: number | null, wanted: number, placed: number, here: number }>(`SELECT coalesce(p.running_minutes, e.minutes) AS minutes, e.performances_wanted AS wanted,
+      (SELECT count(*) FROM programme_planning_placements pl JOIN core_performances cp ON cp.id = pl.performance_id WHERE pl.entry_id = e.id AND cp.state <> 'cancelled') AS placed,
+      (SELECT count(*) FROM programme_planning_placements pl WHERE pl.entry_id = e.id AND pl.offered_slot_id = ?) AS here
+    FROM programme_planning_entries e JOIN core_productions p ON p.id = e.production_id WHERE e.id = ?`, slot.id, entry.id))!
+  if (!facts.minutes) refuse('programme-planning.placement.no-length', `${entry.title} has no running time.`, { status: 422, remedy: 'Give it a running time, then place it.' })
+  if (facts.here) refuse('programme-planning.slot.already', `${entry.title} is already in ${slot.label}.`, { status: 409 })
+  const FULL = { code: 'programme-planning.slot.full', reason: `${slot.label} already takes as many shows as it can.` }
+  if (slot.taken >= slot.takes) refuse(FULL.code, FULL.reason, { status: 409, remedy: 'Choose another slot, or let this one take more.' })
+  const wanted = facts.wanted - facts.placed
+  if (wanted < 1) refuse('programme-planning.slot.placed-enough', `${entry.title} already has the ${facts.wanted} performances it wants.`, { status: 409, remedy: 'Ask for more on the entry first.' })
+  touchAt(unit, plan, input.version)
+  const zone = await theatreTimeZone()
+  const ids: string[] = []
+  for (const { date, time } of slotTimes(slot.firstDay, slot.lastDay, slot.pattern).slice(0, wanted)) {
+    const startsAt = instantOfLocal(date, time, zone!)
+    const performanceId = await createPerformance(unit, { productionId: entry.productionId!, spaceId: slot.spaceId, startsAt, endsAt: startsAt + facts.minutes! * MINUTE, shape: entry.shape })
+    // The predicate counts the other entries in the slot, so a second request that raced this one is refused here.
+    unit.add({
+      sql: `INSERT INTO programme_planning_placements (performance_id, entry_id, offered_slot_id, created_at, updated_at) SELECT ?, ?, ?, ?, ?
+            WHERE (SELECT count(DISTINCT entry_id) FROM programme_planning_placements WHERE offered_slot_id = ? AND entry_id <> ?) < ?`,
+      params: [performanceId, entry.id, slot.id, nowMs(), nowMs(), slot.id, entry.id, slot.takes],
+    }).expect(1, FULL)
+    ids.push(performanceId)
+  }
+  unit.audit({ action: 'create', record: ['programme-planning.entry', entry.id], detail: { slot: slot.id, placed: ids.length } })
+  return ids
 }
