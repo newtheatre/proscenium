@@ -16,7 +16,7 @@ export default defineModule({
   stability: 'experimental',
   switchable: true,
   // Its team are groups Availability can plan for, when Availability is on (part 4).
-  uses: ['box-office', 'front-of-house', 'availability'],
+  uses: ['box-office', 'front-of-house', 'availability', 'governance'],
 
   // Part 6. Every number is a proposed default for the workshops.
   settings: defineSettings('productions', {
@@ -55,6 +55,8 @@ export default defineModule({
     'report.view': ability({ on: 'core.performance', audit: false }),
     'report.write': ability({ on: 'core.performance', implies: ['report.view'] }),
     'report.submit': ability({ on: 'core.performance', implies: ['report.write'] }),
+    // Spec part 6: a safety decision, so strong and fresh; Governance asks for it to sign off this kind.
+    'risk-assessment.sign-off': ability({ on: 'core.production', risk: 'privileged' }),
     'settings.manage': ability({ risk: 'privileged' }),
   }),
 
@@ -111,10 +113,21 @@ export default defineModule({
       'box-office.performance.opened': 'follow-sales',
       'front-of-house.timing.recorded': 'prefill-report',
       'productions.show-report.submitted': 'follow-reports',
+      'governance.document.signed-off': 'follow-documents',
+      'governance.document.lapsed': 'follow-documents',
     },
   },
 
   contributes: {
+    // Part 5: Governance keeps the documents; these are the kinds a production has.
+    'governance.document-kind': [
+      { id: 'productions.risk-assessment', label: 'productions.document-kinds.risk-assessment', attachesTo: 'core.production', reviewEvery: null, signOffAbility: 'productions.risk-assessment.sign-off', separateSigner: true, required: true, createAbility: 'productions.task.manage', mayBePublic: false },
+      { id: 'productions.licence-agreement', label: 'productions.document-kinds.licence-agreement', attachesTo: 'core.production', reviewEvery: null, separateSigner: false, required: false, createAbility: 'productions.licence.manage', mayBePublic: false },
+    ],
+    // Part 6's presets; a theatre's own role of the same key is kept.
+    'core.role-preset': [
+      { id: 'productions.technical-manager', key: 'technical-manager', name: 'Technical manager', description: 'Keeps the positions and production templates, signs off risk assessments and reads show reports.', abilities: ['productions.position.manage', 'productions.template.manage', 'productions.risk-assessment.sign-off', 'productions.report.view'], opensMembersArea: true },
+    ],
     'core.navigation': [
       { id: 'productions.mine', menu: 'members', to: '/members/productions', match: '/members/productions', icon: 'i-lucide-drama', ability: 'productions.team.view', order: 35 },
       { id: 'productions.templates', menu: 'console', group: 'programme', section: 'setup', to: '/console/programme/templates', match: '/console/programme/templates', icon: 'i-lucide-list-checks', ability: 'productions.template.manage', order: 41 },

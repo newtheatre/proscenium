@@ -19,7 +19,7 @@ const draft = computed(() => props.detail.election.state === 'draft')
 
 function describe(c: ContestView): string {
   if (c.kind === 'motion') return [t('elections.contest-kinds.motion'), t(`elections.thresholds.${c.threshold ?? 'majority'}`), c.voting === 'show-of-hands' ? t('elections.contests.show-of-hands') : null].filter(Boolean).join(' · ')
-  return [t('elections.contests.seats', { count: c.seats }), methodLabel(c.method), c.includeRon ? t('elections.contests.ron') : null].filter(Boolean).join(' · ')
+  return [c.subject?.label, t('elections.contests.seats', { count: c.seats }), methodLabel(c.method), c.includeRon ? t('elections.contests.ron') : null].filter(Boolean).join(' · ')
 }
 function edit(c: ContestView | null) {
   editing.value = c
