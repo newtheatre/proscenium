@@ -1,9 +1,9 @@
-<!-- The workspace's Team tab (S15): who holds which position, by department. The contact sheet, with
-     each person's own sharing switch, joins with PD-08. -->
+<!-- The workspace's Team tab (S15): who holds which position, by department, then the contact sheet
+     (PD-08). -->
 <script setup lang="ts">
 import type { TeamRow } from '../../shared/productions'
 
-const props = defineProps<{ team: TeamRow[] }>()
+const props = defineProps<{ team: TeamRow[], productionId: string }>()
 const { t } = useT()
 const groups = computed(() => teamByDepartment(props.team))
 const position = (m: TeamRow) => m.characterName ? t('productions.team.as-character', { position: m.positionName, character: m.characterName }) : m.positionName
@@ -43,5 +43,6 @@ const position = (m: TeamRow) => m.characterName ? t('productions.team.as-charac
         </RecordListItem>
       </RecordList>
     </PageSection>
+    <ProductionsContactSheet :production-id="productionId" />
   </div>
 </template>

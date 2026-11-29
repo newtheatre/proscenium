@@ -2,7 +2,7 @@
      order, with each credit's visibility. Leads add, change and see people leave; those who left sit below a divider. -->
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
-import type { TeamPage, TeamRow } from '../../shared/productions'
+import type { CreditedRow, TeamPage, TeamRow } from '../../shared/productions'
 
 const props = defineProps<{ recordId: string }>()
 const { t } = useT()
@@ -20,8 +20,10 @@ const editing = ref<TeamRow | null>(null)
 const leaving = ref<TeamRow | null>(null)
 const dialog = ref(false)
 const leaveDialog = ref(false)
-function edit(m: TeamRow | null) {
+const crediting = ref<CreditedRow | null>(null)
+function edit(m: TeamRow | null, credited: CreditedRow | null = null) {
   editing.value = m
+  crediting.value = credited
   dialog.value = true
 }
 function leave(m: TeamRow) {
@@ -113,6 +115,17 @@ const actions = (m: TeamRow): DropdownMenuItem[][] => data.value?.canManage
                     color="neutral"
                     variant="outline"
                   />
+                  <UTooltip
+                    v-if="d.training[m.teamMemberId]"
+                    :text="d.training[m.teamMemberId]!.map(g => g.reason ?? g.label).join(' ')"
+                  >
+                    <UBadge
+                      :label="t('productions.team.training-needed')"
+                      color="warning"
+                      variant="subtle"
+                      icon="i-lucide-graduation-cap"
+                    />
+                  </UTooltip>
                   <RowActions
                     :items="actions(m)"
                     :label="t('productions.team.actions', { name: m.name })"
@@ -121,6 +134,29 @@ const actions = (m: TeamRow): DropdownMenuItem[][] => data.value?.canManage
               </RecordList>
             </div>
           </div>
+        </PageSection>
+        <PageSection
+          v-if="d.credited.length"
+          :title="t('productions.team.credited-title', { count: d.credited.length })"
+          :description="t('productions.team.credited-help')"
+        >
+          <RecordList :label="t('productions.team.credited-label')">
+            <RecordListItem
+              v-for="c in d.credited"
+              :key="c.creditId"
+              icon="i-lucide-user-round-plus"
+              :name="c.name"
+              :description="c.role"
+            >
+              <UButton
+                size="sm"
+                variant="outline"
+                color="neutral"
+                :label="t('productions.team.add-short')"
+                @click="edit(null, c)"
+              />
+            </RecordListItem>
+          </RecordList>
         </PageSection>
         <CollapsibleDivider
           :label="t('productions.team.left-heading')"
@@ -141,6 +177,7 @@ const actions = (m: TeamRow): DropdownMenuItem[][] => data.value?.canManage
         v-model:open="dialog"
         :production-id="recordId"
         :member="editing"
+        :credited="crediting"
         :positions="d.positions"
         :offer-credits="d.offerCredits"
         @saved="saved"

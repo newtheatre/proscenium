@@ -18,6 +18,16 @@ export const LIMITS = {
   noteBody: 2000, // not-policy: the data model's bound on a day note
   days: 120, // not-policy: a sane bound on the days one write may set
   columns: 60, // not-policy: a sane bound on the columns one write may set
+  workTitle: 120, // not-policy: the data model's bound on a work's title and artist
+  workMedium: 120, // not-policy: the data model's bound on a work's medium and image credit
+  workDimensions: 60, // not-policy: the data model's bound on a work's dimensions
+  workDescription: 1000, // not-policy: the data model's bound on a work's description
+  workLocation: 40, // not-policy: the data model's bound on a work's location
+  works: 500, // not-policy: a sane bound on the works one exhibition may order at once
+  yearFrom: 1000, // not-policy: the data model's earliest year for a work
+  yearTo: 9999, // not-policy: the data model's latest year for a work
+  email: 254, // not-policy: the longest email address
+  fileId: 64, // not-policy: the longest file id a request may name
 } as const
 
 export interface FestivalDay { operatingDay: string, label: string | null, gridFrom: number | null, gridUntil: number | null, note: string | null }

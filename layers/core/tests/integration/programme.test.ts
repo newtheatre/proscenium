@@ -19,7 +19,7 @@ import deleteProduction from '../../server/api/core/productions/[id]/index.delet
 import duplicateProduction from '../../server/api/core/productions/[id]/duplicate.post'
 import { productionBySlug } from '../../server/services'
 import { resetRateLimits } from '#kit/ratelimit'
-import { call, env, inContext, person, rows, server } from '../../../../tests/integration/helpers'
+import { call, env, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
 
 // Nothing in these tests sells tickets, so a production needs a booking link to publish (Matt, 2026-11-17).
 const BOOKING = 'https://tickets.example/book'
@@ -102,6 +102,22 @@ describe('productions', () => {
     expect(p).toMatchObject({ slug: 'the-cherry-orchard', state: 'draft', creditsPublic: true, kind: 'own' })
     const again = await production({ title: 'The Cherry Orchard' })
     expect((await read(again)).production.slug).toBe('the-cherry-orchard-2')
+  })
+
+  it('publish only when every module guarding a publish lets it through, saying which refused', async () => {
+    await setModule('gatekeep', true)
+    try {
+      const id = await production({ title: 'Unlicensed Hamlet' })
+      await ready(id)
+      expect((await req('POST', `/api/core/productions/${id}/publish`)).body).toMatchObject({ code: 'gatekeep.unlicensed', reason: 'Unlicensed Hamlet has no licence yet.' })
+      expect((await read(id)).production.state).toBe('draft')
+      const other = await production({ title: 'Licensed Hamlet' })
+      await ready(other)
+      expect((await req('POST', `/api/core/productions/${other}/publish`)).status).toBe(200)
+    }
+    finally {
+      await setModule('gatekeep', false)
+    }
   })
 
   it('need the abilities, and a grant on one production edits that one only', async () => {

@@ -195,3 +195,14 @@ export async function performanceTotals(module: string, performances: SQL): Prom
     GROUP BY e.performance_id, e.currency, p.kind`)
   return rows.map(r => ({ performanceId: r.performance_id, currency: r.currency, kind: r.kind, creditsMinor: r.credits, taxMinor: r.tax }))
 }
+
+export interface Taking { module: string, systemKey: string | null, postingKind: string, currency: string, creditsMinor: number }
+
+/** A production's sealed entries posted by `asOf`, by account and kind of posting, credits less debits: what a settlement reads (Companies S2). */
+export async function productionTakings(productionId: string, asOf: number): Promise<Taking[]> {
+  const rows = await all<{ module: string, system_key: string | null, kind: string, currency: string, credits: number }>(
+    `SELECT a.module, a.system_key, p.kind, e.currency, -sum(e.amount_minor) AS credits
+      FROM finance_entries e JOIN finance_postings p ON p.id = e.posting_id JOIN finance_accounts a ON a.id = e.account_id
+      WHERE e.production_id = ? AND p.posted_at <= ? AND ${SEALED} GROUP BY a.module, a.system_key, p.kind, e.currency`, productionId, asOf)
+  return rows.map(r => ({ module: r.module, systemKey: r.system_key, postingKind: r.kind, currency: r.currency, creditsMinor: r.credits }))
+}

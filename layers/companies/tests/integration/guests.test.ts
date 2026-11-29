@@ -1,18 +1,24 @@
-// CO-04 and BO-75 (part 8, last-guest-place-once): two contacts naming the last guest place at once
-// leave one guest issued complimentary tickets and the other told it has gone.
+// CO-04, CO-27, CO-28 and BO-75 (part 8, last-guest-place-once): two contacts naming the last guest place
+// at once leave one guest issued complimentary tickets; withdrawing one cancels them and frees the place.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { newId, setAccessProvider, setClock } from '#kit'
 import type { Actor } from '#kit'
 import { call, person, rows, server, setModule, testAccess } from '../../../../tests/integration/helpers'
 import { house, NOV_16, ready, type House } from '../../../box-office/tests/integration/stage'
 import guestsPost from '../../server/api/companies/allocations/[id]/guests.post'
+import guestsGet from '../../server/api/companies/engagements/[id]/guests.get'
+import withdrawPost from '../../server/api/companies/guests/[id]/withdraw.post'
 
-const app = server({ 'POST /api/companies/allocations/:id/guests': guestsPost })
+const app = server({
+  'POST /api/companies/allocations/:id/guests': guestsPost,
+  'GET /api/companies/engagements/:id/guests': guestsGet,
+  'POST /api/companies/guests/:id/withdraw': withdrawPost,
+})
 
 let h: House
 
-async function req<T = any>(actor: Actor, path: string, body: unknown): Promise<{ status: number, body: T }> {
-  const response = await call(app, 'POST', path, { actor, body, headers: { 'idempotency-key': newId('req') } })
+async function req<T = any>(actor: Actor, path: string, body?: unknown): Promise<{ status: number, body: T }> {
+  const response = await call(app, body === undefined ? 'GET' : 'POST', path, { actor, body, headers: { 'idempotency-key': newId('req') } })
   return { status: response.status, body: await response.json() as T }
 }
 
@@ -73,5 +79,35 @@ describe('guest places (CO-04, BO-75)', () => {
     expect((await req(box, `/api/companies/allocations/${id}/guests`, { name: 'Guest Four', email: 'guest.four@example.org', places: 3 })).body.code).toBe('companies.allocation.full')
     expect((await req(box, `/api/companies/allocations/${id}/guests`, { name: 'Guest Four', email: 'guest.four@example.org', places: 2 })).status).toBe(200)
     expect(await rows('SELECT count(*) AS n FROM box_office_order_lines WHERE order_id = (SELECT order_ref FROM companies_guests WHERE allocation_id = ?)', id)).toEqual([{ n: 2 }])
+  })
+})
+
+describe('withdrawing a guest (CO-28, L4)', () => {
+  it('cancels their tickets and gives the place back, once', async () => {
+    const ada = await account()
+    const { id, engagementId } = await allocation(1, [ada])
+    const guestId = (await req(ada, `/api/companies/allocations/${id}/guests`, { name: 'Guest Five', email: 'guest.five@example.org' })).body.guestId
+    const seen = (await req(ada, `/api/companies/engagements/${engagementId}/guests`)).body
+    expect(seen).toMatchObject({ canName: true, canManage: false, issuer: true, allocations: [{ id, places: 1, named: 1, guests: [{ id: guestId, name: 'Guest Five', places: 1, state: 'issued' }] }] })
+
+    expect((await req(ada, `/api/companies/guests/${guestId}/withdraw`, {})).status).toBe(200)
+    expect((await req(ada, `/api/companies/guests/${guestId}/withdraw`, {})).body.code).toBe('companies.guest.withdrawn')
+    expect(await rows('SELECT named FROM companies_allocations WHERE id = ?', id)).toEqual([{ named: 0 }])
+    const [guest] = await rows<{ order_ref: string, state: string }>('SELECT order_ref, state FROM companies_guests WHERE id = ?', guestId)
+    expect(guest!.state).toBe('withdrawn')
+    expect(await rows('SELECT state FROM box_office_orders WHERE id = ?', guest!.order_ref)).toEqual([{ state: 'cancelled' }])
+    expect((await req(ada, `/api/companies/engagements/${engagementId}/guests`)).body.allocations[0].guests).toEqual([])
+    expect((await req(ada, `/api/companies/allocations/${id}/guests`, { name: 'Guest Six', email: 'guest.six@example.org' })).status).toBe(200)
+  })
+
+  it('closes for a contact at the deadline, but not for the box office', async () => {
+    const ada = await account()
+    const { id } = await allocation(2, [ada], NOV_16 + 60_000)
+    const guestId = (await req(ada, `/api/companies/allocations/${id}/guests`, { name: 'Guest Seven', email: 'guest.seven@example.org' })).body.guestId
+    setClock(NOV_16 + 120_000)
+    expect((await req(ada, `/api/companies/guests/${guestId}/withdraw`, {})).body.code).toBe('companies.allocation.closed')
+    expect((await req(person([]), `/api/companies/guests/${guestId}/withdraw`, {})).status).toBe(403)
+    expect((await req(person(['companies.allocation.manage']), `/api/companies/guests/${guestId}/withdraw`, {})).status).toBe(200)
+    setClock(NOV_16)
   })
 })

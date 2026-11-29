@@ -21,6 +21,7 @@ Checked against every prefix declared in `layers/*` and every spec on `next` (23
 | `cps` | `companies_settlements` | One version of a settlement |
 | `cpsl` | `companies_settlement_lines` | One line of a settlement |
 | `cpsp` | `companies_settlement_payments` | Money recorded against a settlement when Invoices is off |
+| `cpm` | `companies_merges` | One merge of a duplicate company, and its undo |
 
 ## Record types
 
@@ -247,6 +248,18 @@ Checked against every prefix declared in `layers/*` and every spec on `next` (23
 | `intent_id` | text | Payments intent id | internal | keep |  |
 | `posting_id` | text | Finance posting id | internal | keep |  |
 | `recorded_by` | account | actor | internal | keep |  |
+
+**`companies_merges`**: realm operational; no subject; append-only except `undone_at` and `undone_by` (rule G5).
+
+| Column | Type | Constraints | Class | On erasure | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `id` | id | primary key | internal | keep |  |
+| `survivor_id` | ref `companies_companies` | not null; not `merged_id` | internal | keep | The company kept |
+| `merged_id` | ref `companies_companies` | not null | internal | keep | The duplicate, now archived with `merged_into_id` set |
+| `moved` | text | JSON: the engagement and contact ids moved, the contacts ended because the person already acted for the survivor, the duplicate's primary contact and when it was archived before | internal | keep | What an undo puts back |
+| `merged_by` | account | actor; nullable | internal | keep |  |
+| `undone_at` | timestamp |  | internal | keep |  |
+| `undone_by` | account | actor; nullable | internal | keep |  |
 
 ## Ledger accounts
 
