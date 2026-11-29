@@ -44,8 +44,9 @@ export async function headcountFor(performanceIds: string[]): Promise<Record<str
 }
 
 /** Whether the counter offers Out: for drop-in performances, or everywhere once the setting is on (HC3). */
-export async function countsOut(_performanceId: string): Promise<boolean> {
-  return !!(await useSetting('box-office.door.count-out'))
+export async function countsOut(performanceId: string): Promise<boolean> {
+  if (await useSetting('box-office.door.count-out')) return true
+  return !!(await first<{ one: number }>('SELECT 1 AS one FROM core_performances WHERE id = ? AND shape = \'drop-in\'', performanceId))
 }
 
 export type TapItem
