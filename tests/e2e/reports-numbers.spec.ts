@@ -4,12 +4,16 @@ import { test, expect, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
 const as = (actor: object) => ({ extraHTTPHeaders: { 'x-test-actor': JSON.stringify(actor) } })
-const maker = { kind: 'person', accountId: 'acc_numbersmaker', name: 'Max Maker', assurance: 'strong', reassertedAt: Date.now(), grants: ['core.production.view', 'core.production.create'].map(ability => ({ ability, via: 'test' })) }
+const maker = { kind: 'person', accountId: 'acc_numbersmaker', name: 'Max Maker', assurance: 'strong', reassertedAt: Date.now(), grants: ['core.production.view', 'core.production.create', 'core.modules.manage'].map(ability => ({ ability, via: 'test' })) }
 let mine = ''
 let theirs = ''
 
 test.beforeAll(async ({ playwright }) => {
   const api = await playwright.request.newContext({ baseURL: 'http://localhost:8788', ...as(maker) })
+  for (const id of ['finance', 'payments', 'box-office', 'reports']) {
+    const on = await api.put(`/api/core/modules/${id}`, { data: { on: true } })
+    expect(on.ok(), `${id}: ${await on.text()}`).toBe(true)
+  }
   const RUN = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
   mine = (await (await api.post('/api/core/productions', { data: { title: `Counted Play ${RUN}`, kind: 'own' } })).json()).id
   theirs = (await (await api.post('/api/core/productions', { data: { title: `Other Play ${RUN}`, kind: 'own' } })).json()).id
