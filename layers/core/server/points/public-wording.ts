@@ -2,11 +2,12 @@
 // festival's "event" for production. Staff screens never change.
 export const WORDING_TERMS = ['production', 'productions', 'performance', 'performances', 'season', 'seasons', 'company', 'companies'] as const
 export type WordingTerm = typeof WORDING_TERMS[number]
-/** Each term a contributor changes, as a translation key holding the word in lower case. */
+/** Each term a contributor changes, in lower case: a translation key, or the word itself when no catalogue has that key. */
 export type Wording = Partial<Record<WordingTerm, string>>
 
 export interface PublicWording {
   /** One cheap read: whether these words are this season's. */
   appliesTo: (seasonId: string) => Promise<boolean>
-  terms: Wording
+  /** Fixed words, or a season's own (a festival's words are on its row). */
+  terms: Wording | ((seasonId: string) => Promise<Wording>)
 }
