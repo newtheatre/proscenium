@@ -43,11 +43,16 @@ export default defineModule({
   records: defineRecords('fundraising', {
     fund: { table: 'fundraising_funds' },
     campaign: { table: 'fundraising_campaigns' },
-    donation: { table: 'fundraising_donations' },
+    donation: { table: 'fundraising_donations', owner: 'account_id' },
   }),
   abilities: defineAbilities('fundraising', {
     // Gifts and their donors' names; every read is audited.
     'donation.view': ability({ on: 'fundraising.donation', fresh: false, audit: 'read', implies: ['core.account.find'] }),
+    // D6, D7: never on one's own gift.
+    'donation.refund': ability({ on: 'fundraising.donation', risk: 'privileged', owner: 'refuses', implies: ['donation.view'] }),
+    'donation.correct': ability({ on: 'fundraising.donation', risk: 'privileged', owner: 'refuses', implies: ['donation.view'] }),
+    // FR-16: a cheque, a transfer or a gift made elsewhere, received at once.
+    'donation.record': ability({ risk: 'privileged', implies: ['donation.view'] }),
     'fund.manage': ability({ risk: 'privileged' }),
     'campaign.manage': ability({ on: 'fundraising.campaign' }),
     'settings.manage': ability({ risk: 'privileged' }),
@@ -67,7 +72,7 @@ export default defineModule({
       'fundraising.campaign.closed': event({ version: 1, payload: z.object({ campaignId: z.string() }), internal: false }),
       'fundraising.campaign.target-reached': event({ version: 1, payload: z.object({ campaignId: z.string() }), internal: false }),
     },
-    listens: { 'core.module.enabled': 'default-fund', 'fundraising.donation.received': 'campaign-target' },
+    listens: { 'core.module.enabled': 'default-fund', 'fundraising.donation.received': 'campaign-target', 'core.production.cancelled': 'production-cancelled' },
   },
 
   tasks: {
@@ -107,7 +112,21 @@ export default defineModule({
           body: 'The campaign **{{ campaign }}** has reached its target of {{ target }}.',
         },
       },
+    }, {
+      // Part 5: a cancelled show's open campaigns close.
+      id: 'fundraising.campaign-closed-cancelled',
+      category: 'transactional' as const,
+      side: 'members' as const,
+      channels: ['email' as const, 'inbox' as const],
+      variables: { campaign: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: '{{ campaign }} has closed',
+          body: 'The show the campaign **{{ campaign }}** was for has been cancelled, so the campaign has closed and takes no more gifts. Its page stays up, pointing donors to its fund.',
+        },
+      },
     }],
+    'core.record-tab': [{ id: 'fundraising.production', record: 'core.production', ability: 'fundraising.campaign.manage', component: 'FundraisingProductionTab', order: 60 }],
     'core.navigation': [
       { id: 'fundraising.donations', menu: 'console', group: 'money', section: 'everyday', to: '/console/fundraising/donations', icon: 'i-lucide-hand-heart', ability: 'fundraising.donation.view', order: 92 },
       { id: 'fundraising.campaigns', menu: 'console', group: 'money', section: 'everyday', to: '/console/fundraising/campaigns', icon: 'i-lucide-megaphone', ability: 'fundraising.campaign.manage', order: 93 },

@@ -23,6 +23,7 @@ export interface Donation extends DonationLine {
   message: string | null
   intentId: string | null
   giftAidReason: string | null
+  howReceived: string | null
   createdAt: number
 }
 
@@ -48,6 +49,6 @@ export async function listDonations(query: z.infer<typeof donationQuery>): Promi
 export async function getDonation(id: string): Promise<Donation> {
   const row = await first<Donation>(
     `SELECT ${LINE}, d.fund_id AS fundId, d.campaign_id AS campaignId, (SELECT title FROM fundraising_campaigns WHERE id = d.campaign_id) AS campaign, d.account_id AS accountId, d.contact_email AS email, d.acknowledge_as AS acknowledgeAs,
-       d.message, d.intent_id AS intentId, d.gift_aid_reason AS giftAidReason, d.created_at AS createdAt ${FROM} WHERE d.id = ?`, id)
+       d.message, d.intent_id AS intentId, d.gift_aid_reason AS giftAidReason, d.how_received AS howReceived, d.created_at AS createdAt ${FROM} WHERE d.id = ?`, id)
   return row ?? refuse('core.not-found', 'There is no gift with that reference.', { status: 404 })
 }
