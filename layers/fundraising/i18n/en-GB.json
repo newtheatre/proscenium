@@ -783,5 +783,16 @@
   "fundraising.sponsor-logo.description": "Description",
   "fundraising.sponsor-logo.description-help": "Read out to people who cannot see {file}.",
   "fundraising.sponsor-logo.description-needed": "Describe the logo before using it.",
-  "fundraising.sponsor-logo.default-alt": "{sponsor} logo"
+  "fundraising.sponsor-logo.default-alt": "{sponsor} logo",
+  "fundraising.settings.desk.enabled.label": "Take gifts at the till",
+  "fundraising.settings.desk.enabled.help": "Shows the Donation panel in the till, for a gift alone or beside other items.",
+  "fundraising.abilities.donation.take.label": "Take a gift at the till",
+  "fundraising.desk.label": "Donation",
+  "fundraising.desk.tab": "Gift",
+  "fundraising.desk.fund": "Fund",
+  "fundraising.desk.fund-help": "Leave it for the theatre's general fund unless the donor names another.",
+  "fundraising.desk.email": "Donor's email",
+  "fundraising.desk.email-help": "Optional. We send the thanks there, with a link to add Gift Aid.",
+  "fundraising.desk.email-wrong": "Check the email address.",
+  "fundraising.settings-sections.desk": "Gifts at the till"
 }
