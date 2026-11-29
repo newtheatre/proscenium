@@ -1,7 +1,7 @@
 // Invoices and exports (third round, spec 9). Exports (IE-01 to IE-06): profiles that map Finance's
 // accounts to another set of books' codes, the students' union return, and every file taken. Invoices
 // out (IE-07 to IE-09, IE-13, IE-14, IE-31): series, drafts, issue and payments received. Bills follow.
-import { ability, code, defineAbilities, defineModule, defineRecords, defineSettings, event, setting } from '#kit'
+import { ability, code, defineAbilities, defineModule, defineRecords, defineSettingRules, defineSettings, event, job, setting, task } from '#kit'
 import { z } from 'zod'
 import { tables } from './server/db/schema'
 
@@ -28,9 +28,23 @@ export default defineModule({
     'issue.second-person-over': setting.money({ unset: true, min: 100, max: 100000000, change, audience: 'staff' }),
     // Printed on every invoice for a bank transfer. Not a secret.
     'pay.bank-details': setting.text({ unset: true, maxLength: 400, multiline: true, change, audience: 'staff' }),
+    // How long the link on an invoice and its reminders works; a send after it lapses makes a new one.
+    'pay.link-valid-for': setting.duration({ default: '180d', min: '30d', max: '730d', change, audience: 'staff' }),
+    // Off stops every scheduled reminder; one sent by hand still goes.
+    'reminders.enabled': setting.boolean({ default: true, change, audience: 'staff' }),
+    // Before the due date; nothing before it when 0d.
+    'reminders.before-due': setting.duration({ default: '3d', min: '0d', max: '30d', change, audience: 'staff' }),
+    'reminders.first-after': setting.duration({ default: '7d', min: '1d', max: '60d', change, audience: 'staff' }),
+    'reminders.second-after': setting.duration({ default: '21d', min: '1d', max: '120d', change, audience: 'staff' }),
+    // The theatre's local time the day's reminders go from.
+    'reminders.send-at': setting.time({ default: '10:00', min: '07:00', max: '20:00', change, audience: 'staff' }),
+    // How long past its due date an invoice must be before it may be written off (I-26).
+    'write-off.min-overdue': setting.duration({ default: '90d', min: '0d', max: '730d', change, audience: 'staff' }),
     // How long an issued invoice keeps its party's details after the end of its finance year.
     'records.keep-for': setting.duration({ default: '2192d', min: '2192d', max: '3653d', change, audience: 'staff', onChange: 'confirm' }),
   }),
+
+  settingRules: defineSettingRules('invoicing', [{ id: 'second-after-first', check: s => (s['reminders.second-after'] as number) > (s['reminders.first-after'] as number) }]),
 
   records: defineRecords('invoicing', {
     'export-profile': { table: 'invoicing_export_profiles' },
@@ -50,6 +64,16 @@ export default defineModule({
     'invoice.issue': ability({ on: 'invoicing.invoice', risk: 'privileged', implies: ['invoice.draft'] }),
     // A bank transfer or cheque received, through Payments' office channel (I-21).
     'payment.record': ability({ on: 'invoicing.invoice', risk: 'privileged', implies: ['invoice.view'] }),
+    // Bills in: whoever logs one sees bills; approving is never one's own, an Owner included (I-10, R3-17).
+    'bill.view': ability({ on: 'invoicing.invoice', fresh: false, audit: 'read' }),
+    'bill.log': ability({ implies: ['bill.view'] }),
+    // A credit note against an invoice or bill; never on one the actor issued, an Owner included (I-27, R3-17).
+    'invoice.credit': ability({ on: 'invoicing.invoice', risk: 'privileged', implies: ['invoice.view'] }),
+    // Writes off what is outstanding; never by whoever issued it, an Owner included (I-26).
+    'invoice.write-off': ability({ on: 'invoicing.invoice', risk: 'privileged', implies: ['invoice.view'] }),
+    'bill.approve': ability({ on: 'invoicing.invoice', risk: 'privileged', implies: ['bill.view'] }),
+    // Records that bad debt relief on a written-off VAT invoice was claimed, so the report lists it once (I-45).
+    'vat.claim': ability({ on: 'invoicing.invoice', risk: 'privileged', implies: ['invoice.view'] }),
   }),
 
   tables,
@@ -59,9 +83,21 @@ export default defineModule({
       'invoicing.export.taken': event({ version: 1, payload: z.object({ runId: z.string(), profileId: z.string() }), internal: false }),
       'invoicing.invoice.issued': event({ version: 1, payload: z.object({ invoiceId: z.string(), kind: z.enum(['invoice', 'credit_note']), totalMinor: z.number().int() }), internal: false }),
       // Nothing left outstanding (I-23), carrying the source record so an owner can update its own.
+      'invoicing.invoice.credited': event({ version: 1, payload: z.object({ invoiceId: z.string(), creditNoteId: z.string(), amountMinor: z.number().int() }), internal: false }),
+      'invoicing.invoice.written-off': event({ version: 1, payload: z.object({ invoiceId: z.string(), amountMinor: z.number().int() }), internal: false }),
+      'invoicing.bill.approved': event({ version: 1, payload: z.object({ invoiceId: z.string(), totalMinor: z.number().int() }), internal: false }),
       'invoicing.invoice.paid': event({ version: 1, payload: z.object({ invoiceId: z.string(), sourceModule: code().nullable(), sourceType: code().nullable(), sourceId: z.string().nullable() }), internal: false }),
     },
     listens: { 'core.module.enabled': 'starter-profile' },
+  },
+
+  jobs: {
+    // After issue: the PDF from the frozen row, then the email when it was asked for (I-16, I-17).
+    'invoicing.after-issue': job({ payload: z.object({ invoiceId: z.string(), send: z.boolean(), byId: z.string().nullable() }), retries: 8 }),
+  },
+  tasks: {
+    // Each open invoice's reminders before and after it falls due, once the day's sending time passes (I-31).
+    'invoicing.send-reminders': task({ every: '1h' }),
   },
 
   contributes: {
@@ -73,11 +109,74 @@ export default defineModule({
       { id: 'other-income', name: 'Other income', kind: 'income' },
       { id: 'general-expenses', name: 'General expenses', kind: 'expense' },
     ],
+    // I-40: the receivable and payable agree with what is outstanding; and no profile leaves an account with entries uncoded.
+    'core.health-check': [{ id: 'invoicing.ledger-agrees', file: 'ledger-agrees' }, { id: 'invoicing.unmapped-accounts', file: 'unmapped-accounts' }],
     'core.record-resolver': [{ id: 'invoicing.export-profile', file: 'export-profile' }, { id: 'invoicing.invoice', file: 'invoice' }, { id: 'invoicing.series', file: 'series' }],
     // Money received against an invoice: the receivable is credited and the payment allocated (I-20, I-21).
     'payments.settlement': [{ id: 'invoicing' }],
+    // Money paid out for a bill: Creditors debited and the payment allocated (IE-22, IE-23).
+    'payments.disbursement': [{ id: 'invoicing' }],
+    // The PDF of an issued invoice, made by the server and read by whoever may see the invoice.
+    'core.file-slot': [
+      { id: 'invoicing.invoice-pdf', owner: 'invoicing.invoice', ability: 'invoicing.invoice.view', accepts: ['pdf' as const], limit: 'core.files.document-limit', access: 'record' as const, textClass: 'personal' as const, clean: false, source: 'server' as const },
+      // The supplier's own invoice, uploaded with the bill and required before it is submitted (I-11).
+      { id: 'invoicing.bill-file', owner: 'invoicing.invoice', ability: 'invoicing.bill.log', accepts: ['pdf' as const, 'png' as const, 'jpeg' as const], limit: 'core.files.document-limit', access: 'record' as const, textClass: 'personal' as const, clean: true, source: 'upload' as const },
+    ],
+    'core.file-access': [{ id: 'invoicing.invoice', file: 'invoice' }],
+    'core.notification-type': [{
+      id: 'invoicing.invoice',
+      category: 'transactional' as const,
+      side: 'audience' as const,
+      channels: ['email' as const],
+      // The link opens the invoice without signing in, so it is sealed.
+      variables: { number: 'text' as const, amount: 'text' as const, due: 'text' as const, link: 'sealed' as const },
+      wording: {
+        'en-GB': {
+          subject: 'Invoice {{ number }} from {{ theatre }}',
+          body: 'Please find invoice **{{ number }}** from {{ theatre }} for **{{ amount }}**, due by {{ due }}.\n\n[See the invoice and how to pay]({{ link }})\n\nYou can download a PDF copy from the same page.',
+        },
+      },
+    }, {
+      id: 'invoicing.reminder',
+      category: 'transactional' as const,
+      side: 'audience' as const,
+      channels: ['email' as const],
+      variables: { number: 'text' as const, amount: 'text' as const, due: 'text' as const, link: 'sealed' as const },
+      wording: {
+        'en-GB': {
+          subject: 'Reminder: invoice {{ number }} from {{ theatre }}',
+          body: 'This is a reminder that **{{ amount }}** is still to pay on invoice **{{ number }}** from {{ theatre }}, due by {{ due }}.\n\n[See the invoice and how to pay]({{ link }})\n\nIf you have paid in the last few days, thank you, and please ignore this message.',
+        },
+      },
+    }, {
+      // A bill submitted for approval, to everyone who may approve it but whoever logged it (IE-20).
+      id: 'invoicing.bill-waiting',
+      category: 'transactional' as const,
+      side: 'members' as const,
+      channels: ['email' as const, 'inbox' as const],
+      variables: { supplier: 'text' as const, amount: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: 'A bill from {{ supplier }} is waiting for approval',
+          body: 'A bill from **{{ supplier }}** for **{{ amount }}** has been submitted and is waiting for someone to approve it or send it back.',
+        },
+      },
+    }],
+    'core.vocabulary': [{
+      id: 'invoicing.write-off-reason',
+      label: 'Reasons for writing off a debt',
+      terms: [
+        { slug: 'customer-gone', label: 'Customer gone' },
+        { slug: 'disputed', label: 'Disputed and settled' },
+        { slug: 'too-small', label: 'Too small to chase' },
+        { slug: 'other', label: 'Other' },
+      ],
+    }],
     'core.navigation': [
       { id: 'invoicing.invoices', menu: 'console', group: 'money', section: 'everyday', to: '/console/invoicing/invoices', icon: 'i-lucide-receipt-text', ability: 'invoicing.invoice.view', order: 88 },
+      { id: 'invoicing.bills', menu: 'console', group: 'money', section: 'everyday', to: '/console/invoicing/bills', icon: 'i-lucide-file-input', ability: 'invoicing.bill.view', order: 89 },
+      { id: 'invoicing.owed', menu: 'console', group: 'money', section: 'everyday', to: '/console/invoicing/owed', icon: 'i-lucide-hourglass', ability: 'invoicing.invoice.view', order: 89 },
+      { id: 'invoicing.vat', menu: 'console', group: 'money', section: 'everyday', to: '/console/invoicing/vat', icon: 'i-lucide-percent', ability: 'invoicing.invoice.view', order: 90 },
       { id: 'invoicing.series', menu: 'admin', group: 'modules', to: '/admin/modules/invoicing/series', icon: 'i-lucide-list-ordered', ability: 'invoicing.settings.manage', order: 31 },
       { id: 'invoicing.exports', menu: 'console', group: 'money', section: 'everyday', to: '/console/invoicing/exports', icon: 'i-lucide-file-spreadsheet', ability: 'invoicing.export.take', order: 90 },
       { id: 'invoicing.export-profiles', menu: 'admin', group: 'modules', to: '/admin/modules/invoicing/exports', icon: 'i-lucide-file-cog', ability: 'invoicing.export.manage', order: 30 },
