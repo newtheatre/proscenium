@@ -19,6 +19,7 @@ import { holdCovers, planCovers, type PlannedCover } from './pass-covers'
 import { judgePasses, letGoBaskets, passEntryTypeId, redeemPasses, type JudgedPass, type PassAsk } from './pass-entries'
 import { WHEELCHAIR_TYPE } from './prices'
 import { offSaleAt } from './sales-close'
+import { extrasOn, type ExtraLine } from './extras'
 
 /**
  * `references`, one for each ticket in turn, are typed in place of signing in, such as student IDs
@@ -287,12 +288,14 @@ export interface BasketView {
   promo: { code: string, savingMinor: number } | null
   /** Passes paid for with this booking: bought here, or an earlier one still owed. Each must be paid now when `reserveUnpaid` is false. */
   passSales: { name: string, priceName: string, amountMinor: number, fresh: boolean, reserveUnpaid: boolean }[]
+  /** What rides in its payment beside the tickets, once checkout has begun, such as a gift. */
+  extras: ExtraLine[]
 }
 
 /** A basket, for whoever holds its token. A lapsed basket holds nothing and says so. */
 export async function basketByToken(orderId: string, token: string): Promise<BasketView | null> {
-  const order = await first<{ id: string, reference: string, state: string, expires_at: number | null, currency: string, total_minor: number }>(
-    'SELECT id, reference, state, expires_at, currency, total_minor FROM box_office_orders WHERE id = ? AND basket_token_hash = ?', orderId, await hashOf(token))
+  const order = await first<{ id: string, reference: string, state: string, expires_at: number | null, currency: string, total_minor: number, intent_id: string | null }>(
+    'SELECT id, reference, state, expires_at, currency, total_minor, intent_id FROM box_office_orders WHERE id = ? AND basket_token_hash = ?', orderId, await hashOf(token))
   if (!order) return null
   const lapsed = order.state === 'basket' && order.expires_at !== null && order.expires_at <= nowMs()
   const lines = lapsed
@@ -316,6 +319,7 @@ export async function basketByToken(orderId: string, token: string): Promise<Bas
     lines: lines.map(l => ({ id: l.id, performanceId: l.performance_id, bandId: l.band_id, ticketTypeId: l.ticket_type_id, amountMinor: l.amount_minor, listMinor: l.list_minor, ...(l.pass ? { pass: l.pass } : {}) })),
     promo: code && saving > 0 ? { code, savingMinor: saving } : null,
     passSales: lapsed ? [] : (await passSalesOn(order.id)).map(s => ({ name: s.name, priceName: s.priceName, amountMinor: s.amountMinor, fresh: s.fresh, reserveUnpaid: s.reserveUnpaid })),
+    extras: await extrasOn(order.intent_id),
   }
 }
 
