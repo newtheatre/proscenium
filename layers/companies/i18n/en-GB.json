@@ -369,6 +369,8 @@
   "companies.history.settlement-answered": "Settlement answered: {to}",
   "companies.history.settlement-approved": "Settlement approved",
   "companies.history.settlement-paid": "Settlement paid",
+  "companies.settlements.notes": "Awards and other notes",
+  "companies.settlements.notes-help": "For information. They are never posted or taken off the balance.",
   "companies.settlements.add-adjustment": "Add an adjustment",
   "companies.settlements.adjustment-label": "What it is for",
   "companies.settlements.adjustments": "Adjustments",

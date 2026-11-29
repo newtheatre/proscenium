@@ -1,12 +1,13 @@
 <!-- One funding award (BC-38): its terms, and the step its state allows. A draft is edited, offered or
      deleted; an offered one records the company's answer or is withdrawn with a note; an accepted one
-     closes. Every answer carries a note of how it came. -->
+     closes. Every answer carries a note of how it came. Claims against it are listed (BC-40). -->
 <script setup lang="ts">
 import type { AwardChoices, AwardTerms } from '../../../../components/BudgetsAwardDialog.vue'
-import type { AwardState } from '../../../../composables/useBudgetText'
+import type { AwardState, ClaimState } from '../../../../composables/useBudgetText'
 
 type Step = 'offer' | 'accept' | 'decline' | 'withdraw' | 'close'
-interface Award extends AwardTerms { companyName: string | null, productionTitle: string, lineName: string, budgetId: string, budgetName: string, currency: string, state: AwardState, respondBy: string | null, note: string | null }
+interface Award extends AwardTerms { companyName: string | null, productionTitle: string, lineName: string, budgetId: string, budgetName: string, currency: string, state: AwardState, respondBy: string | null, note: string | null, claimedMinor: number }
+interface AwardClaim { id: string, number: string | null, state: ClaimState, approvedMinor: number | null, paidMinor: number }
 
 const { t } = useT()
 const { day } = useDates()
@@ -16,7 +17,7 @@ const id = computed(() => String(route.params.id))
 const { $api } = useNuxtApp()
 const { toRefusal } = useRefusal()
 const toast = useToast()
-const { data, status, error, refresh } = await useAPI<{ award: Award }>(() => `/api/budgets/awards/${id.value}`, { key: `budgets:award:${id.value}` })
+const { data, status, error, refresh } = await useAPI<{ award: Award, claims: AwardClaim[] }>(() => `/api/budgets/awards/${id.value}`, { key: `budgets:award:${id.value}` })
 const { data: choices } = await useAPI<AwardChoices>('/api/budgets/awards', { key: 'budgets:awards' })
 const award = computed(() => data.value?.award)
 const editing = ref(false)
@@ -69,6 +70,7 @@ const facts = computed(() => {
     { label: t('budgets.screens.awards.company'), value: a.companyName ?? t('budgets.screens.awards.unknown-company') },
     { label: t('budgets.screens.awards.production'), value: a.productionTitle },
     { label: t('budgets.screens.awards.amount'), value: text.money(a.amountMinor, a.currency) },
+    ...(['accepted', 'closed'].includes(a.state) ? [{ label: t('budgets.screens.awards.claimed'), value: text.money(a.claimedMinor, a.currency) }] : []),
     { label: t('budgets.screens.awards.line'), value: `${a.budgetName}: ${a.lineName}`, to: `/console/budgets/${a.budgetId}` },
     { label: t('budgets.screens.awards.paid-as'), value: t(`budgets.screens.awards.paid-as-options.${a.paidAs}`) },
     { label: t('budgets.screens.awards.claim-by'), value: a.claimBy ? day(a.claimBy) : t('budgets.screens.awards.no-claim-by') },
@@ -107,6 +109,26 @@ const facts = computed(() => {
           <p class="whitespace-pre-line text-sm">
             {{ award.conditions }}
           </p>
+        </PageSection>
+        <PageSection
+          v-if="data?.claims.length"
+          :title="t('budgets.screens.awards.claims')"
+        >
+          <ul class="divide-y divide-default">
+            <li
+              v-for="claim in data.claims"
+              :key="claim.id"
+              class="flex items-center justify-between gap-4 py-2"
+            >
+              <ULink :to="`/console/budgets/claims/${claim.id}`">
+                {{ claim.number ?? t('budgets.screens.awards.unnumbered') }}
+              </ULink>
+              <span class="flex items-center gap-3">
+                <span class="tabular-nums">{{ text.money(claim.approvedMinor ?? 0, award.currency) }}</span>
+                <StatusBadge v-bind="text.claimState(claim.state)" />
+              </span>
+            </li>
+          </ul>
         </PageSection>
         <PageSection
           v-if="award.note"

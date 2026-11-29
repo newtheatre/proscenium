@@ -133,7 +133,7 @@ async function approvedRequests(budgetId: string): Promise<{ lineId: string, amo
     `SELECT lineId, sum(amountMinor) AS amountMinor FROM (
       SELECT r.line_id AS lineId, r.amount_minor - r.fulfilled_minor AS amountMinor FROM budgets_spending_requests r
         WHERE r.state = 'approved' AND r.line_id IN (SELECT id FROM budgets_lines WHERE budget_id = ?1)
-      UNION ALL SELECT a.line_id, a.amount_minor FROM budgets_awards a
+      UNION ALL SELECT a.line_id, a.amount_minor - a.claimed_minor FROM budgets_awards a
         WHERE a.state = 'accepted' AND a.line_id IN (SELECT id FROM budgets_lines WHERE budget_id = ?1)
     ) GROUP BY lineId`, budgetId)
 }

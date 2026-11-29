@@ -28,6 +28,7 @@ async function send() {
     <div class="space-y-4">
       <RefusalNotice :refusal="refusal" />
       <CompaniesSettlementLines :version="current" />
+      <CompaniesSettlementNotes :notes="data?.notes ?? []" />
       <div
         v-if="current.state === 'proposed' && data?.canAnswer"
         class="flex flex-wrap gap-2"
