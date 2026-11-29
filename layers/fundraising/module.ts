@@ -15,7 +15,7 @@ export default defineModule({
   switchable: true,
   requires: ['payments', 'finance'],
   // A sponsorship is invoiced through Invoices when it is on (FR-32); without it its payment is banked.
-  uses: ['invoicing', 'public-site', 'companies'],
+  uses: ['invoicing', 'public-site', 'companies', 'communications'],
 
   settings: defineSettings('fundraising', {
     // The amount buttons on the Give page, in minor units.
