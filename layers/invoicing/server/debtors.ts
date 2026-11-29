@@ -61,3 +61,15 @@ export async function creditors(): Promise<{ currency: string | null, owedMinor:
     bills,
   }
 }
+
+export interface ParentBodyPayment { id: string, number: string, name: string, paidOn: string, amountMinor: number, reference: string | null }
+
+/** S5's "Paid by the parent body": each payment the parent body made for a bill, newest first, so a society can give the union one list (IE-23). */
+export async function paidByParentBody(): Promise<ParentBodyPayment[]> {
+  return all<ParentBodyPayment>(
+    `SELECT i.id, i.number, i.bill_to_name AS name, d.paid_on AS paidOn, d.amount_minor AS amountMinor, d.reference
+      FROM payments_disbursements d JOIN invoicing_invoices i ON i.id = d.owner_record
+      WHERE d.owner_module = 'invoicing' AND d.method = 'parent-body' AND d.reverses_id IS NULL
+        AND NOT EXISTS (SELECT 1 FROM payments_disbursements r WHERE r.reverses_id = d.id)
+      ORDER BY d.paid_on DESC, d.created_at DESC LIMIT 500`) // not-policy: a screen's bound
+}

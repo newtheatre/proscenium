@@ -18,6 +18,8 @@ import approvePost from '../../server/api/invoicing/bills/[id]/approve.post'
 import creditorsGet from '../../server/api/invoicing/creditors.get'
 import vatGet from '../../server/api/invoicing/vat/index.get'
 import returnPost from '../../server/api/invoicing/bills/[id]/return.post'
+import payPost from '../../server/api/invoicing/bills/[id]/pay.post'
+import reversePost from '../../../payments/server/api/payments/disbursements/[id]/reverse.post'
 import { call, deliver, env, inContext, person, rows, server, setModule, testAccess } from '../../../../tests/integration/helpers'
 
 const NOV_24 = Date.UTC(2026, 10, 24, 12)
@@ -35,12 +37,15 @@ const handle = server({
   'POST /api/invoicing/bills/:id/return': returnPost,
   'GET /api/invoicing/creditors': creditorsGet,
   'GET /api/invoicing/vat': vatGet,
+  'POST /api/invoicing/bills/:id/pay': payPost,
+  'POST /api/payments/disbursements/:id/reverse': reversePost,
 })
 const logger = person(['invoicing.bill.log'])
 // Holds every bill ability, as an Owner would; still never approves a bill they logged.
 const treasurer = person(['invoicing.bill.log', 'invoicing.bill.approve'])
 const approver = person(['invoicing.bill.approve'])
 const viewer = person(['invoicing.bill.view'])
+const payer = person(['invoicing.bill.view', 'payments.disbursement.record'])
 
 async function commit<T>(fn: (unit: ReturnType<typeof createUnit>) => Promise<T>): Promise<T> {
   return inContext(async () => {
@@ -284,5 +289,58 @@ describe('the list', () => {
     expect(forViewer).toMatchObject({ canLog: false, canApprove: false })
     expect((await json('POST', '/api/invoicing/bills', { party: { kind: 'one-off' }, billToName: 'X', lines: [] }, viewer)).status).toBe(403)
     expect(env).toBeDefined()
+  })
+})
+
+describe('paying a bill (IE-22, IE-23)', () => {
+  const balance = async (key: string) => (await rows<{ total: number }>(
+    'SELECT coalesce(sum(e.amount_minor), 0) AS total FROM finance_entries e JOIN finance_accounts a ON a.id = e.account_id WHERE a.system_key = ?', key))[0]!.total
+  async function approved(): Promise<string> {
+    const id = await submitted()
+    const shown = (await bill(id)).bill
+    expect((await json('POST', `/api/invoicing/bills/${id}/approve`, { version: shown.version, expectedTotalMinor: shown.totalMinor }, approver)).status).toBe(200)
+    return id
+  }
+  const pay = (id: string, body: Record<string, unknown>) => json('POST', `/api/invoicing/bills/${id}/pay`, { paidOn: '2026-11-24', ...body }, payer)
+  let paid = ''
+
+  it('records part and then the rest, debiting Creditors, and closes the bill once nothing is owed', async () => {
+    paid = await approved()
+    const shown = await bill(paid, payer)
+    expect(shown.pay).toMatchObject({ methods: ['bank-transfer', 'cheque', 'theatre-card', 'petty-cash', 'parent-body'], payee: null })
+    const [payable, bank, parent] = [await balance('invoicing.payable'), await balance('payments.bank'), await balance('payments.parent-body')]
+    expect((await pay(paid, { amountMinor: 5000, method: 'bank-transfer', reference: 'BACS 118' })).status).toBe(200)
+    expect((await bill(paid, payer)).bill).toMatchObject({ state: 'open', allocatedMinor: 5000 })
+    const over = await pay(paid, { amountMinor: 8000, method: 'parent-body' })
+    expect([over.status, over.body.code]).toEqual([409, 'invoicing.bill.over'])
+    expect((await pay(paid, { amountMinor: 7000, method: 'parent-body' })).status).toBe(200)
+    const after = await bill(paid, payer)
+    expect(after.bill).toMatchObject({ state: 'closed', allocatedMinor: 12000 })
+    expect(after.pay).toBeNull()
+    expect(after.payments.map((p: { method: string, amountMinor: number }) => [p.method, p.amountMinor])).toEqual([['bank-transfer', 5000], ['parent-body', 7000]])
+    expect([await balance('invoicing.payable') - payable, await balance('payments.bank') - bank, await balance('payments.parent-body') - parent]).toEqual([12000, -5000, -7000])
+  })
+
+  it('refuses a bill not yet approved, and someone who may only see bills', async () => {
+    const id = await submitted()
+    const early = await pay(id, { amountMinor: 1000, method: 'cheque' })
+    expect([early.status, early.body.code]).toEqual([409, 'invoicing.bill.not-open'])
+    const viewerTry = await json('POST', `/api/invoicing/bills/${paid}/pay`, { amountMinor: 1000, method: 'cheque', paidOn: '2026-11-24' }, viewer)
+    expect(viewerTry.status).toBe(403)
+  })
+
+  it('lists what the parent body paid on We owe, and reopens a bill whose payment is reversed', async () => {
+    const owed = (await json('GET', '/api/invoicing/creditors', undefined, viewer)).body
+    expect(owed.parentBody.filter((p: { id: string }) => p.id === paid).map((p: { amountMinor: number }) => p.amountMinor)).toEqual([7000])
+    const parentPayment = (await bill(paid, payer)).payments.find((p: { method: string }) => p.method === 'parent-body')
+    expect((await json('POST', `/api/payments/disbursements/${parentPayment.id}/reverse`, {}, payer)).status).toBe(200)
+    expect((await bill(paid, payer)).bill).toMatchObject({ state: 'open', allocatedMinor: 5000 })
+    expect((await json('GET', '/api/invoicing/creditors', undefined, viewer)).body.parentBody.some((p: { id: string }) => p.id === paid)).toBe(false)
+  })
+
+  it('offers the parent body first where the books go to a students\' union', async () => {
+    await set('invoicing.exports.starter', 'union')
+    expect((await bill(paid, payer)).pay.methods[0]).toBe('parent-body')
+    await set('invoicing.exports.starter', 'journal')
   })
 })

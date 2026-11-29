@@ -1,6 +1,7 @@
 <!-- One bill (wireframe S4). A draft opens in its editor beside the supplier's file, with Submit once
      the file is attached; a submitted one shows Approve and Send back to anyone but whoever logged it
-     (rule I-10); a bill sent back shows the approver's reason at the top. -->
+     (rule I-10); a bill sent back shows the approver's reason at the top. An approved one takes its
+     payments (IE-22) until nothing is owed. -->
 <script setup lang="ts">
 import type { BillView } from '../../../../composables/useBill'
 
@@ -18,6 +19,7 @@ const title = computed(() => bill.value?.number
 const editing = computed(() => !!data.value?.canEdit && !!data.value.choices)
 const saved = computed(() => data.value ? { bill: data.value.bill, lines: data.value.lines } : undefined)
 const returning = ref(false)
+const paying = ref(false)
 
 async function deleteBill() {
   if (await confirm({ verb: t('invoicing.screens.draft.delete'), thing: title.value, consequence: t('invoicing.screens.bill.delete-consequence') })) await remove()
@@ -29,6 +31,7 @@ async function approveBill() {
 const actions = computed(() => [
   ...(data.value?.canEdit ? [{ label: t('invoicing.screens.bill.submit'), icon: 'i-lucide-send', onSelect: submit }] : []),
   ...(data.value?.canApprove ? [{ label: t('invoicing.screens.bill.approve'), icon: 'i-lucide-check', onSelect: approveBill }] : []),
+  ...(data.value?.pay ? [{ label: t('invoicing.screens.bill.pay'), icon: 'i-lucide-banknote', onSelect: () => { paying.value = true } }] : []),
 ])
 const menu = computed(() => [
   ...(data.value?.canEdit ? [{ label: t('invoicing.screens.draft.delete'), icon: 'i-lucide-trash-2', onSelect: deleteBill }] : []),
@@ -40,11 +43,17 @@ const facts = computed(() => {
   return [
     { label: t('invoicing.screens.invoices.state'), value: t(`invoicing.screens.bills.states.${b.state}`) },
     { label: t('invoicing.screens.invoices.total'), value: money(b.totalMinor) },
+    ...(b.state === 'open' ? [{ label: t('invoicing.screens.bill.owed'), value: money(b.totalMinor - b.allocatedMinor) }] : []),
     ...(b.taxMinor ? [{ label: t('invoicing.screens.invoices.vat'), value: money(b.taxMinor) }] : []),
     ...(b.issueOn ? [{ label: t('invoicing.screens.bill.issue-on'), value: day(b.issueOn) }] : []),
     ...(b.dueOn ? [{ label: t('invoicing.screens.bill.due-on'), value: day(b.dueOn) }] : []),
   ]
 })
+const paymentLine = (p: BillView['payments'][number]) => [
+  t('invoicing.screens.bill.payment-line', { method: t(`invoicing.screens.bill-payment.methods.${p.method}`), date: day(p.paidOn) }),
+  p.reference,
+  p.reversed ? t('invoicing.screens.bill.payment-reversed') : null,
+].filter(Boolean).join(' · ')
 const lineDescription = (l: BillView['lines'][number]) => [
   t('invoicing.screens.invoices.line-sum', { quantity: l.quantityMilli / 1000, price: money(l.unitMinor) }), // not-policy: thousandths
   l.taxMinor ? t('invoicing.screens.invoices.line-vat', { amount: money(l.taxMinor) }) : null,
@@ -115,6 +124,20 @@ const lineDescription = (l: BillView['lines'][number]) => [
               </RecordListItem>
             </RecordList>
           </PageSection>
+          <PageSection
+            v-if="data.payments.length"
+            :title="t('invoicing.screens.bill.payments')"
+          >
+            <RecordList :label="t('invoicing.screens.bill.payments')">
+              <RecordListItem
+                v-for="p in data.payments"
+                :key="p.id"
+                icon="i-lucide-banknote"
+                :name="money(p.amountMinor)"
+                :description="paymentLine(p)"
+              />
+            </RecordList>
+          </PageSection>
           <p
             v-if="data.bill.internalNote"
             class="whitespace-pre-line text-sm text-muted"
@@ -127,6 +150,17 @@ const lineDescription = (l: BillView['lines'][number]) => [
     <InvoicingBillReturnDialog
       v-model:open="returning"
       :send="sendBack"
+    />
+    <InvoicingBillPaymentDialog
+      v-if="data?.pay"
+      v-model:open="paying"
+      :bill-id="data.bill.id"
+      :name="data.bill.billToName"
+      :owed-minor="data.bill.totalMinor - data.bill.allocatedMinor"
+      :currency="data.bill.currency"
+      :methods="data.pay.methods"
+      :payee="data.pay.payee"
+      @recorded="refresh()"
     />
   </PageFrame>
 </template>

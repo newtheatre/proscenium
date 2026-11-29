@@ -1,18 +1,26 @@
 <!-- We owe (S5's second tab): approved bills not yet paid, soonest due first, with the total and what
-     is overdue above. -->
+     is overdue above; or what the parent body has paid for bills, so a society can give the union one
+     list (IE-23). -->
 <script setup lang="ts">
 interface Creditor { id: string, number: string, name: string, dueOn: string, owedMinor: number, daysOverdue: number }
+interface ParentBodyPayment { id: string, number: string, name: string, paidOn: string, amountMinor: number, reference: string | null }
 
 const { t } = useT()
 const { day } = useDates()
 const text = useInvoiceText()
-const { data, status, error, refresh } = await useAPI<{ currency: string | null, owedMinor: number, overdueMinor: number, bills: Creditor[] }>('/api/invoicing/creditors', { key: 'invoicing:creditors' })
+const { data, status, error, refresh } = await useAPI<{ currency: string | null, owedMinor: number, overdueMinor: number, bills: Creditor[], parentBody: ParentBodyPayment[] }>('/api/invoicing/creditors', { key: 'invoicing:creditors' })
 const money = (minor: number) => text.money(minor, data.value?.currency ?? 'GBP')
+const show = ref<'owed' | 'parent-body'>('owed')
+const showItems = computed(() => [
+  { value: 'owed', label: t('invoicing.screens.owed.show-owed') },
+  { value: 'parent-body', label: t('invoicing.screens.owed.show-parent-body') },
+])
 const facts = computed(() => [
   { label: t('invoicing.screens.owed.we-owe-total'), value: money(data.value?.owedMinor ?? 0) },
   { label: t('invoicing.screens.owed.we-owe-overdue'), value: money(data.value?.overdueMinor ?? 0) },
 ])
 const describe = (b: Creditor) => [b.number, t('invoicing.screens.invoices.due', { date: day(b.dueOn) }), text.overdue(b.daysOverdue)].filter(Boolean).join(' · ')
+const describePaid = (p: ParentBodyPayment) => [t('invoicing.screens.owed.parent-body-line', { number: p.number, date: day(p.paidOn) }), p.reference].filter(Boolean).join(' · ')
 </script>
 
 <template>
@@ -22,29 +30,58 @@ const describe = (b: Creditor) => [b.number, t('invoicing.screens.invoices.due',
     :error="error"
     @retry="refresh()"
   >
-    <EmptyState
-      v-if="!data?.bills.length"
-      icon="i-lucide-file-input"
-      :title="t('invoicing.screens.owed.we-owe-empty')"
-    />
     <div
-      v-else
+      v-if="data"
       class="space-y-6"
     >
-      <FactStrip
-        :facts="facts"
-        row
-      />
-      <RecordList :label="t('invoicing.screens.owed.we-owe')">
-        <RecordListItem
-          v-for="b in data.bills"
-          :key="b.id"
+      <UFormField
+        v-if="data.parentBody.length"
+        :label="t('invoicing.screens.owed.show')"
+        class="max-w-xs"
+      >
+        <USelect
+          v-model="show"
+          :items="showItems"
+        />
+      </UFormField>
+      <template v-if="show === 'owed'">
+        <EmptyState
+          v-if="!data.bills.length"
           icon="i-lucide-file-input"
-          :name="b.name"
-          :description="describe(b)"
-          :to="`/console/invoicing/bills/${b.id}`"
+          :title="t('invoicing.screens.owed.we-owe-empty')"
+        />
+        <template v-else>
+          <FactStrip
+            :facts="facts"
+            row
+          />
+          <RecordList :label="t('invoicing.screens.owed.we-owe')">
+            <RecordListItem
+              v-for="b in data.bills"
+              :key="b.id"
+              icon="i-lucide-file-input"
+              :name="b.name"
+              :description="describe(b)"
+              :to="`/console/invoicing/bills/${b.id}`"
+            >
+              <span class="text-sm tabular-nums">{{ money(b.owedMinor) }}</span>
+            </RecordListItem>
+          </RecordList>
+        </template>
+      </template>
+      <RecordList
+        v-else
+        :label="t('invoicing.screens.owed.show-parent-body')"
+      >
+        <RecordListItem
+          v-for="p in data.parentBody"
+          :key="`${p.id}:${p.paidOn}:${p.amountMinor}`"
+          icon="i-lucide-landmark"
+          :name="p.name"
+          :description="describePaid(p)"
+          :to="`/console/invoicing/bills/${p.id}`"
         >
-          <span class="text-sm tabular-nums">{{ money(b.owedMinor) }}</span>
+          <span class="text-sm tabular-nums">{{ money(p.amountMinor) }}</span>
         </RecordListItem>
       </RecordList>
     </div>

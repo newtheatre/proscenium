@@ -114,6 +114,8 @@ export default defineModule({
     'core.record-resolver': [{ id: 'invoicing.export-profile', file: 'export-profile' }, { id: 'invoicing.invoice', file: 'invoice' }, { id: 'invoicing.series', file: 'series' }],
     // Money received against an invoice: the receivable is credited and the payment allocated (I-20, I-21).
     'payments.settlement': [{ id: 'invoicing' }],
+    // Money paid out for a bill: Creditors debited and the payment allocated (IE-22, IE-23).
+    'payments.disbursement': [{ id: 'invoicing' }],
     // The PDF of an issued invoice, made by the server and read by whoever may see the invoice.
     'core.file-slot': [
       { id: 'invoicing.invoice-pdf', owner: 'invoicing.invoice', ability: 'invoicing.invoice.view', accepts: ['pdf' as const], limit: 'core.files.document-limit', access: 'record' as const, textClass: 'personal' as const, clean: false, source: 'server' as const },

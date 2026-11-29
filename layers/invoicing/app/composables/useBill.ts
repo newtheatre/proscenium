@@ -3,6 +3,7 @@
 import type { BillBody, BillChoices, SavedBill, SavedBillLine } from './useBillDraft'
 
 export type BillState = 'draft' | 'submitted' | 'open' | 'closed'
+export type BillPayMethod = 'bank-transfer' | 'cheque' | 'theatre-card' | 'petty-cash' | 'parent-body'
 export interface BillView {
   bill: SavedBill & { id: string, state: BillState, version: number, currency: string, netMinor: number, taxMinor: number, totalMinor: number, allocatedMinor: number, returnedNote: string, createdBy: string | null }
   lines: (SavedBillLine & { id: string, netMinor: number })[]
@@ -11,6 +12,8 @@ export interface BillView {
   mine: boolean
   canEdit: boolean
   canApprove: boolean
+  payments: { id: string, method: BillPayMethod, amountMinor: number, paidOn: string, reference: string | null, reversed: boolean }[]
+  pay: { methods: BillPayMethod[], payee: { held: boolean, initial: string | null, lastDigits: string | null } | null } | null
 }
 
 const WAIT_MS = 1000 // not-policy: how often to look for the file check's end

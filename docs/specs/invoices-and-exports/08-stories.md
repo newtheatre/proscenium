@@ -223,3 +223,22 @@ tab. Where the build differs from the parts above:
   submitted again is announced again. There is no bulk lane in core's notifications yet.
 - S5 gains tabs, Owed to us and We owe, the second for holders of `bill.view`: approved bills not yet
   paid, soonest due first, with the total and what is overdue.
+
+## As built: paying bills, slice 6 (IE-22, IE-23)
+
+Recording what was paid against an approved bill. Where the build differs from the parts above:
+
+- A holder of `payments.disbursement.record` records a payment on the bill's screen (S4): the amount
+  (starting at what is still owed), how it was paid, the day and an optional reference. Payments
+  records the disbursement (P-A1) and credits the method's account: `payments.bank` for a bank
+  transfer, cheque or the theatre's card, `payments.cash` for petty cash, `payments.parent-body` for
+  a bill the parent body paid. This module's `payments.disbursement` handler allocates it against
+  the bill's gross (I-30), debits Creditors and closes the bill once nothing is owed; more than is
+  owed is refused. A payment reversed through Payments adds a reversal allocation and reopens the bill.
+- The bill's supplier, where it is a known party, is the payee: its bank details, masked, are shown
+  and the payment is made to them when they are on file.
+- With the students' union export starter, "Paid by the parent body" is the first method offered.
+- S5's We owe gains a "Paid by the parent body" view: each payment the parent body made for a bill,
+  newest first, leaving out reversed ones, so a society can give the union one list.
+- The allocation's date is the day the payment is recorded; the disbursement keeps the day it was paid.
+- Not yet: credit notes from suppliers (the rest of IE-15) and budget lines on bill lines (IE-24).
