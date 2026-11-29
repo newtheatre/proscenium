@@ -140,3 +140,9 @@ What the code does, slice by slice, and where it departs from parts 1 to 9.
 - **Who reads it.** Only Reports, through core's `readPersonMeasure`, for someone holding `reports.people.view` and the new privileged `rehearsals.person-hours.read`; core audits every read with that ability.
 - **Privacy.** A `core.privacy-record` entry, `rehearsals.calls`, says which rehearsals people were called to, whether they said they could come and whether they came, kept for `rehearsals.attendance.keep-for`.
 - **Not yet.** The aggregate figures (RH-43): calls held, hours scheduled, calls that lost their room and the attendance rate.
+
+## Leaving the team and a cancelled production (RH-37, RH-38; rules U3, L1), 29 November 2026
+
+- **Leaving.** On `productions.team-member.left`, Rehearsals reads the leaving date from the team row. If the person still holds another place on the team after that date, nothing changes. Otherwise they come off the production's units at once, and off every draft or published call starting from the start of their leaving day (or from now, if that has passed). Calls already started keep them. Each published call goes up a version, the others called are marked told at it, and the person gets `rehearsals.call.uncalled` for each call they had been told about.
+- **Cancelled or withdrawn.** On `core.production.cancelled` or `core.production.withdrawn`, every draft and published call not yet started is cancelled in one statement with the note "The production has been cancelled", and its room booking is given up by origin. `rehearsals.call.cancelled` is announced for the published ones. Each person who had been told about one gets a single `rehearsals.production.cancelled` message listing their calls, instead of one message per call.
+

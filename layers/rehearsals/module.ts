@@ -76,6 +76,10 @@ export default defineModule({
       'spaces.booking.bumped': 'room-changed',
       'spaces.booking.cancelled': 'room-changed',
       'spaces.booking.changed': 'room-changed',
+      // U3 and L1: the team and the production moving on.
+      'productions.team-member.left': 'team-left',
+      'core.production.cancelled': 'production-closed',
+      'core.production.withdrawn': 'production-closed',
     },
   },
 
