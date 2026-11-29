@@ -2,7 +2,9 @@
 // result, excusing one item from a kind (N3), and what is due by kind.
 import { z } from 'zod'
 import { id, localDate, text } from './fields'
-import { RESULTS } from './states'
+import { RESULTS, type CERTIFICATE } from './states'
+
+export type Certificate = typeof CERTIFICATE[number]
 
 // N3: why one item does not take a kind its category carries; codes, so the item's history can keep them.
 export const EXCUSE_REASONS = ['not-electrical', 'not-used-for-lifting', 'other'] as const
@@ -47,6 +49,7 @@ export interface InspectionRow {
   nextDueOn: string | null
   superseded: boolean
   supersedesId: string | null
+  certificate: { url: string, name: string | null } | null
 }
 
 /** One applying due on the inspections list (S7); a null date after a fail means retest now. */
@@ -62,7 +65,7 @@ export interface DueRow {
   blocks: boolean
 }
 
-export interface DueList { today: string, dueBy: string, dues: DueRow[], kinds: { id: string, name: string, contractorAllowed: boolean }[] }
+export interface DueList { today: string, dueBy: string, dues: DueRow[], kinds: { id: string, name: string, contractorAllowed: boolean, certificate: Certificate }[] }
 
 /** A scanned item in a session (INV-29): its due for the session's kind, and what the kind needs of the inspector (N5). */
 export interface SessionItem {
