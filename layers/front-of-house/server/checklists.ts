@@ -74,7 +74,7 @@ export function createChecklist(unit: UnitView, input: ChecklistInput): string {
     params: [id, input.name, input.moment, input.venueId ?? null, input.dutyId ?? null, input.sortOrder ?? 0, at, at],
   })
   writeItems(unit, id, input.items, new Set(), at)
-  unit.audit({ action: 'create', detail: { checklist: id, items: input.items.length } })
+  unit.audit({ action: 'create', record: ['front-of-house.checklist', id], detail: { items: input.items.length } })
   return id
 }
 
@@ -87,20 +87,20 @@ export async function updateChecklist(unit: UnitView, id: string, input: Checkli
     params: [input.name, input.moment, input.venueId ?? null, input.dutyId ?? null, input.sortOrder ?? existing.sortOrder, at, id],
   }).expect(1, { code: 'core.not-found', reason: 'There is no such checklist, or it is archived.' })
   writeItems(unit, id, input.items, new Set(existing.items.map(i => i.id)), at)
-  unit.audit({ action: 'update', detail: { checklist: id, items: input.items.length } })
+  unit.audit({ action: 'update', record: ['front-of-house.checklist', id], detail: { items: input.items.length } })
 }
 
 export function archiveChecklist(unit: UnitView, id: string): void {
   const at = nowMs()
   unit.add({ sql: 'UPDATE front_of_house_checklists SET archived_at = ?, updated_at = ? WHERE id = ? AND archived_at IS NULL', params: [at, at, id] })
     .expect(1, { code: 'core.not-found', reason: 'There is no such checklist, or it is already archived.' })
-  unit.audit({ action: 'state', detail: { checklist: id, archived: true } })
+  unit.audit({ action: 'state', record: ['front-of-house.checklist', id], detail: { archived: true } })
 }
 
 export function restoreChecklist(unit: UnitView, id: string): void {
   unit.add({ sql: 'UPDATE front_of_house_checklists SET archived_at = NULL, updated_at = ? WHERE id = ? AND archived_at IS NOT NULL', params: [nowMs(), id] })
     .expect(1, { code: 'front-of-house.checklist-not-archived', reason: 'There is no such checklist, or it is not archived.' })
-  unit.audit({ action: 'update', detail: { checklist: id, restored: true } })
+  unit.audit({ action: 'update', record: ['front-of-house.checklist', id], detail: { restored: true } })
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -179,6 +179,7 @@ export async function openRun(unit: UnitView, checklistId: string, performanceId
   if (existing) return
   if (checklist.archivedAt !== null) refuse('core.not-found', 'This checklist is archived.', { status: 404 })
   ensureRun(unit, checklistId, performanceId, performance.venueId, await localDate(performance.startsAt), nowMs())
+  unit.audit({ action: 'create', record: ['front-of-house.checklist', checklistId], detail: { runFor: performanceId } })
 }
 
 export async function readRun(checklistId: string, performanceId: string): Promise<RunView | null> {

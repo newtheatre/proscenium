@@ -12,6 +12,7 @@ export default defineListener(async (event, unit) => {
   if (!ids.length) return
   followArchived(unit, where)
   unit.announce('spaces.bookable.archived', ids.map(r => ({ payload: { bookableId: r.id }, record: ['spaces.bookable', r.id] as const })))
+  unit.audit(ids.map(r => ({ action: 'state', record: ['spaces.bookable', r.id] as [string, string], detail: { to: 'archived', followed: event.name } })))
   const d = { reason: 'bookable-removed' as const, ...where }
   if ((await displace(unit, d)).more) unit.enqueue('spaces.clear-window', d)
 })

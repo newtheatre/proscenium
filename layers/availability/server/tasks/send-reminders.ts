@@ -3,5 +3,6 @@ import { defineTask } from '#kit'
 import { sendReminders } from '../requests'
 
 export default defineTask(async (unit) => {
-  await sendReminders(unit)
+  const sent = await sendReminders(unit)
+  if (sent) unit.audit({ action: 'update', record: ['core.task', 'availability.send-reminders'], detail: { sent } })
 })
