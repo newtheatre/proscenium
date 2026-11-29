@@ -5,6 +5,7 @@
 import { sql, type SQL } from 'drizzle-orm'
 import { nowMs, useDb, useSetting, wordsFrom, type UnitView } from '#kit'
 import { closureSpaces, notify } from '#modules/core'
+import { auditBookings } from './bookings'
 import { bookingEvents } from './db/schema'
 import { bookingWords } from './words'
 import catalogue from '../i18n/en-GB.json'
@@ -73,6 +74,7 @@ export async function displace(unit: UnitView, d: Displacement): Promise<{ chang
       WHERE id IN (SELECT value FROM json_each(${ids})) AND state = ${was} AND starts_at > ${at}`)
       .expect(these.length, { code: 'spaces.booking.changed', reason: 'A booking in the way changed just now.', remedy: 'Try again.' })
     unit.insertSet(bookingEvents, these.map(r => ({ bookingId: r.id, kind: to, actor: null, at, note: to === 'declined' ? note : null, detail: to === 'declined' ? null : JSON.stringify({ reason: d.reason }) })))
+    auditBookings(unit, these.map(r => r.id), to)
     unit.announce(`spaces.booking.${to}`, these.map(r => ({
       payload: { bookingId: r.id, bookableId: r.bookable_id, ...(to === 'cancelled' ? { reason: d.reason, late: false } : to === 'bumped' ? { reason: d.reason, bumpedById: null } : {}) },
       record: ['spaces.booking', r.id] as const,

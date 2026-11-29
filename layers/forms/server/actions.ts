@@ -35,9 +35,11 @@ function queue(unit: UnitView, run: { id: string, responseId: string, formId: st
 interface RunRow { id: string, responseId: string, formId: string, moveKey: string, useId: string, actionKey: string, map: string, revision: number, actorId: string | null, state: 'waiting' | 'done' | 'skipped', jobId: string | null, createdAt: number }
 const RUN = 'id, response_id AS responseId, form_id AS formId, move_key AS moveKey, use_id AS useId, action_key AS actionKey, map, revision, actor_id AS actorId, state, job_id AS jobId, created_at AS createdAt'
 
-const finish = (unit: UnitView, runId: string, state: 'done' | 'skipped', detail: string | null, at: number, record?: [string, string]) =>
-  unit.add({ sql: 'UPDATE forms_action_runs SET state = ?, detail = ?, finished_at = ?, record_type = ?, record_id = ? WHERE id = ? AND state = \'waiting\'', params: [state, detail, at, record?.[0] ?? null, record?.[1] ?? null, runId] })
+function finish(unit: UnitView, run: Pick<RunRow, 'id' | 'responseId' | 'formId' | 'actionKey'>, state: 'done' | 'skipped', detail: string | null, at: number, record?: [string, string]): void {
+  unit.add({ sql: 'UPDATE forms_action_runs SET state = ?, detail = ?, finished_at = ?, record_type = ?, record_id = ? WHERE id = ? AND state = \'waiting\'', params: [state, detail, at, record?.[0] ?? null, record?.[1] ?? null, run.id] })
     .expect(1, { code: 'forms.action.ran', reason: 'This action has already run.' })
+  unit.audit({ action: 'update', record: ['forms.response', run.responseId], detail: { formId: run.formId, [state === 'done' ? 'ran' : 'skipped']: run.actionKey } })
+}
 
 /** The answers a run's map names, as the response stood at the revision the move was made on. */
 async function inputsOf(def: Definition, run: { responseId: string, map: string, revision: number }): Promise<Record<string, ActionAnswer | undefined>> {
@@ -63,7 +65,7 @@ export async function runAction(unit: UnitView, runId: string, at: number): Prom
   if (!action) return refuse('forms.action.unavailable', 'This action is not available now: the module it belongs to is switched off.', { status: 409 }) // not-policy: HTTP status
   if (action.slot) {
     const place = await first<{ slotKey: string }>('SELECT slot_key AS slotKey FROM forms_placements WHERE id = ?', response.placementId)
-    if (place?.slotKey !== action.slot) return void finish(unit, run.id, 'skipped', 'slot', at)
+    if (place?.slotKey !== action.slot) return void finish(unit, run, 'skipped', 'slot', at)
   }
   const def = JSON.parse((await getVersion(response.versionId))!.definition) as Definition
   const result = await action.run(unit, {
@@ -74,9 +76,8 @@ export async function runAction(unit: UnitView, runId: string, at: number): Prom
     at: run.createdAt,
   })
   // An action that can never do what was asked says why, and the run ends there as not done.
-  if (result && 'skipped' in result && result.skipped) return void finish(unit, run.id, 'skipped', result.skipped.slice(0, 500), at) // not-policy: the bound on the reason
-  finish(unit, run.id, 'done', null, at, result && 'record' in result ? result.record : undefined)
-  unit.audit({ action: 'update', record: ['forms.response', response.id], detail: { formId: response.formId, ran: run.actionKey } })
+  if (result && 'skipped' in result && result.skipped) return void finish(unit, run, 'skipped', result.skipped.slice(0, 500), at) // not-policy: the bound on the reason
+  finish(unit, run, 'done', null, at, result && 'record' in result ? result.record : undefined)
 }
 
 export interface MovePreview extends Partial<ActionPreview> { action: string, label: string, skipped?: 'slot' }

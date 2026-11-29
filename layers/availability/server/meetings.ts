@@ -66,6 +66,7 @@ export async function arrange(unit: UnitView, viewer: Actor, input: ArrangeInput
     VALUES (${id}, ${input.title}, ${from}, ${to}, ${input.place}, ${input.notes}, ${viewer.accountId!}, ${input.findId}, 'arranged', ${at}, ${at})`)
   unit.insertSet(meetingInvitees, ids.map(accountId => ({ meetingId: id, accountId, response: 'pending' as const })))
   unit.announce('availability.meeting.arranged', { meetingId: id, from, to }, { record: ['availability.meeting', id] })
+  unit.audit({ action: 'create', record: ['availability.meeting', id], detail: { invited: ids.length } })
   const organiser = await first<{ name: string | null }>('SELECT name FROM core_accounts WHERE id = ?', viewer.accountId!)
   await tell(unit, 'availability.meeting-invited', { id, arranged_by: viewer.accountId! }, { title: input.title, when: await whenOf(from, to), organiser: organiser?.name ?? '' }, 'meeting-invited', ids)
   return { meetingId: id, invited: ids.filter(a => a !== viewer.accountId).length }
@@ -92,6 +93,7 @@ export async function change(unit: UnitView, id: string, actor: Actor, input: Ch
   unit.add(sql`UPDATE availability_meetings SET title = ${input.title}, place = ${input.place}, notes = ${input.notes}, starts_at = ${from}, ends_at = ${to}, updated_at = ${at}
     WHERE id = ${id} AND state = 'arranged' AND ends_at > ${at}`)
     .expect(1, { code: 'availability.meeting.over', reason: 'This meeting is cancelled or over.' })
+  unit.audit({ action: 'update', record: ['availability.meeting', id], detail: { moved } })
   const variables = { title: input.title, when: await whenOf(from, to) }
   if (moved) {
     unit.add(sql`UPDATE availability_meeting_invitees SET response = 'pending', responded_at = NULL, updated_at = ${at} WHERE meeting_id = ${id}`)
@@ -108,6 +110,7 @@ export async function cancel(unit: UnitView, id: string, actor: Actor, reason: s
   const at = nowMs()
   unit.add(sql`UPDATE availability_meetings SET state = 'cancelled', cancelled_reason = ${reason}, updated_at = ${at} WHERE id = ${id} AND state = 'arranged' AND ends_at > ${at}`)
     .expect(1, { code: 'availability.meeting.over', reason: 'This meeting is cancelled or over.' })
+  unit.audit({ action: 'state', record: ['availability.meeting', id], detail: { to: 'cancelled' } })
   unit.announce('availability.meeting.cancelled', { meetingId: id, from: m.starts_at, to: m.ends_at }, { record: ['availability.meeting', id] })
   await tell(unit, 'availability.meeting-cancelled', m, { title: m.title, when: await whenOf(m.starts_at, m.ends_at) }, 'meeting-cancelled')
 }
@@ -120,6 +123,7 @@ export async function respond(unit: UnitView, id: string, viewer: Actor, respons
     WHERE meeting_id = ${id} AND ${inAccountScope('account_id', viewer.accountId!)} AND ${inUse('rowid')}
     AND EXISTS (SELECT 1 FROM availability_meetings m WHERE m.id = ${id} AND m.state = 'arranged' AND m.ends_at > ${at})`)
     .expect(1, { code: 'availability.meeting.cannot-answer', reason: 'You cannot answer this meeting now.' })
+  unit.audit({ action: 'update', record: ['availability.meeting', id], detail: { response } })
 }
 
 export interface MeetingView {

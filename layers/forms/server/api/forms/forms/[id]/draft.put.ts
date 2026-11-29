@@ -29,5 +29,6 @@ export default defineRoute({ ability: 'forms.form.edit', record: event => ['form
     sql: 'UPDATE forms_drafts SET definition = ?, format = ?, edit_revision = edit_revision + 1, edited_by = ?, updated_at = ? WHERE form_id = ? AND edit_revision = ?',
     params: [JSON.stringify(definition), definition.format, actor.accountId, at, form.id, input.editRevision],
   }).expect(1, { code: 'forms.draft.stale', reason: 'This form was saved by somebody else at the same moment.', remedy: 'Reload to see their changes. Yours since then are not saved.' })
+  unit.audit({ action: 'update', record: ['forms.form', form.id], detail: { draftRevision: input.editRevision + 1 } })
   return { editRevision: input.editRevision + 1, updatedAt: at }
 })

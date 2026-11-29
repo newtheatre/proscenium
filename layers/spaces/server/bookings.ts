@@ -160,17 +160,26 @@ export function insertBooking(unit: UnitView, input: NewBooking, actor: string |
     SELECT ${id}, ${input.bookable.id}, p.id, p.tier, ${input.seriesId ?? null}, ${input.startsAt}, ${input.endsAt}, ${input.state}, ${input.bookedFor}, ${input.requestedBy}, ${input.productionId ?? null},
       ${input.origin?.type ?? null}, ${input.origin?.id ?? null}, ${input.title}, ${input.notes ?? null}, ${input.attendees ?? null}, ${input.replacesId ?? null}, ${input.bumps ? 1 : 0}, ${input.overrideReason ?? null}, 0, 0, ${at}, ${at}
     FROM spaces_purposes p WHERE p.id = ${input.purposeId} AND ${guard}`).expect(1, CLASH)
-  history(unit, id, input.state === 'confirmed' ? 'confirmed' : 'requested', actor, at)
+  history(unit, id, input.state === 'confirmed' ? 'confirmed' : 'requested', actor, at, { made: true })
   const times = { bookingId: id, bookableId: input.bookable.id, startsAt: input.startsAt, endsAt: input.endsAt, seriesId: input.seriesId ?? null }
   if (input.state === 'confirmed') unit.announce('spaces.booking.confirmed', { ...times, decided: false }, { record: ['spaces.booking', id] })
   else unit.announce('spaces.booking.requested', times, { record: ['spaces.booking', id] })
   return id
 }
 
-/** One row of a booking's own history, in the caller's unit. */
-export function history(unit: UnitView, bookingId: string, kind: BookingEventKind, actor: string | null, at = nowMs(), extra: { detail?: Record<string, unknown>, note?: string | null } = {}): void {
+/** One row of a booking's own history, and its audit entry, in the caller's unit. `made`: the row is the booking's first. */
+export function history(unit: UnitView, bookingId: string, kind: BookingEventKind, actor: string | null, at = nowMs(), extra: { detail?: Record<string, unknown>, note?: string | null, made?: boolean } = {}): void {
   unit.add(sql`INSERT INTO spaces_booking_events (id, booking_id, kind, actor, at, detail, note)
     VALUES (${newId('bke')}, ${bookingId}, ${kind}, ${actor}, ${at}, ${extra.detail ? JSON.stringify(extra.detail) : null}, ${extra.note ?? null})`)
+  auditBookings(unit, [bookingId], kind, extra.made)
+}
+
+const MOVES: readonly BookingEventKind[] = ['requested', 'confirmed', 'declined', 'withdrawn', 'expired', 'cancelled', 'bumped', 'completed']
+
+/** One audit entry for each booking given, in one statement: what its history row says happened. */
+export function auditBookings(unit: UnitView, bookingIds: readonly string[], kind: BookingEventKind, made = false): void {
+  const action = made ? 'create' : MOVES.includes(kind) ? 'state' : 'update'
+  unit.audit(bookingIds.map(id => ({ action, record: ['spaces.booking', id] as [string, string], detail: { event: kind } })))
 }
 
 export interface Move {

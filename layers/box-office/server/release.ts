@@ -27,6 +27,7 @@ export function expireBasket(unit: UnitView, orderId: string, at = nowMs()): voi
   unit.add(sql`UPDATE box_office_claims SET state = 'released', released_at = ${at}, release_reason = 'expired'
     WHERE state = 'held' AND hold_id IN (SELECT id FROM box_office_holds WHERE order_id = ${orderId} AND kind = 'basket')`)
   unit.announce('box-office.order.expired', { orderId }, { record: ['box-office.order', orderId] })
+  unit.audit({ action: 'state', record: ['box-office.order', orderId], detail: { to: 'expired' } })
 }
 
 /**
@@ -46,6 +47,7 @@ export async function abandonBasket(unit: UnitView, orderId: string, token: stri
   unit.add(sql`UPDATE box_office_claims SET state = 'released', released_at = ${at}, release_reason = 'abandoned'
     WHERE state = 'held' AND hold_id IN (SELECT id FROM box_office_holds WHERE order_id = ${orderId} AND kind = 'basket')`)
   unit.announce('box-office.order.expired', { orderId }, { record: ['box-office.order', orderId] })
+  unit.audit({ action: 'state', record: ['box-office.order', orderId], detail: { to: 'expired' } })
   return { state: 'expired' }
 }
 
@@ -70,7 +72,7 @@ export async function releaseReservation(unit: UnitView, orderId: string, by: 't
   unit.add(sql`UPDATE box_office_claims SET state = 'released', released_at = ${at}, release_reason = ${by === 'task' ? 'expired' : 'staff'}
     WHERE state = 'confirmed' AND displaced_for_id IS NULL AND hold_id IN (SELECT id FROM box_office_holds WHERE order_id = ${orderId})`).expect(lines.length, not)
   unit.announce('box-office.order.expired', { orderId }, { record: ['box-office.order', orderId] })
-  if (by === 'staff') unit.audit({ action: 'release', record: ['box-office.order', orderId] })
+  unit.audit({ action: 'state', record: ['box-office.order', orderId], detail: { to: 'expired', by } })
   const words = await wordsFor(order, lines, order.total_minor)
   await notify(unit, 'box-office.reservation-released', {
     to: order.account_id!,
@@ -84,7 +86,7 @@ export async function releaseReservation(unit: UnitView, orderId: string, by: 't
 export function keepReservation(unit: UnitView, orderId: string, keep: boolean): void {
   unit.add(sql`UPDATE box_office_orders SET keep = ${keep}, updated_at = ${nowMs()} WHERE id = ${orderId} AND state = 'reserved'`)
     .expect(1, { code: 'box-office.order.not-reserved', reason: 'This order is not a reservation waiting to be paid for.' })
-  unit.audit({ action: keep ? 'keep' : 'unkeep', record: ['box-office.order', orderId] })
+  unit.audit({ action: 'update', record: ['box-office.order', orderId], detail: { keep } })
 }
 
 /**

@@ -60,6 +60,7 @@ export async function openRequest(unit: UnitView, input: OpenInput): Promise<{ r
     VALUES (${id}, ${input.title}, ${input.message}, ${input.from}, ${input.to}, ${input.dueOn}, ${JSON.stringify(input.groupIds)}, ${JSON.stringify(input.accountIds)}, ${input.sourceRef}, ${input.openedBy}, 'open', ${at}, ${at})`)
   unit.insertSet(requestPeople, people.map(accountId => ({ requestId: id, accountId, state: 'asked' })))
   unit.announce('availability.request.opened', { requestId: id }, { record: ['availability.request', id] })
+  unit.audit({ action: 'create', record: ['availability.request', id], detail: { asked: people.length, byModule: !!input.sourceRef } })
   const variables = await words(input)
   await notify(unit, 'availability.request-opened', { to: people.map(accountId => ({ accountId, variables, dedupeKey: `request:${id}` })) })
   return { requestId: id, asked: people.length, existing: false }
@@ -90,6 +91,7 @@ export async function closeByHand(unit: UnitView, id: string, actor: Actor): Pro
   unit.add(sql`UPDATE availability_requests SET state = 'closed', closed_at = ${nowMs()}, updated_at = ${nowMs()} WHERE id = ${id} AND state = 'open'`)
     .expect(1, { code: 'availability.request.closed', reason: 'This request is already closed.' })
   unit.announce('availability.request.closed', { requestId: id }, { record: ['availability.request', id] })
+  unit.audit({ action: 'state', record: ['availability.request', id], detail: { to: 'closed' } })
 }
 
 /** R4: "This is right". Answers the request, changed or not, and moves checked_to to its last date at least. */
@@ -101,6 +103,7 @@ export async function answer(unit: UnitView, id: string, accountId: string): Pro
     .expect(1, { code: 'availability.request.not-asked', reason: 'You were not asked by this request.' })
   unit.add(sql`INSERT INTO availability_profiles (account_id, changed_at, checked_to, created_at, updated_at) VALUES (${accountId}, ${at}, ${r.to_date}, ${at}, ${at})
     ON CONFLICT (account_id) DO UPDATE SET checked_to = max(coalesce(checked_to, ''), excluded.checked_to), updated_at = excluded.updated_at`)
+  unit.audit({ action: 'update', record: ['availability.request', id], subject: accountId, detail: { answered: true } })
 }
 
 export interface Status { counts: Record<AskedState, number>, people?: { accountId: string, state: AskedState, answeredAt: number | null }[] }
@@ -192,6 +195,7 @@ export async function sendReminders(unit: UnitView): Promise<number> {
     const variables = await words({ title: r.title, from: r.from_date, to: r.to_date, dueOn: r.due_on })
     await notify(unit, 'availability.request-reminder', { to: asked.map(p => ({ accountId: p.account_id, variables, dedupeKey: `reminder:${id}:${p.due}` })) })
   }
+  if (!people.length) return 0
   unit.add(sql`UPDATE availability_request_people AS p SET reminders_sent = (SELECT ${due} FROM availability_requests r WHERE r.id = p.request_id), updated_at = ${nowMs()}
     WHERE p.id IN (SELECT p.id FROM availability_request_people p JOIN availability_requests r ON r.id = p.request_id WHERE ${where})`)
   return people.length
@@ -204,6 +208,7 @@ export async function remindNow(unit: UnitView, id: string, actor: Actor): Promi
   const at = nowMs()
   unit.add(sql`UPDATE availability_requests SET reminded_at = ${at}, updated_at = ${at} WHERE id = ${id} AND state = 'open' AND (reminded_at IS NULL OR reminded_at <= ${at - DAY_MS})`)
     .expect(1, { code: 'availability.request.reminded-today', reason: 'A reminder went less than a day ago.', remedy: 'Try again tomorrow.' })
+  unit.audit({ action: 'update', record: ['availability.request', id], detail: { reminded: true } })
   const asked = await useDb().all<{ account_id: string }>(sql`SELECT account_id FROM availability_request_people WHERE request_id = ${id} AND state = 'asked' AND ${inUse('rowid')}`)
   const variables = await words({ title: r.title, from: r.from_date, to: r.to_date, dueOn: r.due_on })
   if (asked.length) await notify(unit, 'availability.request-reminder', { to: asked.map(p => ({ accountId: p.account_id, variables, dedupeKey: `remind-now:${id}:${at}` })) })
@@ -215,6 +220,7 @@ export async function withdraw(unit: UnitView, id: string, accountId: string, ac
   await organised(id, actor)
   unit.add(sql`UPDATE availability_request_people SET state = 'withdrawn', updated_at = ${nowMs()} WHERE request_id = ${id} AND ${inAccountScope('account_id', accountId)} AND state <> 'withdrawn' AND ${inUse('rowid')}`)
     .expect(1, { code: 'availability.request.not-asked', reason: 'This person is not asked by this request.' })
+  unit.audit({ action: 'update', record: ['availability.request', id], subject: accountId, detail: { withdrawn: true } })
 }
 
 export interface SentRow { id: string, title: string, from: string, to: string, dueOn: string, open: boolean, module: boolean, counts: Record<AskedState, number> }
