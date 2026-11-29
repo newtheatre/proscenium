@@ -71,7 +71,7 @@ export async function confirmWithCode(unit: UnitView, session: CurrentSession, c
   if (row.attempts >= allowed) refuse('core.reassert.code-spent', 'Too many wrong codes were tried.', { status: 422, remedy: 'Ask for a new code.' })
   if (!row.code_hash || !sameText(await digest('code', `${row.id}:${code.trim()}`), row.code_hash)) {
     // Saved now, outside the request's unit, which a refusal never commits.
-    await useContext().env.DB.prepare('UPDATE core_account_tokens SET attempts = attempts + 1 WHERE id = ?').bind(row.id).run()
+    await useContext().env.DB.prepare('UPDATE core_account_tokens SET attempts = attempts + 1 WHERE id = ?').bind(row.id).run() // outside-unit: a wrong code counts even when the attempt is refused
     refuse(CODE_WRONG.code, CODE_WRONG.reason, { status: 422, remedy: CODE_WRONG.remedy, fields: { code: 'wrong' } })
   }
   unit.add({ sql: 'UPDATE core_account_tokens SET used_at = ? WHERE id = ? AND used_at IS NULL AND attempts < ?', params: [at, row.id, allowed] }).expect(1, CODE_WRONG)
