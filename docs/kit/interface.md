@@ -335,7 +335,8 @@ the server for actions and sources when it is first opened, not on every page.
   tabs come from `core.record-tab` (`{ id, record, ability, component, order, count? }`): a component in
   the module's `app/record-tabs/` folder that receives `recordId` and nothing else, labelled by
   `<module>.record-tabs.<name>.label`. A tab the viewer may not open, or of a module that is off, is
-  absent. The history panel reads the record's audit entries through `GET /api/core/history`, which
+  absent. Productions' members workspace takes tabs the same way from `productions.workspace-tab`,
+  with the component in the module's `app/workspace-tabs/` folder receiving `productionId`. The history panel reads the record's audit entries through `GET /api/core/history`, which
   needs the ability `core.history.view`.
 - **Tabs, one style per level.** Tabs that divide a page (a record's tabs, a module's page in Admin,
   the settings window, a list's views) are `UTabs` with `variant="link"`: underlined, each label in
@@ -474,10 +475,15 @@ sessions. It takes:
   works them out from the theatre's first day of the week (`core.organisation.week-start`).
 - `items`: `CalendarItem`s. Each names the operating day it belongs to (`day`, and `lastDay` for one
   over several days), its times or none for all day, the day view's `column`, a colour from 1 to 8,
-  its state as `{ label, edge }`, and where acting on it goes (`to`).
+  its state as `{ label, edge }`, where acting on it goes (`to`), and `movable` for one the viewer
+  may drag to another day in the week view.
 - `columns`: the day view's columns, such as spaces. An item with no column spans them all.
 
-It emits `day` when a day is chosen, to open the day view.
+It emits `day` when a day is chosen, to open the day view, and `move` (`{ id, day }`) when a movable
+item is dropped on another day of the week; the page does the moving and must offer an equal way that
+is not dragging, such as the record's own day field. Dragging is by pointer or finger only. Its `day-note` slot (given `{ day }`) puts a
+line under each day's heading in the week and list views, such as the Rehearsals planner's strip of
+who is away.
 
 Four rules:
 

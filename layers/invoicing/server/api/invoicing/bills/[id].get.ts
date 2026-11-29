@@ -6,6 +6,7 @@ import { disbursementsOf, outsideAccounts, payeeFor } from '#modules/payments'
 import { linesOf } from '../../../invoices'
 import { billChoices, billPowers, requireBill } from '../../../bills'
 import { payMethods, supplierOf } from '../../../bill-payments'
+import { budgetLineChoices, codingWarnings } from '../../../cost-coding'
 import { supplierCreditPowers } from '../../../supplier-credits'
 
 export default defineRoute({
@@ -19,11 +20,13 @@ export default defineRoute({
   const supplier = canPay ? supplierOf(bill) : null
   const payee = supplier ? await payeeFor(supplier) : null
   const credit = await supplierCreditPowers(actor, bill)
+  const lines = await linesOf(bill.id)
   return {
     bill,
-    lines: await linesOf(bill.id),
+    lines,
     fileUrl: bill.pdfFileId ? await fileUrl(bill.pdfFileId) : null,
-    choices: powers.canEdit || powers.canApprove ? await billChoices() : null,
+    choices: powers.canEdit || powers.canApprove ? { ...await billChoices(), budgetLines: await budgetLineChoices() } : null,
+    overBudget: bill.state === 'draft' || bill.state === 'submitted' ? await codingWarnings(lines) : [],
     payments: (await disbursementsOf({ module: 'invoicing', record: bill.id })).map(({ payeeId: _, ...p }) => p),
     pay: canPay ? { methods: await payMethods(), payee: payee && { held: payee.held, initial: payee.initial, lastDigits: payee.lastDigits } } : null,
     paymentAccounts: credit.canReceive ? await outsideAccounts() : [],

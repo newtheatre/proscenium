@@ -129,4 +129,19 @@ describe('returning (INV-23, L13 to L15)', () => {
     ])
     expect(await loanState(loanId)).toBe('returned')
   })
+
+  it('proposes the lost part of a counted line for disposal as lost (D1)', async () => {
+    const s = await shelf()
+    const chairs = await item(s, { quantity: 6 })
+    await rows('UPDATE inventory_items SET replacement_value = 6000 WHERE id = ?', chairs)
+    const loanId = ok(await req('POST', '/api/inventory/loans', { departmentId: s.departmentId, kind: 'outside', borrowerName: 'Albany Players', borrowerEmail: 'props@albany.example', startsOn: TODAY, dueBackOn: day(5), itemIds: [] })).loanId
+    await rows('INSERT INTO inventory_loan_lines (id, loan_id, item_id, quantity, state, created_at, updated_at) VALUES (?, ?, ?, 6, \'promised\', 0, 0)', newId('kll'), loanId, chairs)
+    ok(await outAll(loanId))
+    const [line] = await lines(loanId)
+    ok(await req('POST', `/api/inventory/desk/loans/${loanId}/return`, { lines: [{ lineId: line!.id, condition: 'good', quantity: 4 }] }))
+    ok(await req('POST', `/api/inventory/desk/loans/${loanId}/return`, { lines: [{ lineId: line!.id, condition: 'good', lost: true }] }))
+    expect(await rows('SELECT state, method, quantity, value_at_disposal, proposed_by FROM inventory_disposals WHERE item_id = ?', chairs)).toEqual([
+      { state: 'proposed', method: 'lost', quantity: 2, value_at_disposal: 2000, proposed_by: desk.accountId },
+    ])
+  })
 })
