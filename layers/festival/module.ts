@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { ability, defineAbilities, defineModule, defineRecords, defineSettings, event, job, point, setting, task } from '#kit'
 import { tables } from './server/db/schema'
 import { LIMITS } from './shared/festival'
+import { SITE_SHAPES } from './shared/site'
 
 const change = 'festival.settings.manage'
 const festival = z.object({ festivalId: z.string(), seasonId: z.string() })
@@ -33,6 +34,8 @@ export default defineModule({
     // AT-1, AT-4: when a control tile turns amber, and how often control and the Live sheet read again.
     'control.warn-at': setting.integer({ default: 90, min: 50, max: 100, change, audience: 'staff' }),
     'control.refresh': setting.duration({ default: '30s', min: '10s', max: '5m', change, audience: 'staff' }),
+    // TT-10 to TT-13: whether / and the menu belong to the theatre or to the current festival.
+    'site.shape': setting.choice({ default: 'theatre', options: [...SITE_SHAPES], change, audience: 'staff', onChange: 'confirm' }),
     'plan.keep-for': setting.duration({ default: '90d', min: '7d', max: '730d', change, audience: 'public', quotable: true, onChange: 'confirm' }),
   }),
 
@@ -108,6 +111,11 @@ export default defineModule({
     // A work's image is a file of its own, never a gallery photo: the image is the work, its rights the artist's.
     'core.file-slot': [{ id: 'festival.work-image', owner: 'festival.work', ability: 'festival.work.manage', accepts: ['png' as const, 'jpeg' as const, 'webp' as const], limit: 'core.files.image-limit', access: 'public' as const, textClass: 'public' as const, clean: true }],
     'public-site.production-section': [{ id: 'festival.works', file: 'works' }],
+    // The festival site (TT-10 to TT-13), each only while festival.site.shape is `festival`.
+    'public-site.front-page': [{ id: 'festival.site', file: 'site' }],
+    'public-site.menu': [{ id: 'festival.site', file: 'site' }],
+    'public-site.production-address': [{ id: 'festival.site', file: 'site' }],
+    'public-site.venue-section': [{ id: 'festival.site', file: 'site' }],
     // A2: My works, only for an artist with a linked work; erasure keeps the name and drops the link (WK-9).
     'core.account-section': [
       { id: 'festival.works-mine', target: 'account' as const, side: 'members' as const, ability: 'signed-in', component: 'FestivalMyWorks', order: 38, to: '/account/works', icon: 'i-lucide-frame', count: 'festival.works-mine', hideEmpty: true },

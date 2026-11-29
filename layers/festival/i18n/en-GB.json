@@ -378,5 +378,17 @@
   "festival.works.mine.confirm.hide-image": "Hide the image",
   "festival.works.mine.confirm.withdraw": "Withdraw the work",
   "festival.works.mine.done.hide-image": "The image of {title} is hidden.",
-  "festival.works.mine.done.withdraw": "{title} is withdrawn."
+  "festival.works.mine.done.withdraw": "{title} is withdrawn.",
+  "festival.settings-sections.site": "The public site",
+  "festival.settings.site.shape.label": "The site is",
+  "festival.settings.site.shape.help": "A festival site shows the current festival at the front page, leads the menu with Events and Venues, and puts every event at /events. Switching back restores the theatre's own front page and menu; festival addresses keep working.",
+  "festival.settings.site.shape.options.theatre": "A theatre with seasons",
+  "festival.settings.site.shape.options.festival": "A festival site",
+  "festival.site.menu.events": "Events",
+  "festival.site.menu.venues": "Venues",
+  "festival.site.menu.past": "Past festivals",
+  "festival.site.past.title": "Past festivals",
+  "festival.site.past.none": "No festivals are over yet.",
+  "festival.site.no-days": "This festival has no days yet.",
+  "festival.site.venue.heading": "At {festival}"
 }

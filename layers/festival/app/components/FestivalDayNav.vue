@@ -3,7 +3,8 @@
 <script setup lang="ts">
 import type { FestivalDay } from '../../shared/festival'
 
-defineProps<{ slug: string, days: FestivalDay[], current?: string }>()
+const props = defineProps<{ slug: string, days: FestivalDay[], current?: string, dayLink?: (day: string) => string }>()
+const link = (day: string) => props.dayLink?.(day) ?? `/festival/${props.slug}/${day}`
 const { t } = useT()
 const { dayBrief } = useDates()
 </script>
@@ -19,7 +20,7 @@ const { dayBrief } = useDates()
         :key="d.operatingDay"
       >
         <UButton
-          :to="`/festival/${slug}/${d.operatingDay}`"
+          :to="link(d.operatingDay)"
           :label="d.label ?? dayBrief(d.operatingDay)"
           :aria-current="d.operatingDay === current ? 'page' : undefined"
           :variant="d.operatingDay === current ? 'solid' : 'outline'"
