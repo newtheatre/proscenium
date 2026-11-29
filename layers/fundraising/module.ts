@@ -1,6 +1,6 @@
 // Fundraising (third round, spec 10): gifts of money and the records a charity needs to claim tax
 // back on them. So far funds, giving online, campaigns, the donations list, recorded gifts, Gift Aid
-// declarations and claims. Checkout and till gifts, sponsorships, collections and grants follow.
+// declarations and claims, and sponsorships. Checkout and till gifts, collections and grants follow.
 import { z } from 'zod'
 import { ability, defineAbilities, defineModule, defineRecords, defineSettingRules, defineSettings, event, setting, task } from '#kit'
 import { CHANNELS, tables } from './server/db/schema'
@@ -42,6 +42,12 @@ export default defineModule({
     'gift-aid.deadline-warning': setting.duration({ default: '90d', min: '7d', max: '365d', units: ['week', 'day'], change, audience: 'staff' }),
     // E2: how long a declaration is kept; HMRC's minimum is six years.
     'retention.gift-aid': setting.duration({ default: '2190d', min: '2190d', max: '3650d', change, audience: 'public', quotable: true, onChange: 'confirm' }),
+    // S2: how long before a term ends the person who looks after it is reminded to renew.
+    'sponsorship.renewal-notice': setting.duration({ default: '60d', min: '7d', max: '365d', units: ['week', 'day'], change, audience: 'staff' }),
+    // An ended sponsorship with no renewal agreed lapses this long after its term.
+    'sponsorship.lapse-after': setting.duration({ default: '90d', min: '0d', max: '365d', units: ['week', 'day'], change, audience: 'staff' }),
+    // Contact details on a finished sponsorship, counted from the end of its term.
+    'retention.sponsorships': setting.duration({ default: '2555d', min: '1095d', max: '3650d', change, audience: 'staff', onChange: 'confirm' }),
   }),
   settingGroups: {
     retention: { advanced: true },
@@ -59,6 +65,7 @@ export default defineModule({
     donation: { table: 'fundraising_donations', owner: 'account_id' },
     declaration: { table: 'fundraising_declarations', owner: 'account_id' },
     claim: { table: 'fundraising_claims' },
+    sponsorship: { table: 'fundraising_sponsorships' },
   }),
   abilities: defineAbilities('fundraising', {
     // Gifts and their donors' names; every read is audited.
@@ -76,6 +83,9 @@ export default defineModule({
     'claim.submit': ability({ on: 'fundraising.claim', risk: 'privileged', implies: ['claim.prepare'] }),
     'fund.manage': ability({ risk: 'privileged' }),
     'campaign.manage': ability({ on: 'fundraising.campaign' }),
+    'sponsorship.view': ability({ on: 'fundraising.sponsorship', fresh: false }),
+    // Includes finding the person who looks after a sponsorship.
+    'sponsorship.manage': ability({ on: 'fundraising.sponsorship', implies: ['sponsorship.view', 'core.account.find'] }),
     'settings.manage': ability({ risk: 'privileged' }),
   }),
 
@@ -92,6 +102,9 @@ export default defineModule({
       'fundraising.campaign.opened': event({ version: 1, payload: z.object({ campaignId: z.string() }), internal: false }),
       'fundraising.campaign.closed': event({ version: 1, payload: z.object({ campaignId: z.string() }), internal: false }),
       'fundraising.campaign.target-reached': event({ version: 1, payload: z.object({ campaignId: z.string() }), internal: false }),
+      // S3: Invoices hears an agreed sponsorship and drafts its invoice (FR-32).
+      'fundraising.sponsorship.agreed': event({ version: 1, payload: z.object({ sponsorshipId: z.string(), companyId: z.string().nullable() }), internal: false }),
+      'fundraising.sponsorship.ended': event({ version: 1, payload: z.object({ sponsorshipId: z.string(), companyId: z.string().nullable() }), internal: false }),
     },
     listens: { 'core.module.enabled': 'default-fund', 'fundraising.donation.received': 'campaign-target', 'core.production.cancelled': 'production-cancelled' },
   },
@@ -103,6 +116,8 @@ export default defineModule({
     'fundraising.claim-deadline': task({ weeklyOn: { day: 'monday', at: '09:00' } }),
     // E2: anonymises kept Gift Aid declarations once their retention has passed.
     'fundraising.sweep-retention': task({ dailyAt: '04:00' }),
+    // Part 3 and S2: sponsorships start, end and lapse on their dates; renewal reminders.
+    'fundraising.sponsorship-terms': task({ dailyAt: '04:00' }),
   },
 
   contributes: {
@@ -115,8 +130,42 @@ export default defineModule({
     ],
     // FR-02: a gift is its own part of a payment.
     'payments.settlement': [{ id: 'fundraising' }],
-    'core.record-resolver': [{ id: 'fundraising.fund', file: 'fund' }, { id: 'fundraising.campaign', file: 'campaign' }, { id: 'fundraising.donation', file: 'donation' }, { id: 'fundraising.claim', file: 'claim' }],
+    'core.record-resolver': [{ id: 'fundraising.fund', file: 'fund' }, { id: 'fundraising.campaign', file: 'campaign' }, { id: 'fundraising.donation', file: 'donation' }, { id: 'fundraising.claim', file: 'claim' }, { id: 'fundraising.sponsorship', file: 'sponsorship' }],
+    'core.vocabulary': [{
+      id: 'fundraising.sponsor-level',
+      label: 'Sponsor levels',
+      terms: [
+        { slug: 'headline', label: 'Headline' },
+        { slug: 'production', label: 'Production' },
+        { slug: 'supporting', label: 'Supporting' },
+      ],
+    }, {
+      id: 'fundraising.benefit-kind',
+      label: 'What sponsors receive',
+      terms: [
+        { slug: 'programme-credit', label: 'Programme credit' },
+        { slug: 'website-logo', label: 'Logo on the website' },
+        { slug: 'foyer-logo', label: 'Logo in the foyer' },
+        { slug: 'tickets', label: 'Tickets' },
+        { slug: 'event-invitation', label: 'Event invitation' },
+        { slug: 'named-seat', label: 'Named seat' },
+        { slug: 'other', label: 'Other' },
+      ],
+    }],
     'core.notification-type': [{
+      // S2: once per term, to whoever looks after the sponsorship, or else its managers.
+      id: 'fundraising.sponsorship-renewal-due',
+      category: 'transactional' as const,
+      side: 'members' as const,
+      channels: ['email' as const, 'inbox' as const],
+      variables: { sponsor: 'text' as const, date: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: "{{ sponsor }}'s sponsorship ends on {{ date }}",
+          body: "**{{ sponsor }}**'s sponsorship ends on {{ date }} and has not been renewed. Get in touch with them about the next term, then renew it from Sponsorships in the console.",
+        },
+      },
+    }, {
       // D8: once, on receipt. Never names the donor's card or anything they did not give us.
       id: 'fundraising.donation-thanks',
       category: 'transactional' as const,
@@ -251,6 +300,7 @@ export default defineModule({
       { id: 'fundraising.donations', menu: 'console', group: 'money', section: 'everyday', to: '/console/fundraising/donations', icon: 'i-lucide-hand-heart', ability: 'fundraising.donation.view', order: 92 },
       { id: 'fundraising.gift-aid', menu: 'console', group: 'money', section: 'everyday', to: '/console/fundraising/gift-aid/declarations', icon: 'i-lucide-receipt-pound-sterling', ability: 'fundraising.declaration.view', order: 94 },
       { id: 'fundraising.claims', menu: 'console', group: 'money', section: 'everyday', to: '/console/fundraising/gift-aid/claims', icon: 'i-lucide-landmark', ability: 'fundraising.claim.prepare', order: 95 },
+      { id: 'fundraising.sponsorships', menu: 'console', group: 'money', section: 'everyday', to: '/console/fundraising/sponsorships', icon: 'i-lucide-handshake', ability: 'fundraising.sponsorship.view', order: 96 },
       { id: 'fundraising.campaigns', menu: 'console', group: 'money', section: 'everyday', to: '/console/fundraising/campaigns', icon: 'i-lucide-megaphone', ability: 'fundraising.campaign.manage', order: 93 },
       { id: 'fundraising.funds', menu: 'admin', group: 'modules', to: '/admin/modules/fundraising/funds', icon: 'i-lucide-piggy-bank', ability: 'fundraising.fund.manage', order: 33 },
     ],

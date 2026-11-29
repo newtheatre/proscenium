@@ -18,6 +18,8 @@ export const ENDING_REASONS = ['donor-cancelled', 'superseded', 'not-a-taxpayer'
 export const GIFT_AID_REASONS = ['no-declaration', 'organisation', 'benefit', 'too-late'] as const
 export const CLAIM_STATES = ['draft', 'ready', 'submitted', 'paid', 'cancelled'] as const
 export const CLAIM_LINE_KINDS = ['claim', 'adjustment'] as const
+export const SPONSORSHIP_STATES = ['proposed', 'agreed', 'active', 'ended', 'lapsed', 'withdrawn'] as const
+export const COVERS = ['theatre', 'season', 'production'] as const
 
 const inList = (values: readonly string[]) => sql.raw(values.map(v => `'${v}'`).join(', '))
 
@@ -291,4 +293,75 @@ export const declarationErasures = defineTable('fundraising_declaration_erasures
   subject: { via: 'declaration_id' },
 })
 
-export const tables = { funds, campaigns, donations, declarations, declarationEnds, declarationErasures, claims, claimLines }
+/** A sponsorship's term (part 2, Sponsorships). A renewal is a new row, so each term keeps what was agreed. */
+export const sponsorships = defineTable('fundraising_sponsorships', {
+  id: col.id(),
+  companyId: col.internal(text('company_id')),
+  sponsorName: col.public(text('sponsor_name').notNull()),
+  contactName: col.personal(text('contact_name'), { erase: 'anonymise' }),
+  contactEmail: col.email('contact_email', { erase: 'anonymise' }),
+  levelTermId: col.ref('core_terms', { nullable: true }),
+  covers: col.internal(text('covers', { enum: COVERS }).notNull()),
+  seasonId: col.internal(text('season_id')),
+  productionId: col.internal(text('production_id')),
+  amountMinor: col.minor('amount_minor').notNull(),
+  inKind: col.internal(text('in_kind')),
+  currency: col.currency('currency').notNull(),
+  startsOn: col.localDate('starts_on').notNull(),
+  endsOn: col.localDate('ends_on').notNull(),
+  state: col.internal(text('state', { enum: SPONSORSHIP_STATES }).notNull().default('proposed')),
+  renewalOfId: col.ref('fundraising_sponsorships', { nullable: true }),
+  invoiceId: col.internal(text('invoice_id')),
+  receivedMinor: col.minor('received_minor').notNull().default(0),
+  acknowledge: col.internal(integer('acknowledge', { mode: 'boolean' }).notNull().default(true)),
+  logoFileId: col.ref('core_files', { nullable: true }),
+  link: col.public(text('link')),
+  lookedAfterBy: col.account('looked_after_by', { role: 'actor', onMerge: 'alias', nullable: true }),
+  note: col.freeText(text('note')),
+  createdAt: col.createdAt(),
+  updatedAt: col.updatedAt(),
+}, {
+  id: 'gsp',
+  realm: 'operational',
+  subject: { email: 'contact_email' },
+  retention: 'fundraising.retention.sponsorships',
+  extra: t => [
+    index('fundraising_sponsorships_state').on(t.state, t.endsOn),
+    index('fundraising_sponsorships_production').on(t.productionId),
+    index('fundraising_sponsorships_email').on(t.contactEmail),
+    uniqueIndex('fundraising_sponsorships_renewal').on(t.renewalOfId).where(sql`renewal_of_id IS NOT NULL AND state <> 'withdrawn'`),
+    check('fundraising_sponsorships_state', sql`${t.state} IN (${inList(SPONSORSHIP_STATES)})`),
+    check('fundraising_sponsorships_covers', sql`${t.covers} IN (${inList(COVERS)})`),
+    check('fundraising_sponsorships_season', sql`${t.covers} <> 'season' OR ${t.seasonId} IS NOT NULL`),
+    check('fundraising_sponsorships_production_set', sql`${t.covers} <> 'production' OR ${t.productionId} IS NOT NULL`),
+    check('fundraising_sponsorships_amount', sql`${t.amountMinor} >= 0 AND ${t.receivedMinor} >= 0`),
+    check('fundraising_sponsorships_term', sql`${t.endsOn} > ${t.startsOn}`),
+    check('fundraising_sponsorships_name', sql`length(${t.sponsorName}) BETWEEN 1 AND 120`),
+    check('fundraising_sponsorships_link', sql`${t.link} IS NULL OR ${t.link} LIKE 'https://%'`),
+  ],
+})
+
+/** What a sponsorship gives the sponsor (S1): a checklist, each ticked when delivered. */
+export const sponsorshipBenefits = defineTable('fundraising_sponsorship_benefits', {
+  id: col.id(),
+  sponsorshipId: col.ref('fundraising_sponsorships'),
+  kindTermId: col.ref('core_terms'),
+  detail: col.internal(text('detail')),
+  quantity: col.internal(integer('quantity').notNull().default(1)),
+  dueOn: col.localDate('due_on'),
+  deliveredAt: col.timestamp('delivered_at'),
+  deliveredBy: col.account('delivered_by', { role: 'actor', onMerge: 'alias', nullable: true }),
+  createdAt: col.createdAt(),
+  updatedAt: col.updatedAt(),
+}, {
+  id: 'gsb',
+  realm: 'operational',
+  subject: 'none',
+  extra: t => [
+    index('fundraising_sponsorship_benefits_sponsorship').on(t.sponsorshipId),
+    check('fundraising_sponsorship_benefits_quantity', sql`${t.quantity} > 0`),
+    check('fundraising_sponsorship_benefits_detail', sql`${t.detail} IS NULL OR length(${t.detail}) <= 200`),
+  ],
+})
+
+export const tables = { funds, campaigns, donations, declarations, declarationEnds, declarationErasures, claims, claimLines, sponsorships, sponsorshipBenefits }
