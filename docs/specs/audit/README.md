@@ -82,6 +82,15 @@ An audit entry (`unit.audit()`) may say two things more than its action, record 
   `updatedAt` is left out. A module that listed changed fields in its detail (`detail.fields`)
   still shows them in the history panel, without values.
 
+## Keeping it
+
+Audit entries and unit records are kept for `core.retention.audit` (seven years; at least one, at
+most ten). The daily task `core.sweep-audit` (04:15) deletes the older ones, at most 10,000 of each
+a night, and records that it ran. Both tables stay append-only: their delete triggers refuse any row
+younger than one year, the setting's least, so neither a wrong setting nor a stray statement can
+empty the trail. Readers that look for an old entry (an access share already offered, a merge's
+undo) see only what is still kept.
+
 ## Building it
 
 Six slices, each its own pull request:
@@ -103,3 +112,7 @@ and itself recorded.
 `layers/audit/tests/integration/audit-log.test.ts`: the list's columns, order, filters, views and
 search; refusal without `core.audit.view`; each read recorded; one change with its causes and what it
 caused; the person lookup; the export's lines and its ability.
+
+`tests/integration/audit-sweep.test.ts`: the sweep deletes entries and unit records older than the
+setting and keeps the rest, follows a change to the setting, records that it ran, and the triggers
+refuse to delete a row younger than the floor.
