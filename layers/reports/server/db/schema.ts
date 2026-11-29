@@ -7,6 +7,10 @@ import { col, defineTable } from '#kit/db'
 export const DEFINITION_KINDS = ['figures', 'people'] as const
 export const DEFINITION_STATES = ['active', 'archived'] as const
 export const RUN_STATES = ['queued', 'running', 'done', 'failed', 'expired', 'stale'] as const
+export const SCHEDULE_STATES = ['active', 'paused', 'ended'] as const
+export const PAUSE_REASONS = ['by-person', 'owner-lost-ability', 'failed-three-times', 'report-archived'] as const
+const SCHEDULE_CADENCES = ['weekly', 'monthly', 'season-end', 'committee-year-end'] as const
+const SCHEDULE_PERIODS = ['scope', 'last-week', 'last-month', 'committee-year', 'last-committee-year'] as const
 
 const inList = (values: readonly string[]) => sql.raw(values.map(v => `'${v}'`).join(', '))
 
@@ -50,6 +54,7 @@ export const runs = defineTable('reports_runs', {
   id: col.id(),
   definitionId: col.ref('reports_definitions', { nullable: true }),
   reportKey: col.internal(text('report_key')),
+  scheduleId: col.ref('reports_schedules', { nullable: true }),
   question: col.internal(text('question', { mode: 'json' }).notNull()),
   requestedBy: col.account('requested_by', { role: 'actor' }),
   state: col.internal(text('state', { enum: RUN_STATES }).notNull().default('queued')),
@@ -77,6 +82,56 @@ export const runs = defineTable('reports_runs', {
   ],
 })
 
+/** When a report runs itself and for whom (rules S1 to S8). `next_due_at` is the one claim on a slot. */
+export const schedules = defineTable('reports_schedules', {
+  id: col.id(),
+  definitionId: col.ref('reports_definitions', { nullable: true }),
+  reportKey: col.internal(text('report_key')),
+  scopeId: col.internal(text('scope_id')),
+  cadence: col.internal(text('cadence', { enum: SCHEDULE_CADENCES }).notNull()),
+  onDay: col.internal(integer('on_day')),
+  sendAt: col.internal(text('send_at').notNull()),
+  periodRule: col.internal(text('period_rule', { enum: SCHEDULE_PERIODS }).notNull()),
+  nextDueAt: col.timestamp('next_due_at'),
+  ownerId: col.account('owner_id', { role: 'actor' }),
+  state: col.internal(text('state', { enum: SCHEDULE_STATES }).notNull().default('active')),
+  pausedReason: col.internal(text('paused_reason', { enum: PAUSE_REASONS })),
+  failures: col.internal(integer('failures').notNull().default(0)),
+  createdAt: col.createdAt(),
+  updatedAt: col.updatedAt(),
+}, {
+  id: 'rpsh',
+  realm: 'operational',
+  subject: 'none',
+  extra: t => [
+    index('reports_schedules_due').on(t.state, t.nextDueAt),
+    index('reports_schedules_owner').on(t.ownerId, t.state),
+    check('reports_schedules_one_report', sql`(${t.definitionId} IS NULL) <> (${t.reportKey} IS NULL)`),
+    check('reports_schedules_cadence', sql`${t.cadence} IN (${inList(SCHEDULE_CADENCES)})`),
+    check('reports_schedules_period', sql`${t.periodRule} IN (${inList(SCHEDULE_PERIODS)})`),
+    check('reports_schedules_state_values', sql`${t.state} IN (${inList(SCHEDULE_STATES)})`),
+    check('reports_schedules_paused', sql`${t.pausedReason} IS NULL OR ${t.pausedReason} IN (${inList(PAUSE_REASONS)})`),
+    check('reports_schedules_day', sql`(${t.cadence} = 'weekly' AND ${t.onDay} BETWEEN 1 AND 7) OR (${t.cadence} = 'monthly' AND ${t.onDay} BETWEEN 1 AND 28) OR (${t.cadence} IN ('season-end', 'committee-year-end') AND ${t.onDay} IS NULL)`),
+    check('reports_schedules_send_at', sql`${t.sendAt} GLOB '[0-2][0-9]:[0-5][0-9]'`),
+    check('reports_schedules_failures', sql`${t.failures} >= 0`),
+  ],
+})
+
+/** The people a schedule sends to. A merge may leave one person on a schedule twice, so a send reads them distinct. */
+export const scheduleRecipients = defineTable('reports_schedule_recipients', {
+  scheduleId: col.ref('reports_schedules'),
+  accountId: col.account('account_id', { role: 'subject', onMerge: 'move', reason: 'A schedule sends to the person once, whichever account named them' }),
+  skippedAt: col.timestamp('skipped_at'),
+}, {
+  realm: 'operational',
+  subject: 'account_id',
+  onErasure: 'delete-row',
+  extra: t => [
+    index('reports_schedule_recipients_schedule').on(t.scheduleId, t.accountId),
+    index('reports_schedule_recipients_account').on(t.accountId),
+  ],
+})
+
 /** One person's figure in one copy of a people report (rules P5 to P7): an account id, never a name. */
 export const personRows = defineTable('reports_person_rows', {
   id: col.id(),
@@ -98,4 +153,4 @@ export const personRows = defineTable('reports_person_rows', {
   ],
 })
 
-export const tables = { definitions, runs, personRows }
+export const tables = { definitions, runs, schedules, scheduleRecipients, personRows }

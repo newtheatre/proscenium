@@ -41,6 +41,8 @@ const people = computed(() => view.value?.kind === 'people')
 const ready = computed(() => !!view.value && (view.value.scopeKind === 'none' || !!view.value.scope.id))
 const { keep, download } = useReportCopy(view, by)
 const { archive } = useReportArchive()
+const scheduling = ref(false)
+const scheduled = computed(() => view.value ? { id: view.value.id, scope: view.value.scope.id ? `${view.value.scope.kind}:${view.value.scope.id}` : null, scoped: view.value.scopeKind !== 'none' } : undefined)
 const actions = computed(() => {
   const v = view.value
   if (!v) return []
@@ -52,6 +54,7 @@ const actions = computed(() => {
         ]
       : []),
     ...(v.saved?.editable ? [{ label: t('reports.edit'), icon: 'i-lucide-pencil', lesser: true, to: `/console/reports/${v.id}/edit` }] : []),
+    ...(ready.value && !people.value ? [{ label: t('reports.schedules.schedule'), icon: 'i-lucide-calendar-clock', lesser: true, onSelect: () => { scheduling.value = true } }] : []),
     ...(v.source === 'ready-made' && v.mayCreate ? [{ label: t('reports.save-copy'), icon: 'i-lucide-save', lesser: true, to: `/console/reports/new?from=${v.id}` }] : []),
   ]
 })
@@ -142,5 +145,10 @@ const question = computed(() => {
         </div>
       </template>
     </DataBoundary>
+    <ReportScheduleDialog
+      v-if="scheduled && !people"
+      v-model:open="scheduling"
+      :report="scheduled"
+    />
   </PageFrame>
 </template>
