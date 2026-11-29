@@ -110,3 +110,9 @@ What the build settled that the parts above leave open, and where it differs fro
   published shifts, call to end, kind `shift`, firm once confirmed (a request is not), with the shift
   as the record. Shadows count, since they are there all the same. Merged accounts are read through
   the account scope. The `festival.sheet-section` half waits for Festival.
+
+## FH-53 (with Productions' show reports)
+
+- `front-of-house.timing.recorded` { performanceId, timingId, kind, at } is announced on each record and
+  correction of a timing; the id is the stored row's, so a correction carries the same one. Clearing a
+  timing announces nothing.

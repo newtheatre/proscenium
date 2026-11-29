@@ -1,26 +1,18 @@
 <!-- Adding or editing a position (S10, PD-01): its name, production department, whether it leads, how
-     it is credited, and whether it is credited by character. -->
+     it is credited, whether it is credited by character, and the training it needs (PD-42). -->
 <script setup lang="ts">
 import type { PositionRow } from '../../shared/productions'
 
 interface Choice { id: string, label: string }
-const props = defineProps<{ position: PositionRow | null, departments: Choice[], sections: Choice[] }>()
+const props = defineProps<{ position: PositionRow | null, departments: Choice[], sections: Choice[], requirementOptions: { value: string, label: string }[], requirementLabels: Record<string, string> }>()
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ saved: [] }>()
 const { t } = useT()
 const { $api } = useNuxtApp()
-const { toRefusal, fieldErrors } = useRefusal()
 const toast = useToast()
-const formEl = useFormRef('formEl')
-const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
-const form = reactive({ name: '', departmentTermId: undefined as string | undefined, lead: false, creditRole: '', creditSectionTermId: undefined as string | undefined, perCharacter: false })
+const form = reactive({ name: '', departmentTermId: undefined as string | undefined, lead: false, creditRole: '', creditSectionTermId: undefined as string | undefined, perCharacter: false, requirements: [] as string[] })
 const items = (list: Choice[]) => list.map(c => ({ value: c.id, label: c.label }))
-let idempotency = ''
-
-watch(open, (now) => {
-  if (!now) return
-  refusal.value = null
-  idempotency = crypto.randomUUID()
+const { formEl, refusal, submit } = useDialogSave(open, () => {
   const p = props.position
   Object.assign(form, {
     name: p?.name ?? '',
@@ -29,24 +21,17 @@ watch(open, (now) => {
     creditRole: p?.creditRole ?? '',
     creditSectionTermId: p?.creditSectionTermId ?? undefined,
     perCharacter: p?.perCharacter ?? false,
+    requirements: [...(p?.requirements ?? [])],
   })
 })
 
-async function save() {
-  refusal.value = null
-  const body = { name: form.name.trim(), departmentTermId: form.departmentTermId, lead: form.lead, creditRole: form.creditRole.trim() || null, creditSectionTermId: form.creditSectionTermId ?? null, perCharacter: form.perCharacter }
-  try {
-    if (props.position) await $api(`/api/productions/positions/${props.position.id}` as string, { method: 'PATCH', body })
-    else await $api('/api/productions/positions', { method: 'POST', headers: { 'idempotency-key': idempotency }, body })
-    open.value = false
-    toast.add({ title: t('productions.positions.saved', { name: body.name }), color: 'success' })
-    emit('saved')
-  }
-  catch (e) {
-    refusal.value = toRefusal(e)
-    formEl.value?.setErrors(fieldErrors(refusal.value))
-  }
-}
+const save = () => submit(async (key) => {
+  const body = { name: form.name.trim(), departmentTermId: form.departmentTermId, lead: form.lead, creditRole: form.creditRole.trim() || null, creditSectionTermId: form.creditSectionTermId ?? null, perCharacter: form.perCharacter, requirements: form.requirements }
+  if (props.position) await $api(`/api/productions/positions/${props.position.id}` as string, { method: 'PATCH', body })
+  else await $api('/api/productions/positions', { method: 'POST', headers: { 'idempotency-key': key }, body })
+  toast.add({ title: t('productions.positions.saved', { name: body.name }), color: 'success' })
+  emit('saved')
+})
 </script>
 
 <template>
@@ -124,6 +109,26 @@ async function save() {
             :items="items(sections)"
           />
         </UFormField>
+        <UFormField
+          v-if="requirementOptions.length"
+          name="requirements"
+          :label="t('productions.positions.requirements')"
+          :help="t('productions.positions.requirements-help')"
+        >
+          <USelectMenu
+            v-model="form.requirements"
+            :items="requirementOptions"
+            value-key="value"
+            multiple
+            :placeholder="t('productions.positions.requirements-none')"
+          />
+        </UFormField>
+        <p
+          v-else-if="form.requirements.length"
+          class="text-sm text-muted"
+        >
+          {{ t('productions.positions.requirements-off', { what: form.requirements.map(r => requirementLabels[r] ?? r).join(', ') }) }}
+        </p>
       </UForm>
     </template>
     <template #footer>
