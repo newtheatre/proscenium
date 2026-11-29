@@ -16,6 +16,8 @@ export default defineModule({
   switchable: true,
   // The festival's public feed is written by the calendar writer, and My plan joins the personal feed.
   requires: ['calendar-feed'],
+  // The funder return is a ready-made report when Reports is on.
+  uses: ['reports'],
 
   // Part 6. A festival's own words are columns on its row; these are the words when it sets none.
   settings: defineSettings('festival', {
@@ -45,6 +47,7 @@ export default defineModule({
     'sheet.view': ability({}),
     'sheet.note': ability({ implies: ['sheet.view'] }),
     'control.view': ability({ implies: ['sheet.view'] }),
+    'attendance.view': ability({}),
     'settings.manage': ability({ risk: 'privileged' }),
   }),
 
@@ -102,9 +105,9 @@ export default defineModule({
       { id: 'festival.plans', holds: 'The festival events you star', why: 'To remind you what you chose and tell you of changes', basis: 'Our legitimate interests in helping you plan your festival', keptFor: 'festival.plan.keep-for', order: 450 },
     ],
     'core.role-preset': [
-      { id: 'festival.front-of-house-manager', key: 'front-of-house-manager', name: 'Front of house manager', description: 'Watches festival control, reads venue-day sheets and leaves hand-over notes.', abilities: ['festival.sheet.note', 'festival.control.view'], opensMembersArea: true },
+      { id: 'festival.front-of-house-manager', key: 'front-of-house-manager', name: 'Front of house manager', description: 'Watches festival control, reads venue-day sheets and attendance, and leaves hand-over notes.', abilities: ['festival.sheet.note', 'festival.control.view', 'festival.attendance.view'], opensMembersArea: true },
       { id: 'festival.technical-manager', key: 'technical-manager', name: 'Technical manager', description: 'Watches festival control, reads venue-day sheets and leaves hand-over notes.', abilities: ['festival.sheet.note', 'festival.control.view'], opensMembersArea: true },
-      { id: 'festival.committee-member', key: 'committee-member', name: 'Committee member', description: 'Reads venue-day sheets.', abilities: ['festival.sheet.view'], opensMembersArea: true },
+      { id: 'festival.committee-member', key: 'committee-member', name: 'Committee member', description: 'Reads venue-day sheets and festival attendance.', abilities: ['festival.sheet.view', 'festival.attendance.view'], opensMembersArea: true },
     ],
     'core.notification-topic': [{ id: 'festival.plan', side: 'audience' as const, order: 80 }],
     'core.notification-type': [{
@@ -154,6 +157,21 @@ export default defineModule({
     ],
     'core.practice-sample': [{ id: 'festival.running', file: 'running' }],
     'core.practice-check': [{ id: 'festival.sheet', file: 'sheet' }],
+    // AT-2: stars and planners as figures, and the funder return as a ready-made report.
+    'core.measure': [{ id: 'festival.stars', file: 'stars' }, { id: 'festival.planners', file: 'planners' }],
+    'reports.report': [{
+      id: 'festival.attendance-return',
+      label: 'festival.ready-made.attendance-return',
+      description: 'festival.ready-made.attendance-return.description',
+      area: 'box-office',
+      scope: 'season',
+      period: 'scope',
+      breakdown: 'day',
+      figures: ['box-office.headcount-in', 'box-office.walk-ups', 'festival.stars'],
+      chart: 'bar',
+      ability: 'festival.attendance.view',
+      order: 40,
+    }],
     'core.health-check': [
       { id: 'festival.days-outside-season', file: 'days-outside-season' },
       { id: 'festival.no-columns', file: 'no-columns' },
