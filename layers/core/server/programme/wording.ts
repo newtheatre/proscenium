@@ -12,11 +12,21 @@ async function applies(source: PublicWording, seasonId: string): Promise<boolean
   }
 }
 
+async function termsOf(source: PublicWording, seasonId: string): Promise<Wording | null> {
+  try {
+    return typeof source.terms === 'function' ? await source.terms(seasonId) : source.terms
+  }
+  catch {
+    return null
+  }
+}
+
 /** The words a season's public pages, emails and feed use; null keeps the usual ones. */
 export async function publicWordingFor(seasonId: string | null | undefined): Promise<Wording | null> {
   if (!seasonId) return null
   for (const source of await usePoint<PublicWording>('core.public-wording')) {
-    if (await applies(source.value, seasonId)) return source.value.terms
+    const terms = await applies(source.value, seasonId) ? await termsOf(source.value, seasonId) : null
+    if (terms) return terms
   }
   return null
 }
