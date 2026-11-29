@@ -44,6 +44,7 @@ export async function byOwner(actions: DueAction[]): Promise<[string, DueAction[
 export async function sendOverdue(unit: UnitView, accountId: string, actions: DueAction[]): Promise<void> {
   const lines = actions.map(a => `- ${a.words} (${a.bodyName}, due ${dayInWords(a.dueOn)})`).join('\n')
   await notify(unit, 'governance.actions-overdue', { to: accountId, variables: { actions: lines }, dedupeKey: `actions-overdue:${await today()}` })
+  unit.audit(actions.map(a => ({ action: 'update', record: ['governance.action', a.id] as const, detail: { overdueDigest: true } })))
 }
 
 export async function markOverdueTold(unit: UnitView, action: DueAction): Promise<void> {

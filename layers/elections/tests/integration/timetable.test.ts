@@ -1,7 +1,7 @@
 // EL-01 to EL-04: switching Elections on, a draft with its timetable and contests, appointing the
 // returning officer, publishing the notice, and the clock moving the election through its stages.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { newId, nowMs, setAccessProvider, setClock } from '#kit'
+import { createUnit, newId, nowMs, setAccessProvider, setClock } from '#kit'
 import { resetRateLimits } from '#kit/ratelimit'
 import { env, inContext, person, rows, server, setModule, testAccess } from '../../../../tests/integration/helpers'
 import listGet from '../../server/api/elections/index.get'
@@ -63,7 +63,7 @@ async function draft(): Promise<string> {
   return id
 }
 const appoint = (id: string, accountId = officer.accountId!) => req('POST', `/api/elections/${id}/officials`, { accountId, role: 'returning-officer' })
-const run = () => inContext(() => advance())
+const run = () => inContext(() => advance(createUnit().view(), { dueAt: nowMs() }) as Promise<void>)
 const state = async (id: string) => (await rows<{ state: string }>('SELECT state FROM elections_elections WHERE id = ?', id))[0]!.state
 
 beforeAll(async () => {
