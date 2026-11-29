@@ -74,7 +74,7 @@ export async function touch(row: SessionRow, at: number): Promise<void> {
   if (at - row.last_active_at < 60_000) return // not-policy: at most once a minute, as the spec says
   const ends = await endsAt(at, row.night_ends_at)
   const store = practiceStore(useContext().env, row.account_id)
-  await storeDatabase(store).prepare('UPDATE core_practice_session SET last_active_at = ?, ends_at = ?').bind(at, ends).run()
+  await storeDatabase(store).prepare('UPDATE core_practice_session SET last_active_at = ?, ends_at = ?').bind(at, ends).run() // outside-unit: the practice store's own bookkeeping
   await store.endAt(ends)
 }
 
@@ -109,7 +109,7 @@ async function makeStore(actor: Actor, s: PracticeScenario, at: number): Promise
   const practice = practiceOf(row, s)
   await runInContext({ env, actor: SYSTEM, practice, cache: {} }, async () => {
     await applyMigrations(env.DB)
-    await env.DB.batch([...PRACTICE_TABLES.map(sql => env.DB.prepare(sql)), ...copied.map(c => env.DB.prepare(c.sql).bind(...c.params))])
+    await env.DB.batch([...PRACTICE_TABLES.map(sql => env.DB.prepare(sql)), ...copied.map(c => env.DB.prepare(c.sql).bind(...c.params))]) // outside-unit: making a practice store
     const results: Record<string, string> = { staff: staffId }
     const context = { accountId, name: actor.name ?? null, staffId, startedAt: at, results }
     for (const { sample } of await orderedSamples(s.samples)) {
@@ -118,7 +118,7 @@ async function makeStore(actor: Actor, s: PracticeScenario, at: number): Promise
       await unit.commit()
     }
     row.results = JSON.stringify(results)
-    await env.DB.prepare('INSERT INTO core_practice_session (id, account_id, scenario_id, scenario_version, bundle_hash, started_at, last_active_at, night_ends_at, ends_at, reasserted_at, results) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    await env.DB.prepare('INSERT INTO core_practice_session (id, account_id, scenario_id, scenario_version, bundle_hash, started_at, last_active_at, night_ends_at, ends_at, reasserted_at, results) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)') // outside-unit: the practice store's own bookkeeping
       .bind(row.id, row.account_id, row.scenario_id, row.scenario_version, row.bundle_hash, row.started_at, row.last_active_at, row.night_ends_at, row.ends_at, null, row.results).run()
   })
   await store.endAt(ends)
