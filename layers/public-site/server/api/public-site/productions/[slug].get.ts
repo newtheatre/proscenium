@@ -3,12 +3,14 @@
 // answers "not found" while past shows are not public (C-47).
 import { getRouterParam } from 'h3'
 import { defineRoute, refuse, useSetting } from '#kit'
-import { productionPublicLines, publicProduction, publicWordingFor } from '#modules/core'
+import { holdsConsole, productionPublicLines, publicProduction, publicWordingFor } from '#modules/core'
 import { productionBase, sectionsFor } from '../../../shape'
 
-export default defineRoute({ public: true, rateLimit: 'default' }, async (event) => {
+export default defineRoute({ public: true, rateLimit: 'default' }, async (event, { actor }) => {
   const slug = getRouterParam(event, 'slug', { decode: true }) ?? ''
-  const production = await publicProduction(slug, { cancelledVisible: await useSetting('public-site.listing.cancelled-visible') as boolean })
+  // Staff see a date's video before its window opens (C-64, VL2).
+  const staff = actor.kind === 'person' && await holdsConsole(actor)
+  const production = await publicProduction(slug, { cancelledVisible: await useSetting('public-site.listing.cancelled-visible') as boolean, staff })
   if (!production || ('past' in production && production.past && !await useSetting('public-site.archive.public'))) refuse('core.not-found', 'There is nothing here.', { status: 404 })
   if ('moved' in production) return production
   // Other modules' parts of the page (C-69, C-75), the address it lives at while one moves it (C-73),

@@ -86,6 +86,8 @@ const performanceFields = z.object({
   externalBookingUrl: z.string().trim().url().startsWith('https://').max(2000).nullable(), // not-policy: an address's bound
   runningMinutes: z.number().int().min(1).max(1440).nullable(), // not-policy: at most a day long
   doorsBeforeMinutes: z.number().int().min(0).max(180).nullable(), // not-policy: the doors setting's ceiling
+  videoUrl: z.string().trim().startsWith('https://').max(500).nullable(), // not-policy: the column's bound on an address
+  videoKind: z.enum(['live', 'recording']).nullable(),
 })
 
 export const performanceInput = performanceFields.partial().required({ venueId: true, spaceId: true, startsAt: true })

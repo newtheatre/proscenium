@@ -12,6 +12,7 @@ import { checkDropIn, checkTimes, noClash, runGuards, spaceFits, turnaroundMs, w
 import { instantOfLocal } from '#kit/clock'
 import { dayRule, operatingDayOf } from '../calendar'
 import { latecomerRule, type LatecomerRule } from '../../shared/latecomers'
+import { checkVideo, type VideoKind } from './video'
 
 export { assertSpaceFree, changeImpact, firstRefusal, isSpaceFree, noClash, spaceFits, turnaroundMs, whyNotFree } from './performances-checks'
 
@@ -41,6 +42,8 @@ export interface Performance {
   cancelNote: string | null
   completedAt: number | null
   shape: PerformanceShape
+  videoUrl: string | null
+  videoKind: VideoKind | null
   /** Whether the theatre runs the performance's space (R-36). Core treats both alike. */
   spaceManaged: boolean
 }
@@ -62,6 +65,9 @@ export interface PerformanceInput {
   runningMinutes?: number | null
   /** How many minutes before the start the doors open: sets doors when no doors time is given. */
   doorsBeforeMinutes?: number | null
+  /** A livestream or recording on a switched-on host, with its kind (C-64, VL1). */
+  videoUrl?: string | null
+  videoKind?: VideoKind | null
 }
 
 export interface PerformanceRow {
@@ -84,6 +90,8 @@ export interface PerformanceRow {
   cancel_note: string | null
   completed_at: number | null
   shape: PerformanceShape
+  video_url: string | null
+  video_kind: VideoKind | null
   space_managed: number
 }
 
@@ -95,7 +103,7 @@ const toPerformance = (r: PerformanceRow): Performance => ({
   id: r.id, productionId: r.production_id, venueId: r.venue_id, spaceId: r.space_id, startsAt: r.starts_at, doorsAt: r.doors_at, endsAt: r.ends_at,
   operatingDay: r.operating_day, intervalCount: r.interval_count, intervalMinutes: r.interval_minutes, capacity: r.capacity, label: r.label, externalBookingUrl: r.external_booking_url,
   state: r.state, cancelledAt: r.cancelled_at, cancelReasonTermId: r.cancel_reason_term_id, cancelNote: r.cancel_note, completedAt: r.completed_at,
-  shape: r.shape,
+  shape: r.shape, videoUrl: r.video_url, videoKind: r.video_kind,
 })
 
 export const record = (id: string): ['core.performance', string] => ['core.performance', id]
@@ -261,11 +269,13 @@ export async function createPerformance(unit: UnitView, productionId: string, in
   const { endsAt, doorsAt } = newTimes(input, await performanceDefaults(productionId, input.spaceId, made))
   checkTimes(input.startsAt, endsAt, doorsAt)
   if (shape === 'drop-in') await checkDropIn(input.startsAt, endsAt)
+  const videoUrl = input.videoUrl ?? null
+  await checkVideo(videoUrl, input.videoKind ?? null)
   const intervals = shape === 'drop-in' ? { count: 0, minutes: null } : { count: input.intervalCount ?? null, minutes: input.intervalMinutes ?? null }
   const id = newId('perf')
-  unit.add(sql`INSERT INTO core_performances (id, production_id, venue_id, space_id, starts_at, doors_at, ends_at, operating_day, interval_count, interval_minutes, capacity, label, external_booking_url, state, shape, created_at)
+  unit.add(sql`INSERT INTO core_performances (id, production_id, venue_id, space_id, starts_at, doors_at, ends_at, operating_day, interval_count, interval_minutes, capacity, label, external_booking_url, state, shape, video_url, video_kind, created_at)
     SELECT ${id}, ${productionId}, ${input.venueId}, ${input.spaceId}, ${input.startsAt}, ${doorsAt}, ${endsAt}, ${await operatingDayOf(input.startsAt)},
-      ${intervals.count}, ${intervals.minutes}, ${input.capacity ?? null}, ${input.label ?? null}, ${input.externalBookingUrl ?? null}, 'draft', ${shape}, ${nowMs()}
+      ${intervals.count}, ${intervals.minutes}, ${input.capacity ?? null}, ${input.label ?? null}, ${input.externalBookingUrl ?? null}, 'draft', ${shape}, ${videoUrl}, ${videoUrl === null ? null : input.videoKind ?? null}, ${nowMs()}
     WHERE ${spaceFits(input.venueId, input.spaceId)} AND EXISTS (SELECT 1 FROM core_productions WHERE id = ${productionId} AND state <> 'cancelled')`).expect(1, production ? SPACE_UNSUITABLE : NOT_PLACED)
   unit.audit({ action: 'create', record: record(id), detail: { productionId, by: actorId } })
   return id

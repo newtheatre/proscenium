@@ -762,6 +762,10 @@ export const performances = defineTable('core_performances', {
   // Timed, or drop-in: open from starts_at until ends_at, no doors or intervals (C-62, DI1 to DI6).
   // Bounded by the route's input and the service, not a CHECK, so adding it rebuilds nothing.
   shape: col.public(text('shape').notNull().default('timed')),
+  // A livestream or recording on a player host (C-64, VL1), with live or recording. Bounded by the
+  // route's input and the service, as shape is, so adding them rebuilds nothing.
+  videoUrl: col.public(text('video_url')),
+  videoKind: col.public(text('video_kind')),
   createdAt: col.createdAt(),
 }, {
   id: 'perf',

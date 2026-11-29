@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { noOverrides, overrideErrors, slotsInWords, type RunSlot, type ShowDefaultValues, type ShowOverrides } from '../utils/show-defaults'
-import { formOf, overridesOf, performanceBody, changeKinds } from '../utils/performance-form'
+import { formOf, overridesOf, performanceBody, changeKinds, videoErrors, type PerformanceFormState } from '../utils/performance-form'
 import { parseTime } from '@internationalized/date'
 import type { HeldRefusal } from './ChangeHeld.vue'
 // A production's performances (C-03 to C-07, C-10): added one at a time or as a run (C-04), scheduled
@@ -22,6 +22,8 @@ interface Performance {
   capacity: number | null
   label: string | null
   externalBookingUrl: string | null
+  videoUrl: string | null
+  videoKind: 'live' | 'recording' | null
   state: State
   cancelReasonTermId: string | null
   cancelNote: string | null
@@ -143,7 +145,7 @@ function reach(id: string, kind: Kind): Promise<Reach> {
 const editing = ref<Performance | null>(null)
 const MINUTE = 60_000 // not-policy: milliseconds in a minute
 const open = ref(false)
-const form = ref({ shape: 'timed' as Performance['shape'], spaceId: '', startsAt: null as number | null, endsAt: null as number | null })
+const form = ref<PerformanceFormState>(formOf(null, ''))
 const dropIn = computed(() => form.value.shape === 'drop-in')
 // Timed or drop-in is chosen when a performance is made, and changed only while it is a draft (DI1).
 const shapeChangeable = computed(() => !editing.value || editing.value.state === 'draft')
@@ -169,6 +171,7 @@ function checkPerformance() {
     ...(form.value.startsAt ? [] : [needed('startsAt')]),
     ...(dropIn.value && !form.value.endsAt ? [needed('endsAt')] : []),
     ...(dropIn.value && form.value.endsAt && form.value.startsAt && form.value.endsAt <= form.value.startsAt ? [{ name: 'endsAt', message: 'Close it after it opens.' }] : []),
+    ...videoErrors(form.value, translate),
     ...overrideErrors(overrides.value, shown.value, !!data.value?.defaults.sellsHere),
     ...(editHeld.value?.question && !editAnswer.value ? [needed('changeAnswer')] : []),
   ]
@@ -185,7 +188,7 @@ function start(p: Performance | null) {
 async function save() {
   const space = spaces.value.find(s => s.value === form.value.spaceId)
   if (!space) return
-  const body = performanceBody({ space, form: form.value, overrides: overrides.value, defaults: defaultsIn(space.value), editing: !!editing.value, shapeChangeable: shapeChangeable.value })
+  const body = performanceBody({ space, form: form.value, overrides: overrides.value, defaults: defaultsIn(space.value), editing: !!editing.value, shapeChangeable: shapeChangeable.value, before: editing.value })
   const p = editing.value
   if (!p) {
     if (await run(() => $api<unknown>(`/api/core/productions/${props.productionId}/performances` as string, { method: 'POST', body }), 'Performance added', performanceForm.value)) open.value = false
@@ -808,6 +811,10 @@ function actions(p: Performance) {
               :unavailable="closed"
             />
           </UFormField>
+          <PerformanceVideoFields
+            v-model:url="form.videoUrl"
+            v-model:kind="form.videoKind"
+          />
           <ShowDefaults
             v-if="shown && open"
             v-model="overrides"

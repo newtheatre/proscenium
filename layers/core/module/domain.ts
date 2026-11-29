@@ -68,6 +68,8 @@ export const settings = defineSettings('core', {
   // The run preset the Add a run window starts from in a space without its own (core_run_presets).
   'programme.run-preset': setting.custom({ schema: z.string().regex(/^rps_[2-7a-z]{26}$/), unset: true, change: programmeConfigure }),
   // How long a production's team keeps its standing after the last performance ends (core.production-team).
+  // Which video hosts play on public pages (C-64, VL1, VL5); a host switched off shows only its Watch on link.
+  'video.player-hosts': setting.list({ default: ['youtube', 'vimeo'], of: 'choice', options: ['youtube', 'vimeo', 'stream'], change: programmeConfigure }),
   'programme.team-standing-after': setting.duration({ default: '30d', min: '0d', max: '365d', change: programmeConfigure }),
   'brand.logo': setting.reference({ record: 'core.file', change: branding, audience: 'public', managed: true }),
   'brand.logo-dark': setting.reference({ record: 'core.file', change: branding, audience: 'public', managed: true }),
