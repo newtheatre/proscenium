@@ -231,6 +231,24 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
 - A fix found on the way: the position patch no longer carries the create defaults, so archiving or
   sorting a position leaves its lead, per-character and requirements as they were.
 
+## Productions on the console (PD-34)
+
+- Readiness lines on a production, beside "Rights secured": "Licence terms fit the performances" (only
+  with a granted licence), "A stage manager is on the team", and "Show reports submitted" (only once
+  the last performance has ended). None is needed for publishing.
+- Home cards: tasks overdue (console, overdue), show reports still to submit (console, today) and
+  tonight's show report still to write (Tonight), each counted over the productions the person may
+  read. The palette's quick action "Write tonight's show report" opens `/live/show-report`.
+- Columns on the console's productions list: Rights (own productions), Tasks overdue and Next
+  milestone, from one `GET /api/productions/columns` for the page, each cell only where the person
+  holds the column's ability on that production.
+- Figures: `productions.show-reports-submitted` and `-late` (sum, by the performance's keys),
+  `productions.tasks-overdue` (level, by production), `productions.licences` (level, by production and
+  `productions.licence-state`) and `productions.royalty-due` (money, by production). Fees belong to a
+  licence, not a performance, so royalty is by production only, and `productions.licensed-figure`
+  waits until a royalty is worked out per performance.
+- Core has no performance record page yet, so the performance's Show report tab waits for one.
+
 ## Not built yet
 
 - The preset roles of part 6 (`production-lead`, `technical-manager`, `committee-member`).

@@ -144,7 +144,30 @@ export default defineModule({
     }],
     'core.practice-sample': [{ id: 'productions.show-report', file: 'show-report' }],
     'core.practice-check': [{ id: 'productions.show-report', file: 'show-report' }],
-    'core.record-check': [{ id: 'productions.rights-secured', file: 'rights-secured' }],
+    'core.record-check': [
+      { id: 'productions.rights-secured', file: 'rights-secured' },
+      { id: 'productions.terms-fit', file: 'terms-fit' },
+      { id: 'productions.stage-manager', file: 'stage-manager' },
+      { id: 'productions.reports-submitted', file: 'reports-submitted' },
+    ],
+    // PD-34: the console's home cards, tonight's card, the palette's quick action and the list's columns.
+    'core.count': [
+      { id: 'productions.tasks-overdue', file: 'tasks-overdue' },
+      { id: 'productions.reports-outstanding', file: 'reports-outstanding' },
+      { id: 'productions.tonight-reports', file: 'tonight-reports' },
+    ],
+    'core.home-card': [
+      { id: 'productions.tasks-overdue', home: 'console', ability: 'productions.task.view', component: 'ProductionsTasksOverdueCard', urgency: 'overdue', count: 'productions.tasks-overdue' },
+      { id: 'productions.reports-outstanding', home: 'console', ability: 'productions.report.view', component: 'ProductionsReportsOutstandingCard', urgency: 'today', count: 'productions.reports-outstanding' },
+      { id: 'productions.tonight-report', home: 'tonight', ability: 'productions.report.write', component: 'ProductionsTonightReportCard', urgency: 'today', count: 'productions.tonight-reports' },
+    ],
+    'core.quick-action': [{ id: 'productions.show-report', to: '/live/show-report', icon: 'i-lucide-clipboard-pen', ability: 'productions.report.write', keywords: 'productions.quick-actions.show-report.keywords', order: 30 }],
+    'core.measure': ['show-reports-submitted', 'show-reports-late', 'tasks-overdue', 'licences', 'royalty-due'].map(file => ({ id: `productions.${file}`, file })),
+    'core.list-column': [
+      { id: 'productions.rights', list: 'core.productions', ability: 'productions.licence.view', component: 'ProductionsRightsColumn', order: 10 },
+      { id: 'productions.overdue', list: 'core.productions', ability: 'productions.task.view', component: 'ProductionsOverdueColumn', order: 11 },
+      { id: 'productions.milestone', list: 'core.productions', ability: 'productions.task.view', component: 'ProductionsMilestoneColumn', order: 12 },
+    ],
     'core.notification-type': [{
       id: 'productions.team.added',
       category: 'transactional' as const,

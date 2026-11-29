@@ -52,6 +52,9 @@ export interface TeamRow {
   creditVisibility: 'public' | 'members' | 'hidden' | null
 }
 
+/** PD-34: one production's cells in the console list; a field is absent when the person may not see it. */
+export interface ListColumnsRow { rights?: 'secured' | 'open' | 'none', overdue?: number, nextMilestone?: { title: string, dueOn: string } | null }
+
 /** PD-42: one requirement a person does not meet for a position, in the source's words. */
 export interface TrainingGap { ref: string, label: string, reason: string | null, remedy: { label: string, to: string } | null }
 
