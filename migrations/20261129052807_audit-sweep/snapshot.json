@@ -1,10 +1,10 @@
 {
-  "version": "7",
-  "dialect": "sqlite",
-  "id": "0c5d7e54-ad06-4db8-a0bd-6094d76b6774",
+  "id": "613e7a65-1f6f-44ec-8d25-04c2603b24f9",
   "prevIds": [
     "dea8983e-d7d6-4430-9287-c365bc986930"
   ],
+  "version": "7",
+  "dialect": "sqlite",
   "ddl": [
     {
       "name": "availability_calendar_connections",
@@ -691,19 +691,11 @@
       "entityType": "tables"
     },
     {
-      "name": "festival_exhibitions",
-      "entityType": "tables"
-    },
-    {
       "name": "festival_festivals",
       "entityType": "tables"
     },
     {
       "name": "festival_plan_entries",
-      "entityType": "tables"
-    },
-    {
-      "name": "festival_works",
       "entityType": "tables"
     },
     {
@@ -18557,96 +18549,6 @@
       "entityType": "columns"
     },
     {
-      "table": "festival_exhibitions",
-      "name": "id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_exhibitions",
-      "name": "production_id",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_exhibitions",
-      "name": "works_from",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_exhibitions",
-      "name": "show_prices",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "true",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_exhibitions",
-      "name": "enquiries",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "'none'",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_exhibitions",
-      "name": "enquiries_email",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_exhibitions",
-      "name": "order_by",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "'manual'",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_exhibitions",
-      "name": "created_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_exhibitions",
-      "name": "updated_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
       "table": "festival_festivals",
       "name": "id",
       "type": "text",
@@ -18848,186 +18750,6 @@
     },
     {
       "table": "festival_plan_entries",
-      "name": "updated_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_works",
-      "name": "id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_works",
-      "name": "exhibition_id",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_works",
-      "name": "title",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_works",
-      "name": "artist_name",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_works",
-      "name": "artist_account_id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_works",
-      "name": "medium",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_works",
-      "name": "dimensions",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_works",
-      "name": "year",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_works",
-      "name": "description",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_works",
-      "name": "location",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_works",
-      "name": "sale",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "'not-for-sale'",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_works",
-      "name": "price",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_works",
-      "name": "image_shown",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "false",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_works",
-      "name": "image_credit",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_works",
-      "name": "state",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "'draft'",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_works",
-      "name": "sort",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_works",
-      "name": "created_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_works",
       "name": "updated_at",
       "type": "integer",
       "notNull": true,
@@ -39479,20 +39201,6 @@
       "entityType": "indexes"
     },
     {
-      "table": "festival_exhibitions",
-      "name": "festival_exhibitions_production",
-      "columns": [
-        {
-          "value": "production_id",
-          "isExpression": false
-        }
-      ],
-      "isUnique": true,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
       "table": "festival_festivals",
       "name": "festival_festivals_season",
       "columns": [
@@ -39535,38 +39243,6 @@
       ],
       "isUnique": false,
       "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "festival_works",
-      "name": "festival_works_exhibition",
-      "columns": [
-        {
-          "value": "exhibition_id",
-          "isExpression": false
-        },
-        {
-          "value": "sort",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "festival_works",
-      "name": "festival_works_artist",
-      "columns": [
-        {
-          "value": "artist_account_id",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": "\"festival_works\".\"artist_account_id\" IS NOT NULL",
       "origin": "manual",
       "entityType": "indexes"
     },
@@ -46516,21 +46192,6 @@
       "entityType": "fks"
     },
     {
-      "table": "festival_exhibitions",
-      "name": "fk_festival_exhibitions_production_id_core_productions_id_fk",
-      "columns": [
-        "production_id"
-      ],
-      "tableTo": "core_productions",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
       "table": "festival_festivals",
       "name": "fk_festival_festivals_season_id_core_seasons_id_fk",
       "columns": [
@@ -46552,21 +46213,6 @@
         "festival_id"
       ],
       "tableTo": "festival_festivals",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
-      "table": "festival_works",
-      "name": "fk_festival_works_exhibition_id_festival_exhibitions_id_fk",
-      "columns": [
-        "exhibition_id"
-      ],
-      "tableTo": "festival_exhibitions",
       "columnsTo": [
         "id"
       ],
@@ -51369,26 +51015,8 @@
       "entityType": "pks"
     },
     {
-      "table": "festival_exhibitions",
-      "name": "festival_exhibitions_pk",
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
       "table": "festival_festivals",
       "name": "festival_festivals_pk",
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "table": "festival_works",
-      "name": "festival_works_pk",
       "columns": [
         "id"
       ],
@@ -54468,24 +54096,6 @@
       "entityType": "checks"
     },
     {
-      "table": "festival_exhibitions",
-      "name": "festival_exhibitions_enquiries",
-      "value": "\"enquiries\" IN ('none', 'email')",
-      "entityType": "checks"
-    },
-    {
-      "table": "festival_exhibitions",
-      "name": "festival_exhibitions_email",
-      "value": "\"enquiries\" != 'email' OR \"enquiries_email\" IS NOT NULL",
-      "entityType": "checks"
-    },
-    {
-      "table": "festival_exhibitions",
-      "name": "festival_exhibitions_order_by",
-      "value": "\"order_by\" IN ('manual', 'artist', 'title')",
-      "entityType": "checks"
-    },
-    {
       "table": "festival_festivals",
       "name": "festival_festivals_state",
       "value": "\"state\" IN ('draft', 'announced', 'archived')",
@@ -54525,72 +54135,6 @@
       "table": "festival_plan_entries",
       "name": "festival_plan_entries_came_from",
       "value": "\"came_from\" IN ('star', 'device')",
-      "entityType": "checks"
-    },
-    {
-      "table": "festival_works",
-      "name": "festival_works_title",
-      "value": "length(\"title\") BETWEEN 1 AND 120",
-      "entityType": "checks"
-    },
-    {
-      "table": "festival_works",
-      "name": "festival_works_artist_name",
-      "value": "length(\"artist_name\") BETWEEN 1 AND 120",
-      "entityType": "checks"
-    },
-    {
-      "table": "festival_works",
-      "name": "festival_works_medium",
-      "value": "(\"medium\" IS NULL OR length(\"medium\") BETWEEN 1 AND 120)",
-      "entityType": "checks"
-    },
-    {
-      "table": "festival_works",
-      "name": "festival_works_dimensions",
-      "value": "(\"dimensions\" IS NULL OR length(\"dimensions\") BETWEEN 1 AND 60)",
-      "entityType": "checks"
-    },
-    {
-      "table": "festival_works",
-      "name": "festival_works_description",
-      "value": "(\"description\" IS NULL OR length(\"description\") BETWEEN 1 AND 1000)",
-      "entityType": "checks"
-    },
-    {
-      "table": "festival_works",
-      "name": "festival_works_location",
-      "value": "(\"location\" IS NULL OR length(\"location\") BETWEEN 1 AND 40)",
-      "entityType": "checks"
-    },
-    {
-      "table": "festival_works",
-      "name": "festival_works_image_credit",
-      "value": "(\"image_credit\" IS NULL OR length(\"image_credit\") BETWEEN 1 AND 120)",
-      "entityType": "checks"
-    },
-    {
-      "table": "festival_works",
-      "name": "festival_works_year",
-      "value": "\"year\" IS NULL OR \"year\" BETWEEN 1000 AND 9999",
-      "entityType": "checks"
-    },
-    {
-      "table": "festival_works",
-      "name": "festival_works_sale",
-      "value": "\"sale\" IN ('not-for-sale', 'for-sale', 'sold')",
-      "entityType": "checks"
-    },
-    {
-      "table": "festival_works",
-      "name": "festival_works_price",
-      "value": "(\"price\" IS NULL OR \"price\" >= 0) AND (\"sale\" != 'for-sale' OR \"state\" = 'draft' OR \"price\" IS NOT NULL)",
-      "entityType": "checks"
-    },
-    {
-      "table": "festival_works",
-      "name": "festival_works_state",
-      "value": "\"state\" IN ('draft', 'shown', 'withdrawn')",
       "entityType": "checks"
     },
     {

@@ -192,5 +192,9 @@
   "reports.builder.kind": "Report about",
   "reports.builder.kind-figures": "Figures",
   "reports.builder.kind-people": "Named people",
-  "reports.builder.kind-help": "A report about named people shows up to 6 figures per person. It is never shared, and every opening is recorded."
+  "reports.builder.kind-help": "A report about named people shows up to 6 figures per person. It is never shared, and every opening is recorded.",
+  "reports.record-tabs.production.label": "Numbers",
+  "reports.numbers.open": "Open in Reports",
+  "reports.numbers.none": "No numbers for this production",
+  "reports.numbers.none-description": "Ticket sales and attendance show here when Box office is on."
 }
