@@ -152,3 +152,9 @@ What the code does, slice by slice, and where it departs from parts 1 to 9.
 - **Contract.** Productions' services now export the `ScheduleSource` and `ScheduleItem` types, so a module can type its contribution.
 - **Not yet.** Ticking tech and dress milestones from `rehearsals.call.published` is Productions' to build: it has no milestones yet.
 
+## Data download and erasure (RH-40), 29 November 2026
+
+- **Download.** Nothing is Rehearsals' own: core's data download takes every table by its columns' classes, so a person gets their call rows (response, note and attendance), their unit places, and the calls, sheets and reports they wrote.
+- **Erasure.** Core's erasure takes the same route. Attendance is cleared rather than anonymised: the "Former member" placeholder is not one of its values, so before this the check on the column refused the whole erasure of anyone with a mark. The kit now refuses to declare a column limited to set values with anonymise or redact.
+- **Free text a person wrote** (a call's notes, a sheet's message, a report's summary and notes) is redacted when its writer is erased, as the kit does for all free text; part 2 now says redact where it said keep. Calls stay standing for everyone else.
+
