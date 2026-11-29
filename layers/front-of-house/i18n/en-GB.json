@@ -901,5 +901,15 @@
   "front-of-house.live.shadow-cleared": "{name}: shadowing no longer confirmed",
   "front-of-house.step-source.shadowed-shift": "Shadowed shift",
   "front-of-house.step-source.duty": "On the duty",
-  "front-of-house.person-busy.shift": "On a front of house shift"
+  "front-of-house.person-busy.shift": "On a front of house shift",
+  "front-of-house.sheet.crew": "Crew on shift",
+  "front-of-house.sheet.time": "Time",
+  "front-of-house.sheet.duty": "Duty",
+  "front-of-house.sheet.person": "Person",
+  "front-of-house.sheet.state": "State",
+  "front-of-house.sheet.shadowing": "{duty} (shadowing)",
+  "front-of-house.sheet.states.confirmed": "Confirmed",
+  "front-of-house.sheet.states.release_requested": "Asked to be released",
+  "front-of-house.sheet.states.checked_in": "Checked in",
+  "front-of-house.sheet.states.worked": "Worked"
 }

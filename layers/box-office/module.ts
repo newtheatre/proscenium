@@ -17,7 +17,7 @@ export default defineModule({
   stability: 'experimental',
   requires: ['payments', 'finance'],
   // Form builder joins this list with the checkout questions (R-17), once its module id exists.
-  uses: ['front-of-house', 'communications', 'promotions', 'maintenance', 'reports', 'companies'],
+  uses: ['front-of-house', 'communications', 'promotions', 'maintenance', 'reports', 'companies', 'festival'],
 
   settings: defineSettings('box-office', {
     'baskets.hold-for': setting.duration({ default: '10m', min: '2m', max: '60m', change, audience: 'public', quotable: true }),
@@ -215,7 +215,7 @@ export default defineModule({
       ability: 'box-office.report.view',
       order: 10,
     }],
-    'core.measure': ['tickets-sold', 'tickets-comp', 'tickets-issued', 'admitted', 'orders', 'bookers', 'capacity', 'capacity-filled', 'gross', 'refunds', 'net', 'net-of-vat'].map(file => ({ id: `box-office.${file}`, file })),
+    'core.measure': ['tickets-sold', 'tickets-comp', 'tickets-issued', 'admitted', 'orders', 'bookers', 'capacity', 'capacity-filled', 'gross', 'refunds', 'net', 'net-of-vat', 'headcount-in', 'walk-ups'].map(file => ({ id: `box-office.${file}`, file })),
     // Links already sent by email keep working while maintenance mode closes the site: a booking's
     // tickets (and cancelling from them) and confirming a reservation.
     'maintenance.open-address': [
@@ -292,7 +292,7 @@ export default defineModule({
         ],
       },
     ],
-    'core.practice-sample': [{ id: 'box-office.sold-house', file: 'sold-house' }],
+    'core.practice-sample': [{ id: 'box-office.sold-house', file: 'sold-house' }, { id: 'box-office.door-counts', file: 'door-counts' }],
     'core.practice-check': [{ id: 'box-office.door-scan', file: 'door-scan' }, { id: 'box-office.desk-sale', file: 'desk-sale' }],
     // Box office's part of the night report, when Front of house is on.
     'front-of-house.report-section': [{ id: 'box-office.attendance', file: 'attendance' }],
@@ -311,7 +311,11 @@ export default defineModule({
       onForExisting: 'box-office.on-the-night-switched-on',
     }],
     // Front of house's headline numbers for a performance, on the Tonight hub and the front of house board.
-    'core.tonight-figure': [{ id: 'box-office.sold', file: 'sold' }, { id: 'box-office.unpaid', file: 'unpaid' }, { id: 'box-office.in', file: 'in' }, { id: 'box-office.to-come', file: 'to-come' }, { id: 'box-office.left', file: 'left' }],
+    'core.tonight-figure': [{ id: 'box-office.sold', file: 'sold' }, { id: 'box-office.unpaid', file: 'unpaid' }, { id: 'box-office.in', file: 'in' }, { id: 'box-office.inside', file: 'inside' }, { id: 'box-office.to-come', file: 'to-come' }, { id: 'box-office.left', file: 'left' }],
+    // BO-74: the door's figures for Festival's control and attendance, and the planners Box office tells itself.
+    'festival.headcount': [{ id: 'box-office.door', file: 'door' }],
+    'festival.told-elsewhere': [{ id: 'box-office.ticket-holders', file: 'ticket-holders' }],
+    'festival.sheet-section': [{ id: 'box-office.door', file: 'door' }],
     'front-of-house.tonight-figure': [{ id: 'box-office.sold', file: 'sold' }, { id: 'box-office.unpaid', file: 'unpaid' }, { id: 'box-office.in', file: 'in' }, { id: 'box-office.to-come', file: 'to-come' }, { id: 'box-office.left', file: 'left' }],
     // Tonight's ticket sales and the next performances' seats, on the console home's grid.
     'core.home-figure': [{ id: 'box-office.sales', file: 'sales' }, { id: 'box-office.seats', file: 'seats' }],

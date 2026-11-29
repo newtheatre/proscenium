@@ -5,9 +5,8 @@ const props = defineProps<{ claimId: string, claimedMinor: number, currency: str
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ done: [] }>()
 const { t } = useT()
-const { formEl, refusal, post, form, today } = useClaimForm(open, day => ({ paidMinor: props.claimedMinor as number | null, paidOn: day, providerAccountId: props.accounts.length === 1 ? props.accounts[0]!.id : undefined as string | undefined, reference: '', reason: '' }))
+const { formEl, refusal, post, form } = useClaimForm(open, day => ({ paidMinor: props.claimedMinor as number | null, paidOn: day, providerAccountId: props.accounts.length === 1 ? props.accounts[0]!.id : undefined as string | undefined, reference: '', reason: '' }))
 const differs = computed(() => form.paidMinor !== null && form.paidMinor !== props.claimedMinor)
-const accountItems = computed(() => props.accounts.map(a => ({ value: a.id, label: a.label })))
 
 const validate = () => needs({ paidMinor: form.paidMinor, paidOn: form.paidOn, providerAccountId: form.providerAccountId, reference: form.reference.trim(), ...(differs.value ? { reason: form.reason.trim() } : {}) })
 
@@ -60,36 +59,14 @@ async function save() {
             maxlength="500"
           />
         </UFormField>
-        <UFormField
-          name="paidOn"
-          :label="t('fundraising.claim.paid-on')"
-          required
-        >
-          <FieldDate
-            v-model="form.paidOn"
-            :max="today()"
-          />
-        </UFormField>
-        <UFormField
-          name="providerAccountId"
-          :label="t('fundraising.record.account')"
-          required
-        >
-          <USelect
-            v-model="form.providerAccountId"
-            :items="accountItems"
-          />
-        </UFormField>
-        <UFormField
-          name="reference"
-          :label="t('fundraising.claim.bank-reference')"
-          required
-        >
-          <UInput
-            v-model="form.reference"
-            maxlength="80"
-          />
-        </UFormField>
+        <FundraisingBankFields
+          v-model:on="form.paidOn"
+          v-model:account-id="form.providerAccountId"
+          v-model:reference="form.reference"
+          :accounts="accounts"
+          date-name="paidOn"
+          :date-label="t('fundraising.claim.paid-on')"
+        />
       </UForm>
     </template>
     <template #footer>
