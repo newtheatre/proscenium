@@ -21,6 +21,7 @@ import type { AbilityName } from './registry-types'
 import { PRACTICE_HEADER, PRACTICE_TICKED_HEADER, usePracticeGate } from './practice/gate'
 import type { PracticeAnswer } from './practice/sample'
 import { log } from './log'
+import { recordRefusal } from './refusals'
 
 export interface RouteDeclaration<I extends z.ZodType | undefined = undefined> {
   /** The ability the route requires, or 'signed-in' for any signed-in person. */
@@ -223,7 +224,10 @@ export function defineRoute<I extends z.ZodType | undefined = undefined, R = unk
 
     if (decl.ability) {
       const decision = await can(actor, decl.ability, record as { type: string, id: string } | undefined)
-      if (!decision.allowed) throw new Refusal(decision.code, decision.reason, { status: decision.status, remedy: decision.remedy })
+      if (!decision.allowed) {
+        await recordRefusal(context, actor, { ability: decl.ability, record: record as { type: string, id: string } | undefined, code: decision.code })
+        throw new Refusal(decision.code, decision.reason, { status: decision.status, remedy: decision.remedy })
+      }
       context.ability = decl.ability === 'signed-in' ? undefined : decl.ability
       context.allowedBy = decision.by
     }
