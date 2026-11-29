@@ -113,6 +113,6 @@ test.describe('as a holder', () => {
     await page.getByRole('button', { name: 'Resign as Secretary' }).click()
     await noViolations(page)
     await page.getByRole('dialog').getByRole('button', { name: 'Resign' }).click()
-    await expect(page.getByText('You have resigned as Secretary')).toBeVisible()
+    await expect(page.getByText('You have resigned as Secretary', { exact: true })).toBeVisible()
   })
 })
