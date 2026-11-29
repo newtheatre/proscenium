@@ -317,6 +317,7 @@ export const settlements = defineTable('companies_settlements', {
   currency: col.currency('currency').notNull(),
   state: col.internal(text('state', { enum: SETTLEMENT_STATES }).notNull().default('draft')),
   proposedAt: col.timestamp('proposed_at'),
+  answeredAt: col.timestamp('answered_at'),
   queryNote: col.freeText(text('query_note')),
   queriedBy: col.account('queried_by', { role: 'subject', nullable: true }),
   preparedBy: col.account('prepared_by', { role: 'actor', nullable: true }),
@@ -329,6 +330,8 @@ export const settlements = defineTable('companies_settlements', {
 }, {
   id: 'cps',
   realm: 'operational',
+  // S5: a version's figures never change; it moves state, and a change of figures is a new version.
+  appendOnly: { except: ['state', 'proposed_at', 'answered_at', 'query_note', 'queried_by', 'approved_by', 'agreed_by', 'posting_id', 'invoice_ref', 'updated_at'] },
   subject: { account: 'queried_by', unlinked: 'staff' },
   extra: t => [
     uniqueIndex('companies_settlements_version').on(t.engagementId, t.version),
@@ -347,6 +350,9 @@ export const settlementLines = defineTable('companies_settlement_lines', {
   label: col.internal(text('label').notNull()),
   amountMinor: col.minor('amount_minor').notNull(),
   sourceRef: col.internal(text('source_ref')),
+  // S4: the share in basis points and the figure it was taken of, so the rounding can be shown.
+  rateBp: col.internal(integer('rate_bp')),
+  ofMinor: col.minor('of_minor'),
   posts: col.internal(integer('posts', { mode: 'boolean' }).notNull().default(true)),
   sort: col.internal(integer('sort').notNull().default(0)),
   createdAt: col.createdAt(),
@@ -355,6 +361,7 @@ export const settlementLines = defineTable('companies_settlement_lines', {
   id: 'cpsl',
   realm: 'operational',
   subject: 'none',
+  appendOnly: true,
   extra: t => [
     index('companies_settlement_lines_settlement').on(t.settlementId, t.sort),
     oneOf('companies_settlement_lines_kind', t.kind, LINE_KINDS),
@@ -389,7 +396,28 @@ export const settlementPayments = defineTable('companies_settlement_payments', {
   ],
 })
 
+/** One merge of a company into another (G5), with what moved, so it can be undone within the period. */
+export const merges = defineTable('companies_merges', {
+  id: col.id(),
+  survivorId: col.ref('companies_companies'),
+  mergedId: col.ref('companies_companies'),
+  moved: col.internal(text('moved', { mode: 'json' }).notNull().$type<{ engagements: string[], contacts: string[], ended: string[], primaryId: string | null, wasArchivedAt: number | null }>()),
+  mergedBy: col.account('merged_by', { role: 'actor', nullable: true }),
+  undoneAt: col.timestamp('undone_at'),
+  undoneBy: col.account('undone_by', { role: 'actor', nullable: true }),
+  createdAt: col.createdAt(),
+}, {
+  id: 'cpm',
+  realm: 'operational',
+  subject: 'none',
+  appendOnly: { except: ['undone_at', 'undone_by'] },
+  extra: t => [
+    index('companies_merges_merged').on(t.mergedId),
+    check('companies_merges_two', sql`${t.survivorId} <> ${t.mergedId}`),
+  ],
+})
+
 export const tables = {
   companies, contacts, engagements, engagementEvents, agreements, agreementResponses, calls, people,
-  allocations, guests, settlements, settlementLines, settlementPayments,
+  allocations, guests, settlements, settlementLines, settlementPayments, merges,
 }

@@ -100,7 +100,10 @@ Index on (`performance_id`) where not null. A per-performance credit is shown on
 | `mapping` | JSON | not null | internal | keep | Source room names to space ids, categories and tracks to terms or collections, columns to fields. Ids and names only |
 | `summary` | JSON | not null | internal | keep | Counts: new, updated, unchanged, refused, with the reason for each refused row by row number |
 | `state` | text | not null; `previewed`, `applying`, `applied`, `undoing`, `undone`, `failed` | internal | keep |  |
+| `done` | integer | not null, default 0 | internal | keep | Items written (or removed, while undoing) so far; each chunk moves it on with `done` in its predicate |
+| `failure` | text | nullable, at most 300 | internal | keep | Why the chunk that stopped a failed import was refused |
 | `created_by` | account | actor, on merge alias | internal | keep |  |
+| `created_at` | timestamp | not null | internal | keep |  |
 | `applied_at`, `undone_at` | timestamp | nullable | internal | keep |  |
 
 The import holds no personal data of its own. A pretalx speaker's public name becomes a credit with no account (public, as on the festival's published schedule); biographies, emails and anything not in the public export are never read.

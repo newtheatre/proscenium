@@ -70,6 +70,6 @@ Fifty-two named cases (18 team, 14 tasks, 14 rights, 6 show reports; four added 
 | One per performance | integration | Two stage managers open the report at once | One report |
 | Prefill and typed wins | integration | Front of house records curtain up; the SM types a time; front of house corrects | The typed time stays |
 | Submit needs the act times | integration | Submit with no last act down and no show stop | Refused inline, naming what is missing |
-| Fixed after submit | integration | Try to change a timing, the summary and a note after submit | Each refused by trigger; an addendum is accepted |
+| Fixed after submit | integration | Try to change a timing, the summary and a note after submit | Each refused; an addendum is accepted |
 | Actions become tasks | integration | Submit with two action notes | Two tasks with the notes' departments, due on the next performance's day |
 | Offline replay | e2e | Live screen offline: three timings and a note, then reconnect | All four written once, in order |

@@ -1,7 +1,7 @@
 // Polls (rules F7 and F8): a find's shortlist of 2 to 6 slots sent to its people, who answer yes, if
 // need be or no per slot. Answers never change availability; only the organiser sees anyone else's.
 import { sql } from 'drizzle-orm'
-import { can, first, inAccountScope, newId, nowMs, refuse, theatreTimeZone, useDb, useSetting, type Actor, type UnitView } from '#kit'
+import { can, first, inAccountScope, newId, notSetAside, nowMs, refuse, theatreTimeZone, useDb, useSetting, type Actor, type UnitView } from '#kit'
 import { instantOfLocal, localDateOf, localParts } from '#kit/clock'
 import { notify } from '#modules/core'
 import { SLOTS_MAX, SLOTS_MIN, worstBetween } from '../shared/find'
@@ -11,7 +11,7 @@ import { findPeople, findSlots } from './db/schema'
 import { entryDates } from './entries'
 import { MUST_MAX, peopleOf } from './find'
 import { resolveDay } from './levels'
-import { rowsOf } from './reading'
+import { owner, rowsOf } from './reading'
 import type { TargetSlot } from './points/target'
 
 const MINUTE_MS = 60_000 // not-policy: a minute
@@ -43,7 +43,11 @@ const whenOf = async (slot: PollSlot) => {
   return `${day}, ${clockOf(slot.start)} to ${clockOf(slot.end)}`
 }
 
-const peopleIds = async (findId: string) => (await useDb().all<{ account_id: string }>(sql`SELECT account_id FROM availability_find_people WHERE find_id = ${findId}`)).map(p => p.account_id)
+/** Rows a merge set aside read as gone (part 2, "Merge"). */
+const peopleInUse = (rowid: string) => notSetAside('availability_find_people', rowid)
+const voteInUse = (rowid: string) => notSetAside('availability_find_votes', rowid)
+
+const peopleIds = async (findId: string) => (await useDb().all<{ account_id: string }>(sql`SELECT account_id FROM availability_find_people WHERE find_id = ${findId} AND ${peopleInUse('rowid')}`)).map(p => p.account_id)
 
 /** F7: stores the find, its slots and its people in the caller's unit, and tells everyone but the organiser once. */
 export async function sendPoll(unit: UnitView, viewer: Actor, input: PollInput): Promise<{ pollId: string, asked: number }> {
@@ -121,8 +125,8 @@ export async function pollView(id: string, viewer: Actor): Promise<PollView> {
   const asked = await isAsked(id, viewer.accountId!)
   if (!organiser && !asked) refuse('availability.poll.not-found', 'There is no such poll.', { status: 404 })
   const slots = await slotsOf(id, f.length_minutes)
-  const votes = await useDb().all<{ slot_id: string, account_id: string, answer: Vote }>(sql`SELECT v.slot_id, v.account_id, v.answer FROM availability_find_votes v
-    JOIN availability_find_slots s ON s.id = v.slot_id WHERE s.find_id = ${id}${organiser ? sql`` : sql` AND ${inAccountScope('v.account_id', viewer.accountId!)}`}`)
+  const votes = await useDb().all<{ slot_id: string, account_id: string, answer: Vote }>(sql`SELECT v.slot_id, ${owner('v.account_id')} AS account_id, v.answer FROM availability_find_votes v
+    JOIN availability_find_slots s ON s.id = v.slot_id WHERE s.find_id = ${id} AND ${voteInUse('v.rowid')}${organiser ? sql`` : sql` AND ${inAccountScope('v.account_id', viewer.accountId!)}`}`)
   const mine = Object.fromEntries(votes.filter(v => v.account_id === viewer.accountId).map(v => [v.slot_id, v.answer]))
   const names = await useDb().all<{ id: string, name: string | null }>(sql`SELECT id, name FROM core_accounts WHERE id = ${f.created_by}`)
   const view: PollView = {
@@ -134,8 +138,8 @@ export async function pollView(id: string, viewer: Actor): Promise<PollView> {
     myLevels: asked ? await myLevels(viewer.accountId!, slots) : {},
   }
   if (!organiser) return view
-  const people = await useDb().all<{ account_id: string, must_have: number, name: string | null }>(sql`SELECT p.account_id, p.must_have, a.name FROM availability_find_people p
-    LEFT JOIN core_accounts a ON a.id = p.account_id WHERE p.find_id = ${id} ORDER BY a.name, p.account_id`)
+  const people = await useDb().all<{ account_id: string, must_have: number, name: string | null }>(sql`SELECT ${owner('p.account_id')} AS account_id, p.must_have, a.name FROM availability_find_people p
+    LEFT JOIN core_accounts a ON a.id = ${owner('p.account_id')} WHERE p.find_id = ${id} AND ${peopleInUse('p.rowid')} ORDER BY a.name, p.account_id`)
   view.tallies = Object.fromEntries(slots.map(s => [s.id, { 'yes': 0, 'if-need-be': 0, 'no': 0 }]))
   votes.forEach(v => view.tallies![v.slot_id]![v.answer]++)
   view.people = people.map(p => ({ accountId: p.account_id, name: p.name ?? '', must: !!p.must_have, answers: Object.fromEntries(votes.filter(v => v.account_id === p.account_id).map(v => [v.slot_id, v.answer])) }))
@@ -153,8 +157,11 @@ export async function vote(unit: UnitView, id: string, viewer: Actor, answers: {
     .expect(1, { code: 'availability.poll.closed', reason: 'This poll is no longer taking answers.' })
   unit.audit({ action: 'update', record: ['availability.find', id], detail: { answers: answers.length } })
   for (const a of answers) {
+    // The person's vote in use may be held under an account merged into theirs.
+    const theirs = sql`slot_id = ${a.slotId} AND ${inAccountScope('account_id', viewer.accountId!)} AND ${voteInUse('rowid')}`
+    unit.add(sql`UPDATE availability_find_votes SET answer = ${a.answer}, updated_at = ${at} WHERE ${theirs}`)
     unit.add(sql`INSERT INTO availability_find_votes (id, slot_id, account_id, answer, created_at, updated_at)
-      VALUES (${newId('avfv')}, ${a.slotId}, ${viewer.accountId!}, ${a.answer}, ${at}, ${at})
+      SELECT ${newId('avfv')}, ${a.slotId}, ${viewer.accountId!}, ${a.answer}, ${at}, ${at} WHERE NOT EXISTS (SELECT 1 FROM availability_find_votes WHERE ${theirs})
       ON CONFLICT (slot_id, account_id) DO UPDATE SET answer = excluded.answer, updated_at = excluded.updated_at`)
   }
 }
@@ -220,7 +227,7 @@ export interface PollRow { id: string, title: string, answersBy: number, state: 
 export async function myPolls(accountId: string): Promise<PollRow[]> {
   const rows = await useDb().all<{ id: string, title: string, answers_by: number, state: PollState, answered: number }>(sql`SELECT f.id, f.title, f.answers_by, f.state,
     EXISTS (SELECT 1 FROM availability_find_votes v JOIN availability_find_slots s ON s.id = v.slot_id WHERE s.find_id = f.id AND ${inAccountScope('v.account_id', accountId)}) AS answered
-    FROM availability_find_people p JOIN availability_finds f ON f.id = p.find_id WHERE ${inAccountScope('p.account_id', accountId)}
+    FROM availability_find_people p JOIN availability_finds f ON f.id = p.find_id WHERE ${inAccountScope('p.account_id', accountId)} AND ${peopleInUse('p.rowid')}
     ORDER BY f.state = 'polling' DESC, f.answers_by DESC, f.id`)
   const now = nowMs()
   return rows.map(r => ({ id: r.id, title: r.title, answersBy: r.answers_by, state: r.state, open: r.state === 'polling' && r.answers_by > now, answered: r.answered, asked: 1 }))
@@ -229,8 +236,8 @@ export async function myPolls(accountId: string): Promise<PollRow[]> {
 /** S7's list of the viewer's own polls, with how many of the people asked have answered. */
 export async function sentPolls(viewer: Actor): Promise<PollRow[]> {
   const rows = await useDb().all<{ id: string, title: string, answers_by: number, state: PollState, answered: number, asked: number }>(sql`SELECT f.id, f.title, f.answers_by, f.state,
-    (SELECT count(*) FROM availability_find_people p WHERE p.find_id = f.id) AS asked,
-    (SELECT count(DISTINCT v.account_id) FROM availability_find_votes v JOIN availability_find_slots s ON s.id = v.slot_id WHERE s.find_id = f.id) AS answered
+    (SELECT count(*) FROM availability_find_people p WHERE p.find_id = f.id AND ${peopleInUse('p.rowid')}) AS asked,
+    (SELECT count(DISTINCT ${owner('v.account_id')}) FROM availability_find_votes v JOIN availability_find_slots s ON s.id = v.slot_id WHERE s.find_id = f.id) AS answered
     FROM availability_finds f WHERE ${inAccountScope('f.created_by', viewer.accountId!)} ORDER BY f.state = 'polling' DESC, f.created_at DESC, f.id`)
   const now = nowMs()
   return rows.map(r => ({ id: r.id, title: r.title, answersBy: r.answers_by, state: r.state, open: r.state === 'polling' && r.answers_by > now, answered: r.answered, asked: r.asked }))

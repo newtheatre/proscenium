@@ -126,6 +126,8 @@ One occasion on which a production happens. Everything record-like in every othe
 
 Indexes: `(starts_at)`, `(operating_day)`, `(production_id, starts_at)`, `(venue_id, starts_at)`, `(space_id, starts_at)`.
 
+A programme import (C-63, festival-ready changes) adds `import_id` (ref `core_imports`, set null when the import is deleted) and `external_ref` (the source's own id, at most 200, unique where set) to both `core_performances` and `core_productions`, and the table `core_imports` (id prefix `imp`). Both columns are internal; the festival-ready changes' data model has them in full.
+
 **`core_performance_access`**: realm operational; subject none; no retention; not append-only; keyed by performance and term, so no id prefix.
 
 Access features of one performance: captioned, signed, audio described, relaxed.

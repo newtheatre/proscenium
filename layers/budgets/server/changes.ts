@@ -5,6 +5,7 @@ import { accountScopeSql } from '#kit/accounts'
 import { addAmount, budgetLines, changed, lineFloor, totalsOf, type Budget } from './budgets'
 import { openOn } from './requests'
 import { openClaimsOn } from './pending'
+import { openAwardsOn } from './awards'
 
 const LINE_AMOUNT = "coalesce((SELECT a.amount_minor FROM budgets_line_amounts a WHERE a.line_id = l.id AND a.stage = 'draft' ORDER BY a.set_at DESC, a.rowid DESC LIMIT 1), 0)"
 
@@ -68,13 +69,15 @@ export async function revise(unit: UnitView, budget: Budget, input: { lineId: st
   unit.audit({ action: 'update', record: ['budgets.line', input.lineId], detail: { fields: ['amount'], below: input.amountMinor < floor } })
 }
 
-/** Approved to closed, once no request on it is waiting or approved and no claim on it waits. Awards will add theirs. */
+/** Approved to closed, once no request on it is waiting or approved, no claim on it waits and no award on it is offered or accepted. */
 export async function close(unit: UnitView, budget: Budget): Promise<void> {
   if (budget.state !== 'approved') wrongState(budget, 'approved')
   const open = await openOn(budget.id)
   if (open) refuse('budgets.budget.open-requests', 'Requests on this budget are still waiting or approved.', { status: 409, detail: { requests: String(open) }, remedy: 'Decide or withdraw them first.' })
   const claims = await openClaimsOn(budget.id)
   if (claims) refuse('budgets.budget.open-claims', 'Claims on this budget are still waiting to be decided.', { status: 409, detail: { claims: String(claims) }, remedy: 'Decide them, or ask their claimants to withdraw them.' })
+  const awards = await openAwardsOn(budget.id)
+  if (awards) refuse('budgets.budget.open-awards', 'Funding awards on this budget are still offered or accepted.', { status: 409, detail: { awards: String(awards) }, remedy: 'Withdraw or close them first.' })
   const at = nowMs()
   unit.add({ sql: "UPDATE budgets_budgets SET state = 'closed', closed_at = ?, updated_at = ? WHERE id = ? AND state = 'approved'", params: [at, at, budget.id] }).expect(1, changed())
   unit.audit({ action: 'state', record: ['budgets.budget', budget.id], detail: { from: 'approved', to: 'closed' } })

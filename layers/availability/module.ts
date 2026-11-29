@@ -89,6 +89,7 @@ export default defineModule({
     'core.calendar-feed': [{ id: 'availability', file: 'meetings', from: ['availability_meetings.title', 'availability_meetings.place'] }],
     // Erasure: invitations to meetings still to come go; past ones stay as the tombstone.
     'core.erasure-handler': [{ id: 'availability', file: 'invitations' }],
+    'core.merge-handler': [{ id: 'availability.settle-merge', file: 'settle' }],
     'core.record-resolver': [{ id: 'availability.request', file: 'request' }, { id: 'availability.find', file: 'find' }, { id: 'availability.meeting', file: 'meeting' }],
     'core.notification-type': [{
       id: 'availability.request-opened',

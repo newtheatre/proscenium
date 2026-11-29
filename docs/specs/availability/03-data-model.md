@@ -29,7 +29,7 @@ Checked free by Integration on 23 November 2026 (R3-26). All time-sorted.
 
 | Column | Type | Constraints | Class | On erasure | Notes |
 | --- | --- | --- | --- | --- | --- |
-| `account_id` | account, role subject, on merge handler | primary key | internal | delete row | See "Merge" below |
+| `account_id` | account, role subject, on merge alias | primary key | internal | delete row | See "Merge" below |
 | `unmarked_means` | text | one of unknown, free; nullable | internal | delete row | Null follows `availability.entry.unmarked-default` |
 | `changed_at` | timestamp | not null | internal | delete row | Last change to any pattern, line or exception. Drives "updated 3 days ago" |
 | `checked_to` | local date | nullable | internal | delete row | Latest `to_date` of a request this person answered |
@@ -39,7 +39,7 @@ Checked free by Integration on 23 November 2026 (R3-26). All time-sorted.
 | Column | Type | Constraints | Class | On erasure | Notes |
 | --- | --- | --- | --- | --- | --- |
 | `id` | id | primary key | internal | delete row |  |
-| `account_id` | account, role subject, on merge handler | not null | internal | delete row |  |
+| `account_id` | account, role subject, on merge alias | not null | internal | delete row |  |
 | `label` | text | not null, at most 40 | free text | delete row | "Term time". Seen by the person only |
 | `starts_on` | local date | not null | internal | delete row |  |
 | `ends_on` | local date | nullable, on or after `starts_on` | internal | delete row | Null runs on. Two patterns of one person may not overlap (rule A2) |
@@ -215,10 +215,10 @@ One unit, no hold: every row about the person in profiles, patterns (and lines b
 
 The module contributes one handler step, `availability.settle-merge`, before Identity rewrites columns:
 
-- **Profile**: the surviving account keeps its row; `changed_at` becomes the later of the two; `checked_to` the later.
-- **Patterns**: the account whose `changed_at` is later keeps its patterns; the other's are set aside (moved to the survivor with `ends_on` set to the day before the kept pattern starts, so nothing overlaps) and listed on the merge screen. Undo restores them.
-- **Exceptions**: moved. Overlaps are allowed; part 3 says how they combine.
-- **Request people, find people, votes, invitees**: where both accounts appear, the further-along row is kept (answered over asked; going over pending; the later vote; must-have over optional) and the other is deleted, recorded on the merge item for undo.
+- **Profile**: both rows stay and are read together: the one changed last gives "unmarked means", and the later `checked_to` stands.
+- **Patterns**: both accounts' patterns stay; where two overlap on a date, the pattern changed last wins.
+- **Exceptions**: read as the survivor's. Overlaps are allowed; part 3 says how they combine.
+- **Request people, find people, votes, invitees**: where both accounts appear, the further-along row is kept (answered over asked; going over pending; the later vote; must-have over optional) and the other is set aside on the merge's list: every read leaves it out while the merge stands, undo brings it back, and the close of the undo window deletes it.
 
 ## How levels are worked out
 
