@@ -5,7 +5,7 @@ import type { BodyRow, PostRow, TermRow } from '../../../../../shared/governance
 
 definePageMeta({ layout: 'console' })
 
-interface PostView { post: PostRow, body: BodyRow, terms: TermRow[], mayEdit: boolean, mayManageTerms: boolean }
+interface PostView { post: PostRow, body: BodyRow, terms: TermRow[], mayEdit: boolean, mayManageTerms: boolean, mayManageHandover: boolean }
 
 const { t } = useT()
 const { day } = useDates()
@@ -18,11 +18,20 @@ const archiving = useArchiving(() => path.value, () => data.value?.post.name ?? 
 const trail = computed(() => data.value
   ? [{ label: t('governance.navigation.committee.label'), to: '/console/governance' }, { label: data.value.body.name, to: `/console/governance/bodies/${encodeURIComponent(data.value.body.id)}` }]
   : [])
-const tabs = computed(() => [{ id: 'terms', label: t('governance.post-record.tab.terms') }])
+const tabs = computed(() => [{ id: 'terms', label: t('governance.post-record.tab.terms') }, ...(data.value?.mayManageHandover ? [{ id: 'checklist', label: t('governance.checklist.tab') }] : [])])
 const primary = computed(() => data.value?.mayManageTerms && !data.value.post.archived && !data.value.body.archived ? { label: t('governance.committee.record'), icon: 'i-lucide-user-plus' } : undefined)
-const actions = computed(() => data.value?.mayEdit
-  ? [[{ label: t('governance.committee.edit-post'), icon: 'i-lucide-pencil', onSelect: () => dialogs.value?.edit(data.value!.post) }], [archiving.item(data.value.post.archived)]]
-  : [])
+const { act: openAct, refusal: openRefusal } = useGovernanceAct()
+async function openHandover() {
+  const opened = await openAct<{ id: string }>(`${path.value}/handover`, { method: 'POST', body: {} })
+  if (opened) await navigateTo(`/console/governance/handover/${encodeURIComponent(opened.id)}`)
+}
+const actions = computed(() => {
+  const d = data.value
+  if (!d) return []
+  const handover = d.mayManageHandover && !d.post.archived ? [[{ label: t('governance.committee.open-handover'), icon: 'i-lucide-package-open', onSelect: openHandover }]] : []
+  const edit = d.mayEdit ? [[{ label: t('governance.committee.edit-post'), icon: 'i-lucide-pencil', onSelect: () => dialogs.value?.edit(d.post) }], [archiving.item(d.post.archived)]] : []
+  return [...handover, ...edit]
+})
 const summary = computed(() => {
   const p = data.value?.post
   if (!p) return []
@@ -64,7 +73,7 @@ function termLine(term: TermRow): string {
       >
         <template #tab-terms>
           <div class="space-y-4">
-            <RefusalNotice :refusal="archiving.refusal.value" />
+            <RefusalNotice :refusal="archiving.refusal.value ?? openRefusal" />
             <p
               v-if="d.post.description"
               class="text-muted"
@@ -106,6 +115,9 @@ function termLine(term: TermRow): string {
               :description="t('governance.post-record.no-terms.description')"
             />
           </div>
+        </template>
+        <template #tab-checklist>
+          <GovernanceChecklistEditor :post-id="d.post.id" />
         </template>
       </PageRecord>
       <GovernancePostDialogs

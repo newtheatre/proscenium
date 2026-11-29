@@ -11,6 +11,7 @@ import termsPost from '../../server/api/governance/posts/[id]/terms.post'
 import endPost from '../../server/api/governance/terms/[id]/end.post'
 import checklistGet from '../../server/api/governance/posts/[id]/checklist.get'
 import checklistPut from '../../server/api/governance/posts/[id]/checklist.put'
+import openPost from '../../server/api/governance/posts/[id]/handover.post'
 import packsGet from '../../server/api/governance/handover/index.get'
 import packGet from '../../server/api/governance/handover/[id].get'
 import notesPost from '../../server/api/governance/handover/[id]/notes.post'
@@ -29,6 +30,7 @@ const handle = server({
   'POST /api/governance/terms/:id/end': endPost,
   'GET /api/governance/posts/:id/checklist': checklistGet,
   'PUT /api/governance/posts/:id/checklist': checklistPut,
+  'POST /api/governance/posts/:id/handover': openPost,
   'GET /api/governance/handover': packsGet,
   'GET /api/governance/handover/:id': packGet,
   'POST /api/governance/handover/:id/notes': notesPost,
@@ -139,6 +141,22 @@ describe('opening (GV-12, H1)', () => {
     expect((await req('GET', `/api/governance/posts/${postId}/checklist`)).body.items.map((i: { text: string }) => i.text)).toEqual(['One, reworded'])
     const [pack] = await packsOf(postId)
     expect((await req('GET', `/api/governance/handover/${pack!.id}`)).body.items).toHaveLength(2)
+  })
+
+  it('opens a post\'s next pack early on asking, once, and refuses when no term has an end', async () => {
+    const outgoing = await someone([], 'Ezra Early')
+    const postId = await post()
+    await term(postId, outgoing)
+    setClock(Date.parse('2027-01-10T11:00:00Z'))
+    const opened = await req('POST', `/api/governance/posts/${postId}/handover`, {})
+    expect(opened.status, JSON.stringify(opened.body)).toBe(200)
+    expect((await req('POST', `/api/governance/posts/${postId}/handover`, {})).body.id).toBe(opened.body.id)
+    expect(await packsOf(postId)).toEqual([expect.objectContaining({ id: opened.body.id, yearFrom: '2027-08-01', outgoing: outgoing.accountId })])
+    expect((await req('POST', `/api/governance/posts/${postId}/handover`, {}, outgoing)).status).toBe(403)
+
+    const openEnded = (await req('POST', `/api/governance/bodies/${bodyId}/posts`, { key: `open-${++n}`, name: `Patron ${n}`, termRule: 'open' })).body.id
+    await term(openEnded, await someone([], 'Pat Patron'))
+    expect((await req('POST', `/api/governance/posts/${openEnded}/handover`, {})).body.code).toBe('governance.handover.nothing-to-open')
   })
 
   it('opens a pack with no outgoing holder for a vacant post before the year end', async () => {

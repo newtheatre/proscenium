@@ -278,3 +278,31 @@ register a redaction search, so erasing the author redacts their notes and a nam
 for staff redaction tooling. Governance's "open feedback the holder sent" section is left out, since a
 report is about a person. A section stored as not available has null blocks. Attachments
 (`governance.handover-pack` / attachments) come with the screens.
+
+## Handover screens (screens, "Handover pack"; GV-12 to GV-14)
+
+**Handover** in the console (`/console/governance/handover`) lists the packs a person may open: every
+pack for whoever manages handover, else the packs they are handing over or receiving. Each row names
+the post, the year it hands over into, the outgoing holder and the state (being written, ready,
+received).
+
+**The pack** (`/console/governance/handover/[id]`, a record page) shows who is handing over, who is
+taking over, the year and until when the outgoing holder keeps it. The main action follows the state:
+Mark ready for the outgoing holder or a manager, Mark as received for the incoming holder; both confirm
+first. Below: the checklist, each line ticked with who ticked it and a line added to this pack only;
+the notes, each a heading and Markdown, added and changed in a side sheet (a bottom sheet on a phone);
+the post's documents as they stand; and each contributed section, "As at" the day the pack was marked
+ready, or "Not available".
+
+**The post page** gains a Handover checklist tab for whoever manages handover: lines written, moved up
+and down, removed and saved together. Its menu gains **Open handover**
+(`POST /api/governance/posts/[id]/handover`), which opens the post's next pack now rather than waiting
+for the daily task, or goes to the pack already open; a post whose terms have no end date is refused.
+
+`tests/e2e/governance-handover.spec.ts` writes the checklist and opens the pack as a manager, ticks a
+line, writes a note and marks it ready as the outgoing holder, and receives it as the incoming holder,
+with axe on each screen.
+
+**Not yet:** an incoming holder whose term has not started and who holds nothing else in the console
+cannot reach the console, so cannot open the pack until their term starts; a link from Your posts
+(GV-22) and a home card ("Your handover") come next. Attachments are not built.
