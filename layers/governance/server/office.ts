@@ -22,6 +22,12 @@ export async function holdsOffice(accountId: string, office: Office): Promise<bo
   return !!await first(`SELECT 1 ${IN_OFFICE} AND t.account_id IN (${accountScopeSql('?2')})${sql} LIMIT 1`, await today(), accountId, ...params)
 }
 
+/** The names of the posts a person holds today, for the capacity a sign-off is given in. */
+export async function postsHeld(accountId: string): Promise<string[]> {
+  const rows = await all<{ name: string }>(`SELECT DISTINCT p.name ${IN_OFFICE} AND t.account_id IN (${accountScopeSql('?2')}) ORDER BY p.name`, await today(), accountId)
+  return rows.map(r => r.name)
+}
+
 /** Everyone in office now, in a post, a body or any: the survivors' ids. */
 export async function officeHolders(office: Office): Promise<string[]> {
   const { sql, params } = narrow(office, 2) // not-policy: the next numbered parameter

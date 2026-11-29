@@ -4,7 +4,7 @@
 import { integer, text, check, index, primaryKey, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import { sql } from 'drizzle-orm'
 import { col, defineTable } from '#kit/db'
-import { CAPACITIES, END_REASONS, LIMITS, TERM_RULES } from '../../shared/governance'
+import { CAPACITIES, DOCUMENT_LIMITS, END_REASONS, LIMITS, SIGN_OFF_KINDS, TERM_RULES, VISIBILITIES } from '../../shared/governance'
 
 const inList = (values: readonly string[]) => sql.raw(values.map(v => `'${v}'`).join(', '))
 const DAY = sql.raw('\'[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]\'')
@@ -131,4 +131,85 @@ export const termListings = defineTable('governance_term_listings', {
   ],
 })
 
-export const tables = { bodies, posts, terms, termEnds, termListings }
+// The document register (GV-07 to GV-09): a document's state is derived from its review date and
+// its versions' sign-offs, never stored. Versions and sign-offs are append-only.
+export const documents = defineTable('governance_documents', {
+  id: col.id(),
+  kind: col.internal(text('kind').notNull()),
+  title: col.internal(text('title').notNull()),
+  summary: col.internal(text('summary')),
+  recordType: col.internal(text('record_type')),
+  recordId: col.internal(text('record_id')),
+  ownerPostId: col.ref('governance_posts', { nullable: true }),
+  ownerAccountId: col.account('owner_account_id', { role: 'actor', onMerge: 'alias', nullable: true }),
+  reviewEveryDays: col.internal(integer('review_every_days')),
+  nextReviewOn: col.localDate('next_review_on'),
+  visibility: col.internal(text('visibility', { enum: VISIBILITIES }).notNull().default('staff')),
+  policyId: col.internal(text('policy_id')),
+  retiredAt: col.timestamp('retired_at'),
+  retiredBy: col.account('retired_by', { role: 'actor', onMerge: 'alias', nullable: true }),
+  createdBy: col.account('created_by', { role: 'actor', onMerge: 'alias', nullable: true }),
+  createdAt: col.createdAt(),
+  updatedAt: col.updatedAt(),
+}, {
+  id: 'gvd',
+  realm: 'operational',
+  subject: 'none',
+  extra: t => [
+    index('governance_documents_record').on(t.recordType, t.recordId, t.kind),
+    index('governance_documents_review').on(t.nextReviewOn),
+    index('governance_documents_owner_post').on(t.ownerPostId),
+    index('governance_documents_owner_account').on(t.ownerAccountId),
+    check('governance_documents_one_owner', sql`(${t.ownerPostId} IS NULL) <> (${t.ownerAccountId} IS NULL)`),
+    check('governance_documents_record_pair', sql`(${t.recordType} IS NULL) = (${t.recordId} IS NULL)`),
+    check('governance_documents_title', sql`length(${t.title}) BETWEEN 1 AND ${sql.raw(String(DOCUMENT_LIMITS.title))}`),
+    check('governance_documents_summary', sql`${t.summary} IS NULL OR length(${t.summary}) <= ${sql.raw(String(DOCUMENT_LIMITS.summary))}`),
+    check('governance_documents_review_days', sql`${t.reviewEveryDays} IS NULL OR ${t.reviewEveryDays} BETWEEN 1 AND ${sql.raw(String(DOCUMENT_LIMITS.reviewDays))}`),
+    check('governance_documents_visibility', sql`${t.visibility} IN (${inList(VISIBILITIES)})`),
+    check('governance_documents_review_day', sql`${t.nextReviewOn} IS NULL OR ${t.nextReviewOn} GLOB ${DAY}`),
+  ],
+})
+
+export const documentVersions = defineTable('governance_document_versions', {
+  id: col.id(),
+  documentId: col.ref('governance_documents'),
+  number: col.internal(integer('number').notNull()),
+  fileId: col.ref('core_files', { nullable: true }),
+  policyVersionId: col.ref('core_policy_versions', { nullable: true }),
+  changeNote: col.internal(text('change_note')),
+  uploadedBy: col.account('uploaded_by', { role: 'actor', onMerge: 'alias', nullable: true }),
+  createdAt: col.createdAt(),
+}, {
+  id: 'gdv',
+  realm: 'operational',
+  subject: 'none',
+  appendOnly: true,
+  extra: t => [
+    uniqueIndex('governance_document_versions_number').on(t.documentId, t.number),
+    check('governance_document_versions_from_one', sql`${t.number} >= 1`),
+    check('governance_document_versions_content', sql`(${t.fileId} IS NULL) <> (${t.policyVersionId} IS NULL)`),
+    check('governance_document_versions_note', sql`${t.changeNote} IS NULL OR length(${t.changeNote}) <= ${sql.raw(String(DOCUMENT_LIMITS.changeNote))}`),
+  ],
+})
+
+export const signOffs = defineTable('governance_sign_offs', {
+  id: col.id(),
+  versionId: col.ref('governance_document_versions'),
+  kind: col.internal(text('kind', { enum: SIGN_OFF_KINDS }).notNull()),
+  accountId: col.account('account_id', { role: 'actor', onMerge: 'alias', nullable: true }),
+  // The post the signer held then, copied as text so it reads right after the term ends.
+  capacity: col.internal(text('capacity')),
+  signedAt: col.timestamp('signed_at').notNull(),
+}, {
+  id: 'gvs',
+  realm: 'operational',
+  subject: 'none',
+  appendOnly: true,
+  extra: t => [
+    index('governance_sign_offs_version').on(t.versionId),
+    check('governance_sign_offs_kind', sql`${t.kind} IN (${inList(SIGN_OFF_KINDS)})`),
+    check('governance_sign_offs_capacity', sql`${t.capacity} IS NULL OR length(${t.capacity}) <= ${sql.raw(String(LIMITS.postName))}`),
+  ],
+})
+
+export const tables = { bodies, posts, terms, termEnds, termListings, documents, documentVersions, signOffs }

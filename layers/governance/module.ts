@@ -2,7 +2,7 @@
 // posts and terms of office, and the two facts by which holding office brings authority (GV-01 to
 // GV-04). The register, feedback, handover and meetings add to this file with their stories.
 import { z } from 'zod'
-import { ability, code, defineAbilities, defineFacts, defineModule, defineRecords, defineSettings, event, factDecl, setting } from '#kit'
+import { ability, code, defineAbilities, defineFacts, defineModule, defineRecords, defineSettings, event, factDecl, point, setting } from '#kit'
 import { tables } from './server/db/schema'
 import { CAPACITIES, END_REASONS, LISTING_DEFAULTS } from './shared/governance'
 
@@ -21,12 +21,15 @@ export default defineModule({
     // GV-05.3: the public page says it may be out of date once a new committee year is this far in with no term of it recorded.
     'handover.grace': setting.duration({ default: '1mo', min: '0d', max: '3mo', units: ['day', 'week', 'month'], change, audience: 'staff' }),
     'committee.out-of-date-notice': setting.boolean({ default: true, change, audience: 'staff' }),
+    'documents.default-review': setting.duration({ default: '1y', min: '1mo', max: '5y', units: ['month', 'year'], change, audience: 'staff' }),
+    'documents.due-warning': setting.duration({ default: '30d', min: '1d', max: '6mo', units: ['day', 'week', 'month'], change, audience: 'staff' }),
   }),
 
   records: defineRecords('governance', {
     body: { table: 'governance_bodies' },
     post: { table: 'governance_posts', parent: 'governance.body' },
     term: { table: 'governance_terms', parent: 'governance.post', owner: 'account_id' },
+    document: { table: 'governance_documents' },
   }),
 
   // Part 6. No preset role (R-03): these map onto Identity's existing keys and onto the two facts.
@@ -37,13 +40,41 @@ export default defineModule({
     // Office confers authority, so recording or ending a term is privileged; the service refuses one's own (T3).
     'term.manage': ability({ on: 'governance.post', risk: 'privileged', implies: ['term.view', 'core.account.find'] }),
     'settings.manage': ability({ risk: 'privileged' }),
+    // Part 6, the register. Owners reach their own documents through the owns-document fact (D2, D8).
+    'document.view': ability({ on: 'governance.document', audit: false }),
+    'document.upload': ability({ on: 'governance.document', implies: ['document.view'] }),
+    'document.manage': ability({ grantAt: ['site'], implies: ['document.view', 'document.upload'] }),
+    'document.sign-off': ability({ on: 'governance.document', implies: ['document.view'] }),
+    'document.publish': ability({ on: 'governance.document', risk: 'privileged', implies: ['document.view'] }),
   }),
 
   // Part 3, "Authority". Both open the members' area and may be pinned to one body or one post.
   facts: defineFacts('governance', {
-    'member-of': factDecl({ on: 'governance.body', standing: true, pin: true, defaults: ['governance.term.view'] }),
+    'member-of': factDecl({ on: 'governance.body', standing: true, pin: true, defaults: ['governance.term.view', 'governance.document.view'] }),
     'post-holder': factDecl({ on: 'governance.post', standing: true, pin: true }),
+    // A document's owner: the person named, or whoever holds the owning post today.
+    'owns-document': factDecl({ on: 'governance.document', defaults: ['governance.document.upload'] }),
   }),
+
+  points: {
+    // Part 4: each module declares the kinds of document it keeps in the register.
+    'governance.document-kind': point({
+      kind: 'data',
+      schema: z.object({
+        id: z.string(),
+        label: z.string(),
+        attachesTo: z.string().optional(),
+        // A duration setting's key, or null for a document never reviewed.
+        reviewEvery: z.string().nullable(),
+        signOffAbility: z.string().optional(),
+        separateSigner: z.boolean().default(false),
+        required: z.boolean().default(false),
+        createAbility: z.string().optional(),
+        mayBePublic: z.boolean().default(false),
+        template: z.string().optional(),
+      }).strict(),
+    }),
+  },
 
   tables,
 
@@ -57,6 +88,14 @@ export default defineModule({
   },
 
   contributes: {
+    'governance.document-kind': [
+      { id: 'governance.policy', label: 'governance.kinds.policy', reviewEvery: 'governance.documents.default-review', signOffAbility: 'governance.document.sign-off', separateSigner: true, required: false, mayBePublic: true },
+      { id: 'governance.minutes', label: 'governance.kinds.minutes', reviewEvery: null, signOffAbility: 'governance.document.sign-off', separateSigner: false, required: false, mayBePublic: true },
+      { id: 'governance.constitution', label: 'governance.kinds.constitution', reviewEvery: null, signOffAbility: 'governance.document.sign-off', separateSigner: true, required: false, mayBePublic: true },
+      { id: 'governance.other', label: 'governance.kinds.other', reviewEvery: null, separateSigner: false, required: false, mayBePublic: false },
+    ],
+    'core.file-slot': [{ id: 'governance.document-version', owner: 'governance.document', ability: 'governance.document.upload', many: true, accepts: ['pdf' as const, 'png' as const, 'jpeg' as const], limit: 'core.files.document-limit', access: 'record' as const, textClass: 'internal' as const, clean: true }],
+    'core.file-access': [{ id: 'governance.document', file: 'document' }],
     'core.navigation': [
       { id: 'governance.committee', menu: 'console', group: 'governance', section: 'everyday', to: '/console/governance', match: '/console/governance', icon: 'i-lucide-landmark', ability: 'governance.term.view', order: 10 },
       { id: 'governance.mine', menu: 'account', group: 'theatre', to: '/account/posts', icon: 'i-lucide-landmark', ability: 'signed-in', order: 38, count: 'governance.mine', hideEmpty: true },
@@ -89,6 +128,7 @@ export default defineModule({
       { id: 'governance.body', file: 'body' },
       { id: 'governance.post', file: 'post' },
       { id: 'governance.term', file: 'term' },
+      { id: 'governance.document', file: 'document' },
     ],
   },
 })

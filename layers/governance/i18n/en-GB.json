@@ -165,5 +165,20 @@
   "governance.settings.handover.grace.help": "After the committee changes over, how long the public committee page waits for the new terms to be recorded before saying it may be out of date.",
   "governance.settings.committee.out-of-date-notice.label": "Say when the public list may be out of date",
   "governance.settings.committee.out-of-date-notice.help": "Shown once the grace after a year end has passed and nobody has been recorded in a post for the new year.",
-  "governance.settings-sections.handover": "Handover"
+  "governance.settings-sections.handover": "Handover",
+  "governance.settings-sections.documents": "Document register",
+  "governance.settings.documents.default-review.label": "Review policies every",
+  "governance.settings.documents.default-review.help": "How long a signed-off policy lasts before it needs reviewing again, unless the document sets its own period.",
+  "governance.settings.documents.due-warning.label": "Warn before a review is due",
+  "governance.settings.documents.due-warning.help": "How long before its review date a document shows as review due and its owner is reminded.",
+  "governance.abilities.document.view.label": "See the document register",
+  "governance.abilities.document.upload.label": "Upload new versions of a document",
+  "governance.abilities.document.manage.label": "Manage the document register",
+  "governance.abilities.document.sign-off.label": "Sign off documents",
+  "governance.abilities.document.publish.label": "Make documents public",
+  "governance.facts.owns-document.label": "Owns the document",
+  "governance.kinds.policy": "Policy",
+  "governance.kinds.minutes": "Minutes",
+  "governance.kinds.constitution": "Constitution",
+  "governance.kinds.other": "Other document"
 }

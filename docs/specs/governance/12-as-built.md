@@ -109,3 +109,52 @@ answers the page.
 The spec also asks CI to refuse an unknown key, but post keys are the theatre's data, made in the
 console, so nothing at build time knows them: an unknown or unlisted key shows nothing. The handover
 pack on Your posts waits for the handover slice.
+
+## The document register, server side (GV-07 to GV-09, part 4)
+
+**Kinds.** Each module declares the kinds of document it keeps through `governance.document-kind`
+(id, label key, the record type it `attachesTo`, the duration setting its review period reads, its
+`signOffAbility`, `separateSigner`, `createAbility`, `mayBePublic`). Governance declares policy
+(reviewed every `governance.documents.default-review`, 1 year by default, 1 month to 5 years; signed
+off by someone other than the uploader), minutes and constitution (signed off, never reviewed) and
+other (no sign-off: a version is in force once filed). A kind whose module is off is not offered.
+
+**Documents.** `POST /api/governance/documents` files a draft: a kind, a title, an optional summary,
+exactly one owner (a post or a person), an optional review period of its own in days, and a
+visibility of staff (the default) or members. Document managers create any kind; a kind's
+`createAbility` on the attached record lets others create that kind. `PATCH .../documents/[id]`
+(managers) changes the details, owner included. `GET /api/governance/documents` lists what the person
+may view, most urgent first (lapsed, review due, draft, current, retired), each with what the person
+may do; `?recordType=&recordId=` narrows it to one record's documents. `GET .../documents/[id]` adds the
+versions, newest first, each with its file link and sign-offs.
+
+**State** is worked out on each read, never stored: retired once `retired_at` is set; draft with no
+version in force; lapsed from the day after `next_review_on`; review due from
+`governance.documents.due-warning` (30 days by default) before it, the review day included; otherwise
+current. The version in force is the latest approved one, or the latest filed for a kind without
+sign-off, so a newer version waiting for sign-off shows as `latest` above `current`.
+
+**Versions and sign-off.** A file uploaded to the `governance.document-version` slot is filed with
+`POST .../versions` as the next number, by an insert that refuses when another upload took it
+(`governance.document.version-taken`). The owner may upload: the person named, or anyone holding the
+owning post today, through the `governance.owns-document` fact (defaults to
+`governance.document.upload`). `POST .../sign-off` approves the latest version, or with
+`reviewed-unchanged` signs the version in force again; either sets `next_review_on` to today plus the
+document's or the kind's period in the same batch, and records the posts the signer holds as the
+capacity. Where the kind wants a separate signer, the uploader of that version is refused unless an
+Owner. The ability is the kind's `signOffAbility` on the attached record, or on the document for a
+standalone kind.
+
+**Retire and publish.** `POST .../retire` (managers or the owner) sets `retired_at`; nothing more can
+be filed or signed. `POST .../publish` (`governance.document.publish`, privileged, so a fresh strong
+sign-in) makes a kind that may be public public.
+
+**Reading files.** Version files are record-access files. A document viewer reads every version's
+file; anyone else reads only the version in force, and only while the document is public, or members
+and they are a member.
+
+**Deviations.** D9 says the file's access becomes public in the same batch. The file keeps record
+access instead and `core.file-access` lets anyone read the version in force of a public document, so a
+later version or a document made private again needs nothing changed on the files. Review reminders
+and lapsing (D7, GV-09), the screens, policy tracking (GV-21) and the documents tab on other records
+follow in their own slices.

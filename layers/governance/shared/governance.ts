@@ -1,4 +1,11 @@
 // What both sides of Governance agree on: field limits, the fixed lists and the shapes routes return.
+export const DOCUMENT_LIMITS = { title: 120, summary: 500, changeNote: 500, reviewDays: 3650 } as const // not-policy: the data model's column limits
+export const VISIBILITIES = ['staff', 'members', 'public'] as const
+export const SIGN_OFF_KINDS = ['approved', 'reviewed-unchanged'] as const
+export type Visibility = typeof VISIBILITIES[number]
+export type SignOffKind = typeof SIGN_OFF_KINDS[number]
+export type DocumentState = 'draft' | 'current' | 'review-due' | 'lapsed' | 'retired'
+
 export const LIMITS = {
   bodyName: 60,
   bodyDescription: 500,
