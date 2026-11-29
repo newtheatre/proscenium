@@ -51,7 +51,7 @@ Kit limits that are not a theatre's business (statements per unit, bound paramet
 | `core.update.apply` | site | privileged |  | `core.health.view` | Apply migrations | Owner |
 | `core.signing-key.retire` | site | privileged |  | `core.health.view` | Retire a signing key at once | Owner |
 | `core.audit.view` | site | privileged, `fresh: false`, `audit: 'read'` |  |  | Search the audit trail; every search is itself recorded | Owner, administrator |
-| `core.audit.export` | site | privileged |  | `core.audit.view` | Download audit entries | Owner |
+| `audit.log.export` | site | privileged, `fresh: false`, `audit: 'read'` |  | `core.audit.view` | Download the audit log; declared by the `audit` module | Owner |
 
 Risk is `normal` or `privileged`, as the abilities registry defines. A privileged ability needs a strong session, and a fresh sign-in unless it only reads. None of these record types has an owner column, so the Owner column is empty throughout. The suggested holders are identity's preset roles; there is no data-protection role, so the administrator preset is the suggested second holder of the audit trail. None of these abilities can be reached through a fact: system authority is never derived from a shift or a training record.
 
@@ -80,6 +80,8 @@ This table is the single index of every secret in `core`, whichever area declare
 | `CORE_OWNER_RECOVERY` | identity | when-used | As declared in identity's document |
 
 **As built (17 and 19 November 2026); this prevails over the table and the paragraph below.** Only `CORE_ENCRYPTION_KEY`, `CORE_SESSION_KEY` and `CORE_OWNER_RECOVERY` are Worker secrets. `CORE_TURNSTILE_SECRET_KEY`, `CORE_GOOGLE_CLIENT_SECRET` and `CORE_CLOUDFLARE_TOKEN` are credentials saved in the app (Admin > Sign-in and Admin > Email sending), as are every module's provider and list keys; the Turnstile site key is the public setting `core.sign-in.turnstile-site-key`. Matt ruled on 19 November that nothing the site can hold is set on the Worker, so a credential is never read from a Worker secret of the same name. A site that still has one is moved over once by the cron tick (the kit's "Secrets and keys"). `CORE_SETUP_CODE` is not built: `/setup` is open only while no Owner exists. `CORE_SITE_ORIGIN` is a Worker variable, not a secret, kept as the escape when the recorded address is wrong.
+
+**As built (28 November 2026).** The Deploy to Cloudflare button asks for `CORE_ENCRYPTION_KEY` and `CORE_SESSION_KEY` when a theatre makes its copy: both are listed in `.dev.vars.example` with no value, and each has the sentence the button shows beside it under `cloudflare.bindings` in `package.json`. `CORE_OWNER_RECOVERY` is optional, so the button does not ask for it. The conformance check keeps the file and the descriptions in step with the secrets the modules declare.
 
 **One optional secret, added 16 November 2026 at Matt's request for automatic setup of the sending domain (core domain's story C-52):** `CORE_CLOUDFLARE_TOKEN`, a Cloudflare API token limited to Email Sending edit and Zone read on the theatre's own zone. When it is absent everything stays a manual setup step and nothing fails. It is never shown, logged or stored anywhere but the secret; the health check reports only whether it is present and can read the zone; the call that creates the sending subdomain goes through `externalCall`. It is the only secret that can act on the theatre's Cloudflare account, so its permissions are never widened without a decision.
 
