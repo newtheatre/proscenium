@@ -56,10 +56,13 @@ export async function tellBorrowers(unit: UnitView, type: string, tellings: Tell
   if (accounts.length) await notify(unit, type, { to: accounts.map(t => ({ accountId: t.loan.accountId!, variables: t.variables, dedupeKey: t.dedupeKey })) })
   for (const t of tellings.filter(t => !t.loan.accountId && t.loan.email))
     await notifyAddress(unit, type, { address: t.loan.email!, variables: t.variables, dedupeKey: t.dedupeKey, record: ['inventory.loan', t.loan.id] })
+  for (const t of tellings) unit.audit({ action: 'create', record: ['inventory.loan', t.loan.id], detail: { notification: type } })
 }
 
 /** Whoever may approve the loan, which leaves out the borrower (L4). */
 export async function tellDepartment(unit: UnitView, type: string, telling: Telling): Promise<void> {
   const to = await holdersOf('inventory.loan.approve', ['inventory.loan', telling.loan.id])
-  if (to.length) await notify(unit, type, { to, variables: telling.variables, dedupeKey: telling.dedupeKey, subject: ['inventory.loan', telling.loan.id] })
+  if (!to.length) return
+  await notify(unit, type, { to, variables: telling.variables, dedupeKey: telling.dedupeKey, subject: ['inventory.loan', telling.loan.id] })
+  unit.audit({ action: 'create', record: ['inventory.loan', telling.loan.id], detail: { notification: type } })
 }
