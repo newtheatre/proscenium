@@ -782,6 +782,16 @@ Worker under wrangler. Everything runs on Linux.
 In an integration test that calls a route, send a `Host` header (the `call()` helper does): h3
 builds the request URL from it, and without one origin checks see `localhost`.
 
+**The audit ratchet.** After each integration file, `tests/integration/setup.ts` reads the file's unit
+records (U10), and `tests/audit/reporter.ts` judges the whole run: every route, job, listener and task
+the tests ran that changed something must have written an audit entry naming a record
+(`unit.audit({ action, record })`) in each of those units. One that did not fails the run, naming
+itself, unless `audit-baseline.json` lists it under `bare`; a listed one now audited fails too until
+it is taken off, so the list only shrinks. `bun run test:integration` with `AUDIT_BASELINE=write`
+rewrites the list, for removing what is fixed; adding to it is for review to refuse. `quiet` lists the
+abilities still declared `audit: false` under which a changing route runs, which the conformance check
+otherwise refuses. `bun run metrics` counts both lists as "Actions with no audit entry".
+
 ## Measurements still owed
 
 - **Building a large set in the Worker.** Rule U9's limits were measured on 2026-11-16 on a
