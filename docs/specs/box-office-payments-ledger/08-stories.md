@@ -6,7 +6,7 @@ Each story has an id, who it is for, and acceptance criteria written so a test c
 
 The roadmap's gate for phase 3 is: a paid booking, a refund and a period close reconcile to the penny, and a full house sells its last seat once. The stories marked **Gate** are the ones that gate rests on.
 
-Counts: 71 stories. 63 are in the first release (17 of them Gate; two with a part held for later, PAY-06 and FIN-06), 5 are later (BO-35, BO-64, BO-65, BO-66, FIN-07) and 3 come with allocated seating. Buyers cancelling and exchanging their own tickets (part of BO-22, and BO-55) ship switched off, so they are not Gate stories: the gate is passed with staff cancellation, and self-service is tested behind its setting. Part 9 lists which first-release stories would be cut first if the scope has to shrink.
+Counts: 72 stories. 64 are in the first release (17 of them Gate; two with a part held for later, PAY-06 and FIN-06), 5 are later (BO-35, BO-64, BO-65, BO-66, FIN-07) and 3 come with allocated seating. Buyers cancelling and exchanging their own tickets (part of BO-22, and BO-55) ship switched off, so they are not Gate stories: the gate is passed with staff cancellation, and self-service is tested behind its setting. Part 9 lists which first-release stories would be cut first if the scope has to shrink.
 
 ## Putting a show on sale
 
@@ -119,6 +119,7 @@ This is how the first theatre sells, so all seven are Gate stories. The rules ar
 | PAY-06 | As a treasurer I see what each provider charged | Where the provider reports fees, each is posted against the payment; otherwise fees are entered by hand per payout | First: by hand. Later: reported |
 | PAY-07 | As a seller I take one card payment for tickets and items from another module, so the one reader serves the whole sale | The reader takes one total; every part settles in the same batch or none does; the ledger credits each owner's account; a refund cannot exceed its own part. Tested with a stand-in second owner | First |
 | PAY-08 | As a treasurer I record money taken outside the site for a booking that lapsed unpaid, so the records match what was sold | Once the performance is past selling, the order offers it; it needs a note of how and when; the booking stays lapsed; the money is an Other payment and ticket income for the performance; a booking already paid refuses, and a performance still on sale points to the till | First |
+| PAY-09 | As an owner module I am told how my part was paid, so a rule that depends on it (Fundraising's Small Donations Scheme) can apply | A reader's provider reports contactless (a phone or watch counts) or chip and PIN with its answer, kept on the attempt; each owner's `settle` gets `paidWith`: cash, contactless, chip and PIN, card (not reported), online, other, or mixed when taken more than one way | First |
 
 ## Finance
 
