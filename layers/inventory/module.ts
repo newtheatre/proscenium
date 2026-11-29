@@ -2,7 +2,7 @@
 // thing is, who has it, whether it is safe, and when it leaves (docs/specs/inventory). Staff read
 // "Inventory"; members read "Borrow kit". This file grows with the build.
 import { z } from 'zod'
-import { ability, defineAbilities, defineModule, defineRecords, defineSettings, event, setting, task } from '#kit'
+import { ability, defineAbilities, defineModule, defineRecords, defineSettings, event, point, setting, task } from '#kit'
 import { notificationTypes } from './notifications'
 import { DISPOSAL_METHODS } from './shared/states'
 import { tables } from './server/db/schema'
@@ -16,6 +16,7 @@ export default defineModule({
   manifest: 1,
   since: '0.5.0',
   stability: 'experimental',
+  uses: ['spaces'],
 
   // Part 6. One theatre, one policy: nothing here varies by department.
   settings: defineSettings('inventory', {
@@ -43,6 +44,7 @@ export default defineModule({
     'location': { table: 'inventory_locations', parent: 'core.venue' },
     'loan': { table: 'inventory_loans', parent: 'inventory.department', owner: 'responsible_account_id' },
     'inspection-kind': { table: 'inventory_inspection_kinds' },
+    'inspection': { table: 'inventory_inspections', parent: 'inventory.item' },
     'fault': { table: 'inventory_faults', parent: 'inventory.item' },
     'disposal': { table: 'inventory_disposals', parent: 'inventory.item', owner: 'proposed_by' },
   }),
@@ -71,6 +73,11 @@ export default defineModule({
   }),
 
   tables,
+
+  points: {
+    // INV-41: other modules' uses of an item, such as room bookings, that a loan must not overlap.
+    'inventory.diary': point({ kind: 'code', contract: 'diary' }),
+  },
 
   tasks: {
     // Loans due back soon or overdue, and hired-in kit going back to its owner (R1, R3, R4).
@@ -114,6 +121,7 @@ export default defineModule({
       { id: 'inventory.category', file: 'category' },
       { id: 'inventory.location', file: 'location' },
       { id: 'inventory.inspection-kind', file: 'inspection-kind' },
+      { id: 'inventory.inspection', file: 'inspection' },
       { id: 'inventory.item', file: 'item' },
       { id: 'inventory.loan', file: 'loan' },
       { id: 'inventory.fault', file: 'fault' },
@@ -130,8 +138,11 @@ export default defineModule({
     'core.measure': ['items', 'inspections-due', 'inspections-overdue', 'inspections-done', 'loans-out'].map(file => ({ id: `inventory.${file}`, file })),
     'core.quick-action': [{ id: 'inventory.report-fault', to: '/console/inventory/faults/new', icon: 'i-lucide-triangle-alert', ability: 'inventory.fault.report', keywords: 'inventory.quick-actions.report-fault.keywords', order: 60 }],
     // Photos of the damage go with the fault's words (R5), seen only by its department.
-    'core.file-slot': [{ id: 'inventory.fault-photo', owner: 'inventory.fault', ability: 'inventory.fault.report', many: true, accepts: ['png' as const, 'jpeg' as const, 'webp' as const], limit: 'core.files.image-limit', access: 'record' as const, textClass: 'internal' as const, clean: true }],
-    'core.file-access': [{ id: 'inventory.fault', file: 'fault' }],
+    // A certificate, where the kind asks for one (N5, INV-33): seen by whoever sees the item's department.
+    'core.file-slot': [{ id: 'inventory.inspection-certificate', owner: 'inventory.inspection', ability: 'inventory.inspection.record', accepts: ['pdf' as const, 'png' as const, 'jpeg' as const, 'webp' as const], limit: 'core.files.document-limit', access: 'record' as const, textClass: 'internal' as const, clean: true }, { id: 'inventory.fault-photo', owner: 'inventory.fault', ability: 'inventory.fault.report', many: true, accepts: ['png' as const, 'jpeg' as const, 'webp' as const], limit: 'core.files.image-limit', access: 'record' as const, textClass: 'internal' as const, clean: true }],
+    'core.file-access': [{ id: 'inventory.fault', file: 'fault' }, { id: 'inventory.inspection', file: 'inspection' }],
+    // B2, INV-40: an item made bookable in Spaces is described, and kept free of loans, from here.
+    'spaces.resource-origin': [{ id: 'inventory.item', file: 'item' }],
   },
 
   events: {

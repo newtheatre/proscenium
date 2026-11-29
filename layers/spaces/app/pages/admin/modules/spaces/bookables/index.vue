@@ -97,6 +97,8 @@ const spaceActions = (s: SpaceRow): DropdownMenuItem[][] => s.bookableId
   ? [[{ label: t('spaces.bookables.open'), icon: 'i-lucide-pencil', to: `/admin/modules/spaces/bookables/${s.bookableId}` }]]
   : [[{ label: s.managed ? t('spaces.bookables.make') : t('spaces.bookables.make-external'), icon: 'i-lucide-plus', onSelect: () => { void makeBookable(s) } }]]
 const resourceForm = useFormRef('resourceForm')
+const route = useRoute()
+const origin = computed(() => typeof route.query.origin === 'string' && route.query.origin.includes(':') ? route.query.origin : null)
 </script>
 
 <template>
@@ -112,6 +114,10 @@ const resourceForm = useFormRef('resourceForm')
       />
     </template>
     <div class="space-y-4">
+      <SpacesOriginOffer
+        v-if="origin"
+        :origin="origin"
+      />
       <RefusalNotice
         v-if="!open"
         :refusal="refusal"

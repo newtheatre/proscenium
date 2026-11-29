@@ -56,7 +56,7 @@ export interface LoanLine {
   state: LineState
   withLineId: string | null
   // Whether the item is free over the loan's window, asked as the promise would ask it; null once promised.
-  free: { free: true } | { free: false, reason: 'not-usable' | 'taken' } | null
+  free: { free: true } | { free: false, reason: 'not-usable' | 'booked' | 'taken' } | null
 }
 
 export interface LoanDetail extends LoanRow {

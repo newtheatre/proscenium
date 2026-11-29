@@ -30,6 +30,8 @@ export const bookables = defineTable('spaces_bookables', {
   requirements: col.internal(text('requirements', { mode: 'json' }).$type<string[]>().notNull().default(sql`'[]'`)),
   state: col.internal(text('state', { enum: BOOKABLE_STATES }).notNull().default('active')),
   sort: col.internal(integer('sort').notNull().default(0)),
+  // SP-49: a resource that is another module's record, `<record type>:<id>`, such as an inventory item.
+  origin: col.internal(text('origin')),
   createdAt: col.createdAt(),
   updatedAt: col.updatedAt(),
 }, {
@@ -39,6 +41,7 @@ export const bookables = defineTable('spaces_bookables', {
   extra: t => [
     uniqueIndex('spaces_bookables_space').on(t.spaceId).where(sql`space_id IS NOT NULL`),
     uniqueIndex('spaces_bookables_resource_name').on(sql`lower(${t.name})`).where(sql`kind = 'resource'`),
+    uniqueIndex('spaces_bookables_origin').on(t.origin).where(sql`origin IS NOT NULL`),
     index('spaces_bookables_state').on(t.state, t.sort),
     check('spaces_bookables_kind', sql`${t.kind} IN (${inList(BOOKABLE_KINDS)})`),
     check('spaces_bookables_space_or_name', sql`(${t.kind} = 'space' AND ${t.spaceId} IS NOT NULL AND ${t.name} IS NULL AND ${t.homeVenueId} IS NULL) OR (${t.kind} = 'resource' AND ${t.spaceId} IS NULL AND ${t.name} IS NOT NULL)`),

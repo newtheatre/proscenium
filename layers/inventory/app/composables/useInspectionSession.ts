@@ -1,5 +1,5 @@
 // An inspection session (INV-29): one kind over many items. A scan finds the item; Pass or Fail with
-// its readings saves it and clears the way for the next. A contractor's firm is named once.
+// its readings saves it and clears the way for the next. A contractor's firm and certificate are given once.
 import type { RecordResult, SessionItem } from '../../shared/inspections'
 import type { RESULTS } from '../../shared/states'
 
@@ -11,6 +11,7 @@ export function useInspectionSession(kindId: Ref<string>, today: Ref<string | un
   const { refusal, busy, save } = useInspectionRecord()
   const code = ref('')
   const contractor = ref('')
+  const certificate = ref<File | null>(null)
   const current = ref<SessionItem | null>(null)
   const readings = ref('')
   const fault = ref('')
@@ -40,11 +41,11 @@ export function useInspectionSession(kindId: Ref<string>, today: Ref<string | un
     const answer = await save(item.itemId, {
       kindId: kindId.value, doneOn: today.value, result, readings: readings.value, contractor: contractor.value,
       fault: result === 'fail' ? fault.value : null, override: override.value,
-    })
+    }, certificate.value)
     if (!answer) return
     done.value.unshift({ itemId: item.itemId, tag: item.tag, name: item.name, result, answer })
     current.value = null
   }
 
-  return { code, contractor, current, readings, fault, override, done, unmet, refusal, busy, scan, record }
+  return { code, contractor, certificate, current, readings, fault, override, done, unmet, refusal, busy, scan, record }
 }
