@@ -88,7 +88,8 @@ test('the entries list shows the plan\'s entries and filters them (screen 5)', a
 test('the call page offers a slot made from start times (screens 7 and 8)', async ({ page }) => {
   await visit(page, '/console/programme')
   await page.getByRole('link', { name: new RegExp(seasonName) }).click()
-  await page.getByRole('link', { name: 'Call and slots' }).click()
+  await page.getByRole('button', { name: 'More actions' }).filter({ visible: true }).click()
+  await page.getByRole('menuitem', { name: 'Call and slots' }).click()
   await expect(page.getByRole('heading', { name: 'Call and slots', level: 1 })).toBeVisible()
   await expect(page.getByText('No slots offered yet')).toBeVisible()
   await noViolations(page)
