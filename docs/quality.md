@@ -39,9 +39,12 @@ The ESLint rules apply to `layers/`, `site/` and `scripts/`, not to tests.
   `bun run metrics worker --update`, and say in the PR why it grew.
 - **Build memory.** Workers Builds gives the build 8 GB. `bun run build` sets Node's heap to 5 GB
   (in `package.json`), because Node's default on an 8 GB machine is too small for this build and,
-  unbounded, the build passes 8 GB. On 28 November the build needed more than 3 GB of heap and
-  peaked at 7.7 GB in all under an 8 GB cap. If a change makes the build run out of heap, make the
-  bundle smaller rather than raising the limit: there is no room left above it.
+  unbounded, the build passes 8 GB. The Worker is minified by esbuild, chunk by chunk, rather than
+  by Nitro's default, Terser, which held the whole Worker's syntax trees in memory at once (in
+  `nuxt.config.ts`). On 29 November, with that change, the build needed between 3 and 4 GB of heap
+  and peaked at 6.9 GB in all under an 8 GB cap, down from 7.7 GB with Terser. If a change makes
+  the build run out of heap, make the bundle smaller rather than raising the limit: there is little
+  room left above it.
 
 ## Splitting code that breaks a limit
 
