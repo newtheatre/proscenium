@@ -229,5 +229,13 @@
   "rehearsals.console.show.all": "Every call",
   "rehearsals.console.show.unconfirmed": "Rooms not yet confirmed",
   "rehearsals.console.show.lost": "Rooms lost",
-  "rehearsals.navigation.week.label": "Rehearsals this week"
+  "rehearsals.navigation.week.label": "Rehearsals this week",
+  "rehearsals.attendance.title": "Who came",
+  "rehearsals.attendance.for": "Attendance for {name}",
+  "rehearsals.attendance.present": "Present",
+  "rehearsals.attendance.late": "Late",
+  "rehearsals.attendance.absent": "Absent",
+  "rehearsals.attendance.excused": "Excused",
+  "rehearsals.attendance.failed": "Attendance could not be saved.",
+  "rehearsals.attendance.rest-present": "Mark the rest present ({count})"
 }

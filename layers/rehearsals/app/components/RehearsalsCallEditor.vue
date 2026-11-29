@@ -15,6 +15,8 @@ const props = defineProps<{
   kinds: { id: string, label: string }[]
   people: { accountId: string, name: string }[]
   units: Unit[]
+  /** A3: attendance is taken here. */
+  attendance?: boolean
 }>()
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ saved: [], made: [callId: string] }>()
@@ -53,6 +55,7 @@ const required = () => needs({
 })
 const editable = computed(() => !props.call || props.call.state === 'draft' || props.call.state === 'published')
 const title = computed(() => props.call ? t('rehearsals.planner.edit') : t('rehearsals.planner.new'))
+const afterStart = computed(() => !!props.attendance && !!props.call && (props.call.state === 'published' || props.call.state === 'done') && props.call.startsAt <= Date.now())
 
 async function save() {
   const made = !props.call
@@ -79,6 +82,13 @@ async function cancel() {
     :description="call ? t(`rehearsals.planner.state.${call.state}`) : undefined"
   >
     <template #body>
+      <RehearsalsAttendance
+        v-if="afterStart && call"
+        class="mb-4"
+        :call="call"
+        :name-of="nameOf"
+        @marked="emit('saved')"
+      />
       <UForm
         id="rehearsals-call"
         ref="formEl"

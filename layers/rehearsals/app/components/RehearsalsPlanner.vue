@@ -109,6 +109,7 @@ function onDay(day: string) {
       :kinds="kinds"
       :people="people"
       :units="units"
+      :attendance="data?.attendance"
       @saved="refresh()"
       @made="show"
     />

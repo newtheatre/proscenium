@@ -118,3 +118,10 @@ What the code does, slice by slice, and where it departs from parts 1 to 9.
 
 - **Read.** `GET /api/rehearsals/week?from=<date>` (`rehearsals.schedule.view` held site-wide) gives every production's calls starting in the seven local days from that date, in time order: production, kind, title, times, room or place, room state and state. Who is called and private notes stay in each production's planner.
 - **C2.** `/console/rehearsals`, under Programme in the console: a week from Monday on the shared calendar, with a "Show" choice of every call, rooms not yet confirmed (requested) or rooms lost. Those two are drawn in the warning colour. Each call opens in its production's planner at that week. The week and the choice live in the address.
+
+## Attendance (P7, first part; rules A3 to A5), 29 November 2026
+
+- **Route.** `PUT /api/rehearsals/calls/<id>/attendance` (`rehearsals.schedule.manage`, idempotent) with `marks`: each an account called to the call, `present`, `late`, `absent` or `excused`, and an optional note of up to 200 characters. It is refused as `rehearsals.attendance.off` while `rehearsals.attendance.enabled` is off (the default). It is refused as `rehearsals.attendance.window` before the call starts, more than seven days after it ends, or for a call that is not published or done. Naming someone not called is refused as `rehearsals.attendance.not-called`. All the marks are written in one statement. People left out keep their mark, or stay unmarked, and the first mark sets `attendance_taken`. A mark changes nothing else (A5).
+- **Reading.** For those who run calls, the schedule read gives each person's `attendance` and says whether attendance is on.
+- **P7.** In the call editor, a call that has started shows "Who came" above the form when attendance is on. Each person has Present, Late, Absent and Excused, saved as soon as one is chosen, and "Mark the rest present (n)" marks everyone still unmarked. The P7 address in part 5 (`…/calls/<id>/after`) is the editor's panel instead, because the workspace page cannot have pages beneath it.
+- **Not yet.** Rehearsal reports (R1 to R3) and the per-person hours figure (I-24).
