@@ -16,7 +16,7 @@ import { dispatch, type JobMessage, type Lane } from './dispatch'
 import { log } from './log'
 import { refuseTokens } from './tokens'
 import { useSetting } from './settings-store'
-import { enabledModules } from './modules-store'
+import { afterSwitching, enabledModules } from './modules-store'
 import { unitRecord } from './audit-units'
 import { fieldChanges, type ChangeInput, type FieldChange } from './audit-changes'
 
@@ -88,20 +88,6 @@ type Item
     | { kind: 'audit', entries: Entry[], set: boolean }
     | { kind: 'event', name: string, events: { id: string, payload: Record<string, unknown>, record?: RecordRef }[], set: boolean }
     | { kind: 'job', id: string, name: string, payload: unknown, options: EnqueueOptions, jobKind?: 'job' | 'listener' | 'task', module?: string }
-
-// The modules on once this unit commits: one switched on here hears its own core.module.enabled (E5).
-function afterSwitching(enabled: Set<string>, items: Item[]): Set<string> {
-  const out = new Set(enabled)
-  for (const item of items) {
-    if (item.kind !== 'event' || (item.name !== 'core.module.enabled' && item.name !== 'core.module.disabled')) continue
-    for (const event of item.events) {
-      if (typeof event.payload.moduleId !== 'string') continue
-      if (item.name === 'core.module.enabled') out.add(event.payload.moduleId)
-      else out.delete(event.payload.moduleId)
-    }
-  }
-  return out
-}
 
 const DEFAULT_CONFLICT: Expectation = { code: 'core.unit.conflict', reason: 'Someone else changed this at the same moment, so nothing was saved.', remedy: 'Reload and try again.' }
 
@@ -314,7 +300,7 @@ export class UnitOfWork implements UnitView {
     const sets: { rows: number, param: string }[] = []
     const jobSets: { id: string, lane: Lane }[] = []
     const needsModules = this.items.some(i => i.kind === 'event')
-    const enabled = needsModules ? afterSwitching(await enabledModules(), this.items) : undefined
+    const enabled = needsModules ? afterSwitching(await enabledModules(), this.items.flatMap(i => i.kind === 'event' ? [i] : [])) : undefined
     const maxAttempts = await useSetting('core.jobs.attempts')
     // The webhook sender hears every event that is not internal, but is called only for an event some
     // active webhook names (or names its module's "<module>.*"), so a theatre without webhooks pays
