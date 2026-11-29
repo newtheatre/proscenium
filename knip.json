@@ -3,7 +3,8 @@
   "ignoreDependencies": [
     "@iconify-json/lucide",
     "drizzle-kit",
-    "ofetch"
+    "ofetch",
+    "lru-cache"
   ],
   "ignoreExportsUsedInFile": true,
   "workspaces": {
