@@ -31,5 +31,6 @@ export async function prefillTiming(unit: UnitView, input: { performanceId: stri
       AND NOT EXISTS (SELECT 1 FROM productions_report_timings t WHERE t.report_id = r.id AND t.kind = ${target.kind} AND t.act = ${target.act})`)
   unit.add(sql`UPDATE productions_report_timings SET at = ${input.at}, front_of_house_timing_id = ${input.timingId}, updated_at = ${now}
     WHERE report_id = ${draft} AND kind = ${target.kind} AND act = ${target.act} AND source = 'front-of-house'`)
+  unit.audit({ action: 'update', record: ['core.performance', input.performanceId], detail: { timing: input.timingId } })
   return true
 }

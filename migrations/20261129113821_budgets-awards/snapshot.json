@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "e063e686-583c-4877-9f04-85ef6ec34a34",
+  "id": "02065881-c2f0-4a23-9ea3-c28f3f054d02",
   "prevIds": [
     "e3d12971-ed2f-437d-83be-80a1bb93a734"
   ],
@@ -291,6 +291,10 @@
       "entityType": "tables"
     },
     {
+      "name": "budgets_awards",
+      "entityType": "tables"
+    },
+    {
       "name": "budgets_budgets",
       "entityType": "tables"
     },
@@ -372,10 +376,6 @@
     },
     {
       "name": "companies_guests",
-      "entityType": "tables"
-    },
-    {
-      "name": "companies_merges",
       "entityType": "tables"
     },
     {
@@ -516,10 +516,6 @@
     },
     {
       "name": "core_idempotency_keys",
-      "entityType": "tables"
-    },
-    {
-      "name": "core_imports",
       "entityType": "tables"
     },
     {
@@ -747,19 +743,11 @@
       "entityType": "tables"
     },
     {
-      "name": "festival_exhibitions",
-      "entityType": "tables"
-    },
-    {
       "name": "festival_festivals",
       "entityType": "tables"
     },
     {
       "name": "festival_plan_entries",
-      "entityType": "tables"
-    },
-    {
-      "name": "festival_works",
       "entityType": "tables"
     },
     {
@@ -1231,51 +1219,11 @@
       "entityType": "tables"
     },
     {
-      "name": "productions_licence_fees",
-      "entityType": "tables"
-    },
-    {
-      "name": "productions_licence_materials",
-      "entityType": "tables"
-    },
-    {
-      "name": "productions_licences",
-      "entityType": "tables"
-    },
-    {
       "name": "productions_positions",
       "entityType": "tables"
     },
     {
-      "name": "productions_report_notes",
-      "entityType": "tables"
-    },
-    {
-      "name": "productions_report_timings",
-      "entityType": "tables"
-    },
-    {
-      "name": "productions_rights_holders",
-      "entityType": "tables"
-    },
-    {
-      "name": "productions_show_reports",
-      "entityType": "tables"
-    },
-    {
-      "name": "productions_tasks",
-      "entityType": "tables"
-    },
-    {
       "name": "productions_team_members",
-      "entityType": "tables"
-    },
-    {
-      "name": "productions_template_items",
-      "entityType": "tables"
-    },
-    {
-      "name": "productions_templates",
       "entityType": "tables"
     },
     {
@@ -9193,6 +9141,196 @@
       "entityType": "columns"
     },
     {
+      "table": "budgets_awards",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "production_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "company_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "line_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "title",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "amount_minor",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "paid_as",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "conditions",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "state",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'draft'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "respond_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "claim_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "note",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "offered_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "responded_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "offered_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "responded_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "closed_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "budgets_budgets",
       "name": "id",
       "type": "text",
@@ -11533,86 +11671,6 @@
       "entityType": "columns"
     },
     {
-      "table": "companies_merges",
-      "name": "id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "companies_merges",
-      "name": "survivor_id",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "companies_merges",
-      "name": "merged_id",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "companies_merges",
-      "name": "moved",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "companies_merges",
-      "name": "merged_by",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "companies_merges",
-      "name": "undone_at",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "companies_merges",
-      "name": "undone_by",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "companies_merges",
-      "name": "created_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
       "table": "companies_people",
       "name": "id",
       "type": "text",
@@ -11756,26 +11814,6 @@
       "table": "companies_settlement_lines",
       "name": "source_ref",
       "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "companies_settlement_lines",
-      "name": "rate_bp",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "companies_settlement_lines",
-      "name": "of_minor",
-      "type": "integer",
       "notNull": false,
       "autoincrement": false,
       "default": null,
@@ -12055,16 +12093,6 @@
     {
       "table": "companies_settlements",
       "name": "proposed_at",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "companies_settlements",
-      "name": "answered_at",
       "type": "integer",
       "notNull": false,
       "autoincrement": false,
@@ -14893,156 +14921,6 @@
       "entityType": "columns"
     },
     {
-      "table": "core_imports",
-      "name": "id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "core_imports",
-      "name": "kind",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "core_imports",
-      "name": "file_id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "core_imports",
-      "name": "source_url",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "core_imports",
-      "name": "season_id",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "core_imports",
-      "name": "collection_id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "core_imports",
-      "name": "mapping",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "core_imports",
-      "name": "summary",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "core_imports",
-      "name": "state",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "'previewed'",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "core_imports",
-      "name": "done",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "0",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "core_imports",
-      "name": "failure",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "core_imports",
-      "name": "created_by",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "core_imports",
-      "name": "created_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "core_imports",
-      "name": "applied_at",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "core_imports",
-      "name": "undone_at",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
       "table": "core_inbox_items",
       "name": "id",
       "type": "text",
@@ -16574,26 +16452,6 @@
     },
     {
       "table": "core_performances",
-      "name": "import_id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "core_performances",
-      "name": "external_ref",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "core_performances",
       "name": "created_at",
       "type": "integer",
       "notNull": true,
@@ -17245,26 +17103,6 @@
     {
       "table": "core_productions",
       "name": "created_by",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "core_productions",
-      "name": "import_id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "core_productions",
-      "name": "external_ref",
       "type": "text",
       "notNull": false,
       "autoincrement": false,
@@ -20483,96 +20321,6 @@
       "entityType": "columns"
     },
     {
-      "table": "festival_exhibitions",
-      "name": "id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_exhibitions",
-      "name": "production_id",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_exhibitions",
-      "name": "works_from",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_exhibitions",
-      "name": "show_prices",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "true",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_exhibitions",
-      "name": "enquiries",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "'none'",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_exhibitions",
-      "name": "enquiries_email",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_exhibitions",
-      "name": "order_by",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "'manual'",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_exhibitions",
-      "name": "created_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_exhibitions",
-      "name": "updated_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
       "table": "festival_festivals",
       "name": "id",
       "type": "text",
@@ -20774,186 +20522,6 @@
     },
     {
       "table": "festival_plan_entries",
-      "name": "updated_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_works",
-      "name": "id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_works",
-      "name": "exhibition_id",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_works",
-      "name": "title",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_works",
-      "name": "artist_name",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_works",
-      "name": "artist_account_id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_works",
-      "name": "medium",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_works",
-      "name": "dimensions",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_works",
-      "name": "year",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_works",
-      "name": "description",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_works",
-      "name": "location",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_works",
-      "name": "sale",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "'not-for-sale'",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_works",
-      "name": "price",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_works",
-      "name": "image_shown",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "false",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_works",
-      "name": "image_credit",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_works",
-      "name": "state",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "'draft'",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_works",
-      "name": "sort",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_works",
-      "name": "created_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "festival_works",
       "name": "updated_at",
       "type": "integer",
       "notNull": true,
@@ -35023,536 +34591,6 @@
       "entityType": "columns"
     },
     {
-      "table": "productions_licence_fees",
-      "name": "id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licence_fees",
-      "name": "licence_id",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licence_fees",
-      "name": "kind",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licence_fees",
-      "name": "amount_minor",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licence_fees",
-      "name": "estimated",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "false",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licence_fees",
-      "name": "due_on",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licence_fees",
-      "name": "settled_on",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licence_fees",
-      "name": "withdrawn_at",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licence_fees",
-      "name": "created_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licence_fees",
-      "name": "updated_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licence_materials",
-      "name": "id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licence_materials",
-      "name": "licence_id",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licence_materials",
-      "name": "description",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licence_materials",
-      "name": "quantity",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "1",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licence_materials",
-      "name": "received_on",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licence_materials",
-      "name": "due_back_on",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licence_materials",
-      "name": "returned_on",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licence_materials",
-      "name": "deposit_minor",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licence_materials",
-      "name": "created_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licence_materials",
-      "name": "updated_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licences",
-      "name": "id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licences",
-      "name": "production_id",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licences",
-      "name": "work_title",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licences",
-      "name": "authors",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licences",
-      "name": "kind",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licences",
-      "name": "rights_holder_id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licences",
-      "name": "state",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "'to-apply'",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licences",
-      "name": "not_needed_reason",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licences",
-      "name": "applied_on",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licences",
-      "name": "decided_on",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licences",
-      "name": "reference",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licences",
-      "name": "performances_licensed",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licences",
-      "name": "licensed_from",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licences",
-      "name": "licensed_to",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licences",
-      "name": "capacity_limit",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licences",
-      "name": "restrictions",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licences",
-      "name": "billing_wording",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licences",
-      "name": "billing_note",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licences",
-      "name": "recording",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "'no'",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licences",
-      "name": "fee_basis",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "'none'",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licences",
-      "name": "flat_minor",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licences",
-      "name": "royalty_bp",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licences",
-      "name": "minimum_minor",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licences",
-      "name": "royalty_measure",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licences",
-      "name": "currency",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licences",
-      "name": "return_due_on",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licences",
-      "name": "return_due_pinned",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "false",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licences",
-      "name": "return_sent_on",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licences",
-      "name": "return_snapshot",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licences",
-      "name": "sort",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "0",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licences",
-      "name": "created_by",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licences",
-      "name": "created_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_licences",
-      "name": "updated_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
       "table": "productions_positions",
       "name": "id",
       "type": "text",
@@ -35683,626 +34721,6 @@
       "entityType": "columns"
     },
     {
-      "table": "productions_report_notes",
-      "name": "id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_report_notes",
-      "name": "report_id",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_report_notes",
-      "name": "kind",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_report_notes",
-      "name": "replaces_id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_report_notes",
-      "name": "department_term_id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_report_notes",
-      "name": "body",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_report_notes",
-      "name": "action",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "false",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_report_notes",
-      "name": "author_id",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_report_notes",
-      "name": "created_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_report_timings",
-      "name": "id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_report_timings",
-      "name": "report_id",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_report_timings",
-      "name": "kind",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_report_timings",
-      "name": "act",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_report_timings",
-      "name": "at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_report_timings",
-      "name": "source",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_report_timings",
-      "name": "front_of_house_timing_id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_report_timings",
-      "name": "recorded_by",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_report_timings",
-      "name": "created_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_report_timings",
-      "name": "updated_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_rights_holders",
-      "name": "id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_rights_holders",
-      "name": "name",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_rights_holders",
-      "name": "website",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_rights_holders",
-      "name": "licensing_email",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_rights_holders",
-      "name": "note",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_rights_holders",
-      "name": "archived_at",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_rights_holders",
-      "name": "created_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_rights_holders",
-      "name": "updated_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_show_reports",
-      "name": "id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_show_reports",
-      "name": "performance_id",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_show_reports",
-      "name": "production_id",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_show_reports",
-      "name": "state",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "'draft'",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_show_reports",
-      "name": "summary",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_show_reports",
-      "name": "show_stopped",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "false",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_show_reports",
-      "name": "started_by",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_show_reports",
-      "name": "submitted_at",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_show_reports",
-      "name": "submitted_by",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_show_reports",
-      "name": "snapshot",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_show_reports",
-      "name": "distributed_at",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_show_reports",
-      "name": "created_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_show_reports",
-      "name": "updated_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_tasks",
-      "name": "id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_tasks",
-      "name": "production_id",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_tasks",
-      "name": "template_item_id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_tasks",
-      "name": "kind",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_tasks",
-      "name": "title",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_tasks",
-      "name": "detail",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_tasks",
-      "name": "department_term_id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_tasks",
-      "name": "owner_position_id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_tasks",
-      "name": "owner_account_id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_tasks",
-      "name": "due_on",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_tasks",
-      "name": "due_pinned",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "false",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_tasks",
-      "name": "state",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "'open'",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_tasks",
-      "name": "closes_when",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_tasks",
-      "name": "closed_by_rule",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "false",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_tasks",
-      "name": "rule_source_id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_tasks",
-      "name": "from_note_id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_tasks",
-      "name": "done_at",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_tasks",
-      "name": "done_by",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_tasks",
-      "name": "not_needed_reason",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_tasks",
-      "name": "sort",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "0",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_tasks",
-      "name": "created_by",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_tasks",
-      "name": "created_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
       "table": "productions_team_members",
       "name": "id",
       "type": "text",
@@ -36405,206 +34823,6 @@
     {
       "table": "productions_team_members",
       "name": "created_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_template_items",
-      "name": "id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_template_items",
-      "name": "template_id",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_template_items",
-      "name": "kind",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_template_items",
-      "name": "title",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_template_items",
-      "name": "detail",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_template_items",
-      "name": "department_term_id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_template_items",
-      "name": "owner_position_id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_template_items",
-      "name": "anchor",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_template_items",
-      "name": "offset_days",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "0",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_template_items",
-      "name": "closes_when",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_template_items",
-      "name": "sort",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "0",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_templates",
-      "name": "id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_templates",
-      "name": "name",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_templates",
-      "name": "description",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_templates",
-      "name": "default_for_kind",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_templates",
-      "name": "seed_key",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_templates",
-      "name": "archived_at",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_templates",
-      "name": "created_by",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_templates",
-      "name": "created_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "productions_templates",
-      "name": "updated_at",
       "type": "integer",
       "notNull": true,
       "autoincrement": false,
@@ -44371,6 +42589,60 @@
       "entityType": "indexes"
     },
     {
+      "table": "budgets_awards",
+      "name": "budgets_awards_line",
+      "columns": [
+        {
+          "value": "line_id",
+          "isExpression": false
+        },
+        {
+          "value": "state",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "budgets_awards_production",
+      "columns": [
+        {
+          "value": "production_id",
+          "isExpression": false
+        },
+        {
+          "value": "state",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "budgets_awards_company",
+      "columns": [
+        {
+          "value": "company_id",
+          "isExpression": false
+        },
+        {
+          "value": "state",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "budgets_budgets",
       "name": "budgets_budgets_production",
       "columns": [
@@ -45006,20 +43278,6 @@
       "columns": [
         {
           "value": "account_id",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "companies_merges",
-      "name": "companies_merges_merged",
-      "columns": [
-        {
-          "value": "merged_id",
           "isExpression": false
         }
       ],
@@ -45739,20 +43997,6 @@
       "entityType": "indexes"
     },
     {
-      "table": "core_imports",
-      "name": "core_imports_created",
-      "columns": [
-        {
-          "value": "created_at",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
       "table": "core_inbox_items",
       "name": "core_inbox_items_account",
       "columns": [
@@ -46129,34 +44373,6 @@
       "entityType": "indexes"
     },
     {
-      "table": "core_performances",
-      "name": "core_performances_external_ref",
-      "columns": [
-        {
-          "value": "external_ref",
-          "isExpression": false
-        }
-      ],
-      "isUnique": true,
-      "where": "\"core_performances\".\"external_ref\" IS NOT NULL",
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "core_performances",
-      "name": "core_performances_import",
-      "columns": [
-        {
-          "value": "import_id",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": "\"core_performances\".\"import_id\" IS NOT NULL",
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
       "table": "core_place_access",
       "name": "core_place_access_term",
       "columns": [
@@ -46275,34 +44491,6 @@
       ],
       "isUnique": true,
       "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "core_productions",
-      "name": "core_productions_external_ref",
-      "columns": [
-        {
-          "value": "external_ref",
-          "isExpression": false
-        }
-      ],
-      "isUnique": true,
-      "where": "\"core_productions\".\"external_ref\" IS NOT NULL",
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "core_productions",
-      "name": "core_productions_import",
-      "columns": [
-        {
-          "value": "import_id",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": "\"core_productions\".\"import_id\" IS NOT NULL",
       "origin": "manual",
       "entityType": "indexes"
     },
@@ -47043,20 +45231,6 @@
       "entityType": "indexes"
     },
     {
-      "table": "festival_exhibitions",
-      "name": "festival_exhibitions_production",
-      "columns": [
-        {
-          "value": "production_id",
-          "isExpression": false
-        }
-      ],
-      "isUnique": true,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
       "table": "festival_festivals",
       "name": "festival_festivals_season",
       "columns": [
@@ -47099,38 +45273,6 @@
       ],
       "isUnique": false,
       "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "festival_works",
-      "name": "festival_works_exhibition",
-      "columns": [
-        {
-          "value": "exhibition_id",
-          "isExpression": false
-        },
-        {
-          "value": "sort",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "festival_works",
-      "name": "festival_works_artist",
-      "columns": [
-        {
-          "value": "artist_account_id",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": "\"festival_works\".\"artist_account_id\" IS NOT NULL",
       "origin": "manual",
       "entityType": "indexes"
     },
@@ -50585,106 +48727,6 @@
       "entityType": "indexes"
     },
     {
-      "table": "productions_licence_fees",
-      "name": "productions_licence_fees_licence",
-      "columns": [
-        {
-          "value": "licence_id",
-          "isExpression": false
-        },
-        {
-          "value": "due_on",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "productions_licence_materials",
-      "name": "productions_licence_materials_licence",
-      "columns": [
-        {
-          "value": "licence_id",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "productions_licence_materials",
-      "name": "productions_licence_materials_due",
-      "columns": [
-        {
-          "value": "returned_on",
-          "isExpression": false
-        },
-        {
-          "value": "due_back_on",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "productions_licences",
-      "name": "productions_licences_production",
-      "columns": [
-        {
-          "value": "production_id",
-          "isExpression": false
-        },
-        {
-          "value": "sort",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "productions_licences",
-      "name": "productions_licences_holder",
-      "columns": [
-        {
-          "value": "rights_holder_id",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "productions_licences",
-      "name": "productions_licences_return",
-      "columns": [
-        {
-          "value": "return_sent_on",
-          "isExpression": false
-        },
-        {
-          "value": "return_due_on",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
       "table": "productions_positions",
       "name": "productions_positions_name",
       "columns": [
@@ -50704,168 +48746,6 @@
       "columns": [
         {
           "value": "seed_key",
-          "isExpression": false
-        }
-      ],
-      "isUnique": true,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "productions_report_notes",
-      "name": "productions_report_notes_report",
-      "columns": [
-        {
-          "value": "report_id",
-          "isExpression": false
-        },
-        {
-          "value": "created_at",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "productions_report_timings",
-      "name": "productions_report_timings_once",
-      "columns": [
-        {
-          "value": "report_id",
-          "isExpression": false
-        },
-        {
-          "value": "kind",
-          "isExpression": false
-        },
-        {
-          "value": "act",
-          "isExpression": false
-        }
-      ],
-      "isUnique": true,
-      "where": "\"productions_report_timings\".\"kind\" NOT IN ('hold-start', 'hold-end')",
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "productions_report_timings",
-      "name": "productions_report_timings_report",
-      "columns": [
-        {
-          "value": "report_id",
-          "isExpression": false
-        },
-        {
-          "value": "at",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "productions_rights_holders",
-      "name": "productions_rights_holders_name",
-      "columns": [
-        {
-          "value": "name",
-          "isExpression": false
-        }
-      ],
-      "isUnique": true,
-      "where": "archived_at IS NULL",
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "productions_show_reports",
-      "name": "productions_show_reports_performance",
-      "columns": [
-        {
-          "value": "performance_id",
-          "isExpression": false
-        }
-      ],
-      "isUnique": true,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "productions_show_reports",
-      "name": "productions_show_reports_production",
-      "columns": [
-        {
-          "value": "production_id",
-          "isExpression": false
-        },
-        {
-          "value": "state",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "productions_tasks",
-      "name": "productions_tasks_production",
-      "columns": [
-        {
-          "value": "production_id",
-          "isExpression": false
-        },
-        {
-          "value": "state",
-          "isExpression": false
-        },
-        {
-          "value": "due_on",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "productions_tasks",
-      "name": "productions_tasks_owner",
-      "columns": [
-        {
-          "value": "owner_account_id",
-          "isExpression": false
-        },
-        {
-          "value": "state",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "productions_tasks",
-      "name": "productions_tasks_from_item",
-      "columns": [
-        {
-          "value": "production_id",
-          "isExpression": false
-        },
-        {
-          "value": "template_item_id",
           "isExpression": false
         }
       ],
@@ -50924,52 +48804,6 @@
         }
       ],
       "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "productions_template_items",
-      "name": "productions_template_items_template",
-      "columns": [
-        {
-          "value": "template_id",
-          "isExpression": false
-        },
-        {
-          "value": "sort",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "productions_templates",
-      "name": "productions_templates_default",
-      "columns": [
-        {
-          "value": "default_for_kind",
-          "isExpression": false
-        }
-      ],
-      "isUnique": true,
-      "where": "default_for_kind IS NOT NULL AND archived_at IS NULL",
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "productions_templates",
-      "name": "productions_templates_seed",
-      "columns": [
-        {
-          "value": "seed_key",
-          "isExpression": false
-        }
-      ],
-      "isUnique": true,
       "where": null,
       "origin": "manual",
       "entityType": "indexes"
@@ -54037,6 +51871,36 @@
       "entityType": "fks"
     },
     {
+      "table": "budgets_awards",
+      "name": "fk_budgets_awards_production_id_core_productions_id_fk",
+      "columns": [
+        "production_id"
+      ],
+      "tableTo": "core_productions",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "fk_budgets_awards_line_id_budgets_lines_id_fk",
+      "columns": [
+        "line_id"
+      ],
+      "tableTo": "budgets_lines",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "budgets_budgets",
       "name": "fk_budgets_budgets_production_id_core_productions_id_fk",
       "columns": [
@@ -54367,36 +52231,6 @@
       "entityType": "fks"
     },
     {
-      "table": "companies_merges",
-      "name": "fk_companies_merges_survivor_id_companies_companies_id_fk",
-      "columns": [
-        "survivor_id"
-      ],
-      "tableTo": "companies_companies",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
-      "table": "companies_merges",
-      "name": "fk_companies_merges_merged_id_companies_companies_id_fk",
-      "columns": [
-        "merged_id"
-      ],
-      "tableTo": "companies_companies",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
       "table": "companies_people",
       "name": "fk_companies_people_engagement_id_companies_engagements_id_fk",
       "columns": [
@@ -54654,51 +52488,6 @@
       "entityType": "fks"
     },
     {
-      "table": "core_imports",
-      "name": "fk_core_imports_file_id_core_files_id_fk",
-      "columns": [
-        "file_id"
-      ],
-      "tableTo": "core_files",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "SET NULL",
-      "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
-      "table": "core_imports",
-      "name": "fk_core_imports_season_id_core_seasons_id_fk",
-      "columns": [
-        "season_id"
-      ],
-      "tableTo": "core_seasons",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "RESTRICT",
-      "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
-      "table": "core_imports",
-      "name": "fk_core_imports_collection_id_core_collections_id_fk",
-      "columns": [
-        "collection_id"
-      ],
-      "tableTo": "core_collections",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "SET NULL",
-      "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
       "table": "core_inbox_items",
       "name": "fk_core_inbox_items_delivery_id_core_notification_deliveries_id_fk",
       "columns": [
@@ -54930,21 +52719,6 @@
         "run_id"
       ],
       "tableTo": "core_performance_runs",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "SET NULL",
-      "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
-      "table": "core_performances",
-      "name": "fk_core_performances_import_id_core_imports_id_fk",
-      "columns": [
-        "import_id"
-      ],
-      "tableTo": "core_imports",
       "columnsTo": [
         "id"
       ],
@@ -55209,21 +52983,6 @@
       ],
       "onUpdate": "NO ACTION",
       "onDelete": "NO ACTION",
-      "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
-      "table": "core_productions",
-      "name": "fk_core_productions_import_id_core_imports_id_fk",
-      "columns": [
-        "import_id"
-      ],
-      "tableTo": "core_imports",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "SET NULL",
       "nameExplicit": false,
       "entityType": "fks"
     },
@@ -55648,21 +53407,6 @@
       "entityType": "fks"
     },
     {
-      "table": "festival_exhibitions",
-      "name": "fk_festival_exhibitions_production_id_core_productions_id_fk",
-      "columns": [
-        "production_id"
-      ],
-      "tableTo": "core_productions",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
       "table": "festival_festivals",
       "name": "fk_festival_festivals_season_id_core_seasons_id_fk",
       "columns": [
@@ -55684,21 +53428,6 @@
         "festival_id"
       ],
       "tableTo": "festival_festivals",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
-      "table": "festival_works",
-      "name": "fk_festival_works_exhibition_id_festival_exhibitions_id_fk",
-      "columns": [
-        "exhibition_id"
-      ],
-      "tableTo": "festival_exhibitions",
       "columnsTo": [
         "id"
       ],
@@ -58288,66 +56017,6 @@
       "entityType": "fks"
     },
     {
-      "table": "productions_licence_fees",
-      "name": "fk_productions_licence_fees_licence_id_productions_licences_id_fk",
-      "columns": [
-        "licence_id"
-      ],
-      "tableTo": "productions_licences",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
-      "table": "productions_licence_materials",
-      "name": "fk_productions_licence_materials_licence_id_productions_licences_id_fk",
-      "columns": [
-        "licence_id"
-      ],
-      "tableTo": "productions_licences",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
-      "table": "productions_licences",
-      "name": "fk_productions_licences_production_id_core_productions_id_fk",
-      "columns": [
-        "production_id"
-      ],
-      "tableTo": "core_productions",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
-      "table": "productions_licences",
-      "name": "fk_productions_licences_rights_holder_id_productions_rights_holders_id_fk",
-      "columns": [
-        "rights_holder_id"
-      ],
-      "tableTo": "productions_rights_holders",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
       "table": "productions_positions",
       "name": "fk_productions_positions_department_term_id_core_terms_id_fk",
       "columns": [
@@ -58378,171 +56047,6 @@
       "entityType": "fks"
     },
     {
-      "table": "productions_report_notes",
-      "name": "fk_productions_report_notes_report_id_productions_show_reports_id_fk",
-      "columns": [
-        "report_id"
-      ],
-      "tableTo": "productions_show_reports",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
-      "table": "productions_report_notes",
-      "name": "fk_productions_report_notes_replaces_id_productions_report_notes_id_fk",
-      "columns": [
-        "replaces_id"
-      ],
-      "tableTo": "productions_report_notes",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
-      "table": "productions_report_notes",
-      "name": "fk_productions_report_notes_department_term_id_core_terms_id_fk",
-      "columns": [
-        "department_term_id"
-      ],
-      "tableTo": "core_terms",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
-      "table": "productions_report_timings",
-      "name": "fk_productions_report_timings_report_id_productions_show_reports_id_fk",
-      "columns": [
-        "report_id"
-      ],
-      "tableTo": "productions_show_reports",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
-      "table": "productions_show_reports",
-      "name": "fk_productions_show_reports_performance_id_core_performances_id_fk",
-      "columns": [
-        "performance_id"
-      ],
-      "tableTo": "core_performances",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
-      "table": "productions_show_reports",
-      "name": "fk_productions_show_reports_production_id_core_productions_id_fk",
-      "columns": [
-        "production_id"
-      ],
-      "tableTo": "core_productions",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
-      "table": "productions_tasks",
-      "name": "fk_productions_tasks_production_id_core_productions_id_fk",
-      "columns": [
-        "production_id"
-      ],
-      "tableTo": "core_productions",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
-      "table": "productions_tasks",
-      "name": "fk_productions_tasks_template_item_id_productions_template_items_id_fk",
-      "columns": [
-        "template_item_id"
-      ],
-      "tableTo": "productions_template_items",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
-      "table": "productions_tasks",
-      "name": "fk_productions_tasks_department_term_id_core_terms_id_fk",
-      "columns": [
-        "department_term_id"
-      ],
-      "tableTo": "core_terms",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
-      "table": "productions_tasks",
-      "name": "fk_productions_tasks_owner_position_id_productions_positions_id_fk",
-      "columns": [
-        "owner_position_id"
-      ],
-      "tableTo": "productions_positions",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
-      "table": "productions_tasks",
-      "name": "fk_productions_tasks_from_note_id_productions_report_notes_id_fk",
-      "columns": [
-        "from_note_id"
-      ],
-      "tableTo": "productions_report_notes",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
       "table": "productions_team_members",
       "name": "fk_productions_team_members_production_id_core_productions_id_fk",
       "columns": [
@@ -58562,51 +56066,6 @@
       "name": "fk_productions_team_members_position_id_productions_positions_id_fk",
       "columns": [
         "position_id"
-      ],
-      "tableTo": "productions_positions",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
-      "table": "productions_template_items",
-      "name": "fk_productions_template_items_template_id_productions_templates_id_fk",
-      "columns": [
-        "template_id"
-      ],
-      "tableTo": "productions_templates",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
-      "table": "productions_template_items",
-      "name": "fk_productions_template_items_department_term_id_core_terms_id_fk",
-      "columns": [
-        "department_term_id"
-      ],
-      "tableTo": "core_terms",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
-      "table": "productions_template_items",
-      "name": "fk_productions_template_items_owner_position_id_productions_positions_id_fk",
-      "columns": [
-        "owner_position_id"
       ],
       "tableTo": "productions_positions",
       "columnsTo": [
@@ -60988,6 +58447,15 @@
       "entityType": "pks"
     },
     {
+      "table": "budgets_awards",
+      "name": "budgets_awards_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
       "table": "budgets_budgets",
       "name": "budgets_budgets_pk",
       "columns": [
@@ -61143,15 +58611,6 @@
     {
       "table": "companies_guests",
       "name": "companies_guests_pk",
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "table": "companies_merges",
-      "name": "companies_merges_pk",
       "columns": [
         "id"
       ],
@@ -61368,15 +58827,6 @@
     {
       "table": "core_grants",
       "name": "core_grants_pk",
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "table": "core_imports",
-      "name": "core_imports_pk",
       "columns": [
         "id"
       ],
@@ -61789,26 +59239,8 @@
       "entityType": "pks"
     },
     {
-      "table": "festival_exhibitions",
-      "name": "festival_exhibitions_pk",
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
       "table": "festival_festivals",
       "name": "festival_festivals_pk",
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "table": "festival_works",
-      "name": "festival_works_pk",
       "columns": [
         "id"
       ],
@@ -62734,33 +60166,6 @@
       "entityType": "pks"
     },
     {
-      "table": "productions_licence_fees",
-      "name": "productions_licence_fees_pk",
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "table": "productions_licence_materials",
-      "name": "productions_licence_materials_pk",
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "table": "productions_licences",
-      "name": "productions_licences_pk",
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
       "table": "productions_positions",
       "name": "productions_positions_pk",
       "columns": [
@@ -62770,71 +60175,8 @@
       "entityType": "pks"
     },
     {
-      "table": "productions_report_notes",
-      "name": "productions_report_notes_pk",
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "table": "productions_report_timings",
-      "name": "productions_report_timings_pk",
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "table": "productions_rights_holders",
-      "name": "productions_rights_holders_pk",
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "table": "productions_show_reports",
-      "name": "productions_show_reports_pk",
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "table": "productions_tasks",
-      "name": "productions_tasks_pk",
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
       "table": "productions_team_members",
       "name": "productions_team_members_pk",
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "table": "productions_template_items",
-      "name": "productions_template_items_pk",
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "table": "productions_templates",
-      "name": "productions_templates_pk",
       "columns": [
         "id"
       ],
@@ -64153,6 +61495,48 @@
       "entityType": "checks"
     },
     {
+      "table": "budgets_awards",
+      "name": "budgets_awards_amount",
+      "value": "\"amount_minor\" > 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "budgets_awards_title",
+      "value": "length(\"title\") BETWEEN 1 AND 80",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "budgets_awards_conditions",
+      "value": "\"conditions\" IS NULL OR length(\"conditions\") <= 2000",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "budgets_awards_note",
+      "value": "\"note\" IS NULL OR length(\"note\") <= 500",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "budgets_awards_state",
+      "value": "\"state\" IN ('draft', 'offered', 'accepted', 'declined', 'withdrawn', 'closed')",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "budgets_awards_paid_as",
+      "value": "\"paid_as\" IN ('receipts', 'lump-sum')",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_awards",
+      "name": "budgets_awards_withdrawn",
+      "value": "\"state\" <> 'withdrawn' OR \"note\" IS NOT NULL",
+      "entityType": "checks"
+    },
+    {
       "table": "budgets_budgets",
       "name": "budgets_budgets_name_length",
       "value": "length(\"name\") BETWEEN 1 AND 80",
@@ -64603,12 +61987,6 @@
       "entityType": "checks"
     },
     {
-      "table": "companies_merges",
-      "name": "companies_merges_two",
-      "value": "\"survivor_id\" <> \"merged_id\"",
-      "entityType": "checks"
-    },
-    {
       "table": "companies_people",
       "name": "companies_people_name",
       "value": "length(\"name\") BETWEEN 1 AND 120",
@@ -64816,30 +62194,6 @@
       "table": "core_grants",
       "name": "core_grants_scope",
       "value": "(scope = 'site' AND scope_module IS NULL AND scope_type IS NULL AND scope_id IS NULL)\n      OR (scope = 'module' AND scope_module IS NOT NULL AND scope_type IS NULL AND scope_id IS NULL)\n      OR (scope = 'record' AND scope_module IS NOT NULL AND scope_type IS NOT NULL AND scope_id IS NOT NULL)",
-      "entityType": "checks"
-    },
-    {
-      "table": "core_imports",
-      "name": "core_imports_kind",
-      "value": "\"kind\" IN ('spreadsheet', 'pretalx')",
-      "entityType": "checks"
-    },
-    {
-      "table": "core_imports",
-      "name": "core_imports_state",
-      "value": "\"state\" IN ('previewed', 'applying', 'applied', 'undoing', 'undone', 'failed')",
-      "entityType": "checks"
-    },
-    {
-      "table": "core_imports",
-      "name": "core_imports_source",
-      "value": "\"source_url\" IS NULL OR (\"source_url\" LIKE 'https://_%' AND length(\"source_url\") <= 500)",
-      "entityType": "checks"
-    },
-    {
-      "table": "core_imports",
-      "name": "core_imports_failure",
-      "value": "\"failure\" IS NULL OR length(\"failure\") <= 300",
       "entityType": "checks"
     },
     {
@@ -65485,24 +62839,6 @@
       "entityType": "checks"
     },
     {
-      "table": "festival_exhibitions",
-      "name": "festival_exhibitions_enquiries",
-      "value": "\"enquiries\" IN ('none', 'email')",
-      "entityType": "checks"
-    },
-    {
-      "table": "festival_exhibitions",
-      "name": "festival_exhibitions_email",
-      "value": "\"enquiries\" != 'email' OR \"enquiries_email\" IS NOT NULL",
-      "entityType": "checks"
-    },
-    {
-      "table": "festival_exhibitions",
-      "name": "festival_exhibitions_order_by",
-      "value": "\"order_by\" IN ('manual', 'artist', 'title')",
-      "entityType": "checks"
-    },
-    {
       "table": "festival_festivals",
       "name": "festival_festivals_state",
       "value": "\"state\" IN ('draft', 'announced', 'archived')",
@@ -65542,72 +62878,6 @@
       "table": "festival_plan_entries",
       "name": "festival_plan_entries_came_from",
       "value": "\"came_from\" IN ('star', 'device')",
-      "entityType": "checks"
-    },
-    {
-      "table": "festival_works",
-      "name": "festival_works_title",
-      "value": "length(\"title\") BETWEEN 1 AND 120",
-      "entityType": "checks"
-    },
-    {
-      "table": "festival_works",
-      "name": "festival_works_artist_name",
-      "value": "length(\"artist_name\") BETWEEN 1 AND 120",
-      "entityType": "checks"
-    },
-    {
-      "table": "festival_works",
-      "name": "festival_works_medium",
-      "value": "(\"medium\" IS NULL OR length(\"medium\") BETWEEN 1 AND 120)",
-      "entityType": "checks"
-    },
-    {
-      "table": "festival_works",
-      "name": "festival_works_dimensions",
-      "value": "(\"dimensions\" IS NULL OR length(\"dimensions\") BETWEEN 1 AND 60)",
-      "entityType": "checks"
-    },
-    {
-      "table": "festival_works",
-      "name": "festival_works_description",
-      "value": "(\"description\" IS NULL OR length(\"description\") BETWEEN 1 AND 1000)",
-      "entityType": "checks"
-    },
-    {
-      "table": "festival_works",
-      "name": "festival_works_location",
-      "value": "(\"location\" IS NULL OR length(\"location\") BETWEEN 1 AND 40)",
-      "entityType": "checks"
-    },
-    {
-      "table": "festival_works",
-      "name": "festival_works_image_credit",
-      "value": "(\"image_credit\" IS NULL OR length(\"image_credit\") BETWEEN 1 AND 120)",
-      "entityType": "checks"
-    },
-    {
-      "table": "festival_works",
-      "name": "festival_works_year",
-      "value": "\"year\" IS NULL OR \"year\" BETWEEN 1000 AND 9999",
-      "entityType": "checks"
-    },
-    {
-      "table": "festival_works",
-      "name": "festival_works_sale",
-      "value": "\"sale\" IN ('not-for-sale', 'for-sale', 'sold')",
-      "entityType": "checks"
-    },
-    {
-      "table": "festival_works",
-      "name": "festival_works_price",
-      "value": "(\"price\" IS NULL OR \"price\" >= 0) AND (\"sale\" != 'for-sale' OR \"state\" = 'draft' OR \"price\" IS NOT NULL)",
-      "entityType": "checks"
-    },
-    {
-      "table": "festival_works",
-      "name": "festival_works_state",
-      "value": "\"state\" IN ('draft', 'shown', 'withdrawn')",
       "entityType": "checks"
     },
     {
@@ -67939,180 +65209,6 @@
       "entityType": "checks"
     },
     {
-      "table": "productions_licence_fees",
-      "name": "productions_licence_fees_kind",
-      "value": "\"kind\" IN ('deposit', 'advance', 'flat', 'royalty', 'materials-hire', 'other')",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_licence_fees",
-      "name": "productions_licence_fees_amount",
-      "value": "\"amount_minor\" >= 0",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_licence_materials",
-      "name": "productions_licence_materials_description",
-      "value": "length(\"description\") BETWEEN 1 AND 120",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_licence_materials",
-      "name": "productions_licence_materials_quantity",
-      "value": "\"quantity\" >= 1",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_licence_materials",
-      "name": "productions_licence_materials_deposit",
-      "value": "\"deposit_minor\" IS NULL OR \"deposit_minor\" >= 0",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_licences",
-      "name": "productions_licences_title",
-      "value": "length(\"work_title\") BETWEEN 1 AND 200",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_licences",
-      "name": "productions_licences_authors",
-      "value": "\"authors\" IS NULL OR length(\"authors\") <= 200",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_licences",
-      "name": "productions_licences_kind",
-      "value": "\"kind\" IN ('performance', 'music', 'materials-only', 'other')",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_licences",
-      "name": "productions_licences_state",
-      "value": "\"state\" IN ('to-apply', 'applied', 'granted', 'refused', 'withdrawn', 'not-needed', 'held-by-company')",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_licences",
-      "name": "productions_licences_not_needed",
-      "value": "(\"state\" = 'not-needed') = (\"not_needed_reason\" IS NOT NULL)",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_licences",
-      "name": "productions_licences_reason",
-      "value": "\"not_needed_reason\" IS NULL OR \"not_needed_reason\" IN ('public-domain', 'original-work', 'devised', 'other')",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_licences",
-      "name": "productions_licences_applied",
-      "value": "\"state\" NOT IN ('applied', 'granted', 'refused') OR \"applied_on\" IS NOT NULL",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_licences",
-      "name": "productions_licences_decided",
-      "value": "\"state\" NOT IN ('granted', 'refused') OR \"decided_on\" IS NOT NULL",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_licences",
-      "name": "productions_licences_reference",
-      "value": "\"reference\" IS NULL OR length(\"reference\") <= 60",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_licences",
-      "name": "productions_licences_performances",
-      "value": "\"performances_licensed\" IS NULL OR \"performances_licensed\" >= 1",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_licences",
-      "name": "productions_licences_dates",
-      "value": "\"licensed_from\" IS NULL OR \"licensed_to\" IS NULL OR \"licensed_to\" >= \"licensed_from\"",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_licences",
-      "name": "productions_licences_capacity",
-      "value": "\"capacity_limit\" IS NULL OR \"capacity_limit\" >= 1",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_licences",
-      "name": "productions_licences_restrictions",
-      "value": "\"restrictions\" IS NULL OR length(\"restrictions\") <= 2000",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_licences",
-      "name": "productions_licences_billing",
-      "value": "\"billing_wording\" IS NULL OR length(\"billing_wording\") <= 500",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_licences",
-      "name": "productions_licences_billing_note",
-      "value": "\"billing_note\" IS NULL OR length(\"billing_note\") <= 500",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_licences",
-      "name": "productions_licences_recording",
-      "value": "\"recording\" IN ('no', 'archive-only', 'allowed')",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_licences",
-      "name": "productions_licences_basis",
-      "value": "\"fee_basis\" IN ('none', 'flat', 'per-performance', 'royalty', 'royalty-with-minimum')",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_licences",
-      "name": "productions_licences_flat",
-      "value": "\"fee_basis\" NOT IN ('flat', 'per-performance') OR \"state\" <> 'granted' OR \"flat_minor\" IS NOT NULL",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_licences",
-      "name": "productions_licences_royalty",
-      "value": "\"fee_basis\" NOT IN ('royalty', 'royalty-with-minimum') OR \"state\" <> 'granted' OR (\"royalty_bp\" IS NOT NULL AND \"royalty_measure\" IS NOT NULL)",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_licences",
-      "name": "productions_licences_minimum",
-      "value": "\"fee_basis\" <> 'royalty-with-minimum' OR \"state\" <> 'granted' OR \"minimum_minor\" IS NOT NULL",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_licences",
-      "name": "productions_licences_money",
-      "value": "(\"flat_minor\" IS NULL OR \"flat_minor\" >= 0) AND (\"minimum_minor\" IS NULL OR \"minimum_minor\" >= 0)",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_licences",
-      "name": "productions_licences_bp",
-      "value": "\"royalty_bp\" IS NULL OR \"royalty_bp\" BETWEEN 1 AND 5000",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_licences",
-      "name": "productions_licences_measure",
-      "value": "\"royalty_measure\" IS NULL OR \"royalty_measure\" IN ('box-office.gross', 'box-office.net', 'box-office.net-of-vat')",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_licences",
-      "name": "productions_licences_snapshot",
-      "value": "(\"return_snapshot\" IS NULL) = (\"return_sent_on\" IS NULL)",
-      "entityType": "checks"
-    },
-    {
       "table": "productions_positions",
       "name": "productions_positions_name_length",
       "value": "length(\"name\") BETWEEN 1 AND 60",
@@ -68131,126 +65227,6 @@
       "entityType": "checks"
     },
     {
-      "table": "productions_report_notes",
-      "name": "productions_report_notes_kind",
-      "value": "\"kind\" IN ('note', 'addendum', 'correction')",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_report_notes",
-      "name": "productions_report_notes_replaces",
-      "value": "(\"kind\" = 'correction') = (\"replaces_id\" IS NOT NULL)",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_report_notes",
-      "name": "productions_report_notes_body",
-      "value": "length(\"body\") BETWEEN 1 AND 2000",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_report_timings",
-      "name": "productions_report_timings_kind",
-      "value": "\"kind\" IN ('half', 'quarter', 'five', 'beginners', 'clearance', 'act-up', 'act-down', 'hold-start', 'hold-end', 'show-stop', 'show-resume')",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_report_timings",
-      "name": "productions_report_timings_source",
-      "value": "\"source\" IN ('typed', 'front-of-house', 'show-call')",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_report_timings",
-      "name": "productions_report_timings_act",
-      "value": "(\"kind\" IN ('act-up', 'act-down')) = (\"act\" IS NOT NULL) AND (\"act\" IS NULL OR \"act\" BETWEEN 1 AND 9)",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_rights_holders",
-      "name": "productions_rights_holders_name_length",
-      "value": "length(\"name\") BETWEEN 1 AND 120",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_rights_holders",
-      "name": "productions_rights_holders_website",
-      "value": "\"website\" IS NULL OR \"website\" LIKE 'https://%'",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_rights_holders",
-      "name": "productions_rights_holders_note",
-      "value": "\"note\" IS NULL OR length(\"note\") <= 1000",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_show_reports",
-      "name": "productions_show_reports_state",
-      "value": "\"state\" IN ('draft', 'submitted')",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_show_reports",
-      "name": "productions_show_reports_summary",
-      "value": "\"summary\" IS NULL OR length(\"summary\") <= 2000",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_show_reports",
-      "name": "productions_show_reports_submitted",
-      "value": "(\"state\" = 'submitted') = (\"submitted_at\" IS NOT NULL AND \"snapshot\" IS NOT NULL)",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_tasks",
-      "name": "productions_tasks_kind",
-      "value": "\"kind\" IN ('task', 'milestone')",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_tasks",
-      "name": "productions_tasks_title",
-      "value": "length(\"title\") BETWEEN 1 AND 120",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_tasks",
-      "name": "productions_tasks_detail",
-      "value": "\"detail\" IS NULL OR length(\"detail\") <= 2000",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_tasks",
-      "name": "productions_tasks_state",
-      "value": "\"state\" IN ('open', 'done', 'not-needed')",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_tasks",
-      "name": "productions_tasks_done",
-      "value": "(\"state\" = 'done') = (\"done_at\" IS NOT NULL)",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_tasks",
-      "name": "productions_tasks_not_needed",
-      "value": "(\"state\" = 'not-needed') = (\"not_needed_reason\" IS NOT NULL)",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_tasks",
-      "name": "productions_tasks_reason",
-      "value": "\"not_needed_reason\" IS NULL OR length(\"not_needed_reason\") BETWEEN 1 AND 200",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_tasks",
-      "name": "productions_tasks_one_owner",
-      "value": "\"owner_position_id\" IS NULL OR \"owner_account_id\" IS NULL",
-      "entityType": "checks"
-    },
-    {
       "table": "productions_team_members",
       "name": "productions_team_members_character",
       "value": "\"character_name\" IS NULL OR length(\"character_name\") BETWEEN 1 AND 120",
@@ -68260,54 +65236,6 @@
       "table": "productions_team_members",
       "name": "productions_team_members_left",
       "value": "\"left_on\" IS NULL OR \"left_on\" >= \"joined_on\"",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_template_items",
-      "name": "productions_template_items_kind",
-      "value": "\"kind\" IN ('task', 'milestone')",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_template_items",
-      "name": "productions_template_items_title",
-      "value": "length(\"title\") BETWEEN 1 AND 120",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_template_items",
-      "name": "productions_template_items_detail",
-      "value": "\"detail\" IS NULL OR length(\"detail\") <= 1000",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_template_items",
-      "name": "productions_template_items_anchor",
-      "value": "\"anchor\" IN ('created', 'first-performance', 'last-performance')",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_template_items",
-      "name": "productions_template_items_offset",
-      "value": "\"offset_days\" BETWEEN -365 AND 365",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_templates",
-      "name": "productions_templates_name",
-      "value": "length(\"name\") BETWEEN 1 AND 80",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_templates",
-      "name": "productions_templates_description",
-      "value": "\"description\" IS NULL OR length(\"description\") <= 500",
-      "entityType": "checks"
-    },
-    {
-      "table": "productions_templates",
-      "name": "productions_templates_kind",
-      "value": "\"default_for_kind\" IS NULL OR \"default_for_kind\" IN ('own', 'visiting', 'hire', 'event')",
       "entityType": "checks"
     },
     {

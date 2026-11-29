@@ -68,6 +68,7 @@ export function closeByRule(unit: UnitView, productionId: string, ref: string, s
           WHERE production_id = ? AND closes_when = ? AND state = 'open'`,
     params: [sourceId, nowMs(), productionId, ref],
   })
+  unit.audit({ action: 'update', record: ['core.production', productionId], detail: { tasks: 'closed-by-rule' } })
 }
 
 /** Reopens only the tasks this reference closed, once it stops holding. */
@@ -77,6 +78,7 @@ export function reopenByRule(unit: UnitView, productionId: string, ref: string):
           WHERE production_id = ? AND closes_when = ? AND state = 'done' AND closed_by_rule = 1`,
     params: [productionId, ref],
   })
+  unit.audit({ action: 'update', record: ['core.production', productionId], detail: { tasks: 'reopened-by-rule' } })
 }
 
 /** After a change Productions made itself: close or reopen by what now holds. */

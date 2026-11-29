@@ -144,6 +144,7 @@ export async function redateReturns(unit: UnitView, productionId: string): Promi
           WHERE production_id = ? AND return_due_pinned = 0 AND return_sent_on IS NULL AND state = 'granted' AND fee_basis IN ('per-performance', 'royalty', 'royalty-with-minimum')`,
     params: [`+${days} days`, nowMs(), productionId],
   })
+  unit.audit({ action: 'update', record: ['core.production', productionId], detail: { licences: 'returns-redated' } })
 }
 
 export async function changeLicence(unit: UnitView, licence: LicenceRow, patch: z.infer<typeof licencePatch>): Promise<void> {
