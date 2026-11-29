@@ -1,9 +1,10 @@
 <!-- The declared results (screens 9 and 14e): for each contest who was elected, any unfilled seats,
-     whether a motion was carried, and the turnout against those entitled at close. -->
+     whether a motion was carried, the turnout, and (console) whether a final result has started its post's terms. -->
 <script setup lang="ts">
 import type { ContestResult, Results } from '../../shared/views'
 
-const props = defineProps<{ results: Results }>()
+const props = defineProps<{ results: Results, /** Console only: whether each post's terms have started. */ showApplied?: boolean, mayApply?: boolean }>()
+const emit = defineEmits<{ apply: [result: ContestResult] }>()
 
 const { t } = useT()
 const facts = computed(() => [
@@ -30,6 +31,13 @@ function outcome(r: ContestResult): string {
       :description="outcome(r)"
     >
       <template #actions>
+        <UButton
+          v-if="mayApply && r.subject && r.state === 'final' && r.quorate && !r.applied"
+          color="neutral"
+          variant="outline"
+          :label="t('elections.results.apply')"
+          @click="emit('apply', r)"
+        />
         <StatusBadge
           :tone="r.state === 'void' ? 'danger' : r.state === 'final' ? 'success' : 'info'"
           :label="t(`elections.result-states.${r.state}`)"
@@ -41,6 +49,9 @@ function outcome(r: ContestResult): string {
         </p>
         <p v-if="r.voidReason">
           {{ t('elections.results.void', { reason: r.voidReason }) }}
+        </p>
+        <p v-if="showApplied && r.subject && r.state === 'final' && r.quorate">
+          {{ t(r.applied ? 'elections.results.applied' : 'elections.results.not-applied', { post: r.subject.label }) }}
         </p>
         <ul
           v-if="r.elected.length"

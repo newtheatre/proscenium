@@ -34,7 +34,14 @@ export interface ContestView {
   voting: 'ballot' | 'show-of-hands'
   includeRon: boolean
   withdrawnAt: number | null
+  /** EL-26: the post the contest fills, through elections.subject; null for a position in words. */
+  subjectRef: string | null
+  subject: SubjectLabel | null
 }
+
+export interface SubjectLabel { label: string, href?: string }
+
+export interface SubjectOptionView { ref: string, label: string, kind: string, kindLabel: string, seats: number, candidateRefs: string[], term: { from: string, to: string | null } | null }
 
 export interface OfficialView { id: string, accountId: string, role: OfficialRole, endedAt: number | null, name: string }
 
@@ -120,6 +127,10 @@ export interface ContestResult {
   carried: boolean | null
   quorate: boolean
   voidReason: string | null
+  resultId: string
+  /** EL-26: whether the result has started the winners' terms in its subject. */
+  applied: boolean
+  subject: SubjectLabel | null
 }
 
 export interface Results { state: ElectionState, results: ContestResult[], turnout: number | null, eligible: number | null }
