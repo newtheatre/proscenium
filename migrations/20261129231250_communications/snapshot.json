@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "5f81184e-2e45-4d23-93e9-290e1cde92ae",
+  "id": "8cde09dd-d0ca-4f63-82b6-20a3e807d9fc",
   "prevIds": [
-    "e3c5188a-3bca-4aef-8fb7-7f26f5d19bd1"
+    "21d0d39a-3ca4-492f-8ba1-129f3bcbfad4"
   ],
   "ddl": [
     {
@@ -35142,6 +35142,16 @@
     },
     {
       "table": "payments_attempts",
+      "name": "card_entry",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "payments_attempts",
       "name": "note",
       "type": "text",
       "notNull": false,
@@ -54370,7 +54380,7 @@
     },
     {
       "table": "training_records",
-      "name": "training_records_awarded",
+      "name": "training_records_awarded_person",
       "columns": [
         {
           "value": "account_id",
@@ -54382,7 +54392,7 @@
         }
       ],
       "isUnique": true,
-      "where": "status = 'awarded'",
+      "where": "status = 'awarded' AND account_id <> 'acc_anonymous'",
       "origin": "manual",
       "entityType": "indexes"
     },
