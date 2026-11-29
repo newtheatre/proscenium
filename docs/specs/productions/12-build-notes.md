@@ -262,10 +262,16 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
 - **Labels.** A team is the production's title; a department or position is the title and its name, such as "Hamlet: Lighting".
 - **Tests.** `layers/productions/tests/integration/groups.test.ts`.
 
+## Documents in Governance's register (part 5, PD-18 in part)
+
+- Productions declares two `governance.document-kind`s on `core.production`: `productions.risk-assessment` (required, signed off under `productions.risk-assessment.sign-off` by someone other than whoever filed it, never reviewed, filed by `productions.task.manage`) and `productions.licence-agreement` (no sign-off, not required, filed by `productions.licence.manage`). Governance draws the Documents tab and the readiness line for the required one.
+- `productions.risk-assessment.sign-off` is privileged, as part 6 says. The `technical-manager` preset holds it with `position.manage`, `template.manage` and `report.view`; the key is shared with Spaces' and Festival's presets of the same name.
+- The listener `follow-documents` closes tasks carrying `document:<kind>` when Governance announces `governance.document.signed-off` for a document on the production, and reopens only what it closed on `governance.document.lapsed`. Governance is a soft dependency (`uses`), so with it off a `document:` task shows as not available and never closes.
+
 ## Not built yet
 
-- The preset roles of part 6 (`production-lead`, `technical-manager`, `committee-member`).
-- PD-18 (closing from Governance and Rehearsals).
+- The preset roles `production-lead` and `committee-member` of part 6.
+- PD-18's closing from Rehearsals.
 - Reminders for returns and materials due back, and
   overdue materials on the health check (PD-25). The `productions.licensing-return` report (PD-26)
   waits on Reports' `reports.report` point.
