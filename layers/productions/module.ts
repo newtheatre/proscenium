@@ -2,7 +2,7 @@
 // The gate is the team: positions in core.department, team members credited in core, and the three facts
 // that give leads and stage management their authority (PD-01 to PD-04). Later slices add to this file.
 import { z } from 'zod'
-import { ability, defineAbilities, defineFacts, defineModule, defineRecords, defineSettings, event, factDecl, setting } from '#kit'
+import { ability, defineAbilities, defineFacts, defineModule, defineRecords, defineSettings, event, factDecl, point, setting } from '#kit'
 import { tables } from './server/db/schema'
 
 const change = 'productions.settings.manage'
@@ -14,6 +14,8 @@ export default defineModule({
   since: '0.1.0',
   stability: 'experimental',
   switchable: true,
+  // Its team are groups Availability can plan for, when Availability is on (part 4).
+  uses: ['availability'],
 
   // Part 6. Every number is a proposed default for the workshops.
   settings: defineSettings('productions', {
@@ -30,17 +32,28 @@ export default defineModule({
     'team.view': ability({ on: 'core.production', audit: false }),
     'team.manage': ability({ on: 'core.production', implies: ['team.view', 'core.account.find'] }),
     'position.manage': ability({}),
+    'task.view': ability({ on: 'core.production', audit: false }),
     'settings.manage': ability({ risk: 'privileged' }),
   }),
 
   // Part 3: worked out from stored dates, so two screens cannot disagree; they grant by default (part 6).
   facts: defineFacts('productions', {
-    'team-member': factDecl({ on: 'core.production', standing: true, defaults: ['productions.team.view'] }),
+    'team-member': factDecl({ on: 'core.production', standing: true, defaults: ['productions.team.view', 'productions.task.view'] }),
     'team-lead': factDecl({ on: 'core.production', standing: true, defaults: ['productions.team.manage'] }),
     'stage-management': factDecl({ on: 'core.production', standing: true, defaults: [] }),
   }),
 
   tables,
+
+  points: {
+    // PD-06: whatever another module dates on a production, merged into its schedule (part 4).
+    'productions.schedule-entry': point({ kind: 'code', contract: 'schedule-entry' }),
+    // PD-05: a tab another module adds to the members' workspace, after Productions' own.
+    'productions.workspace-tab': point({
+      kind: 'data',
+      schema: z.object({ id: z.string(), ability: z.union([z.string(), z.array(z.string()).min(1)]), component: z.string(), order: z.number().int() }).strict(),
+    }),
+  },
 
   events: {
     announces: {
@@ -52,7 +65,14 @@ export default defineModule({
 
   contributes: {
     'core.navigation': [
+      { id: 'productions.mine', menu: 'members', to: '/members/productions', match: '/members/productions', icon: 'i-lucide-drama', ability: 'productions.team.view', order: 35 },
       { id: 'productions.positions', menu: 'console', group: 'programme', section: 'setup', to: '/console/programme/positions', match: '/console/programme/positions', icon: 'i-lucide-id-card', ability: 'productions.position.manage', order: 40 },
+    ],
+    'productions.schedule-entry': [{ id: 'performances', file: 'performances' }],
+    'availability.group': [
+      { id: 'productions.team', file: 'team' },
+      { id: 'productions.department', file: 'department' },
+      { id: 'productions.position', file: 'position' },
     ],
     'core.record-tab': [
       { id: 'productions.team', record: 'core.production', ability: 'productions.team.view', component: 'ProductionsTeamTab', order: 20 },
