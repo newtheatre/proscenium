@@ -92,6 +92,7 @@ export async function runReport(runId: string): Promise<void> {
   try {
     const claim = createUnit()
     claim.add({ sql: "UPDATE reports_runs SET state = 'running', started_at = ? WHERE id = ? AND state = 'queued'", params: [nowMs(), runId] }).expect(1)
+    claim.audit({ action: 'state', record: [OWNER, runId], detail: { to: 'running' } })
     await claim.commit()
   }
   catch (error) {
@@ -114,6 +115,7 @@ export async function runReport(runId: string): Promise<void> {
       sql: "UPDATE reports_runs SET state = 'done', rows_count = ?, unavailable = ?, headline = ?, file_id = ?, data_file_id = ?, finished_at = ? WHERE id = ? AND state = 'running'",
       params: [table.rows.length, JSON.stringify(unavailableOf(table)), JSON.stringify(headlineOf(table)), fileId, dataFileId, at, runId],
     }).expect(1)
+    view.audit({ action: 'state', record: [OWNER, runId], detail: { to: 'done', rows: table.rows.length } })
     await unit.commit()
   }
   catch (error) {
@@ -125,6 +127,7 @@ export async function runReport(runId: string): Promise<void> {
 async function failRun(runId: string, code: string): Promise<void> {
   const unit = createUnit()
   unit.add({ sql: "UPDATE reports_runs SET state = 'failed', failure = ?, finished_at = ? WHERE id = ? AND state = 'running'", params: [code, nowMs(), runId] })
+  unit.audit({ action: 'state', record: [OWNER, runId], detail: { to: 'failed', code } })
   await unit.commit()
 }
 
@@ -344,6 +347,7 @@ export async function expireRuns(): Promise<void> {
   const before = nowMs() - keepFor * 1000 // not-policy: seconds to milliseconds
   const unit = createUnit()
   unit.add({ sql: "UPDATE reports_runs SET state = 'expired', file_id = NULL, data_file_id = NULL WHERE state IN ('done', 'failed') AND coalesce(json_extract(question, '$.kind'), 'figures') <> 'people' AND finished_at < ?", params: [before] })
+  unit.audit({ action: 'state', record: ['core.task', 'reports.expire-runs'], detail: { expiredBefore: before } })
   await unit.commit()
   await expirePeople()
 }

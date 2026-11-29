@@ -62,7 +62,7 @@ export function createTemplate(unit: UnitView, input: TemplateInput): string {
     params: [id, input.name, input.venueId ?? null, input.isDefault ? 1 : 0, at, at, input.name],
   }).expect(1, { code: 'front-of-house.template-name-taken', reason: 'There is already a rota template with that name.' })
   writeLines(unit, id, input.lines)
-  unit.audit({ action: 'create', detail: { template: id, lines: input.lines.length } })
+  unit.audit({ action: 'create', record: ['front-of-house.rota-template', id], detail: { lines: input.lines.length } })
   return id
 }
 
@@ -78,13 +78,13 @@ export async function updateTemplate(unit: UnitView, id: string, input: Template
     params: [input.name, input.venueId ?? null, input.isDefault ? 1 : 0, at, id, input.name, id],
   }).expect(1, { code: 'front-of-house.template-name-taken', reason: 'There is already a rota template with that name.' })
   writeLines(unit, id, input.lines)
-  unit.audit({ action: 'update', detail: { template: id, lines: input.lines.length } })
+  unit.audit({ action: 'update', record: ['front-of-house.rota-template', id], detail: { lines: input.lines.length } })
 }
 
 export function archiveTemplate(unit: UnitView, id: string): void {
   unit.add({ sql: 'UPDATE front_of_house_rota_templates SET archived_at = ?, is_default = 0, updated_at = ? WHERE id = ? AND archived_at IS NULL', params: [nowMs(), nowMs(), id] })
     .expect(1, { code: 'front-of-house.template-archived', reason: 'This rota template is already archived.' })
-  unit.audit({ action: 'update', detail: { template: id, archived: true } })
+  unit.audit({ action: 'update', record: ['front-of-house.rota-template', id], detail: { archived: true } })
 }
 
 /** Brings an archived template back. It does not become the default again; that is a choice to make afresh. */
@@ -99,7 +99,7 @@ export async function restoreTemplate(unit: UnitView, id: string): Promise<void>
       AND NOT EXISTS (SELECT 1 FROM front_of_house_rota_templates o WHERE o.name = front_of_house_rota_templates.name AND o.archived_at IS NULL)`,
     params: [nowMs(), id],
   }).expect(1, refusal)
-  unit.audit({ action: 'update', detail: { template: id, restored: true } })
+  unit.audit({ action: 'update', record: ['front-of-house.rota-template', id], detail: { restored: true } })
 }
 
 export interface ApplyResult {
