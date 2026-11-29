@@ -85,4 +85,10 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **Submission (FR-27, M2, M5).** Needs Charities Online's reference and the day. The claim's gifts become `claimed` and adjusted gifts `adjusted`, each predicated on the status it should have, and one posting credits each fund's Gift Aid account by its lines (carrying a gift's production) against the receivable.
 - **Payment (M3).** Recorded through Payments' money-received service into an account money arrives in, which asks Fundraising's settle handler for the entry clearing the receivable. A different amount needs HMRC's reason, kept as the claim's note, and the difference is posted between the receivable and the funds' Gift Aid accounts, shared by each fund's part of the claim.
 - **Adjustments (FR-28).** A claimed gift refunded since is taken off the next claim as a negative line at the rate it was claimed at, shown in the adjustment figure rather than as a schedule row, and becomes `adjusted` when that claim is submitted.
-- **Not yet built:** the deadline warning (C6, FR-29), the erasure hold (E2), small donations (FR-46) and the claim on the donation's page.
+- **Not yet built:** the erasure hold (E2), small donations (FR-46) and the claim on the donation's page.
+
+## Slice 9: the claim deadline warning, C6, FR-29 (29 November 2026)
+
+- **Module.** Adds the setting `gift-aid.deadline-warning` (90 days, from 7 to 365), the health check `fundraising.claim-deadline`, the weekly task `fundraising.claim-deadline` (Mondays at 09:00) and the notification `fundraising.claim-deadline-near`.
+- **The warning.** A gift that can be claimed must be claimed within four years of the end of the accounting year it was received in (Finance's year). While any eligible gift's deadline falls within the warning, the health check warns with how many and the soonest deadline, and once a week everyone who may prepare claims is emailed and told in their inbox. A gift on a draft or ready claim still counts until the claim is submitted. Nothing is warned while Gift Aid is off.
+- **Not yet built:** the small donations deadline, which comes with small donations.
