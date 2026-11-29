@@ -2,7 +2,7 @@
 // thing is, who has it, whether it is safe, and when it leaves (docs/specs/inventory). Staff read
 // "Inventory"; members read "Borrow kit". This file grows with the build.
 import { z } from 'zod'
-import { ability, defineAbilities, defineModule, defineRecords, defineSettings, event, setting, task } from '#kit'
+import { ability, defineAbilities, defineModule, defineRecords, defineSettings, event, point, setting, task } from '#kit'
 import { notificationTypes } from './notifications'
 import { DISPOSAL_METHODS } from './shared/states'
 import { tables } from './server/db/schema'
@@ -16,6 +16,7 @@ export default defineModule({
   manifest: 1,
   since: '0.5.0',
   stability: 'experimental',
+  uses: ['spaces'],
 
   // Part 6. One theatre, one policy: nothing here varies by department.
   settings: defineSettings('inventory', {
@@ -43,6 +44,7 @@ export default defineModule({
     'location': { table: 'inventory_locations', parent: 'core.venue' },
     'loan': { table: 'inventory_loans', parent: 'inventory.department', owner: 'responsible_account_id' },
     'inspection-kind': { table: 'inventory_inspection_kinds' },
+    'inspection': { table: 'inventory_inspections', parent: 'inventory.item' },
     'fault': { table: 'inventory_faults', parent: 'inventory.item' },
     'disposal': { table: 'inventory_disposals', parent: 'inventory.item', owner: 'proposed_by' },
   }),
@@ -53,6 +55,8 @@ export default defineModule({
     'setup.manage': ability({ risk: 'privileged' }),
     'item.view': ability({ on: 'inventory.department' }),
     'item.edit': ability({ on: 'inventory.department', implies: ['item.view'] }),
+    // The insurance schedule, values and owners included (I9, INV-42).
+    'item.export': ability({ on: 'inventory.department', implies: ['item.view'] }),
     // The borrower sees their own loan; nobody approves their own (L4).
     'loan.view': ability({ on: 'inventory.loan', risk: 'privileged', fresh: false, audit: 'read', owner: 'grants', implies: ['item.view'] }),
     'loan.approve': ability({ on: 'inventory.loan', owner: 'refuses', implies: ['loan.view'] }),
@@ -70,6 +74,11 @@ export default defineModule({
 
   tables,
 
+  points: {
+    // INV-41: other modules' uses of an item, such as room bookings, that a loan must not overlap.
+    'inventory.diary': point({ kind: 'code', contract: 'diary' }),
+  },
+
   tasks: {
     // Loans due back soon or overdue, and hired-in kit going back to its owner (R1, R3, R4).
     'inventory.remind-loans': task({ dailyAt: '09:00' }),
@@ -84,11 +93,11 @@ export default defineModule({
     // Set-up screens are Admin tabs of the module (S10); tags are its Lists tab.
     'core.navigation': [
       { id: 'inventory.items', menu: 'console', group: 'inventory', section: 'everyday', to: '/console/inventory', match: '/console/inventory', icon: 'i-lucide-package-search', ability: 'inventory.item.view', order: 10 },
-      { id: 'inventory.loans', menu: 'console', group: 'inventory', section: 'everyday', to: '/console/inventory/loans', match: '/console/inventory/loans', icon: 'i-lucide-hand-helping', ability: 'inventory.loan.view', order: 20 },
+      { id: 'inventory.loans', menu: 'console', group: 'inventory', section: 'everyday', to: '/console/inventory/loans', match: '/console/inventory/loans', icon: 'i-lucide-hand-helping', ability: 'inventory.loan.view', order: 20, count: 'inventory.loans-requested' },
       // One loan's page also opens for whoever edits its production's pull lists (S5, S15).
       { id: 'inventory.loan', menu: 'console', group: 'inventory', section: 'everyday', to: '/console/inventory/loans', match: '/console/inventory/loans/', icon: 'i-lucide-hand-helping', ability: ['inventory.loan.view', 'inventory.pull-list.edit'], unlisted: true },
-      { id: 'inventory.desk', menu: 'console', group: 'inventory', section: 'everyday', to: '/console/inventory/desk', match: '/console/inventory/desk', icon: 'i-lucide-scan-barcode', ability: 'inventory.loan.issue', order: 30 },
-      { id: 'inventory.inspections', menu: 'console', group: 'inventory', section: 'everyday', to: '/console/inventory/inspections', match: '/console/inventory/inspections', icon: 'i-lucide-clipboard-check', ability: 'inventory.inspection.record', order: 40 },
+      { id: 'inventory.desk', menu: 'console', group: 'inventory', section: 'everyday', to: '/console/inventory/desk', match: '/console/inventory/desk', icon: 'i-lucide-scan-barcode', ability: 'inventory.loan.issue', order: 30, count: 'inventory.loans-overdue' },
+      { id: 'inventory.inspections', menu: 'console', group: 'inventory', section: 'everyday', to: '/console/inventory/inspections', match: '/console/inventory/inspections', icon: 'i-lucide-clipboard-check', ability: 'inventory.inspection.record', order: 40, count: 'inventory.inspections-overdue' },
       { id: 'inventory.faults', menu: 'console', group: 'inventory', section: 'everyday', to: '/console/inventory/faults', match: '/console/inventory/faults', icon: 'i-lucide-triangle-alert', ability: 'inventory.fault.manage', order: 50 },
       { id: 'inventory.disposals', menu: 'console', group: 'inventory', section: 'everyday', to: '/console/inventory/disposals', match: '/console/inventory/disposals', icon: 'i-lucide-archive-x', ability: 'inventory.disposal.approve', order: 60 },
       // Anyone who may report reaches the form, from the item page, a show report or the quick action (S8).
@@ -112,15 +121,28 @@ export default defineModule({
       { id: 'inventory.category', file: 'category' },
       { id: 'inventory.location', file: 'location' },
       { id: 'inventory.inspection-kind', file: 'inspection-kind' },
+      { id: 'inventory.inspection', file: 'inspection' },
       { id: 'inventory.item', file: 'item' },
       { id: 'inventory.loan', file: 'loan' },
       { id: 'inventory.fault', file: 'fault' },
       { id: 'inventory.disposal', file: 'disposal' },
     ],
+    // Counts beside the console entries and on the home cards (part 5, S16).
+    'core.count': ['loans-requested', 'loans-overdue', 'inspections-overdue', 'inspections-month'].map(file => ({ id: `inventory.${file}`, file })),
+    'core.home-card': [
+      { id: 'inventory.overdue-kit', home: 'console', ability: 'inventory.loan.issue', component: 'InventoryOverdueCard', urgency: 'today', count: 'inventory.loans-overdue' },
+      { id: 'inventory.loan-requests', home: 'console', ability: 'inventory.loan.approve', component: 'InventoryRequestsCard', urgency: 'today', count: 'inventory.loans-requested' },
+      { id: 'inventory.inspections-due', home: 'console', ability: 'inventory.inspection.record', component: 'InventoryInspectionsCard', urgency: 'info', count: 'inventory.inspections-month' },
+    ],
+    // Five figures for Reports (INV-43): aggregates only.
+    'core.measure': ['items', 'inspections-due', 'inspections-overdue', 'inspections-done', 'loans-out'].map(file => ({ id: `inventory.${file}`, file })),
     'core.quick-action': [{ id: 'inventory.report-fault', to: '/console/inventory/faults/new', icon: 'i-lucide-triangle-alert', ability: 'inventory.fault.report', keywords: 'inventory.quick-actions.report-fault.keywords', order: 60 }],
     // Photos of the damage go with the fault's words (R5), seen only by its department.
-    'core.file-slot': [{ id: 'inventory.fault-photo', owner: 'inventory.fault', ability: 'inventory.fault.report', many: true, accepts: ['png' as const, 'jpeg' as const, 'webp' as const], limit: 'core.files.image-limit', access: 'record' as const, textClass: 'internal' as const, clean: true }],
-    'core.file-access': [{ id: 'inventory.fault', file: 'fault' }],
+    // A certificate, where the kind asks for one (N5, INV-33): seen by whoever sees the item's department.
+    'core.file-slot': [{ id: 'inventory.inspection-certificate', owner: 'inventory.inspection', ability: 'inventory.inspection.record', accepts: ['pdf' as const, 'png' as const, 'jpeg' as const, 'webp' as const], limit: 'core.files.document-limit', access: 'record' as const, textClass: 'internal' as const, clean: true }, { id: 'inventory.fault-photo', owner: 'inventory.fault', ability: 'inventory.fault.report', many: true, accepts: ['png' as const, 'jpeg' as const, 'webp' as const], limit: 'core.files.image-limit', access: 'record' as const, textClass: 'internal' as const, clean: true }],
+    'core.file-access': [{ id: 'inventory.fault', file: 'fault' }, { id: 'inventory.inspection', file: 'inspection' }],
+    // B2, INV-40: an item made bookable in Spaces is described, and kept free of loans, from here.
+    'spaces.resource-origin': [{ id: 'inventory.item', file: 'item' }],
   },
 
   events: {

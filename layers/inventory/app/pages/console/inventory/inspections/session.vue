@@ -1,5 +1,5 @@
 <!-- An inspection session (S7, INV-29): one kind over many items, such as a PAT day. Scan, enter the
-     readings, Pass or Fail, next. A contractor's firm is named once for the whole session (N5). -->
+     readings, Pass or Fail, next. A contractor's firm and certificate are given once for the session (N5). -->
 <script setup lang="ts">
 import type { DueList } from '../../../../../shared/inspections'
 
@@ -12,8 +12,9 @@ const kindId = computed(() => String(route.query.kind ?? ''))
 const { data } = await useAPI<DueList>('/api/inventory/inspections', { key: 'inventory:inspections' })
 const kind = computed(() => data.value?.kinds.find(k => k.id === kindId.value))
 const today = computed(() => data.value?.today)
-const { code, contractor, current, readings, fault, override, done, unmet, refusal, busy, scan, record } = useInspectionSession(kindId, today)
-const blocked = computed(() => unmet.value.length > 0 && !override.value)
+const { code, contractor, certificate, current, readings, fault, override, done, unmet, refusal, busy, scan, record } = useInspectionSession(kindId, today)
+const needsCertificate = computed(() => kind.value?.certificate === 'required' && !certificate.value)
+const blocked = computed(() => (unmet.value.length > 0 && !override.value) || needsCertificate.value)
 const outcome = (d: (typeof done.value)[number]) => d.answer.restored
   ? t('inventory.inspection.restored')
   : d.answer.stillOut.length ? t('inventory.inspection.still-out') : t(`inventory.inspection.result.${d.result}`)
@@ -34,6 +35,20 @@ const outcome = (d: (typeof done.value)[number]) => d.answer.restored
         <UInput
           v-model="contractor"
           maxlength="120"
+        />
+      </UFormField>
+      <UFormField
+        v-if="kind && kind.certificate !== 'none'"
+        :label="t('inventory.inspection.certificate')"
+        :help="t('inventory.inspections.certificate-help')"
+        :required="kind.certificate === 'required'"
+        :error="needsCertificate && current ? t('inventory.inspection.certificate-needed') : undefined"
+      >
+        <UFileUpload
+          v-model="certificate"
+          accept="application/pdf,image/png,image/jpeg,image/webp"
+          :label="t('inventory.inspection.certificate-drop')"
+          layout="list"
         />
       </UFormField>
       <UForm

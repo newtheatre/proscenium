@@ -10,7 +10,10 @@ const { t } = useT()
 const page = computed(() => props.page)
 const { dues } = useItemPage(page)
 const refresh = async () => emit('changed')
-const { refusal, busy, recording, excusing, notMet, results, startRecord, startCorrect, record, overrideAndRecord, setApplies } = useItemInspections(page, refresh)
+const { refusal, busy, recording, excusing, attaching, notMet, results, startRecord, startCorrect, record, overrideAndRecord, setApplies, wantsCertificate, attach } = useItemInspections(page, refresh)
+const file = ref<File | null>(null)
+const attachingOpen = computed({ get: () => !!attaching.value, set: (v) => { if (!v) attaching.value = null } })
+watch(attaching, () => { file.value = null })
 const reason = ref<ExcuseReason | undefined>()
 const reasons = computed(() => EXCUSE_REASONS.map(r => ({ value: r, label: t(`inventory.inspection.excuse-reasons.${r}`) })))
 const recordingOpen = computed({ get: () => !!recording.value, set: (v) => { if (!v) recording.value = null } })
@@ -18,6 +21,12 @@ const excusingOpen = computed({ get: () => !!excusing.value, set: (v) => { if (!
 watch(excusing, () => { reason.value = undefined })
 
 const live = computed(() => props.page.item.state !== 'disposed' && props.page.item.state !== 'missing')
+function resultActions(r: (typeof results.value)[number]) {
+  return [
+    [{ label: t('inventory.inspection.correct'), icon: 'i-lucide-pencil', onSelect: () => startCorrect(r) }],
+    wantsCertificate(r) ? [{ label: t('inventory.inspection.add-certificate'), icon: 'i-lucide-file-plus', onSelect: () => { attaching.value = { inspectionId: r.id, kind: r.kind } } }] : [],
+  ].filter(g => g.length)
+}
 function dueActions(d: (typeof dues.value)[number]) {
   return [
     props.page.inspecting && d.applies && live.value ? [{ label: t('inventory.inspection.record'), icon: 'i-lucide-clipboard-pen', onSelect: () => startRecord(d.kindId) }] : [],
@@ -77,6 +86,18 @@ function dueActions(d: (typeof dues.value)[number]) {
           :description="r.description"
           :muted="r.superseded"
         >
+          <UButton
+            v-if="r.certificate"
+            color="neutral"
+            variant="ghost"
+            size="sm"
+            icon="i-lucide-file-check"
+            :label="t('inventory.inspection.certificate')"
+            :aria-label="t('inventory.inspection.certificate-named', { kind: r.kind })"
+            :to="r.certificate.url"
+            target="_blank"
+            external
+          />
           <StatusBadge
             v-if="r.superseded"
             tone="neutral"
@@ -84,7 +105,7 @@ function dueActions(d: (typeof dues.value)[number]) {
           />
           <RowActions
             v-else-if="page.inspecting"
-            :items="[[{ label: t('inventory.inspection.correct'), icon: 'i-lucide-pencil', onSelect: () => startCorrect(r) }]]"
+            :items="resultActions(r)"
             :label="t('inventory.inspection.result-actions', { kind: r.kind })"
           />
         </RecordListItem>
@@ -97,10 +118,37 @@ function dueActions(d: (typeof dues.value)[number]) {
       :kind-id="recording.kindId"
       :today="page.today"
       :contractor-allowed="recording.contractorAllowed"
+      :certificate="recording.certificate"
       :supersedes-id="recording.supersedesId"
       :busy="busy"
       @save="record"
     />
+    <UModal
+      v-model:open="attachingOpen"
+      :title="t('inventory.inspection.add-certificate-title', { kind: attaching?.kind ?? '' })"
+    >
+      <template #body>
+        <UFormField
+          :label="t('inventory.inspection.certificate')"
+          :help="t('inventory.inspection.certificate-help')"
+        >
+          <UFileUpload
+            v-model="file"
+            accept="application/pdf,image/png,image/jpeg,image/webp"
+            :label="t('inventory.inspection.certificate-drop')"
+            layout="list"
+          />
+        </UFormField>
+      </template>
+      <template #footer>
+        <UButton
+          :label="t('inventory.inspection.add-certificate')"
+          :disabled="!file"
+          loading-auto
+          @click="attach(file)"
+        />
+      </template>
+    </UModal>
     <UModal
       v-model:open="excusingOpen"
       :title="t('inventory.inspection.excuse-title', { kind: excusing?.kind ?? '' })"

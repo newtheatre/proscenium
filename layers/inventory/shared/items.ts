@@ -38,7 +38,7 @@ export interface ItemDetail extends ItemRow {
   ownerDueBackOn: string | null
   // I9: only for holders of inventory.item.edit or inventory.item.export.
   staff: { serialNumber: string | null, replacementValue: number | null, currency: string, ownerName: string | null } | null
-  dues: { kindId: string, kind: string, applies: boolean, nextDueOn: string | null, blocks: boolean, source: 'category' | 'item', failed: boolean, contractorAllowed: boolean }[]
+  dues: { kindId: string, kind: string, applies: boolean, nextDueOn: string | null, blocks: boolean, source: 'category' | 'item', failed: boolean, contractorAllowed: boolean, certificate: 'none' | 'optional' | 'required' }[]
   tags: { id: string, label: string }[]
   contents: { id: string, tag: string, name: string }[]
   history: { id: string, kind: string, at: number, condition: string | null, from: string | null, to: string | null }[]
@@ -55,6 +55,8 @@ export interface ItemsList extends DueWindow {
   departments: Named[]
   // The departments this person may add items to and change items in.
   editable: string[]
+  // Whether they may download the insurance schedule (INV-42).
+  exportable: boolean
   categories: (Named & { departmentId: string })[]
   locations: Place[]
 }
