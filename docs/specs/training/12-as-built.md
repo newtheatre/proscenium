@@ -150,3 +150,12 @@ Where the build departs from, or is narrower than, this specification and the se
 - **The main action** opens the next course of the nearest way: the one with the largest share already held, the earlier on a tie (`app/utils/nearest-way.ts`). It is absent once the competency is held.
 - **My training** (M5) gains "What you can do": the competencies the person holds, each with until when and the way held by, linking to M13. `GET /api/training/me/competencies` now carries each competency's `title` and `slug`.
 - **Not yet:** a host's refusal linking to M13 (the `how-to-get-it` journey) waits for the hosts that ask for competencies.
+
+## The console: the lesson editor (K10), 28 November 2026
+
+- **The address** is `/console/training/courses/<id>/steps/<step id>/lesson`, reached from a saved lesson step's menu on the step editor ("Write the lesson") or its "Lesson" button on K2's Steps tab. The step editor moved to `steps/index.vue` so the lesson editor can sit below it; its address is unchanged.
+- **It reads** `GET /api/training/courses/<id>/steps/<step>/sections` under `training.course.manage`: the course, the step, its sections with `carried` for a section copied from an earlier version, and `editable`, true only while the step belongs to the version in preparation.
+- **Editing** follows the step editor: the sections are drafts in a sortable list (drag by the handle, or the menu's up and down), each added or changed in a dialogue with its kind (text or practice), title, text in Markdown, a video address with where its captions are, or the practice scenario chosen from those practice mode offers. A copied section offers "This section has changed", so people part-way through reach it again (O5). A video address must be a full `https://` address. "Save" sends them all; there can be at most 30.
+- **The preview** shows the chosen section (the one last kept, or picked with "Preview") as M10 draws it, in a frame the width of a phone.
+- **A published version's** lesson is listed with a preview but no handles, menu or Save, under "This version is published, so its lesson cannot change."
+- **Not yet:** images in a section, uploads to Stream and their states (TR-55 to TR-57), and refusing to publish a video without its caption note.
