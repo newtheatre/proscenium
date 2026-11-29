@@ -33,7 +33,11 @@ async function duplication(): Promise<number> {
   return report.statistics.total.duplicatedLines
 }
 
-async function typeCoverage(project: string): Promise<number> {
+// type-coverage reads `paths` only against a baseUrl, so without one every #alias import fails to
+// resolve and the callbacks given to it (a table's `extra: t => ...`) count as untyped.
+async function typeCoverage(name: 'server' | 'app'): Promise<number> {
+  const project = `.nuxt/tsconfig.coverage.${name}.json`
+  writeFileSync(project, JSON.stringify({ extends: `./tsconfig.${name}.json`, compilerOptions: { baseUrl: '.' } }))
   const text = await $`bunx type-coverage -p ${project} --strict`.quiet().nothrow().text()
   const match = text.match(/\((\d+) \/ (\d+)\) ([\d.]+)%/)
   if (!match) throw new Error(`type-coverage gave no figure for ${project}:\n${text}`)
@@ -68,8 +72,8 @@ async function measure(): Promise<Record<string, Metric>> {
   return {
     importCycles: { value: await cycles(), better: 'lower', label: 'Import cycles' },
     duplicatedLines: { value: await duplication(), better: 'lower', label: 'Duplicated lines' },
-    typeCoverageServer: { value: await typeCoverage('.nuxt/tsconfig.server.json'), better: 'higher', label: 'Type coverage, server (strict)', unit: '%' },
-    typeCoverageApp: { value: await typeCoverage('.nuxt/tsconfig.app.json'), better: 'higher', label: 'Type coverage, app .ts (strict)', unit: '%' },
+    typeCoverageServer: { value: await typeCoverage('server'), better: 'higher', label: 'Type coverage, server (strict)', unit: '%' },
+    typeCoverageApp: { value: await typeCoverage('app'), better: 'higher', label: 'Type coverage, app .ts (strict)', unit: '%' },
     ignoreComments: { value: await ignoreComments(), better: 'lower', label: 'ts-ignore and eslint-disable comments' },
     auditGaps: { value: auditGaps(), better: 'lower', label: 'Actions with no audit entry (audit-baseline.json)' },
   }
