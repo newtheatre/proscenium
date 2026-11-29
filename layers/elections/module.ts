@@ -2,7 +2,7 @@
 // secret ballot. The gate (EL-01 to EL-11) runs one online committee election end to end; the
 // first release adds what a general meeting needs.
 import { z } from 'zod'
-import { ability, defineAbilities, defineFacts, defineModule, defineRecords, defineSettings, event, factDecl, setting, task } from '#kit'
+import { ability, defineAbilities, defineFacts, defineModule, defineRecords, defineSettings, event, factDecl, point, setting, task } from '#kit'
 import { tables } from './server/db/schema'
 import { AUDIENCES, LIMITS, SEAT_METHODS } from './shared/elections'
 
@@ -67,6 +67,11 @@ export default defineModule({
     'candidate': factDecl({ on: 'elections.election' }),
   }),
 
+  points: {
+    // Part 4: a counting method; a theatre's own module may add one under x-.
+    'elections.method': point({ kind: 'code', contract: 'method' }),
+  },
+
   tables,
 
   // Payloads carry ids, counts and enums; none is announced when a ballot is cast (B3).
@@ -87,6 +92,7 @@ export default defineModule({
   contributes: {
     'core.health-check': [{ id: 'elections.electorate', file: 'electorate' }],
     'core.merge-handler': [{ id: 'elections.voters', file: 'voters' }],
+    'elections.method': ['stv', 'plurality', 'approval', 'motion'].map(file => ({ id: `elections.${file}`, file })),
     'core.record-resolver': ['election', 'contest', 'nomination', 'result'].map(file => ({ id: `elections.${file}`, file })),
     'core.navigation': [
       { id: 'elections.elections', menu: 'console', group: 'people', section: 'everyday', to: '/console/elections', match: '/console/elections', icon: 'i-lucide-vote', ability: 'elections.election.view', order: 50 },

@@ -96,6 +96,36 @@ The module `elections` is switchable and requires nothing; it uses Membership, G
 - **The paper lists valid candidates only** until withdrawal after voting opens (EL-14) puts "Withdrawn" names back on it.
 - **In person and paper ballots** (B8, EL-27, EL-28) come with their stories.
 
+## Counting and ties (EL-09, EL-10)
+
+**The methods.** `elections.method` is a code point with the contract in `server/points/method.ts`: an `id`, a `version`, the ballot kind, `validate` and a pure `count`. Elections contributes its four. The cast route now checks each ballot with its contest's method, so a theatre's own method checks its own ballots.
+
+| Method | Version | As built |
+| --- | --- | --- |
+| `stv` | `scottish-2007.1` | Votes are kept in hundred-thousandths. The quota is the valid ballots over seats plus one, whole votes, plus one. Each stage transfers the largest surplus or, with none, excludes the lowest. A surplus from the first stage moves every paper; a surplus from a transfer moves the last parcel only, each paper at its value times the surplus over the parcel's value, truncated. What truncation loses is recorded as `lostToFractions`. An excluded candidate's papers all move at the value received, in one stage. The last vacancies are filled once the continuing are no more than the seats left, or when, for one seat, a continuing candidate's votes reach the rest of the continuing plus the surpluses not yet transferred. |
+| `plurality`, `approval` | `1` | One stage of marks. The most marked are elected in order, and a tie at the last seat takes one lot per seat. |
+| `motion` | `1` | Yes, no and abstain counted. Carried when yes is more than half of yes and no (majority), or at least two thirds or three quarters of it. |
+
+RON is an option like any other. A seat it wins is counted as unfilled, as is a seat the count runs out of candidates for. A candidate who withdrew after voting opened is an option excluded before the first stage (N7).
+
+**Routes.**
+
+| Route | Ability | Story |
+| --- | --- | --- |
+| `POST /api/elections/contests/:id/count` | `election.run` on the contest's election | EL-09: count, or answer the tie that stops it |
+| `POST /api/elections/contests/:id/tie` | `election.run` | EL-10: the lot for the tie the count is waiting on, `how: 'app'` (a cryptographic draw) or `'room'` with `chosen` |
+| `GET /api/elections/contests/:id/count` | `count.view` | Screen 15: the latest count, every stage, and the options' ballot names |
+
+**A count.** Allowed once the election is closed. If anyone voted in person, paper entry must be marked finished (C1). Withdrawn contests and shows of hands have no count (C7). The count reads every ballot of the contest, hashes them sorted into `ballot_digest`, and stores the stages and outcome with the method and version. A count that stops for a tie stores nothing. A second count is a recount: a new row whose `recount_of` names the latest one. If a recount of the same ballots, by the same version, gives a different outcome, it throws rather than storing (C4). Each count and each lot is logged with numbers only.
+
+**Ties (C5).** STV first looks back to the earliest stage at which the tied options had different votes. That decides both which surplus goes first (the higher) and who is excluded (the lower). A tie still left stops the count with `tieNeeded: { stage, among, purpose }`. A lot is stored against that stage and set of options, and the count uses it when run again. For an exclusion the lot names the one kept, and a three-way tie takes two lots. For a surplus it names the one transferred first, and for marks the one elected.
+
+### Where this differs
+
+- **The Scottish ward references wait.** The test plan asks for two 2022 Scottish council wards, whose full ballot data the councils publish, to be reproduced stage by stage. The slice ships hand-worked references instead (`tests/unit/counting.test.ts`): the textbook food election, truncation, a last-parcel surplus, the backward tie-break, a lot, RON, and running out of candidates. Adding the two wards' published data as fixtures is a follow-up.
+- **A tie draw is keyed by stage and the tied set,** not by count. A recount reaches the same tie at the same stage and reuses the draw, so the outcome holds.
+- **Order of simultaneous election.** Two candidates reaching the quota in one stage are recorded in order of votes, then by the earliest stage they differed, then by id. No lot is drawn for the order alone.
+
 ### Still to come
 
-Counting and ties (EL-09, EL-10), declaration (EL-11), then the console screens, notices (EL-22) and the first-release stories.
+Declaration (EL-11), then the console screens, notices (EL-22) and the first-release stories.

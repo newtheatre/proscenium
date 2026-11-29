@@ -9,6 +9,7 @@ import { LIMITS } from '../shared/elections'
 import { contestsOf } from './contests'
 import type { ElectionRow } from './elections'
 import { meetsElectorate } from './electorate'
+import { sha256Hex } from './hash'
 import { ANSWERS, invalidChoices, RON } from './methods'
 import type { PaperContest } from './methods'
 
@@ -92,17 +93,16 @@ function receiptCode(): string {
 /** The stored form of a receipt code: a hash of its letters, however it was typed. */
 export async function receiptHash(code: string): Promise<string> {
   const plain = code.toUpperCase().replace(/[^A-Z\d]/g, '')
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`elections-receipt:${plain}`)) // not-policy: the hash's name
-  return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('') // not-policy: bytes as hex
+  return sha256Hex(`elections-receipt:${plain}`)
 }
 
 /** B4: every ballot names a contest on the paper once and passes its method's check; else the paper is refused whole. */
-function checkPaper(paper: PaperEntry[], ballots: z.infer<typeof castInput>['ballots']): Map<string, string[]> {
+async function checkPaper(paper: PaperEntry[], ballots: z.infer<typeof castInput>['ballots']): Promise<Map<string, string[]>> {
   const fields: Record<string, string> = {}
   const chosen = new Map<string, string[]>()
   for (const ballot of ballots) {
     const contest = paper.find(c => c.contestId === ballot.contestId)
-    const wrong = !contest ? 'This contest is not on the paper.' : chosen.has(ballot.contestId) ? 'This contest is on the paper once.' : invalidChoices(ballot.choices, contest)
+    const wrong = !contest ? 'This contest is not on the paper.' : chosen.has(ballot.contestId) ? 'This contest is on the paper once.' : await invalidChoices(ballot.choices, contest)
     if (wrong) fields[ballot.contestId] = wrong
     chosen.set(ballot.contestId, ballot.choices)
   }
@@ -117,7 +117,7 @@ function checkPaper(paper: PaperEntry[], ballots: z.infer<typeof castInput>['bal
 export async function cast(unit: UnitView, actor: Actor, election: ElectionRow, input: z.infer<typeof castInput>): Promise<{ receipt: string | null }> {
   const accountId = await requireVoter(actor, election)
   const paper = await paperOf(election)
-  const chosen = checkPaper(paper, input.ballots)
+  const chosen = await checkPaper(paper, input.ballots)
   const receipt = election.receipts ? receiptCode() : null
   const hash = receipt ? await receiptHash(receipt) : null
   unit.add({
