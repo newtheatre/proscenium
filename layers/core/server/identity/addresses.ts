@@ -58,3 +58,13 @@ function pick(row: AddressRow, side: Side): string | null {
   if (side === 'audience') return audience
   return usable(row.members, row.members_verified) ?? audience
 }
+
+/** Each account's own phone number, read now, or null; nothing for a disabled account, a merge's alias or a tombstone. */
+export async function phonesFor(accountIds: readonly string[]): Promise<Map<string, string | null>> {
+  const ids = [...new Set(accountIds)]
+  const out = new Map<string, string | null>(ids.map(id => [id, null]))
+  const rows = await all<{ id: string, phone: string | null }>(`SELECT a.id, a.phone FROM core_accounts a WHERE a.id IN (SELECT value FROM json_each(?))
+    AND a.disabled_at IS NULL AND a.merged_into_id IS NULL AND a.anonymised_at IS NULL`, JSON.stringify(ids))
+  for (const row of rows) out.set(row.id, row.phone)
+  return out
+}

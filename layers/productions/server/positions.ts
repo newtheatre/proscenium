@@ -46,16 +46,18 @@ export async function seedPositions(unit: UnitView): Promise<void> {
   })
 }
 
-export const positionInput = z.object({
+const fields = z.object({
   name: z.string().trim().min(1).max(LIMITS.positionName),
   departmentTermId: z.string().min(1),
-  lead: z.boolean().default(false),
+  lead: z.boolean(),
   creditRole: z.string().trim().max(LIMITS.creditRole).transform(v => v || null).nullable().optional(),
   creditSectionTermId: z.string().min(1).nullable().optional(),
-  perCharacter: z.boolean().default(false),
-  requirements: z.array(z.string().min(1)).max(LIMITS.requirements).default([]),
+  perCharacter: z.boolean(),
+  requirements: z.array(z.string().min(1)).max(LIMITS.requirements),
 })
-export const positionPatch = positionInput.partial().extend({
+export const positionInput = fields.extend({ lead: fields.shape.lead.default(false), perCharacter: fields.shape.perCharacter.default(false), requirements: fields.shape.requirements.default([]) })
+// Without defaults: a patch that leaves a field out leaves it as it is.
+export const positionPatch = fields.partial().extend({
   sort: z.number().int().min(0).optional(),
   archived: z.boolean().optional(),
 })

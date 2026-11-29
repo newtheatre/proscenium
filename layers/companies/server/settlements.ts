@@ -1,4 +1,4 @@
-// Approving a settlement (spec part 3, rules S7, S8 and M1): one guarded update by someone other than
+// Approving a settlement (spec part 3, rules S7 to S9 and M1): one guarded update by someone other than
 // its preparer, and with Invoices off one posting keyed by the settlement, so a retry never posts twice (CO-03).
 import { sql } from 'drizzle-orm'
 import { z } from 'zod'
@@ -19,13 +19,43 @@ export interface Settlement {
 
 interface Line { kind: string, amountMinor: number }
 
+export const CHANGED = { code: 'companies.settlement.changed-elsewhere', reason: 'Someone changed this settlement just now.', remedy: 'Reload the page.' }
+
+export const moneyWords = (minor: number, currency: string) => new Intl.NumberFormat('en-GB', { style: 'currency', currency }).format(minor / 100) // not-policy: minor units to units
+
+/** Rule M5: the figure the screen showed; a different one refuses, quoting both. */
+export function expectFigure(what: string, shown: number, actual: number, currency: string): void {
+  if (shown !== actual) refuse('companies.settlement.balance-changed', `The ${what} is now ${moneyWords(actual, currency)}, not the ${moneyWords(shown, currency)} shown.`, { status: 409, remedy: 'Reload the settlement and check it again.' })
+}
+
+export function history(unit: UnitOfWork, actor: Actor, row: { settlement: Settlement, kind: string, to: string, detail?: Record<string, unknown> }): void {
+  const at = nowMs()
+  unit.add({
+    sql: 'INSERT INTO companies_engagement_events (id, engagement_id, kind, from_state, to_state, detail, actor_id, at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    params: [newId('cpev'), row.settlement.engagementId, row.kind, row.settlement.state, row.to, JSON.stringify({ settlementId: row.settlement.id, ...row.detail }), actor.accountId ?? null, at, at],
+  })
+}
+
+/** Rule S9: paid in full, the settlement is paid and the engagement settled, in the same batch. */
+export function markPaid(unit: UnitOfWork, actor: Actor, settlement: Settlement): void {
+  const at = nowMs()
+  unit.add({ sql: 'UPDATE companies_settlements SET state = \'paid\', updated_at = ? WHERE id = ? AND state = \'approved\'', params: [at, settlement.id] }).expect(1, CHANGED)
+  history(unit, actor, { settlement: { ...settlement, state: 'approved' }, kind: 'settlement-paid', to: 'paid' })
+  unit.add({ sql: 'UPDATE companies_engagements SET state = \'settled\', updated_at = ? WHERE id = ? AND state IN (\'confirmed\', \'completed\')', params: [at, settlement.engagementId] })
+  unit.add({
+    sql: `INSERT INTO companies_engagement_events (id, engagement_id, kind, from_state, to_state, actor_id, at, created_at)
+          SELECT ?, id, 'moved', state, 'settled', ?, ?, ? FROM companies_engagements WHERE id = ? AND state IN ('confirmed', 'completed')`,
+    params: [newId('cpev'), actor.accountId ?? null, at, at, settlement.engagementId],
+  })
+}
+
 /** Rule M5: the balance the screen showed; a different one refuses, quoting both. */
 export const approveInput = z.object({ balanceMinor: z.number().int() })
 
-export async function requireSettlement(id: string): Promise<Settlement> {
+export async function requireSettlement(id: string, engagementId?: string): Promise<Settlement> {
   const settlement = await first<Settlement>(`SELECT s.id, s.engagement_id AS engagementId, e.production_id AS productionId, s.state,
     s.balance_minor AS balanceMinor, s.currency, s.prepared_by AS preparedBy
-    FROM companies_settlements s JOIN companies_engagements e ON e.id = s.engagement_id WHERE s.id = ?`, id)
+    FROM companies_settlements s JOIN companies_engagements e ON e.id = s.engagement_id WHERE s.id = ? AND (? IS NULL OR s.engagement_id = ?)`, id, engagementId ?? null, engagementId ?? null)
   if (!settlement) refuse('core.not-found', 'There is no such settlement.', { status: 404 })
   return settlement
 }
@@ -55,10 +85,7 @@ function entriesFor(lines: Line[], productionId: string | null): EntryInput[] {
  * preparer is refused on the statement itself, so the rule binds owners too (R3-17).
  */
 export async function approveSettlement(unit: UnitOfWork, actor: Actor, settlement: Settlement, input: z.infer<typeof approveInput>): Promise<{ postingId: string | null }> {
-  if (input.balanceMinor !== settlement.balanceMinor) {
-    const say = (minor: number) => new Intl.NumberFormat('en-GB', { style: 'currency', currency: settlement.currency }).format(minor / 100) // not-policy: minor units to units
-    refuse('companies.settlement.balance-changed', `The balance is now ${say(settlement.balanceMinor)}, not the ${say(input.balanceMinor)} shown.`, { status: 409, remedy: 'Reload the settlement and check it again.' })
-  }
+  expectFigure('balance', input.balanceMinor, settlement.balanceMinor, settlement.currency)
   if (!['agreed', 'proposed'].includes(settlement.state))
     refuse('companies.settlement.wrong-state', `This settlement is ${settlement.state}, so it cannot be approved.`, { status: 409, remedy: 'Reload the page to see where it is now.' })
   if (settlement.preparedBy && settlement.preparedBy === actor.accountId)
@@ -77,7 +104,9 @@ export async function approveSettlement(unit: UnitOfWork, actor: Actor, settleme
   })
   unit.audit({ action: 'state', record: ['companies.settlement', settlement.id], detail: { from: settlement.state, to: 'approved' } })
   unit.announce('companies.settlement.approved', { settlementId: settlement.id, engagementId: settlement.engagementId }, { record: ['companies.settlement', settlement.id] })
-  return { postingId: await post(unit, settlement) }
+  const postingId = await post(unit, settlement)
+  if (settlement.balanceMinor === 0) markPaid(unit, actor, settlement)
+  return { postingId }
 }
 
 /** Rule S8: with Invoices on, Invoicing posts when it issues; with it off, Companies posts here, once. */

@@ -74,12 +74,13 @@ export async function recordTiming(unit: UnitView, input: { performanceId: strin
   const blocked = block
     ? sql`EXISTS (SELECT 1 FROM front_of_house_checklist_runs r JOIN front_of_house_checklists c ON c.id = r.checklist_id WHERE r.performance_id = ${input.performanceId} AND r.state = 'open' AND c.moment = 'pre-show')`
     : sql`0`
-  const id = newId('tmg')
+  const id = (await first<{ id: string }>('SELECT id FROM front_of_house_timings WHERE performance_id = ? AND kind = ?', input.performanceId, input.kind))?.id ?? newId('tmg')
   unit.add(sql`INSERT INTO front_of_house_timings (id, performance_id, kind, at, recorded_by, created_at, updated_at)
     SELECT ${id}, ${input.performanceId}, ${input.kind}, ${at}, ${input.by}, ${now}, ${now} WHERE NOT ${blocked}
     ON CONFLICT (performance_id, kind) DO UPDATE SET at = excluded.at, recorded_by = excluded.recorded_by, updated_at = excluded.updated_at`)
     .expect(1, { code: 'front-of-house.checklists-open', reason: 'A checklist for before the show is not finished yet.', remedy: 'Finish the checklist, or note what could not be done, then open the house.' })
   unit.audit({ action: 'update', record: ['core.performance', input.performanceId], detail: { timing: input.kind, at } })
+  unit.announce('front-of-house.timing.recorded', { performanceId: input.performanceId, timingId: id, kind: input.kind, at }, { record: ['core.performance', input.performanceId] })
   await arriveByActing(unit, { performanceId: input.performanceId, accountId: input.by })
 }
 

@@ -1,6 +1,6 @@
-// Naming guests (spec part 3, rules L2 and L3): a guest is an account made from a name and email, and
-// gets complimentary tickets through the guest issuer. The allocation's count is the guarded statement,
-// so two contacts naming its last place at once leave one guest named and the other told it has gone (CO-04).
+// Naming and withdrawing guests (spec part 3, rules L2 to L4): a guest is an account made from a name and
+// email, given complimentary tickets through the guest issuer. The allocation's count is the guarded
+// statement, so two contacts naming its last place at once leave one named and one told it has gone (CO-04).
 import { z } from 'zod'
 import { first, newId, nowMs, refuse, runInContext, useContext, usePoint } from '#kit'
 import type { Actor, UnitOfWork } from '#kit'
@@ -27,7 +27,11 @@ export async function requireAllocation(id: string): Promise<Allocation> {
 async function issuer(): Promise<GuestIssuer> {
   const [found] = await usePoint<GuestIssuer>('companies.guest-issuer')
   if (!found) refuse('companies.guests.no-issuer', 'Guest tickets need the box office, which is switched off.', { status: 409, remedy: 'Ask an administrator to switch on the box office.' })
-  return { issue: (unit, request) => runInContext({ ...useContext(), module: found.module }, () => found.value.issue(unit, request)) }
+  const as = <T>(run: () => Promise<T>) => runInContext({ ...useContext(), module: found.module }, run)
+  return {
+    issue: (unit, request) => as(() => found.value.issue(unit, request)),
+    withdraw: (unit, request) => as(() => found.value.withdraw(unit, request)),
+  }
 }
 
 export async function nameGuest(unit: UnitOfWork, actor: Actor, allocation: Allocation, input: z.infer<typeof guestInput>): Promise<{ guestId: string, orderRef: string }> {
@@ -54,4 +58,30 @@ export async function nameGuest(unit: UnitOfWork, actor: Actor, allocation: Allo
   })
   unit.audit({ action: 'create', record: ['companies.engagement', allocation.engagementId], detail: { allocationId: allocation.id, guestId, places: input.places } })
   return { guestId, orderRef }
+}
+
+export interface Guest { id: string, allocationId: string, engagementId: string, places: number, orderRef: string | null, state: string, namesDueAt: number, allocationState: string }
+
+export async function requireGuest(id: string): Promise<Guest> {
+  const guest = await first<Guest>(`SELECT g.id, g.allocation_id AS allocationId, a.engagement_id AS engagementId, g.places, g.order_ref AS orderRef, g.state,
+    a.names_due_at AS namesDueAt, a.state AS allocationState FROM companies_guests g JOIN companies_allocations a ON a.id = g.allocation_id WHERE g.id = ?`, id)
+  if (!guest) refuse('core.not-found', 'There is no such guest.', { status: 404 })
+  return guest
+}
+
+/** Rule L4: a contact withdraws a guest before the deadline, the box office at any time; the places go back to be named again. */
+export async function withdrawGuest(unit: UnitOfWork, actor: Actor, guest: Guest, options: { staff: boolean }): Promise<void> {
+  const at = nowMs()
+  if (!options.staff && (guest.allocationState !== 'open' || guest.namesDueAt <= at))
+    refuse('companies.allocation.closed', 'Guest names for this performance are closed.', { status: 409, remedy: 'Ask the box office to change the guest list.' })
+  unit.add({ sql: 'UPDATE companies_guests SET state = \'withdrawn\', updated_at = ? WHERE id = ? AND state <> \'withdrawn\'', params: [at, guest.id] })
+    .expect(1, { code: 'companies.guest.withdrawn', reason: 'This guest has already been withdrawn.', remedy: 'Reload the page.' })
+  unit.add({ sql: 'UPDATE companies_allocations SET named = named - ?, updated_at = ? WHERE id = ? AND named >= ?', params: [guest.places, at, guest.allocationId, guest.places] })
+    .expect(1, { code: 'companies.guest.withdrawn', reason: 'This guest has already been withdrawn.', remedy: 'Reload the page.' })
+  if (guest.orderRef) await (await issuer()).withdraw(unit, { orderRef: guest.orderRef, by: actor.accountId ?? null })
+  unit.add({
+    sql: 'INSERT INTO companies_engagement_events (id, engagement_id, kind, detail, actor_id, at, created_at) VALUES (?, ?, \'guest-withdrawn\', ?, ?, ?, ?)',
+    params: [newId('cpev'), guest.engagementId, JSON.stringify({ allocationId: guest.allocationId, guestId: guest.id, places: guest.places }), actor.accountId ?? null, at, at],
+  })
+  unit.audit({ action: 'update', record: ['companies.engagement', guest.engagementId], detail: { guestId: guest.id, to: 'withdrawn' } })
 }
