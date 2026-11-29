@@ -94,7 +94,7 @@ export function archiveChecklist(unit: UnitView, id: string): void {
   const at = nowMs()
   unit.add({ sql: 'UPDATE front_of_house_checklists SET archived_at = ?, updated_at = ? WHERE id = ? AND archived_at IS NULL', params: [at, at, id] })
     .expect(1, { code: 'core.not-found', reason: 'There is no such checklist, or it is already archived.' })
-  unit.audit({ action: 'archive', detail: { checklist: id } })
+  unit.audit({ action: 'state', detail: { checklist: id, archived: true } })
 }
 
 export function restoreChecklist(unit: UnitView, id: string): void {

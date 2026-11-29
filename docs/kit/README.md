@@ -297,7 +297,10 @@ the rows in a single JSON parameter, and returns the ids it made in order. Ids a
 unit does not read. Every row gives the same columns; a column no row gives takes its SQL default.
 Binary values cannot travel in a set. `announce` and `audit` take one item or a set; a set is one
 statement, plus one statement per listener for the listener jobs, and each event in it is
-delivered as its own event. A set holds at most `core.units.set-rows-limit` rows (500 by default;
+delivered as its own event. Every audit entry of a unit, from however many calls, goes in one
+statement, so auditing never pushes a unit past its limit. An entry's `action` is a kind of change
+(`create`, `update`, `delete`, `state`, `grant`, `sign-in`, `export`, `erase`, `read`, `refuse`) or
+the ability used; any other word is refused when it is added. A set holds at most `core.units.set-rows-limit` rows (500 by default;
 the setting refuses more than 2,000) and its JSON parameter at most 1 MB, a fixed kit constant,
 because row width varies by table and D1 refuses a string over 2 MB. Either limit refuses the unit
 with `core.unit.too-large` before anything is written; larger work is a job in chunks. Job messages go to the queues a
