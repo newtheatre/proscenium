@@ -68,6 +68,10 @@ What the build has settled that the parts above leave open, slice by slice.
 - Other modules that hold a company id (Programme planning's entries) follow the event; none rewrites yet. Merging an archived company is allowed; merging into one is not.
 - **CO-11** is not built: core erasure skips per-row columns, so a private hirer's company is not anonymised with its account yet.
 
+## Panels from other modules
+
+- **Part 4.** `companies.engagement-panel`: `{ label, component, order?, appliesTo(engagement), read(engagement) }`, where the engagement is `{ id, kind, productionId, seasonId }` and the season is the production's when it has one. `GET /api/companies/engagements/<id>/panels` answers staff with `engagement.view` and the company's live contacts alike, then gives each applying panel with what its `read` returned; a contributor that fails is left out. The component lives in the contributing layer's `app/engagement-panels/` folder, registered globally, and receives `data`. Your engagement shows the panels at its end, the staff engagement page on its Overview. Festival's information (FE-26) is the first contributor; Productions' tasks and show reports are not built yet.
+
 ## Calls on festival sheets
 
 - **Part 4.** Companies contributes `companies.calls` to `festival.sheet-section` and so `uses` Festival. A venue-day sheet lists the calls that start in that space on that operating day, for engagements not cancelled, in time order: the time, the company's public name, the call (an `other` call by its label), and the company's primary contact with their day phone. The section shows to holders of `companies.engagement.view`; the phone is left blank unless the viewer holds `companies.contact.manage`, as on the company's page. The spec's `companies.contact.view-details` is not an ability yet. Tested in `layers/companies/tests/integration/schedule.test.ts`.

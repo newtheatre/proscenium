@@ -103,6 +103,7 @@ function cancelled() {
             :title="t('companies.engagements.next-steps')"
             :description="t(`companies.engagements.next.${engagement.state}`)"
           />
+          <CompaniesEngagementPanels :engagement-id="engagement.id" />
         </div>
       </template>
       <template #tab-agreement>
