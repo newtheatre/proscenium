@@ -387,7 +387,7 @@ describe('checking a requirement again at entry', () => {
     expect(done.body).toMatchObject({ result: 'admitted', booking: { admitted: 1 } })
     expect(await admittedIn(h)).toBe(1)
     expect(await rows("SELECT reason_term_id FROM box_office_scans WHERE performance_id = ? AND result = 'admitted_by_override'", h.performanceId)).toEqual([{ reason_term_id: reason }])
-    expect(await count("SELECT count(*) AS n FROM core_audit WHERE ability = 'box-office.ticket-type.override-requirement' AND record_id = ?", h.performanceId)).toBe(1)
+    expect(await count("SELECT count(*) AS n FROM core_audit WHERE ability = 'box-office.ticket-type.override-requirement' AND action != 'refuse' AND record_id = ?", h.performanceId)).toBe(1)
     expect((await override(supervisor, { ticketId: out.body.ticketId, reasonTermId: reason })).body.code).toBe('box-office.door.override-in')
     // The night report lists it with the reason chosen.
     const report = await inContext(() => attendance.compile(h.performanceId))

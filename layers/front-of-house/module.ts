@@ -4,7 +4,7 @@
 // grows with the build; it declares only what the code so far uses.
 import { z } from 'zod'
 import { ability, defineAbilities, defineFacts, defineModule, defineRecords, defineSettings, event, factDecl, point, setting, task } from '#kit'
-import { tables } from './server/db/schema'
+import { tables, TIMING_KINDS } from './server/db/schema'
 
 const change = 'front-of-house.settings.manage'
 const shift = z.object({ shiftId: z.string(), performanceId: z.string().nullable() })
@@ -15,6 +15,11 @@ export default defineModule({
   manifest: 1,
   since: '0.1.0',
   stability: 'experimental',
+  // A crew call's sign-up questions are a form in forms' slot (FH-49). Forms is always on. Shifts go
+  // into each person's one calendar feed (C-70).
+  requires: ['forms', 'calendar-feed'],
+  // A shadowed shift counts as a Training step when Training is on (FH-51).
+  uses: ['training', 'festival'],
 
   settings: defineSettings('front-of-house', {
     // Read when a shift is made or its times change; a later change does not move shifts that exist.
@@ -23,6 +28,8 @@ export default defineModule({
     'shifts.sign-up-closes': setting.duration({ default: '2h', min: '0m', max: '14d', change, audience: 'staff' }),
     'shifts.confirmation': setting.choice({ default: 'automatic', options: ['automatic', 'manager'], change, audience: 'staff' }),
     // Inside this before the call time, giving up a place waits for cover or a manager.
+    // Shadow places per shift, extra to its places (FH-51, SH1); 0 turns shadowing at sign-up off.
+    'shifts.shadow-places': setting.integer({ default: 1, min: 0, max: 5, change, audience: 'staff' }),
     'shifts.release-notice': setting.duration({ default: '48h', min: '0m', max: '14d', change, audience: 'staff' }),
     // 0 turns a reminder off.
     'reminders.first': setting.duration({ default: '48h', min: '0m', max: '14d', change, audience: 'staff' }),
@@ -54,14 +61,17 @@ export default defineModule({
     'assignment': { table: 'front_of_house_assignments', parent: 'front-of-house.shift', owner: 'account_id' },
     'checklist-run': { table: 'front_of_house_checklist_runs', parent: 'core.performance' },
     'incident': { table: 'front_of_house_incidents', owner: 'reported_by' },
+    'crew-call': { table: 'front_of_house_crew_calls' },
   }),
 
   abilities: defineAbilities('front-of-house', {
     'shift.sign-up': ability(),
     'shift.view': ability({ on: 'core.performance' }),
-    'shift.manage': ability({ on: 'core.performance', implies: ['shift.view', 'assignment.check-in'] }),
+    'shift.manage': ability({ on: 'core.performance', implies: ['shift.view', 'assignment.check-in', 'shadow.confirm'] }),
     // Mark others arrived, record timings, extend tonight.
     'assignment.check-in': ability({ on: 'core.performance', implies: ['shift.view'] }),
+    // FH-51 (SH2): the lead or a manager confirms that someone shadowed; nobody confirms their own.
+    'shadow.confirm': ability({ on: 'core.performance', implies: ['shift.view'] }),
     'checklist.complete': ability({ on: 'core.performance' }),
     'checklist.manage': ability(),
     'duty.manage': ability(),
@@ -77,13 +87,19 @@ export default defineModule({
     // Search for and redact a person with no account, for a data request. Each search is audited.
     'incident.redact-person': ability({ risk: 'privileged', fresh: true, audit: 'read', implies: ['incident.view'] }),
     'settings.manage': ability({ risk: 'privileged' }),
+    // Create and run crew calls, their questions and perks rules; see who answered (FH-49).
+    'crew-call.manage': ability({ on: 'front-of-house.crew-call' }),
+    // Dietary answers by name, for catering (FH-50). Counts are aggregates and need only crew-call.manage.
+    'crew-call.view-needs': ability({ on: 'front-of-house.crew-call', risk: 'privileged', audit: 'read' }),
+    // Record and undo T-shirt and meal handouts. Nobody hands themselves one (the service's own-record rule).
+    'handout.record': ability({ on: 'front-of-house.crew-call' }),
   }),
 
   // Authority follows the rota (part 3, "The three facts"). Every answer is read from stored times.
   facts: defineFacts('front-of-house', {
     // Each brings the abilities part 7 suggests, mapped when the module is first switched on (FH-4).
     'on-shift': factDecl({ on: 'core.performance', standing: true, defaults: ['front-of-house.shift.view', 'front-of-house.checklist.complete', 'front-of-house.incident.report'] }),
-    'leading-shift': factDecl({ on: 'core.performance', defaults: ['front-of-house.assignment.check-in', 'front-of-house.night-report.sign-off'] }),
+    'leading-shift': factDecl({ on: 'core.performance', defaults: ['front-of-house.assignment.check-in', 'front-of-house.night-report.sign-off', 'front-of-house.shadow.confirm'] }),
     'rostered': factDecl({ standing: true, defaults: ['front-of-house.emergency-card.view'] }),
   }),
 
@@ -97,11 +113,17 @@ export default defineModule({
       'front-of-house.assignment.confirmed': event({ version: 1, payload: assignment, internal: true }),
       // Released, withdrawn, declined or removed; the state is on the record.
       'front-of-house.assignment.released': event({ version: 1, payload: assignment, internal: true }),
+      // FH-51 (SH3): Training reads its occurrences again; about a person, so internal.
+      'front-of-house.shadow.confirmed': event({ version: 1, payload: z.object({ assignmentId: z.string(), accountId: z.string() }), internal: true }),
       // Never offered to webhooks: who was involved is not for outside systems.
       'front-of-house.incident.reported': event({ version: 1, payload: z.object({ incidentId: z.string(), severity: z.enum(['minor', 'moderate', 'serious']) }), internal: true }),
       'front-of-house.incident.closed': event({ version: 1, payload: z.object({ incidentId: z.string() }), internal: true }),
       // Nothing financial waits on it.
       'front-of-house.night-report.signed-off': event({ version: 1, payload: z.object({ performanceId: z.string() }), internal: false }),
+      // Says a named person received something, so internal.
+      'front-of-house.handout.recorded': event({ version: 1, payload: z.object({ handoutId: z.string(), crewCallId: z.string(), accountId: z.string(), item: z.enum(['tshirt', 'meal']) }), internal: true }),
+      // FH-53: ids and the time only, for Productions' show report.
+      'front-of-house.timing.recorded': event({ version: 1, payload: z.object({ performanceId: z.string(), timingId: z.string(), kind: z.enum(TIMING_KINDS), at: z.number().int() }), internal: false }),
       'front-of-house.checklist-run.completed': event({ version: 1, payload: z.object({ runId: z.string(), checklistId: z.string(), performanceId: z.string() }), internal: false }),
     },
     listens: {
@@ -132,6 +154,53 @@ export default defineModule({
   },
 
   contributes: {
+    'training.step-source': [{ id: 'front-of-house.shadowed-shift', file: 'shadowed-shift' }],
+    // FH-52, the sheet half: crew on shift on a festival's venue-day sheet.
+    'festival.sheet-section': [{ id: 'front-of-house.crew', file: 'crew' }],
+    // FH-52: who is on shift, for planners that warn of clashes (C-66).
+    'core.person-busy': [{ id: 'front-of-house' }],
+    // Practice mode (FH-55). In a store the on-shift fact grants nothing, as the theatre's fact mappings
+    // are not copied, so each scenario lists what being on shift tonight gives for real.
+    'core.practice-scenario': [
+      {
+        id: 'front-of-house.night',
+        version: 1,
+        label: 'front-of-house.practice.night',
+        summary: 'front-of-house.practice.night-summary',
+        minutes: 15,
+        needs: ['front-of-house', 'box-office'],
+        samples: ['core.tonight', 'box-office.sold-house', 'front-of-house.on-shift'],
+        start: '/live/front-of-house/{tonight}',
+        routes: ['/live/front-of-house'],
+        abilities: ['front-of-house.assignment.check-in', 'front-of-house.checklist.complete', 'front-of-house.night-report.write', 'front-of-house.night-report.sign-off', 'front-of-house.shift.view'],
+        tasks: [
+          { id: 'check-in', label: 'front-of-house.practice.check-in' },
+          { id: 'opening-checklist', label: 'front-of-house.practice.opening-checklist' },
+          { id: 'night-report', label: 'front-of-house.practice.night-report' },
+        ],
+      },
+      {
+        id: 'front-of-house.incident',
+        version: 1,
+        label: 'front-of-house.practice.incident',
+        summary: 'front-of-house.practice.incident-summary',
+        minutes: 10,
+        needs: ['front-of-house'],
+        samples: ['core.tonight', 'front-of-house.on-shift'],
+        start: '/live/front-of-house/{tonight}',
+        routes: ['/live/front-of-house'],
+        abilities: ['front-of-house.incident.report', 'front-of-house.emergency-card.view', 'front-of-house.shift.view'],
+        tasks: [
+          { id: 'emergency-card', label: 'front-of-house.practice.emergency-card' },
+          { id: 'first-aid', label: 'front-of-house.practice.first-aid' },
+        ],
+      },
+    ],
+    'core.practice-sample': [{ id: 'front-of-house.on-shift', file: 'on-shift' }],
+    'core.practice-check': [{ id: 'front-of-house.night', file: 'night' }, { id: 'front-of-house.incident', file: 'incident' }],
+    'core.calendar-feed': [{ id: 'front-of-house.shifts', file: 'shifts', from: ['front_of_house_duties.name', 'front_of_house_shifts.title', 'core_productions.title', 'core_venues.name', 'core_spaces.name'] }],
+    // A crew call's sign-up questions, answered once each (FH-49, CC1, CC2).
+    'forms.slot': [{ id: 'front-of-house.crew-call', subject: 'front-of-house.crew-call', attach: 'front-of-house.crew-call.manage', label: 'front-of-house.crew-calls.slot', limit: 1 }],
     // Front of house's lines of the privacy notice's "what we hold" table (/policies/privacy).
     'core.privacy-record': [
       { id: 'front-of-house.assignments', holds: 'Shifts you signed up for, whether you came and the hours you gave', why: 'To run performances safely and recognise volunteers\' time', basis: 'Our legitimate interests in staffing performances', keptFor: 'front-of-house.retention.assignments', order: 200 },
@@ -143,6 +212,7 @@ export default defineModule({
       { id: 'front-of-house.assignment', file: 'assignment' },
       { id: 'front-of-house.checklist-run', file: 'checklist-run' },
       { id: 'front-of-house.incident', file: 'incident' },
+      { id: 'front-of-house.crew-call', file: 'crew-call' },
     ],
     'core.vocabulary': [{
       id: 'front-of-house.incident-category',
@@ -171,9 +241,12 @@ export default defineModule({
       { id: 'front-of-house.shifts', menu: 'members', to: '/members/front-of-house', icon: 'i-lucide-calendar-clock', ability: 'front-of-house.shift.sign-up', order: 30 },
       // The reporter's own incidents (FH-8): shown once they have reported one.
       { id: 'front-of-house.my-reports', menu: 'members', to: '/members/front-of-house/reports', icon: 'i-lucide-shield-alert', ability: 'front-of-house.incident.report', order: 31, count: 'front-of-house.my-reports', hideEmpty: true },
+      { id: 'front-of-house.handouts', menu: 'live', to: '/live/front-of-house/handouts', icon: 'i-lucide-shirt', ability: 'front-of-house.handout.record', order: 12 },
       { id: 'front-of-house.tonight', menu: 'live', to: '/live/front-of-house', icon: 'i-lucide-drama', ability: ['front-of-house.shift.view', 'front-of-house.incident.report', 'front-of-house.emergency-card.view'], order: 10 },
       { id: 'front-of-house.rota', menu: 'console', group: 'front-of-house', section: 'everyday', to: '/console/front-of-house/rota', icon: 'i-lucide-calendar-range', ability: 'front-of-house.shift.view', order: 10 },
+      { id: 'front-of-house.grid', menu: 'console', group: 'front-of-house', section: 'everyday', to: '/console/front-of-house/grid', icon: 'i-lucide-grid-3x3', ability: 'front-of-house.shift.view', order: 12 },
       { id: 'front-of-house.incidents', menu: 'console', group: 'front-of-house', section: 'everyday', to: '/console/front-of-house/incidents', icon: 'i-lucide-shield-alert', ability: 'front-of-house.incident.view', order: 20 },
+      { id: 'front-of-house.crew-calls', menu: 'console', group: 'front-of-house', section: 'everyday', to: '/console/front-of-house/crew-calls', icon: 'i-lucide-users-round', ability: 'front-of-house.crew-call.manage', order: 15 },
       { id: 'front-of-house.night-reports', menu: 'console', group: 'front-of-house', section: 'everyday', to: '/console/front-of-house/night-reports', icon: 'i-lucide-notebook-pen', ability: 'front-of-house.night-report.view', order: 30 },
       { id: 'front-of-house.hours', menu: 'console', group: 'people', section: 'everyday', to: '/console/people/volunteer-hours', icon: 'i-lucide-clock', ability: 'front-of-house.hours.view', order: 30 },
       { id: 'front-of-house.duties', menu: 'admin', group: 'modules', to: '/admin/modules/front-of-house/duties', icon: 'i-lucide-badge-check', ability: 'front-of-house.duty.manage', order: 60 },
@@ -193,10 +266,10 @@ export default defineModule({
     // The roles part 7 suggests, made when the module is first switched on (FH-4).
     'core.role-preset': [
       { id: 'front-of-house.volunteer', key: 'volunteer', name: 'Volunteer', description: 'Signs up for shifts, reports incidents and opens the emergency card.', abilities: ['front-of-house.shift.sign-up', 'front-of-house.incident.report', 'front-of-house.emergency-card.view'], opensMembersArea: true },
-      { id: 'front-of-house.manager', key: 'front-of-house-manager', name: 'Front of house manager', description: 'Runs the rota, duties and checklists, reviews incidents and reads night reports and hours.', abilities: ['front-of-house.shift.manage', 'front-of-house.checklist.manage', 'front-of-house.duty.manage', 'front-of-house.incident.manage', 'front-of-house.night-report.sign-off', 'front-of-house.night-report.view', 'front-of-house.hours.view', 'front-of-house.emergency-card.view'], opensMembersArea: true },
+      { id: 'front-of-house.manager', key: 'front-of-house-manager', name: 'Front of house manager', description: 'Runs the rota, duties and checklists, reviews incidents and reads night reports and hours.', abilities: ['front-of-house.shift.manage', 'front-of-house.checklist.manage', 'front-of-house.duty.manage', 'front-of-house.incident.manage', 'front-of-house.night-report.sign-off', 'front-of-house.night-report.view', 'front-of-house.hours.view', 'front-of-house.emergency-card.view', 'front-of-house.crew-call.manage', 'front-of-house.crew-call.view-needs', 'front-of-house.handout.record'], opensMembersArea: true },
     ],
     'core.merge-handler': [{ id: 'front-of-house.assignments', file: 'assignments' }],
-    'core.upcoming': [{ id: 'front-of-house.shifts', file: 'shifts' }],
+    'core.upcoming': [{ id: 'front-of-house.shifts', file: 'shifts' }, { id: 'front-of-house.crew-questions', file: 'crew-questions' }],
     'core.erasure-hold': [{ id: 'front-of-house.incident-open', file: 'incident-open' }],
     'core.export-contributor': [{ id: 'front-of-house.reported-incidents', file: 'reported-incidents' }],
     'core.health-check': [{ id: 'front-of-house.emergency-cards', file: 'emergency-cards' }, { id: 'front-of-house.incidents-unopened', file: 'incidents-unopened' }],

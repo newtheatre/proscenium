@@ -4,8 +4,9 @@ import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { publicComponentProblems } from '../../scripts/checks/site'
+import { deployButtonProblems, exampleNames } from '../../scripts/checks/deploy'
 import { parseRoute, RESERVED_PREFIXES } from '../../scripts/checks/routes'
-import { checkAccountComparisons } from '../../scripts/checks/source'
+import { checkAccountComparisons, checkTranslations } from '../../scripts/checks/source'
 import { ROOT } from '../../scripts/lib/paths'
 
 function route(path: string, source: string) {
@@ -85,6 +86,26 @@ describe('the account scope check', () => {
     expect(problems("sql: 'UPDATE lost_property_claims SET account_id = ?, updated_at = ? WHERE id = ?'")).toEqual([])
     expect(problems("sql: 'UPDATE lost_property_claims SET note = ? WHERE account_id = ?'")).toHaveLength(1)
     expect(problems('export function exactAccount(column: string, accountId: string) {')).toEqual([])
+  })
+})
+
+describe('figure help (REP-17)', () => {
+  const registry = { settings: new Map(), settingRules: new Map(), abilities: new Map(), settingPages: new Map() }
+  const problems = (strings: Record<string, string>, contributions: Record<string, Record<string, { label: string }>>) => {
+    const root = mkdtempSync(join(tmpdir(), 'figures-'))
+    mkdirSync(join(root, 'i18n'), { recursive: true })
+    writeFileSync(join(root, 'i18n', 'en-GB.json'), JSON.stringify({ 'x-tally.module.name': 'Tally', 'x-tally.module.description': 'Counts', ...strings }, null, 2))
+    return checkTranslations([{ found: { root: relative(ROOT, root) }, manifest: { id: 'x-tally' }, handlers: { contributions } } as any], registry)
+  }
+
+  it('needs every figure\'s name and help text, per person too', () => {
+    const found = problems({ 'x-tally.measures.heads': 'Heads' }, { 'core.measure': { heads: { label: 'x-tally.measures.heads' } }, 'core.person-measure': { shifts: { label: 'x-tally.measures.shifts' } } })
+    expect(found).toHaveLength(3)
+    expect(found.join('\n')).toContain('x-tally.measures.heads.help')
+    expect(found.join('\n')).toContain('x-tally.measures.shifts.help')
+  })
+  it('passes a figure with both', () => {
+    expect(problems({ 'x-tally.measures.heads': 'Heads', 'x-tally.measures.heads.help': 'People through the door.' }, { 'core.measure': { heads: { label: 'x-tally.measures.heads' } } })).toEqual([])
   })
 })
 
@@ -242,5 +263,56 @@ describe('freshness overrides', () => {
     expect(freshOverrides('const a = 1\nawait can(actor, \'x.y.z\', undefined, { fresh: false })')).toEqual([2])
     expect(freshOverrides('await requireAbility(actor, entry.change as never, record(), { fresh: true })')).toEqual([1])
     expect(freshOverrides('await can(actor, \'x.y.z\')\nconst fresh = { fresh: true }')).toEqual([])
+  })
+})
+
+describe('practice coverage (PM-20)', () => {
+  it('names a live page that no scenario route covers, and passes the live home', async () => {
+    const { uncoveredLivePages } = await import('../../scripts/checks/practice')
+    const pages = ['/live', '/live/door', '/live/door/[performance]', '/live/door/[performance]/print', '/live/till', '/live/bar']
+    expect(uncoveredLivePages(pages, ['/live/door', '/live/till'])).toEqual(['/live/bar'])
+    expect(uncoveredLivePages(['/live/tilling'], ['/live/till'])).toEqual(['/live/tilling'])
+    expect(uncoveredLivePages(['/console/bar'], [])).toEqual([])
+  })
+})
+
+describe('writes outside the unit of work (U10)', () => {
+  it('finds a write sent straight to the database unless its line says why', async () => {
+    const { outsideUnitWrites } = await import('../../scripts/checks/audit')
+    expect(outsideUnitWrites([
+      "await env.DB.prepare('UPDATE core_sessions SET last_seen_at = ? WHERE id = ?').bind(at, id).run()",
+      "await env.DB.prepare('SELECT * FROM core_jobs WHERE id = ?').bind(id).first()",
+      "await env.DB.prepare('UPDATE core_jobs SET state = ?').bind(s).run() // outside-unit: the job runner's own bookkeeping",
+      'await db.prepare(`${made.sql} ON CONFLICT DO NOTHING`).run()',
+      "await all('DELETE FROM bar_items WHERE id = ?', id)",
+      'const part = await panel.value.prepare(unit, { input })',
+      'await env.DB.exec(sql)',
+      "// env.DB.prepare('DELETE FROM x') in a comment is fine",
+      'const found = REGEX.exec(line)',
+    ].join('\n'))).toEqual([1, 4, 5, 7])
+  })
+})
+
+describe('the deploy button check', () => {
+  const described = { CORE_SESSION_KEY: { description: 'Any long random string.' } }
+  it('reads the names a dotenv file sets', () => {
+    expect(exampleNames('# a comment\n\nCORE_SESSION_KEY=\nexport OTHER=x # note\n')).toEqual(['CORE_SESSION_KEY', 'OTHER'])
+  })
+  it('passes when every needed secret is listed and described', () => {
+    expect(deployButtonProblems(['CORE_SESSION_KEY'], 'CORE_SESSION_KEY=\n', described)).toEqual([])
+  })
+  it('notices a missing example file', () => {
+    expect(deployButtonProblems(['CORE_SESSION_KEY'], null, described)[0]).toContain('.dev.vars.example is missing')
+  })
+  it('notices a needed secret the button would not ask for', () => {
+    expect(deployButtonProblems(['CORE_SESSION_KEY', 'CORE_ENCRYPTION_KEY'], 'CORE_SESSION_KEY=\n', { ...described, CORE_ENCRYPTION_KEY: { description: 'x' } }))
+      .toEqual(['.dev.vars.example: add CORE_ENCRYPTION_KEY= so the deploy button asks for it'])
+  })
+  it('notices a secret with no description', () => {
+    expect(deployButtonProblems(['CORE_SESSION_KEY'], 'CORE_SESSION_KEY=\n', {})[0]).toContain('cloudflare.bindings.CORE_SESSION_KEY.description')
+  })
+  it('notices a listed name no module needs', () => {
+    expect(deployButtonProblems(['CORE_SESSION_KEY'], 'CORE_SESSION_KEY=\nSTRAY=\n', described))
+      .toEqual(['.dev.vars.example: STRAY is not a secret any module needs; remove it, or declare it in a module\'s secrets'])
   })
 })

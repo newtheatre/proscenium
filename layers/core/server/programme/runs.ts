@@ -14,7 +14,8 @@ import type { Actor, UnitView } from '#kit'
 import { instantOfLocal } from '#kit/clock'
 import { assertNoBlockingClosure, closuresBetween } from '../places/closures'
 import { dayRule, operatingDayAt, type DayRule } from '../calendar'
-import { cancelPerformance, changeImpact, deletePerformance, firstRefusal, noClash, performanceDefaults, reinstatePerformance, spaceFits, syncProductionDates, turnaroundMs, updatePerformance, whyNotFree } from './performances'
+import { cancelPerformance, changeImpact, deletePerformance, firstRefusal, noClash, performanceDefaults, reinstatePerformance, spaceFits, syncProductionDates, turnaroundMs, whyNotFree } from './performances'
+import { updatePerformance } from './performances-update'
 
 export interface RunPattern {
   venueId: string
@@ -174,7 +175,7 @@ function insertItems(unit: UnitView, productionId: string, input: Omit<RunInput,
   const s = sql`json_extract(r.value, '$.s')`
   const e = sql`json_extract(r.value, '$.e')`
   const guards: SQL[] = [spaceFits(input.venueId, input.spaceId), sql`EXISTS (SELECT 1 FROM core_productions WHERE id = ${productionId} AND state <> 'cancelled')`]
-  if (input.scheduled) guards.push(noClash(input.spaceId, s, e, null, gap), assertNoBlockingClosure(input.spaceId, s, e))
+  if (input.scheduled) guards.push(noClash(input.spaceId, s, e, { gap }), assertNoBlockingClosure(input.spaceId, s, e))
   if (runId) guards.push(sql`NOT EXISTS (SELECT 1 FROM core_performances x WHERE x.run_id = ${runId} AND x.starts_at = ${s})`)
   unit.add(sql`INSERT INTO core_performances (id, production_id, venue_id, space_id, starts_at, doors_at, ends_at, operating_day, interval_count, interval_minutes, capacity, label, external_booking_url, state, run_id, created_at)
     SELECT json_extract(r.value, '$.id'), ${productionId}, ${input.venueId}, ${input.spaceId}, ${s}, json_extract(r.value, '$.d'), ${e}, json_extract(r.value, '$.o'),
@@ -304,7 +305,10 @@ export async function runChunk(unit: UnitView, runId: string): Promise<void> {
   const row = await first<RunRow>('SELECT * FROM core_performance_runs WHERE id = ?', runId)
   if (!row) return
   if (row.state === 'running') return makeChunk(unit, row)
-  if (row.state === 'removing') return removeChunk(unit, row)
+  if (row.state === 'removing') {
+    unit.audit({ action: 'delete', record: ['core.production', row.production_id], detail: { runId: row.id } })
+    return removeChunk(unit, row)
+  }
 }
 
 async function makeChunk(unit: UnitView, row: RunRow): Promise<void> {
@@ -326,6 +330,7 @@ async function makeChunk(unit: UnitView, row: RunRow): Promise<void> {
     announceScheduled(chunk, row.production_id, ids)
   }
   if (next < row.total) chunk.enqueue('core.create-run', { runId: row.id }, { dedupeKey: `${row.id}:${next}` })
+  chunk.audit({ action: 'create', record: ['core.production', row.production_id], detail: { runId: row.id, performances: ids.length } })
   try {
     await chunk.commit()
   }
@@ -335,6 +340,7 @@ async function makeChunk(unit: UnitView, row: RunRow): Promise<void> {
     if (!now || now.done !== row.done || now.state !== 'running') return // another delivery made this chunk
     const why = await firstProblem(row, items)
     unit.add(sql`UPDATE core_performance_runs SET state = 'stopped', stop_reason = ${why}, updated_at = ${nowMs()} WHERE id = ${row.id} AND state = 'running' AND done = ${row.done}`)
+    unit.audit({ action: 'state', record: ['core.production', row.production_id], detail: { runId: row.id, stopped: true } })
   }
 }
 

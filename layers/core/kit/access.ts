@@ -22,11 +22,15 @@ export interface AccessProvider {
   grants?: (actor: Actor) => Promise<Grant[]>
   /** The theatre's mapping of facts to abilities. A privileged ability appears only once confirmed. */
   factAbilities?: () => Promise<Record<string, string[]>>
+  /** Mappings pinned to one record of the fact's type: the fact is judged against that record alone. */
+  pinnedFactAbilities?: () => Promise<PinnedMapping[]>
   /** Whether the actor's account has any way to sign in strongly (a passkey, or an authenticator app where accepted). */
   strongSetUp?: (actor: Actor) => Promise<boolean>
   /** Whether the actor stands above the own-record refusal: the theatre's Owners, who have nobody above them to ask. */
   ownRecordExempt?: (actor: Actor) => Promise<boolean>
 }
+
+export interface PinnedMapping { fact: string, record: string, abilities: string[] }
 
 /** Refusals that mean "you hold this, but your sign-in is not strong enough": the second when nothing is set up to make it so. */
 export const STRONGER_SIGN_IN = ['core.access.needs-strong-sign-in', 'core.access.two-step-not-set-up'] as const
@@ -37,6 +41,7 @@ const defaultProvider: AccessProvider = {
   actor: async () => ({ kind: 'anonymous' }),
   grants: async actor => actor.grants ?? [],
   factAbilities: async () => ({}),
+  pinnedFactAbilities: async () => [],
   ownRecordExempt: async () => false,
 }
 let provider: AccessProvider = defaultProvider
@@ -111,6 +116,8 @@ export interface CanOptions {
    * re-authentication only for a setting that asks for confirmation or a reason).
    */
   fresh?: boolean
+  /** With no record, a grant or fact held on any record counts. For showing the way only (a menu entry, a card), never an action (F-38). */
+  anyRecord?: boolean
 }
 
 export async function can(actor: Actor, ability: AbilityName | 'signed-in', recordIn?: Ref | readonly [string, string], options: CanOptions = {}): Promise<Decision> {
@@ -142,7 +149,8 @@ export async function can(actor: Actor, ability: AbilityName | 'signed-in', reco
     for (const name of granting) if (name !== ability && (await isEnabled(registry.abilities.get(name)!.module))) implying.add(name)
   }
   if (!by) {
-    const grants = await provider.grants!(actor)
+    // Inside a practice store the person holds the scenario's abilities and nothing else (M6).
+    const grants = currentContext()?.practice ? actor.grants ?? [] : await provider.grants!(actor)
     const chain = record ? await lineage(record) : []
     for (const grant of grants) {
       if (grant.ability ? implying.has(grant.ability) : [...implying].some(name => registry.abilities.get(name)!.module === grant.module)) {
@@ -153,7 +161,7 @@ export async function can(actor: Actor, ability: AbilityName | 'signed-in', reco
       if (!levels.includes(level as any)) continue
       const covers = grant.module ? grant.module === module : !!grant.ability && granting.has(grant.ability)
       if (!covers) continue
-      if (grant.record && !chain.some(r => r.type === grant.record!.type && r.id === grant.record!.id)) continue
+      if (grant.record && !(options.anyRecord && !record) && !chain.some(r => r.type === grant.record!.type && r.id === grant.record!.id)) continue
       by = grant.via
       break
     }
@@ -164,10 +172,23 @@ export async function can(actor: Actor, ability: AbilityName | 'signed-in', reco
       if (!abilities.some(a => granting.has(a))) continue
       const fact = registry.facts.get(factName)
       if (!fact || !(await isEnabled(fact.module))) continue
-      // Through an implying ability, a fact held on any record will do; it is found from its holders.
-      const anyRecord = !record && fact.decl.on && abilities.some(a => implying.has(a))
+      // Through an implying ability, or to show the way, a fact held on any record will do; it is found from its holders.
+      const anyRecord = !record && fact.decl.on && (options.anyRecord || abilities.some(a => implying.has(a)))
       if ((await holdsFact(factName, actor, record)) || (anyRecord && actor.accountId && (await factHolders(factName))?.includes(actor.accountId))) {
         by = `fact:${factName}`
+        break
+      }
+    }
+  }
+  if (!by) {
+    // A pinned mapping asks about its own record, never the one in hand; a record that no longer
+    // exists holds the fact for nobody, so the mapping grants nothing.
+    for (const pinned of await provider.pinnedFactAbilities!()) {
+      if (!pinned.abilities.some(a => granting.has(a))) continue
+      const fact = registry.facts.get(pinned.fact)
+      if (!fact?.decl.pin || !fact.decl.on || !(await isEnabled(fact.module))) continue
+      if (await holdsFact(pinned.fact, actor, { type: fact.decl.on, id: pinned.record })) {
+        by = `fact:${pinned.fact}:${pinned.record}`
         break
       }
     }

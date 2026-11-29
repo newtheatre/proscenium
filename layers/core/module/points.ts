@@ -94,6 +94,18 @@ export const points = {
       hideEmpty: z.boolean().optional(),
     }).strict().refine(e => !e.hideEmpty || e.count !== undefined, { message: 'hideEmpty needs a count', path: ['hideEmpty'] }),
   }),
+  // A button at the top of a shell's pages, such as Governance's "Send feedback", drawn by the module's
+  // own component. `shellsSetting` names a list setting whose values narrow the shells it shows in.
+  'core.shell-tool': point({
+    kind: 'data',
+    schema: z.object({
+      id: z.string(),
+      component: z.string(),
+      shells: z.array(z.enum(['account', 'members', 'console', 'admin', 'live'])).min(1),
+      ability: ability.optional(),
+      shellsSetting: z.string().optional(),
+    }).strict(),
+  }),
   // A card on a home page: one fact and one action, drawn by the module's own component. Cards are
   // sorted overdue, today, information, and a card whose count is zero is not shown.
   'core.home-card': point({
@@ -115,6 +127,7 @@ export const points = {
       id: z.string(),
       record: z.string(),
       ability,
+      onRecord: z.boolean().optional(), // shown only where the ability holds on this very record, not on any record (F-38)
       component: z.string(),
       order: z.number().int(),
       count: z.string().optional(),
@@ -140,6 +153,11 @@ export const points = {
   // A registered count, shown beside a menu entry or on a card. A module registers its own; another
   // module's is named by it. The contribution says how to count for the person asking.
   'core.count': point({ kind: 'code', contract: 'count' }),
+  // A figure a module answers about its own records, as keys and numbers, read only through
+  // readMeasure so core checks the question, the reader and the answer (Reports spec, M1 to M11).
+  'core.measure': point({ kind: 'code', contract: 'measure' }),
+  // Figures per person, members-side only, read by Reports alone with every read audited (R3-27).
+  'core.person-measure': point({ kind: 'code', contract: 'person-measure' }),
   // A figure beside each of tonight's performances on the Tonight hub (sold, in, taken at the tills),
   // read for one performance and left out for anyone without its ability there.
   'core.tonight-figure': point({ kind: 'code', contract: 'tonight-figure' }),
@@ -151,11 +169,15 @@ export const points = {
   // What the person has coming (a performance they hold tickets for, a shift they are on), for My
   // account's Upcoming card, so core lists other modules' things without importing them.
   'core.upcoming': point({ kind: 'code', contract: 'upcoming' }),
+  // Short billing lines on a production's public page, such as "By arrangement with" (C-75). Public data only.
+  'core.public-lines': point({ kind: 'code', contract: 'public-lines' }),
   'core.setup-step': point({
     kind: 'data',
     schema: z.object({ id: z.string(), required: z.boolean(), to: z.string().startsWith('/'), order: z.number().int().optional() }).strict(),
   }),
   'core.health-check': point({ kind: 'code', contract: 'health-check' }),
+  // A season's own public words (C-67), such as a festival's "event" for production.
+  'core.public-wording': point({ kind: 'code', contract: 'public-wording' }),
   // The per-record credentials a record in use lacks, for its module's "Set up" card.
   'core.credential-use': point({ kind: 'code', contract: 'credential-use' }),
   // A role made the first time its module is switched on, so a fresh install has the usual ones. The

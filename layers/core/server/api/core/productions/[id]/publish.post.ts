@@ -9,7 +9,7 @@ export default defineRoute({
   record: event => ['core.production', getRouterParam(event, 'id', { decode: true })],
   rateLimit: 'write',
   input: z.object({}),
-}, async (_event, { unit, record }) => {
-  await publishProduction(unit, record!.id)
+}, async (_event, { unit, record, actor }) => {
+  await publishProduction(unit, record!.id, actor)
   return { id: record!.id }
 })

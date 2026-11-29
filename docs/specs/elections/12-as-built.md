@@ -1,0 +1,201 @@
+# 12. As built
+
+What the build of Elections does, slice by slice, where it differs from parts 1 to 11, and what is still to come. Each section is written with the pull request that lands it.
+
+## Elections, officials, contests and the clock (EL-01 to EL-04)
+
+The module `elections` is switchable and requires nothing; it uses Membership, Governance, Awards, Communications and the public site. All twelve tables of part 2 land in this slice, in one migration, so the slices after it add none. The record types are `elections.election`, `elections.contest` (parent election), `elections.nomination` (parent contest, owned by its nominee) and `elections.result` (parent contest).
+
+**Settings.** All eighteen of part 6, at their proposed defaults. The two reference lists are text lists of `core.requirement` references. An election copies the electorate, receipts and results audience from the settings when it is made, and the challenge window again when its notice is published, so a later change of setting never moves an election already running.
+
+**Facts.** `elections.returning-officer` (a live returning officer or deputy), `elections.official` (any live official), `elections.teller` (a live teller, deputy or returning officer) and `elections.candidate` (a valid nomination). Each is judged against the election of the record in hand (an election, or a contest, nomination or result of one) and, with no record, against any election. All four list their holders. By default the returning officer's fact carries `election.run`, the official's carries `election.view` and `count.view`, and the teller's carries `register.check-in`.
+
+**Routes.**
+
+| Route | Ability | Story |
+| --- | --- | --- |
+| `GET /api/elections` | `election.view` | EL-02: the console list, newest voting first |
+| `POST /api/elections` | `election.manage` | EL-02: a draft with its timetable |
+| `GET /api/elections/:id` | `election.view` on the election | The election, its contests, officials, the next stage and what the reader may do |
+| `PATCH /api/elections/:id` | `election.manage` | EL-02, E5 |
+| `POST /api/elections/:id/contests` | `election.manage` | EL-02: seats for a position named in free text, or a motion |
+| `PATCH /api/elections/contests/:id`, `POST /api/elections/contests/:id/withdraw` | `election.manage` | E5 |
+| `POST /api/elections/:id/officials`, `POST /api/elections/:id/officials/:official/end` | `election.manage` | EL-03 |
+| `POST /api/elections/:id/publish` | `election.run` on the election | EL-04: E1 to E4 |
+| `POST /api/elections/:id/cancel` | `election.manage` | Part 3: with a reason; any ballots are deleted in the same unit |
+| `GET /api/elections/:id/log` | `election.view` on the election | The election log, newest first |
+
+**The clock.** The task `elections.advance-elections` runs every five minutes. Each election whose time has come gets a unit of its own, and a run that comes late makes every move now due, in order, in that one unit. An election with no nominations goes from scheduled to candidates on the first run. At the close of nominations anything not yet submitted lapses to withdrawn (N6), and voting does not open while a submitted nomination is undecided. Opening voting announces how many are entitled now (R5); closing it logs and announces the turnout so far.
+
+**Merging accounts.** The merge handler `elections.voters` settles both handler columns. Of two live nominations in one contest it keeps the more advanced (valid, then submitted, then awaiting support, then awaiting acceptance, then draft; the older when equal) and withdraws the other (M2). Where both accounts voted in an election not yet final, both register rows and both ballots stay, and the merged-away row is listed as set aside and kept (M1). Each election affected gets an `accounts-merged` log entry counting what happened. Undoing the merge leaves a withdrawn nomination withdrawn and says so (`elections.nomination-withdrawn`); the nominee can stand again while nominations are open.
+
+**Health.** `elections.electorate` warns when the default electorate names a fact of a module that is off, or a fact nobody declares, since nobody can meet it (EL-01).
+
+### Where this differs from parts 1 to 11
+
+- **The register keeps no time at all.** Part 2 gives every table but the ballot box `created_at` and `updated_at`. Because the register is live (question 8), a row is written at the moment someone votes, so either column would date the vote. `elections_register` is declared `timestamps: false` with random ids, and "struck off" is a `removed` flag rather than a `removed_at` time; the reason is in the log.
+- **The ballot box is not declared append-only.** The kit's append-only triggers refuse deletes, but the prune and a cancellation delete an election's ballots whole. No route updates a ballot. It is `WITHOUT ROWID` with random ids and no time, as part 2 says.
+- **A receipt's hash repeats within one paper.** Rule B6 stores the one receipt's hash on every ballot of the paper, so `receipt_hash` is indexed, not unique.
+- **Columns part 2 did not name:** `elections_elections.paper_entry_done_at` (C1's "paper entry finished"), `elections_ballots.spoilt` (a paper entered as spoilt, counted as invalid), and `elections_results.challenges_open` (D4's open challenges, whose words are in the returning officer's inbox).
+- **More log codes.** Besides part 2's list the log records `nominations-closed`, `official-appointed`, `official-stood-down`, `changed`, `contest-withdrawn`, `accounts-merged`, `nomination-decided`, `paper-entry-finished`, `tally-recorded`, `challenge-dismissed`, `applied` and `ballots-pruned`. So every change E5 asks for, every decision EL-30 lists and every merge that touches an election is an entry. The codes the later slices use are in this first migration.
+- **M1 keeps both register rows.** Reads of the register go through the account scope, so two rows for one person after a merge answer "has voted" and "struck off" correctly without being folded into one. Only a double vote is listed and logged.
+- **`election.run` is of normal risk.** A fact's default abilities may not be privileged, and authority to run an election comes only from the returning officer's fact. Appointing one needs `election.manage`, which is privileged.
+- **Abilities land with their stories.** `register.export`, `ballot.export`, `nomination.view` and `nomination.redact` are declared by the slices that use them, since the conformance check refuses an ability nothing requires.
+- **A draft's contest is deleted, not withdrawn,** while it has no nominations; once the notice is out a contest is withdrawn until voting opens.
+- **Editing after the notice.** A scheduled election's details can change (logged as `changed`) until nominations open; an election further on refuses with `elections.election.started`. Extending voting (E7) comes with EL-23.
+
+## Nominations (EL-05, EL-06)
+
+**Routes.**
+
+| Route | Who | Story |
+| --- | --- | --- |
+| `POST /api/elections/contests/:id/nominations` | Signed in, meeting the contest's `candidate_refs` | EL-05: stand, with a ballot name and a manifesto |
+| `PATCH /api/elections/nominations/:id` | The nominee | Correct the ballot name or manifesto while nominations are open and it is undecided |
+| `POST /api/elections/nominations/:id/decide` | `election.run` on the nomination's election | EL-06: valid, or rejected with a reason |
+| `GET /api/elections/:id/nominations` | `election.view` on the election | Screen 14b: every nomination, named; a rejection's reason only to whoever may decide |
+| `GET /api/elections/nominations/mine` | Signed in | Screen 11: one's own nominations, their states and any reason |
+| `GET /api/elections/:id/candidates` | Public where results are public; otherwise those who meet the electorate, and the console | Screen 2: contests and, from the close of nominations, the valid candidates (N8) |
+
+**Standing.** A nomination is taken only while nominations are open, for a seat contest not withdrawn. Every one of the contest's `candidate_refs` must be met (`whenUnavailable: 'not-met'`), and the source's reason is given when one is not. The returning officer and their deputies cannot stand (E1). One live nomination per person per contest, judged across the account scope, is guarded by the insert itself; with `elections.nominations.one-contest` on, it is one per election. The manifesto is held to `elections.nominations.manifesto-length`, and none is taken when that is 0. A contest that needs no proposers or seconders submits the nomination at once; one that does leaves it awaiting support.
+
+**Deciding.** While nominations are open the returning officer can decide a submitted nomination, and can change a decision either way (N5). Once they close, only a submitted nomination can be decided and decisions stand. Each decision is a `nomination-decided` log entry, counting valid or rejected and naming no one.
+
+**At close (N1).** After lapsing what was not submitted, the clock checks every submitted and valid nominee against the contest's `candidate_refs` again. Anyone who no longer meets them is rejected, with the source's reason; the log counts them as `rejectedAtClose`.
+
+**Who may read an election.** `elections.election.view` sees every election. Otherwise a draft is not found, an election whose results audience is public is open to everyone, and a members' election is found only by someone who meets its electorate now (the live check of R1, with officials' let-ins and strikes-off applied).
+
+### Where this differs
+
+- **Supporters wait for EL-13.** A contest that needs proposers or seconders leaves its nominations awaiting support, and nothing yet asks or confirms supporters, so those nominations lapse at close. Contests in the first release should need none until EL-13 lands.
+- **Nominating someone else** (EL-12, awaiting acceptance) and **withdrawing** (EL-14) come with their stories.
+
+## Voting (EL-07, EL-08, EL-18, EL-21)
+
+**Routes.**
+
+| Route | Who | Story |
+| --- | --- | --- |
+| `GET /api/elections/:id/paper` | Signed in, entitled now, not yet voted | Screen 6: every contest decided by ballot, its candidates (shuffled when `elections.ballots.shuffle-candidates` is on), RON where the contest has it, and the choices each takes |
+| `POST /api/elections/:id/vote` | Signed in, entitled now, not yet voted | EL-08: the paper, cast once |
+| `GET /api/elections/receipt?code=` | Anyone | EL-21: which contests of which election hold the receipt |
+| `GET /api/elections/:id` | As before | Now also `turnout` for whoever holds `elections.count.view`: papers cast, and the entitled now (while open) or at close |
+
+**Who may vote (R1, R2).** Judged when the paper opens and again when it is cast: every one of the electorate's requirements met (`whenUnavailable: 'not-met'`), unless an official let the person in or struck them off. Both checks refuse with the source's reason. Voting is open only between the voting times while the election is in voting, so a paper cast after the closing time is refused even before the clock has run.
+
+**Casting (B1 to B4).** The paper is checked whole first: each ballot names a contest on the paper once, and its choices pass the method's check. Known candidates or RON only, with no repeats, at most the seats for plurality, and one of yes, no or abstain for a motion. A paper with any bad ballot is refused, naming each contest. The unit then writes the register tick, guarded across the account scope so a second paper from any device changes nothing (`elections.already-voted`), and one ballot per contest on the paper, blank where skipped. Ballots have random ids and no time. The unit announces nothing, and its audit entry says only that the person voted in the election.
+
+**Receipts (B6).** With receipts on, one code of four groups of four letters and digits is shown once in the reply. Its SHA-256 hash is stored on each ballot of the paper. The check takes the code in any case and with or without dashes, and answers with the election's and contests' titles only.
+
+**At close (R5).** The clock writes `eligible_at_close` once, from the holders of the electorate's facts, plus those let in, less those struck off. It logs it as `eligible-counted`.
+
+### Where this differs
+
+- **Casting is not kit-idempotent (B5).** The kit's idempotency store keeps the request body's hash and the reply, with the account and the time. That would let a short list of possible choices be tested against a voter's hash, and would store the receipt code in the clear. The register guard makes a retry safe instead: it writes nothing and says the person has voted, though the code from a reply that never arrived is lost.
+- **The receipt's hash is not unique.** One code covers every contest of a paper (as in the first slice's notes).
+- **The paper lists valid candidates only** until withdrawal after voting opens (EL-14) puts "Withdrawn" names back on it.
+- **In person and paper ballots** (B8, EL-27, EL-28) come with their stories.
+
+## Counting and ties (EL-09, EL-10)
+
+**The methods.** `elections.method` is a code point with the contract in `server/points/method.ts`: an `id`, a `version`, the ballot kind, `validate` and a pure `count`. Elections contributes its four. The cast route now checks each ballot with its contest's method, so a theatre's own method checks its own ballots.
+
+| Method | Version | As built |
+| --- | --- | --- |
+| `stv` | `scottish-2007.1` | Votes are kept in hundred-thousandths. The quota is the valid ballots over seats plus one, whole votes, plus one. Each stage transfers the largest surplus or, with none, excludes the lowest. A surplus from the first stage moves every paper; a surplus from a transfer moves the last parcel only, each paper at its value times the surplus over the parcel's value, truncated. What truncation loses is recorded as `lostToFractions`. An excluded candidate's papers all move at the value received, in one stage. The last vacancies are filled once the continuing are no more than the seats left, or when, for one seat, a continuing candidate's votes reach the rest of the continuing plus the surpluses not yet transferred. |
+| `plurality`, `approval` | `1` | One stage of marks. The most marked are elected in order, and a tie at the last seat takes one lot per seat. |
+| `motion` | `1` | Yes, no and abstain counted. Carried when yes is more than half of yes and no (majority), or at least two thirds or three quarters of it. |
+
+RON is an option like any other. A seat it wins is counted as unfilled, as is a seat the count runs out of candidates for. A candidate who withdrew after voting opened is an option excluded before the first stage (N7).
+
+**Routes.**
+
+| Route | Ability | Story |
+| --- | --- | --- |
+| `POST /api/elections/contests/:id/count` | `election.run` on the contest's election | EL-09: count, or answer the tie that stops it |
+| `POST /api/elections/contests/:id/tie` | `election.run` | EL-10: the lot for the tie the count is waiting on, `how: 'app'` (a cryptographic draw) or `'room'` with `chosen` |
+| `GET /api/elections/contests/:id/count` | `count.view` | Screen 15: the latest count, every stage, and the options' ballot names |
+
+**A count.** Allowed once the election is closed. If anyone voted in person, paper entry must be marked finished (C1). Withdrawn contests and shows of hands have no count (C7). The count reads every ballot of the contest, hashes them sorted into `ballot_digest`, and stores the stages and outcome with the method and version. A count that stops for a tie stores nothing. A second count is a recount: a new row whose `recount_of` names the latest one. If a recount of the same ballots, by the same version, gives a different outcome, it throws rather than storing (C4). Each count and each lot is logged with numbers only.
+
+**Ties (C5).** STV first looks back to the earliest stage at which the tied options had different votes. That decides both which surplus goes first (the higher) and who is excluded (the lower). A tie still left stops the count with `tieNeeded: { stage, among, purpose }`. A lot is stored against that stage and set of options, and the count uses it when run again. For an exclusion the lot names the one kept, and a three-way tie takes two lots. For a surplus it names the one transferred first, and for marks the one elected.
+
+### Where this differs
+
+- **The Scottish ward references wait.** The test plan asks for two 2022 Scottish council wards, whose full ballot data the councils publish, to be reproduced stage by stage. The slice ships hand-worked references instead (`tests/unit/counting.test.ts`): the textbook food election, truncation, a last-parcel surplus, the backward tie-break, a lot, RON, and running out of candidates. Adding the two wards' published data as fixtures is a follow-up.
+- **A tie draw is keyed by stage and the tied set,** not by count. A recount reaches the same tie at the same stage and reuses the draw, so the outcome holds.
+- **Order of simultaneous election.** Two candidates reaching the quota in one stage are recorded in order of votes, then by the earliest stage they differed, then by id. No lot is drawn for the order alone.
+
+## Declaring and final results (EL-11)
+
+**Routes.**
+
+| Route | Who | Story |
+| --- | --- | --- |
+| `POST /api/elections/:id/declare` | `election.run` on the election | EL-11, D1: every contest's result at once |
+| `GET /api/elections/:id/results` | As the election's page: public where results are public, otherwise those who meet the electorate, and the console | Screen 9, from declaration: each contest's result, the elected by ballot name, unfilled seats, turnout and those entitled at close |
+
+**Declaring.** Allowed once the election is closed. Every contest still standing gets a provisional result in the one unit, so none is known early:
+- a seat contest without RON and with no more valid candidates than seats is returned unopposed with no count (E6), and the paper leaves it off;
+- a show of hands takes its latest tally (C7);
+- every other contest takes its latest count, and declaring is refused while one is uncounted.
+
+RON is taken out of the elected and counts as an unfilled seat. The quorum is checked on turnout, a share being of `eligible_at_close` in hundredths of a per cent. An inquorate election leaves every seat unfilled and every motion not carried (C6). The election moves to declared, the log counts contests and turnout, and `elections.election.declared` is announced for the notices (EL-22).
+
+**Final.** The clock makes every provisional result final once the challenge window has passed for all of them and none has a challenge open (D4). The election moves to final, and `elections.election.final` is announced. In the same unit each result whose contest has a subject is applied to it (D6, EL-26, below). The challenges themselves (EL-25) come with their story.
+
+### Where this differs
+
+- **Unopposed returns leave the paper.** E6 says such a contest has no ballot, so the paper (screen 6) leaves it off and nobody casts for it.
+- **The quorum share's unit.** `quorum_value` for a share is in hundredths of a per cent (5000 is half), the same scale as `LIMITS.share`.
+
+## Electing to a post (EL-26, D6)
+
+A seat contest may name what it fills, its **subject**, as `subject_ref` (`<kind>:<record id>`). The kinds are the contributions to the code point `elections.subject` (contract in `server/points/subject.ts`), and only those of modules that are on are offered. Governance contributes `governance.post` (GV-18).
+
+- **Picking one.** The contest form's **What it elects to** lists every subject on offer (`GET /api/elections/subjects?q=`, for `elections.election.manage`), grouped by kind, with "A position named in words" for none. Choosing one hides Seats: the subject's seats are used. The contest's candidate rules default to the subject's when the contest gives none. A motion, or a subject nobody offers now, is refused with `elections.contest.subject`.
+- **Declaring tries it.** Declaring runs each subject's `apply` in a unit that is never committed, so a clash (a seat the winner cannot take) refuses the declaration with the subject's own words, naming both people. The election stays closed until it is put right.
+- **Final applies it.** The unit that makes the results final also applies each quorate result with a subject: the subject's statements, `applied = 1` guarded on `state = 'final' AND applied = 0`, an `applied` log entry and an audit entry on `elections.result`. Each result is tried first in a scratch unit; one whose subject refuses, or whose module is off, is made final and left unapplied rather than holding the others back.
+- **Applying later.** The results tab shows "Terms started in {post}" or "Not applied" under a final result with a subject, and the returning officer (`elections.election.run`) has **Start the terms**, `POST /api/elections/results/:id/apply`. It refuses a result that is not final, already applied or inquorate (`elections.result.applied`), and one whose subject's module is still off (`elections.result.no-subject`).
+- **Who records it.** The terms are recorded by the returning officer in office (`elections.result.no-officer` if there is none) or, applied later, by whoever applies.
+
+### Where this differs
+
+- **A code point, not a data point.** `elections.subject` is declared `point({ kind: 'code', contract: 'subject' })`; a contribution's default export is the subject object and its id is the kind. There is no `defineElectionSubject`.
+- **The result carries `by`.** Part 5's `result` gains `by`, the account the subject records the change under, since Governance's terms need a person who recorded them.
+- **Declaration checks, final applies.** D6 places `apply` at final only; trying it at declaration as well is what lets a clash refuse while it can still be put right.
+
+## Screens (the gate)
+
+The gate's screens use the kit's page types, and every refusal a voter or candidate meets is worded from the catalogue (`elections.refusals.*`), so "You aren't on the register for this election." is followed by the source's own reason, and "You've already voted in this election." replaces the server's code.
+
+| # | Screen | Page | As built |
+| --- | --- | --- | --- |
+| 12 | Elections | `/console/elections` | Title, state, voting window and turnout; New election for managers |
+| 13 | New election | `/console/elections/new`, and `/console/elections/[id]/edit` | One form (`PageForm`): title, notice, the four timetable times in the theatre's zone, and the quorum. A share is typed as a percentage. It saves a draft and opens it |
+| 14 | Election overview | `/console/elections/[id]` | `PageRecord`: the timetable as a timeline beside the tabs with what happens next, Publish the notice for the returning officer, Change details and Cancel the election (with a reason) for managers |
+| 14a | Contests tab | as 14 | Add, change and withdraw (a draft's are deleted) a seat contest or a motion |
+| 14b | Nominations tab | as 14 | Grouped by seat contest; Valid, and Reject with the reason inline |
+| 14d | Count tab | as 14 | Run the count or Recount per contest, the stage table, the tie panel (Draw lots in the app, Record a lot drawn in the room), and Declare once every contest that needs a count has one. Unopposed contests and shows of hands are said to need none |
+| 14e | Results tab | as 14 | What was declared, as screen 9 shows it |
+| 14f | Log tab | as 14 | The log as a timeline, newest first, numbers and roles only |
+| 14 | Officials tab | as 14 | Appoint by account search with a role; stand down |
+| 2 | An election | `/elections/[id]` | Notice, timetable, contests, and candidates with manifestos from the close of nominations; Vote, Stand and Results as the state allows |
+| 3 | Stand for election | `/elections/[id]/stand` | Contest, ballot name, and a manifesto with a live count against `elections.nominations.manifesto-length`, hidden when it is 0 |
+| 6 | Ballot paper | `/elections/[id]/vote` | One contest per step below 1024 pixels and all on one page above, with a side panel; then the review ("Cast my vote"). STV takes an order (`SortableList`, with arrow keys on the handle and Move up and Move down in the row's menu); plurality and approval take ticks; a motion takes yes, no or abstain. Every contest can be left blank |
+| 7 | Voted | as 6 | The receipt code, once, with Copy |
+| 8 | Check a receipt | `/elections/receipt` | A code in, the election's and contests' titles out |
+| 9 | Results | `/elections/[id]/results` | Per contest: elected, unfilled seats, carried or not, quorate; turnout and those entitled at close |
+| 11 | Your elections | `/account/elections` | The person's nominations and their states, with any reason for a rejection. The account entry shows only to someone with a nomination (`core.count` `elections.mine`) |
+
+**Route changes.** `GET /api/elections` now also answers `mayManage`, and each election's `turnout` (`{ voted, entitled }`, entitled only once counted at close) for whoever holds `elections.count.view` on it, or `null`. The routes' input schemas moved to `server/input.ts`, which imports no server code, so the forms check with the same schemas; no shape changed.
+
+### Where this differs
+
+- **Voted is not its own address.** The receipt code is shown once, so the voted state is drawn on the ballot paper's page after casting rather than at `/elections/[id]/voted`, where a reload or the browser's history would lose or keep it.
+- **Already voted does not say the channel.** The paper route refuses with `elections.already-voted` and no channel, so the words stop at "You've already voted in this election." until in-person voting (EL-27) adds one.
+- **My elections lists nominations only.** What a person can vote in and has voted in needs a route of its own.
+
+### Still to come
+
+The four-step wizard for screen 13 (electorate and register mode, contests and officials as steps), the register tab (14c), challenges, making final and voiding on the results tab, the elections index (screen 1), nominating someone else and answering a request (screens 4 and 5), the count stages page (screen 10), the meeting desk (screen 15), reordering contests by drag and drop, and notices (EL-22) with the first-release stories.

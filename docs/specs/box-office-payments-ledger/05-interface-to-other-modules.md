@@ -31,7 +31,8 @@ Every service that writes takes the caller's unit of work and adds statements to
 | Service | Kind | Does |
 | --- | --- | --- |
 | `createIntent(unit, { parts, currency, channel, expiresAt, sessionId? })` | write | Adds an open intent and one part for each entry of `parts`, each `{ owner: { module, record }, amountMinor }`. The intent's amount is the sum of its parts. Refused in the batch if any of those records already has an open intent |
-| `collect(unit, { parts, currency, expiresAt })` | write | The online counterpart of the till, for an owner with its own checkout page such as a membership fee: `createIntent` on the online channel. The page then calls `startAttempt` with the intent it returns |
+| `collect(unit, { parts, currency, expiresAt, extras?, accountId? })` | write | The online counterpart of the till, for an owner with its own checkout page such as a membership fee: `createIntent` on the online channel. The page then calls `startAttempt` with the intent it returns |
+| `checkoutOffers(context)`, `extrasSummary(context, extras)`, `extraLines(parts)` | read | Checkout extras (FR-03): what other modules offer in an owner's online payment, the chosen extras' basket lines and what they add, and their lines for the owner's confirmation. `collect` with `extras` (each `{ extra, input }`) asks each extra to prepare its own part after the owner's, then attaches it; it returns `amountMinor`, what the buyer pays in all. With no extras, or none chosen, `collect` is as before |
 | `cancelIntent(unit, intentId)` | write | Guarded: no attempt pending, unknown or succeeded |
 | `startAttempt(intentId, { method, providerAccountId, readerId?, amount? })` | `externalCall` | Writes the attempt, calls the provider through the kit's `externalCall`, and records what came back. Returns what the screen needs next: a redirect, a client secret, "waiting for the reader", or nothing for cash |
 | `answerAttempt(unit, attemptId, answer, source)` | write | Records an answer in the caller's unit of work: the webhook job, the reconcile task or the attest route creates it. If the answer completes the intent, every part's settle handler adds to the same unit |
@@ -39,6 +40,10 @@ Every service that writes takes the caller's unit of work and adds statements to
 | `intentStatus(intentId)` | read | State, amounts paid and refunded by part, and whether anything is pending or unknown |
 | `methodsFor(channel)` | read | The payment methods on offer, from active provider accounts and their capabilities |
 | `openSession(unit, …)`, `closeSession(unit, …)` | write | Till sessions |
+| `recordDisbursement(unit, { owner: { module, record }, amountMinor, method, paidOn, reference?, payeeId? })` | write | Records money already paid out against the owner's record (P-A1): calls the owner's `payments.disbursement` handler and posts one transfer with the purpose `disbursement`. Never sends money |
+| `reverseDisbursement(unit, id)`, `disbursementsOf({ module, record })` | write, read | Undo one recorded by mistake, once; list a record's payments with whether each was reversed |
+| `recordDisbursements(unit, { owner, parts, method, paidOn, reference? })`, `payeeOfRecord({ module, record })` | write, read | One payment covering several of an owner's records, one disbursement each, paid to each record's payee when details are held; whom a record pays, masked. Behind `POST /api/payments/disbursements` and `GET /api/payments/disbursements/payees` (`payments.disbursement.record`), which a soft-dependent owner such as Budgets calls from its screens |
+| `savePayee(unit, party, details)`, `clearPayee(unit, party)`, `payeeFor(party)`, `maskedPayees(ids)`, `readPayee(unit, id)` | write, read | Bank details, sealed. `payeeFor` and `maskedPayees` give only the first letter and last two digits; `readPayee` gives them in full and audits the read, for a caller that has checked `payments.payee.read` |
 
 `startAttempt` is the only service here that commits on its own, and it does so through `externalCall`, because a call to a provider cannot sit inside a database batch. Payments' manifest declares each provider's calls under `calls`, as Foundations requires. `answerAttempt` is an ordinary write: the answer, the settlement and the posting are one batch in the caller's unit of work.
 
@@ -59,8 +64,10 @@ Every service that writes takes the caller's unit of work and adds statements to
 | Point | Kind | A contribution is |
 | --- | --- | --- |
 | `payments.provider` | code | A payment provider. Contract below |
-| `payments.settlement` | code | An owner module's handlers for its parts: `settle(unit, part)` and `refunded(unit, part, refund)`. Each adds its own statements and returns its ledger entries. Box office contributes one for orders; Bar and Membership fees contribute their own |
+| `payments.settlement` | code | An owner module's handlers for its parts: `settle(unit, part)` and `refunded(unit, part, refund)`. Each adds its own statements and returns its ledger entries; an entry may name the tax code its amount includes (`taxCode`), and Payments splits the VAT out (FIN-07). Box office contributes one for orders; Bar and Membership fees contribute their own |
 | `payments.desk-basket` | code | A module's panel in the till, with `prepare` and an optional `attach`. Contract under "One payment with several owners" below |
+| `payments.checkout-extra` | code | Something optional another module offers in an owner's online payment, as its own part (FR-03): `offer(context)` returns null or `{ label, panel, order }`, `summary(input, context)` the basket line, `prepare(unit, input, context)` the part or null for none chosen, an optional `attach`, and `confirmationLine(record)` for the owner's confirmation page and email. Components live in a layer's `app/checkout-extras/`. An owner is never offered its own module's extra. Fundraising contributes the gift card |
+| `payments.disbursement` | code | An owner module's handlers for money paid out against its records (P-A1): `settle(unit, part)` marks the record paid and returns its debits totalling the amount, `reversed(unit, part)` marks it owed again, and an optional `payee(record)` names whom it pays. One per module; Budgets contributes one for claims and Invoices one for bills |
 | `finance.system-account` | data | A ledger account a module posts to: `{ key, name, kind, taxCode? }`. Finance creates it locked, keyed `<module>.<key>` |
 
 **The provider contract.** A provider declares what it can do and implements only that.
@@ -220,7 +227,7 @@ An account merge needs no listener. Identity moves or aliases every row from the
 
 | Type | Sent to | When |
 | --- | --- | --- |
-| `box-office.order-confirmed` | the buyer | Confirmed, with tickets |
+| `box-office.order-confirmed` | the buyer | Confirmed, with tickets, and a line thanking the buyer for each checkout extra paid with them (`gifts`, a space when there is none) |
 | box-office.reservation-confirm | the buyer | The link a buyer who is not signed in must press before their basket becomes a reservation (part 3, "Confirming by email"). Email only: the link is a sealed variable. Sent with notifyAddress to the address the basket holds, because no account exists until the link is pressed. A sealed message cannot be sent again once cleared, so "send it again" issues a new link |
 | `box-office.order-reserved`, `box-office.reservation-reminder`, `box-office.reservation-released` | the buyer | Reserved, by email only because it carries the desk code and the order's link, both declared as sealed variables (Core part 4, "A variable that carries a secret"); the reminder with the amount due; released unclaimed |
 | `box-office.order-cancelled` | the buyer | Lines cancelled, with any refund; email and inbox |
@@ -248,6 +255,7 @@ All are on the audience side except the two staff alarms, and all are service me
 | `payments.expire-intents` | task, every 5 minutes | Expires open intents past `expires_at` with no attempt pending or unknown, and calls `release` for each part. The backstop for a sale prepared and never paid |
 | `payments.fetch-fees` | task, daily | Fees and payouts from providers that report them |
 | `payments.prune-webhooks` | task, daily | Deletes webhook rows past retention |
+| `payments.prune-payees` | task, daily | Clears bank details unused for `payments.payees.keep-for`, keeping the row |
 | `box-office.cancel-order` | job | One order of a bulk cancellation |
 | `box-office.send-tickets` | job | Builds and sends one order's tickets |
 | `payments.handle-webhook` | job | Processes one stored webhook event |

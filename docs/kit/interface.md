@@ -63,7 +63,7 @@ contributes: {
   itself, has none.
 - `section` is `everyday` or `setup`; everyday entries come first in a group.
 - An entry shows only to someone holding one of its abilities (or any signed-in person, for an
-  account entry with none). `match` widens the addresses an entry covers.
+  account entry with none). `match` widens the addresses an entry covers; a `match` ending in a slash covers only the pages beneath it, so an `unlisted` entry can give a record's own pages wider abilities than its list.
 - Every page of settings gets an entry without declaring one (see "Pages of settings" in the kit
   README). A module's own page of settings is the Settings tab of its page in Admin
   (`/admin/modules/<module>`), so a module that is off takes its settings with it. No page of settings
@@ -263,6 +263,10 @@ its icon and both stay on one row. Archived or finished records go below the oth
   data a screen loads (it is `useFetch` with the same options) and `useNuxtApp().$api(path, options)`
   for an act. A request the server refuses with "confirm it is you" opens the dialogue in place and is
   sent again once the person confirms, so a screen writes nothing for that.
+- **Uploads** to a module's own file route go through `useFileUploads(url, notAdded)`: `upload(event)`
+  sends each file chosen in a file input as the body, with its name in the query, keeps going past a
+  refusal and holds the last one, worded by `notAdded`, in `problem`. Budgets' receipts and a grant's
+  files use it.
 - **Layouts** follow the address: a page under `/console` or `/members` gets that shell's layout with
   no `definePageMeta`. A page that names a layout itself keeps it.
 - **Focus** moves to `main#main` after a navigation to another page, and stays where it is when only
@@ -335,7 +339,8 @@ the server for actions and sources when it is first opened, not on every page.
   tabs come from `core.record-tab` (`{ id, record, ability, component, order, count? }`): a component in
   the module's `app/record-tabs/` folder that receives `recordId` and nothing else, labelled by
   `<module>.record-tabs.<name>.label`. A tab the viewer may not open, or of a module that is off, is
-  absent. The history panel reads the record's audit entries through `GET /api/core/history`, which
+  absent. Productions' members workspace takes tabs the same way from `productions.workspace-tab`,
+  with the component in the module's `app/workspace-tabs/` folder receiving `productionId`. The history panel reads the record's audit entries through `GET /api/core/history`, which
   needs the ability `core.history.view`.
 - **Tabs, one style per level.** Tabs that divide a page (a record's tabs, a module's page in Admin,
   the settings window, a list's views) are `UTabs` with `variant="link"`: underlined, each label in
@@ -350,6 +355,13 @@ the server for actions and sources when it is first opened, not on every page.
   sort overdue, today, information; a card whose count is zero is absent. With nothing waiting the page
   says so and offers up to three of the viewer's quick actions. The members', Tonight and Admin homes
   use it.
+- **Shell tools.** A button a module puts in a shell's top bar beside the others (the console's
+  bar, the members' bar, a Live page's strip) is a `core.shell-tool` contribution (`{ id, component,
+  shells, ability?, shellsSetting? }`): a component in the module's `app/shell-tools/` folder that
+  receives `shell`. `navigationFor` returns the tools for the shell asked about, and `ShellToolButtons`
+  draws them. `shellsSetting` names a list setting that narrows `shells` on a site. Governance's Send
+  feedback is one. `useRecentFailures()` keeps the last ten requests `$api` saw fail (method, path
+  without its query, status, time) in the page's state, for a tool such as feedback to send on.
 - **`ConsoleHome`** (UI-16): the console's home. Top to bottom: the queue (`HomeCards`, only when
   something is waiting, with no empty panel otherwise); up to six of the viewer's quick actions
   (`core.quick-action`, by `order`); then a grid of headline figures from `core.home-figure`. A figure
@@ -467,10 +479,15 @@ sessions. It takes:
   works them out from the theatre's first day of the week (`core.organisation.week-start`).
 - `items`: `CalendarItem`s. Each names the operating day it belongs to (`day`, and `lastDay` for one
   over several days), its times or none for all day, the day view's `column`, a colour from 1 to 8,
-  its state as `{ label, edge }`, and where acting on it goes (`to`).
+  its state as `{ label, edge }`, where acting on it goes (`to`), and `movable` for one the viewer
+  may drag to another day in the week view.
 - `columns`: the day view's columns, such as spaces. An item with no column spans them all.
 
-It emits `day` when a day is chosen, to open the day view.
+It emits `day` when a day is chosen, to open the day view, and `move` (`{ id, day }`) when a movable
+item is dropped on another day of the week; the page does the moving and must offer an equal way that
+is not dragging, such as the record's own day field. Dragging is by pointer or finger only. Its `day-note` slot (given `{ day }`) puts a
+line under each day's heading in the week and list views, such as the Rehearsals planner's strip of
+who is away.
 
 Four rules:
 
@@ -569,8 +586,9 @@ a layout, not a shell, and it has no navigation of its own.
 - **The Tonight hub** (`/live`) lists the performances of the theatre's operating day (so a show
   that runs past midnight stays until `core.locale.day-start`), each with its start time and the
   figures modules give for it through `core.tonight-figure` (`label`, `ability`, `order`,
-  `read(performanceId)` → `{ value, state, unit?, to? }`; a currency `unit` makes the value money in
-  minor units): Box office gives sold, not yet paid, in, still to come and seats left, Payments
+  `read(performanceId)` → `{ value, state, unit?, to? }`, or null to say nothing for that
+  performance; a currency `unit` makes the value money in minor units): Box office gives sold, not
+  yet paid, in, inside (drop-in only), still to come and seats left, Payments
   what the tills have taken. The hub reads them again every 30 seconds while open. On a day with
   no performance the route also answers `next` (the first scheduled performance after today) and the
   hub says "Next: The Lighthouse Keeper, Sun 22 Nov, 19:30, Main house". The screens' tiles follow. Someone whose only work is in live mode who opens the console is sent here.
@@ -583,6 +601,17 @@ a layout, not a shell, and it has no navigation of its own.
   shows the title, the context, whether the device is online and the way out: an arrow back to the
   Tonight hub at the start from a screen, and on the hub a worded ghost "Leave" button (named "Leave
   live mode") at the end, after the connection state, back to the console, members' area or My account.
+- **Practice** (Practice mode, PM-S3). Every live page is also served under `/practice/live/...`,
+  the same page in a frame that `app.vue` draws round every `/practice` page: a banner, "Practice ·
+  not real", that cannot be dismissed or scrolled away, a 4-pixel border in the warning colour round
+  the whole viewport, a title starting "Practice ·", and "Practice: not valid" on printed pages. A
+  sticky strip sits under the banner through `--practice-banner`. On a practice page `$api` sends the
+  practice mark (`PRACTICE_HEADER` in `shared/practice.ts`), on the server render too, so a live page
+  needs nothing of its own; its links to `/live/...` open in the frame, and a page outside the
+  scenario's `routes` is not opened (PM-S5). `useLiveData`, `useLiveQueue` and `useRealtime` keep a
+  practice tab's copies, waiting writes and rooms apart from the real ones. A live screen a scenario
+  covers offers "Practise this screen" in its strip, and the Tonight hub a "Practise" button, to
+  someone a course opens it to.
 - **The till** (`/live/till`, Payments) is the combined till for show nights: every
   `payments.desk-basket` panel the seller may use, as tabs over one basket and one payment.
   `?only=box-office` (a comma list of modules) narrows it to those panels, which is how the
@@ -642,6 +671,48 @@ office's "Tickets held 8:41" while a basket is held. It names a global component
 `layouts/default.vue` draws each name it can resolve and leaves out the rest. The component draws
 nothing when it has nothing to say. On a phone, while such an item shows a link, it takes the place of
 the signed-out Sign in icon, which the menu repeats.
+
+## What other modules add to the public site
+
+Public-site declares five points for a module that adds to, or reshapes, the public site (spec 15,
+C-69 to C-73), and core declares one for billing lines (C-75). Each is a code contribution, a file
+under the module's `server/contributions/<point>/`, typed by the contract in the owner's
+`server/points/`. A contributor that throws counts as not applying, so the theatre's own site always shows.
+
+| Point | Contract | What it does |
+| --- | --- | --- |
+| `public-site.production-section` | `{ component, order?, appliesTo(productionId) }` | A block after the credits on a show's page. |
+| `public-site.venue-section` | `{ component, order?, appliesTo(venueId) }` | A block at the end of a venue's page. |
+| `public-site.front-page` | `{ component, appliesWhen() }` | Draws `/` in place of the theatre's `index.md`. The first applying contributor wins. |
+| `public-site.menu` | `{ order?, entries(), footer(), appliesWhen() }` | Menu and footer entries `{ labelKey, to, order? }`, placed before the theatre's own. |
+| `public-site.production-address` | `{ base, appliesWhen() }` | Show pages live at `/<base>/<slug>`; `/whats-on` and `/shows` redirect there (302). |
+| `core.public-lines` | `{ read(productionId) }` returning `{ text, placement, order? }[]` | Plain billing lines under the title, in the credits or at the foot of a show's page, cut to 200 characters. |
+
+A section's component lives in the module's `app/public-sections/` folder, which is registered
+globally; it receives `productionId` or `venueId` and fetches its own public data. The front page's
+component is any global component. A module that moves show pages owns the page at its base, which
+renders `<PublicSiteProduction :slug prefix="<base>" />`; the canonical link and the sitemap follow
+the base, while emails and other links rely on the redirect. More than one applying contributor for
+the front page or the address gives a health warning; the first in manifest order is used.
+
+The public-site plugin reads `/api/public-site/shape` once, before the first page with the default
+layout, into core's `usePublicShape()`, which `layouts/default.vue` and the catch-all page read.
+
+## A season's own public words
+
+A module may give a season its own public words (C-67), such as a festival calling its productions
+"events". It contributes to `core.public-wording` (`{ appliesTo(seasonId), terms }`, the contract in
+`layers/core/server/points/public-wording.ts`), where `terms` maps any of production, productions,
+performance, performances, season, seasons, company and companies to a translation key holding the
+word in lower case, or to the word itself where no catalogue has that key. `terms` may instead be
+`terms(seasonId)`, for words kept per season (a festival keeps its own on its row). `publicWordingFor(seasonId)`
+from `#modules/core` answers the first applying contributor's terms, or null; a contributor whose
+`appliesTo` or `terms` fails counts as not applying. The public production and season answers carry it as `wording`.
+
+On a public page, `usePublicWords(() => answer.wording)` gives `word(term)` and `Word(term)` (to open
+a sentence); a string that names one of these words takes it as a parameter, such as
+`"About the {production}"`. Staff screens never use them. Two contributors applying to one season
+give a health warning, and the first in manifest order is used.
 
 ## Seams for Identity
 

@@ -8,7 +8,7 @@ import { createUnit } from './unit'
 import { isEnabled, enabledModules } from './modules-store'
 import { useSetting } from './settings-store'
 import { nowMs, localDateOf, localParts, instantOfLocal, previousDate } from './clock'
-import { dispatch, type Lane } from './dispatch'
+import { dispatch, setStoreJobRunner, type Lane } from './dispatch'
 import { log } from './log'
 import { isRefusal, Refusal } from './refusal'
 import type { TaskDecl, Weekday } from './manifest'
@@ -30,6 +30,7 @@ interface JobRow {
   deferrals: number
   max_attempts: number
   run_after: number
+  origin_unit_id: string | null
 }
 
 /** Queues a job in a unit of its own, for code that has no unit. Inside a unit, use unit.enqueue. */
@@ -59,19 +60,20 @@ export async function runJob(jobId: string): Promise<JobOutcome> {
   // A job of a switched-off module waits, unclaimed, until the module is on again (M4).
   if (row.module_id && !(await isEnabled(row.module_id))) return 'waiting'
 
-  const claim = await env.DB.prepare("UPDATE core_jobs SET state = 'running', attempts = attempts + 1, started_at = ? WHERE id = ? AND state = 'queued'").bind(at, jobId).run()
+  const claim = await env.DB.prepare("UPDATE core_jobs SET state = 'running', attempts = attempts + 1, started_at = ? WHERE id = ? AND state = 'queued'").bind(at, jobId).run() // outside-unit: the job runner's own bookkeeping
   // The claim's own condition (still queued) makes it at most one row; triggers could only add to the count.
   if (!(claim.meta.changes > 0)) return 'skipped'
   const attempts = row.attempts + 1
   const payload = JSON.parse(row.payload)
-  if (row.kind === 'task') await env.DB.prepare('UPDATE core_task_runs SET started_at = ?, job_id = ? WHERE task = ? AND due_at = ?').bind(at, jobId, row.name, payload.dueAt).run()
+  if (row.kind === 'task') await env.DB.prepare('UPDATE core_task_runs SET started_at = ?, job_id = ? WHERE task = ? AND due_at = ?').bind(at, jobId, row.name, payload.dueAt).run() // outside-unit: the job runner's own bookkeeping
 
   let deferred: string | undefined
   let delay = 0
   try {
     const handler = handlerFor(row) as any
     if (!handler) throw new Error(`No handler for ${row.kind} ${row.name}`)
-    await runInContext({ env, actor: { kind: 'job' }, module: row.module_id ?? undefined, cache: {} }, async () => {
+    const source = { kind: row.kind, name: row.name }
+    await runInContext({ env, actor: { kind: 'job' }, module: row.module_id ?? undefined, cache: {}, source, originUnitId: row.origin_unit_id ?? undefined }, async () => {
       const unit = createUnit()
       const view = unit.view()
       if (row.kind === 'listener') {
@@ -116,11 +118,13 @@ export async function runJob(jobId: string): Promise<JobOutcome> {
   }
 }
 
+setStoreJobRunner(runJob)
+
 /** Puts a job back unrun: nothing it did is kept, the attempt is given back, and it waits longer each time. */
 async function deferWhole(env: KitEnv, row: JobRow, reason: string): Promise<JobOutcome> {
   const base = await useSetting('core.jobs.backoff') as number
   const delay = Math.min(base * 2 ** (row.deferrals ?? 0), 43_200) // not-policy: the longest delay a queue accepts
-  await env.DB.prepare("UPDATE core_jobs SET state = 'queued', attempts = attempts - 1, deferrals = deferrals + 1, run_after = ?, last_error = ? WHERE id = ? AND state = 'running'").bind(nowMs() + delay * 1000, `deferred: ${reason.slice(0, 200)}`, row.id).run() // not-policy: seconds to milliseconds; keeps the row small
+  await env.DB.prepare("UPDATE core_jobs SET state = 'queued', attempts = attempts - 1, deferrals = deferrals + 1, run_after = ?, last_error = ? WHERE id = ? AND state = 'running'").bind(nowMs() + delay * 1000, `deferred: ${reason.slice(0, 200)}`, row.id).run() // not-policy: seconds to milliseconds; keeps the row small // outside-unit: the job runner's own bookkeeping
   await dispatch([{ jobId: row.id, lane: row.lane, delaySeconds: delay }])
   log.info('core.jobs.deferred', { jobId: row.id, job: row.name, deferrals: (row.deferrals ?? 0) + 1, delay, reason })
   return 'deferred'
@@ -141,7 +145,7 @@ async function fail(env: KitEnv, row: JobRow, attempts: number, message: string)
   }
   const base = await useSetting('core.jobs.backoff') as number
   const delay = Math.min(base * 2 ** (attempts - 1), 43_200) // not-policy: the longest delay a queue accepts
-  await env.DB.prepare("UPDATE core_jobs SET state = 'queued', run_after = ?, last_error = ? WHERE id = ? AND state = 'running'").bind(at + delay * 1000, error, row.id).run() // not-policy: seconds to milliseconds
+  await env.DB.prepare("UPDATE core_jobs SET state = 'queued', run_after = ?, last_error = ? WHERE id = ? AND state = 'running'").bind(at + delay * 1000, error, row.id).run() // not-policy: seconds to milliseconds // outside-unit: the job runner's own bookkeeping
   await dispatch([{ jobId: row.id, lane: row.lane, delaySeconds: delay }])
   log.warn('core.jobs.retrying', { jobId: row.id, job: row.name, attempts, delay, error })
   return 'retrying'
@@ -222,7 +226,7 @@ export async function runScheduler(at = nowMs()): Promise<string[]> {
 export async function sweepJobs(at = nowMs()): Promise<{ reset: number, resent: number }> {
   const { env } = useContext()
   const timeout = await useSetting('core.jobs.timeout') as number
-  const reset = await env.DB.prepare("UPDATE core_jobs SET state = 'queued', run_after = ?, last_error = 'Stopped without finishing; queued again' WHERE state = 'running' AND started_at < ?").bind(at, at - timeout * 1000).run() // not-policy: seconds to milliseconds
+  const reset = await env.DB.prepare("UPDATE core_jobs SET state = 'queued', run_after = ?, last_error = 'Stopped without finishing; queued again' WHERE state = 'running' AND started_at < ?").bind(at, at - timeout * 1000).run() // not-policy: seconds to milliseconds // outside-unit: the job runner's own bookkeeping
   const overdue = await env.DB.prepare("SELECT id, lane, module_id FROM core_jobs WHERE state = 'queued' AND run_after <= ? ORDER BY run_after LIMIT 100").bind(at - MINUTE).all<{ id: string, lane: Lane, module_id: string | null }>() // not-policy: a batch per minute
   const on = await enabledModules()
   const messages = overdue.results.filter(j => !j.module_id || on.has(j.module_id)).map(j => ({ jobId: j.id, lane: j.lane }))

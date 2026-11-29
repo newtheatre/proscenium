@@ -85,6 +85,10 @@ The gate is the proof that two people cannot hold the same room at once, across 
 | SP-46 | an administrator | setup and clear-down time added around bookings in a room | the next group is not waiting in the corridor | none |
 | SP-47 | an administrator | a weekly limit on hours per person or per production | no one show takes the building | none |
 | SP-48 | a duty manager | "what is in each room now" on the live screen | I can find people in an emergency | Front of house, Interface's live mode |
+| SP-49 | an administrator | to make an inventory item, such as the van or a projector, a bookable resource | members book kit as they book a room | Inventory INV-40 |
+| SP-50 | an administrator | a bookable item to take its name, venue and requirements from the item, and never to be booked while it is lent out | the diary and the store agree | Inventory B2 |
+| SP-51 | a department lead | no loan of a bookable item over its confirmed bookings | a booking and a loan never overlap | Inventory INV-41, C5 |
+| SP-52 | a member who booked kit | to be told, and the booking cancelled, when the kit goes out of service or is disposed of | I am not left expecting it | Inventory B4 |
 
 ## Order of work
 

@@ -157,6 +157,13 @@ export function checkTranslations(modules: Loaded[], registry: any): string[] {
     }
     for (const tab of contributed('core.record-tab')) need(`${id}.record-tabs.${String(tab.id).slice(id.length + 1)}.label`, 'the record tab\'s label')
     for (const source of contributed('core.search-source')) need(`${id}.records.${String(source.record).slice(id.length + 1)}`, 'the name of the kind of record the search finds')
+    // The Figures catalogue explains every figure to a new reader, so none may go without (REP-17).
+    for (const point of ['core.measure', 'core.person-measure']) {
+      for (const figure of Object.values<{ label: string }>(m.handlers?.contributions?.[point] ?? {})) {
+        need(figure.label, 'the figure\'s name')
+        need(`${figure.label}.help`, 'what the figure counts, for the Figures catalogue')
+      }
+    }
     const hasSettings = [...(registry.settings as Map<string, any>).values()].some(s => s.module === id)
     if (hasSettings && id !== 'core' && !contributed('core.navigation-group').length && !contributed('core.navigation').some((e: any) => e.group)) need(groupLabelKey(id, id), 'the label of the console group its settings page sits in')
     const sections = new Set<string>()
@@ -221,8 +228,10 @@ export function checkAbilities(modules: Loaded[], registry: any): string[] {
     for (const file of moduleFiles(m)) {
       const text = readFileSync(file, 'utf8')
       for (const [, name] of text.matchAll(/(?:can|requireAbility)\([^,]+,\s*['"]([^'"]+)['"]/g)) required.add(name!)
-      // A requirement source's guards: the kit checks them on every check and holder() call.
-      for (const [, name] of text.matchAll(/\b(?:checkAbility|holderAbility):\s*['"]([^'"]+)['"]/g)) required.add(name!)
+      // A requirement source's guards, and a document kind's sign-off and create abilities: checked through can().
+      for (const [, name] of text.matchAll(/\b(?:checkAbility|holderAbility|signOffAbility|createAbility):\s*['"]([^'"]+)['"]/g)) required.add(name!)
+      // A figure names the ability its reader needs; core checks it on every read.
+      if (/contributions\/core\.(?:person-)?measure\//.test(file)) for (const [, name] of text.matchAll(/\bability:\s*['"]([^'"]+)['"]/g)) required.add(name!)
     }
   }
   for (const [key] of registry.abilities as Map<string, any>) if (!required.has(key)) problems.push(`abilities.${key}: is declared but nothing requires it`)
@@ -249,9 +258,9 @@ export function checkPolicyNumbers(modules: Loaded[]): string[] {
       if (file.includes('/server/db/')) continue
       lines(file).forEach((line, i) => {
         if (line.includes('not-policy') || /^\s*(\/\/|\/?\*)/.test(line)) return
-        // Strings and HTTP statuses are not policy.
+        // Strings, HTTP statuses and numbered SQL parameters (?3) are not policy.
         const stripped = line.replace(/(['"`])(?:\\.|(?!\1).)*\1/g, '""').replace(/status(Code)?:\s*\d{3}/g, '')
-        for (const [number] of stripped.matchAll(/(?<![\w.])\d[\d_]*(\.\d+)?(?![\w])/g)) {
+        for (const [number] of stripped.matchAll(/(?<![\w.?])\d[\d_]*(\.\d+)?(?![\w])/g)) {
           if (!['0', '1', '2'].includes(number)) problems.push(`${rel(file)}:${i + 1}: the number ${number} looks like policy; make it a setting, or mark the line // not-policy: why`)
         }
       })
@@ -261,7 +270,7 @@ export function checkPolicyNumbers(modules: Loaded[]): string[] {
 }
 
 /** The route a page file answers, with dynamic parts kept as `[name]`. */
-function pageRoute(pagesDir: string, file: string): string {
+export function pageRoute(pagesDir: string, file: string): string {
   const parts = file.slice(pagesDir.length).replace(/\.vue$/, '').split('/').filter(Boolean)
   if (parts.at(-1) === 'index') parts.pop()
   return `/${parts.join('/')}`
@@ -276,7 +285,7 @@ function pageRoute(pagesDir: string, file: string): string {
  */
 export function checkNavigation(modules: Loaded[], registry: any): string[] {
   const problems: string[] = []
-  const entries: { to: string, match?: string }[] = []
+  const entries: { to: string, match?: string, menu?: string }[] = []
   for (const m of modules) {
     for (const entry of ((m.manifest.contributes ?? {}) as Record<string, any[]>)['core.navigation'] ?? []) entries.push(entry)
   }
@@ -308,7 +317,8 @@ export function checkNavigation(modules: Loaded[], registry: any): string[] {
       const prefix = `/${(dynamic === -1 ? fixed : fixed.slice(0, dynamic)).join('/')}`
       // The core settings page answers /console/<module>/settings for every module with settings.
       if (route === '/console/[module]/settings') continue
-      if (!resolveEntry(entries, prefix)) problems.push(`${rel(file)}: the page ${route} has no navigation entry; contribute one to core.navigation whose \`to\` or \`match\` covers it`)
+      // The server's guard looks only at the entries of the page's own shell's menu.
+      if (!resolveEntry(entries.filter(e => !e.menu || e.menu === shell), prefix)) problems.push(`${rel(file)}: the page ${route} has no navigation entry in the ${shell} menu; contribute one to core.navigation whose \`to\` or \`match\` covers it`)
     }
   }
   for (const [screen, key] of screens) if (!routes.has(screen)) problems.push(`settings.${key}: its home is the screen ${screen}, which is not a page`)

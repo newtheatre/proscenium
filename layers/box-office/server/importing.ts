@@ -121,7 +121,7 @@ function release(unit: UnitView, orderId: string, importId: string): void {
   unit.add(sql`UPDATE box_office_claims SET state = 'released', released_at = ${at}, release_reason = 'staff'
     WHERE state = 'confirmed' AND hold_id IN (SELECT id FROM box_office_holds WHERE order_id = ${orderId})`)
   unit.announce('box-office.order.expired', { orderId }, { record: ['box-office.order', orderId] })
-  unit.audit({ action: 'release', record: ['box-office.order', orderId], detail: { importId } })
+  unit.audit({ action: 'state', record: ['box-office.order', orderId], detail: { importId, to: 'released' } })
 }
 
 /** Adds one booking to the unit as an order of this site. */

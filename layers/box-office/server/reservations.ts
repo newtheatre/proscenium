@@ -26,6 +26,7 @@ import { lineKey, unnamedLines, withSections } from './line-names'
 import { assertAgeConfirmed, liveLines, ORDER, RAN_OUT, visitFor, wordsFor, type LineRow, type OrderRow } from './orders'
 import { releaseTime, salesOf } from './setup'
 import { doorCodesForOrder, ticketNumbers } from './tickets'
+import { extrasOn, type ExtraLine } from './extras'
 
 export type PaymentTiming = 'pay-now' | 'reserve' | 'buyer-chooses'
 
@@ -91,6 +92,7 @@ export async function requestReservation(unit: UnitView, input: ReserveInput): P
   const at = nowMs()
   unit.add(sql`UPDATE box_office_orders SET confirm_token_hash = ${await hashOf(token)}, confirm_expires_at = expires_at, confirm_email = ${input.email}, confirm_name = ${input.name ?? null}, updated_at = ${at}
     WHERE id = ${order.id} AND state = 'basket' AND expires_at > ${at}`).expect(1, RAN_OUT)
+  unit.audit({ action: 'update', record: ['box-office.order', order.id], detail: { confirmAsked: true } })
   const words = await wordsFor(order, lines, order.total_minor)
   await notifyAddress(unit, 'box-office.reservation-confirm', {
     address: input.email,
@@ -182,6 +184,7 @@ async function reserve(unit: UnitView, order: OrderRow, lines: LineRow[], accoun
       confirm_token_hash = NULL, confirm_expires_at = NULL, confirm_email = NULL, confirm_name = NULL, booked_with = ${address ?? null}
     WHERE id = ${order.id} AND state = 'basket' AND expires_at > ${at} AND total_minor = ${order.total_minor}`)
     .expect(1, RAN_OUT)
+  unit.audit({ action: 'state', record: ['box-office.order', order.id], subject: accountId, detail: { to: 'reserved' } })
   // Every seat of the basket is still held: none lapsed and was taken while the buyer read their email.
   unit.add(sql`UPDATE box_office_claims SET state = 'confirmed', expires_at = NULL
     WHERE state = 'held' AND displaced_for_id IS NULL AND hold_id IN (SELECT id FROM box_office_holds WHERE order_id = ${order.id})`)
@@ -238,6 +241,8 @@ export interface OrderView {
    * so one can be sent on to someone else (Matt, 18 November). Never who else holds one.
    */
   passes?: { id: string, name: string, priceName: string, code: string | null, buyers: boolean }[]
+  /** What was paid for beside the tickets, such as a gift, each as its own module words it. */
+  extras?: ExtraLine[]
 }
 
 /** What the booking is for, so a page can lead with it. venueSlug is set when the venue has a public page. */
@@ -346,6 +351,7 @@ export async function orderByLink(key: OrderKey): Promise<OrderView | null> {
     tickets: await ticketsToShow(order),
     show: await showOf(lines.length ? lines : await everyLine(order.id)),
     passes: await passesBought(order),
+    extras: await extrasOn(order.intent_id),
   }
 }
 
@@ -425,6 +431,7 @@ export async function cancelFromLink(unit: UnitView, key: OrderKey, lineIds?: st
   const [cancellationId] = unit.insertSet(cancellations, [{ orderId: order.id, kind: 'customer', lineIds: ids, feeMinor: 0, by: null }])
 
   unit.announce('box-office.order.cancelled', { orderId: order.id, cancellationId: cancellationId! }, { record: ['box-office.order', order.id] })
+  unit.audit({ action: 'state', record: ['box-office.order', order.id], detail: { cancelled: chosen.length, whole: !kept.length, byBuyer: true } })
   const words = await wordsFor(order, lines, totalMinor)
   const left = await wordsFor(order, kept.length ? kept : lines, totalMinor)
   await notify(unit, 'box-office.order-cancelled', {

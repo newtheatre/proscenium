@@ -1,0 +1,107 @@
+// Elections (third round, spec 7; docs/specs/elections): members elect people and decide motions by
+// secret ballot. The gate (EL-01 to EL-11) runs one online committee election end to end; the
+// first release adds what a general meeting needs.
+import { z } from 'zod'
+import { ability, defineAbilities, defineFacts, defineModule, defineRecords, defineSettings, event, factDecl, point, setting, task } from '#kit'
+import { tables } from './server/db/schema'
+import { AUDIENCES, LIMITS, SEAT_METHODS } from './shared/elections'
+
+const change = 'elections.settings.manage'
+const refs = { of: 'text', maxLength: LIMITS.ref, change, audience: 'staff' } as const
+const election = z.object({ electionId: z.string() })
+
+export default defineModule({
+  id: 'elections',
+  manifest: 1,
+  since: '0.1.0',
+  stability: 'experimental',
+  switchable: true,
+  uses: ['membership', 'governance', 'awards', 'communications', 'public-site'],
+
+  // Part 6. An election copies what it needs when it is scheduled, so a change never moves one running.
+  settings: defineSettings('elections', {
+    'defaults.electorate': setting.list({ ...refs, default: ['fact:membership.voter'] }),
+    'defaults.candidates': setting.list({ ...refs, default: ['fact:membership.holder'] }),
+    'notice.least': setting.duration({ default: '7d', min: '0d', max: '60d', units: ['day', 'week'], change, audience: 'public' }),
+    'voting.shortest': setting.duration({ default: '24h', min: '1h', max: '14d', units: ['hour', 'day'], change, audience: 'public' }),
+    'reminders.before-close': setting.duration({ default: '24h', min: '0h', max: '7d', units: ['hour', 'day'], change, audience: 'staff' }),
+    'ballots.receipts': setting.boolean({ default: true, change, audience: 'public' }),
+    'ballots.shuffle-candidates': setting.boolean({ default: true, change, audience: 'public' }),
+    'ballots.ron': setting.boolean({ default: true, change, audience: 'public' }),
+    'counting.default-method': setting.choice({ default: 'stv', options: [...SEAT_METHODS], change, audience: 'staff' }),
+    'nominations.manifesto-length': setting.integer({ default: 3000, min: 0, max: 10000, change, audience: 'public' }),
+    'nominations.one-contest': setting.boolean({ default: false, change, audience: 'public' }),
+    'nominations.supports-per-person': setting.integer({ default: 0, min: 0, max: 20, change, audience: 'public' }),
+    'results.audience': setting.choice({ default: 'members', options: [...AUDIENCES], change, audience: 'staff' }),
+    'results.challenge-for': setting.duration({ default: '48h', min: '0h', max: '14d', units: ['hour', 'day'], change, audience: 'public' }),
+    'secrecy.minimum-group': setting.integer({ default: 5, min: 3, max: 50, change, audience: 'staff', onChange: 'confirm' }),
+    'retention.register': setting.duration({ default: '1y', min: '1mo', max: '7y', units: ['month', 'year'], change, audience: 'staff', onChange: 'confirm' }),
+    'retention.ballots': setting.duration({ default: '1y', min: '1mo', max: '7y', units: ['month', 'year'], change, audience: 'staff', onChange: 'confirm' }),
+    'retention.manifestos': setting.duration({ default: '1y', min: '1mo', max: '7y', units: ['month', 'year'], change, audience: 'staff', onChange: 'confirm' }),
+  }),
+
+  records: defineRecords('elections', {
+    election: { table: 'elections_elections' },
+    contest: { table: 'elections_contests', parent: 'elections.election' },
+    nomination: { table: 'elections_nominations', parent: 'elections.contest', owner: 'account_id' },
+    result: { table: 'elections_results', parent: 'elections.contest' },
+  }),
+
+  // Part 6. No ability reads how anyone voted (B9). Voting and standing are live checks, not abilities.
+  // run is normal risk so the returning officer's fact carries it by default; the exports and the
+  // nomination abilities land with their stories.
+  abilities: defineAbilities('elections', {
+    'election.view': ability({ audit: false }),
+    'election.manage': ability({ grantAt: ['site'], risk: 'privileged', implies: ['election.view', 'core.account.find'] }),
+    'election.run': ability({ on: 'elections.election', implies: ['election.view', 'count.view', 'register.check-in'] }),
+    'register.check-in': ability({ on: 'elections.election', implies: ['core.account.find'] }),
+    'count.view': ability({ on: 'elections.election', audit: false }),
+    'settings.manage': ability({ risk: 'privileged' }),
+  }),
+
+  // Read from the officials and nominations at each request, never stored as grants (0009).
+  facts: defineFacts('elections', {
+    'returning-officer': factDecl({ on: 'elections.election', defaults: ['elections.election.run'] }),
+    'official': factDecl({ on: 'elections.election', defaults: ['elections.election.view', 'elections.count.view'] }),
+    'teller': factDecl({ on: 'elections.election', defaults: ['elections.register.check-in'] }),
+    'candidate': factDecl({ on: 'elections.election' }),
+  }),
+
+  points: {
+    // Part 4: a counting method; a theatre's own module may add one under x-.
+    'elections.method': point({ kind: 'code', contract: 'method' }),
+    // Part 4, D6: what a seat contest fills, such as Governance's committee posts.
+    'elections.subject': point({ kind: 'code', contract: 'subject' }),
+  },
+
+  tables,
+
+  // Payloads carry ids, counts and enums; none is announced when a ballot is cast (B3).
+  events: {
+    announces: {
+      'elections.election.scheduled': event({ version: 1, payload: election, internal: false }),
+      'elections.election.voting-opened': event({ version: 1, payload: election.extend({ entitledNow: z.number().int() }), internal: false }),
+      'elections.election.voting-closed': event({ version: 1, payload: election.extend({ turnout: z.number().int() }), internal: false }),
+      'elections.election.cancelled': event({ version: 1, payload: election, internal: false }),
+      'elections.election.declared': event({ version: 1, payload: election, internal: false }),
+      'elections.election.final': event({ version: 1, payload: election, internal: false }),
+    },
+  },
+
+  tasks: {
+    // Part 3: moves each election whose time has come, so nobody opens or closes voting late by forgetting.
+    'elections.advance-elections': task({ every: '5m' }),
+  },
+
+  contributes: {
+    'core.health-check': [{ id: 'elections.electorate', file: 'electorate' }],
+    'core.merge-handler': [{ id: 'elections.voters', file: 'voters' }],
+    'elections.method': ['stv', 'plurality', 'approval', 'motion'].map(file => ({ id: `elections.${file}`, file })),
+    'core.record-resolver': ['election', 'contest', 'nomination', 'result'].map(file => ({ id: `elections.${file}`, file })),
+    'core.count': [{ id: 'elections.mine', file: 'mine' }],
+    'core.navigation': [
+      { id: 'elections.elections', menu: 'console', group: 'people', section: 'everyday', to: '/console/elections', match: '/console/elections', icon: 'i-lucide-vote', ability: 'elections.election.view', order: 50 },
+      { id: 'elections.mine', menu: 'account', group: 'theatre', to: '/account/elections', icon: 'i-lucide-vote', ability: 'signed-in', order: 41, count: 'elections.mine', hideEmpty: true },
+    ],
+  },
+})

@@ -1,6 +1,7 @@
 // The ambient context of one request, job, task or test: the bindings, who is acting, the clock
 // and the per-request caches (settings and module states are read once per request).
 import { storage, currentContext } from './context-store'
+import type { PracticeSession } from './practice/gate'
 
 export interface KitEnv {
   DB: D1Database
@@ -16,6 +17,8 @@ export interface KitEnv {
   RATE_LIMITS?: DurableObjectNamespace
   /** The realtime rooms (RealtimeHub). Absent under nuxt dev, where pages keep asking instead. */
   REALTIME?: DurableObjectNamespace
+  /** Each person's practice store (PracticeStore). Practice mode is unavailable without it. */
+  PRACTICE?: DurableObjectNamespace
   CORE_SESSION_KEY?: string
   CORE_ENCRYPTION_KEY?: string
   CORE_TURNSTILE_SECRET_KEY?: string
@@ -54,6 +57,9 @@ export interface Actor {
 export const ANONYMOUS: Actor = { kind: 'anonymous' }
 export const SYSTEM: Actor = { kind: 'system' }
 
+/** Where a unit's work came from: a route, a job, a listener, a scheduled task, or the kit itself. */
+export interface UnitSource { kind: 'route' | 'job' | 'listener' | 'task' | 'kit', name?: string }
+
 export interface KitContext {
   env: KitEnv
   requestId: string
@@ -79,6 +85,12 @@ export interface KitContext {
    * ability says; only a change does (Matt, 17 November). See `can`.
    */
   reads?: boolean
+  /** What is doing the work, for the unit record (U10): set by a route and by the job runner. */
+  source?: UnitSource
+  /** For a job or listener: the unit that queued it, so its change traces back to who caused it. */
+  originUnitId?: string
+  /** Set when the request runs in a practice store (Practice mode): the bindings are the store's. */
+  practice?: PracticeSession
 }
 
 export function runInContext<T>(context: Partial<KitContext> & { env: KitEnv }, fn: () => T): T {
@@ -88,6 +100,8 @@ export function runInContext<T>(context: Partial<KitContext> & { env: KitEnv }, 
     actor: context.actor ?? parent?.actor ?? ANONYMOUS,
     clock: context.clock ?? parent?.clock,
     waitUntil: context.waitUntil ?? parent?.waitUntil,
+    // A practice session goes with its store's bindings, never with any other.
+    practice: context.practice ?? (parent && context.env === parent.env ? parent.practice : undefined),
     cache: context.cache ?? {},
     ...context,
   } as KitContext
@@ -102,12 +116,6 @@ export function useContext(): KitContext {
 
 export function useEnv(): KitEnv {
   return useContext().env
-}
-
-/** Forget what this request has read, after it changes settings or module states itself. */
-export function forgetCached(...keys: ('settings' | 'modules')[]): void {
-  const cache = currentContext()?.cache
-  if (cache) for (const key of keys) cache[key] = undefined
 }
 
 export { currentContext }

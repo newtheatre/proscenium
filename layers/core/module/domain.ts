@@ -68,6 +68,8 @@ export const settings = defineSettings('core', {
   // The run preset the Add a run window starts from in a space without its own (core_run_presets).
   'programme.run-preset': setting.custom({ schema: z.string().regex(/^rps_[2-7a-z]{26}$/), unset: true, change: programmeConfigure }),
   // How long a production's team keeps its standing after the last performance ends (core.production-team).
+  // How long a programme import's uploaded file or fetched export is kept (C-63).
+  'import.keep-files': setting.duration({ default: '30d', min: '1d', max: '365d', change: programmeConfigure }),
   'programme.team-standing-after': setting.duration({ default: '30d', min: '0d', max: '365d', change: programmeConfigure }),
   'brand.logo': setting.reference({ record: 'core.file', change: branding, audience: 'public', managed: true }),
   'brand.logo-dark': setting.reference({ record: 'core.file', change: branding, audience: 'public', managed: true }),
@@ -83,6 +85,8 @@ export const settings = defineSettings('core', {
   // Sending email (C-27, C-28, C-32). verified-domain is written only by the verify route.
   'notifications.sending-domain': setting.text({ unset: true, maxLength: 253, change: sender, onChange: 'confirm' }),
   'notifications.verified-domain': setting.text({ unset: true, maxLength: 253, change: sender, managed: true, onChange: 'confirm' }),
+  // The host the calendar feed was first served from, so a later change of domain changes no UID (C-70, CF3).
+  'calendar.site-marker': setting.text({ unset: true, maxLength: 253, change: organisation, managed: true }),
   'notifications.email-footer': setting.text({ unset: true, maxLength: 500, multiline: true, change: 'core.template.edit' }),
   // The delivery pipeline (C-29), renamed from notifications.* so the engineering half sits on the
   // Advanced page. Each retry waits four times as long as the one before.
@@ -125,6 +129,8 @@ export const records = defineRecords('core', {
   'sender': record({ table: 'core_sender_identities' }),
   'vocabulary': record({ table: 'core_vocabularies' }),
   'season': record({ table: 'core_seasons' }),
+  'collection': record({ table: 'core_collections' }),
+  'import': record({ table: 'core_imports' }),
   'production': record({ table: 'core_productions' }),
   // A grant on a production covers its performances.
   'performance': record({ table: 'core_performances', parent: 'core.production' }),
@@ -154,7 +160,11 @@ export const abilities = defineAbilities('core', {
   'performance.schedule': ability({ on: 'core.production', grantAt: ['site', 'record'], implies: ['production.view'] }),
   'performance.cancel': ability({ risk: 'privileged', on: 'core.production', grantAt: ['site', 'record'], implies: ['production.view'] }),
   'season.manage': ability(),
+  // Collections (C-60): a grant on one collection covers its page and its members only.
+  'collection.manage': ability({ on: 'core.collection', grantAt: ['site', 'record'], implies: ['production.view'] }),
   'programme.configure': ability(),
+  // Upload, map, apply and undo a programme import (C-63). Everything it makes is a draft.
+  'programme.import': ability({ implies: ['production.view'] }),
   // A venue and its spaces. Creating a venue needs it site-wide; a grant on one venue covers its spaces.
   'venue.manage': ability({ on: 'core.venue', grantAt: ['site', 'record'] }),
   // Closures for the theatre, a venue or a space. Site-wide only: a closure cannot scope a grant.
@@ -221,6 +231,21 @@ export const points = {
    * cancel, reschedule, move or capacity change: "42 tickets across 31 orders".
    */
   'core.change-impact': point({ kind: 'code', contract: 'change-impact' }),
+  /**
+   * The times another module takes a space, each yielding to a performance or not, with a label
+   * only for a reader who may see it. Read by isSpaceFree and the occupancy view (O1, O2).
+   */
+  'core.space-busy': point({ kind: 'code', contract: 'space-busy' }),
+  /**
+   * What a person is on, for their one private calendar feed (C-70): each contributor answers only for
+   * the account asked, with public-safe titles (CF4). Served by the calendar-feed module.
+   */
+  'core.calendar-feed': point({ kind: 'code', contract: 'calendar-feed', publicSafe: true }),
+  /**
+   * Whether people are committed elsewhere in a window (C-66): each contributor answers only about
+   * the accounts asked, with a translation key rather than words. Read through the person-busy module.
+   */
+  'core.person-busy': point({ kind: 'code', contract: 'person-busy' }),
   /**
    * Whether a module can live with a change: allow, or refuse with a reason and optionally a link to
    * its own screen where the matter is settled. Core runs every guard and stops on the first refusal.
@@ -305,8 +330,11 @@ export const contributes = {
     { id: 'core.brand-logo', owner: 'site', ability: 'core.branding.edit', accepts: ['png', 'jpeg', 'webp', 'svg'], limit: 'core.files.brand-limit', access: 'public', textClass: 'public', clean: true },
     { id: 'core.brand-logo-dark', owner: 'site', ability: 'core.branding.edit', accepts: ['png', 'jpeg', 'webp', 'svg'], limit: 'core.files.brand-limit', access: 'public', textClass: 'public', clean: true },
     // A production's poster and its photos (C-23, C-24), managed on its own page.
+    { id: 'core.collection-image', owner: 'core.collection', ability: 'core.collection.manage', accepts: ['png', 'jpeg', 'webp'], limit: 'core.files.image-limit', access: 'public', textClass: 'public', clean: true },
     { id: 'core.production-poster', owner: 'core.production', ability: 'core.production.edit', accepts: ['png', 'jpeg', 'webp'], limit: 'core.files.image-limit', access: 'public', textClass: 'public', clean: true },
     { id: 'core.production-photos', owner: 'core.production', ability: 'core.production.edit', many: true, accepts: ['png', 'jpeg', 'webp'], limit: 'core.files.image-limit', access: 'public', textClass: 'public', clean: true },
+    // A programme import's source (C-63), kept for core.import.keep-files and never served.
+    { id: 'core.programme-import', owner: 'core.import', ability: 'core.programme.import', accepts: ['csv', 'zip', 'json'], limit: 'core.files.document-limit', access: 'record', textClass: 'internal', clean: false, source: 'server' },
   ],
   'core.erasure-handler': [{ id: 'core.files', file: 'files' }, { id: 'core.credits', file: 'credits' }],
   // A person told their credit is linked (question 5). Optional, so they can switch it off.
@@ -386,7 +414,9 @@ export const contributes = {
     { id: 'core.emails', holds: 'Whether emails we sent you were delivered', why: 'To know that tickets and notices reach you', basis: 'Our legitimate interests in running a reliable service', keptFor: 'While you have an account', order: 50 },
     { id: 'core.audit', holds: 'A record of what staff changed', why: 'To protect you and them, and to put mistakes right', basis: 'Our legitimate interests in running a safe, honest theatre', keptFor: 'For as long as the record it describes', order: 60 },
   ],
-  'core.record-resolver': ['performance', 'production', 'season', 'venue', 'account'].map(n => ({ id: `core.${n}`, file: n })),
+  // Credited people are busy for each timed performance of the production (C-66).
+  'core.person-busy': [{ id: 'core.credits', file: 'credits' }],
+  'core.record-resolver': ['performance', 'production', 'season', 'collection', 'venue', 'account', 'practice-scenario'].map(n => ({ id: `core.${n}`, file: n })),
   // What the command palette finds by name (H9): each type through its own list's search.
   'core.search-source': [
     { id: 'core.productions', record: 'core.production', ability: 'core.production.view', route: '/api/core/search/productions', shells: ['console' as const] },
@@ -408,6 +438,12 @@ export const contributes = {
   // The vocabularies core ships (part 2, group 3). Labels are the theatre's to change afterwards.
   'core.vocabulary': [
     { id: 'core.production-category', label: 'Production categories', terms: terms(['play', 'Play'], ['musical', 'Musical'], ['comedy', 'Comedy'], ['dance', 'Dance'], ['music', 'Music'], ['workshop', 'Workshop'], ['social', 'Social'], ['other', 'Other']) },
+    // One list of departments for every module (R3-07): a term's kind is its heading, production or
+    // organisation, so Productions' and Budgets' pickers narrow with listTerms(..., { group }).
+    { id: 'core.department', label: 'Departments', description: 'The parts of a production team and of the organisation, used by budgets, production teams and kit.', groups: ['Production', 'Organisation'], terms: [
+      ...terms(['creative', 'Creative'], ['cast', 'Cast'], ['stage-management', 'Stage management'], ['lighting', 'Lighting'], ['sound', 'Sound'], ['video', 'Video'], ['set', 'Set'], ['props', 'Props'], ['costume', 'Costume'], ['hair-and-make-up', 'Hair and make-up'], ['music', 'Music'], ['production', 'Production']).map(t => ({ ...t, group: 'Production' })),
+      ...terms(['technical', 'Technical'], ['publicity', 'Publicity'], ['front-of-house', 'Front of house'], ['bar', 'Bar'], ['social', 'Social'], ['general', 'General']).map(t => ({ ...t, group: 'Organisation' })),
+    ] },
     { id: 'core.credit-section', label: 'Credit sections', terms: terms(['cast', 'Cast'], ['creative-team', 'Creative team'], ['production-team', 'Production team'], ['crew', 'Crew'], ['band', 'Band']) },
     { id: 'core.advisory', label: 'Content warnings', description: 'What a story is about that someone may want to know first: shown on a production\'s page behind a "show" control.', groups: ['Violence and harm', 'Sexual content and abuse', 'Death and loss', 'Mental health', 'Discrimination and hate', 'Language and substances', 'Crime, war and conflict', 'Family and relationships', 'Medical and bodily'], terms: [
       { slug: 'violence', label: 'Violence', description: 'Physical fights, assault or brutality.', group: 'Violence and harm' },
@@ -500,6 +536,9 @@ export const announces = {
   'core.branding.changed': event({ version: 1, payload: z.object({ revision: z.number().int() }), internal: true }),
   'core.season.published': event({ version: 1, payload: z.object({ seasonId: z.string() }), internal: false }),
   'core.season.archived': event({ version: 1, payload: z.object({ seasonId: z.string() }), internal: false }),
+  'core.collection.published': event({ version: 1, payload: z.object({ collectionId: z.string() }), internal: false }),
+  // Productions joined or left a collection (C-60), for Festival's timetable filter.
+  'core.collection.changed': event({ version: 1, payload: z.object({ collectionId: z.string(), addedIds: z.array(z.string()), removedIds: z.array(z.string()) }), internal: false }),
   'core.production.published': event({ version: 1, payload: z.object({ productionId: z.string() }), internal: false }),
   'core.production.updated': event({ version: 1, payload: z.object({
     productionId: z.string(),
@@ -507,6 +546,8 @@ export const announces = {
     // What a change to the guidance added: term ids only, never people, so it may leave in a webhook.
     guidanceAdded: z.object({ effectTermIds: z.array(z.string()), warnings: z.array(z.object({ termId: z.string(), level: z.enum(['mentioned', 'discussed', 'depicted']) })) }).optional(),
   }), internal: false }),
+  'core.import.applied': event({ version: 1, payload: z.object({ importId: z.string(), made: z.number().int(), updated: z.number().int() }), internal: true }),
+  'core.import.undone': event({ version: 1, payload: z.object({ importId: z.string(), removed: z.number().int() }), internal: true }),
   'core.production.withdrawn': event({ version: 1, payload: z.object({ productionId: z.string() }), internal: false }),
   'core.production.cancelled': event({ version: 1, payload: z.object({ productionId: z.string(), reason: code() }), internal: false }),
   'core.performance.scheduled': event({ version: 1, payload: z.object({ performanceId: z.string(), productionId: z.string(), reinstated: z.boolean() }), internal: false }),
@@ -514,6 +555,8 @@ export const announces = {
   'core.performance.moved': event({ version: 1, payload: z.object({ performanceId: z.string(), productionId: z.string(), oldVenueId: z.string(), oldSpaceId: z.string(), venueId: z.string(), spaceId: z.string() }), internal: false }),
   'core.performance.capacity-changed': event({ version: 1, payload: z.object({ performanceId: z.string(), productionId: z.string(), oldCapacity: z.number().int().nullable(), capacity: z.number().int().nullable() }), internal: false }),
   'core.performance.cancelled': event({ version: 1, payload: z.object({ performanceId: z.string(), productionId: z.string(), reason: code() }), internal: false }),
+  // A performance's line-up gained, lost or reordered an item, or an item changed (C-61).
+  'core.line-up.changed': event({ version: 1, payload: z.object({ performanceId: z.string() }), internal: false }),
   'core.performance.completed': event({ version: 1, payload: z.object({ performanceId: z.string(), productionId: z.string() }), internal: false }),
   'core.venue.archived': event({ version: 1, payload: z.object({ venueId: z.string() }), internal: false }),
   'core.space.archived': event({ version: 1, payload: z.object({ spaceId: z.string(), venueId: z.string() }), internal: false }),
@@ -546,6 +589,9 @@ export const jobs = {
   'core.recompute-days': job({ payload: z.object({}), lane: 'bulk' }),
   'core.send-notifications': job({ payload: z.object({ deliveryIds: z.array(z.string()).min(1) }) }),
   'core.create-run': job({ payload: z.object({ runId: z.string() }) }),
+  // A programme import applied, or undone, a chunk at a time (C-63).
+  'core.apply-import': job({ payload: z.object({ importId: z.string(), from: z.number().int().min(0) }), lane: 'bulk' }),
+  'core.undo-import': job({ payload: z.object({ importId: z.string() }), lane: 'bulk' }),
   'core.send-webhook': job({ payload: z.object({ deliveryIds: z.array(z.string()).min(1) }), lane: 'bulk' }),
   'core.verify-sending-domain': job({ payload: z.object({ domain: z.string(), tries: z.number().int().min(1) }) }),
 }

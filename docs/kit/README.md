@@ -36,13 +36,29 @@ export const items = defineTable('lost_property_items', {
 ```
 
 Every column has a data class (`public`, `internal`, `personal`, `freeText`, `special`); a column
-without one fails the build. Ids are `<prefix>_<26 characters>`, sorted by creation time unless
+without one fails the build. A column limited to set values (`text(..., { enum })`) cannot be anonymised
+or redacted, because the placeholder is not one of its values and its check would stop the whole
+erasure: declare it with `{ erase: 'clear' }`. Ids are `<prefix>_<26 characters>`, sorted by creation time unless
 `random: true`. `appendOnly: true` adds database triggers that refuse updates and deletes, except
-erasure writing its placeholder. A realm is `audience`, `members`, `operational` or `system` (the
+erasure writing its placeholder. `appendOnly: { except: ['state'] }` does the same but lets the named
+columns change: a versioned row whose only moving part is its state (Companies' agreements).
+`sweptAfter: { column: 'at', floor: '365d' }` lets the retention sweep of an append-only table with a
+retention setting delete rows, but only those whose timestamp is older than `floor` (the least the
+setting allows): the delete trigger refuses anything younger, and `db:generate` remakes a table's
+triggers when they change. The audit trail is swept this way. A realm is `audience`, `members`, `operational` or `system` (the
 platform's own tables). An account subject column that may be empty needs
 `subject: { account: 'account_id', unlinked: 'staff' }`: staff reach the rows it cannot link by
 search. `col.internal()` and `col.personal()` take `encrypted: true`, sealed with the one core key as
-`col.special()` always is. After changing a table run `bun run db:generate -- --name <what>`;
+`col.special()` always is. A table of the kit's own bookkeeping says
+`audit: { housekeeping: '<why>' }`; every other table is tracked, so a unit writing it leaves a unit record.
+
+A table whose rows must not be dateable, such as a secret ballot, says `timestamps: false`: it may
+hold no `createdAt`, `updatedAt`, `timestamp` or `localDate` column, needs `random: true` (a
+time-sorted id dates its row) and has no retention. `withoutRowid: true` makes it `WITHOUT ROWID`,
+so SQLite stores rows in primary key order rather than the order they were written; the table
+needs a primary key and cannot be searched. Drizzle Kit cannot write the clause, so
+`db:generate` adds it, and the conformance check fails a migration that makes the table without
+it (R3-23). After changing a table run `bun run db:generate -- --name <what>`;
 the conformance check fails while the code and the migrations disagree.
 
 Until the first release the migrations were squashed into one baseline per journal on 19 November
@@ -83,7 +99,9 @@ survivorId, mergedAccountId })` fits one unit, is safe to run twice, may answer 
 every row it changes with `recordMergeItems(unit, { mergeId, table, column, mergedAccountId, action })`
 before changing it. `action` is `moved`, `ended` or `set-aside`; a set-aside row also says what the
 close of the undo window does with it, `onClose: 'delete'` (the default) or `'keep'`. An optional
-`undo` puts things back itself and answers `{ notRestored, reason }`. `moveAccountColumn` is the
+`undo` puts things back itself and answers `{ notRestored, reason }`. A table with no state of its own to take a row out of use leaves the set-aside rows out of its
+reads with `notSetAside(table, rowid)` (`notSetAsideSql` as text): while the merge stands they read as gone,
+once it is undone they read again, so such a handler needs no `undo`. `moveAccountColumn` is the
 merge job's two statements for one move column: list the rows, then re-point them. Identity owns
 the merge job (`core.merge-move`) and its order: within a module, handlers before moves; on undo,
 the reverse.
@@ -107,6 +125,9 @@ Before the handler runs the kit checks, in order: the module is on (else 404), t
 (429), Turnstile if `protect: 'turnstile'`, the ability (401 or 403), and then the input (422
 naming the fields), so a caller without the ability learns nothing about the input. Every refusal has the body `{ code, reason, remedy?, fields?, detail? }`. `detail` holds facts a screen may link to or act on (the id of the record in the way), never prose. The kit commits the unit
 of work after the handler returns, with an audit entry when the ability is audited.
+
+A route outside `/api/<module>/` (the calendar feed's `/calendar/<token>.ics`) lives in the layer's
+`server/routes/` and names its module with `module: '<id>'`, so the same checks run.
 
 A route that takes a file's bytes declares `body: 'binary'`: the kit leaves the body unread for the
 handler (`readRawBody(event, false)`) and validates the query against `input` instead. Such a route
@@ -146,7 +167,8 @@ Any module may import core's services without listing core: `import { notifyAddr
   transactional email from inside your job. Declare the type as a contribution to
   `core.notification-type` (wording inline, variables `url` or `text`, `{{ theatre }}` filled by
   core; a phrase your server code builds into a variable comes from your catalogue through
-  `wordsFrom(catalogue)` from `#kit`, never an English literal). It throws on failure, so your job
+  `wordsFrom(catalogue)` from `#kit`, never an English literal; `siteWords()` looks a key up in every
+  module's catalogue, for words naming another module's keys). It throws on failure, so your job
   retries; nothing is sent until the sending domain is set and verified. In tests, `setMailer(fn)` from `layers/core/server/notifications/mailer.ts`
   records messages instead of sending them.
 - `notify(unit, typeKey, { to, variables?, dedupeKey?, senderKey?, subject? })` tells accounts
@@ -179,17 +201,63 @@ Any module may import core's services without listing core: `import { notifyAddr
   `POST /api/core/files?slot=<id>&owner=<record id>` and are checked and cleaned by a job.
 - `storeFile(unit, { slot, ownerType, ownerId, bytes, mediaType, title?, expiresAt? })` for a file
   your module makes itself, such as a download: it is ready and attached in your unit, with no
-  upload check. Its slot says `source: 'server'` (and only such a slot may accept `json`, `zip` or
+  upload check. The kit audits both the pending row it commits first and the attach in your unit. Its slot says `source: 'server'` (and only such a slot may accept `json`, `zip` or
   `csv`); nobody can upload into it. With `expiresAt` the files sweep removes it, bytes and row,
-  once that passes, and it is not served after. A slot with `access: 'record'` is served only to
+  once that passes, and it is not served after. `storedFileBytes(fileId, { type, id })` gives a
+  ready file's bytes back to the module that owns it, for a route that serves the file itself (an
+  export it audits). A slot with `access: 'record'` is served only to
   someone your `core.file-access` contribution allows: key it by the owning record type and export
   `{ canRead(actor, record, file) }` (type `FileAccess` from `#modules/core`).
+- Write services for productions, performances and credits (C-68), each adding to your unit and
+  checking no ability (your route checks its own): `createProduction(unit, { title, kind, seasonId?,
+  summary?, categoryTermId?, companyName?, runningMinutes?, credits? })` and `createPerformance(unit,
+  { productionId, spaceId, startsAt, endsAt?, ..., made? })` make drafts (pass `made` with the
+  production's running time when it was made earlier in the same unit; the statement checks it
+  exists); `movePerformance(unit, id, { spaceId, startsAt, endsAt })`; `schedulePerformances(unit,
+  ids)` answers `{ scheduled, refused: { id, reason }[] }`, reason `space-taken`, `closed`,
+  `not-draft` or `started`, and catches drafts that clash with each other;
+  `setProductionCompanyName(unit, productionId, name)`; `listCredits(productionId)`,
+  `addCredit(unit, { productionId, creditedName, role, sectionTermId, accountId?, visibility? })`,
+  `updateCredit(unit, creditId, patch)` (never visibility) and `removeCredit(unit, creditId)`.
+- `isSpaceFree(spaceId, from, to, { except? })`: no scheduled performance or blocking closure, and
+  nothing another module reports to `core.space-busy`, overlaps the window; `except` leaves out one
+  module's own times. A read for showing and for a module's check just before its own write; a core
+  write uses the predicate `assertSpaceFree`. A module that takes a space (a room booking, a
+  training session, a pencil) contributes to `core.space-busy` a file whose `busy({ spaceIds, from,
+  to }, actor)` answers `{ spaceId, kind, from, to, yields, record, label }` items, the label null
+  where the reader may not see it (contract in `layers/core/server/points/space-busy.ts`).
+- The calendar feed (C-70). A module whose records put a person somewhere at a time (a shift, a
+  call, a meeting) contributes to `core.calendar-feed` a file whose `events(accountId, from, to)`
+  answers that person's events (contract in `layers/core/server/points/calendar-feed.ts`); the
+  `calendar-feed` support module serves them all at one private address each, `/calendar/<token>.ics`,
+  writing each UID as `<contribution id>.<key>@<site marker>`. The point is `publicSafe`: each
+  contribution lists in `from` the `<table>.<column>` its titles and locations come from, and the
+  registry refuses a personal, free-text or special column there, since anyone holding the address
+  reads them. `siteMarker()` gives the marker (the host the feed was first served from, kept in
+  `core.calendar.site-marker`); `icsFile(name, events)` from `#modules/calendar-feed` writes any
+  other calendar file with the same escaping and folding.
+- Busy elsewhere (C-66): `personBusy(accountId, from, to)` and `personsBusy(accountIds, from, to)`
+  from the support module `person-busy` (require it, import `#modules/person-busy`) merge every
+  `core.person-busy` contribution overlapping `[from, to)` into `{ accountId, kind, from, to, firm,
+  labelKey, record, source }` rows, sorted by person then time; `source` is the contributing module's
+  id, so a caller leaves out its own. Advisory: it warns and decides no write. A module that holds
+  people (a shift, a rehearsal call, a stated busy time) contributes a file whose `busy({ accountIds,
+  from, to })` answers `PersonBusyItem`s about those accounts only, with a translation key and never
+  words (contract in `layers/core/server/points/person-busy.ts`). Core calls it with at most 90
+  accounts at a time, drops and logs any row about someone not asked, leaves out a contributor that
+  throws, and refuses a window over 400 days. Core's own entry makes a credited person busy for each
+  scheduled (firm) or draft timed performance the credit covers, from doors or the start to the end:
+  every performance of the production, or only its own for a per-performance or line-up credit. A
+  drop-in performance makes nobody busy.
 - `getBrand()`: the theatre's name, logos and colour tokens for light and dark.
 - Vocabularies, the shared lists of options such as production categories and advisories. Declare
   yours, with its starting terms, as a contribution to `core.vocabulary` (`id` is
   `<module>.<name>`); it is made the first time the module is on and from then on its terms are the
   theatre's. A record stores the term's id in a `col.ref('core_terms')` column, never the label.
-  `listTerms(key, { includeRetired? })` gives a picker's options in order; `getTerm(id)` gives a
+  `listTerms(key, { includeRetired?, group? })` gives a picker's options in order; `group` narrows
+  to the terms under one declared heading by its slug (made from the declared label, and kept when
+  the theatre renames the heading), which is how `core.department`'s kinds, `production` and
+  `organisation`, are read (R3-07); `getTerm(id)` gives a
   label for any term, retired or merged ones too; `assertTerm(id, key)` is the predicate to put on
   your own insert or update, then `.expect(1)`, so a retired term or one from another vocabulary
   is refused. Staff edit a module's terms on the Lists tab of its page in Admin
@@ -205,6 +273,17 @@ not at all. `unit.add(statement).expect(n)` guards a contended row: if the state
 exactly `n` rows the whole batch rolls back and the caller gets a 409 refusal (the guard is an
 insert into `core_guard` that a trigger aborts). A service receives the unit without `commit`.
 `unit.afterCommit(fn)` runs after a successful commit; its failure never undoes the commit.
+
+Every unit that writes a tracked table also writes a **unit record** to `core_audit_units`, added
+by the kit at commit (U10): who acted, the route as declared or the job, listener or task by name,
+the ability and what allowed it, each table written and how, and for a job the unit that queued it.
+Modules do nothing for it, and cannot leave it out. `unit.audit()` still says what the change
+meant. An entry names whose data it is about with `subject` (an account; a `core.account` record is
+its own subject), and an update passes `change: { table, before, after }` so the kit keeps which
+fields moved, with values only for short internal ones and never a personal value (the audit
+module's spec, `docs/specs/audit`, has the rules). A write sent straight to the database (`env.DB.prepare('UPDATE ...')`) leaves no record, so
+the conformance check refuses one unless the line ends `// outside-unit: why`, which is for the
+kit's bookkeeping only.
 
 A unit holds at most `core.units.statement-limit` statements (50). A fan-out (one row for each of
 many people, performances or seats) is written set-wise, never one statement per row:
@@ -222,7 +301,10 @@ the rows in a single JSON parameter, and returns the ids it made in order. Ids a
 unit does not read. Every row gives the same columns; a column no row gives takes its SQL default.
 Binary values cannot travel in a set. `announce` and `audit` take one item or a set; a set is one
 statement, plus one statement per listener for the listener jobs, and each event in it is
-delivered as its own event. A set holds at most `core.units.set-rows-limit` rows (500 by default;
+delivered as its own event. Every audit entry of a unit, from however many calls, goes in one
+statement, so auditing never pushes a unit past its limit. An entry's `action` is a kind of change
+(`create`, `update`, `delete`, `state`, `grant`, `sign-in`, `export`, `erase`, `read`, `refuse`) or
+the ability used; any other word is refused when it is added. A set holds at most `core.units.set-rows-limit` rows (500 by default;
 the setting refuses more than 2,000) and its JSON parameter at most 1 MB, a fixed kit constant,
 because row width varies by table and D1 refuses a string over 2 MB. Either limit refuses the unit
 with `core.unit.too-large` before anything is written; larger work is a job in chunks. Job messages go to the queues a
@@ -243,14 +325,38 @@ Core alone may declare `events.listens: { deliverable: '<listener>' }`, the list
 `POST /api/core/jobs/<id>/cancel`, ability `core.job.manage`) cancels a job that has not started. A
 switched-off module's jobs wait. Tasks are declared with `every`, `dailyAt` or `weeklyOn` in the
 theatre's time zone (UTC until setup sets it); the cron trigger runs only the latest due slot, once.
+A task that sweeps many items gives each its own unit with `inOwnUnits(items, work, { event, what })`:
+it answers how many committed, passes over a refusal (another run got there first) and logs anything
+else under `event`, so one bad item never holds up the rest.
 
 ## Modules, records, facts and pages
+
+A **support module** (`support: true`, C-65) is a shared part with no switch of its own, such as
+`occupancy`: it is on exactly while a module that is on requires it, directly or through another
+support module, and off otherwise (`resolveOn` in `#kit/modules-store`). Switching it is refused
+(`core.module.support`), a row stored for it is ignored, and it cannot also be `switchable: false`
+or `onAtSetup`. Its requirers list it under `requires` as usual, so they import its services
+without exception; switching a requirer on does not ask about it, and when the switch brings it on
+or off, `core.module.enabled` or `.disabled` is announced for it too. Its migrations run like any
+module's. Admin > Modules lists it under "Comes on with other modules", with its state and the
+modules that need it, and no switch.
 
 `uses` may name a module that is not written yet if the design has reserved its id
 (`RESERVED_MODULE_IDS` in the registry); listening to it or contributing to its points then does
 nothing. A record type may have no table and a fixed list of ids (`record({ ids: ['site'] })`). A
 fact resolver may give the accounts that hold it, `defineFact(resolve, { holders })`, read with
-`factHolders(name, record?)`; without it the fact cannot be enumerated. A `core.navigation` entry
+`factHolders(name, record?)`; without it the fact cannot be enumerated. A fact on a record type may
+say `pin: true`: the theatre can then map it to abilities for one named record of that type (Admin >
+Roles > Automatic access, "For one post only"), and the fact is judged against that record whatever
+record the ability is used on. The type's `core.record-resolver` offers the records to pick from
+with `choices(limit)`. A pinned mapping whose record has gone grants nothing and shows as broken.
+A fact's `defaults` name its own module's or core's abilities. A module may also offer its own
+abilities to another module's fact with `factOffers: { '<fact>': ['<own ability>'] }` (R3-28), such
+as Rehearsals giving `productions.team-lead` its `rehearsals.schedule.manage`. The fact must belong
+to core or a module listed under `requires`, and the abilities must be the module's own and of risk
+normal; the registry refuses anything else. An offer is additive and made once, when both modules
+are first on, whichever comes last; it is recorded in `core_module_defaults` (kind `offer`, key
+`<module>:<fact>`) and audited, so a mapping the theatre removes is never made again. A `core.navigation` entry
 names a `menu` (account, members, console or live) and may set `hideEmpty` beside `count`; only an
 account entry may use the ability `'signed-in'`. A theatre's page may not sit under a reserved
 address prefix (`RESERVED_PREFIXES` in `scripts/checks/routes.ts`) or start with an underscore.
@@ -285,6 +391,34 @@ and audits the read. A met answer may also carry `holderAccountId`, the account 
 presented value belongs to (R-34). It is for the host's server code only: the property is not
 enumerable, so an answer turned into JSON (a route returning it, a summary, an event or job
 payload) leaves it out, and it is dropped from any verdict that is not met.
+
+## Figures
+
+A module answers figures about its own records through `core.measure`, one file per figure in
+`server/contributions/core.measure/<name>.ts`, listed in the manifest as
+`{ id: '<module>.<name>', file: '<name>' }`:
+`export default defineMeasure({ label, unit, combine, by, filters?, ability, read })`. `unit` is
+count, money, minutes or percent; `combine` is sum, distinct or level; `by` lists the breakdowns it
+answers, the shared ones (`performance`, `production`, `season`, `collection`, `venue`, `space`,
+`day`, `week`, `month`, `committee-year`) or the module's own `<module>.<noun>`; `filters` the keys
+it narrows by. `label` is a catalogue key, and the module's catalogue needs `<label>.help`, a
+sentence saying what the figure counts for the Figures catalogue; `bun run check` fails without it.
+`read(query)` answers `{ rows: [{ keys, value, currency? }] }` or `'unsupported'`.
+A ratio has no read: `ratio: { of, over }` names two figures and core divides them group by group,
+leaving out a group with nothing under it. The registry refuses a figure not named under its module,
+an ability nobody declares, another module's own key, and a ratio of a figure that does not exist or
+does not break down as the ratio does.
+
+Read a figure only through `readMeasure(id, { from, to, scope?, by, filter? }, actor?)` from
+`#modules/core`. It refuses an unknown figure, an undeclared breakdown or filter, more than two
+breakdowns, a filter of no values or more than twenty, and a reader without the figure's ability
+site-wide or on the scope record, all before the module is asked. It answers `{ state: 'ok', rows }`,
+`{ state: 'unsupported' }` or `{ state: 'unavailable', reason }`: the module is off, the read threw,
+it outlasted `core.measures.read-budget`, or its answer held anything but asked keys and numbers (an
+account id, a stray field, money without a currency, a count with one). A bad answer is logged with
+the rule it broke, never the row. Unavailable is shown as unavailable, never as nought.
+`listMeasures(actor?)` lists the figures a reader may read somewhere, each with its ability, so
+something kept from a read (a report's copy) can be checked against the reader again later.
 
 ## Email outcomes
 
@@ -487,6 +621,10 @@ break-glass `CORE_OWNER_RECOVERY` are secrets; every other key is a credential (
 and nothing the site can hold is set on the Worker (Matt, 19 November). A new module declares no
 secret unless the app cannot run, or cannot be recovered, without it.
 
+The Deploy to Cloudflare button asks for every secret that is not `optional`, so each one is listed
+in `.dev.vars.example` (with no value) and described under `cloudflare.bindings` in `package.json`.
+The conformance check refuses a needed secret missing from either, and a name no module declares.
+
 ```ts
 credentials: {
   MEMBERSHIP_LIST_KEY: credentialDecl({ needed: 'when-used', manage: 'membership.verification-list.manage', confirm: true }),
@@ -601,6 +739,65 @@ markup only where Nuxt UI has nothing suitable. The core layer registers the mod
 Icons are bundled at build time, so nothing is fetched from Iconify while the Worker runs.
 Shells, page types and the navigation declaration are in [interface.md](interface.md).
 
+## Practice mode
+
+Practice mode (`docs/specs/practice-mode`) runs the real live screens on a throwaway copy of the
+theatre. A module does not branch on it: the kit swaps the request's bindings, and the module
+declares only what the kit needs.
+
+- **The store.** `PracticeStore` (`#kit/practice/store`, binding `PRACTICE`) is a SQLite-backed
+  Durable Object, one per person, named `practice:<account id>` and made from the same migration
+  bundle as D1. `storeDatabase(stub)` (`#kit/practice/database`) wraps it as a D1Database, so the
+  unit of work commits whole or not at all there too. Its four tables of its own
+  (`core_practice_session`, `_outbox`, `_calls`, `_task_results`, in `#kit/practice/tables`) are
+  made after the bundle and never exist in D1. Proof P-PM-1 is in
+  `tests/integration/practice-store.test.ts`.
+- **The mark.** A practice tab sends `Proscenium-Practice: 1`. `defineRoute` reads the actor from the
+  real database, then hands a marked request to core's practice gate, which checks the person may
+  practise the session's scenario and swaps the context to the store (`practiceEnv`): `DB` is the
+  store, files go under `practice/<account id>/`, cache keys under `practice:<account id>:`, and
+  there are no queues, no mail binding and no credentials (`credential()` answers null). Inside, the
+  person holds exactly the scenario's abilities. An unmarked change whose referrer is a
+  `/practice/` page is refused `core.practice.unmarked-request`.
+- **A route's `practice` option.** `'refuse'` refuses a marked request (`core.practice.not-in-practice`):
+  signing in and out, passkeys, the authenticator, recovery, data requests and setup say so.
+  `'outside'` runs against the real database whether marked or not: the practice routes that start,
+  list and leave sessions. `'ticks'` marks a read that may tick a task, such as opening one venue's
+  emergency card: inside a store the scenario's checks run after it as they do after a change.
+- **Nothing leaves.** `externalCall` in practice never calls out: the call handler's `practice`
+  answer (`defineCall({ ..., practice })`) is recorded and settled as the provider's would be, or
+  `'ask-trainee'` waits for the practice card reader; a handler with none is refused
+  `core.practice.no-outside-calls`. Any other server `fetch` throws the same refusal. Jobs a practice
+  unit commits run in the store after the response; realtime rooms and held codes take the
+  session's prefix (`practiceName`). Core's mailer writes to the store's outbox instead of sending.
+- **A table's `practice` option.** `'empty'` (the default), `'copy'` or `'replace'`. A copied table's
+  rows come across when a store is made, each column through its erasure rule, special and sealed
+  columns as null, account columns pointing at the store's "Practice staff". A `'replace'` table's
+  rows come across the same way, for the module's sample set to swap for stand-ins (Payments keeps
+  the theatre's cash account and adds the practice card reader). The build refuses
+  `copy` on an audience or members table, an append-only table, or one with a required special column.
+  `practiceRows`, a fixed SQL condition on the table's own columns, copies only the rows it matches:
+  `core_files` copies its public, ready files that are neither deleted nor temporary. A per-row
+  column (`col.perRow`) is copied as the class its row names, through that class's erasure rule.
+- **Contributing.** A scenario is a `core.practice-scenario` entry (the live page it opens, the pages
+  it allows, the abilities it acts with, its sample sets and tasks). A sample set is a
+  `core.practice-sample` file, `definePracticeSample({ after, seed })`, whose `seed(unit, context)`
+  writes fictional records through the module's own services and returns named results such as
+  `{ tonight: 'perf_...' }`. A scenario's task checks are one `core.practice-check` file keyed by the
+  scenario id, `definePracticeChecks({ taskId: async context => boolean })`, run after each marked
+  change and each marked `'ticks'` read; `context.answer` is that request's path and response body,
+  for a task that leaves no row (turning a ticket away, opening a card). A response that ticked a
+  task carries `Proscenium-Practice-Ticked: 1`, and `$api` reads the panel again on seeing it. A task with `when: '<result>'` is set only where a sample set returned
+  that result. Core's own sets are `core.people` and `core.tonight` (tonight's and tomorrow's
+  performances).
+- **In the app.** Live pages are served again under `/practice/live/...` inside the practice frame,
+  and `$api` marks every request from a `/practice` page; `docs/kit/interface.md` ("Live mode")
+  says how. A scenario's `runnable` tasks run in the store from the panel's "Run now"
+  (`POST /api/core/practice/run`); nothing runs a store's tasks on a timer.
+- **Ending.** `endPractice(accountId, reason)` (core's `server/practice/session.ts`) deletes a store,
+  its files and its cache keys; erasure and merges call it. A store's alarm ends it when idle or at
+  the end of the show night.
+
 ## Testing
 
 Unit tests run in Node; integration tests run in workerd with a local D1, using the fixture
@@ -610,6 +807,19 @@ Worker under wrangler. Everything runs on Linux.
 
 In an integration test that calls a route, send a `Host` header (the `call()` helper does): h3
 builds the request URL from it, and without one origin checks see `localhost`.
+
+**The audit ratchet.** After each integration file, `tests/integration/setup.ts` reads the file's unit
+records (U10), and `tests/audit/reporter.ts` judges the whole run: every route, job, listener and task
+the tests ran that changed something must have written an audit entry naming a record
+(`unit.audit({ action, record })`) in each of those units. One that did not fails the run, naming
+itself, unless `audit-baseline.json` lists it under `bare`; a listed one now audited fails too until
+it is taken off, so the list only shrinks. `bun run test:integration` with `AUDIT_BASELINE=write`
+rewrites the list, for removing what is fixed; adding to it is for review to refuse. `quiet` lists the
+abilities still declared `audit: false` under which a changing route runs, which the conformance check
+otherwise refuses. `bun run metrics` counts both lists as "Actions with no audit entry". Both lists are empty
+since 29 November 2026, so every change the tests run is audited. The run's summary names any listed
+source it never saw: one that now writes only bookkeeping tables leaves no unit record, so a full
+run that does not see it means it can come off.
 
 ## Measurements still owed
 

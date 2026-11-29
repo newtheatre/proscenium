@@ -12,7 +12,8 @@ import { all, first, newId, nowMs, refuse, theatreTimeZone, useSetting, type Uni
 import { accountScopeSql } from '#kit/accounts'
 import { getPerformance, getProduction, notify } from '#modules/core'
 import { postEntries } from '#modules/finance'
-import { takenBack } from './cancel'
+import { takenBackNet } from './cancel'
+import { codedLines } from './vat'
 import { confirmOrder } from './confirm'
 import { refundOrder } from './refunds'
 import { passCovers } from './db/schema'
@@ -245,6 +246,7 @@ export async function applyHeldCovers(unit: UnitView, orderId: string, accountId
       }
     }
   }
+  auditCovers(unit, items.map(i => i.pass.id))
   await switchLines(unit, items, null, at)
 }
 
@@ -281,6 +283,7 @@ export async function coverWithPass(unit: UnitView, passId: string, lineIds: rea
       refuse('box-office.pass.cover-paying', 'This pass is being paid for just now.', { status: 409, remedy: 'Try again once that payment is finished.' })
     if (waiting?.state === 'reserved') sale = { lineId: waiting.line_id, orderId: waiting.order_id, wasMinor: waiting.amount_minor, creditMinor }
   }
+  auditCovers(unit, shares.map(() => passId))
   await switchLines(unit, shares.map(s => ({ pass: { id: passId, once: !!pass!.once }, ...s })), by, at, sale)
   return { covered: tickets.length, refundMinor: shares.reduce((sum, s) => sum + s.refundMinor, 0) }
 }
@@ -297,6 +300,11 @@ interface Sale { lineId: string, orderId: string, wasMinor: number, creditMinor:
  * pass's credit, moved from those shows' ticket income to Pass income, and a pass whose credit
  * reaches its price is paid.
  */
+/** One entry for each pass, given its id once for each ticket it covers. */
+function auditCovers(unit: UnitView, passIds: readonly string[]): void {
+  unit.audit([...new Set(passIds)].map(id => ({ action: 'update', record: ['box-office.pass', id] as [string, string], detail: { tickets: passIds.filter(p => p === id).length } })))
+}
+
 async function switchLines(unit: UnitView, items: readonly Item[], by: string | null, at: number, sale: Sale | null = null): Promise<void> {
   if (!items.length) return
   const names = new Map<string, string>()
@@ -349,14 +357,16 @@ async function switchLines(unit: UnitView, items: readonly Item[], by: string | 
     if (creditMinor > 0) {
       // Money the show had for these tickets now pays for the pass instead.
       const shows = new Map<string, number>()
-      for (const i of list) shows.set(i.ticket.performanceId, (shows.get(i.ticket.performanceId) ?? 0) + i.creditMinor)
+      const lineCodes = await codedLines(list.map(i => ({ id: i.ticket.lineId, performance_id: i.ticket.performanceId })))
+      list.forEach((i, n) => shows.set(lineCodes[n]!.performance_id, (shows.get(lineCodes[n]!.performance_id) ?? 0) + i.creditMinor))
+      const off = await takenBackNet(shows)
       await postEntries(unit, {
         key: `box-office:pass-cover:${coverIds.get(orderId)}`,
         source: { module: 'box-office', type: 'order', id: orderId },
         kind: 'transfer',
         currency: order.currency,
         postedBy: by,
-        entries: [...await takenBack(shows), { account: PASS_INCOME, amountMinor: -creditMinor, performanceId: null }],
+        entries: [...off.entries, { account: PASS_INCOME, amountMinor: -off.totalMinor, performanceId: null }],
       })
     }
     if (!order.account_id || !list.length) continue

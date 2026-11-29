@@ -34,6 +34,8 @@ export default defineNuxtConfig({
   dir: { public: 'site/public' },
   srcDir: 'site/app',
   serverDir: 'site/server',
+  // Off: the Worker's maps are never uploaded, and making them took the build past its 4 GB heap.
+  sourcemap: { server: false, client: false },
   compatibilityDate: COMPATIBILITY_DATE,
   nitroLegacy: false,
 
@@ -59,6 +61,9 @@ export default defineNuxtConfig({
     // Nuxt Content's Cloudflare handler serves each collection's dump from the ASSETS binding, which
     // the prerenderer does not have. The Worker answers these routes itself, so they are not prerendered.
     prerender: { ignore: [/^\/__nuxt_content\/[^/]+\/sql_dump\.txt$/] },
+    // esbuild minifies each chunk instead of Terser, whose syntax trees for the whole Worker held gigabytes.
+    minify: false,
+    esbuild: { options: { minify: true } },
     cloudflare: {
       deployConfig: true,
       nodeCompat: true,
@@ -73,8 +78,9 @@ export default defineNuxtConfig({
         triggers: { crons: ['* * * * *'] },
         // The shared rate-limit counts (F-36). The class is exported from layers/core/server/entry.ts.
         // The realtime rooms (#kit/realtime); RealtimeHub is exported from the same entry.
-        durable_objects: { bindings: [{ name: 'RATE_LIMITS', class_name: 'RateLimitCounter' }, { name: 'REALTIME', class_name: 'RealtimeHub' }] },
-        migrations: [{ tag: 'core-rate-limits', new_sqlite_classes: ['RateLimitCounter'] }, { tag: 'core-realtime', new_sqlite_classes: ['RealtimeHub'] }],
+        // Each person's practice store (#kit/practice/store), made and deleted by Practice mode.
+        durable_objects: { bindings: [{ name: 'RATE_LIMITS', class_name: 'RateLimitCounter' }, { name: 'REALTIME', class_name: 'RealtimeHub' }, { name: 'PRACTICE', class_name: 'PracticeStore' }] },
+        migrations: [{ tag: 'core-rate-limits', new_sqlite_classes: ['RateLimitCounter'] }, { tag: 'core-realtime', new_sqlite_classes: ['RealtimeHub'] }, { tag: 'core-practice', new_sqlite_classes: ['PracticeStore'] }],
         queues: {
           producers: [
             { binding: 'JOBS_PROMPT', queue: queue.prompt },

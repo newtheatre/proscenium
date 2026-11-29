@@ -17,6 +17,6 @@ export default defineRoute({ ability: 'forms.form.publish', record: event => ['f
   refuseUnpublishable(plan, input.confirm)
   const versionId = newId('fver')
   writePublish(unit, form, draft, plan, versionId, actor.accountId!, nowMs())
-  unit.audit({ action: 'publish', record: ['forms.form', form.id], detail: { version: plan.number, impact: plan.summary.impact } })
+  unit.audit({ action: 'state', record: ['forms.form', form.id], detail: { published: true, version: plan.number, impact: plan.summary.impact } })
   return { versionId, number: plan.number, impact: plan.summary.impact }
 })

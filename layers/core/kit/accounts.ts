@@ -101,6 +101,20 @@ export function recordMergeItems(unit: UnitView, input: { mergeId: string, table
 }
 
 /**
+ * For a table with no state of its own to take a row out of use: the condition that `rowid` (such
+ * as `p.rowid`) is not a row of `table` set aside by a merge that still stands. An undone merge's
+ * rows read again by themselves, and the close of its window deletes them. As text, for engines
+ * that build statements as text; `notSetAside` is the same as SQL.
+ */
+export function notSetAsideSql(table: string, rowid: string): string {
+  if (!IDENT.test(table) || !NAME.test(rowid)) throw new Error('notSetAsideSql takes a table name and a rowid such as p.rowid')
+  return `${rowid} NOT IN (SELECT CAST(i.row_id AS INTEGER) FROM core_account_merge_items i JOIN core_account_merges m ON m.id = i.merge_id
+    WHERE i.table_name = '${table}' AND i.action = 'set-aside' AND m.undone_at IS NULL)`
+}
+
+export const notSetAside = (table: string, rowid: string): SQL => sql.raw(notSetAsideSql(table, rowid))
+
+/**
  * Re-points one move column from the merged-away account to the survivor, listing each row first:
  * the two statements of the merge job's step for one column. Both can be repeated.
  */

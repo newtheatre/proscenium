@@ -1,6 +1,6 @@
 // The core domain's tables (workstream 3, part 2): stored files, who mail comes from, the
 // vocabularies every module shares, and notifications. The rest arrive with the later slices.
-import { check, integer, real, text, index, primaryKey, uniqueIndex, foreignKey } from 'drizzle-orm/sqlite-core'
+import { check, integer, real, text, index, primaryKey, uniqueIndex, foreignKey, type AnySQLiteColumn } from 'drizzle-orm/sqlite-core'
 import { sql } from 'drizzle-orm'
 import { defineTable, col } from '#kit/db'
 
@@ -41,6 +41,9 @@ export const files = defineTable('core_files', {
   realm: 'operational',
   subject: { account: 'uploaded_by', unlinked: 'staff' },
   retention: 'core.files.deleted-retention',
+  // Public files only, such as logos and venue pictures; the store reads their bytes from the real bucket.
+  practice: 'copy',
+  practiceRows: "access = 'public' AND state = 'ready' AND deleted_at IS NULL AND expires_at IS NULL",
   extra: t => [
     index('core_files_owner').on(t.ownerType, t.ownerId, t.slot, t.sort),
     index('core_files_purge').on(t.state, t.purgeAfter),
@@ -80,6 +83,7 @@ export const vocabularies = defineTable('core_vocabularies', {
   // A grouped vocabulary keeps its terms under headings, and every live term needs one.
   grouped: col.internal(integer('grouped', { mode: 'boolean' }).notNull().default(false)),
 }, {
+  practice: 'copy',
   realm: 'operational',
   subject: 'none',
   extra: t => [
@@ -93,8 +97,12 @@ export const termGroups = defineTable('core_term_groups', {
   id: col.id(),
   vocabularyKey: col.internal(text('vocabulary_key').notNull().references(() => vocabularies.key, { onDelete: 'restrict' })),
   label: col.public(text('label').notNull()),
+  // A declared heading's stable code, from its label when it was made (R3-07: a term's kind is its
+  // heading's slug, so a picker narrows by it whatever the theatre renames the heading to).
+  slug: col.internal(text('slug')),
   sort: col.internal(integer('sort').notNull().default(0)),
 }, {
+  practice: 'copy',
   id: 'tgr',
   realm: 'operational',
   subject: 'none',
@@ -126,6 +134,7 @@ export const terms = defineTable('core_terms', {
   groupId: col.internal(text('group_id').references(() => termGroups.id, { onDelete: 'restrict' })),
   createdAt: col.createdAt(),
 }, {
+  practice: 'copy',
   id: 'trm',
   realm: 'operational',
   subject: 'none',
@@ -167,6 +176,7 @@ export const notifications = defineTable('core_notifications', {
   createdAt: col.createdAt(),
 }, {
   id: 'ntf',
+  audit: { housekeeping: 'the outbox is its own record of what was sent to whom; the action behind a message is audited' },
   realm: { column: 'side' },
   subject: { account: 'account_id', unlinked: 'staff' },
   retention: 'core.delivery.log-retention',
@@ -200,6 +210,7 @@ export const deliveries = defineTable('core_notification_deliveries', {
   createdAt: col.createdAt(),
 }, {
   id: 'ndl',
+  audit: { housekeeping: 'the state of each delivery of a message, which the outbox already records' },
   realm: { column: 'side' },
   subject: { via: 'notification_id' },
   extra: t => [
@@ -226,6 +237,7 @@ export const inboxItems = defineTable('core_inbox_items', {
   createdAt: col.createdAt(),
 }, {
   id: 'inb',
+  audit: { housekeeping: 'a person\'s copy of a message and whether they have read it' },
   realm: { column: 'side' },
   retention: 'core.delivery.inbox-retention',
   onErasure: 'delete-row',
@@ -337,6 +349,9 @@ export const productions = defineTable('core_productions', {
   firstStartsAt: col.public(integer('first_starts_at')),
   lastEndsAt: col.public(integer('last_ends_at')),
   createdBy: col.account('created_by', { role: 'actor', onMerge: 'alias', nullable: true }),
+  // The programme import that made it (C-63), for undo, and the source's own id, so importing again updates it.
+  importId: col.internal(text('import_id').references((): AnySQLiteColumn => imports.id, { onDelete: 'set null' })),
+  externalRef: col.internal(text('external_ref')),
   createdAt: col.createdAt(),
 }, {
   id: 'prd',
@@ -344,6 +359,8 @@ export const productions = defineTable('core_productions', {
   subject: 'none',
   extra: t => [
     uniqueIndex('core_productions_slug').on(t.slug),
+    uniqueIndex('core_productions_external_ref').on(t.externalRef).where(sql`${t.externalRef} IS NOT NULL`),
+    index('core_productions_import').on(t.importId).where(sql`${t.importId} IS NOT NULL`),
     index('core_productions_listing').on(t.state, t.lastEndsAt),
     index('core_productions_season').on(t.seasonId),
     index('core_productions_category').on(t.categoryTermId),
@@ -359,6 +376,94 @@ export const productions = defineTable('core_productions', {
     check('core_productions_cancel_reason', sql`(${t.state} = 'cancelled') = (${t.cancelReasonTermId} IS NOT NULL)`),
   ],
 })
+
+/**
+ * A collection (C-60): a strand of productions with its own page, such as a festival's or "Studio
+ * shorts". Bound to a season, only that season's productions may join (CL1).
+ */
+export const collections = defineTable('core_collections', {
+  id: col.id(),
+  slug: col.public(text('slug').notNull()),
+  name: col.public(text('name').notNull()),
+  summary: col.public(text('summary')),
+  description: col.public(text('description')),
+  colour: col.public(text('colour').notNull()),
+  seasonId: col.internal(text('season_id').references(() => seasons.id, { onDelete: 'set null' })),
+  state: col.internal(text('state').notNull().default('draft')),
+  sort: col.internal(integer('sort').notNull().default(0)),
+  createdBy: col.account('created_by', { role: 'actor', onMerge: 'alias', nullable: true }),
+  createdAt: col.createdAt(),
+}, {
+  id: 'cln',
+  realm: 'operational',
+  subject: 'none',
+  extra: t => [
+    uniqueIndex('core_collections_slug').on(t.slug),
+    uniqueIndex('core_collections_name').on(sql`lower(${t.name})`),
+    check('core_collections_state', sql`${t.state} IN ('draft', 'published', 'archived')`),
+    check('core_collections_name_length', sql`length(${t.name}) BETWEEN 1 AND 80`),
+    check('core_collections_summary_length', sql`${t.summary} IS NULL OR length(${t.summary}) <= 300`),
+    check('core_collections_description_length', sql`${t.description} IS NULL OR length(${t.description}) <= 5000`),
+    check('core_collections_colour', sql`${t.colour} GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'`),
+  ],
+})
+
+/**
+ * A programme import (C-63): a spreadsheet or a pretalx export, previewed with its mapping, applied
+ * in chunks and undone in chunks. The source is kept as a file for core.import.keep-files.
+ */
+export const imports = defineTable('core_imports', {
+  id: col.id(),
+  kind: col.internal(text('kind').notNull()),
+  fileId: col.internal(text('file_id').references((): AnySQLiteColumn => files.id, { onDelete: 'set null' })),
+  sourceUrl: col.internal(text('source_url')),
+  seasonId: col.internal(text('season_id').notNull().references(() => seasons.id, { onDelete: 'restrict' })),
+  collectionId: col.internal(text('collection_id').references((): AnySQLiteColumn => collections.id, { onDelete: 'set null' })),
+  // Source room names to spaces, categories to terms and tracks to collections: ids and names only.
+  mapping: col.internal(text('mapping').notNull()),
+  // The preview's counts and each refused row by its number.
+  summary: col.internal(text('summary').notNull()),
+  state: col.internal(text('state').notNull().default('previewed')),
+  // How many items applying or undoing has done, so a failed one shows where it stopped.
+  done: col.internal(integer('done').notNull().default(0)),
+  failure: col.internal(text('failure')),
+  createdBy: col.account('created_by', { role: 'actor', onMerge: 'alias', nullable: true }),
+  createdAt: col.createdAt(),
+  appliedAt: col.timestamp('applied_at'),
+  undoneAt: col.timestamp('undone_at'),
+}, {
+  id: 'imp',
+  realm: 'operational',
+  subject: 'none',
+  extra: t => [
+    index('core_imports_created').on(t.createdAt),
+    check('core_imports_kind', sql`${t.kind} IN ('spreadsheet', 'pretalx')`),
+    check('core_imports_state', sql`${t.state} IN ('previewed', 'applying', 'applied', 'undoing', 'undone', 'failed')`),
+    check('core_imports_source', sql`${t.sourceUrl} IS NULL OR (${t.sourceUrl} LIKE 'https://_%' AND length(${t.sourceUrl}) <= 500)`),
+    check('core_imports_failure', sql`${t.failure} IS NULL OR length(${t.failure}) <= 300`),
+  ],
+})
+
+/** The productions in a collection, in the collection page's order. */
+export const collectionProductions = defineTable('core_collection_productions', {
+  collectionId: col.internal(text('collection_id').notNull().references(() => collections.id, { onDelete: 'cascade' })),
+  productionId: col.internal(text('production_id').notNull().references(() => productions.id, { onDelete: 'cascade' })),
+  sort: col.internal(integer('sort').notNull().default(0)),
+}, {
+  realm: 'operational',
+  subject: 'none',
+  extra: t => [
+    primaryKey({ columns: [t.collectionId, t.productionId] }),
+    index('core_collection_productions_production').on(t.productionId),
+  ],
+})
+
+/** Every slug a published collection has had, as for productions. */
+export const collectionSlugs = defineTable('core_collection_slugs', {
+  slug: col.public(text('slug').primaryKey()),
+  collectionId: col.internal(text('collection_id').notNull().references(() => collections.id, { onDelete: 'cascade' })),
+  retiredAt: col.internal(integer('retired_at').notNull()),
+}, { realm: 'operational', subject: 'none', appendOnly: true })
 
 /** Every slug a published production has had, so an old link redirects for ever. */
 export const productionSlugs = defineTable('core_production_slugs', {
@@ -428,6 +533,10 @@ export const productionCredits = defineTable('core_production_credits', {
   sectionTermId: col.ref('core_terms'),
   visibility: col.internal(text('visibility').notNull().default('public')),
   sort: col.internal(integer('sort').notNull().default(0)),
+  // Set: the credit is for that performance only, one of its own production's (LU4). Null: every one.
+  performanceId: col.internal(text('performance_id').references((): AnySQLiteColumn => performances.id, { onDelete: 'cascade' })),
+  // Set: the person is in that line-up item, whose performance is performance_id (LU4).
+  lineUpId: col.internal(text('line_up_id').references((): AnySQLiteColumn => performanceLineUps.id, { onDelete: 'cascade' })),
 }, {
   id: 'crd',
   realm: 'members',
@@ -435,9 +544,42 @@ export const productionCredits = defineTable('core_production_credits', {
   extra: t => [
     index('core_production_credits_order').on(t.productionId, t.sectionTermId, t.sort),
     index('core_production_credits_account').on(t.accountId),
+    index('core_production_credits_performance').on(t.performanceId).where(sql`${t.performanceId} IS NOT NULL`),
     check('core_production_credits_visibility', sql`${t.visibility} IN ('public', 'members', 'hidden')`),
     check('core_production_credits_name', sql`length(${t.creditedName}) BETWEEN 1 AND 120`),
     check('core_production_credits_role', sql`length(${t.role}) BETWEEN 1 AND 120`),
+  ],
+})
+
+/**
+ * One item in a performance's line-up (C-61): an act with a production of its own, or just a name,
+ * in order, with an optional set time inside the performance (LU1) and a length. An item not yet
+ * announced shows nowhere public (LU3).
+ */
+export const performanceLineUps = defineTable('core_performance_line_ups', {
+  id: col.id(),
+  performanceId: col.internal(text('performance_id').notNull().references((): AnySQLiteColumn => performances.id, { onDelete: 'cascade' })),
+  productionId: col.internal(text('production_id').references(() => productions.id, { onDelete: 'set null' })),
+  name: col.public(text('name').notNull()),
+  note: col.public(text('note')),
+  startsAt: col.public(integer('starts_at')),
+  minutes: col.public(integer('minutes')),
+  announced: col.internal(integer('announced', { mode: 'boolean' }).notNull().default(true)),
+  sort: col.internal(integer('sort').notNull()),
+  createdAt: col.createdAt(),
+  updatedAt: col.updatedAt(),
+}, {
+  id: 'lup',
+  realm: 'operational',
+  subject: 'none',
+  extra: t => [
+    index('core_performance_line_ups_order').on(t.performanceId, t.sort),
+    index('core_performance_line_ups_production').on(t.productionId),
+    // LU2: a production appears at most once in one performance's line-up.
+    uniqueIndex('core_performance_line_ups_once').on(t.performanceId, t.productionId).where(sql`${t.productionId} IS NOT NULL`),
+    check('core_performance_line_ups_name', sql`length(${t.name}) BETWEEN 1 AND 120`),
+    check('core_performance_line_ups_note', sql`${t.note} IS NULL OR length(${t.note}) <= 200`),
+    check('core_performance_line_ups_minutes', sql`${t.minutes} IS NULL OR ${t.minutes} BETWEEN 1 AND 600`),
   ],
 })
 
@@ -461,6 +603,7 @@ export const venues = defineTable('core_venues', {
   state: col.internal(text('state').notNull().default('active')),
   createdAt: col.createdAt(),
 }, {
+  practice: 'copy',
   id: 'ven',
   realm: 'operational',
   subject: 'none',
@@ -504,6 +647,7 @@ export const spaces = defineTable('core_spaces', {
   sort: col.internal(integer('sort').notNull().default(0)),
   createdAt: col.createdAt(),
 }, {
+  practice: 'copy',
   id: 'spc',
   realm: 'operational',
   subject: 'none',
@@ -528,6 +672,7 @@ export const placeAccess = defineTable('core_place_access', {
   note: col.public(text('note')),
   sort: col.internal(integer('sort').notNull().default(0)),
 }, {
+  practice: 'copy',
   id: 'pla',
   realm: 'operational',
   subject: 'none',
@@ -661,6 +806,12 @@ export const performances = defineTable('core_performances', {
   completedAt: col.internal(integer('completed_at')),
   // The long run that made it, so a chunk repeated makes nothing twice and an unfinished run can be removed.
   runId: col.internal(text('run_id').references(() => performanceRuns.id, { onDelete: 'set null' })),
+  // Timed, or drop-in: open from starts_at until ends_at, no doors or intervals (C-62, DI1 to DI6).
+  // Bounded by the route's input and the service, not a CHECK, so adding it rebuilds nothing.
+  shape: col.public(text('shape').notNull().default('timed')),
+  // The programme import that made it and the source's own id (C-63); bounded by the import, not a CHECK.
+  importId: col.internal(text('import_id').references((): AnySQLiteColumn => imports.id, { onDelete: 'set null' })),
+  externalRef: col.internal(text('external_ref')),
   createdAt: col.createdAt(),
 }, {
   id: 'perf',
@@ -675,6 +826,8 @@ export const performances = defineTable('core_performances', {
     index('core_performances_venue').on(t.venueId, t.startsAt),
     index('core_performances_space').on(t.spaceId, t.startsAt),
     uniqueIndex('core_performances_run').on(t.runId, t.startsAt).where(sql`${t.runId} IS NOT NULL`),
+    uniqueIndex('core_performances_external_ref').on(t.externalRef).where(sql`${t.externalRef} IS NOT NULL`),
+    index('core_performances_import').on(t.importId).where(sql`${t.importId} IS NOT NULL`),
     check('core_performances_state', sql`${t.state} IN ('draft', 'scheduled', 'cancelled', 'completed')`),
     check('core_performances_period', sql`${t.endsAt} > ${t.startsAt}`),
     check('core_performances_doors', sql`${t.doorsAt} IS NULL OR ${t.doorsAt} <= ${t.startsAt}`),
@@ -714,6 +867,7 @@ export const emailEventsSetAside = defineTable('core_email_events_set_aside', {
   setAsideAt: col.internal(integer('set_aside_at').notNull()),
 }, {
   realm: 'system',
+  audit: { housekeeping: 'mail provider events the kit could not match, kept briefly for diagnosis' },
   subject: 'none',
   retention: { fixed: '30d' },
   extra: t => [
@@ -775,6 +929,7 @@ export const webhookDeliveries = defineTable('core_webhook_deliveries', {
   sentAt: col.timestamp('sent_at'),
 }, {
   id: 'whd',
+  audit: { housekeeping: 'the state of each webhook delivery, the outbox for webhooks' },
   realm: 'operational',
   subject: 'none',
   retention: 'core.webhooks.log-retention',
@@ -803,6 +958,7 @@ export const policyVersions = defineTable('core_policy_versions', {
   createdAt: col.timestamp('created_at').notNull(),
 }, {
   id: 'pvn',
+  audit: { housekeeping: 'the text of each policy as it was first seen, so acceptances can quote it' },
   realm: 'system',
   subject: 'none',
   extra: t => [
@@ -811,4 +967,4 @@ export const policyVersions = defineTable('core_policy_versions', {
   ],
 })
 
-export const tables = { policyVersions, webhooks, webhookDeliveries, venues, spaces, placeAccess, closures, seasons, productions, productionSlugs, productionAdvisories, productionEffects, termGroups, productionCredits, runPresets, performanceRuns, performances, performanceAccess, performanceEffectExceptions, files, senderIdentities, notificationRouting, vocabularies, terms, notifications, deliveries, inboxItems, notificationPreferences, emailSuppressions, emailEventsSetAside }
+export const tables = { policyVersions, webhooks, webhookDeliveries, performanceLineUps, collections, imports, collectionProductions, collectionSlugs, venues, spaces, placeAccess, closures, seasons, productions, productionSlugs, productionAdvisories, productionEffects, termGroups, productionCredits, runPresets, performanceRuns, performances, performanceAccess, performanceEffectExceptions, files, senderIdentities, notificationRouting, vocabularies, terms, notifications, deliveries, inboxItems, notificationPreferences, emailSuppressions, emailEventsSetAside }

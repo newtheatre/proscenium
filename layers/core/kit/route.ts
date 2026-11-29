@@ -19,6 +19,10 @@ import { withoutTokens } from './tokens'
 import { useSetting } from './settings-store'
 import { ensureMigrated } from './migrations'
 import type { AbilityName } from './registry-types'
+import { PRACTICE_HEADER, PRACTICE_TICKED_HEADER, usePracticeGate } from './practice/gate'
+import type { PracticeAnswer } from './practice/sample'
+import { log } from './log'
+import { recordRefusal } from './refusals'
 
 export interface RouteDeclaration<I extends z.ZodType | undefined = undefined> {
   /** The ability the route requires, or 'signed-in' for any signed-in person. */
@@ -44,6 +48,16 @@ export interface RouteDeclaration<I extends z.ZodType | undefined = undefined> {
    * of the log, error reports, the idempotency record, audit rows, events and job payloads.
    */
   tokens?: readonly string[]
+  /** For a route outside /api/<module>/, such as /calendar: the module that serves it. */
+  module?: string
+  /**
+   * Practice mode (part 3). 'refuse': a marked request is refused, as signing in, passkeys,
+   * recovery, erasure, setup and the update card are (M4). 'outside': the route manages practice
+   * itself against the real database, so a mark neither swaps its bindings nor is required.
+   * 'ticks': a read that may tick a scenario's task, such as opening an emergency card, so inside a
+   * store the checks run after it as they do after a change (T1).
+   */
+  practice?: 'refuse' | 'outside' | 'ticks'
 }
 
 export interface RouteContext<I> {
@@ -65,6 +79,11 @@ export function checkRouteDeclaration(decl: RouteDeclaration<any>): void {
   if (decl.protect !== undefined && decl.protect !== 'turnstile') throw new DeclarationError('protect', "is 'turnstile'")
   if (decl.body !== undefined && decl.body !== 'json' && decl.body !== 'binary') throw new DeclarationError('body', "is 'json' or 'binary'")
   if (decl.body === 'binary' && decl.idempotent) throw new DeclarationError('idempotent', 'a binary body is not kept, so it cannot be replayed')
+  checkRouteExtras(decl)
+}
+
+function checkRouteExtras(decl: RouteDeclaration<any>): void {
+  if (decl.practice !== undefined && !['refuse', 'outside', 'ticks'].includes(decl.practice)) throw new DeclarationError('practice', "is 'refuse', 'outside' or 'ticks'")
   if (decl.tokens !== undefined && (!Array.isArray(decl.tokens) || !decl.tokens.every(t => typeof t === 'string' && /^[a-z][a-zA-Z0-9]*$/.test(t)))) throw new DeclarationError('tokens', 'names the path parameters that carry a link token')
 }
 
@@ -97,6 +116,12 @@ export function requestCache(event: RequestEvent): KitContext['cache'] {
   let cache = renderCaches.get(platform)
   if (!cache) renderCaches.set(platform, cache = {})
   return cache
+}
+
+/** The route as declared (`POST /api/box-office/orders/:id/cancel`), or its path with any link token taken out. */
+function routeName(event: RequestEvent): string {
+  const matched = (event.context as { matchedRoute?: { path?: string } }).matchedRoute?.path
+  return `${event.method.toUpperCase()} ${matched ?? withoutTokens(event.url.pathname)}`
 }
 
 function moduleOfPath(path: string): string | undefined {
@@ -143,14 +168,16 @@ export function defineRoute<I extends z.ZodType | undefined = undefined, R = unk
     }
     await ensureMigrated()
     const registry = useRegistry()
-    const module = moduleOfPath(event.url.pathname + event.url.search)
+    const module = moduleOfPath(event.url.pathname + event.url.search) ?? decl.module
     if (!module || !registry.modules.has(module)) throw new Refusal('core.not-found', 'There is nothing here.', { status: 404 })
     context.module = module
+    context.source = { kind: 'route', name: routeName(event) }
     if (!(await isEnabled(module))) throw new Refusal('core.not-found', 'There is nothing here.', { status: 404 })
 
     const provider = useAccessProvider()
-    const actor = await provider.actor(event)
+    let actor = await provider.actor(event)
     context.actor = actor
+    actor = await practiceOrReal(event, actor)
 
     context.requestOrigin = requestUrl(event).origin
     context.reads = ['GET', 'HEAD'].includes(event.req.method.toUpperCase())
@@ -180,7 +207,10 @@ export function defineRoute<I extends z.ZodType | undefined = undefined, R = unk
 
     if (decl.ability) {
       const decision = await can(actor, decl.ability, record as { type: string, id: string } | undefined)
-      if (!decision.allowed) throw new Refusal(decision.code, decision.reason, { status: decision.status, remedy: decision.remedy })
+      if (!decision.allowed) {
+        await recordRefusal(context, actor, { ability: decl.ability, record: record as { type: string, id: string } | undefined, code: decision.code })
+        throw new Refusal(decision.code, decision.reason, { status: decision.status, remedy: decision.remedy })
+      }
       context.ability = decl.ability === 'signed-in' ? undefined : decl.ability
       context.allowedBy = decision.by
     }
@@ -244,13 +274,49 @@ export function defineRoute<I extends z.ZodType | undefined = undefined, R = unk
       await unit.commit()
     }
     else if (idempotency) {
-      await context.env.DB.prepare('INSERT OR REPLACE INTO core_idempotency_keys (key, route, account_id, request_hash, status, response, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(idempotency.key, idempotency.route, actor.accountId ?? null, idempotency.hash, 200, JSON.stringify(body), nowMs()).run() // not-policy: HTTP OK
+      await context.env.DB.prepare('INSERT OR REPLACE INTO core_idempotency_keys (key, route, account_id, request_hash, status, response, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(idempotency.key, idempotency.route, actor.accountId ?? null, idempotency.hash, 200, JSON.stringify(body), nowMs()).run() // not-policy: HTTP OK // outside-unit: the replay record of a request whose unit has committed
     }
+    if (context.practice && (!reads || decl.practice === 'ticks') && (await afterPracticeChange({ path: event.url.pathname, body })).length)
+      event.res.headers.set(PRACTICE_TICKED_HEADER, '1')
     return body
+  }
+
+  /**
+   * Swaps the request into the person's practice store when it carries the mark (M1, M3), refuses a
+   * mark where practice may not go (M4), and an unmarked change from a practice page (M2).
+   */
+  async function practiceOrReal(event: RequestEvent, actor: Actor): Promise<Actor> {
+    const marked = getRequestHeader(event, PRACTICE_HEADER) === '1'
+    if (decl.practice === 'outside') return actor
+    if (marked && decl.practice === 'refuse') throw new Refusal('core.practice.not-in-practice', 'This cannot be done in practice.', { status: 403, remedy: 'Leave practice first.' })
+    const gate = usePracticeGate()
+    if (!marked) {
+      await gate.unmarked(event)
+      return actor
+    }
+    const entry = await gate.enter(event, actor)
+    const context = useContext()
+    context.env = entry.env
+    context.practice = entry.practice
+    context.actor = entry.actor
+    // Settings, module states and the session were read from the real database: read them again from the store.
+    context.cache = {}
+    return entry.actor
   }
 
   ;(routeHandler as any)[ROUTE] = decl
   return routeHandler
+}
+
+/** Ticks the scenario's tasks after a practice change commits, answering those ticked now; a failure never undoes the change. */
+async function afterPracticeChange(answer: PracticeAnswer): Promise<readonly string[]> {
+  try {
+    return await usePracticeGate().changed?.(answer) ?? []
+  }
+  catch (error) {
+    log.error('core.practice.tasks-failed', { error: String((error as Error)?.message ?? error) })
+    return []
+  }
 }
 
 export function routeDeclaration(handler: unknown): RouteDeclaration<any> | undefined {

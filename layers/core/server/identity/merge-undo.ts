@@ -100,6 +100,7 @@ export async function runMergeUndo(unit: UnitView, payload: MergeMovePayload, jo
       unit.audit({ action: 'state', record: ['core.account', merge.survivor_id], detail: { mergeId: merge.id, undo: 'not-restored', handler: id, notRestored: answer.notRestored, reason: answer.reason ?? null } })
     }
   }
+  if (module) unit.audit({ action: 'state', record: ['core.account', merge.survivor_id], detail: { mergeId: merge.id, undo: 'module', module: module.module, step } })
   if (module && step < handlers.length) {
     unit.enqueue('core.merge-move', { mergeId: merge.id, stage: 'undo-module', module: module.module, step: step + 1 }, { dedupeKey: `${merge.id}:undo:${module.module}:${step + 1}` })
     return
@@ -178,6 +179,7 @@ export async function closeMerges(unit: UnitView): Promise<void> {
     unit.add({ sql: 'DELETE FROM core_account_merge_items WHERE merge_id = ?', params: [merge.id] })
     unit.add({ sql: `UPDATE core_accounts SET ${CLEARED.map(c => `${c} = NULL`).join(', ')} WHERE id = ? AND merged_into_id IS NOT NULL`, params: [merge.merged_account_id] })
     unit.add({ sql: 'UPDATE core_account_merges SET closed_at = ? WHERE id = ? AND closed_at IS NULL', params: [at, merge.id] })
+    unit.audit({ action: 'state', record: ['core.account', merge.merged_account_id], detail: { mergeId: merge.id, closed: true } })
   }
 }
 

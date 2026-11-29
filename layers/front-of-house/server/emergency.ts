@@ -10,6 +10,7 @@ export async function listCards(): Promise<EmergencyCard[]> {
   return rows.map(r => ({ venueId: r.venue_id, venueName: r.venue_name, body: r.body, reviewedOn: r.reviewed_on, updatedAt: r.updated_at }))
 }
 
+/** One venue's card, or null while it has none. */
 export async function getCard(venueId: string): Promise<EmergencyCard | null> {
   return (await listCards()).find(c => c.venueId === venueId) ?? null
 }
@@ -28,5 +29,5 @@ export async function saveCard(unit: UnitView, input: { venueId: string, body: s
       ON CONFLICT (venue_id) DO UPDATE SET body = excluded.body, updated_at = excluded.updated_at${input.reviewed ? ', reviewed_on = excluded.reviewed_on, reviewed_by = excluded.reviewed_by' : ''}`,
     params: [newId('emg'), input.body, day, input.by, at, at, input.venueId],
   }).expect(1, { code: 'core.not-found', reason: 'There is no such venue.' })
-  unit.audit({ action: existing ? 'update' : 'create', detail: { emergencyCard: input.venueId, reviewed: input.reviewed || !existing } })
+  unit.audit({ action: existing ? 'update' : 'create', record: ['front-of-house.emergency-card', input.venueId], detail: { reviewed: input.reviewed || !existing } })
 }

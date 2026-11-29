@@ -44,8 +44,9 @@ import openShiftsGet from '../../server/api/front-of-house/open-shifts.get'
 import myShiftsGet from '../../server/api/front-of-house/me/shifts.get'
 import calendarGet from '../../server/api/front-of-house/assignments/[id]/calendar.ics.get'
 import feedGet from '../../server/api/front-of-house/calendar/[token].get'
-import feedPost from '../../server/api/front-of-house/me/calendar/index.post'
-import feedReset from '../../server/api/front-of-house/me/calendar/reset.post'
+import feedPost from '../../../calendar-feed/server/api/calendar-feed/me/index.post'
+import feedReset from '../../../calendar-feed/server/api/calendar-feed/me/reset.post'
+import calendarFeedGet from '../../../calendar-feed/server/routes/calendar/[file].get'
 import checkInPost from '../../server/api/front-of-house/assignments/[id]/check-in.post'
 import timingsPost from '../../server/api/front-of-house/performances/[id]/timings.post'
 import timingDelete from '../../server/api/front-of-house/performances/[id]/timings/[kind].delete'
@@ -90,6 +91,23 @@ import rotaGet from '../../server/api/front-of-house/rota.get'
 import performanceRotaGet from '../../server/api/front-of-house/performances/[id]/rota.get'
 import peopleSearch from '../../server/api/front-of-house/incident-people/index.get'
 import personRedact from '../../server/api/front-of-house/incident-people/[id]/redact.post'
+import crewCallsGet from '../../server/api/front-of-house/crew-calls/index.get'
+import crewCallsPost from '../../server/api/front-of-house/crew-calls/index.post'
+import crewCallGet from '../../server/api/front-of-house/crew-calls/[id]/index.get'
+import crewCallPatch from '../../server/api/front-of-house/crew-calls/[id]/index.patch'
+import crewCallState from '../../server/api/front-of-house/crew-calls/[id]/state.post'
+import crewCallMine from '../../server/api/front-of-house/crew-calls/[id]/mine.get'
+import perksGet from '../../server/api/front-of-house/crew-calls/[id]/perks/index.get'
+import perksPeople from '../../server/api/front-of-house/crew-calls/[id]/perks/people.get'
+import handoutsGet from '../../server/api/front-of-house/crew-calls/[id]/handouts/index.get'
+import handoutsPost from '../../server/api/front-of-house/crew-calls/[id]/handouts/index.post'
+import handoutUndo from '../../server/api/front-of-house/crew-calls/[id]/handouts/[handoutId]/undo.post'
+import handoutCalls from '../../server/api/front-of-house/handout-calls.get'
+import gridGet from '../../server/api/front-of-house/grid.get'
+import batchesGet from '../../server/api/front-of-house/batches/index.get'
+import batchesPost from '../../server/api/front-of-house/batches/index.post'
+import batchRemove from '../../server/api/front-of-house/batches/[id]/remove.post'
+import shiftCopy from '../../server/api/front-of-house/shifts/[id]/copy.post'
 import { call, inContext, person, rows, saveKey, server, setModule } from '../../../../tests/integration/helpers'
 
 export const handle = server({
@@ -132,8 +150,9 @@ export const handle = server({
   'POST /api/front-of-house/assignments/:id/cover': coverPost,
   'GET /api/front-of-house/assignments/:id/calendar.ics': calendarGet,
   'GET /api/front-of-house/calendar/:token': feedGet,
-  'POST /api/front-of-house/me/calendar': feedPost,
-  'POST /api/front-of-house/me/calendar/reset': feedReset,
+  'POST /api/calendar-feed/me': feedPost,
+  'POST /api/calendar-feed/me/reset': feedReset,
+  'GET /calendar/:file': calendarFeedGet,
   'GET /api/front-of-house/open-shifts': openShiftsGet,
   'GET /api/front-of-house/me/shifts': myShiftsGet,
   'POST /api/front-of-house/assignments/:id/check-in': checkInPost,
@@ -180,6 +199,23 @@ export const handle = server({
   'POST /api/front-of-house/incidents/:id/actions/:actionId/resolve': actionResolve,
   'POST /api/front-of-house/incidents/:id/close': incidentClose,
   'POST /api/front-of-house/incidents/:id/reopen': incidentReopen,
+  'GET /api/front-of-house/crew-calls': crewCallsGet,
+  'POST /api/front-of-house/crew-calls': crewCallsPost,
+  'GET /api/front-of-house/crew-calls/:id': crewCallGet,
+  'PATCH /api/front-of-house/crew-calls/:id': crewCallPatch,
+  'POST /api/front-of-house/crew-calls/:id/state': crewCallState,
+  'GET /api/front-of-house/crew-calls/:id/mine': crewCallMine,
+  'GET /api/front-of-house/crew-calls/:id/perks': perksGet,
+  'GET /api/front-of-house/crew-calls/:id/perks/people': perksPeople,
+  'GET /api/front-of-house/crew-calls/:id/handouts': handoutsGet,
+  'POST /api/front-of-house/crew-calls/:id/handouts': handoutsPost,
+  'POST /api/front-of-house/crew-calls/:id/handouts/:handoutId/undo': handoutUndo,
+  'GET /api/front-of-house/handout-calls': handoutCalls,
+  'GET /api/front-of-house/grid': gridGet,
+  'GET /api/front-of-house/batches': batchesGet,
+  'POST /api/front-of-house/batches': batchesPost,
+  'POST /api/front-of-house/batches/:id/remove': batchRemove,
+  'POST /api/front-of-house/shifts/:id/copy': shiftCopy,
 })
 
 export type Person = ReturnType<typeof person>

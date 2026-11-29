@@ -17,8 +17,9 @@ export default defineModule({
     'settings.manage': ability({ risk: 'privileged', implies: ['orders.sell'] }),
     'members.look-up': ability({ audit: 'read' }),
     'orders.find': ability({ impliable: true }),
+    'figures.view': ability({ on: 'core.production' }),
   }),
-  facts: defineFacts('seats', { regular: factDecl() }),
+  facts: defineFacts('seats', { regular: factDecl(), performer: factDecl({ on: 'seats.performance', pin: true }) }),
   tables,
   events: {
     announces: {
@@ -39,10 +40,19 @@ export default defineModule({
   signing: [{ purpose: 'seats.door-code', rotateEvery: '90d', keepFor: '365d' }],
   contributes: {
     'core.requirement': [{ id: 'seats' }],
+    'core.record-resolver': [{ id: 'seats.performance', file: 'performance' }],
     'core.record-tab': [{ id: 'seats.sales', record: 'gallery.production', ability: 'seats.orders.sell', component: 'SeatsSalesTab', order: 20 }],
     // A file the server makes for a performance, readable only through core.file-access.
     'core.file-slot': [{ id: 'seats.door-list', owner: 'seats.performance', ability: 'seats.settings.manage', accepts: ['json'], limit: 'core.files.brand-limit', access: 'record', textClass: 'personal', clean: false, source: 'server' }],
     'core.file-access': [{ id: 'seats.performance', file: 'seats-performance' }],
+    'core.measure': [{ id: 'seats.sold', file: 'sold' }, { id: 'seats.capacity', file: 'capacity' }, { id: 'seats.fill', file: 'fill' }, { id: 'seats.takings', file: 'takings' }],
+    // Practice mode (kit tests): two scenarios on one live page, a sample set and a task check.
+    'core.practice-scenario': [
+      { id: 'seats.door', version: 1, label: 'seats.practice.door', summary: 'seats.practice.door-summary', minutes: 5, needs: ['seats'], samples: ['seats.sold'], start: '/live/door/{show}', routes: ['/live/door'], abilities: ['seats.orders.sell'], tasks: [{ id: 'sell', label: 'seats.practice.sell' }], runnable: ['seats.count-seats'] },
+      { id: 'seats.desk', version: 1, label: 'seats.practice.desk', summary: 'seats.practice.desk-summary', minutes: 5, needs: ['seats'], samples: [], start: '/live/door', routes: ['/live/door'], abilities: ['seats.orders.find'] },
+    ],
+    'core.practice-sample': [{ id: 'seats.sold', file: 'sold' }],
+    'core.practice-check': [{ id: 'seats.door', file: 'door' }],
     'core.operating-day': [{ id: 'seats.performances', table: 'seats_performances', key: 'id', instant: 'starts_at', day: 'operating_day', done: 'completed_at' }],
   },
 })

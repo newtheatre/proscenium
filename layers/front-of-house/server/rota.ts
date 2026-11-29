@@ -6,6 +6,7 @@ import { all, first, newId, nowMs, refuse, useSetting, type UnitView } from '#ki
 import { getPerformance, holdersOf, notify, placeName } from '#modules/core'
 import { LIVE_STATES } from './db/schema'
 import { getShift, shiftTimes, type DutyInput, type Shift } from './shifts'
+import { getCrewCall } from './crew-calls'
 import { formatter, partFormatters, shiftDetails, shiftWords } from './words'
 
 const live = LIVE_STATES.map(s => `'${s}'`).join(', ')
@@ -19,7 +20,7 @@ export function updateDuty(unit: UnitView, id: string, input: DutyInput): void {
       WHERE id = ? AND archived_at IS NULL AND NOT EXISTS (SELECT 1 FROM front_of_house_duties WHERE name = ? AND archived_at IS NULL AND id <> ?)`,
     params: [input.name, input.description ?? null, input.isLead ? 1 : 0, input.callBeforeMinutes, input.stayAfterMinutes, JSON.stringify(input.requirements ?? []), input.sortOrder ?? 0, nowMs(), id, input.name, id],
   }).expect(1, { code: 'front-of-house.duty-name-taken', reason: 'There is already a duty with that name, or this one is archived.' })
-  unit.audit({ action: 'update', detail: { duty: id } })
+  unit.audit({ action: 'update', record: ['front-of-house.duty', id] })
 }
 
 /** An archived duty takes no new shifts; shifts it already has carry on. */
@@ -27,7 +28,7 @@ export function archiveDuty(unit: UnitView, id: string): void {
   const at = nowMs()
   unit.add({ sql: 'UPDATE front_of_house_duties SET archived_at = ?, updated_at = ? WHERE id = ? AND archived_at IS NULL', params: [at, at, id] })
     .expect(1, { code: 'front-of-house.duty-archived', reason: 'This duty is already archived.' })
-  unit.audit({ action: 'update', detail: { duty: id, archived: true } })
+  unit.audit({ action: 'update', record: ['front-of-house.duty', id], detail: { archived: true } })
 }
 
 /** Brings an archived duty back with everything it had. Refused while a live duty holds its name. */
@@ -42,24 +43,28 @@ export async function restoreDuty(unit: UnitView, id: string): Promise<void> {
       AND NOT EXISTS (SELECT 1 FROM front_of_house_duties o WHERE o.name = front_of_house_duties.name AND o.archived_at IS NULL)`,
     params: [nowMs(), id],
   }).expect(1, refusal)
-  unit.audit({ action: 'update', detail: { duty: id, restored: true } })
+  unit.audit({ action: 'update', record: ['front-of-house.duty', id], detail: { restored: true } })
 }
 
 // ---------------------------------------------------------------------------------------------
 // Shifts not tied to a performance (FH-08): a get-in, a social, a bar opening. They confer rostered only.
 
-export interface OccasionInput { title: string, venueId?: string | null, dutyId: string, places: number, callAt: number, endsAt: number, briefing?: string | null, signUp?: boolean }
+export interface OccasionInput { title: string, venueId?: string | null, dutyId: string, places: number, callAt: number, endsAt: number, briefing?: string | null, signUp?: boolean, crewCallId?: string | null }
 
 export async function addOccasionShift(unit: UnitView, input: OccasionInput): Promise<string> {
+  const call = input.crewCallId ? await getCrewCall(input.crewCallId) : null
+  if (input.crewCallId && (!call || call.state === 'archived'))
+    refuse('front-of-house.crew-call.archived', 'That crew call is archived or does not exist.', { status: 422, fields: { crewCallId: 'Choose another crew call.' } }) // not-policy: HTTP status
   if (input.endsAt <= input.callAt) refuse('front-of-house.shift-times', 'A shift must end after its call time.', { status: 422, fields: { endsAt: 'Must be after the call time.' } })
   const times = await shiftTimes({ callAt: input.callAt, endsAt: input.endsAt, signUp: input.signUp ?? true })
   const id = newId('shf')
   const at = nowMs()
   unit.add({
-    sql: `INSERT INTO front_of_house_shifts (id, title, venue_id, duty_id, places, call_at, ends_at, window_opens_at, window_closes_at, sign_up_closes_at, briefing, state, created_at, updated_at)
-      SELECT ?, ?, ?, d.id, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ? FROM front_of_house_duties d WHERE d.id = ? AND d.archived_at IS NULL`,
-    params: [id, input.title, input.venueId ?? null, input.places, times.callAt, times.endsAt, times.windowOpensAt, times.windowClosesAt, times.signUpClosesAt, input.briefing ?? null, at, at, input.dutyId],
+    sql: `INSERT INTO front_of_house_shifts (id, title, venue_id, duty_id, places, call_at, ends_at, window_opens_at, window_closes_at, sign_up_closes_at, briefing, state, crew_call_id, created_at, updated_at)
+      SELECT ?, ?, ?, d.id, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ? FROM front_of_house_duties d WHERE d.id = ? AND d.archived_at IS NULL`,
+    params: [id, input.title, input.venueId ?? null, input.places, times.callAt, times.endsAt, times.windowOpensAt, times.windowClosesAt, times.signUpClosesAt, input.briefing ?? null, input.crewCallId ?? null, at, at, input.dutyId],
   }).expect(1, { code: 'front-of-house.duty-archived', reason: 'That duty is archived or does not exist.', remedy: 'Choose another duty.' })
+
   unit.audit({ action: 'create', record: ['front-of-house.shift', id] })
   return id
 }
@@ -239,6 +244,7 @@ export async function performanceCancelled(unit: UnitView, performanceId: string
 export async function performanceMoved(unit: UnitView, performanceId: string, eventId: string): Promise<void> {
   const performance = await getPerformance(performanceId)
   unit.add({ sql: 'UPDATE front_of_house_shifts SET venue_id = ?, updated_at = ? WHERE performance_id = ? AND state IN (\'draft\', \'published\')', params: [performance.venueId, nowMs(), performanceId] })
+  unit.audit({ action: 'update', record: ['core.performance', performanceId], detail: { shiftsMovedTo: performance.venueId } })
   await tellPeople(unit, await liveShiftsOf(performanceId), await placeName(performance.spaceId) ?? performance.venueName, eventId)
 }
 

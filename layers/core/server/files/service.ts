@@ -53,6 +53,17 @@ export async function fileRow(id: string): Promise<FileRow | null> {
   return first<FileRow>('SELECT * FROM core_files WHERE id = ?', id)
 }
 
+/**
+ * A ready file's bytes, for a module that stored the file itself and serves it through its own
+ * route (a report's copy, audited as an export). Null once the file is gone or expired.
+ */
+export async function storedFileBytes(id: string, owner: { type: string, id: string }): Promise<Uint8Array | null> {
+  const row = await first<{ object_key: string, expires_at: number | null }>("SELECT object_key, expires_at FROM core_files WHERE id = ? AND owner_type = ? AND owner_id = ? AND state = 'ready'", id, owner.type, owner.id)
+  if (!row || (row.expires_at !== null && row.expires_at <= nowMs())) return null
+  const object = await store.get(row.object_key)
+  return object ? new Uint8Array(await object.arrayBuffer()) : null
+}
+
 export function fileUrl(id: string): string {
   return `/files/${id}`
 }
@@ -69,6 +80,7 @@ export async function sha256(bytes: Uint8Array): Promise<string> {
 export async function checkStoredFile(row: FileRow, unit: UnitView): Promise<'ready' | 'rejected'> {
   const reject = async (reason: string) => {
     unit.add({ sql: "UPDATE core_files SET state = 'rejected', rejected_reason = ? WHERE id = ? AND state = 'pending'", params: [reason, row.id] })
+    unit.audit({ action: 'update', record: ['core.file', row.id], detail: { rejected: reason } })
     unit.announce('core.file.rejected', { fileId: row.id, reason }, { record: ['core.file', row.id] })
     unit.afterCommit(() => store.delete(row.object_key))
     return 'rejected' as const
@@ -94,6 +106,7 @@ export async function checkStoredFile(row: FileRow, unit: UnitView): Promise<'re
     sql: "UPDATE core_files SET state = 'ready', media_type = ?, byte_size = ?, sha256 = ?, width = ?, height = ?, ready_at = ? WHERE id = ? AND state = 'pending'",
     params: [MEDIA_TYPES[kind], cleaned.bytes.length, await sha256(cleaned.bytes), cleaned.width, cleaned.height, nowMs(), row.id],
   }).expect(1)
+  unit.audit({ action: 'update', record: ['core.file', row.id], detail: { checked: true } })
   unit.announce('core.file.ready', { fileId: row.id, slot: row.slot }, { record: ['core.file', row.id] })
   return 'ready'
 }
@@ -186,13 +199,29 @@ export async function storeFile(unit: UnitView, input: { slot: string, ownerType
     sql: "INSERT INTO core_files (id, object_key, owner_type, owner_id, slot, text_class, title, media_type, byte_size, sha256, access, state, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)",
     params: [id, objectKey, input.ownerType, input.ownerId, slot.id, slot.textClass, input.title ?? null, input.mediaType, input.bytes.length, await sha256(input.bytes), slot.access, at, input.expiresAt ?? null],
   })
+  pending.audit({ action: 'create', record: ['core.file', id], detail: { slot: slot.id } })
   await pending.commit()
 
   const row = { id, owner_type: input.ownerType, owner_id: input.ownerId, slot: slot.id } as FileRow
   if (!slot.many) await setAsideOthers(unit, row, at)
   unit.add({ sql: "UPDATE core_files SET state = 'ready', ready_at = ?, attached_at = ? WHERE id = ? AND state = 'pending'", params: [at, at, id] }).expect(1)
-  unit.audit({ action: 'create', record: ['core.file', id], detail: { slot: slot.id } })
+  unit.audit({ action: 'update', record: ['core.file', id], detail: { attached: true } })
   unit.announce('core.file.ready', { fileId: id, slot: slot.id }, { record: ['core.file', id] })
+  return id
+}
+
+/** Stores a personal upload for a module's own record, pending until core.check-file passes it. */
+export async function stageUpload(unit: UnitView, input: { ownerType: string, ownerId: string, slot: string, name: string | null, bytes: Uint8Array, by: string | null }): Promise<string> {
+  const id = newId('fil', { random: true })
+  const objectKey = `files/${crypto.randomUUID()}`
+  await store.put(objectKey, input.bytes)
+  const row = [id, objectKey, input.ownerType, input.ownerId, input.slot, input.name, 'personal', input.bytes.length, await sha256(input.bytes), 'record', input.by, nowMs()]
+  unit.add({
+    sql: "INSERT INTO core_files (id, object_key, owner_type, owner_id, slot, original_name, text_class, media_type, byte_size, sha256, access, state, uploaded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'application/octet-stream', ?, ?, ?, 'pending', ?, ?)",
+    params: row,
+  })
+  unit.enqueue('core.check-file', { fileId: id })
+  unit.audit({ action: 'create', record: ['core.file', id], detail: { slot: input.slot } })
   return id
 }
 

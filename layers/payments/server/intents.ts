@@ -2,10 +2,14 @@
 // to collect an amount; its parts say whom it is for. The parts are written in the same batch as the
 // intent, and a trigger refuses any part that would take them past the intent's amount, so after the
 // batch the sum cannot drift. A record has at most one open intent collecting for it.
-import { all, first, newId, nowMs, Refusal, runInContext, useContext, useSetting, usePoint, type UnitView } from '#kit'
+import { all, first, newId, nowMs, Refusal, useSetting, type UnitView } from '#kit'
 import { intentParts } from './db/schema'
-import type { Part, Settlement } from './points/settlement'
+import type { Part } from './points/settlement'
 import { sessionChanged } from './sessions'
+import { attachExtras, prepareExtras, type ExtraInput } from './checkout-extras'
+import { settlements } from './settlements'
+
+export { settlements } from './settlements'
 
 export interface PartInput { owner: { module: string, record: string }, amountMinor: number }
 
@@ -37,29 +41,6 @@ export function ownersOf(parts: PartRow[]): { moduleId: string, recordId: string
 }
 
 /**
- * The settlement handlers of the modules that are on, by owner module. A handler is its owner's own
- * code, so it runs as its owner: the request is Payments', but what the handler signs or reads under
- * its module's name (a door code for a ticket it issues) is its own to use.
- */
-export async function settlements(): Promise<Map<string, Settlement>> {
-  const out = new Map<string, Settlement>()
-  for (const c of await usePoint<Settlement>('payments.settlement')) {
-    if (out.has(c.module)) throw new Error(`${c.module} contributes to payments.settlement twice; a module has one handler for all its parts`)
-    const as = <T>(fn: () => T): T => runInContext({ ...useContext(), module: c.module }, fn)
-    const { settle, refunded, release, describe, receiptLink, kept } = c.value
-    out.set(c.module, {
-      settle: (unit, part) => as(() => settle(unit, part)),
-      refunded: (unit, part, refund) => as(() => refunded(unit, part, refund)),
-      release: release && ((unit, part) => as(() => release(unit, part))),
-      describe: describe && (record => as(() => describe(record))),
-      receiptLink: receiptLink && ((unit, part, person) => as(() => receiptLink(unit, part, person))),
-      kept: kept && ((unit, part) => as(() => kept(unit, part))),
-    })
-  }
-  return out
-}
-
-/**
  * Adds an open intent and one part for each entry of `parts`. The intent's amount is the sum of its
  * parts, asserted by the batch's last statement. Refused if any of the records already has an open
  * intent; the unique index on open parts refuses a race the read did not see.
@@ -87,12 +68,30 @@ export async function createIntent(unit: UnitView, input: IntentInput): Promise<
   unit.add({ sql: 'UPDATE payments_intents SET updated_at = updated_at WHERE id = ? AND amount_minor = (SELECT sum(amount_minor) FROM payments_intent_parts WHERE intent_id = ?)', params: [intentId, intentId] })
     .expect(1, { code: 'payments.intent.parts-differ', reason: 'The parts of this payment do not add up to its total.' })
   sessionChanged(unit, input.sessionId)
+  unit.audit({ action: 'create', record: ['payments.intent', intentId], detail: { channel: input.channel, amountMinor: amount, parts: input.parts.length } })
   return { intentId, partIds }
 }
 
-/** The online counterpart of the till, for an owner with its own checkout page. */
-export function collect(unit: UnitView, input: Omit<IntentInput, 'channel' | 'sessionId'>): Promise<{ intentId: string, partIds: string[] }> {
-  return createIntent(unit, { ...input, channel: 'online' })
+export interface CollectInput extends Omit<IntentInput, 'channel' | 'sessionId'> {
+  /** What the buyer chose of other modules' checkout extras; the first part is the owner's. */
+  extras?: ExtraInput[]
+  /** The buyer's account, for the extras' context. */
+  accountId?: string | null
+}
+
+/**
+ * The online counterpart of the till, for an owner with its own checkout page. Each extra chosen
+ * adds its own part after the owner's (FR-03); `amountMinor` is what the buyer pays in all.
+ */
+export async function collect(unit: UnitView, input: CollectInput): Promise<{ intentId: string, partIds: string[], amountMinor: number }> {
+  const { extras, accountId, ...intent } = input
+  const owner = intent.parts[0]!
+  const context = { owner: owner.owner, amountMinor: owner.amountMinor, currency: intent.currency ?? await useSetting('core.locale.currency') as string, accountId: accountId ?? null }
+  const prepared = extras?.length ? await prepareExtras(unit, context, extras) : []
+  const parts = [...intent.parts, ...prepared.map(p => p.part)]
+  const made = await createIntent(unit, { ...intent, parts, channel: 'online' })
+  await attachExtras(unit, prepared, made.intentId)
+  return { ...made, amountMinor: parts.reduce((sum, p) => sum + p.amountMinor, 0) }
 }
 
 /** Calls every owner's release for the parts of an intent that did not complete. */
@@ -115,6 +114,7 @@ export async function cancelIntent(unit: UnitView, intentId: string): Promise<{ 
   }).expect(1, { code: 'payments.intent.paid-in-part', reason: 'Money has been taken for this payment, so it cannot be cancelled.', remedy: 'Take the rest, or refund what was taken.' })
   await releaseParts(unit, intent, await partsOf(intentId))
   sessionChanged(unit, intent.session_id)
+  unit.audit({ action: 'state', record: ['payments.intent', intentId], detail: { to: 'cancelled' } })
   const waiting = await all<{ id: string }>("SELECT id FROM payments_attempts WHERE intent_id = ? AND state IN ('started', 'pending', 'unknown')", intentId)
   return { waiting: waiting.map(w => w.id) }
 }

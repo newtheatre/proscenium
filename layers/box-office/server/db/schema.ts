@@ -104,6 +104,8 @@ export const ticketTypes = defineTable('box_office_ticket_types', {
   // online (an online discount). A selling choice, so people set it on a module's type too. The
   // routes hold it to those three; no CHECK, since adding one to an existing table rebuilds it.
   channel: col.internal(text('channel', { enum: ['all', 'desk', 'online'] }).notNull().default('all')),
+  // The Finance tax code its prices include (BO-78); null sells at finance.tax.default-code.
+  taxCode: col.internal(text('tax_code')),
   // Set on a type a module declares through box-office.ticket-type: `<module>.<id>`. The module owns
   // its rules (kind, requirements, needing a paid ticket); people may only rename, order and price it.
   managedBy: col.internal(text('managed_by')),
@@ -113,6 +115,7 @@ export const ticketTypes = defineTable('box_office_ticket_types', {
   updatedAt: col.updatedAt(),
 }, {
   id: 'tty',
+  practice: 'copy',
   realm: 'operational',
   subject: 'none',
   extra: t => [
@@ -198,6 +201,7 @@ export const seatingLayouts = defineTable('box_office_seating_layouts', {
   updatedAt: col.updatedAt(),
 }, {
   id: 'lay',
+  practice: 'copy',
   realm: 'operational',
   subject: 'none',
   extra: t => [
@@ -287,6 +291,7 @@ export const passTypes = defineTable('box_office_pass_types', {
   updatedAt: col.updatedAt(),
 }, {
   id: 'pty',
+  practice: 'copy',
   realm: 'operational',
   subject: 'none',
   extra: t => [
@@ -335,6 +340,7 @@ export const passPrices = defineTable('box_office_pass_prices', {
   updatedAt: col.updatedAt(),
 }, {
   id: 'ppr',
+  practice: 'copy',
   realm: 'operational',
   subject: 'none',
   extra: t => [
@@ -740,6 +746,42 @@ export const scans = defineTable('box_office_scans', {
   ],
 })
 
+/**
+ * One press of the door counter (BO-73): people counted in without a ticket scan, counted out, or an
+ * earlier press undone. Its id is made on the device, so a press sent twice from offline counts once.
+ */
+export const headcountTaps = defineTable('box_office_headcount_taps', {
+  id: col.id(),
+  // The performance the counter was set to.
+  performanceId: col.internal(text('performance_id').notNull()),
+  kind: col.internal(text('kind', { enum: ['in', 'out', 'undo'] }).notNull()),
+  // A group counted in one press ("+4"); an undo carries the quantity it takes back.
+  quantity: col.internal(integer('quantity').notNull().default(1)),
+  reversesId: col.ref('box_office_headcount_taps', { nullable: true }),
+  // Only for an undo after the undo window, by a holder of box-office.headcount.correct.
+  reasonTermId: col.ref('core_terms', { nullable: true }),
+  tappedBy: col.account('tapped_by', { role: 'actor' }),
+  deviceLabel: col.internal(text('device_label')),
+  // The device's clock, and the server's: they differ for presses made offline.
+  tappedAt: col.timestamp('tapped_at').notNull(),
+  receivedAt: col.timestamp('received_at').notNull(),
+  offline: col.internal(integer('offline', { mode: 'boolean' }).notNull().default(false)),
+}, {
+  id: 'hct',
+  realm: 'operational',
+  subject: 'none',
+  appendOnly: true,
+  extra: t => [
+    index('box_office_headcount_taps_performance').on(t.performanceId, t.tappedAt),
+    // A press is undone once at most.
+    uniqueIndex('box_office_headcount_taps_reverses').on(t.reversesId).where(sql`reverses_id IS NOT NULL`),
+    check('box_office_headcount_taps_kind', sql`${t.kind} IN ('in', 'out', 'undo')`),
+    check('box_office_headcount_taps_quantity', sql`${t.quantity} BETWEEN 1 AND 50`),
+    check('box_office_headcount_taps_reverses', sql`(${t.kind} = 'undo') = (${t.reversesId} IS NOT NULL)`),
+    check('box_office_headcount_taps_device', sql`${t.deviceLabel} IS NULL OR length(${t.deviceLabel}) <= 40`),
+  ],
+})
+
 /** One row each time lines of an order are cancelled or exchanged. */
 export const cancellations = defineTable('box_office_cancellations', {
   id: col.id(),
@@ -842,4 +884,4 @@ export const exchanges = defineTable('box_office_exchanges', {
   ],
 })
 
-export const tables = { performanceSales, bands, ticketTypes, ticketPresets, spaceTicketPresets, seatingLayouts, runLayouts, passTypes, passShows, passPrices, passes, passRedemptions, passCovers, prices, pools, orders, holds, claims, orderLines, tickets, scans, cancellations, compRequests, exchanges }
+export const tables = { performanceSales, bands, ticketTypes, ticketPresets, spaceTicketPresets, seatingLayouts, runLayouts, passTypes, passShows, passPrices, passes, passRedemptions, passCovers, prices, pools, orders, holds, claims, orderLines, tickets, scans, headcountTaps, cancellations, compRequests, exchanges }

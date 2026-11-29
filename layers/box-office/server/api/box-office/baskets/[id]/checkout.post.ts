@@ -6,6 +6,7 @@ import { getRequestHeader, getRouterParam } from 'nuxt/server'
 import { defineRoute } from '#kit'
 import { startCheckout } from '../../../../checkout'
 import { fromRequest } from '../../../../links'
+import { extrasInput } from '../../../../extras'
 
 export default defineRoute({
   public: true,
@@ -16,6 +17,8 @@ export default defineRoute({
     name: z.string().trim().min(1).max(120).optional(), // not-policy: shape bound
     // That everyone using the tickets is old enough, for a production only for people over an age.
     ageConfirmed: z.boolean().optional(),
+    // Extras chosen beside the tickets, such as a gift; left out, the checkout is as it always was.
+    extras: extrasInput.optional(),
   }).strict(),
 }, async (event, { input, unit }) => {
   await fromRequest(event)

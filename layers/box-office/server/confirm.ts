@@ -13,6 +13,7 @@ import { RAN_OUT, visitFor, wordsFor, type LineRow, type OrderRow } from './orde
 import { applyHeldCovers } from './pass-covers'
 import { sendNewPasses, settlePassSales } from './pass-sales'
 import { doorCodesForOrder, issueTickets, ticketNumbers } from './tickets'
+import { extrasOn, extrasWords } from './extras'
 
 export interface Confirmed {
   state: 'confirmed'
@@ -75,6 +76,7 @@ export async function confirmOrder(unit: UnitView, order: OrderRow, lines: LineR
   const doorCodes = await issueTickets(unit, lines, options.admitBy ? { by: options.admitBy, at } : options.from === 'awaiting_payment' && order.admit_on_payment && order.sold_by ? { by: order.sold_by, at } : undefined)
   const performanceIds = [...new Set(lines.map(l => l.performance_id))]
   unit.announce('box-office.order.confirmed', { orderId: order.id, performanceIds }, { record: ['box-office.order', order.id] })
+  unit.audit({ action: 'state', record: ['box-office.order', order.id], detail: { from: options.from, to: 'confirmed' }, ...accountId ? { subject: accountId } : {} })
   // An anonymous desk sale has nobody to write to: the seller hands over the tickets, or sends them afterwards.
   // A pass sold on its own has no tickets: its own message has gone.
   // Booked signed out: the tickets go to the address typed, not the account's usual one (Matt, 19 November).
@@ -94,15 +96,18 @@ export interface SendTickets {
   address?: string | null
 }
 
-/** Sends the buyer their tickets: the ticket numbers, each ticket's code as a QR code, and the link to the booking, whose token is `token`. */
-export async function sendTickets(unit: UnitView, order: Pick<OrderRow, 'id' | 'reference' | 'currency' | 'total_minor'>, lines: LineRow[], send: SendTickets): Promise<boolean> {
-  const words = await wordsFor(order, lines, order.total_minor)
+// Sends the buyer their tickets: the numbers, each code as a QR code, and the link to the booking
+// (token `token`). What rode with the payment, such as a gift, is thanked for and counted in the total.
+export async function sendTickets(unit: UnitView, order: Pick<OrderRow, 'id' | 'reference' | 'currency' | 'total_minor' | 'intent_id'>, lines: LineRow[], send: SendTickets): Promise<boolean> {
+  const extras = await extrasOn(order.intent_id)
+  const paidMinor = order.total_minor + extras.reduce((sum, e) => sum + e.amountMinor, 0)
+  const words = await wordsFor(order, lines, paidMinor)
   const numbers = await ticketNumbers(order, lines.map(l => l.id))
   const kept = send.doorCodes ? null : new Map((await doorCodesForOrder(order.id)).map(t => [t.lineId, t.doorCode]))
   const codes = lines.map((l, i) => ({ number: numbers[i]!, code: send.doorCodes ? send.doorCodes[i] : kept!.get(l.id) })).filter(c => !!c.code)
   // A caption and a code on each line, as core's QR drawing takes them; a space where no code is kept, which draws nothing.
   const drawn = codes.map((c, i) => `Ticket ${i + 1} of ${codes.length}, number ${c.number}\t${c.code}`).join('\n') || ' '
-  const variables = { reference: order.reference, show: words.show, when: words.when, ...await visitFor(lines), tickets: words.ticketsWithAge, paid: order.total_minor === 0 ? 'Free' : words.amount, numbers: numbers.join(', '), codes: drawn, link: await siteUrl(`/book/order/${send.token}`) }
+  const variables = { reference: order.reference, show: words.show, when: words.when, ...await visitFor(lines), tickets: words.ticketsWithAge, gifts: await extrasWords(extras, order.currency), paid: paidMinor === 0 ? 'Free' : words.amount, numbers: numbers.join(', '), codes: drawn, link: await siteUrl(`/book/order/${send.token}`) }
   // A buyer who has never signed in also gets the link that opens their account (core's claim link).
   const account = await claimLink(unit, send.accountId, send.madeWith)
   await notify(unit, account ? 'box-office.order-confirmed-guest' : 'box-office.order-confirmed', {

@@ -30,7 +30,12 @@ export interface TaskDecl {
   dailyAt?: string
   weeklyOn?: { day: Weekday, at: string }
 }
-export type PointDecl = { kind: 'data', schema: z.ZodType } | { kind: 'code', contract: string }
+export type PointDecl = { kind: 'data', schema: z.ZodType } | {
+  kind: 'code'
+  contract: string
+  /** Every contribution lists in `from` the columns its words come from, and none may hold anything about a person (CF4). */
+  publicSafe?: true
+}
 export interface SecretDecl { needed: 'always' | 'when-used' | 'optional' }
 export interface CredentialDecl {
   needed: 'always' | 'when-used' | 'optional'
@@ -94,6 +99,11 @@ export interface ModuleManifest {
   /** false: has its own layer and id but is always on. */
   switchable?: boolean
   /**
+   * true: a support module (C-65). It has no switch: it is on while any module that is on requires
+   * it, and off otherwise. Its migrations run like any module's.
+   */
+  support?: boolean
+  /**
    * true: a new site starts with it on. First-run setup switches it on, unless someone has already
    * switched it either way, and the module may treat itself as on before then (maintenance mode,
    * so a new site is closed until its Owner opens it).
@@ -113,6 +123,11 @@ export interface ModuleManifest {
   settingsIn?: readonly string[]
   abilities?: Record<string, AbilityDecl>
   facts?: Record<string, FactDecl>
+  /**
+   * Abilities of this module offered to another module's fact (R3-28), such as a production's team
+   * lead: added to the theatre's mapping once, when both modules are first on, and never re-added.
+   */
+  factOffers?: Record<string, readonly string[]>
   records?: Record<string, RecordDecl>
   tables?: Record<string, unknown>
   /**
@@ -158,7 +173,7 @@ const SIGNING_MIN = 86_400 // not-policy: a signing key lives at least a day, in
 const KEBAB = '[a-z][a-z0-9]*(?:-[a-z0-9]+)*'
 const kebab = new RegExp(`^${KEBAB}$`)
 const SEMVER = /^\d+\.\d+\.\d+(-[0-9a-z.-]+)?$/
-const FIELDS = new Set(['id', 'manifest', 'since', 'stability', 'switchable', 'onAtSetup', 'requires', 'uses', 'settings', 'settingRules', 'settingGroups', 'settingPages', 'settingsIn', 'abilities', 'facts', 'records', 'tables', 'events', 'jobs', 'tasks', 'calls', 'points', 'contributes', 'secrets', 'credentials', 'signing', 'presets'])
+const FIELDS = new Set(['id', 'manifest', 'since', 'stability', 'switchable', 'support', 'onAtSetup', 'requires', 'uses', 'settings', 'settingRules', 'settingGroups', 'settingPages', 'settingsIn', 'abilities', 'facts', 'factOffers', 'records', 'tables', 'events', 'jobs', 'tasks', 'calls', 'points', 'contributes', 'secrets', 'credentials', 'signing', 'presets'])
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 export function snake(id: string): string {
@@ -176,6 +191,9 @@ export function validateManifest(m: ModuleManifest): void {
   if (m.switchable !== undefined && typeof m.switchable !== 'boolean') throw new DeclarationError('switchable', 'is true or false')
   if (m.onAtSetup !== undefined && typeof m.onAtSetup !== 'boolean') throw new DeclarationError('onAtSetup', 'is true or false')
   if (m.onAtSetup && m.switchable === false) throw new DeclarationError('onAtSetup', 'is for a module that can be switched; one that cannot is always on')
+  if (m.support !== undefined && typeof m.support !== 'boolean') throw new DeclarationError('support', 'is true or false')
+  if (m.support && m.switchable === false) throw new DeclarationError('support', 'a support module is on while a module needing it is on; one that cannot be switched is always on, so it is not both')
+  if (m.support && m.onAtSetup) throw new DeclarationError('onAtSetup', 'a support module has no switch; it comes on with the modules that require it')
   const id = m.id
   const own = (kind: string, rest: string) => new RegExp(`^${escape(id)}\\.${rest}$`)
 
@@ -199,6 +217,10 @@ export function validateManifest(m: ModuleManifest): void {
   if (m.settingsIn !== undefined && !validPlaces(m.settingsIn)) throw new DeclarationError('settingsIn', 'is a list of console entry or group ids, such as core.productions or membership')
   for (const key of Object.keys(m.abilities ?? {})) if (!own('', `${KEBAB}\\.${KEBAB}`).test(key)) throw new DeclarationError(`abilities.${key}`, `is <module>.<record>.<verb>: use defineAbilities('${id}', {...})`)
   for (const key of Object.keys(m.facts ?? {})) if (!own('', KEBAB).test(key)) throw new DeclarationError(`facts.${key}`, `is <module>.<name>: use defineFacts('${id}', {...})`)
+  for (const [fact, abilities] of Object.entries(m.factOffers ?? {})) {
+    if (fact.startsWith(`${id}.`)) throw new DeclarationError(`factOffers.${fact}`, 'is this module\'s own fact: give it defaults instead')
+    for (const name of abilities) if (!name.startsWith(`${id}.`)) throw new DeclarationError(`factOffers.${fact}`, `"${name}" is not an ability of ${id}: a module offers only its own`)
+  }
   for (const key of Object.keys(m.records ?? {})) if (!own('', KEBAB).test(key)) throw new DeclarationError(`records.${key}`, `is <module>.<noun>: use defineRecords('${id}', {...})`)
 
   for (const [key, table] of Object.entries(m.tables ?? {})) {

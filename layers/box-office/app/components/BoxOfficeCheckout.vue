@@ -3,13 +3,15 @@
      as the theatre allows. The countdown is announced to screen readers at fixed points, not every
      second. When it runs out the seats are released and the buyer is offered to choose again. Once
      the booking is made, this step says what happened and forgets the basket. On its own page and in
-     the booking drawer (`drawer`), where Change tickets and releasing go back a step in the drawer. -->
+     the booking drawer (`drawer`), where Change tickets and releasing go back a step in the drawer.
+     Paying now, other modules' extras (such as a gift) are offered and added to the total. -->
 <script setup lang="ts">
 import { z } from 'zod'
 import type { BookingDoneOutcome } from '../utils/booking'
+import type { ExtraInput, ExtrasAdded } from './BoxOfficeCheckoutExtras.vue'
 
 type Timing = 'pay-now' | 'reserve' | 'buyer-chooses'
-interface Basket { orderId: string, reference: string, state: string, expiresAt: number | null, currency: string, totalMinor: number, lines: { id: string, performanceId: string, bandId: string, ticketTypeId: string, amountMinor: number, listMinor?: number, pass?: string }[], passSales?: { name: string, priceName: string, amountMinor: number, fresh: boolean, reserveUnpaid: boolean }[], promo?: { code: string, savingMinor: number } | null }
+interface Basket { orderId: string, reference: string, state: string, expiresAt: number | null, currency: string, totalMinor: number, lines: { id: string, performanceId: string, bandId: string, ticketTypeId: string, amountMinor: number, listMinor?: number, pass?: string }[], passSales?: { name: string, priceName: string, amountMinor: number, fresh: boolean, reserveUnpaid: boolean }[], promo?: { code: string, savingMinor: number } | null, extras?: { label: string, amountMinor: number }[] }
 interface Page { performance: { startsAt: number, venue: string }, production: { title: string, ageMin: number | null, ageRestricted: boolean }, timing: Timing, bands: { bandId: string, name: string, types: { ticketTypeId: string, name: string, unmet?: string }[] }[] }
 type Outcome
   = | (BookingDoneOutcome & { state: 'confirmed', totalMinor: number })
@@ -42,6 +44,9 @@ const card = ref<CardStep | null>(null)
 const checking = ref(false)
 const returnUrl = ref('')
 const form = ref({ name: '', email: '', ageConfirmed: false })
+// Extras chosen beside the tickets, and what they add; once checkout has begun the basket says what rode with it.
+const extras = ref<ExtraInput[]>([])
+const added = ref<ExtrasAdded>({ lines: [], amountMinor: 0 })
 // The bot check was passed when the seats were held; the basket's token carries that to here.
 const headers = computed(() => ({ 'x-basket-token': remembered.value?.token ?? '' }))
 
@@ -51,7 +56,7 @@ onMounted(async () => {
     try {
       basket.value = await $api<Basket>(`/api/box-office/baskets/${encodeURIComponent(remembered.value.orderId)}`, { headers: { 'x-basket-token': remembered.value.token } })
       // Back from the provider's page with the payment made.
-      if (basket.value.state === 'confirmed') done({ state: 'confirmed', reference: basket.value.reference, totalMinor: basket.value.totalMinor })
+      if (basket.value.state === 'confirmed') done({ state: 'confirmed', reference: basket.value.reference, totalMinor: payMinor.value })
       // Back from the bank's own page: ask whether the money arrived, unless the bank said no.
       else if (basket.value.state === 'awaiting_payment' && route.query.redirect_status) {
         if (route.query.redirect_status === 'failed') refusal.value = { code: 'box-office.basket.card-failed', reason: t('box-office.basket.card-failed') } as ReturnType<typeof toRefusal>
@@ -81,7 +86,7 @@ async function settle() {
     for (let i = 0; i < 8; i++) {
       const now: Basket = await $api<Basket>(`/api/box-office/baskets/${encodeURIComponent(orderId)}/check`, { method: 'POST', body: {}, headers: { 'x-basket-token': token } })
       basket.value = now
-      if (now.state === 'confirmed') return done({ state: 'confirmed', reference: now.reference, totalMinor: now.totalMinor })
+      if (now.state === 'confirmed') return done({ state: 'confirmed', reference: now.reference, totalMinor: payMinor.value })
       if (now.state !== 'awaiting_payment') return
       await sleep(1500)
     }
@@ -139,6 +144,9 @@ const lines = computed(() => {
   return [...sales, ...grouped.values()]
 })
 const free = computed(() => basket.value?.totalMinor === 0)
+const extraLines = computed(() => basket.value?.state === 'basket' ? added.value.lines : basket.value?.extras ?? [])
+// What paying now comes to: the tickets and any extras. Reserving takes the tickets only.
+const payMinor = computed(() => (basket.value?.totalMinor ?? 0) + extraLines.value.reduce((sum, l) => sum + l.amountMinor, 0))
 // An amount, or Free when there is nothing to pay.
 const amount = (minor: number) => (minor === 0 ? t('box-office.basket.free') : money(minor, basket.value?.currency))
 // Where a signed-in buyer's tickets go: their account's audience address.
@@ -194,6 +202,8 @@ async function detailsValid(): Promise<boolean> {
   }
 }
 const body = computed(() => ({ expectedTotalMinor: basket.value!.totalMinor, ...(ageMin.value !== null ? { ageConfirmed: form.value.ageConfirmed } : {}), ...(detailsNeeded.value ? { email: form.value.email.trim(), name: form.value.name.trim() || undefined } : {}) }))
+// With no extra chosen, the checkout sends exactly what it always has.
+const payBody = computed(() => extras.value.length ? { ...body.value, expectedTotalMinor: payMinor.value, extras: extras.value } : body.value)
 
 // The address the confirmation link went to, said back so a mistyped one is noticed.
 const sentTo = ref('')
@@ -210,9 +220,9 @@ async function pay() {
   try {
     // A buyer back from a payment that did not go through is already past checkout.
     if (basket.value.state === 'basket') {
-      const started = await $api<{ state: 'awaiting_payment' | 'confirmed', reference?: string, totalMinor?: number, expiresAt?: number, token?: string, accountLinkSent?: boolean }>(`/api/box-office/baskets/${encodeURIComponent(basket.value.orderId)}/checkout`, { method: 'POST', body: body.value, headers: headers.value })
+      const started = await $api<{ state: 'awaiting_payment' | 'confirmed', reference?: string, totalMinor?: number, expiresAt?: number, token?: string, accountLinkSent?: boolean }>(`/api/box-office/baskets/${encodeURIComponent(basket.value.orderId)}/checkout`, { method: 'POST', body: payBody.value, headers: headers.value })
       if (started.state === 'confirmed') return done({ state: 'confirmed', reference: started.reference!, totalMinor: started.totalMinor ?? 0, token: started.token, accountLinkSent: started.accountLinkSent })
-      basket.value = { ...basket.value, state: 'awaiting_payment', expiresAt: started.expiresAt ?? basket.value.expiresAt }
+      basket.value = { ...basket.value, state: 'awaiting_payment', expiresAt: started.expiresAt ?? basket.value.expiresAt, extras: added.value.lines }
     }
     const next = await $api<{ next: { kind: string, url?: string }, settled: boolean }>(`/api/box-office/baskets/${encodeURIComponent(basket.value.orderId)}/pay`, { method: 'POST', body: {}, headers: { 'x-basket-token': remembered.value.token, 'idempotency-key': crypto.randomUUID() } })
     if (next.next.kind === 'client-secret') {
@@ -220,12 +230,14 @@ async function pay() {
       return
     }
     if ((next.next.kind === 'redirect' || next.next.kind === 'handoff') && next.next.url) return navigateTo(next.next.url, { external: true })
-    if (next.settled) return done({ state: 'confirmed', reference: basket.value.reference, totalMinor: basket.value.totalMinor })
+    if (next.settled) return done({ state: 'confirmed', reference: basket.value.reference, totalMinor: payMinor.value })
     refusal.value = { code: 'box-office.basket.pay-unavailable', reason: t('box-office.basket.pay-unavailable'), remedy: canReserve.value ? t('box-office.basket.pay-unavailable-reserve') : undefined } as ReturnType<typeof toRefusal>
   }
   catch (e) {
     refusal.value = toRefusal(e)
     detailsForm.value?.setErrors(fieldErrors(refusal.value))
+    // An extra that is no longer offered, or no longer valid, is taken off so the buyer can go on.
+    if (refusal.value?.code?.startsWith('payments.checkout-extra.') || refusal.value?.code?.startsWith('fundraising.')) extras.value = []
   }
   finally {
     busy.value = false
@@ -363,10 +375,18 @@ watch(title, value => emit('title', value), { immediate: true })
             <span>{{ t('box-office.basket.promo', { code: basket.promo.code }) }}</span>
             <span>{{ t('box-office.basket.saving', { amount: money(basket.promo.savingMinor, basket.currency) }) }}</span>
           </li>
+          <li
+            v-for="line in extraLines"
+            :key="`extra ${line.label}`"
+            class="flex justify-between py-2"
+          >
+            <span>{{ line.label }}</span>
+            <span>{{ money(line.amountMinor, basket.currency) }}</span>
+          </li>
         </ul>
         <p class="flex justify-between font-semibold">
           <span>{{ t('box-office.basket.total') }}</span>
-          <span>{{ amount(basket.totalMinor) }}</span>
+          <span>{{ amount(payMinor) }}</span>
         </p>
         <div class="flex flex-wrap gap-2 pt-2">
           <UButton
@@ -388,6 +408,15 @@ watch(title, value => emit('title', value), { immediate: true })
         </div>
       </section>
 
+      <BoxOfficeCheckoutExtras
+        v-if="!card && !checking && canPay && !free && basket.state === 'basket' && remembered"
+        v-model="extras"
+        :order-id="basket.orderId"
+        :token="remembered.token"
+        :amount-minor="basket.totalMinor"
+        :locked="busy"
+        @added="added = $event"
+      />
       <p
         v-if="checking"
         class="flex items-center gap-2"
@@ -406,7 +435,7 @@ watch(title, value => emit('title', value), { immediate: true })
         <RefusalNotice :refusal="refusal" />
         <PaymentsCardForm
           :next="card"
-          :label="t('box-office.basket.pay', { amount: money(basket.totalMinor, basket.currency) })"
+          :label="t('box-office.basket.pay', { amount: money(payMinor, basket.currency) })"
           :return-url="returnUrl"
           @submitted="settle"
         />
@@ -484,7 +513,7 @@ watch(title, value => emit('title', value), { immediate: true })
             size="xl"
             class="justify-center max-sm:w-full"
             :loading="busy"
-            :label="free ? t('box-office.basket.confirm') : t('box-office.basket.pay', { amount: money(basket.totalMinor, basket.currency) })"
+            :label="free ? t('box-office.basket.confirm') : t('box-office.basket.pay', { amount: money(payMinor, basket.currency) })"
           />
           <UButton
             v-if="canReserve"
@@ -503,6 +532,12 @@ watch(title, value => emit('title', value), { immediate: true })
           class="text-sm text-muted"
         >
           {{ t('box-office.basket.reserve-help', { until: basket.expiresAt ? time(basket.expiresAt) : '' }) }}
+        </p>
+        <p
+          v-if="canReserve && canPay && extras.length"
+          class="text-sm text-muted"
+        >
+          {{ t('box-office.basket.extras-pay-now') }}
         </p>
       </UForm>
     </template>

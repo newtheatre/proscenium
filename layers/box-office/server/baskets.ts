@@ -18,6 +18,8 @@ import { addPassSales, carryOwed, owedHere, passSalesOn, planPassBuys, type Owed
 import { holdCovers, planCovers, type PlannedCover } from './pass-covers'
 import { judgePasses, letGoBaskets, passEntryTypeId, redeemPasses, type JudgedPass, type PassAsk } from './pass-entries'
 import { WHEELCHAIR_TYPE } from './prices'
+import { offSaleAt } from './sales-close'
+import { extrasOn, type ExtraLine } from './extras'
 
 /**
  * `references`, one for each ticket in turn, are typed in place of signing in, such as student IDs
@@ -43,11 +45,6 @@ const NOT_ON_SALE: Record<string, { code: string, reason: string }> = {
   draft: { code: 'box-office.sales.not-yet', reason: 'This performance is not on sale yet.' },
   paused: { code: 'box-office.sales.paused', reason: 'Sales are paused for this performance.' },
   closed: { code: 'box-office.sales.closed', reason: 'Sales have closed for this performance.' },
-}
-
-/** When online sales close: the time set on the sales record, or the setting's time before curtain. */
-export async function offSaleAt(sales: { offSaleAt: number | null }, startsAt: number): Promise<number> {
-  return sales.offSaleAt ?? startsAt - (await useSetting('box-office.sales.close-before') as number) * 1000 // not-policy: seconds to milliseconds
 }
 
 export interface PricedLine { bandId: string, ticketTypeId: string, priceId: string, amountMinor: number, requirement: Requirement | null }
@@ -271,6 +268,7 @@ export async function createBasket(unit: UnitView, input: BasketInput): Promise<
     params: [orderId, reference, plan.currency, plan.totalMinor, await hashOf(token), expiresAt, at, at],
   })
   unit.add({ sql: "INSERT INTO box_office_holds (id, kind, order_id, created_at, updated_at) VALUES (?, 'basket', ?, ?, ?)", params: [holdId, orderId, at, at] })
+  unit.audit({ action: 'create', record: ['box-office.order', orderId], detail: { basket: true, totalMinor: plan.totalMinor } })
   // The buyer's own basket in another browser, holding tickets of a type with a limit for each
   // holder, would count against this one until it lapses: starting again here lets it go (B18).
   if (account) await letGoOtherBaskets(unit, account, input.performanceId, plan.lines.filter(l => l.requirement?.accountId === account).map(l => l.ticketTypeId), at)
@@ -291,12 +289,14 @@ export interface BasketView {
   promo: { code: string, savingMinor: number } | null
   /** Passes paid for with this booking: bought here, or an earlier one still owed. Each must be paid now when `reserveUnpaid` is false. */
   passSales: { name: string, priceName: string, amountMinor: number, fresh: boolean, reserveUnpaid: boolean }[]
+  /** What rides in its payment beside the tickets, once checkout has begun, such as a gift. */
+  extras: ExtraLine[]
 }
 
 /** A basket, for whoever holds its token. A lapsed basket holds nothing and says so. */
 export async function basketByToken(orderId: string, token: string): Promise<BasketView | null> {
-  const order = await first<{ id: string, reference: string, state: string, expires_at: number | null, currency: string, total_minor: number }>(
-    'SELECT id, reference, state, expires_at, currency, total_minor FROM box_office_orders WHERE id = ? AND basket_token_hash = ?', orderId, await hashOf(token))
+  const order = await first<{ id: string, reference: string, state: string, expires_at: number | null, currency: string, total_minor: number, intent_id: string | null }>(
+    'SELECT id, reference, state, expires_at, currency, total_minor, intent_id FROM box_office_orders WHERE id = ? AND basket_token_hash = ?', orderId, await hashOf(token))
   if (!order) return null
   const lapsed = order.state === 'basket' && order.expires_at !== null && order.expires_at <= nowMs()
   const lines = lapsed
@@ -320,6 +320,7 @@ export async function basketByToken(orderId: string, token: string): Promise<Bas
     lines: lines.map(l => ({ id: l.id, performanceId: l.performance_id, bandId: l.band_id, ticketTypeId: l.ticket_type_id, amountMinor: l.amount_minor, listMinor: l.list_minor, ...(l.pass ? { pass: l.pass } : {}) })),
     promo: code && saving > 0 ? { code, savingMinor: saving } : null,
     passSales: lapsed ? [] : (await passSalesOn(order.id)).map(s => ({ name: s.name, priceName: s.priceName, amountMinor: s.amountMinor, fresh: s.fresh, reserveUnpaid: s.reserveUnpaid })),
+    extras: await extrasOn(order.intent_id),
   }
 }
 
@@ -340,4 +341,5 @@ async function letGoOtherBaskets(unit: UnitView, account: string, performanceId:
     unit.add({ sql: "UPDATE box_office_claims SET state = 'released', released_at = ?, release_reason = 'abandoned' WHERE state = 'held' AND hold_id IN (SELECT id FROM box_office_holds WHERE order_id = ? AND kind = 'basket')", params: [at, other.id] })
     unit.announce('box-office.order.expired', { orderId: other.id }, { record: ['box-office.order', other.id] })
   }
+  if (others.length) unit.audit(others.map(o => ({ action: 'state', record: ['box-office.order', o.id] as const, detail: { to: 'expired', replaced: true } })))
 }
