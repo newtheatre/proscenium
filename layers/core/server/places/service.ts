@@ -7,6 +7,7 @@
 import { sql, type SQL } from 'drizzle-orm'
 import { all, first, newId, nowMs, refuse } from '#kit'
 import type { UnitView } from '#kit'
+import { venues } from '../db/domain'
 import { assertTerm, ensureVocabularies } from '../vocabularies/service'
 import { neverPerformedIn, noFuturePerformancesIn } from '../programme/performances'
 
@@ -196,7 +197,8 @@ export async function updateVenue(unit: UnitView, id: string, input: Partial<Ven
   unit.add(sql`UPDATE core_venues SET name = ${v.name}, address_lines = ${v.addressLines}, locality = ${v.locality}, postcode = ${v.postcode},
     country = ${v.country}, latitude = ${v.latitude}, longitude = ${v.longitude}, description = ${v.description}, access_info = ${v.accessInfo}, getting_here = ${v.gettingHere}
     WHERE id = ${id} AND NOT EXISTS (SELECT 1 FROM core_venues WHERE lower(name) = lower(${v.name}) AND id != ${id})`).expect(1, VENUE_NAME_TAKEN)
-  unit.audit({ action: 'update', record: ['core.venue', id] })
+  const after = { name: v.name, address_lines: v.addressLines, locality: v.locality, postcode: v.postcode, country: v.country, latitude: v.latitude, longitude: v.longitude, description: v.description, access_info: v.accessInfo, getting_here: v.gettingHere }
+  unit.audit({ action: 'update', record: ['core.venue', id], change: { table: venues, before: row, after } })
 }
 
 export async function setVenueArchived(unit: UnitView, id: string, archived: boolean): Promise<void> {
