@@ -8,36 +8,20 @@ const emit = defineEmits<{ recorded: [] }>()
 
 const { t } = useT()
 const { $api } = useNuxtApp()
-const { toRefusal, fieldErrors } = useRefusal()
-const { toLocal } = useDates()
-const today = () => toLocal(Date.now()).slice(0, 10) // not-policy: the date part of a local date and time
 const form = reactive({ amountMinor: null as number | null, providerAccountId: undefined as string | undefined, receivedOn: '', reference: '' })
 const formEl = useFormRef('formEl')
-const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 const accountItems = computed(() => props.accounts.map(a => ({ value: a.id, label: a.label })))
-let idempotency = ''
-watch(open, (now) => {
-  if (!now) return
+const { refusal, attempt, today } = useRecordDialog(open, formEl, () => {
   Object.assign(form, { amountMinor: props.outstandingMinor, providerAccountId: props.accounts.length === 1 ? props.accounts[0]!.id : undefined, receivedOn: today(), reference: '' })
-  refusal.value = null
-  idempotency = crypto.randomUUID()
 })
 
 async function save() {
-  refusal.value = null
-  try {
-    await $api(`/api/invoicing/invoices/${props.invoiceId}/payments`, {
-      method: 'POST',
-      headers: { 'idempotency-key': idempotency },
-      body: { amountMinor: form.amountMinor, providerAccountId: form.providerAccountId, receivedOn: form.receivedOn, reference: form.reference.trim() },
-    })
-    open.value = false
-    emit('recorded')
-  }
-  catch (e) {
-    refusal.value = toRefusal(e)
-    formEl.value?.setErrors(fieldErrors(refusal.value))
-  }
+  const done = await attempt(key => $api(`/api/invoicing/invoices/${props.invoiceId}/payments`, {
+    method: 'POST',
+    headers: { 'idempotency-key': key },
+    body: { amountMinor: form.amountMinor, providerAccountId: form.providerAccountId, receivedOn: form.receivedOn, reference: form.reference.trim() },
+  }))
+  if (done) emit('recorded')
 }
 </script>
 

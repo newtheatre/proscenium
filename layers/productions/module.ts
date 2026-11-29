@@ -14,6 +14,8 @@ export default defineModule({
   since: '0.1.0',
   stability: 'experimental',
   switchable: true,
+  // Its team are groups Availability can plan for, when Availability is on (part 4).
+  uses: ['availability'],
 
   // Part 6. Every number is a proposed default for the workshops.
   settings: defineSettings('productions', {
@@ -67,6 +69,11 @@ export default defineModule({
       { id: 'productions.positions', menu: 'console', group: 'programme', section: 'setup', to: '/console/programme/positions', match: '/console/programme/positions', icon: 'i-lucide-id-card', ability: 'productions.position.manage', order: 40 },
     ],
     'productions.schedule-entry': [{ id: 'performances', file: 'performances' }],
+    'availability.group': [
+      { id: 'productions.team', file: 'team' },
+      { id: 'productions.department', file: 'department' },
+      { id: 'productions.position', file: 'position' },
+    ],
     'core.record-tab': [
       { id: 'productions.team', record: 'core.production', ability: 'productions.team.view', component: 'ProductionsTeamTab', order: 20 },
     ],

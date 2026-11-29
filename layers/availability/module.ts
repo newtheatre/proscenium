@@ -60,6 +60,8 @@ export default defineModule({
   points: {
     // A kind of group whose members can be planned for: a production's team, a rehearsal unit.
     'availability.group': point({ kind: 'code', contract: 'group' }),
+    // Something a found time can be turned into (S10): a rehearsal call, a training session.
+    'availability.target': point({ kind: 'code', contract: 'target' }),
   },
 
   tasks: {
@@ -84,6 +86,8 @@ export default defineModule({
     ],
     // Stated busy time, so other modules warn about it (part 4).
     'core.person-busy': [{ id: 'availability' }],
+    // Erasure: invitations to meetings still to come go; past ones stay as the tombstone.
+    'core.erasure-handler': [{ id: 'availability', file: 'invitations' }],
     'core.record-resolver': [{ id: 'availability.request', file: 'request' }, { id: 'availability.find', file: 'find' }, { id: 'availability.meeting', file: 'meeting' }],
     'core.notification-type': [{
       id: 'availability.request-opened',

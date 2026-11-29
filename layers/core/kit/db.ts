@@ -63,6 +63,11 @@ export interface TableOptions {
    * erasure rule, or 'replace': copied as well, for the module's sample set to swap for stand-ins.
    */
   practice?: 'empty' | 'copy' | 'replace'
+  /**
+   * The kit's own bookkeeping (jobs, events, guards, the audit itself) says why it is not a trace of
+   * anyone's action; a unit writing only such tables gets no unit record (U10). Every other table is tracked.
+   */
+  audit?: { housekeeping: string }
 }
 
 /** TableOptions with `extra` given the table's own built columns, so `t.key` is typed. */
@@ -185,7 +190,7 @@ export const col = {
 }
 
 // Decision 0010's tables: no column of theirs may ever change, so appendOnly: { except } refuses them.
-const WHOLLY_APPEND_ONLY = [/^finance_/, /^core_audit$/, /_stock_movements$/, /_incidents?$/, /_incident_updates$/, /_age_checks$/, /_prices$/, /_records$/]
+const WHOLLY_APPEND_ONLY = [/^finance_/, /^core_audit(_units)?$/, /_stock_movements$/, /_incidents?$/, /_incident_updates$/, /_age_checks$/, /_prices$/, /_records$/]
 
 /** Every table declared so far, by SQL name. `col.ref` resolves through it. */
 const tables = new Map<string, unknown>()
@@ -298,6 +303,8 @@ export function defineTable<TName extends string, TColumns extends Record<string
       if (metas[key]!.meta.class === 'special' && (builder as any).config?.notNull) throw new DeclarationError(field(key), 'a practice copy leaves special data out, so a copied table may not require it')
     }
   }
+  if (options.audit !== undefined && !(typeof options.audit?.housekeeping === 'string' && options.audit.housekeeping.trim().length >= 10)) // not-policy: a reason is a sentence
+    throw new DeclarationError(field('audit'), "is { housekeeping: 'why changes to this table are bookkeeping, not anyone's action' }")
   if (typeof realm === 'object' && !all.some(c => c.sql === realm.column)) throw new DeclarationError(field('realm'), `realm column "${realm.column}" is not a column of this table`)
 
   const table = snakeTable(name, columns, options.extra as any)

@@ -10,6 +10,7 @@ import { ability, defineAbilities, defineFacts, record, defineRecords } from '#k
 import { code, defineModule, event, job, task } from '#kit/manifest'
 import { appendOnlyTriggers, col, columnMeta, defineTable, tableMeta, withoutRowidSql } from '#kit/db'
 import { latestSlot } from '#kit/jobs'
+import { writtenTable } from '#kit/audit-units'
 import { resolveOn } from '#kit/modules-store'
 import { instantOfLocal } from '#kit/clock'
 import { DeclarationError } from '#kit/refusal'
@@ -587,5 +588,23 @@ describe('support modules (C-65)', () => {
     expect(() => defineModule({ ...base, support: true })).not.toThrow()
     expect(() => defineModule({ ...base, support: true, switchable: false })).toThrow(/support/)
     expect(() => defineModule({ ...base, support: true, onAtSetup: true })).toThrow(/onAtSetup/)
+  })
+})
+
+describe('the unit record\'s reading of a statement (U10)', () => {
+  it('names the table each write touches and how, and nothing for a read', () => {
+    expect(writtenTable('insert into "bar_items" ("id", "name") values (?, ?)')).toEqual({ table: 'bar_items', verb: 'i' })
+    expect(writtenTable('INSERT OR IGNORE INTO core_jobs (id) SELECT value FROM json_each(?)')).toEqual({ table: 'core_jobs', verb: 'i' })
+    expect(writtenTable('INSERT INTO t (a) VALUES (1) ON CONFLICT (a) DO UPDATE SET a = excluded.a')).toEqual({ table: 't', verb: 'i' })
+    expect(writtenTable('update `seats_performances` set "sold" = ? where id = ?')).toEqual({ table: 'seats_performances', verb: 'u' })
+    expect(writtenTable('DELETE FROM box_office_holds WHERE expires_at < ?')).toEqual({ table: 'box_office_holds', verb: 'd' })
+    expect(writtenTable('REPLACE INTO core_settings (key, value) VALUES (?, ?)')).toEqual({ table: 'core_settings', verb: 'i' })
+    expect(writtenTable("SELECT CASE WHEN changes() = ? THEN 1 ELSE json_insert('{}', 'guard:' || ?, 1) END")).toBeUndefined()
+    expect(writtenTable("SELECT 'UPDATE x SET y' AS words")).toBeUndefined()
+  })
+
+  it('refuses a housekeeping table that does not say why', () => {
+    expect(() => defineTable('lost_property_marks', { ok: col.internal(text('ok')) }, { realm: 'system', audit: { housekeeping: '' } })).toThrow(/housekeeping/)
+    expect(() => defineTable('lost_property_marks', { ok: col.internal(text('ok')) }, { realm: 'system', audit: { housekeeping: 'a cache rebuilt from other tables' } })).not.toThrow()
   })
 })
