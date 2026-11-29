@@ -36,6 +36,7 @@
   "audit.actions.erase": "Erased",
   "audit.actions.read": "Viewed",
   "audit.entry": "{action}: {type} {record}",
+  "audit.entry-changes": "{entry} ({changes})",
   "audit.source-kinds.route": "Someone on the site",
   "audit.source-kinds.job": "Background job",
   "audit.source-kinds.listener": "Follow-on job",
@@ -69,5 +70,15 @@
   "audit.change.causes": "What led to it",
   "audit.change.causes-help": "The changes that queued this one, nearest first.",
   "audit.change.caused": "What it led to",
-  "audit.change.caused-help": "Background work this change queued."
+  "audit.change.caused-help": "Background work this change queued.",
+  "audit.change.from-to": "{field} from {from} to {to}",
+  "audit.change.empty": "nothing",
+  "audit.record-tabs.account.label": "Activity",
+  "audit.account.title": "Activity",
+  "audit.account.description": "What this person did on the site and what others did to their records, newest first.",
+  "audit.account.open-log": "Open in the audit log",
+  "audit.account.theirs": "They did this",
+  "audit.account.by": "By {who}",
+  "audit.account.empty": "Nothing recorded for this person yet",
+  "audit.account.empty-help": "Their changes, and changes others make to their records, appear here."
 }

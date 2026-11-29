@@ -614,6 +614,7 @@
   "core.history.empty": "Nothing has changed yet",
   "core.history.system": "The system",
   "core.history.loading": "Loading the history…",
+  "core.history.changed": "{action} {fields}",
   "core.history.action.create": "Created",
   "core.history.action.update": "Changed",
   "core.history.action.delete": "Removed",
