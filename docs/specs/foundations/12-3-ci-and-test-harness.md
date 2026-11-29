@@ -54,6 +54,7 @@ There is no command that works in CI and not locally. `bun run verify` is what C
 Rules for the workflows themselves:
 
 - Dependencies are cached by lockfile hash; the workerd binary and Playwright's browser are cached by version.
+- The `ci` jobs run on `ubuntu-24.04`, not `ubuntu-latest`. Playwright's `--with-deps` install fails on the 26.04 image, which has no `fonts-unifont` or `fonts-freefont-ttf` (pinned 29 November 2026). Move the pin when Playwright supports the newer image.
 - Every push to `next` or `main` gets its own full `ci` run, so each merge commit has a result of its own. A newer push to a pull request cancels that pull request's older run (built 28 November 2026, when merges close together were cancelling each other's runs on `next`).
 - A test that fails is never retried automatically to turn green. A test found to be unreliable is fixed or deleted, and CI reports any test that passed only on a re-run as a failure.
 - No workflow needs a secret to run the tests, so a pull request from a fork runs the full suite.
