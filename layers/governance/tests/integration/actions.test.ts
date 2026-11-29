@@ -13,6 +13,7 @@ import meetingGet from '../../server/api/governance/meetings/[id].get'
 import draftGet from '../../server/api/governance/meetings/[id]/minutes-draft.get'
 import actionsGet from '../../server/api/governance/actions/index.get'
 import mineGet from '../../server/api/governance/actions/mine.get'
+import myActionsCount from '../../server/contributions/core.count/my-actions'
 import actionsPost from '../../server/api/governance/actions/index.post'
 import actionPatch from '../../server/api/governance/actions/[id].patch'
 import closePost from '../../server/api/governance/actions/[id]/close.post'
@@ -105,6 +106,8 @@ describe('giving actions (GV-29.1, 29.2, X1)', () => {
     expect(await rows('SELECT 1 FROM core_events WHERE name = ? AND record_id = ?', 'governance.action.assigned', id)).toHaveLength(1)
     expect((await ok(req('GET', '/api/governance/actions/mine', undefined, c.holder))).actions.map((a: { id: string }) => a.id)).toEqual([id])
     expect((await ok(req('GET', '/api/governance/actions/mine', undefined, c.member))).actions).toEqual([])
+    expect(await inContext(() => myActionsCount.value(c.holder as never))).toBe(1)
+    expect(await inContext(() => myActionsCount.value(c.member as never))).toBe(0)
     const detail = await ok(req('GET', `/api/governance/meetings/${meetingId}`))
     expect(detail.actions.map((a: { id: string, owner: string }) => [a.id, a.owner])).toEqual([[id, `Treasurer ${n}`]])
     expect(detail.arising.map((a: { id: string }) => a.id)).toEqual([id])

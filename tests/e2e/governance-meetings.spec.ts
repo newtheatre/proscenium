@@ -1,5 +1,5 @@
 // Governance's meetings (GV-23, GV-29): a manager builds the agenda and sends it, a holder sends their
-// apologies, and the manager gives an action. Axe on each screen.
+// apologies, the manager gives an action, and the holder deals with both from My account. Axe on each screen.
 import { test, expect, type Browser, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
@@ -106,6 +106,25 @@ test.describe.serial('meetings', () => {
     await expect(page.getByText('Action added', { exact: true })).toBeVisible()
     await expect(page.getByText('Book the room for the AGM')).toBeVisible()
     await noViolations(page)
+    await page.context().close()
+  })
+
+  test('the holder finds both on My account, withdraws their apologies and marks the action done', async ({ browser }) => {
+    const holder = { kind: 'person', accountId: holderId, name: `Hal Holder ${stamp}`, assurance: 'strong', reassertedAt: stamp, grants: [grant('governance.meeting.view')] }
+    const page = await pageAs(browser, holder)
+    await visit(page, '/account/meetings')
+    await expect(page.getByText(title)).toBeVisible()
+    await noViolations(page)
+    await page.getByRole('button', { name: `Withdraw apologies for ${title}` }).click()
+    await expect(page.getByText('Apologies withdrawn', { exact: true })).toBeVisible()
+
+    await visit(page, '/account/actions')
+    await expect(page.getByText('Book the room for the AGM')).toBeVisible()
+    await noViolations(page)
+    await page.getByRole('button', { name: 'Actions for Book the room for the AGM' }).click()
+    await page.getByRole('menuitem', { name: 'Mark as done' }).click()
+    await expect(page.getByText('Marked as done', { exact: true })).toBeVisible()
+    await expect(page.getByText('Nothing to do', { exact: true })).toBeVisible()
     await page.context().close()
   })
 })

@@ -423,6 +423,28 @@ refusal. `access.member` says whether the reader sees reserved business.
 `tests/e2e/governance-meetings.spec.ts` opens New meeting, adds a members-only item and sends the agenda
 as a manager, sends apologies as a holder, and gives an action to a post, with axe on each screen.
 
-**Not yet:** Your meetings and Your actions on My account, the console's actions list and home card,
-and recording attendance and marking held in the browser test (they need the clock moved past the
-start).
+**Not yet:** recording attendance and marking held in the browser test (they need the clock moved past
+the start).
+
+## Your meetings, Your actions and the actions list (GV-23.3, GV-29.4)
+
+**Your meetings** (`/account/meetings`, on My account once a coming meeting's agenda has reached the
+person) lists every meeting they were sent the agenda of or were added to, through any account merged
+with theirs: coming ones first with their own attendance, past and cancelled ones below a divider.
+Until a meeting starts each row offers Send apologies or Withdraw apologies, and every coming row a
+link to add it to a calendar (the same signed `.ics` link the agenda email carries).
+`GET /api/governance/meetings/mine` answers it.
+
+**Your actions** (`/account/actions`, on My account while the person has an open action) lists the open
+actions that are theirs or a post's they hold today, overdue first, each marked done or dropped
+(confirmed) from its menu.
+
+**Actions** in the console (`/console/governance/actions`, for whoever runs a body's meetings) lists
+every action of those bodies, narrowed by body, open ones first and done and dropped ones below a
+divider. An open action is edited or closed from its menu; **New action** adds one for the chosen body
+(or the only one), not tied to a meeting.
+
+The counts `governance.my-meetings` (coming meetings whose agenda is out), `governance.my-actions` (open
+actions) and `governance.committee-home` (both) decide whether My account shows the two entries and
+whether the members' home shows the card `governance.committee`: the next meeting, the number of open
+actions and how many are overdue, with links to both pages.

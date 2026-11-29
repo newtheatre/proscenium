@@ -13,6 +13,9 @@ import meetingsPost from '../../server/api/governance/meetings/index.post'
 import meetingGet from '../../server/api/governance/meetings/[id].get'
 import meetingPatch from '../../server/api/governance/meetings/[id].patch'
 import optionsGet from '../../server/api/governance/meetings/options.get'
+import myMeetingsGet from '../../server/api/governance/meetings/mine.get'
+import myMeetingsCount from '../../server/contributions/core.count/my-meetings'
+import homeCount from '../../server/contributions/core.count/committee-home'
 import itemsPost from '../../server/api/governance/meetings/[id]/items.post'
 import itemPatch from '../../server/api/governance/meetings/[id]/items/[itemId].patch'
 import itemDelete from '../../server/api/governance/meetings/[id]/items/[itemId].delete'
@@ -42,6 +45,7 @@ const handle = server({
   'GET /api/governance/meetings/:id': meetingGet,
   'PATCH /api/governance/meetings/:id': meetingPatch,
   'GET /api/governance/meetings/options': optionsGet,
+  'GET /api/governance/meetings/mine': myMeetingsGet,
   'POST /api/governance/meetings/:id/items': itemsPost,
   'PATCH /api/governance/meetings/:id/items/:itemId': itemPatch,
   'DELETE /api/governance/meetings/:id/items/:itemId': itemDelete,
@@ -174,6 +178,22 @@ describe('drafts and the agenda (GV-23.1 to 23.3, M1 to M3)', () => {
     expect(choices.posts.map((p: { id: string }) => p.id)).toEqual([c.postId])
     expect(Array.isArray(choices.spaces)).toBe(true)
     expect((await req('GET', `/api/governance/meetings/options?bodyId=${c.bodyId}`, undefined, c.holders[0])).status).toBe(403)
+  })
+
+  it('lists Your meetings for those sent the agenda, with their own status, and counts the coming ones', async () => {
+    const c = await committee()
+    const id = await meeting(c)
+    const holder = c.holders[0]!
+    expect((await ok(req('GET', '/api/governance/meetings/mine', undefined, holder))).meetings).toEqual([])
+    expect(await inContext(() => myMeetingsCount.value(holder as never))).toBe(0)
+    await ok(req('POST', `/api/governance/meetings/${id}/agenda`, {}))
+    await ok(req('POST', `/api/governance/meetings/${id}/apologies`, { apologies: true }, holder))
+    const [mine] = (await ok(req('GET', '/api/governance/meetings/mine', undefined, holder))).meetings
+    expect(mine).toMatchObject({ id, mine: 'apologies', where: 'Green room', past: false })
+    expect(mine.calendar).toContain(`/api/governance/meetings/${id}/calendar.ics?k=`)
+    expect(await inContext(() => myMeetingsCount.value(holder as never))).toBe(1)
+    expect(await inContext(() => homeCount.value(holder as never))).toBe(1)
+    expect((await ok(req('GET', '/api/governance/meetings/mine', undefined, c.later))).meetings).toEqual([])
   })
 
   it('tells those sent the agenda when it moves or an item changes, never naming a reserved one', async () => {

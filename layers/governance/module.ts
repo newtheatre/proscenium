@@ -164,9 +164,12 @@ export default defineModule({
       { id: 'governance.committee', menu: 'console', group: 'governance', section: 'everyday', to: '/console/governance', match: '/console/governance', icon: 'i-lucide-landmark', ability: 'governance.term.view', order: 10 },
       { id: 'governance.documents', menu: 'console', group: 'governance', section: 'everyday', to: '/console/governance/documents', match: '/console/governance/documents', icon: 'i-lucide-file-text', ability: 'governance.document.view', order: 20 },
       { id: 'governance.meetings', menu: 'console', group: 'governance', section: 'everyday', to: '/console/governance/meetings', match: '/console/governance/meetings', icon: 'i-lucide-calendar-days', ability: 'governance.meeting.view', order: 22 },
+      { id: 'governance.actions', menu: 'console', group: 'governance', section: 'everyday', to: '/console/governance/actions', icon: 'i-lucide-square-check-big', ability: 'governance.meeting.manage', order: 23 },
       { id: 'governance.handover', menu: 'console', group: 'governance', section: 'everyday', to: '/console/governance/handover', match: '/console/governance/handover', icon: 'i-lucide-package-open', ability: 'governance.handover.write', order: 25 },
       { id: 'governance.feedback', menu: 'console', group: 'governance', section: 'everyday', to: '/console/governance/feedback', match: '/console/governance/feedback', icon: 'i-lucide-message-square-warning', ability: 'governance.feedback.triage', order: 30 },
       { id: 'governance.mine', menu: 'account', group: 'theatre', to: '/account/posts', icon: 'i-lucide-landmark', ability: 'signed-in', order: 38, count: 'governance.mine', hideEmpty: true },
+      { id: 'governance.my-meetings', menu: 'account', group: 'theatre', to: '/account/meetings', icon: 'i-lucide-calendar-days', ability: 'signed-in', order: 39, count: 'governance.my-meetings', hideEmpty: true },
+      { id: 'governance.my-actions', menu: 'account', group: 'theatre', to: '/account/actions', icon: 'i-lucide-square-check-big', ability: 'signed-in', order: 40, count: 'governance.my-actions', hideEmpty: true },
     ],
     // GV-10: the feedback button, in the shells the theatre chose (console and live by default).
     'core.shell-tool': [{ id: 'governance.feedback', component: 'GovernanceFeedbackButton', shells: ['console', 'live', 'members'], shellsSetting: 'governance.feedback.shells' }],
@@ -176,8 +179,12 @@ export default defineModule({
     ],
     'core.account-section': [
       { id: 'governance.mine', target: 'account' as const, side: 'members' as const, ability: 'signed-in', component: 'GovernanceMine', order: 38, to: '/account/posts', icon: 'i-lucide-landmark', count: 'governance.mine', hideEmpty: true },
+      { id: 'governance.my-meetings', target: 'account' as const, side: 'members' as const, ability: 'signed-in', component: 'GovernanceMyMeetings', order: 39, to: '/account/meetings', icon: 'i-lucide-calendar-days', count: 'governance.my-meetings', hideEmpty: true },
+      { id: 'governance.my-actions', target: 'account' as const, side: 'members' as const, ability: 'signed-in', component: 'GovernanceMyActions', order: 40, to: '/account/actions', icon: 'i-lucide-square-check-big', count: 'governance.my-actions', hideEmpty: true },
     ],
-    'core.count': [{ id: 'governance.mine', file: 'mine' }],
+    'core.count': [{ id: 'governance.mine', file: 'mine' }, { id: 'governance.my-meetings', file: 'my-meetings' }, { id: 'governance.my-actions', file: 'my-actions' }, { id: 'governance.committee-home', file: 'committee-home' }],
+    // The members' home: the next meeting and open actions, for whoever has either.
+    'core.home-card': [{ id: 'governance.committee', home: 'members', ability: 'signed-in', component: 'GovernanceCommitteeHomeCard', urgency: 'info', count: 'governance.committee-home' }],
     'core.calendar-feed': [{ id: 'governance.meetings', file: 'meetings', from: ['governance_bodies.name', 'governance_meetings.kind', 'governance_meetings.place', 'core_spaces.name', 'core_venues.name'] }],
     'core.person-busy': [{ id: 'governance' }],
     'core.health-check': [{ id: 'governance.minutes-unwritten', file: 'minutes-unwritten' }],

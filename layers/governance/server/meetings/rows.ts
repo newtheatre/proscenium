@@ -10,15 +10,18 @@ import type { AttendanceRow, AttendanceStatus, MeetingDetail, MeetingItem, Meeti
 
 const PAGE = 200 // not-policy: a page of meetings
 
-export const MEETING = `SELECT m.id, m.body_id AS bodyId, b.name AS bodyName, m.kind, m.title, m.starts_at AS startsAt, m.ends_at AS endsAt,
+const COLUMNS = `SELECT m.id, m.body_id AS bodyId, b.name AS bodyName, m.kind, m.title, m.starts_at AS startsAt, m.ends_at AS endsAt,
     m.space_id AS spaceId, m.place, m.online_link AS onlineLink, m.state, m.late_notice_reason AS lateNoticeReason,
     m.agenda_sent_at AS agendaSentAt, m.quorum_met AS quorumMet, m.minutes_document_id AS minutesDocumentId, m.cancel_reason AS cancelReason,
     (SELECT count(*) FROM governance_meeting_attendance a WHERE a.meeting_id = m.id AND a.expected) AS expected,
-    (SELECT count(*) FROM governance_meeting_attendance a WHERE a.meeting_id = m.id AND a.status = 'present') AS present
-  FROM governance_meetings m JOIN governance_bodies b ON b.id = m.body_id`
+    (SELECT count(*) FROM governance_meeting_attendance a WHERE a.meeting_id = m.id AND a.status = 'present') AS present`
+const TABLES = 'FROM governance_meetings m JOIN governance_bodies b ON b.id = m.body_id'
+export const MEETING = `${COLUMNS} ${TABLES}`
+/** The meeting columns with more of the caller's, as `, expr AS name`. */
+export const meetingWith = (extra: string) => `${COLUMNS}${extra} ${TABLES}`
 
-type Raw = Omit<MeetingRow, 'quorumMet' | 'started' | 'past'> & { quorumMet: number | null }
-function shape({ quorumMet, ...r }: Raw): MeetingRow {
+export type Raw = Omit<MeetingRow, 'quorumMet' | 'started' | 'past'> & { quorumMet: number | null }
+export function shape({ quorumMet, ...r }: Raw): MeetingRow {
   const now = nowMs()
   return { ...r, quorumMet: quorumMet === null ? null : !!quorumMet, started: r.startsAt <= now, past: r.endsAt < now }
 }

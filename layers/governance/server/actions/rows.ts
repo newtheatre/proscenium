@@ -62,9 +62,15 @@ export const actionsOfMeeting = (meetingId: string) => select('x.meeting_id = ?2
 export const openActionsOfBody = (bodyId: string) => select('x.body_id = ?2 AND x.state = \'open\'', bodyId)
 
 /** GV-29.4: a person's own open actions and those of the posts they hold today, overdue first. */
+const MINE = `x.state = 'open' AND (x.owner_account_id IN (${accountScopeSql('?2')}) OR x.owner_post_id IN (SELECT t.post_id FROM governance_terms t
+  LEFT JOIN governance_term_ends e ON e.term_id = t.id WHERE t.account_id IN (${accountScopeSql('?2')}) AND t.starts_on <= ?1 AND coalesce(${LAST_DAY}, '9999-12-31') >= ?1))`
 export async function openActions({ ownerAccountId }: { ownerAccountId: string }): Promise<ActionRow[]> {
-  return select(`x.state = 'open' AND (x.owner_account_id IN (${accountScopeSql('?2')}) OR x.owner_post_id IN (SELECT t.post_id FROM governance_terms t
-    LEFT JOIN governance_term_ends e ON e.term_id = t.id WHERE t.account_id IN (${accountScopeSql('?2')}) AND t.starts_on <= ?1 AND coalesce(${LAST_DAY}, '9999-12-31') >= ?1))`, ownerAccountId)
+  return select(MINE, ownerAccountId)
+}
+
+/** How many open actions are the person's, for counts on My account and the members' home. */
+export async function countOpenActions(accountId: string): Promise<number> {
+  return (await first<{ n: number }>(`SELECT count(*) AS n FROM governance_actions x WHERE ${MINE}`, await today(), accountId))?.n ?? 0
 }
 
 /** X1: who an action belongs to today: the person, or everyone holding the post. */

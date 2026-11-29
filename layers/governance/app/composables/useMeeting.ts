@@ -1,6 +1,6 @@
 // Acting on a meeting (GV-23, GV-29): each change is sent, then the meeting is read again. Sending the
 // agenda and marking it held cannot be taken back, so both confirm first; reordering is quiet.
-import type { ActionRow, MeetingItem } from '../../shared/governance'
+import type { MeetingItem } from '../../shared/governance'
 
 export function useMeeting(meetingId: () => string, done: () => unknown) {
   const { t } = useT()
@@ -40,10 +40,6 @@ export function useMeeting(meetingId: () => string, done: () => unknown) {
     if (!await confirm({ verb: t('governance.agenda.remove'), thing: item.title, consequence: t('governance.agenda.remove-consequence') })) return false
     return run(`/items/${encodeURIComponent(item.id)}`, { method: 'DELETE', body: {} }, t('governance.agenda.removed'))
   }
-  async function closeAction(action: ActionRow, state: 'done' | 'dropped') {
-    if (state === 'dropped' && !await confirm({ verb: t('governance.actions-list.drop'), thing: action.words, consequence: t('governance.actions-list.drop-consequence') })) return false
-    return run(`/api/governance/actions/${encodeURIComponent(action.id)}/close`, { method: 'POST', body: { state, note: null } }, t(`governance.actions-list.closed.${state}`))
-  }
 
-  return { sendAgenda, markHeld, cancel, apologies, mark, addAttendee, move, removeItem, closeAction, refusal, busy }
+  return { sendAgenda, markHeld, cancel, apologies, mark, addAttendee, move, removeItem, refusal, busy }
 }

@@ -11,6 +11,7 @@ const route = useRoute()
 const id = computed(() => String(route.params.id))
 const { data, status, error, refresh } = await useAPI<MeetingDetail>(() => `/api/governance/meetings/${encodeURIComponent(id.value)}`, { key: `governance:meeting:${id.value}` })
 const meeting = useMeeting(() => id.value, refresh)
+const closing = useMeetingActions(refresh)
 const editing = ref(false)
 const cancelling = ref(false)
 const late = ref(false)
@@ -159,7 +160,7 @@ const editAction = (a: ActionRow | null) => {
                 @click="editAction(null)"
               />
             </template>
-            <RefusalNotice :refusal="meeting.refusal.value" />
+            <RefusalNotice :refusal="meeting.refusal.value ?? closing.refusal.value" />
             <GovernanceActionList
               v-if="d.actions.length"
               :actions="d.actions"
@@ -167,7 +168,7 @@ const editAction = (a: ActionRow | null) => {
               :edit="manage"
               :close="manage"
               @edit="editAction"
-              @close="meeting.closeAction"
+              @close="closing.close"
             />
             <EmptyState
               v-else

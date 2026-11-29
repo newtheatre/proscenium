@@ -186,6 +186,9 @@ export interface MeetingDetail {
   notice: { late: boolean, days: number } | null
 }
 
+/** Your meetings (M4): a meeting the reader is on the list for, their own attendance and its calendar file. */
+export interface MyMeeting extends MeetingRow { mine: AttendanceStatus, where: string | null, calendar: string }
+
 // Actions (GV-29, X1 to X4): what a meeting agreed, owned by a post or a person.
 export const ACTION_STATES = ['open', 'done', 'dropped'] as const
 export const ACTION_LIMITS = { words: 1000, note: 500 } as const // not-policy: the data model's column limits
