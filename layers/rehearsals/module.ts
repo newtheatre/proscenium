@@ -50,6 +50,8 @@ export default defineModule({
     'schedule.manage': ability({ on: 'rehearsals.schedule', implies: ['schedule.view'] }),
     'settings.manage': ability({ risk: 'privileged' }),
   }),
+  // A team lead runs the schedule (R3-28). The team member's schedule.read comes with the read slice.
+  factOffers: { 'productions.team-lead': ['rehearsals.schedule.manage'] },
 
   tables,
 

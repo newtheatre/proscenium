@@ -321,7 +321,14 @@ fact resolver may give the accounts that hold it, `defineFact(resolve, { holders
 say `pin: true`: the theatre can then map it to abilities for one named record of that type (Admin >
 Roles > Automatic access, "For one post only"), and the fact is judged against that record whatever
 record the ability is used on. The type's `core.record-resolver` offers the records to pick from
-with `choices(limit)`. A pinned mapping whose record has gone grants nothing and shows as broken. A `core.navigation` entry
+with `choices(limit)`. A pinned mapping whose record has gone grants nothing and shows as broken.
+A fact's `defaults` name its own module's or core's abilities. A module may also offer its own
+abilities to another module's fact with `factOffers: { '<fact>': ['<own ability>'] }` (R3-28), such
+as Rehearsals giving `productions.team-lead` its `rehearsals.schedule.manage`. The fact must belong
+to core or a module listed under `requires`, and the abilities must be the module's own and of risk
+normal; the registry refuses anything else. An offer is additive and made once, when both modules
+are first on, whichever comes last; it is recorded in `core_module_defaults` (kind `offer`, key
+`<module>:<fact>`) and audited, so a mapping the theatre removes is never made again. A `core.navigation` entry
 names a `menu` (account, members, console or live) and may set `hideEmpty` beside `count`; only an
 account entry may use the ability `'signed-in'`. A theatre's page may not sit under a reserved
 address prefix (`RESERVED_PREFIXES` in `scripts/checks/routes.ts`) or start with an underscore.
