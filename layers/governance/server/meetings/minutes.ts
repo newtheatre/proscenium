@@ -1,11 +1,12 @@
 // Held and minuted (GV-23.5 to 23.7, M5, M6): marking held sets the quorum line and opens the minutes, a
 // register document on the meeting; its approval by sign-off moves the meeting on in the same batch.
-import { first, nowMs, refuse } from '#kit'
+import { dayInWords, first, nowMs, refuse } from '#kit'
 import type { Actor, UnitView } from '#kit'
 import { DOCUMENT_LIMITS } from '../../shared/governance'
 import type { AttendanceStatus, MeetingRow } from '../../shared/governance'
 import { createDocument } from '../register/documents'
 import type { DocumentRow } from '../register/documents'
+import { actionsOfMeeting } from '../actions/rows'
 import { attendance, meetingItems } from './rows'
 import { whenInWords, whereInWords } from './words'
 
@@ -60,13 +61,14 @@ export function minutesSignedOff(unit: UnitView, doc: DocumentRow, kind: string)
 
 const STATUS_WORDS: Record<AttendanceStatus, string> = { present: 'Present', apologies: 'Apologies', absent: 'Absent', expected: 'Not recorded' }
 
-/** GV-23.6: a draft to write the minutes from: the agenda, who came and the quorum line, for the reader to finish. */
+/** GV-23.6: a draft to write the minutes from: who came, the quorum line, the agenda and its actions. */
 export async function minutesDraft(meeting: MeetingRow & { quorum: number | null }): Promise<string> {
   const people = await attendance(meeting.id)
   const groups = (Object.keys(STATUS_WORDS) as AttendanceStatus[]).map(s => ({ s, names: people.filter(p => p.status === s).map(p => p.name) })).filter(g => g.names.length)
   const present = people.filter(p => p.expected && p.status === 'present').length
   const quorum = meeting.quorum ? [`${present >= meeting.quorum ? 'Quorate' : 'Inquorate'}: ${present} of ${meeting.quorum} needed.`, ''] : []
   const items = await meetingItems(meeting.id, true)
+  const actions = (await actionsOfMeeting(meeting.id)).map(a => `- ${a.words} (${a.owner}${a.dueOn ? `, by ${dayInWords(a.dueOn)}` : ''})`)
   return [
     `# Minutes: ${meeting.title}`,
     '',
@@ -77,5 +79,6 @@ export async function minutesDraft(meeting: MeetingRow & { quorum: number | null
     '',
     ...quorum,
     ...items.flatMap((item, i) => [`## ${i + 1}. ${item.title}${item.reserved ? ' (members only)' : ''}`, '', item.notes ?? '', '']),
+    ...actions.length ? ['## Actions', '', ...actions, ''] : [],
   ].join('\n')
 }

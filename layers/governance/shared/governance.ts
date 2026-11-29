@@ -174,6 +174,35 @@ export interface MeetingDetail {
   meeting: MeetingRow & { where: string | null, quorum: number | null }
   items: MeetingItem[]
   attendance: AttendanceRow[]
+  /** Actions raised at this meeting, and the body's open actions for "Matters arising" (GV-23.2). */
+  actions: ActionRow[]
+  arising: ActionRow[]
   /** What the reader may do: manage is the body's meeting.manage; mine is their own attendance row. */
   access: { manage: boolean, mine: AttendanceStatus | null }
+}
+
+// Actions (GV-29, X1 to X4): what a meeting agreed, owned by a post or a person.
+export const ACTION_STATES = ['open', 'done', 'dropped'] as const
+export const ACTION_LIMITS = { words: 1000, note: 500 } as const // not-policy: the data model's column limits
+export type ActionState = typeof ACTION_STATES[number]
+
+export interface ActionRow {
+  id: string
+  bodyId: string
+  bodyName: string
+  meetingId: string | null
+  meetingTitle: string | null
+  itemId: string | null
+  words: string
+  ownerPostId: string | null
+  ownerAccountId: string | null
+  /** The post's name, or the person's. */
+  owner: string
+  dueOn: string | null
+  state: ActionState
+  closedAt: number | null
+  closeNote: string | null
+  overdue: boolean
+  /** X4: a person who holds no post of the body any more. */
+  needsNewOwner: boolean
 }

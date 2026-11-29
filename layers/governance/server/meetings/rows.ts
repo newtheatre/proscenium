@@ -4,6 +4,7 @@ import { all, can, fact, first, nowMs, refuse } from '#kit'
 import type { Actor } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
 import { accountLabel, placeName } from '#modules/core'
+import { actionsOfMeeting, openActionsOfBody } from '../actions/rows'
 import type { AttendanceRow, AttendanceStatus, MeetingDetail, MeetingItem, MeetingRow } from '../../shared/governance'
 
 const PAGE = 200 // not-policy: a page of meetings
@@ -81,10 +82,14 @@ export async function seesReserved(actor: Actor, bodyId: string, manage: boolean
 export async function meetingDetail(actor: Actor, meeting: MeetingRow, manage: boolean): Promise<MeetingDetail> {
   const body = await first<{ quorum: number | null }>('SELECT quorum FROM governance_bodies WHERE id = ?', meeting.bodyId)
   const where = meeting.spaceId ? await placeName(meeting.spaceId) : meeting.place
+  // Actions may come from reserved items, so they are for the body's members and managers too.
+  const member = await seesReserved(actor, meeting.bodyId, manage)
   return {
     meeting: { ...meeting, where, quorum: body?.quorum ?? null },
-    items: await meetingItems(meeting.id, await seesReserved(actor, meeting.bodyId, manage)),
+    items: await meetingItems(meeting.id, member),
     attendance: manage ? await attendance(meeting.id) : [],
+    actions: member ? await actionsOfMeeting(meeting.id) : [],
+    arising: member ? await openActionsOfBody(meeting.bodyId) : [],
     access: { manage, mine: await myStatus(actor, meeting.id) },
   }
 }

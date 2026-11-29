@@ -1,5 +1,5 @@
-// What other modules may import as #modules/governance (part 4, R3-09): live posts, the dates a
-// post's next term would take, and who holds office now with their listing choice.
+// What other modules may import as #modules/governance (part 4, R3-09): live posts, the dates a post's
+// next term would take, who holds office now with their listing choice, and a person's open actions.
 import { all, today, useSetting } from '#kit'
 import { accountLabel, canonicalAccount } from '#modules/core'
 import type { Capacity, PostRow } from '../shared/governance'
@@ -7,7 +7,8 @@ import { listPostRows, requirePost } from './posts'
 import { addDays, defaultEnd } from './term-dates'
 import { LAST_DAY } from './terms'
 
-export type { PostRow } from '../shared/governance'
+export type { ActionRow, PostRow } from '../shared/governance'
+export { openActions } from './actions/rows'
 
 /** Live posts, in body then constitution order: an Elections subject or an audience picker. */
 export async function listPosts(options: { body?: string, electable?: boolean } = {}): Promise<PostRow[]> {

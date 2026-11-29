@@ -34,6 +34,8 @@ export default defineModule({
     // M2: sending the agenda later than this before the start asks for a reason; GV-23.6: minutes unwritten after this show on health.
     'meetings.agenda-notice': setting.duration({ default: '7d', min: '0d', max: '1mo', units: ['day', 'week'], change, audience: 'staff' }),
     'meetings.minutes-due': setting.duration({ default: '14d', min: '1d', max: '3mo', units: ['day', 'week', 'month'], change, audience: 'staff' }),
+    // X3: how long before an action's due date its owner is reminded.
+    'actions.reminder': setting.duration({ default: '3d', min: '0d', max: '1mo', units: ['day', 'week'], change, audience: 'staff' }),
   }),
 
   records: defineRecords('governance', {
@@ -44,6 +46,7 @@ export default defineModule({
     'feedback': { table: 'governance_feedback', owner: 'reporter_id' },
     'handover-pack': { table: 'governance_handover_packs', parent: 'governance.post', owner: 'outgoing_account_id' },
     'meeting': { table: 'governance_meetings', parent: 'governance.body' },
+    'action': { table: 'governance_actions', parent: 'governance.body', owner: 'owner_account_id' },
   }),
 
   // Part 6. No preset role (R-03): these map onto Identity's existing keys and onto the two facts.
@@ -68,6 +71,8 @@ export default defineModule({
     // GV-23: members of a body read its meetings; managers run them (NNT maps manage to the Secretary).
     'meeting.view': ability({ on: 'governance.body', audit: false }),
     'meeting.manage': ability({ on: 'governance.body', implies: ['meeting.view', 'core.account.find'] }),
+    // GV-29.3: the person an action is given to may close it; a post's holders may through the service.
+    'action.update': ability({ on: 'governance.action', owner: 'grants' }),
   }),
 
   // Part 3, "Authority". Both open the members' area and may be pinned to one body or one post.
@@ -123,6 +128,8 @@ export default defineModule({
       'governance.meeting.agenda-sent': event({ version: 1, payload: z.object({ meetingId: z.string(), bodyId: z.string(), startsAt: z.number().int() }), internal: false }),
       'governance.meeting.cancelled': event({ version: 1, payload: z.object({ meetingId: z.string(), bodyId: z.string() }), internal: false }),
       'governance.meeting.held': event({ version: 1, payload: z.object({ meetingId: z.string(), bodyId: z.string(), quorumMet: z.boolean().nullable() }), internal: false }),
+      'governance.action.assigned': event({ version: 1, payload: z.object({ actionId: z.string(), bodyId: z.string(), dueOn: code().nullable() }), internal: false }),
+      'governance.action.closed': event({ version: 1, payload: z.object({ actionId: z.string(), state: z.enum(['done', 'dropped']) }), internal: false }),
       'governance.minutes.approved': event({ version: 1, payload: z.object({ meetingId: z.string(), documentId: z.string() }), internal: false }),
       'governance.feedback.received': event({ version: 1, payload: z.object({ feedbackId: z.string(), kind: z.enum(FEEDBACK_KINDS), shell: z.enum(FEEDBACK_SHELLS), module: code().nullable() }), internal: false }),
     },
@@ -135,11 +142,14 @@ export default defineModule({
     'governance.document-reviews': task({ dailyAt: '07:00' }),
     // H1, H5: packs open before a term or year ends; packs still open at the end of the grace are made ready.
     'governance.open-handovers': task({ dailyAt: '06:00' }),
+    // X3: reminders before due dates, and one overdue digest a person.
+    'governance.action-reminders': task({ dailyAt: '08:00' }),
   },
 
   contributes: {
     'governance.handover-section': [
       { id: 'governance.documents', file: 'documents' },
+      { id: 'governance.actions', file: 'actions' },
       { id: 'governance.terms', file: 'terms' },
     ],
     'governance.document-kind': [
@@ -211,6 +221,48 @@ export default defineModule({
         'en-GB': {
           subject: 'Cancelled: {{ title }}, {{ when }}',
           body: 'The meeting of the {{ body }} on {{ when }} has been cancelled.\n\n{{ reason }}',
+        },
+      },
+    }, {
+      id: 'governance.action-assigned',
+      category: 'transactional' as const,
+      side: 'members' as const,
+      channels: ['email' as const, 'inbox' as const],
+      link: '/account/actions',
+      variables: { words: 'text' as const, body: 'text' as const, due: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: 'An action for you from the {{ body }}',
+          body: 'The {{ body }} has given you an action, due {{ due }}:\n\n> {{ words }}\n\nMark it done from Your actions when it is.',
+          action: 'Open Your actions',
+        },
+      },
+    }, {
+      id: 'governance.action-reminder',
+      category: 'transactional' as const,
+      side: 'members' as const,
+      channels: ['email' as const, 'inbox' as const],
+      link: '/account/actions',
+      variables: { words: 'text' as const, body: 'text' as const, due: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: 'An action is due by {{ due }}',
+          body: 'Your action from the {{ body }} is due by {{ due }}:\n\n> {{ words }}',
+          action: 'Open Your actions',
+        },
+      },
+    }, {
+      id: 'governance.actions-overdue',
+      category: 'transactional' as const,
+      side: 'members' as const,
+      channels: ['email' as const, 'inbox' as const],
+      link: '/account/actions',
+      variables: { actions: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: 'Actions past their due date',
+          body: 'These actions of yours are past their due date:\n\n{{ actions }}\n\nMark each done, or ask whoever runs the meetings to drop it or give it a new date.',
+          action: 'Open Your actions',
         },
       },
     }, {
@@ -304,6 +356,7 @@ export default defineModule({
       { id: 'governance.document', file: 'document' },
       { id: 'governance.handover-pack', file: 'handover-pack' },
       { id: 'governance.meeting', file: 'meeting' },
+      { id: 'governance.action', file: 'action' },
     ],
   },
 })

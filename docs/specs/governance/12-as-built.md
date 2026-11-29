@@ -354,5 +354,32 @@ it with no rows to remove. The agenda email links the calendar file rather than 
 Document versions are files, so the minutes draft is offered as Markdown to write up and upload as
 the first version, not stored as one. Agenda notes are classed internal, since agenda papers are the
 committee's business; a matter about a person belongs in a reserved item. Guests with no account are
-a line in the minutes. Actions (GV-29), "Matters arising" listing them, the screens, Your meetings
-and the Availability "Committee meeting" target come next.
+a line in the minutes. The screens, Your meetings and the Availability "Committee meeting" target
+come next.
+
+## Actions, server side (GV-29; X1 to X4)
+
+`governance_actions` (`gvx`): words, one owner (a post of the body or a person), an optional due date,
+and the meeting and item it came from when it came from one. The setting `governance.actions.reminder`
+(3 days); the ability `governance.action.update` on an action, which its named owner holds.
+
+| Route | Who | What it does |
+| --- | --- | --- |
+| `GET /api/governance/actions` | signed in | Every action of the bodies whose meetings the reader manages: open first, overdue first, then by due date, with `needsNewOwner` (X4) |
+| `GET /api/governance/actions/mine` | signed in | Your actions: open ones owned by the reader or by a post they hold today (X1) |
+| `POST /api/governance/actions` | `meeting.manage` on the body | A new action; its owner, or every holder of the owning post, is told |
+| `PATCH /api/governance/actions/[id]` | `meeting.manage` | Reword, re-date or give an open action a new owner, who is told; a new date may be reminded of again |
+| `POST /api/governance/actions/[id]/close` | the owner, a holder of the owning post, or a manager | X2: done or dropped with an optional note, once, by a conditional write |
+
+A meeting's page now carries the actions raised at it and the body's open actions for "Matters
+arising", for the body's members and managers only (an action may come from a reserved item). The
+minutes draft lists the meeting's actions.
+
+The task `governance.action-reminders` (08:00) sends each action one reminder per due date, inside
+`actions.reminder`, then one overdue digest a person a day; both are marked on the action
+(`reminded_for`, `overdue_told_on`) by conditional writes. Events `governance.action.assigned` and
+`governance.action.closed`, webhook-eligible, carry no words. Notifications
+`governance.action-assigned`, `governance.action-reminder` and `governance.actions-overdue`. The
+handover section `governance.actions` ("Open actions") gives a post's open and overdue counts and a
+link, never the words. `openActions({ ownerAccountId })` is exported from `#modules/governance` for
+an account home card.

@@ -382,5 +382,10 @@
   "governance.settings.meetings.minutes-due.help": "How long after a meeting its written record should be uploaded. A meeting still without one after this shows on the health screen.",
   "governance.abilities.meeting.view.label": "See a body's meetings",
   "governance.abilities.meeting.manage.label": "Run a body's meetings",
-  "governance.person-busy.meeting": "Committee meeting"
+  "governance.person-busy.meeting": "Committee meeting",
+  "governance.settings.actions.reminder.label": "Action reminder",
+  "governance.settings.actions.reminder.help": "How long before an action is due its owner is reminded of it, once.",
+  "governance.abilities.action.update.label": "Close an action",
+  "governance.handover-sections.actions": "Open actions",
+  "governance.settings-sections.actions": "Actions"
 }
