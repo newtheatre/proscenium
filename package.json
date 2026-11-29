@@ -10,7 +10,7 @@
     "postinstall": "bun run generate && nuxt prepare",
     "generate": "bun scripts/generate.ts",
     "dev": "bun run generate && nuxt dev",
-    "build": "bun run generate && nuxt build",
+    "build": "bun run generate && NODE_OPTIONS=--max-old-space-size=5120 nuxt build",
     "preview": "wrangler dev --cwd .output --port 8787 --test-scheduled --persist-to ../.wrangler/state --var PROSCENIUM_AUTO_MIGRATE:1",
     "deploy": "wrangler deploy",
     "check": "bun run lint && bun run typecheck && bun run check:conformance",
@@ -32,6 +32,16 @@
     "search:make": "bun scripts/search-indexes.ts make",
     "verify": "bun run check && bun run test && bun run test:browser"
   },
+  "cloudflare": {
+    "bindings": {
+      "CORE_ENCRYPTION_KEY": {
+        "description": "Seals stored keys and personal details. Any long random string: generate one with `openssl rand -hex 32` and keep a copy in your password manager. **If it is lost or changed, what it sealed cannot be read.**"
+      },
+      "CORE_SESSION_KEY": {
+        "description": "Signs sign-in links, codes and sessions. Any long random string, different from the one above: generate one with `openssl rand -hex 32`. Changing it later signs everyone out."
+      }
+    }
+  },
   "dependencies": {
     "@dnd-kit/abstract": "^0.5.3",
     "@dnd-kit/collision": "^0.5.3",
@@ -49,6 +59,7 @@
     "@vueuse/core": "^15.0.0",
     "drizzle-orm": "1.0.0-rc.5",
     "h3": "1.15.11",
+    "ical.js": "2.1.0",
     "jiti": "^2.6.1",
     "jsqr": "1.4.0",
     "nuxt": "4.7.0",
