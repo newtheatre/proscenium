@@ -53,7 +53,7 @@ test.describe.serial('the register', () => {
     await form.getByLabel('Kind').click()
     await page.getByRole('option', { name: 'Policy' }).click()
     await form.getByLabel('Title').fill(title)
-    await form.getByLabel('Post').click()
+    await form.getByRole('button', { name: /^Post/ }).click()
     await page.getByRole('option', { name: new RegExp(`Welfare officer ${stamp}`) }).click()
     await noViolations(page)
     await form.getByRole('button', { name: 'Save' }).click()
