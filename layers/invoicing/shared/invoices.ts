@@ -62,7 +62,9 @@ export const billLine = z.object({
   taxCode: z.string().min(1).max(32).optional(), // not-policy: Finance's code length
   taxMinor: z.number().int().min(0).optional(),
   productionId: z.string().min(1).nullable().optional(),
-}).strict()
+  budgetLineId: z.string().min(1).nullable().optional(),
+  budgetRequestId: z.string().min(1).nullable().optional(),
+}).strict().refine(l => !l.budgetRequestId || l.budgetLineId, { path: ['budgetLineId'], message: 'A spending request needs its budget line.' })
 
 export const billFields = z.object({
   party: draftParty,

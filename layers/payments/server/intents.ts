@@ -6,6 +6,7 @@ import { all, first, newId, nowMs, Refusal, useSetting, type UnitView } from '#k
 import { intentParts } from './db/schema'
 import type { Part } from './points/settlement'
 import { sessionChanged } from './sessions'
+import { attachExtras, prepareExtras, type ExtraInput } from './checkout-extras'
 import { settlements } from './settlements'
 
 export { settlements } from './settlements'
@@ -70,9 +71,26 @@ export async function createIntent(unit: UnitView, input: IntentInput): Promise<
   return { intentId, partIds }
 }
 
-/** The online counterpart of the till, for an owner with its own checkout page. */
-export function collect(unit: UnitView, input: Omit<IntentInput, 'channel' | 'sessionId'>): Promise<{ intentId: string, partIds: string[] }> {
-  return createIntent(unit, { ...input, channel: 'online' })
+export interface CollectInput extends Omit<IntentInput, 'channel' | 'sessionId'> {
+  /** What the buyer chose of other modules' checkout extras; the first part is the owner's. */
+  extras?: ExtraInput[]
+  /** The buyer's account, for the extras' context. */
+  accountId?: string | null
+}
+
+/**
+ * The online counterpart of the till, for an owner with its own checkout page. Each extra chosen
+ * adds its own part after the owner's (FR-03); `amountMinor` is what the buyer pays in all.
+ */
+export async function collect(unit: UnitView, input: CollectInput): Promise<{ intentId: string, partIds: string[], amountMinor: number }> {
+  const { extras, accountId, ...intent } = input
+  const owner = intent.parts[0]!
+  const context = { owner: owner.owner, amountMinor: owner.amountMinor, currency: intent.currency ?? await useSetting('core.locale.currency') as string, accountId: accountId ?? null }
+  const prepared = extras?.length ? await prepareExtras(unit, context, extras) : []
+  const parts = [...intent.parts, ...prepared.map(p => p.part)]
+  const made = await createIntent(unit, { ...intent, parts, channel: 'online' })
+  await attachExtras(unit, prepared, made.intentId)
+  return { ...made, amountMinor: parts.reduce((sum, p) => sum + p.amountMinor, 0) }
 }
 
 /** Calls every owner's release for the parts of an intent that did not complete. */

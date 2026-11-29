@@ -7,6 +7,7 @@ import { teamOf } from './team'
 
 export { DEPARTMENT_VOCABULARY } from '../shared/productions'
 export type { TeamRow } from '../shared/productions'
+export type { ScheduleItem, ScheduleSource } from './points/schedule-entry'
 
 /** PD-04: the team in display order; left members too when asked. */
 export function listTeam(productionId: string, options: { includeLeft?: boolean } = {}): Promise<TeamRow[]> {

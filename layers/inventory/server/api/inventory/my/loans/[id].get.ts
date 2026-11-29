@@ -1,4 +1,4 @@
-// One of my loans (S14, INV-27), read-only; a request may still be cancelled. Ownership opens it.
+// One of my loans (S14, INV-27), read-only; a request may still be cancelled, and more time asked for once agreed (L10).
 import { getRouterParam } from 'h3'
 import { defineRoute } from '#kit'
 import { loanDetail } from '../../../../loan-reading'
@@ -11,5 +11,6 @@ export default defineRoute({
 }, async (event, { actor }) => {
   const loan = await loanOf(getRouterParam(event, 'id')!)
   const mine = loan.responsibleAccountId === actor.accountId
-  return { loan: await loanDetail(loan.id, { approve: false, edit: false, cancel: mine && loan.state === 'requested', submit: false }) }
+  const can = { approve: false, edit: false, submit: false, extend: false, cancel: mine && loan.state === 'requested', askMoreTime: ['approved', 'out'].includes(loan.state) }
+  return { loan: await loanDetail(loan.id, can) }
 })

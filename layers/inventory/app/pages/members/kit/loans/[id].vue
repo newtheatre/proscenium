@@ -1,9 +1,10 @@
-<!-- One of my loans (S14, INV-27): its state, dates and lines, read-only; a request can be cancelled. -->
+<!-- One of my loans (S14, INV-27): its state, dates and lines, read-only; a request can be cancelled,
+     and more time asked for once it is agreed (INV-26, L10). -->
 <script setup lang="ts">
 import type { LoanDetail, LoanLine } from '../../../../../shared/loans'
 
 const { t } = useT()
-const { range } = useDates()
+const { range, day } = useDates()
 const { $api } = useNuxtApp()
 const { toRefusal } = useRefusal()
 const toast = useToast()
@@ -12,17 +13,24 @@ const id = computed(() => String(route.params.id))
 const { data, status, error, refresh } = await useAPI<{ loan: LoanDetail }>(() => `/api/inventory/my/loans/${encodeURIComponent(id.value)}`, { key: `inventory:my-loan:${id.value}` })
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 const lineName = (l: LoanLine) => l.tag ? `${l.tag} · ${l.name}` : (l.wanted ?? '')
+const asking = ref(false)
 
-async function cancel() {
+async function write(path: string, body: object, done: string): Promise<boolean> {
   refusal.value = null
   try {
-    await $api(`/api/inventory/loans/${id.value}/cancel`, { method: 'POST', body: {} })
-    toast.add({ title: t('inventory.borrow.cancelled'), color: 'success' })
+    await $api(`/api/inventory/loans/${id.value}${path}`, { method: 'POST', body })
+    toast.add({ title: done, color: 'success' })
     await refresh()
+    return true
   }
   catch (e) {
     refusal.value = toRefusal(e)
+    return false
   }
+}
+const cancel = () => write('/cancel', {}, t('inventory.borrow.cancelled'))
+async function askMoreTime(dueBackOn: string) {
+  if (await write('/more-time', { dueBackOn }, t('inventory.borrow.more-time-asked'))) asking.value = false
 }
 </script>
 
@@ -41,19 +49,33 @@ async function cancel() {
         width="reading"
       >
         <template
-          v-if="d.loan.can.cancel"
+          v-if="d.loan.can.cancel || d.loan.can.askMoreTime"
           #primary
         >
           <UButton
+            v-if="d.loan.can.cancel"
             color="neutral"
             variant="outline"
             icon="i-lucide-ban"
             :label="t('inventory.borrow.cancel')"
             @click="cancel"
           />
+          <UButton
+            v-else
+            icon="i-lucide-calendar-clock"
+            :label="t('inventory.borrow.ask-more-time')"
+            @click="asking = true"
+          />
         </template>
         <div class="space-y-4">
           <RefusalNotice :refusal="refusal" />
+          <UAlert
+            v-if="d.loan.moreTimeOn"
+            color="info"
+            variant="subtle"
+            icon="i-lucide-calendar-clock"
+            :title="t('inventory.borrow.more-time-waiting', { day: day(d.loan.moreTimeOn) })"
+          />
           <p
             v-if="d.loan.purpose"
             class="text-sm"
@@ -79,6 +101,15 @@ async function cancel() {
           </RecordList>
         </div>
       </PageFrame>
+      <InventoryDueBackDialog
+        v-model:open="asking"
+        :title="t('inventory.borrow.ask-more-time')"
+        :help="t('inventory.borrow.ask-more-time-help')"
+        :action="t('inventory.borrow.ask-more-time')"
+        :due-back-on="d.loan.dueBackOn"
+        later
+        @pick="askMoreTime"
+      />
     </template>
   </DataBoundary>
 </template>

@@ -17,6 +17,8 @@ export default defineRoute({ ability: 'signed-in', rateLimit: 'default' }, async
       edit: access.gather,
       cancel: access.approve || (access.listEditor && loan.state === 'draft'),
       submit: access.listEditor && loan.state === 'draft',
+      extend: access.approve && ['requested', 'approved', 'out'].includes(loan.state),
+      askMoreTime: !access.approve && ['approved', 'out'].includes(loan.state),
     }),
   }
 })

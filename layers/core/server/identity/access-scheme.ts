@@ -109,6 +109,7 @@ export async function markOptionsSeen(unit: UnitView, accountId: string): Promis
   const at = nowMs()
   unit.add({ sql: 'UPDATE core_access_profiles SET options_seen_at = ?, updated_at = ? WHERE account_id = ?', params: [at, at, accountId] })
     .expect(1, { code: 'core.not-found', reason: 'There is no application.' })
+  unit.audit({ action: 'update', record: ['core.account', accountId], detail: { accessOptionsSeen: true } })
 }
 
 const NOT_FOUND = (): never => refuse('core.not-found', 'There is no such page.', { status: 404 })
@@ -297,6 +298,7 @@ export async function confirmStillRight(unit: UnitView, accountId: string): Prom
   const at = nowMs()
   unit.add({ sql: 'UPDATE core_access_profiles SET review_due = ?, reminders = 0, updated_at = ? WHERE account_id = ? AND status = \'accepted\'', params: [at + reviewAfter * 1000, at, accountId] }) // not-policy: seconds to milliseconds
     .expect(1, { code: 'core.access.not-accepted', reason: 'There is no accepted application to confirm.' })
+  unit.audit({ action: 'update', record: ['core.account', accountId], detail: { accessConfirmed: true } })
 }
 
 /** A person's own view of their application, in full: it is their own record. */

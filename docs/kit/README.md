@@ -36,7 +36,9 @@ export const items = defineTable('lost_property_items', {
 ```
 
 Every column has a data class (`public`, `internal`, `personal`, `freeText`, `special`); a column
-without one fails the build. Ids are `<prefix>_<26 characters>`, sorted by creation time unless
+without one fails the build. A column limited to set values (`text(..., { enum })`) cannot be anonymised
+or redacted, because the placeholder is not one of its values and its check would stop the whole
+erasure: declare it with `{ erase: 'clear' }`. Ids are `<prefix>_<26 characters>`, sorted by creation time unless
 `random: true`. `appendOnly: true` adds database triggers that refuse updates and deletes, except
 erasure writing its placeholder. `appendOnly: { except: ['state'] }` does the same but lets the named
 columns change: a versioned row whose only moving part is its state (Companies' agreements).
@@ -339,7 +341,14 @@ fact resolver may give the accounts that hold it, `defineFact(resolve, { holders
 say `pin: true`: the theatre can then map it to abilities for one named record of that type (Admin >
 Roles > Automatic access, "For one post only"), and the fact is judged against that record whatever
 record the ability is used on. The type's `core.record-resolver` offers the records to pick from
-with `choices(limit)`. A pinned mapping whose record has gone grants nothing and shows as broken. A `core.navigation` entry
+with `choices(limit)`. A pinned mapping whose record has gone grants nothing and shows as broken.
+A fact's `defaults` name its own module's or core's abilities. A module may also offer its own
+abilities to another module's fact with `factOffers: { '<fact>': ['<own ability>'] }` (R3-28), such
+as Rehearsals giving `productions.team-lead` its `rehearsals.schedule.manage`. The fact must belong
+to core or a module listed under `requires`, and the abilities must be the module's own and of risk
+normal; the registry refuses anything else. An offer is additive and made once, when both modules
+are first on, whichever comes last; it is recorded in `core_module_defaults` (kind `offer`, key
+`<module>:<fact>`) and audited, so a mapping the theatre removes is never made again. A `core.navigation` entry
 names a `menu` (account, members, console or live) and may set `hideEmpty` beside `count`; only an
 account entry may use the ability `'signed-in'`. A theatre's page may not sit under a reserved
 address prefix (`RESERVED_PREFIXES` in `scripts/checks/routes.ts`) or start with an underscore.
@@ -384,7 +393,9 @@ A module answers figures about its own records through `core.measure`, one file 
 count, money, minutes or percent; `combine` is sum, distinct or level; `by` lists the breakdowns it
 answers, the shared ones (`performance`, `production`, `season`, `collection`, `venue`, `space`,
 `day`, `week`, `month`, `committee-year`) or the module's own `<module>.<noun>`; `filters` the keys
-it narrows by. `read(query)` answers `{ rows: [{ keys, value, currency? }] }` or `'unsupported'`.
+it narrows by. `label` is a catalogue key, and the module's catalogue needs `<label>.help`, a
+sentence saying what the figure counts for the Figures catalogue; `bun run check` fails without it.
+`read(query)` answers `{ rows: [{ keys, value, currency? }] }` or `'unsupported'`.
 A ratio has no read: `ratio: { of, over }` names two figures and core divides them group by group,
 leaving out a group with nothing under it. The registry refuses a figure not named under its module,
 an ability nobody declares, another module's own key, and a ratio of a figure that does not exist or

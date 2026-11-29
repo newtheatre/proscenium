@@ -88,7 +88,7 @@ The gate is the proof that one thing cannot be in two places at once: no item pr
 
 | Id | As | I want | So that | Rules | Release |
 | --- | --- | --- | --- | --- | --- |
-| INV-42 | a finance officer | to export the item list with values, ownership and inspection dates | the insurer gets a schedule in minutes | I9; job `inventory.export-schedule` | First |
+| INV-42 | a finance officer | to export the item list with values, ownership and inspection dates | the insurer gets a schedule in minutes | I9; the schedule download (part 12) | First |
 | INV-43 | a technical manager | Inventory's five measures in Reports and its cards on the console home | I can see the state of the store at a glance | part 4, measures; part 5, S16 | First |
 
 ## Later
