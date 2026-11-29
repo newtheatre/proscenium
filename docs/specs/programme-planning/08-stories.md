@@ -157,3 +157,11 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - **Accepting (PP-10)** is the action `programme-planning.accept-entry` on the Accept move: it makes the draft production through E4 and links the run to it (`core.production`); run twice, it finds the entry accepted and does nothing more. Forms itself refuses anyone deciding their own response, and the action skips a decider who is the applicant as a second guard.
 - **Declining and withdrawing (PP-11)** are listeners: `forms.response.decided` with `declined`, and `forms.response.withdrawn`, take a candidate off the board (E5, E6; reasons `call` and `applicant`) and rub out its pencils. A decided entry is left as it is. In the templates a proposer can withdraw only while the proposal is back with them, since forms allows withdrawing in a pending or returned stage.
 - **Not yet:** entry windows, slot choices, people and collections from answers (windows and people need repeating answers, which outcome actions are not handed; people come with `entry_people`); the board's own Accept and Decline still work on a call's entry, and do not move its response.
+
+## As built: My entries, screen 12 and PP-22 (29 November 2026)
+
+- **`/account/entries`**, "My entries", and a card on My account shown only to somebody who has applied (`core.account-section` `programme-planning.mine`, counted by `core.count` `programme-planning.mine`). Each entry the person applied for, newest first, with its season and its state in plain words: Being considered, Accepted, Not this time, Withdrawn.
+- **Slots** show only once the act has been told of them (a placement with `told_fingerprint`) and while the performance is scheduled, as start, end, space and venue (`GET /api/programme-planning/mine`). Until then the entry says what happens next.
+- Nothing a reviewer or programmer wrote is read: no staff note, scores or warnings. Entries are found through the account scope, so a merged account sees its other half's.
+- **Who.** The route is open to anyone signed in and answers only their own entries, which is what `entry.view-own` (part 6) describes; no separate ability is declared.
+- **Not yet:** entries a person is a contact on (they come with `entry_people`), and the told slots fill once telling acts (PP-20, PP-21) is built.
