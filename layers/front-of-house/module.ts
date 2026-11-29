@@ -19,7 +19,7 @@ export default defineModule({
   // into each person's one calendar feed (C-70).
   requires: ['forms', 'calendar-feed'],
   // A shadowed shift counts as a Training step when Training is on (FH-51).
-  uses: ['training'],
+  uses: ['training', 'festival'],
 
   settings: defineSettings('front-of-house', {
     // Read when a shift is made or its times change; a later change does not move shifts that exist.
@@ -155,6 +155,8 @@ export default defineModule({
 
   contributes: {
     'training.step-source': [{ id: 'front-of-house.shadowed-shift', file: 'shadowed-shift' }],
+    // FH-52, the sheet half: crew on shift on a festival's venue-day sheet.
+    'festival.sheet-section': [{ id: 'front-of-house.crew', file: 'crew' }],
     // FH-52: who is on shift, for planners that warn of clashes (C-66).
     'core.person-busy': [{ id: 'front-of-house' }],
     // Practice mode (FH-55). In a store the on-shift fact grants nothing, as the theatre's fact mappings
