@@ -209,7 +209,7 @@ A refresh deletes the connection's blocks and writes the new set in one batch, c
 
 ## Erasure
 
-One unit, no hold: every row about the person in profiles, patterns (and lines by cascade), exceptions, calendar connections (and imported blocks by cascade), request people, find people and votes is deleted. Invitee rows for meetings not yet ended are deleted; past ones keep the row with the account following Identity's tombstone. Free text the person wrote is all in deleted rows. Before the unit, each Google or Microsoft token is revoked through the module's declared outside call; a failed revoke is retried by the call's reconcile and never holds the erasure. An organiser's `message` or `notes` that names the person is redacted by staff through core's free-text redaction, as elsewhere.
+One unit, no hold: every row about the person in profiles, patterns (and lines by cascade), exceptions, calendar connections (and imported blocks by cascade), request people, find people and votes is deleted. Invitee rows for meetings not yet ended are deleted; past ones keep the row with the account following Identity's tombstone. Free text the person wrote is all in deleted rows. The same unit queues the revoke of each Google or Microsoft token as a job (`availability.revoke-calendar`), which runs after it and is retried until the provider answers, so a failed revoke never holds the erasure. An organiser's `message` or `notes` that names the person is redacted by staff through core's free-text redaction, as elsewhere.
 
 ## Merge
 
