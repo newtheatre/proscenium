@@ -71,6 +71,7 @@ What the build settled that the parts above leave open, and where it differs fro
 - **What changes.** The production page (the about heading, the access and effects lines of a date, the "has no warnings" sentences) and the season page's empty state take the words. The public production and season answers carry `wording`.
 - **Emails and the feed.** No booking email names any of the eight words today (they say the show's title and date), so none changes. The calendar feed (C-70, lane A) should call `publicWordingFor` when it lands.
 - **Failing contributors** count as not applying.
+- **A season's own words.** Added with Festival's first slice: `terms` may be a function of the season, and a term may be the word itself rather than a key, since a festival's words are free text on its row. `usePublicWords` shows a term as written when no catalogue has it as a key.
 - **Tests.** `layers/public-site/tests/integration/public-wording.test.ts`, through the `worded` fixture module.
 
 ## BO-73: door headcount

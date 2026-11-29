@@ -124,13 +124,16 @@ export const audit = defineTable('core_audit', {
   detail: col.internal(text('detail')),
   requestId: col.internal(text('request_id')),
   unitId: col.internal(text('unit_id')),
+  // Not col.account: a subject column would let erasing that person anonymise whoever acted on them.
+  subjectAccountId: col.internal(text('subject_account_id')),
+  changes: col.internal(text('changes')),
 }, {
   id: 'aud',
   realm: 'system',
   appendOnly: true,
   retention: 'core.retention.audit',
   audit: { housekeeping: 'the audit trail itself' },
-  extra: t => [index('core_audit_record').on(t.recordType, t.recordId, t.at), index('core_audit_actor').on(t.actorAccountId, t.at), index('core_audit_unit').on(t.unitId)],
+  extra: t => [index('core_audit_record').on(t.recordType, t.recordId, t.at), index('core_audit_actor').on(t.actorAccountId, t.at), index('core_audit_unit').on(t.unitId), index('core_audit_subject').on(t.subjectAccountId, t.at)],
 })
 
 export const credentials = defineTable('core_credentials', {
