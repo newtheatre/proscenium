@@ -47,11 +47,12 @@ const facts = computed(() => {
 const actions = computed(() => {
   if (!plan.value) return []
   const board = { label: t('programme-planning.board.open'), icon: 'i-lucide-layout-dashboard', to: `/console/programme/${data.value!.season.slug}/board`, lesser: true }
-  if (!data.value?.may.manageEntries || plan.value.state === 'closed') return [board]
+  const seen = data.value?.may.viewEntries ? [board, { label: t('programme-planning.entries.open'), icon: 'i-lucide-list', to: `/console/programme/${data.value!.season.slug}/entries`, lesser: true }] : [board]
+  if (!data.value?.may.manageEntries || plan.value.state === 'closed') return seen
   return [
     { label: t('programme-planning.entry.add'), icon: 'i-lucide-plus', onSelect: () => { adding.value = true } },
     { label: t('programme-planning.entry.bring'), icon: 'i-lucide-drama', lesser: true, onSelect: () => { bringing.value = true } },
-    board,
+    ...seen,
   ]
 })
 

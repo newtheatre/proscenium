@@ -131,3 +131,10 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - **Entry windows (W6)** are added and removed one at a time on the page and sent as the whole set (`PUT .../windows`, at most 40, each ending after it starts). **Tech needs (W8)** are two pickers, required and preferred, from `programme-planning.tech-need`, saved as one set (`PUT .../needs`); a term not on that list, or retired, refuses with `programme-planning.entry.need`.
 - Every change raises the plan's version, so an open board reloads before its next write, but is not itself checked against a version: the entry page is not the board.
 - **Not yet:** the response, people, slot choices and notices (they come with the call, PP-08 to PP-11 and PP-20); the warnings that read windows and needs (PP-13 to PP-16).
+
+## As built: the entries list, screen 5 (29 November 2026)
+
+- **`/console/programme/<season>/entries`**, "Entries", reached from the plan's "All entries". It lists the plan's entries with title (the production's once accepted), state, kind, where each came from and placed against wanted, from `GET /api/programme-planning/plans/<id>/entries/list` (`entry.view` on the plan), declared as the list `programme-planning.entries` (`shared/lists.ts`, `server/lists/entries.ts`).
+- **Views:** On the board (candidates and accepted, the default), To decide, and All. **Filters:** state, kind, where it came from, and whether it still wants placing (fewer live placements than wanted, W9). Sorted by title or when added.
+- A row opens the entry page; its menu, or a right-click, offers Open and, to holders of `entry.manage`, Accept, Decline and Withdraw through the same decision route as the board, with the plan's version.
+- **Not yet:** search by title (it needs a search index, so it comes with the next migration), the "has warnings" filter, and the collection filter.
