@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "115b4d71-15db-44fd-aa7f-0cf86b45c731",
+  "id": "b923ce18-2f39-4d46-914a-3d6d7e5911c8",
   "prevIds": [
-    "f034dd9d-003c-4648-81b0-6873a97b33ec"
+    "aa4ae2fa-ca89-49f3-9aad-5ffeff83f2a3"
   ],
   "ddl": [
     {
@@ -9294,6 +9294,16 @@
     },
     {
       "table": "budgets_awards",
+      "name": "claimed_minor",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_awards",
       "name": "paid_as",
       "type": "text",
       "notNull": true,
@@ -9945,6 +9955,16 @@
     {
       "table": "budgets_claims",
       "name": "request_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "award_id",
       "type": "text",
       "notNull": false,
       "autoincrement": false,
@@ -45505,6 +45525,20 @@
       "entityType": "indexes"
     },
     {
+      "table": "budgets_claims",
+      "name": "budgets_claims_award",
+      "columns": [
+        {
+          "value": "award_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "budgets_holders",
       "name": "budgets_holders_account",
       "columns": [
@@ -55204,6 +55238,21 @@
         "request_id"
       ],
       "tableTo": "budgets_spending_requests",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "fk_budgets_claims_award_id_budgets_awards_id_fk",
+      "columns": [
+        "award_id"
+      ],
+      "tableTo": "budgets_awards",
       "columnsTo": [
         "id"
       ],
