@@ -41,7 +41,7 @@ export { today, localDate, theatreTimeZone, dayInWords, TIME_ZONE_REMEDY } from 
 export { siteOrigin, siteUrl } from './origin'
 export { log } from './log'
 export { useDb, all, first } from './database'
-export { accountScope, inAccountScope, accountScopeIds, exactAccount, recordMergeItems, moveAccountColumn, NOT_YET } from './accounts'
+export { accountScope, inAccountScope, accountScopeIds, exactAccount, recordMergeItems, moveAccountColumn, notSetAside, notSetAsideSql, NOT_YET } from './accounts'
 export type { AccountColumn, AccountRef, MergeAnswer, MergeHandler, MergeRef, MergeUndoAnswer, MergeItemAction } from './accounts'
 export { defineListSource, readList, readListQuery, searchCondition, searchedTables, LIST_MAX_DEPTH } from './lists'
 export type { ListSource, ListSourceBinding, ListRead, SearchCondition, FilterBinding, SortBinding, SearchBinding, SearchedField } from './lists'

@@ -127,14 +127,18 @@ async function received(budget: Budget, sources: string[]): Promise<number> {
   return rows.filter(r => r.currency === budget.currency).reduce((sum, r) => sum + r.creditsMinor - r.debitsMinor, 0)
 }
 
-/** What approved requests still hold on each line of a budget: their amount less what has fulfilled them (BC-16). */
+/** What approved requests (less what has fulfilled them, BC-16) and accepted funding awards (BC-38) hold on each line of a budget. */
 async function approvedRequests(budgetId: string): Promise<{ lineId: string, amountMinor: number }[]> {
   return all<{ lineId: string, amountMinor: number }>(
-    `SELECT r.line_id AS lineId, sum(r.amount_minor - r.fulfilled_minor) AS amountMinor FROM budgets_spending_requests r
-      WHERE r.state = 'approved' AND r.line_id IN (SELECT id FROM budgets_lines WHERE budget_id = ?) GROUP BY r.line_id`, budgetId)
+    `SELECT lineId, sum(amountMinor) AS amountMinor FROM (
+      SELECT r.line_id AS lineId, r.amount_minor - r.fulfilled_minor AS amountMinor FROM budgets_spending_requests r
+        WHERE r.state = 'approved' AND r.line_id IN (SELECT id FROM budgets_lines WHERE budget_id = ?1)
+      UNION ALL SELECT a.line_id, a.amount_minor FROM budgets_awards a
+        WHERE a.state = 'accepted' AND a.line_id IN (SELECT id FROM budgets_lines WHERE budget_id = ?1)
+    ) GROUP BY lineId`, budgetId)
 }
 
-/** A budget's lines with their figures (BC-10), committed from sub-budgets (BC-12) and approved requests, and the budgets funded from them. */
+/** A budget's lines with their figures (BC-10), committed from sub-budgets (BC-12), approved requests and accepted awards, and the budgets funded from them. */
 export async function budgetLines(budget: Budget): Promise<{ lines: Line[], subBudgets: SubBudget[] }> {
   const rows = await lineRows(budget.id)
   const subs = await subBudgets(budget.id)
