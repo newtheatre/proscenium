@@ -47,7 +47,8 @@ const { decide, remove, rubOut } = writes
 const { placed: placedToday, words: placedWords, targetOf } = usePlacedToday(() => board.value, () => day.value, () => tray.value)
 const { onDragEnd } = useBoardDrag(() => day.value, targetOf, writes)
 const sensors = [PointerSensor]
-const draggable = (e: Entry) => !!page.value?.may.manage && !!e.minutes
+// A drop-in needs no running time: it takes the day's opening hours (PP-19).
+const draggable = (e: Entry) => !!page.value?.may.manage && (!!e.minutes || e.shape === 'drop-in')
 const placing = ref(false)
 const publishing = ref(false)
 const target = ref<PlaceTarget | null>(null)
@@ -101,7 +102,7 @@ const acknowledgingOpen = computed({ get: () => !!weighing.value, set: (v) => { 
 
 const describe = (e: Entry) => [
   t(`programme-planning.entry.state.${e.state}`),
-  e.minutes ? t('programme-planning.entry.length', { count: e.minutes }) : t('programme-planning.entry.no-length'),
+  e.shape === 'drop-in' ? t('programme-planning.entry.shape.drop-in') : e.minutes ? t('programme-planning.entry.length', { count: e.minutes }) : t('programme-planning.entry.no-length'),
   t('programme-planning.plans.placed', { placed: e.placed, wanted: e.performancesWanted }),
 ].join(' · ')
 

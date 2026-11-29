@@ -180,3 +180,9 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - **The sweep.** The weekly task `programme-planning.sweep-unsuccessful` (Mondays, 04:20) deletes every declined or withdrawn entry decided longer ago than `programme-planning.retention.unsuccessful`, with its entry windows, needs, slot choices, pencils, placement rows and notice rows, in one unit. Candidates and accepted entries are never touched, and core's performances and productions stay: a withdrawn entry's drafts went when it was withdrawn, and a cancelled performance is core's. The form response is forms' to keep or delete under its own retention.
 - **Shortening.** The setting is `onChange: confirm`, so the settings page asks again before saving, and the next run deletes by the new period.
 - **Not yet:** the confirmation says what will change but not how many entries will go; that needs a way for a setting to state its consequence, which the kit does not have yet.
+
+## As built: drop-ins, PP-19 (29 November 2026)
+
+- **The shape.** An entry runs "At set times" (`timed`, the default) or as a "Drop-in across opening hours" (`drop-in`), chosen when it is added and changed on its details. A drop-in needs no running time, so the dialogs hide that field for it, and the tray lets it be dragged without one.
+- **Placing and pencilling (P3).** Dropped on the board, a drop-in's performance or pencil runs from the plan's opening to its closing on the board day that contains the drop, whatever time it landed on, and its core performance has shape `drop-in`. Moved, it snaps to the new day's opening hours. It counts as using the space for that whole time, so other placements clash with it as usual.
+- **Not yet:** placing a drop-in in an offered slot, which comes with the slots work.

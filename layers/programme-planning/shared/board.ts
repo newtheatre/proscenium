@@ -38,4 +38,4 @@ export type PlaceTarget
     | { kind: 'move-pencil', pencilId: string, title: string, spaceId: string, startsAt: number }
 
 /** An entry as the board's tray lists it (W9). */
-export interface TrayEntry { id: string, title: string, state: 'candidate' | 'accepted' | 'declined' | 'withdrawn', minutes: number | null, performancesWanted: number, placed: number, inTray: boolean }
+export interface TrayEntry { id: string, title: string, state: 'candidate' | 'accepted' | 'declined' | 'withdrawn', minutes: number | null, shape: 'timed' | 'drop-in', performancesWanted: number, placed: number, inTray: boolean }

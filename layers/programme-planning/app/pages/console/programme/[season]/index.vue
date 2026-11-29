@@ -12,7 +12,7 @@ interface Page {
   overview: Overview | null
   may: { manage: boolean, publish: boolean, viewEntries: boolean, manageEntries: boolean }
 }
-interface Entry { id: string, title: string, kind: string, state: EntryState, minutes: number | null, performancesWanted: number, placed: number, inTray: boolean }
+interface Entry { id: string, title: string, kind: string, shape: 'timed' | 'drop-in', state: EntryState, minutes: number | null, performancesWanted: number, placed: number, inTray: boolean }
 
 const { t } = useT()
 const { span } = useDates()
@@ -63,7 +63,7 @@ const actions = computed(() => {
 function describe(e: Entry): string {
   return [
     t(`programme-planning.entry.state.${e.state}`),
-    e.minutes ? t('programme-planning.entry.length', { count: e.minutes }) : t('programme-planning.entry.no-length'),
+    e.shape === 'drop-in' ? t('programme-planning.entry.shape.drop-in') : e.minutes ? t('programme-planning.entry.length', { count: e.minutes }) : t('programme-planning.entry.no-length'),
     t('programme-planning.plans.placed', { placed: e.placed, wanted: e.performancesWanted }),
   ].join(' · ')
 }
