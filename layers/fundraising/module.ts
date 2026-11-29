@@ -1,6 +1,6 @@
 // Fundraising (third round, spec 10): gifts of money and the records a charity needs to claim tax
-// back on them. So far funds, giving online, campaigns, the donations list, recorded gifts and Gift
-// Aid declarations. Claims, checkout and till gifts, sponsorships, collections and grants follow.
+// back on them. So far funds, giving online, campaigns, the donations list, recorded gifts, Gift Aid
+// declarations and claims. Checkout and till gifts, sponsorships, collections and grants follow.
 import { z } from 'zod'
 import { ability, defineAbilities, defineModule, defineRecords, defineSettingRules, defineSettings, event, setting, task } from '#kit'
 import { CHANNELS, tables } from './server/db/schema'
@@ -36,6 +36,8 @@ export default defineModule({
     'gift-aid.hmrc-reference': setting.custom({ schema: z.string().regex(/^[A-Z]{1,2}\d{1,6}$/), unset: true, change, audience: 'staff', onChange: 'confirm' }),
     // C4: Gift Aid as a share of the gift, 25 at a basic rate of 20%.
     'gift-aid.rate-percent': setting.integer({ default: 25, min: 1, max: 100, unit: 'fundraising.units.percent', change, audience: 'public', quotable: true, onChange: 'reason' }),
+    // C2: gifts of £20 or less share schedule rows of up to £1,000.
+    'gift-aid.aggregate': setting.boolean({ default: true, change, audience: 'staff' }),
     // E2: how long a declaration is kept; HMRC's minimum is six years.
     'retention.gift-aid': setting.duration({ default: '2190d', min: '2190d', max: '3650d', change, audience: 'public', quotable: true, onChange: 'confirm' }),
   }),
@@ -54,6 +56,7 @@ export default defineModule({
     campaign: { table: 'fundraising_campaigns' },
     donation: { table: 'fundraising_donations', owner: 'account_id' },
     declaration: { table: 'fundraising_declarations', owner: 'account_id' },
+    claim: { table: 'fundraising_claims' },
   }),
   abilities: defineAbilities('fundraising', {
     // Gifts and their donors' names; every read is audited.
@@ -65,6 +68,10 @@ export default defineModule({
     'donation.record': ability({ risk: 'privileged', implies: ['donation.view'] }),
     'declaration.view': ability({ on: 'fundraising.declaration', risk: 'privileged', fresh: false, audit: 'read', implies: ['core.account.find'] }),
     'declaration.manage': ability({ on: 'fundraising.declaration', risk: 'privileged', owner: 'refuses', implies: ['declaration.view'] }),
+    // C5: making claims and downloading the schedule; every read is audited.
+    'claim.prepare': ability({ on: 'fundraising.claim', risk: 'privileged', audit: 'read', implies: ['declaration.view'] }),
+    // Recording submission and payment posts to the ledger; never by the person who made it ready.
+    'claim.submit': ability({ on: 'fundraising.claim', risk: 'privileged', implies: ['claim.prepare'] }),
     'fund.manage': ability({ risk: 'privileged' }),
     'campaign.manage': ability({ on: 'fundraising.campaign' }),
     'settings.manage': ability({ risk: 'privileged' }),
@@ -94,10 +101,15 @@ export default defineModule({
 
   contributes: {
     // M1: each fund's gifts are income in an account of its own, made with the fund.
-    'finance.system-account': [{ id: 'donations', name: 'Donations', kind: 'income', scoped: true }],
+    // M2, M3: Gift Aid is income of each fund, owed by HMRC from submission until it pays.
+    'finance.system-account': [
+      { id: 'donations', name: 'Donations', kind: 'income', scoped: true },
+      { id: 'gift-aid', name: 'Gift Aid', kind: 'income', scoped: true },
+      { id: 'gift-aid-receivable', name: 'Gift Aid owed by HMRC', kind: 'asset' },
+    ],
     // FR-02: a gift is its own part of a payment.
     'payments.settlement': [{ id: 'fundraising' }],
-    'core.record-resolver': [{ id: 'fundraising.fund', file: 'fund' }, { id: 'fundraising.campaign', file: 'campaign' }, { id: 'fundraising.donation', file: 'donation' }],
+    'core.record-resolver': [{ id: 'fundraising.fund', file: 'fund' }, { id: 'fundraising.campaign', file: 'campaign' }, { id: 'fundraising.donation', file: 'donation' }, { id: 'fundraising.claim', file: 'claim' }],
     'core.notification-type': [{
       // D8: once, on receipt. Never names the donor's card or anything they did not give us.
       id: 'fundraising.donation-thanks',
@@ -216,6 +228,7 @@ export default defineModule({
       { id: 'fundraising.mine', menu: 'account', group: 'theatre', to: '/account/giving', icon: 'i-lucide-hand-heart', ability: 'signed-in', order: 40, count: 'fundraising.mine', hideEmpty: true },
       { id: 'fundraising.donations', menu: 'console', group: 'money', section: 'everyday', to: '/console/fundraising/donations', icon: 'i-lucide-hand-heart', ability: 'fundraising.donation.view', order: 92 },
       { id: 'fundraising.gift-aid', menu: 'console', group: 'money', section: 'everyday', to: '/console/fundraising/gift-aid/declarations', icon: 'i-lucide-receipt-pound-sterling', ability: 'fundraising.declaration.view', order: 94 },
+      { id: 'fundraising.claims', menu: 'console', group: 'money', section: 'everyday', to: '/console/fundraising/gift-aid/claims', icon: 'i-lucide-landmark', ability: 'fundraising.claim.prepare', order: 95 },
       { id: 'fundraising.campaigns', menu: 'console', group: 'money', section: 'everyday', to: '/console/fundraising/campaigns', icon: 'i-lucide-megaphone', ability: 'fundraising.campaign.manage', order: 93 },
       { id: 'fundraising.funds', menu: 'admin', group: 'modules', to: '/admin/modules/fundraising/funds', icon: 'i-lucide-piggy-bank', ability: 'fundraising.fund.manage', order: 33 },
     ],
