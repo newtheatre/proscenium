@@ -34,6 +34,10 @@ The ESLint rules apply to `layers/`, `site/` and `scripts/`, not to tests.
   code, or, if a rule is truly wrong for one line, use `// eslint-disable-next-line <rule> -- why`.
 - **metrics.json.** `bun run metrics` measures and fails if a figure is worse. When a figure is
   better it says so: run `bun run metrics --update` and commit `metrics.json` to lock the gain in.
+- **Type coverage** is measured with the `#` aliases resolved: the script hands `type-coverage` a
+  copy of Nuxt's tsconfig with a `baseUrl`, which it needs to read `paths`. Without it every import
+  from `#kit` or `#modules` failed, and a callback given to the kit, such as a table's
+  `extra: t => [...]`, counted as untyped.
 - **Coverage.** When coverage rises, raise the thresholds in `vitest.config.ts`. They never go down.
 - **Bundles.** A feature may grow the Worker. If it grows more than 5%, run `bun run build`, then
   `bun run metrics worker --update`, and say in the PR why it grew.
