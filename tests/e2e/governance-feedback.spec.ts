@@ -5,7 +5,7 @@ import AxeBuilder from '@axe-core/playwright'
 
 const grant = (ability: string) => ({ ability, via: 'test' })
 const stamp = Date.now()
-const ADMIN = ['core.settings.manage', 'core.modules.manage', 'governance.feedback.triage', 'governance.document.view']
+const ADMIN = ['core.settings.manage', 'core.modules.manage', 'core.account.create', 'governance.feedback.triage', 'governance.document.view']
 const triager = { kind: 'person', accountId: `acc_feedback_${stamp}`, name: 'Fay Triager', assurance: 'strong', reassertedAt: stamp, grants: ADMIN.map(grant) }
 const as = (actor: object) => ({ 'x-test-actor': JSON.stringify(actor) })
 const words = `The documents list did not load ${stamp}`
@@ -28,9 +28,12 @@ test.beforeAll(async ({ playwright }) => {
   const send = async (method: 'put' | 'post', url: string, data: object) => {
     const response = await api[method](url, { data, headers: { 'idempotency-key': crypto.randomUUID() } })
     expect(response.ok(), `${url}: ${await response.text()}`).toBe(true)
+    return response.json()
   }
   await send('put', '/api/core/settings', { changes: [{ key: 'core.rate-limits.default', value: { count: 10000, per: '1m' } }], confirm: true })
   await send('put', '/api/core/modules/governance', { on: true })
+  // A real account, so the queue names who handled a report rather than "Former member".
+  triager.accountId = (await send('post', '/api/core/accounts', { name: 'Fay Triager', address: `fay.${stamp}@example.org` })).id
   await api.dispose()
 })
 
