@@ -23,6 +23,9 @@ import awardGet from '../../server/api/budgets/awards/[id]/index.get'
 import awardPut from '../../server/api/budgets/awards/[id]/index.put'
 import awardDelete from '../../server/api/budgets/awards/[id]/index.delete'
 import stepPost from '../../server/api/budgets/awards/[id]/step.post'
+import toPayGet from '../../server/api/budgets/to-pay/index.get'
+import voidPost from '../../server/api/budgets/claims/[id]/void.post'
+import disbursementsPost from '../../../payments/server/api/payments/disbursements/index.post'
 import engagementGet from '../../../companies/server/api/companies/engagements/[id]/staff.get'
 
 const handle = server({
@@ -39,6 +42,9 @@ const handle = server({
   'DELETE /api/budgets/awards/:id': awardDelete,
   'POST /api/budgets/awards/:id/step': stepPost,
   'GET /api/companies/engagements/:id/staff': engagementGet,
+  'GET /api/budgets/to-pay': toPayGet,
+  'POST /api/budgets/claims/:id/void': voidPost,
+  'POST /api/payments/disbursements': disbursementsPost,
 })
 
 const NOV_29 = Date.UTC(2026, 10, 29, 12) // not-policy: a test's moment
@@ -67,6 +73,7 @@ async function account(name: string, abilities: string[]): Promise<Actor> {
 
 let manager: Actor
 let treasurer: Actor
+let payer: Actor
 let production = ''
 let company = ''
 let n = 0
@@ -81,7 +88,8 @@ async function approvedBudget(): Promise<{ budgetId: string, lineId: string }> {
 const fields = (lineId: string, over: Record<string, unknown> = {}) => ({
   productionId: production, companyId: company, lineId, title: 'Bursary for StuFF 2027', amountMinor: 30_000, paidAs: 'receipts', conditions: 'Set and props only', claimBy: '2027-03-31', ...over,
 })
-const committed = async (budgetId: string, lineId: string) => (await ok('GET', `/api/budgets/budgets/${budgetId}`, undefined, manager)).lines.find((l: { id: string }) => l.id === lineId).figures.committedMinor
+const figures = async (budgetId: string, lineId: string) => (await ok('GET', `/api/budgets/budgets/${budgetId}`, undefined, manager)).lines.find((l: { id: string }) => l.id === lineId).figures
+const committed = async (budgetId: string, lineId: string) => (await figures(budgetId, lineId)).committedMinor
 const step = (id: string, to: string, note: string | null = null) => req('POST', `/api/budgets/awards/${id}/step`, { step: to, note }, manager)
 
 afterAll(() => setAccessProvider(testAccess))
@@ -99,7 +107,8 @@ beforeAll(async () => {
     await ensureModuleDefaults('budgets', 'acc_testenabler')
   })
   manager = await account('Mo Manager', MANAGE)
-  treasurer = await account('Tara Treasurer', MANAGE)
+  treasurer = await account('Tara Treasurer', [...MANAGE, 'budgets.claim.approve-any'])
+  payer = await account('Pat Payer', ['budgets.claim.pay', 'payments.disbursement.record'])
   production = newId('prd')
   await env.DB.prepare("INSERT INTO core_productions (id, slug, title, kind, state, listed, credits_public, interval_count, advisories_confirmed_none, created_at) VALUES (?, 'visiting', 'Visiting Act', 'visiting', 'published', 1, 1, 0, 0, ?)").bind(production, NOV_29).run()
   company = newId('com')
@@ -185,5 +194,49 @@ describe('BC-41: awards on the company\'s settlement', () => {
     const now = await notes()
     expect(now).toHaveLength(before + 1)
     expect(now.at(-1)).toEqual({ label: 'Set bursary, accepted', amountMinor: 30_000, currency: 'GBP', link: `/console/budgets/awards/${accepted}` })
+  })
+})
+
+describe('BC-40: a lump sum paid as one claim', () => {
+  const claimOf = async (awardId: string) => (await rows<{ id: string, number: string | null, claimant_id: string | null, state: string, approved_minor: number, expense_posting_id: string | null }>(
+    'SELECT id, number, claimant_id, state, approved_minor, expense_posting_id FROM budgets_claims WHERE award_id = ?', awardId))
+  async function acceptedLumpSum(): Promise<{ budgetId: string, lineId: string, awardId: string }> {
+    const { budgetId, lineId } = await approvedBudget()
+    const { awardId } = await ok('POST', '/api/budgets/awards', fields(lineId, { paidAs: 'lump-sum', title: 'Touring grant' }), manager)
+    await step(awardId, 'offer')
+    expect((await step(awardId, 'accept', 'Accepted by letter')).status).toBe(200)
+    return { budgetId, lineId, awardId }
+  }
+
+  it('claims the whole sum on acceptance, approved and owed to the company, spent on the line rather than committed', async () => {
+    const { budgetId, lineId, awardId } = await acceptedLumpSum()
+    const [claim, ...more] = await claimOf(awardId)
+    expect(more).toEqual([])
+    expect(claim).toMatchObject({ claimant_id: null, state: 'approved', approved_minor: 30_000 })
+    expect(claim!.number).toMatch(/^\d{4}-\d{4}$/)
+    expect(claim!.expense_posting_id).not.toBeNull()
+    expect(await figures(budgetId, lineId)).toMatchObject({ committedMinor: 0, actualMinor: 30_000 })
+    const shown = await ok('GET', `/api/budgets/awards/${awardId}`, undefined, manager)
+    expect(shown.award.claimedMinor).toBe(30_000)
+    expect(shown.claims).toEqual([{ id: claim!.id, number: claim!.number, state: 'approved', approvedMinor: 30_000, paidMinor: 0 }])
+    const owed = (await ok('GET', '/api/budgets/to-pay', undefined, payer)).claims.find((c: { id: string }) => c.id === claim!.id)
+    expect(owed).toMatchObject({ claimant: 'Lantern Theatre Company', owedMinor: 30_000, awardId })
+  })
+
+  it('closes the award once its claim is paid in full', async () => {
+    const { awardId } = await acceptedLumpSum()
+    const [claim] = await claimOf(awardId)
+    const paid = await req('POST', '/api/payments/disbursements', { owner: 'budgets', parts: [{ record: claim!.id, amountMinor: 30_000 }], method: 'bank-transfer', paidOn: '2026-11-29', reference: 'GRANT' }, payer)
+    expect(paid.status, JSON.stringify(paid.body)).toBe(200)
+    expect((await claimOf(awardId))[0]!.state).toBe('paid')
+    expect((await ok('GET', `/api/budgets/awards/${awardId}`, undefined, manager)).award.state).toBe('closed')
+  })
+
+  it('gives the sum back to the award when its claim is voided, so it counts as committed again', async () => {
+    const { budgetId, lineId, awardId } = await acceptedLumpSum()
+    const [claim] = await claimOf(awardId)
+    expect((await req('POST', `/api/budgets/claims/${claim!.id}/void`, { version: 0, note: 'Paid by the parent body instead' }, treasurer)).status).toBe(200)
+    expect(await figures(budgetId, lineId)).toMatchObject({ committedMinor: 30_000, actualMinor: 0 })
+    expect((await ok('GET', `/api/budgets/awards/${awardId}`, undefined, manager)).award).toMatchObject({ state: 'accepted', claimedMinor: 0 })
   })
 })

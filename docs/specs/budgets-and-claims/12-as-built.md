@@ -90,3 +90,12 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 ## Awards on a settlement: BC-41 (29 November 2026)
 
 - **The note.** Budgets answers `companies.settlement-note` (Companies declares it; Budgets only `uses` Companies). For an engagement with a production, each award for that company and production that is offered, accepted or closed is one line: its name and state ("Set bursary, accepted"), its amount in its budget's currency, and a link to the award. Drafts, declined and withdrawn awards are left out. The line says nothing of what has been claimed yet; that comes with claims against an award (BC-39).
+
+## A lump sum paid as one claim: BC-40 (29 November 2026)
+
+- **Data.** `budgets_claims.award_id` (nullable, a claim against an award) and `budgets_awards.claimed_minor` (what approved claims have taken from it), in `migrations/<stamp>_budgets-award-claims`. An accepted award counts as committed for what is left (`amount_minor - claimed_minor`), so its claimed money shows once, as spent.
+- **On acceptance.** Recording that a company accepted an award paid as a lump sum makes, in the same unit, a claim with no claimant, the award's title, the year's next number and one item for the whole amount on the award's line (no receipt: "A funding award paid as a lump sum."), already approved. Its expense posts as an approved claim's does (`budgets:claim:<id>:expense`), the award's claimed is raised to its amount, and the claim is audited as created and announced as `budgets.claim.decided`. Recording the acceptance is the approval; the person who records it is in the claim's history.
+- **Paying.** The claim waits on Expenses to pay under the company's name, paid by bank transfer; `payments.disbursement`'s payee for it is the company (`{ module: 'companies', id }`), whose bank details Payments holds. Paid in full, with all of the award claimed and no other claim against it open, the award closes.
+- **Voiding.** Voiding the claim (the treasurer, nothing paid) reverses its expense and gives its amount back to the award, which counts as committed again.
+- **Screens.** An award's page shows Claimed once accepted, and lists the claims against it with their numbers, amounts and states. A company's claim names the company as its claimant.
+- **Deviation.** The rule that an offer above C4's threshold needs a second person is not applied to awards yet, so a lump sum's claim takes no second approval.

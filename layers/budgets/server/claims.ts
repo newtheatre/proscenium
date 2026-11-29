@@ -22,6 +22,7 @@ export interface Claim {
   number: string | null
   claimantId: string | null
   requestId: string | null
+  awardId: string | null
   title: string
   state: ClaimState
   currency: string
@@ -60,7 +61,7 @@ export interface Item {
   receipts: Receipt[]
 }
 
-export const COLUMNS = `c.id, c.number, c.claimant_id AS claimantId, c.request_id AS requestId, c.title, c.state, c.currency,
+export const COLUMNS = `c.id, c.number, c.claimant_id AS claimantId, c.request_id AS requestId, c.award_id AS awardId, c.title, c.state, c.currency,
   c.total_minor AS totalMinor, c.approved_minor AS approvedMinor, c.paid_minor AS paidMinor, c.pay_route AS payRoute,
   c.declared_at AS declaredAt, c.submitted_at AS submittedAt, c.decided_at AS decidedAt, c.first_approved_by AS firstApprovedBy,
   c.expense_posting_id AS expensePostingId, c.version, c.created_at AS createdAt`
@@ -331,7 +332,7 @@ export async function submit(unit: UnitView, actor: Actor, claim: Claim, input: 
 }
 
 /** The finance year's next claim number, "2026-0042"; the counter is raised on the statement, so two submissions never share one. */
-async function takeNumber(unit: UnitView): Promise<string> {
+export async function takeNumber(unit: UnitView): Promise<string> {
   const year = await financeYearOf(await today())
   const next = (await first<{ n: number }>('SELECT next_number AS n FROM budgets_counters WHERE year_starts_on = ?', year.startsOn))?.n ?? 1
   unit.add({ sql: 'INSERT INTO budgets_counters (year_starts_on, next_number) VALUES (?, 1) ON CONFLICT (year_starts_on) DO NOTHING', params: [year.startsOn] })
