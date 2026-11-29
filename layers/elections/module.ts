@@ -70,6 +70,8 @@ export default defineModule({
   points: {
     // Part 4: a counting method; a theatre's own module may add one under x-.
     'elections.method': point({ kind: 'code', contract: 'method' }),
+    // Part 4, D6: what a seat contest fills, such as Governance's committee posts.
+    'elections.subject': point({ kind: 'code', contract: 'subject' }),
   },
 
   tables,

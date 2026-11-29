@@ -9,6 +9,7 @@ import { carriedBy } from './counting/motion'
 import type { ElectionRow } from './elections'
 import { logEntry } from './log'
 import { RON } from './methods'
+import { applyResult, describeSubject, resultsToFinalise, tryApply } from './subjects'
 import type { CountOutcome } from './points/method'
 
 const SECOND = 1000 // not-policy: milliseconds in a second
@@ -73,7 +74,9 @@ export async function declare(unit: UnitView, actor: Actor, election: ElectionRo
   const contests = await contestsOf(election.id)
   for (const contest of contests) {
     const found = await resultOf(contest)
-    addResult(unit, contest, isQuorate ? found : inquorate(contest, found), { quorate: isQuorate, turnout, at })
+    const result = isQuorate ? found : inquorate(contest, found)
+    await tryApply(contest, result)
+    addResult(unit, contest, result, { quorate: isQuorate, turnout, at })
   }
   unit.add({ sql: 'UPDATE elections_elections SET state = \'declared\', updated_at = ?2 WHERE id = ?1 AND state = \'closed\'', params: [election.id, at] })
     .expect(1, { code: 'elections.declare.not-closed', reason: 'Results are declared once voting has closed.' })
@@ -90,9 +93,10 @@ export async function windowPassed(election: ElectionRow): Promise<boolean> {
   return !!row && !row.waiting && !row.open
 }
 
-/** EL-11: the task makes every provisional result final when the window ends. Applying to a subject comes with EL-26. */
-export function makeFinal(unit: UnitView, election: ElectionRow): void {
+/** EL-11, EL-26: the task makes every provisional result final when the window ends, applying each to its subject. */
+export async function makeFinal(unit: UnitView, election: ElectionRow): Promise<void> {
   const at = nowMs()
+  const toApply = await resultsToFinalise(election.id)
   unit.add({
     sql: `UPDATE elections_results SET state = 'final', final_at = ?2, updated_at = ?2
           WHERE state = 'provisional' AND challenges_open = 0 AND contest_id IN (SELECT id FROM elections_contests WHERE election_id = ?1)`,
@@ -101,22 +105,39 @@ export function makeFinal(unit: UnitView, election: ElectionRow): void {
   unit.add({ sql: 'UPDATE elections_elections SET state = \'final\', updated_at = ?2 WHERE id = ?1 AND state = \'declared\'', params: [election.id, at] })
     .expect(1, { code: 'elections.election.moved', reason: 'Another run moved this election first.' })
   logEntry(unit, election.id, 'made-final', { role: 'system' })
+  const contests = new Map((await contestsOf(election.id)).map(c => [c.id, c]))
+  for (const result of toApply) await applyResult(unit, contests.get(result.contestId)!, result)
   unit.audit({ action: 'update', record: ['elections.election', election.id], detail: { state: 'final' } })
   unit.announce('elections.election.final', { electionId: election.id }, { record: ['elections.election', election.id] })
 }
 
-export interface PublicResult { contestId: string, title: string, kind: string, seats: number, state: string, elected: { id: string, ballotName: string }[], unfilled: number, carried: boolean | null, quorate: boolean, voidReason: string | null }
+export interface PublicResult {
+  resultId: string
+  contestId: string
+  title: string
+  kind: string
+  seats: number
+  state: string
+  elected: { id: string, ballotName: string }[]
+  unfilled: number
+  carried: boolean | null
+  quorate: boolean
+  voidReason: string | null
+  applied: boolean
+  subject: { label: string, href?: string } | null
+}
 
 /** Screen 9: each contest's live result, or its void one, with the elected by ballot name. */
 export async function resultsOf(election: ElectionRow): Promise<{ results: PublicResult[], turnout: number | null, eligible: number | null }> {
-  const rows = await all<{ contestId: string, title: string, kind: string, seats: number, state: string, elected: string, unfilled: number, carried: number | null, quorate: number, turnout: number, voidReason: string | null }>(
-    `SELECT r.contest_id AS contestId, c.title, c.kind, c.seats, r.state, r.elected, r.unfilled, r.carried, r.quorate, r.turnout, r.void_reason AS voidReason
+  const rows = await all<{ resultId: string, contestId: string, title: string, kind: string, seats: number, state: string, elected: string, unfilled: number, carried: number | null, quorate: number, turnout: number, voidReason: string | null, applied: number, subjectRef: string | null }>(
+    `SELECT r.id AS resultId, r.contest_id AS contestId, c.title, c.kind, c.seats, r.state, r.elected, r.unfilled, r.carried, r.quorate, r.turnout, r.void_reason AS voidReason,
+        r.applied, c.subject_ref AS subjectRef
        FROM elections_results r JOIN elections_contests c ON c.id = r.contest_id WHERE c.election_id = ? ORDER BY c.sort_order, c.id, r.state = 'void', r.created_at`, election.id)
   const names = new Map((await all<{ id: string, ballotName: string }>(`SELECT n.id, n.ballot_name AS ballotName FROM elections_nominations n
     JOIN elections_contests c ON c.id = n.contest_id WHERE c.election_id = ?`, election.id)).map(n => [n.id, n.ballotName]))
-  const results = rows.map(r => ({
-    ...r, carried: r.carried === null ? null : !!r.carried, quorate: !!r.quorate,
+  const results = await Promise.all(rows.map(async ({ turnout: _, subjectRef, ...r }) => ({
+    ...r, carried: r.carried === null ? null : !!r.carried, quorate: !!r.quorate, applied: !!r.applied, subject: await describeSubject(subjectRef),
     elected: (JSON.parse(r.elected) as string[]).map(id => ({ id, ballotName: names.get(id) ?? '' })),
-  }))
-  return { results: results.map(({ turnout: _, ...r }) => r), turnout: rows[0]?.turnout ?? null, eligible: election.eligibleAtClose }
+  })))
+  return { results, turnout: rows[0]?.turnout ?? null, eligible: election.eligibleAtClose }
 }

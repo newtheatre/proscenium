@@ -90,7 +90,7 @@ export async function recordTerm(unit: UnitView, actor: Actor, post: PostRow, in
   }).expect(1, full)
   if (await useSetting('governance.committee.listing-default') === 'shown')
     unit.add({ sql: 'INSERT INTO governance_term_listings (term_id, show_name, created_at, updated_at) VALUES (?, 1, ?, ?)', params: [id, nowMs(), nowMs()] })
-  unit.audit({ action: 'create', record: ['governance.term', id], detail: { postId: post.id, capacity: input.capacity, startsOn: input.startsOn, endsOn, source: options.source ?? null } })
+  unit.audit({ action: 'create', record: ['governance.term', id], detail: { postId: post.id, capacity: input.capacity, startsOn: input.startsOn, endsOn, source: options.source?.split(':') ?? null } })
   unit.announce('governance.term.started', { termId: id, postId: post.id, bodyId: post.bodyId, capacity: input.capacity, startsOn: input.startsOn }, { record: ['governance.post', post.id] })
   await tellHolder(unit, post, id, accountId)
   return id
