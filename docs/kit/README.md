@@ -757,6 +757,9 @@ declares only what the kit needs.
   rows come across the same way, for the module's sample set to swap for stand-ins (Payments keeps
   the theatre's cash account and adds the practice card reader). The build refuses
   `copy` on an audience or members table, an append-only table, or one with a required special column.
+  `practiceRows`, a fixed SQL condition on the table's own columns, copies only the rows it matches:
+  `core_files` copies its public, ready files that are neither deleted nor temporary. A per-row
+  column (`col.perRow`) is copied as the class its row names, through that class's erasure rule.
 - **Contributing.** A scenario is a `core.practice-scenario` entry (the live page it opens, the pages
   it allows, the abilities it acts with, its sample sets and tasks). A sample set is a
   `core.practice-sample` file, `definePracticeSample({ after, seed })`, whose `seed(unit, context)`
