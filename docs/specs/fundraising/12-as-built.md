@@ -182,3 +182,8 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **Deviations.** A round-up may come to less than `giving.min`, since rounding up is the point of it; any other amount below the minimum is refused. `checkout.campaign` is not built: checkout gifts go to the default fund.
 - **Box office's side (29 November 2026).** Check and pay shows the card while the basket is to be paid for online now (never free, never reserve only), from `GET /api/box-office/baskets/<id>/extras`, and asks `POST .../extras/summary` what the choice adds. Checkout takes `extras` and expects the total with them; the basket, the booking's page and the confirmation email show the gift's line and count it in the total. Deviation: a reservation takes no gift, since there is no payment for it to ride in; a line beside Reserve says so.
 
+## A show's campaigns on its public page: FR-13 (29 November 2026)
+
+- **The section.** A second `public-site.production-section` contribution, `fundraising.campaigns` (`FundraisingProductionCampaigns`, before the sponsors), headed "Support this show": the campaigns open now that are tied to the production, newest first, each a card linking to its page with its progress where the campaign shows it. The page pays one cheap read to learn there are none; drafts, closed and archived campaigns never appear.
+- **Reading.** `GET /api/fundraising/productions/<id>/open-campaigns` (public) answers `openCampaigns(productionId)`, the same read Support us now uses for all open campaigns (part 5's `openCampaignsFor`). The cards are one component, `FundraisingCampaignCards`, on both pages. The production's console tab (T3) was already built; `campaignSummary` waits for a module that needs it.
+

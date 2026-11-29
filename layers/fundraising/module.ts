@@ -366,7 +366,7 @@ export default defineModule({
     ],
     // S4: a sponsor's logo, shown on the supporters page and the production it covers (FR-33).
     'core.file-slot': [{ id: 'fundraising.sponsor-logo', owner: 'fundraising.sponsorship', ability: 'fundraising.sponsorship.manage', accepts: ['png' as const, 'jpeg' as const, 'webp' as const], limit: 'core.files.image-limit', access: 'public' as const, textClass: 'public' as const, clean: true }],
-    'public-site.production-section': [{ id: 'fundraising.sponsors', file: 'sponsors' }],
+    'public-site.production-section': [{ id: 'fundraising.campaigns', file: 'campaigns' }, { id: 'fundraising.sponsors', file: 'sponsors' }],
     'payments.desk-basket': [{ id: 'fundraising' }],
     // FR-52: grant figures for Reports; aggregates only.
     'core.measure': ['grants-asked', 'grants-awarded', 'grants-received', 'grants-won', 'grants-decided', 'grant-success-rate'].map(file => ({ id: `fundraising.${file}`, file })),
