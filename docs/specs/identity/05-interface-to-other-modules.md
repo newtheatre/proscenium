@@ -20,6 +20,7 @@ Each is a named export other modules import. A service that writes adds its stat
 | `accountLabel` | An account id | A name safe to show: the person's name, or "Former account" for a tombstone | No |
 | `searchAccounts` | A query, the caller's ability | Up to 20 matches as id and name only | No |
 | `addressFor` | An account id, a side | The verified address that side should write to, or nothing | No |
+| `phonesFor` | Account ids | Each account's own phone number now, or nothing | No |
 | `standingOf` | An account id | The list of standings currently held, each naming its source | No |
 | `grantRole` | Account or address, role, scope, expiry | The grant id | Yes |
 | `endGrant` | Grant id, reason | Nothing | Yes |
@@ -36,6 +37,7 @@ Each is a named export other modules import. A service that writes adds its stat
 | Need | Service | Detail |
 | --- | --- | --- |
 | The address to write to, per side | `addressFor(accountId, side)` | `side` is `audience` or `members`. Returns the verified address the person chose for that side; the members' side falls back to the audience address; an unclaimed account returns the address it was created with. Returns nothing for a disabled account, an alias or a tombstone. |
+| A phone number to show | `phonesFor(accountIds)` | The phone on each account as it is now, for a screen the person chose to appear on (Productions' contact sheet). Nothing for a disabled account, an alias or a tombstone. |
 | Everyone who holds an ability on a record | `holdersOf(ability, record?)` | Resolves across granted roles (at the record's scope and every scope above it), facts mapped to the ability, and ownership where the ability's owner rule grants. Returns canonical account ids, each once, excluding disabled accounts and pending grants. This is what `notifyHolders` calls. |
 | Merge without per-module code | `mergeAccounts(survivorId, otherId)` | Settles the merge at once (stage one) and queues the job that moves or leaves every other module's rows from the column declarations alone (stage two, part 3). It returns when stage one has committed. A module writes merge code only where it declared `handler`. |
 

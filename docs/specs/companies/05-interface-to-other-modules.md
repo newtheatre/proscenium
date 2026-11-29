@@ -84,7 +84,7 @@ Ids only, internal false unless said.
 
 | Event | Payload | When |
 | --- | --- | --- |
-| `companies.company.merged` | `{ survivorId, mergedId }` | G5 |
+| `companies.company.merged` | `{ mergeId, survivorId, mergedId, undone }` | G5; once on the merge and once on its undo |
 | `companies.company.archived` | `{ companyId }` | G6 |
 | `companies.contact.changed` | `{ companyId, contactId }` | Added or ended (internal) |
 | `companies.engagement.changed` | `{ engagementId, from, to }` | Every engagement move |
