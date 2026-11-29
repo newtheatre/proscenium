@@ -50,9 +50,12 @@ export default defineModule({
     'setup.manage': ability({ risk: 'privileged' }),
     'item.view': ability({ on: 'inventory.department' }),
     'item.edit': ability({ on: 'inventory.department', implies: ['item.view'] }),
-    'loan.view': ability({ on: 'inventory.loan', risk: 'privileged', fresh: false, audit: 'read', implies: ['item.view'] }),
-    'loan.approve': ability({ on: 'inventory.loan', implies: ['loan.view'] }),
-    'pull-list.edit': ability({ on: 'core.production' }),
+    // The borrower sees their own loan; nobody approves their own (L4).
+    'loan.view': ability({ on: 'inventory.loan', risk: 'privileged', fresh: false, audit: 'read', owner: 'grants', implies: ['item.view'] }),
+    'loan.approve': ability({ on: 'inventory.loan', owner: 'refuses', implies: ['loan.view'] }),
+    'catalogue.browse': ability(),
+    'loan.request': ability({ implies: ['catalogue.browse'] }),
+    'pull-list.edit': ability({ on: 'core.production', implies: ['catalogue.browse'] }),
     'loan.issue': ability({ on: 'inventory.department', implies: ['loan.view'] }),
     'requirement.override': ability({ on: 'inventory.department', risk: 'privileged', implies: ['loan.issue'] }),
   }),
@@ -67,6 +70,7 @@ export default defineModule({
       // One loan's page also opens for whoever edits its production's pull lists (S5, S15).
       { id: 'inventory.loan', menu: 'console', group: 'inventory', section: 'everyday', to: '/console/inventory/loans', match: '/console/inventory/loans/', icon: 'i-lucide-hand-helping', ability: ['inventory.loan.view', 'inventory.pull-list.edit'], unlisted: true },
       { id: 'inventory.desk', menu: 'console', group: 'inventory', section: 'everyday', to: '/console/inventory/desk', match: '/console/inventory/desk', icon: 'i-lucide-scan-barcode', ability: 'inventory.loan.issue', order: 30 },
+      { id: 'inventory.borrow', menu: 'members', to: '/members/kit', match: '/members/kit', icon: 'i-lucide-hand-helping', ability: 'inventory.loan.request', order: 60 },
       { id: 'inventory.departments', menu: 'admin', group: 'modules', to: '/admin/modules/inventory/departments', icon: 'i-lucide-boxes', ability: 'inventory.setup.manage', order: 80 },
       { id: 'inventory.locations', menu: 'admin', group: 'modules', to: '/admin/modules/inventory/locations', icon: 'i-lucide-warehouse', ability: 'inventory.setup.manage', order: 81 },
       { id: 'inventory.inspection-kinds', menu: 'admin', group: 'modules', to: '/admin/modules/inventory/inspection-kinds', icon: 'i-lucide-clipboard-check', ability: 'inventory.setup.manage', order: 82 },
