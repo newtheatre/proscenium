@@ -11,6 +11,12 @@ test.use(as(reader))
 let production = ''
 
 test.beforeAll(async ({ playwright }) => {
+  const admin = await playwright.request.newContext({ baseURL: 'http://localhost:8788', ...as({ ...reader, accountId: `acc_scheduleadmin${RUN}`, grants: [grant('core.modules.manage')] }) })
+  for (const id of ['finance', 'payments', 'box-office', 'reports']) {
+    const on = await admin.put(`/api/core/modules/${id}`, { data: { on: true } })
+    expect(on.ok(), `${id}: ${await on.text()}`).toBe(true)
+  }
+  await admin.dispose()
   const api = await playwright.request.newContext({ baseURL: 'http://localhost:8788', ...as(reader) })
   production = (await (await api.post('/api/core/productions', { data: { title: `Scheduled Play ${RUN}`, kind: 'own' } })).json()).id
   await api.dispose()
