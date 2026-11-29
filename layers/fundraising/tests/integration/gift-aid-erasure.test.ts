@@ -45,6 +45,15 @@ async function gift(declarationId: string, receivedOn: string, giftAid: 'eligibl
   return id
 }
 
+// FR-24: a paper form's scan, kept with its declaration and gone when the declaration is anonymised.
+async function scan(declarationId: string): Promise<string> {
+  const id = newId('fil')
+  await env.DB.prepare("INSERT INTO core_files (id, object_key, owner_type, owner_id, slot, text_class, media_type, byte_size, sha256, access, state, attached_at, created_at) VALUES (?, ?, 'fundraising.declaration', ?, 'fundraising.declaration-scan', 'personal', 'application/pdf', 10, 'x', 'record', 'ready', ?, ?)")
+    .bind(id, `files/${id}`, declarationId, NOV_24, NOV_24).run()
+  return id
+}
+const scanState = async (id: string) => (await rows<{ state: string }>('SELECT state FROM core_files WHERE id = ?', id))[0]!.state
+
 const declarationOf = async (id: string) => (await rows<{ first_name: string | null, last_name: string | null, postcode: string | null, contact_email: string | null }>(
   'SELECT first_name, last_name, postcode, contact_email FROM fundraising_declarations WHERE id = ?', id))[0]!
 const giftOf = async (id: string) => (await rows<{ gift_aid: string, gift_aid_reason: string | null, declaration_id: string | null }>(
@@ -56,6 +65,8 @@ let unclaimed = ''
 let other = ''
 let stillEligible = ''
 let lapsed = ''
+let claimedScan = ''
+let unclaimedScan = ''
 
 beforeAll(async () => {
   setClock(NOV_24)
@@ -76,6 +87,8 @@ beforeAll(async () => {
   unclaimed = await declaration(ada, 'Byron')
   lapsed = await gift(unclaimed, '2026-10-02', 'eligible')
   other = await declaration(await account('Grace Hopper'), 'Hopper')
+  claimedScan = await scan(claimed)
+  unclaimedScan = await scan(unclaimed)
   await inContext(() => eraseAccount(ada))
 })
 
@@ -83,12 +96,14 @@ describe('erasing a donor with Gift Aid declarations (E2)', () => {
   it('anonymises a declaration no claim has taken, and its gifts can no longer be claimed', async () => {
     expect(await declarationOf(unclaimed)).toEqual({ first_name: null, last_name: null, postcode: null, contact_email: null })
     expect(await giftOf(lapsed)).toEqual({ gift_aid: 'ineligible', gift_aid_reason: 'no-declaration', declaration_id: null })
+    expect(await scanState(unclaimedScan)).toBe('deleted')
   })
 
   it('keeps a declaration that covered a claimed gift, ended so it covers nothing new', async () => {
     expect(await declarationOf(claimed)).toMatchObject({ first_name: 'Ada', last_name: 'Lovelace', postcode: 'NG7 2RD' })
     expect(await giftOf(stillEligible)).toMatchObject({ gift_aid: 'eligible', declaration_id: claimed })
     expect(await kept()).toEqual([claimed])
+    expect(await scanState(claimedScan)).toBe('ready')
     const ends = await rows<{ declaration_id: string, ends_on: string, reason: string }>('SELECT declaration_id, ends_on, reason FROM fundraising_declaration_ends ORDER BY ends_on')
     expect(ends.map(e => [e.declaration_id, e.ends_on, e.reason]).sort()).toEqual([[claimed, '2026-11-24', 'donor-cancelled'], [unclaimed, '2026-11-24', 'donor-cancelled']].sort())
   })
@@ -108,6 +123,7 @@ describe('the retention sweep (E2)', () => {
     await commit(unit => sweepTask(unit))
     expect(await declarationOf(claimed)).toEqual({ first_name: null, last_name: null, postcode: null, contact_email: null })
     expect(await kept()).toEqual([])
+    expect(await scanState(claimedScan)).toBe('deleted')
     expect((await declarationOf(other)).last_name).toBe('Hopper')
   })
 })
