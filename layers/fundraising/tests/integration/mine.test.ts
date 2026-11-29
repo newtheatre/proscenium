@@ -1,0 +1,102 @@
+// Your giving (A1, A2, FR-23, FR-48; rules G8, K3): a signed-in donor sees their own gifts and
+// declarations, cancels their declaration from tomorrow or later, and stops their amount showing.
+import { env } from 'cloudflare:test'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { changeSetting, createUnit, linkTokens, newId, setClock } from '#kit'
+import { currentPolicyVersion } from '#modules/core'
+import { recordAnswer } from '../../../payments/server/services'
+import { call, inContext, person, rows, saveKey, server, setModule } from '../../../../tests/integration/helpers'
+import defaultFund from '../../server/listeners/default-fund'
+import countMine from '../../server/contributions/core.count/mine'
+import givePost from '../../server/api/fundraising/give/index.post'
+import payPost from '../../server/api/fundraising/give/[token]/pay.post'
+import mineGet from '../../server/api/fundraising/mine/index.get'
+import cancelPost from '../../server/api/fundraising/mine/declarations/[id]/cancel.post'
+import hidePost from '../../server/api/fundraising/mine/gifts/[id]/hide-amount.post'
+
+const NOV_24 = Date.UTC(2026, 10, 24, 12) // not-policy: a test's moment
+const handle = server({
+  'POST /api/fundraising/give': givePost,
+  'POST /api/fundraising/give/:token/pay': payPost,
+  'GET /api/fundraising/mine': mineGet,
+  'POST /api/fundraising/mine/declarations/:id/cancel': cancelPost,
+  'POST /api/fundraising/mine/gifts/:id/hide-amount': hidePost,
+})
+const donor = person([])
+const stranger = person([])
+type Who = ReturnType<typeof person>
+
+async function req<T = any>(method: string, path: string, body: unknown, actor: Who): Promise<{ status: number, body: T }> {
+  const response = await call(handle, method, path, { actor, body, headers: method === 'GET' ? {} : { 'idempotency-key': newId('req') } })
+  return { status: response.status, body: await response.json() as T }
+}
+
+async function commit(write: (unit: ReturnType<ReturnType<typeof createUnit>['view']>) => unknown) {
+  await inContext(async () => {
+    const unit = createUnit()
+    await write(unit.view())
+    await unit.commit()
+  })
+}
+
+async function give(body: Record<string, unknown>): Promise<string> {
+  const started = await req('POST', '/api/fundraising/give', { amountMinor: 1500, ...body }, donor)
+  expect(started.status, JSON.stringify(started.body)).toBe(200)
+  const paying = await req('POST', `/api/fundraising/give/${started.body.token}/pay`, {}, donor)
+  await inContext(() => recordAnswer(paying.body.attemptId, { state: 'succeeded', providerRef: `cc_${paying.body.attemptId}` }, { kind: 'poll' }))
+  const hash = await inContext(() => linkTokens.hash(started.body.token))
+  return (await rows<{ id: string }>('SELECT id FROM fundraising_donations WHERE link_hash = ?', hash))[0]!.id
+}
+
+let first = ''
+beforeAll(async () => {
+  setClock(NOV_24)
+  await saveKey('CORE_TURNSTILE_SECRET_KEY', null)
+  await commit(unit => changeSetting(unit, 'core.locale.time-zone', 'Europe/London', { confirm: true }))
+  await commit(unit => changeSetting(unit, 'core.site.origin', 'https://theatre.example', { reason: 'test', confirm: true }))
+  for (const id of ['finance', 'payments', 'fundraising', 'cardco']) await setModule(id, true)
+  await env.DB.prepare("INSERT INTO payments_provider_accounts (id, provider, label, channels, mode, active, created_at, updated_at) VALUES (?, 'cardco', 'CardCo', '[\"online\"]', 'live', 1, ?, ?)").bind(newId('ppa'), NOV_24, NOV_24).run()
+  await commit(unit => defaultFund({ payload: { moduleId: 'fundraising' } } as never, unit))
+  await commit(async (unit) => {
+    await changeSetting(unit, 'fundraising.gift-aid.charity-name', 'New Theatre Trust', { confirm: true })
+    await changeSetting(unit, 'fundraising.gift-aid.hmrc-reference', 'AB12345', { confirm: true })
+  })
+  await commit(unit => changeSetting(unit, 'fundraising.gift-aid.enabled', true, { confirm: true }))
+  const version = (await inContext(() => currentPolicyVersion('gift-aid')))!.number
+  first = await give({ giftAid: { firstName: 'Ada', lastName: 'Lovelace', house: '12', postcode: 'NG7 2RD', scope: 'enduring', wordingVersion: version } })
+})
+
+describe('your giving (A1)', () => {
+  it('shows the donor their own gifts with Gift Aid and their declaration, and nobody else\'s', async () => {
+    const mine = await req('GET', '/api/fundraising/mine', undefined, donor)
+    expect(mine.status, JSON.stringify(mine.body)).toBe(200)
+    expect(mine.body.giftAid).toBe(true)
+    expect(mine.body.gifts).toEqual([expect.objectContaining({ id: first, amountMinor: 1500, giftAid: 'eligible', fund: 'General fund' })])
+    expect(mine.body.declarations).toEqual([expect.objectContaining({ kind: 'enduring', coversFrom: '2022-04-06', endsOn: null })])
+    expect((await req('GET', '/api/fundraising/mine', undefined, stranger)).body.gifts).toEqual([])
+    expect(await inContext(() => countMine.value(donor))).toBe(2)
+    expect(await inContext(() => countMine.value(stranger))).toBe(0)
+  })
+})
+
+describe('cancelling Gift Aid (A2, G8)', () => {
+  it('ends the donor\'s own declaration from tomorrow or later; nobody else may', async () => {
+    const id = (await req('GET', '/api/fundraising/mine', undefined, donor)).body.declarations[0].id
+    expect((await req('POST', `/api/fundraising/mine/declarations/${id}/cancel`, {}, stranger)).status).toBe(404)
+    expect((await req('POST', `/api/fundraising/mine/declarations/${id}/cancel`, { endsOn: '2026-11-24' }, donor)).body.code).toBe('fundraising.declaration.ends-too-soon')
+    const cancelled = await req('POST', `/api/fundraising/mine/declarations/${id}/cancel`, { endsOn: '2026-12-01' }, donor)
+    expect(cancelled.body).toEqual({ endsOn: '2026-12-01' })
+    expect(await rows('SELECT reason, recorded_by FROM fundraising_declaration_ends WHERE declaration_id = ?', id)).toEqual([{ reason: 'donor-cancelled', recorded_by: donor.accountId }])
+    expect((await rows<{ gift_aid: string }>('SELECT gift_aid FROM fundraising_donations WHERE id = ?', first))[0]!.gift_aid).toBe('eligible')
+  })
+})
+
+describe('withdrawing a shown amount (K3)', () => {
+  it('stops the donor\'s amount showing beside their name, once', async () => {
+    await rows('UPDATE fundraising_donations SET show_amount = 1 WHERE id = ?', first)
+    expect((await req('POST', `/api/fundraising/mine/gifts/${first}/hide-amount`, {}, stranger)).body.code).toBe('core.not-found')
+    expect((await req('POST', `/api/fundraising/mine/gifts/${first}/hide-amount`, {}, donor)).status).toBe(200)
+    expect((await rows<{ show_amount: number }>('SELECT show_amount FROM fundraising_donations WHERE id = ?', first))[0]!.show_amount).toBe(0)
+    expect((await req('POST', `/api/fundraising/mine/gifts/${first}/hide-amount`, {}, donor)).body.code).toBe('core.not-found')
+  })
+})

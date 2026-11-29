@@ -14,7 +14,7 @@ Thirteen tables, all prefixed `core_`. None holds a theatre's content; they hold
 | `core_jobs` | Every job, listener delivery and task run, with its state | system | none | no | core.jobs.retention after finishing (default 30 days); dead rows 180 days |
 | `core_task_runs` | One row per scheduled task per due time, so a task runs once | system | none | no | as jobs (core.jobs.retention) |
 | `core_external_calls` | The attempt and outcome of every call to an outside service | system | none | yes (outcome is a second row) | 2 years |
-| `core_audit` | Who did what to which record, and what allowed it | system | none (actor is a `col.account` with role actor) | yes | 7 years, a setting |
+| `core_audit` | Who did what to which record, what allowed it, whose data it was about (`subject_account_id`) and which fields changed (`changes`) | system | none (actor is a `col.account` with role actor; the subject a plain internal column) | yes | 7 years, a setting |
 | `core_audit_units` | One row per unit of work that wrote a tracked table: who, from where, under what, which tables (U10) | system | none (actor is a `col.account` with role actor) | yes | 7 years, the same setting |
 | `core_credentials` | Encrypted credentials for outside services entered in the console | system | none | no | until replaced |
 | `core_idempotency_keys` | Remembered responses for repeated requests | system | none | no | 48 hours |
