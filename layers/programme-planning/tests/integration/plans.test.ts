@@ -14,7 +14,7 @@ describe('starting a plan (PP-01, E1)', () => {
     expect(made.body.started).toBe(true)
     const page = await req(programmer, 'GET', `/api/programme-planning/seasons/${spring.slug}`)
     expect(page.body.plan).toMatchObject({ id: made.body.planId, state: 'planning', boardFrom: '2027-01-10', boardTo: '2027-03-20', dayStarts: '10:00', dayEnds: '00:00', publishProductions: true, version: 0 })
-    expect(page.body.may).toEqual({ manage: true, viewEntries: true, manageEntries: true })
+    expect(page.body.may).toEqual({ manage: true, publish: true, viewEntries: true, manageEntries: true })
     expect((await rows('SELECT name FROM core_events WHERE record_id = ?', made.body.planId)).map(r => r.name)).toContain('programme-planning.plan.started')
     await setting('programme-planning.board.day-starts', '09:00')
   })
