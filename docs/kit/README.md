@@ -43,7 +43,8 @@ columns change: a versioned row whose only moving part is its state (Companies' 
 platform's own tables). An account subject column that may be empty needs
 `subject: { account: 'account_id', unlinked: 'staff' }`: staff reach the rows it cannot link by
 search. `col.internal()` and `col.personal()` take `encrypted: true`, sealed with the one core key as
-`col.special()` always is.
+`col.special()` always is. A table of the kit's own bookkeeping says
+`audit: { housekeeping: '<why>' }`; every other table is tracked, so a unit writing it leaves a unit record.
 
 A table whose rows must not be dateable, such as a secret ballot, says `timestamps: false`: it may
 hold no `createdAt`, `updatedAt`, `timestamp` or `localDate` column, needs `random: true` (a
@@ -237,7 +238,9 @@ Any module may import core's services without listing core: `import { notifyAddr
   words (contract in `layers/core/server/points/person-busy.ts`). Core calls it with at most 90
   accounts at a time, drops and logs any row about someone not asked, leaves out a contributor that
   throws, and refuses a window over 400 days. Core's own entry makes a credited person busy for each
-  scheduled (firm) or draft performance of the production, from doors or the start to the end.
+  scheduled (firm) or draft timed performance the credit covers, from doors or the start to the end:
+  every performance of the production, or only its own for a per-performance or line-up credit. A
+  drop-in performance makes nobody busy.
 - `getBrand()`: the theatre's name, logos and colour tokens for light and dark.
 - Vocabularies, the shared lists of options such as production categories and advisories. Declare
   yours, with its starting terms, as a contribution to `core.vocabulary` (`id` is
@@ -262,6 +265,17 @@ not at all. `unit.add(statement).expect(n)` guards a contended row: if the state
 exactly `n` rows the whole batch rolls back and the caller gets a 409 refusal (the guard is an
 insert into `core_guard` that a trigger aborts). A service receives the unit without `commit`.
 `unit.afterCommit(fn)` runs after a successful commit; its failure never undoes the commit.
+
+Every unit that writes a tracked table also writes a **unit record** to `core_audit_units`, added
+by the kit at commit (U10): who acted, the route as declared or the job, listener or task by name,
+the ability and what allowed it, each table written and how, and for a job the unit that queued it.
+Modules do nothing for it, and cannot leave it out. `unit.audit()` still says what the change
+meant. An entry names whose data it is about with `subject` (an account; a `core.account` record is
+its own subject), and an update passes `change: { table, before, after }` so the kit keeps which
+fields moved, with values only for short internal ones and never a personal value (the audit
+module's spec, `docs/specs/audit`, has the rules). A write sent straight to the database (`env.DB.prepare('UPDATE ...')`) leaves no record, so
+the conformance check refuses one unless the line ends `// outside-unit: why`, which is for the
+kit's bookkeeping only.
 
 A unit holds at most `core.units.statement-limit` statements (50). A fan-out (one row for each of
 many people, performances or seats) is written set-wise, never one statement per row:
@@ -767,6 +781,16 @@ Worker under wrangler. Everything runs on Linux.
 
 In an integration test that calls a route, send a `Host` header (the `call()` helper does): h3
 builds the request URL from it, and without one origin checks see `localhost`.
+
+**The audit ratchet.** After each integration file, `tests/integration/setup.ts` reads the file's unit
+records (U10), and `tests/audit/reporter.ts` judges the whole run: every route, job, listener and task
+the tests ran that changed something must have written an audit entry naming a record
+(`unit.audit({ action, record })`) in each of those units. One that did not fails the run, naming
+itself, unless `audit-baseline.json` lists it under `bare`; a listed one now audited fails too until
+it is taken off, so the list only shrinks. `bun run test:integration` with `AUDIT_BASELINE=write`
+rewrites the list, for removing what is fixed; adding to it is for review to refuse. `quiet` lists the
+abilities still declared `audit: false` under which a changing route runs, which the conformance check
+otherwise refuses. `bun run metrics` counts both lists as "Actions with no audit entry".
 
 ## Measurements still owed
 

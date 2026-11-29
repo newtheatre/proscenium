@@ -14,7 +14,8 @@ Thirteen tables, all prefixed `core_`. None holds a theatre's content; they hold
 | `core_jobs` | Every job, listener delivery and task run, with its state | system | none | no | core.jobs.retention after finishing (default 30 days); dead rows 180 days |
 | `core_task_runs` | One row per scheduled task per due time, so a task runs once | system | none | no | as jobs (core.jobs.retention) |
 | `core_external_calls` | The attempt and outcome of every call to an outside service | system | none | yes (outcome is a second row) | 2 years |
-| `core_audit` | Who did what to which record, and what allowed it | system | none (actor is a `col.account` with role actor) | yes | 7 years, a setting |
+| `core_audit` | Who did what to which record, what allowed it, whose data it was about (`subject_account_id`) and which fields changed (`changes`) | system | none (actor is a `col.account` with role actor; the subject a plain internal column) | yes | 7 years, a setting |
+| `core_audit_units` | One row per unit of work that wrote a tracked table: who, from where, under what, which tables (U10) | system | none (actor is a `col.account` with role actor) | yes | 7 years, the same setting |
 | `core_credentials` | Encrypted credentials for outside services entered in the console | system | none | no | until replaced |
 | `core_idempotency_keys` | Remembered responses for repeated requests | system | none | no | 48 hours |
 | `core_guard` | Empty. Target of the deliberate failure that aborts a batch | system | none | no | never holds a row |
@@ -66,6 +67,7 @@ Thirteen tables, all prefixed `core_`. None holds a theatre's content; they hold
 | `run_after` | For delay and back-off |
 | `last_error` | Class internal. The error's code and message, never a payload dump. |
 | `created_at`, `started_at`, `finished_at` |  |
+| `origin_unit_id` | The unit that queued the job; null for a scheduled task. Copied to the job's own unit record (U10) |
 
 ### core\_task\_runs
 
@@ -91,6 +93,22 @@ Besides the task's name and due time the row holds `job_id`, the job the schedul
 | `module_id`, `record_type`, `record_id` | internal |  |
 | `detail` | internal | JSON of field names and non-personal values. **No personal free text**: a lint rejects a freeText or personal column's value here. |
 | `request_id`, `unit_id` | internal | Ties the row to the request and the batch |
+
+### core\_audit\_units
+
+Written by the kit at commit, never by a module (U10). It holds no name: a screen shows the account's name as it is now, so erasure needs nothing here.
+
+| Column | Class | Notes |
+| --- | --- | --- |
+| `id` | internal | Primary key: the unit's id (`unt_`, so records sort by time), the same one `core_audit.unit_id` and `core_events.unit_id` carry |
+| `at` | internal | When the unit committed |
+| `actor_account_id` | personal | `col.account`, role actor, on merge alias. Null for a job, the system or a guest |
+| `actor_kind` | internal | `person`, `system`, `job`, `setup` |
+| `source_kind`, `source` | internal | `route` with the method and route as declared; `job`, `listener` or `task` with its name; `kit` for the kit's own units |
+| `module_id`, `ability`, `allowed_by` | internal | As on `core_audit` |
+| `writes` | internal | JSON: each tracked table written, with `i`, `u` and `d` for insert, update and delete |
+| `origin_unit_id` | internal | For a job or listener, the unit that queued it |
+| `request_id` | internal | Ties the row to the Worker's log |
 
 ### core\_credentials
 

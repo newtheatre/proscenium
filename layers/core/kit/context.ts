@@ -57,6 +57,9 @@ export interface Actor {
 export const ANONYMOUS: Actor = { kind: 'anonymous' }
 export const SYSTEM: Actor = { kind: 'system' }
 
+/** Where a unit's work came from: a route, a job, a listener, a scheduled task, or the kit itself. */
+export interface UnitSource { kind: 'route' | 'job' | 'listener' | 'task' | 'kit', name?: string }
+
 export interface KitContext {
   env: KitEnv
   requestId: string
@@ -80,6 +83,10 @@ export interface KitContext {
    * ability says; only a change does (Matt, 17 November). See `can`.
    */
   reads?: boolean
+  /** What is doing the work, for the unit record (U10): set by a route and by the job runner. */
+  source?: UnitSource
+  /** For a job or listener: the unit that queued it, so its change traces back to who caused it. */
+  originUnitId?: string
   /** Set when the request runs in a practice store (Practice mode): the bindings are the store's. */
   practice?: PracticeSession
 }
