@@ -1,0 +1,27 @@
+{
+  "name": "proscenium-website",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "scripts": {
+    "postinstall": "nuxt prepare",
+    "dev": "nuxt dev",
+    "build": "nuxt generate",
+    "preview": "wrangler dev --port 8787",
+    "deploy": "wrangler deploy",
+    "typecheck": "nuxt typecheck"
+  },
+  "dependencies": {
+    "@iconify-json/lucide": "^1.2.0",
+    "@iconify-json/simple-icons": "^1.2.104",
+    "@nuxt/ui": "^4.13.0",
+    "nuxt": "4.7.0",
+    "tailwindcss": "^4.3.5",
+    "vue": "^3.5.46"
+  },
+  "devDependencies": {
+    "typescript": "~5.9",
+    "vue-tsc": "^3.0.0",
+    "wrangler": "4.162.0"
+  }
+}

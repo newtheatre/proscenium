@@ -1,0 +1,6 @@
+// Static files only: `bun run build` writes .output/public, and Workers Builds deploys it.
+{
+  "name": "proscenium-website",
+  "compatibility_date": "2026-11-01",
+  "assets": { "directory": ".output/public", "not_found_handling": "404-page" }
+}
