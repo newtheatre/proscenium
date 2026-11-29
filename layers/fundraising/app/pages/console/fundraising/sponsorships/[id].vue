@@ -1,8 +1,11 @@
-<!-- Sponsorship (C12, FR-30, FR-31): its state with the next step (agree, or renew once agreed),
-     its terms, the benefits checklist and the terms before and after it. -->
+<!-- Sponsorship (C12, FR-30 to FR-32): its state with the next step (agree, or renew once agreed),
+     its terms, the benefits checklist, its money (by invoice, or banked) and the terms either side. -->
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
+import type { BankPayment } from '../../../../components/FundraisingPaymentList.vue'
 import type { Benefit, Sponsorship } from '../../../../composables/useSponsorshipText'
+
+interface Money { byInvoice: boolean, payments: BankPayment[], accounts: { id: string, label: string }[] }
 
 const { t } = useT()
 const text = useSponsorshipText()
@@ -12,9 +15,12 @@ const { toRefusal } = useRefusal()
 const toast = useToast()
 const route = useRoute()
 const id = computed(() => String(route.params.id))
-const { data, status, error, refresh } = await useAPI<{ sponsorship: Sponsorship, benefits: Benefit[], canManage: boolean }>(() => `/api/fundraising/sponsorships/${id.value}`, { key: `fundraising:sponsorship:${id.value}` })
+const { data, status, error, refresh } = await useAPI<{ sponsorship: Sponsorship, benefits: Benefit[], canManage: boolean } & Money>(() => `/api/fundraising/sponsorships/${id.value}`, { key: `fundraising:sponsorship:${id.value}` })
 const s = computed(() => data.value?.sponsorship)
 const editing = ref<Sponsorship | undefined>(undefined)
+const paying = ref(false)
+const owed = computed(() => s.value ? s.value.amountMinor - s.value.receivedMinor : 0)
+const takesPayment = computed(() => !!data.value?.canManage && !data.value.byInvoice && ['agreed', 'active', 'ended'].includes(s.value?.state ?? '') && owed.value > 0)
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 
 async function act(run: () => Promise<unknown>, done: string) {
@@ -52,6 +58,7 @@ const actions = computed<DropdownMenuItem[][]>(() => {
   if (!s.value || !data.value?.canManage) return []
   const groups: DropdownMenuItem[][] = []
   if (s.value.state !== 'withdrawn' && s.value.state !== 'lapsed') groups.push([{ label: t('fundraising.sponsorship.edit'), icon: 'i-lucide-pencil', onSelect: () => { editing.value = s.value } }])
+  if (takesPayment.value) groups.push([{ label: t('fundraising.grant.record-payment'), icon: 'i-lucide-banknote', onSelect: () => { paying.value = true } }])
   if (s.value.state === 'proposed' || s.value.state === 'agreed') groups.push([{ label: t('fundraising.sponsorship.step.withdraw'), icon: 'i-lucide-circle-x', color: 'error', onSelect: () => { void step('withdraw') } }])
   return groups
 })
@@ -64,7 +71,11 @@ const summary = computed(() => s.value
       ...(s.value.amountMinor ? [{ label: t('fundraising.sponsorship.received'), value: money(s.value.receivedMinor, s.value.currency) }] : []),
     ]
   : [])
-const tabs = computed(() => [{ id: 'benefits', label: t('fundraising.sponsorship.benefits') }, { id: 'details', label: t('fundraising.sponsorship.details') }])
+const tabs = computed(() => [
+  { id: 'benefits', label: t('fundraising.sponsorship.benefits') },
+  ...(s.value?.amountMinor ? [{ id: 'money', label: t('fundraising.sponsorship.money') }] : []),
+  { id: 'details', label: t('fundraising.sponsorship.details') },
+])
 </script>
 
 <template>
@@ -96,10 +107,35 @@ const tabs = computed(() => [{ id: 'benefits', label: t('fundraising.sponsorship
           @changed="refresh()"
         />
       </template>
+      <template #tab-money>
+        <UAlert
+          v-if="data?.byInvoice"
+          variant="subtle"
+          icon="i-lucide-file-text"
+          :title="t(s.invoiceId ? 'fundraising.sponsorship.invoiced' : 'fundraising.sponsorship.invoice-drafted')"
+          :description="t('fundraising.sponsorship.invoice-help')"
+          :actions="s.invoiceId ? [{ label: t('fundraising.sponsorship.open-invoice'), to: `/console/invoicing/invoices/${s.invoiceId}`, color: 'neutral', variant: 'outline' }] : []"
+        />
+        <FundraisingPaymentList
+          v-else
+          :payments="data?.payments ?? []"
+          :empty-help="t('fundraising.sponsorship.payments-empty-help')"
+        />
+      </template>
       <template #tab-details>
         <FundraisingSponsorshipDetails :sponsorship="s" />
       </template>
     </PageRecord>
+    <FundraisingPaymentDialog
+      v-if="s"
+      v-model:open="paying"
+      kind="sponsorship"
+      :record-id="s.id"
+      :owed-minor="owed"
+      :currency="s.currency"
+      :accounts="data?.accounts ?? []"
+      @saved="refresh()"
+    />
     <FundraisingSponsorshipDialog
       :sponsorship="editing"
       @close="editing = undefined"

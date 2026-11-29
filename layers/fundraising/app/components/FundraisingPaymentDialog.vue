@@ -1,17 +1,15 @@
-<!-- Record a funder's payment against an award (FR-50, GR5): how much arrived, when, in which account and
-     its bank reference. More than the award asks for confirmation and the reason. -->
+<!-- Record money that arrived in the bank against a grant (FR-50, GR5) or a sponsorship (FR-32): how much,
+     when, which account and its reference. More than an award asks for confirmation and the reason. -->
 <script setup lang="ts">
-import type { Grant } from '../composables/useGrantText'
-
-const props = defineProps<{ grant: Grant, accounts: { id: string, label: string }[] }>()
+const props = defineProps<{ kind: 'grant' | 'sponsorship', recordId: string, owedMinor: number, currency: string, accounts: { id: string, label: string }[] }>()
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ saved: [] }>()
 const { t, $api, toRefusal, fieldErrors, toast, formEl, today } = useFundraisingForm()
 const { money } = useMoneyText()
 const form = reactive({ receivedMinor: null as number | null, receivedOn: '', providerAccountId: undefined as string | undefined, reference: '', reason: '' })
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
-const owed = computed(() => Math.max((props.grant.awardedMinor ?? 0) - props.grant.receivedMinor, 0))
-const over = computed(() => form.receivedMinor !== null && form.receivedMinor > owed.value)
+const owed = computed(() => Math.max(props.owedMinor, 0))
+const over = computed(() => props.kind === 'grant' && form.receivedMinor !== null && form.receivedMinor > owed.value)
 let idempotency = ''
 watch(open, (now) => {
   if (!now) return
@@ -24,10 +22,11 @@ const validate = () => needs({ receivedMinor: form.receivedMinor, receivedOn: fo
 async function save() {
   refusal.value = null
   try {
-    await $api(`/api/fundraising/grants/${props.grant.id}/payments` as string, {
+    const base = { receivedMinor: form.receivedMinor, receivedOn: form.receivedOn, providerAccountId: form.providerAccountId, reference: form.reference.trim() }
+    await $api(`/api/fundraising/${props.kind}s/${props.recordId}/payments` as string, {
       method: 'POST',
       headers: { 'idempotency-key': idempotency },
-      body: { receivedMinor: form.receivedMinor, receivedOn: form.receivedOn, providerAccountId: form.providerAccountId, reference: form.reference.trim(), reason: form.reason.trim() || null, confirm: over.value },
+      body: props.kind === 'grant' ? { ...base, reason: form.reason.trim() || null, confirm: over.value } : base,
     })
     toast.add({ title: t('fundraising.grant.payment-recorded'), color: 'success' })
     open.value = false
@@ -44,11 +43,11 @@ async function save() {
   <UModal
     v-model:open="open"
     :title="t('fundraising.grant.record-payment')"
-    :description="t('fundraising.grant.record-payment-help', { owed: money(owed, grant.currency) })"
+    :description="t(`fundraising.${kind}.record-payment-help`, { owed: money(owed, currency) })"
   >
     <template #body>
       <UForm
-        id="fundraising-grant-payment"
+        id="fundraising-payment"
         ref="formEl"
         :state="form"
         :validate="validate"
@@ -64,7 +63,7 @@ async function save() {
         >
           <FieldMoney
             v-model="form.receivedMinor"
-            :currency="grant.currency"
+            :currency="currency"
             :min="1"
           />
         </UFormField>
@@ -94,7 +93,7 @@ async function save() {
     <template #footer>
       <UButton
         type="submit"
-        form="fundraising-grant-payment"
+        form="fundraising-payment"
         :loading="formEl?.loading"
         :label="t('fundraising.grant.record-payment')"
       />

@@ -2,6 +2,7 @@
      awarded and received, the payments, the reports the award owes and its details. -->
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
+import type { BankPayment } from '../../../../components/FundraisingPaymentList.vue'
 import type { GrantDialogStep } from '../../../../components/FundraisingGrantStepDialog.vue'
 import { FINISHED_GRANTS, type Grant, type GrantReport } from '../../../../composables/useGrantText'
 
@@ -14,8 +15,7 @@ const { toRefusal } = useRefusal()
 const toast = useToast()
 const route = useRoute()
 const id = computed(() => String(route.params.id))
-interface Payment { intentId: string, amountMinor: number, currency: string, at: number, takenByName: string | null }
-const { data, status, error, refresh } = await useAPI<{ grant: Grant, reports: GrantReport[], payments: Payment[], accounts: { id: string, label: string }[], canManage: boolean }>(() => `/api/fundraising/grants/${id.value}`, { key: `fundraising:grant:${id.value}` })
+const { data, status, error, refresh } = await useAPI<{ grant: Grant, reports: GrantReport[], payments: BankPayment[], accounts: { id: string, label: string }[], canManage: boolean }>(() => `/api/fundraising/grants/${id.value}`, { key: `fundraising:grant:${id.value}` })
 const g = computed(() => data.value?.grant)
 const editing = ref<Grant | undefined>(undefined)
 const stepping = ref<GrantDialogStep | null>(null)
@@ -105,24 +105,10 @@ const tabs = computed(() => [{ id: 'reports', label: t('fundraising.grant.report
         />
       </template>
       <template #tab-payments>
-        <EmptyState
-          v-if="!data?.payments.length"
-          icon="i-lucide-banknote"
-          :title="t('fundraising.grant.payments-empty')"
-          :description="t('fundraising.grant.payments-empty-help')"
+        <FundraisingPaymentList
+          :payments="data?.payments ?? []"
+          :empty-help="t('fundraising.grant.payments-empty-help')"
         />
-        <RecordList
-          v-else
-          :label="t('fundraising.grant.payments')"
-        >
-          <RecordListItem
-            v-for="p in data.payments"
-            :key="p.intentId"
-            icon="i-lucide-banknote"
-            :name="money(p.amountMinor, p.currency)"
-            :description="[dateTime(p.at), p.takenByName].filter(Boolean).join(' · ')"
-          />
-        </RecordList>
       </template>
       <template #tab-details>
         <div class="space-y-6">
@@ -149,10 +135,13 @@ const tabs = computed(() => [{ id: 'reports', label: t('fundraising.grant.report
       @close="editing = undefined"
       @saved="refresh()"
     />
-    <FundraisingGrantPaymentDialog
+    <FundraisingPaymentDialog
       v-if="g"
       v-model:open="paying"
-      :grant="g"
+      kind="grant"
+      :record-id="g.id"
+      :owed-minor="(g.awardedMinor ?? 0) - g.receivedMinor"
+      :currency="g.currency"
       :accounts="data?.accounts ?? []"
       @saved="refresh()"
     />

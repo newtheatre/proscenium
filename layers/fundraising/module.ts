@@ -15,6 +15,8 @@ export default defineModule({
   stability: 'experimental',
   switchable: true,
   requires: ['payments', 'finance'],
+  // A sponsorship is invoiced through Invoices when it is on (FR-32); without it its payment is banked.
+  uses: ['invoicing'],
 
   settings: defineSettings('fundraising', {
     // The amount buttons on the Give page, in minor units.
@@ -130,7 +132,10 @@ export default defineModule({
       'fundraising.grant.awarded': event({ version: 1, payload: z.object({ applicationId: z.string(), fundId: z.string(), productionId: z.string().nullable(), awardedMinor: z.number().int() }), internal: false }),
       'fundraising.grant.closed': event({ version: 1, payload: z.object({ applicationId: z.string(), receivedMinor: z.number().int() }), internal: false }),
     },
-    listens: { 'core.module.enabled': 'default-fund', 'fundraising.donation.received': 'campaign-target', 'core.production.cancelled': 'production-cancelled' },
+    listens: {
+      'core.module.enabled': 'default-fund', 'fundraising.donation.received': 'campaign-target', 'core.production.cancelled': 'production-cancelled',
+      'invoicing.invoice.issued': 'sponsorship-invoice', 'invoicing.invoice.paid': 'sponsorship-invoice', 'invoicing.invoice.credited': 'sponsorship-invoice',
+    },
   },
 
   tasks: {
@@ -155,7 +160,12 @@ export default defineModule({
       { id: 'gift-aid-receivable', name: 'Gift Aid owed by HMRC', kind: 'asset' },
       // M7: what funders pay against awards, credited to the award's fund.
       { id: 'grant-income', name: 'Grant income', kind: 'income', scoped: true },
+      // S3: what sponsors pay, by invoice or into the bank, with the production it covers.
+      { id: 'sponsorship-income', name: 'Sponsorship income', kind: 'income' },
     ],
+    // FR-32, IE-26: an agreed sponsorship drafted as an invoice, made out to the sponsor.
+    'invoicing.line-owner': [{ id: 'fundraising' }],
+    'invoicing.counterparty': [{ id: 'fundraising' }],
     // FR-02: a gift is its own part of a payment.
     'payments.settlement': [{ id: 'fundraising' }],
     'core.record-resolver': [{ id: 'fundraising.fund', file: 'fund' }, { id: 'fundraising.campaign', file: 'campaign' }, { id: 'fundraising.donation', file: 'donation' }, { id: 'fundraising.claim', file: 'claim' }, { id: 'fundraising.sponsorship', file: 'sponsorship' }, { id: 'fundraising.collection', file: 'collection' }, { id: 'fundraising.grant', file: 'grant' }],
