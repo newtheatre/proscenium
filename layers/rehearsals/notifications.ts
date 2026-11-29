@@ -5,7 +5,7 @@ export const notificationTopics = [{ id: 'rehearsals.calls', side: 'members' as 
 
 const text = 'text' as const
 const callLink = '/account/rehearsals/{{ callId }}'
-const managerLink = '/members/productions/{{ slug }}?tab=rehearsals&call={{ callId }}'
+const managerLink = '/members/productions/{{ slug }}?tab=rehearsals.rehearsals&call={{ callId }}'
 const aboutCall = { production: text, call: text, when: text, slug: text, callId: text }
 const told = { category: 'transactional' as const, ...members }
 

@@ -2,7 +2,7 @@
 // viewers see everything, the team its published calls, the whole of them or only their own as the schedule says.
 import { sql } from 'drizzle-orm'
 import { can, inAccountScope, localDate, nowMs, useDb, useSetting, type Actor } from '#kit'
-import { ageStatuses } from '#modules/core'
+import { ageStatuses, placeOf } from '#modules/core'
 import { getSchedule, type Schedule } from './schedules'
 import type { CallState, RoomState } from '../shared/states'
 
@@ -13,6 +13,8 @@ export interface SeenCall {
   startsAt: number
   endsAt: number
   bookableId: string | null
+  /** The room's name, as the people called see it. */
+  room: string | null
   place: string | null
   roomState: RoomState
   state: CallState
@@ -28,7 +30,7 @@ export interface SeenCall {
 interface SeenPerson { accountId: string, source: 'unit' | 'added', fromAt: number | null, untilAt: number | null, clash?: boolean, underEighteen?: boolean }
 export interface SeenSchedule { schedule: (Pick<Schedule, 'id' | 'firstDate' | 'lastDate' | 'state'> & { teamSees: 'full' | 'own' }) | null, canView: boolean, calls: SeenCall[] }
 
-interface Row { id: string, kind_term_id: string, title: string | null, starts_at: number, ends_at: number, bookable_id: string | null, place: string | null, room_state: RoomState, state: CallState, version: number, notes: string | null, private_notes: string | null }
+interface Row { id: string, room_name: string | null, space_name: string | null, venue_name: string | null, kind_term_id: string, title: string | null, starts_at: number, ends_at: number, bookable_id: string | null, place: string | null, room_state: RoomState, state: CallState, version: number, notes: string | null, private_notes: string | null }
 
 interface PersonRow { call_id: string, account_id: string, source: 'unit' | 'added', from_at: number | null, until_at: number | null, clash: number }
 
@@ -50,9 +52,11 @@ export async function scheduleFor(actor: Actor, productionId: string): Promise<S
   if (!schedule) return { schedule: null, canView, calls: [] }
   const teamSees = schedule.teamSees ?? await useSetting('rehearsals.schedule.team-sees') as 'full' | 'own'
   const me = actor.accountId ?? ''
-  const mine = sql`id IN (SELECT call_id FROM rehearsals_call_people WHERE ${inAccountScope('account_id', me)})`
-  const seen = canView ? sql`` : sql`AND state IN ('published', 'cancelled') ${teamSees === 'own' ? sql`AND ${mine}` : sql``}`
-  const rows = await useDb().all<Row>(sql`SELECT * FROM rehearsals_calls WHERE schedule_id = ${schedule.id} ${seen} ORDER BY starts_at, id`)
+  const mine = sql`c.id IN (SELECT call_id FROM rehearsals_call_people WHERE ${inAccountScope('account_id', me)})`
+  const seen = canView ? sql`` : sql`AND c.state IN ('published', 'cancelled') ${teamSees === 'own' ? sql`AND ${mine}` : sql``}`
+  const rows = await useDb().all<Row>(sql`SELECT c.*, k.name AS room_name, s.name AS space_name, v.name AS venue_name FROM rehearsals_calls c
+    LEFT JOIN spaces_bookables k ON k.id = c.bookable_id LEFT JOIN core_spaces s ON s.id = k.space_id LEFT JOIN core_venues v ON v.id = s.venue_id
+    WHERE c.schedule_id = ${schedule.id} ${seen} ORDER BY c.starts_at, c.id`)
   const ofSchedule = sql`call_id IN (SELECT id FROM rehearsals_calls WHERE schedule_id = ${schedule.id})`
   const units = await useDb().all<{ call_id: string, unit_id: string, label: string, name: string | null, at_local: string | null }>(
     sql`SELECT cu.call_id, cu.unit_id, u.label, u.name, cu.at_local FROM rehearsals_call_units cu JOIN rehearsals_units u ON u.id = cu.unit_id WHERE cu.${ofSchedule} ORDER BY cu.call_id, cu.sort`)
@@ -68,6 +72,7 @@ export async function scheduleFor(actor: Actor, productionId: string): Promise<S
   })
   const calls = rows.map((r): SeenCall => ({
     id: r.id, kindTermId: r.kind_term_id, title: r.title, startsAt: r.starts_at, endsAt: r.ends_at, bookableId: r.bookable_id, place: r.place,
+    room: r.space_name && r.venue_name ? placeOf(r.space_name, r.venue_name) : r.room_name,
     roomState: r.room_state, state: r.state, version: r.version, notes: r.notes, ...(canView ? { privateNotes: r.private_notes } : {}),
     roomUnconfirmed: r.state === 'published' && r.room_state === 'requested' && r.starts_at > nowMs() && r.starts_at - nowMs() <= warnBefore,
     units: units.filter(u => u.call_id === r.id).map(u => ({ unitId: u.unit_id, label: u.label, name: u.name, atLocal: u.at_local })),

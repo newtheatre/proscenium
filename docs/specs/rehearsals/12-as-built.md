@@ -77,5 +77,22 @@ What the code does, slice by slice, and where it departs from parts 1 to 9.
 - **W6, W7.** `ageStatuses` on the call's date. Under 18 gives W6 always. W7 is given only once `core.under-18.latest-finish` is set and the person's own time ends after it. The schedule read adds `clash` and `underEighteen` to each person only for holders of `rehearsals.schedule.manage`.
 - **Clash.** Each save rewrites `clash` for everyone on the call: set for W2 busy or W3, cleared otherwise.
 - **B6.** The sweep finds published calls whose room is still `requested` inside `rehearsals.rooms.warn-before`, and tells their schedule managers once (`rehearsals.manager.room-unconfirmed`, transactional, deduplicated per call). The schedule read flags such a call with `roomUnconfirmed`.
-- **F3.** Published calls go to `core.person-busy` (`rehearsals.calls`), each person over their own time: kind `rehearsal`, firm, label `rehearsals.person-busy.call`, record the call. Each active unit of an active breakdown is an `availability.group` (`rehearsals.unit:<id>`), listed for and planned by the production's schedule managers. A person's groups show as "Production: unit", planned by the stage managers. No module contributes a production team group yet, so a person called directly and in no unit gives W2 only to a saver holding `availability.find.anyone`.
+- **F3.** Published calls go to `core.person-busy` (`rehearsals.calls`), each person over their own time: kind `rehearsal`, firm, label `rehearsals.person-busy.call`, record the call. Each active unit of an active breakdown is an `availability.group` (`rehearsals.unit:<id>`), listed for and planned by the production's schedule managers. A person's groups show as "Production: unit", planned by the stage managers. No module contributes a production team group yet, so a person called directly and in no unit gives W2 only to a saver holding `availability.find.anyone`. Productions' groups (`productions.team:`, `productions.department:`, `productions.position:`) are planned in lane E and close the gap when they land.
 - **Not yet.** The planner's wording of warnings (P1, P2) and the Availability target (Find a time to a draft call) arrive with the planner.
+
+## The planner and the call editor (P1, P2, P5; RH-10, RH-13, RH-26), 29 November 2026
+
+- **Where.** The Rehearsals tab now shows the planner between the rehearsal period and the breakdown. The week is in the address (`week=<date>`); without it the planner opens on this week, or on the period's first week if that is still ahead. The open call is in the address too (`call=<id>`, or `new=<date>` for a new one), so every link to `?tab=rehearsals.rehearsals&call=<id>` opens that call in the editor: the managers' messages and the record links now name the tab by its id, `rehearsals.rehearsals`, where before they said `rehearsals` and opened the Overview.
+- **P1.** One week from Monday on core's shared calendar (UI-35), and a list by day on a phone. Each block shows the kind and title, the room or place, the room state in words when there is a room, and the units. Drafts are dashed and labelled Draft, and cancelled calls are dotted. A lost room, or one still unconfirmed under B6, is drawn in the warning colour. Choosing a day's heading opens a new call on that day. "New call" starts on the first day of the week in the period. "Issue call sheet (n drafts)" counts the week's drafts.
+- **P2.** A side panel with these fields:
+  - the kind (call kinds still in use, from the breakdown read, for managers only);
+  - an optional title;
+  - the day, from and until (an end at or before the start is past midnight);
+  - a room from Spaces' booking options, or a place in words;
+  - the running order's units;
+  - the people called directly;
+  - notes, and private notes.
+
+  A new call takes the schedule's usual start, length and place, else 19:00 for three hours. The lineup is sent only when it changed, so people's own times stay as they were. Saving shows the warnings (W1 to W7) worded beside the form and keeps the panel open; a new call with warnings becomes that call in the panel. Removing people already told asks first, then "Save and tell them". A draft can be published or deleted; a published call is cancelled with a note everyone called gets.
+- **P5.** "Issue call sheet" opens a dialog: the days covered (the week shown, to start with) and an optional covering note. The toast gives the sheet's number, the calls published and the people told.
+- **Not yet.** The unavailable strip above the week, dragging a call to move it, Copy week, the live room check as the manager types, own times per person, the sheet preview (P5) and the printable sheet (P6).
