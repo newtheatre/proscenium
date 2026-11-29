@@ -103,6 +103,7 @@
   "programme-planning.board.phone": "Placing shows needs a wider screen. This is what is on, by space.",
   "programme-planning.board.no-spaces.title": "No spaces to plan",
   "programme-planning.board.no-spaces.description": "Add a venue and a space a show can be put in, then come back to the board.",
+  "programme-planning.tray.drag": "Drag {title} onto the board",
   "programme-planning.tray.actions": "Actions for {title}",
   "programme-planning.decide.accept": "Accept",
   "programme-planning.decide.decline": "Decline",

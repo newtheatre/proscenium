@@ -20,6 +20,11 @@ export async function offeredTargets(actor: Actor, groupIds: string[]): Promise<
   return out
 }
 
+/** F9: whether a target claims these groups' meetings, such as a committee's, so none is arranged here. */
+export async function meetingReplaced(groupIds: string[]): Promise<boolean> {
+  return groupIds.length > 0 && (await targets()).some(t => t.value.replacesMeeting?.(groupIds) ?? false)
+}
+
 /** The slot from a decided poll, or from the organiser's own choices on Find a time. */
 async function slotOf(actor: Actor, input: OpenTargetInput): Promise<TargetSlot> {
   if ('findId' in input) return decidedSlot(input.findId, actor)

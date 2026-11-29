@@ -141,7 +141,7 @@ Matt's decisions on questions 8 to 10 (24 November 2026) add the following to th
 
 | Point | What Fundraising adds |
 | --- | --- |
-| `core.measure` | `fundraising.grants-asked`, `fundraising.grants-awarded`, `fundraising.grants-received`, `fundraising.grant-success-rate` (awarded over decided, by count), `fundraising.small-donations-topup`; aggregates only, needing `fundraising.grant.view` or `fundraising.reports.view` |
+| `core.measure` | `fundraising.grants-asked`, `fundraising.grants-awarded`, `fundraising.grants-received`, `fundraising.grant-success-rate` (awarded over decided, by count), `fundraising.small-donations-topup`; aggregates only, needing `fundraising.grant.view`. The gift, Gift Aid, campaign, sponsorship and donor figures are as listed above, with what was built in the as-built notes (FR-34) |
 | `core.record-tab` | A Grants tab on `core.production` and on `companies.company` (as funder) |
 | `core.record-resolver` | `fundraising.grant` and `fundraising.collection` |
 | `core.search-source` | Grant applications by title and funder, staff with `fundraising.grant.view` only |

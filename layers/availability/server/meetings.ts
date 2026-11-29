@@ -10,6 +10,7 @@ import { meetingInvitees } from './db/schema'
 import { peopleOf } from './find'
 import { owner } from './reading'
 import { under18 } from './safeguarding'
+import { meetingReplaced } from './targets'
 import { lateFor } from '../shared/find'
 
 export interface MeetingTime { date: string, start: number, end: number }
@@ -71,6 +72,7 @@ export async function arrange(unit: UnitView, viewer: Actor, input: ArrangeInput
     groupIds = JSON.parse(find.group_refs) as string[]
   }
   else ids = (await peopleOf(viewer, input)).ids
+  if (await meetingReplaced(groupIds)) refuse('availability.meeting.replaced', 'These people meet as a committee, so their meeting is arranged as one.', { status: 409, remedy: 'Turn the time into a Committee meeting instead.' })
   if (!ids.length) refuse('availability.request.nobody', 'Nobody would be asked.', { status: 422, remedy: 'Choose a group with people in it.' })
   const at = nowMs()
   unit.add(sql`INSERT INTO availability_meetings (id, title, starts_at, ends_at, place, notes, arranged_by, find_id, state, context_ref, created_at, updated_at)
