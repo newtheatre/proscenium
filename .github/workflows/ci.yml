@@ -19,7 +19,8 @@ permissions:
 jobs:
   check:
     name: Lint, types and conformance
-    runs-on: ubuntu-latest
+    # Pinned: Playwright's --with-deps names font packages the 26.04 image does not have.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
         with:
@@ -38,7 +39,7 @@ jobs:
 
   test:
     name: Unit and integration tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
       - uses: oven-sh/setup-bun@v2
@@ -50,7 +51,7 @@ jobs:
 
   browser:
     name: Build and browser tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
       - uses: oven-sh/setup-bun@v2
