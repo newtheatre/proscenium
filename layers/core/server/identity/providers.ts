@@ -217,8 +217,15 @@ export interface ProviderView {
   secret: { saved: boolean, hint: string | null, start: string | null }
   /** The address to register at the provider as its redirect URI. */
   callbackUrl: string
+  /** Google and Microsoft: the second redirect URI, for calendar connections (ID-48). */
+  calendarCallbackUrl?: string
   /** What still has to be saved before it can be put in use. */
   missing: ('client-id' | 'secret' | 'label' | 'discovery')[]
+}
+
+/** Google and Microsoft also lend their client to calendar connections (ID-48), at a second redirect URI. */
+async function calendarCard(provider: SignInProvider): Promise<{ calendarCallbackUrl?: string }> {
+  return provider.id === 'google' || provider.id === 'microsoft' ? { calendarCallbackUrl: await siteUrl(`/api/core/calendar-consent/${provider.id}/callback`) } : {}
 }
 
 export async function providerView(provider: SignInProvider): Promise<ProviderView> {
@@ -237,6 +244,7 @@ export async function providerView(provider: SignInProvider): Promise<ProviderVi
     ...(discovery !== undefined ? { discovery, found: discovery ? await discover(discovery).catch((e: DiscoveryRefusal) => ({ ok: false as const, problem: e.problem })) : null } : {}),
     secret: { saved, hint: status?.hint ?? null, start: status?.start ?? null },
     callbackUrl: await siteUrl(`/api/core/sign-in/${provider.id}/callback`),
+    ...await calendarCard(provider),
     missing: [
       ...(provider.settings.label && !(await useSetting(provider.settings.label)) ? ['label' as const] : []),
       ...(discovery === null ? ['discovery' as const] : []),

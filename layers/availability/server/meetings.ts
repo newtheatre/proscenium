@@ -48,22 +48,33 @@ async function tell(unit: UnitView, type: string, m: { id: string, arranged_by: 
   await notify(unit, type, { to: people.map(accountId => ({ accountId, variables: { ...variables, meeting: m.id }, dedupeKey: `${key}:${m.id}` })) })
 }
 
+const PRODUCTION_GROUP = /^productions\.(team|department|position):([^:]+)/
+
+/** M6's context: `productions.production:<id>` when every group belongs to one production. */
+export function contextOf(groupIds: string[]): string | null {
+  const ids = new Set(groupIds.map(g => PRODUCTION_GROUP.exec(g)?.[2] ?? ''))
+  const [only] = ids
+  return ids.size === 1 && only ? `productions.production:${only}` : null
+}
+
 /** M1: from a decided poll (its people) or directly (groups the organiser plans for), told once. */
 export async function arrange(unit: UnitView, viewer: Actor, input: ArrangeInput): Promise<{ meetingId: string, invited: number }> {
   const { from, to } = await instants(input)
   const id = newId('avmt')
   let ids: string[]
+  let groupIds = input.groupIds
   if (input.findId) {
-    const find = await first<{ created_by: string }>('SELECT created_by FROM availability_finds WHERE id = ?', input.findId)
+    const find = await first<{ created_by: string, group_refs: string }>('SELECT created_by, group_refs FROM availability_finds WHERE id = ?', input.findId)
     if (!find || (find.created_by !== viewer.accountId && !(await can(viewer, 'availability.find.anyone')).allowed)) refuse('availability.poll.not-found', 'There is no such poll.', { status: 404 })
     ids = (await useDb().all<{ account_id: string }>(sql`SELECT account_id FROM availability_find_people WHERE find_id = ${input.findId} AND ${notSetAside('availability_find_people', 'rowid')}`)).map(r => r.account_id)
     unit.add(sql`UPDATE availability_finds SET outcome_ref = ${`availability.meeting:${id}`}, updated_at = ${nowMs()} WHERE id = ${input.findId}`)
+    groupIds = JSON.parse(find.group_refs) as string[]
   }
   else ids = (await peopleOf(viewer, input)).ids
   if (!ids.length) refuse('availability.request.nobody', 'Nobody would be asked.', { status: 422, remedy: 'Choose a group with people in it.' })
   const at = nowMs()
-  unit.add(sql`INSERT INTO availability_meetings (id, title, starts_at, ends_at, place, notes, arranged_by, find_id, state, created_at, updated_at)
-    VALUES (${id}, ${input.title}, ${from}, ${to}, ${input.place}, ${input.notes}, ${viewer.accountId!}, ${input.findId}, 'arranged', ${at}, ${at})`)
+  unit.add(sql`INSERT INTO availability_meetings (id, title, starts_at, ends_at, place, notes, arranged_by, find_id, state, context_ref, created_at, updated_at)
+    VALUES (${id}, ${input.title}, ${from}, ${to}, ${input.place}, ${input.notes}, ${viewer.accountId!}, ${input.findId}, 'arranged', ${contextOf(groupIds)}, ${at}, ${at})`)
   unit.insertSet(meetingInvitees, ids.map(accountId => ({ meetingId: id, accountId, response: 'pending' as const })))
   unit.announce('availability.meeting.arranged', { meetingId: id, from, to }, { record: ['availability.meeting', id] })
   unit.audit({ action: 'create', record: ['availability.meeting', id], detail: { invited: ids.length } })

@@ -23,6 +23,8 @@
   "core.sign-in-providers.register.microsoft": "In the Microsoft Entra admin centre, open App registrations and register a new application. Choose who can use it, then add this address as a Web redirect URI. Under Token configuration, add the optional claims email and xms_edov to the ID token.",
   "core.sign-in-providers.register.oidc": "Ask the provider for a client of the confidential (web) type, using the authorisation code flow, and give it this address as its redirect URI.",
   "core.sign-in-providers.redirect": "Redirect URI",
+  "core.sign-in-providers.calendar-redirect": "Redirect URI for calendars",
+  "core.sign-in-providers.calendar-redirect.help": "Add this address too if members will connect their {provider} calendars. A calendar asks for its own consent and never signs anyone in.",
   "core.sign-in-providers.copy": "Copy",
   "core.sign-in-providers.copied": "Copied the redirect URI",
   "core.sign-in-providers.client.title": "2. Save its client ID and secret",

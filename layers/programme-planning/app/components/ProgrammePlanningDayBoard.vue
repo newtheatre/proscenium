@@ -42,7 +42,9 @@ function drawn(item: BoardItem): Drawn {
       startsAt: item.from,
       endsAt: item.to,
       colour: mine ? 1 : 8,
-      state: { label: kindWord(item.kind), edge, usual: mine && item.kind === 'performance-draft' },
+      state: item.placement?.warnings.some(w => w.hard)
+        ? { label: t('programme-planning.warnings.will-not-publish'), edge }
+        : { label: kindWord(item.kind), edge, usual: mine && item.kind === 'performance-draft' },
     },
     edge: EDGE[edge],
     when: `${time(item.from)}–${time(item.to)}`,

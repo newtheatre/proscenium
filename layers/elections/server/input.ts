@@ -27,6 +27,7 @@ export const cancelInput = z.object({ reason: z.string().trim().min(1).max(LIMIT
 export const contestInput = z.object({
   kind: z.enum(CONTEST_KINDS),
   title: z.string().trim().min(1).max(LIMITS.title),
+  subjectRef: z.string().min(1).max(LIMITS.ref).nullable().optional(),
   motionText: z.string().trim().min(1).max(LIMITS.motionText).nullable().optional(),
   seats: z.number().int().min(1).max(LIMITS.seats).default(1),
   method: z.enum(METHODS).optional(),

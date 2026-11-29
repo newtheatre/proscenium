@@ -4,6 +4,7 @@
 import { z } from 'zod'
 import { ability, defineAbilities, defineModule, defineRecords, defineSettings, event, point, setting } from '#kit'
 import { tables } from './server/db/schema'
+import { RIGHTS, WITHDRAWN_REASONS } from './shared/plans'
 
 const change = 'programme-planning.plan.manage'
 const entry = z.object({ entryId: z.string(), planId: z.string() })
@@ -42,6 +43,8 @@ export default defineModule({
     'placement.manage': ability({ on: 'core.season', implies: ['plan.view'] }),
     'entry.view': ability({ on: 'programme-planning.plan', audit: false, implies: ['plan.view'] }),
     'entry.manage': ability({ on: 'programme-planning.plan', implies: ['entry.view'] }),
+    'plan.publish': ability({ on: 'core.season', fresh: '12h', implies: ['plan.view'] }),
+    'entry.decide': ability({ on: 'programme-planning.entry', owner: 'refuses', implies: ['entry.view'] }),
   }),
 
   tables,
@@ -61,7 +64,7 @@ export default defineModule({
     ],
     // Part 6, presets (question 5): the programmer holds the module; others look.
     'core.role-preset': [
-      { id: 'programme-planning.programmer', key: 'programmer', name: 'Programmer', description: 'Plans a season\'s programme on the board.', abilities: ['programme-planning.plan.manage'] },
+      { id: 'programme-planning.programmer', key: 'programmer', name: 'Programmer', description: 'Plans a season\'s programme on the board.', abilities: ['programme-planning.plan.manage', 'programme-planning.plan.publish', 'programme-planning.entry.decide'] },
     ],
   },
 
@@ -69,6 +72,16 @@ export default defineModule({
     announces: {
       'programme-planning.plan.started': event({ version: 1, payload: z.object({ planId: z.string(), seasonId: z.string() }), internal: true }),
       'programme-planning.entry.added': event({ version: 1, payload: entry, internal: true }),
+      // E4: Companies opens the engagement and Productions reads the rights status from it.
+      'programme-planning.entry.accepted': event({
+        version: 1,
+        payload: z.object({ entryId: z.string(), seasonId: z.string(), productionId: z.string(), applicantAccountId: z.string().nullable(), companyId: z.string().nullable(), rightsStatus: z.enum(RIGHTS) }),
+        internal: true,
+      }),
+      'programme-planning.entry.declined': event({ version: 1, payload: z.object({ entryId: z.string(), reason: z.enum(['staff', 'call']) }), internal: true }),
+      'programme-planning.entry.withdrawn': event({ version: 1, payload: z.object({ entryId: z.string(), reason: z.enum(WITHDRAWN_REASONS) }), internal: true }),
+      // U4: Festival announces a festival that opens with its programme.
+      'programme-planning.plan.published': event({ version: 1, payload: z.object({ planId: z.string(), seasonId: z.string(), scheduledCount: z.number().int() }) }),
     },
   },
 })

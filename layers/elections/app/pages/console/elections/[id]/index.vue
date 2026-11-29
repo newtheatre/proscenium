@@ -108,7 +108,10 @@ async function publish() {
           />
         </template>
         <template #tab-results>
-          <ElectionsResultsTab :election-id="d.election.id" />
+          <ElectionsResultsTab
+            :election-id="d.election.id"
+            :may-run="d.mayRun"
+          />
         </template>
         <template #tab-log>
           <ElectionsLogTab

@@ -114,6 +114,10 @@ async function answer(v: AgreementVersion, choice: 'accepted' | 'declined') {
           v-if="engagement"
           :engagement-id="engagement.id"
         />
+        <CompaniesEngagementPanels
+          v-if="engagement"
+          :engagement-id="engagement.id"
+        />
       </div>
     </DataBoundary>
   </PageFrame>
