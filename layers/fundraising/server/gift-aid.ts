@@ -85,13 +85,15 @@ export async function refreshDonor(unit: UnitView, donor: Donor, change: Change 
   const gifts = await all<GiftFacts & { giftAid: string, reason: string | null, declarationId: string | null }>(
     `SELECT g.id, g.received_on AS receivedOn, (g.company_id IS NOT NULL OR g.organisation_name IS NOT NULL) AS organisation, g.has_benefit AS hasBenefit,
        g.gift_aid AS giftAid, g.gift_aid_reason AS reason, g.declaration_id AS declarationId
-      FROM fundraising_donations g WHERE g.state = 'received' AND g.gift_aid IN ('none', 'eligible', 'ineligible') AND ${donorWhere('g')}`, ...donorParams(donor))
+      FROM fundraising_donations g WHERE g.state = 'received' AND g.gift_aid IN ('none', 'eligible', 'ineligible') AND g.sds_status <> 'claimed' AND ${donorWhere('g')}`, ...donorParams(donor))
   for (const gift of gifts) {
     const next = await statusOf({ ...gift, organisation: !!gift.organisation, hasBenefit: !!gift.hasBenefit }, declarations)
     const cover = coverOf(gift, declarations)?.id ?? null
     if (next.status === gift.giftAid && next.reason === gift.reason && cover === gift.declarationId) continue
     unit.add({
-      sql: 'UPDATE fundraising_donations SET gift_aid = ?, gift_aid_reason = ?, declaration_id = ? WHERE id = ? AND gift_aid = ?',
+      // SD2: never both; a gift that Gift Aid now covers leaves the scheme.
+      sql: `UPDATE fundraising_donations SET gift_aid = ?1, gift_aid_reason = ?2, declaration_id = ?3,
+        sds_status = CASE WHEN ?3 IS NOT NULL AND sds_status = 'eligible' THEN 'none' ELSE sds_status END WHERE id = ?4 AND gift_aid = ?5 AND sds_status <> 'claimed'`,
       params: [next.status, next.reason, cover, gift.id, gift.giftAid],
     })
   }
