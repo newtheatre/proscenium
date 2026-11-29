@@ -212,6 +212,8 @@ describe('BC-41: awards on the company\'s settlement', () => {
     const now = await notes()
     expect(now).toHaveLength(before + 1)
     expect(now.at(-1)).toEqual({ label: 'Set bursary, accepted', amountMinor: 30_000, currency: 'GBP', link: `/console/budgets/awards/${accepted}` })
+    await rows('UPDATE budgets_awards SET claimed_minor = 12000 WHERE id = ?', accepted)
+    expect((await notes()).at(-1).label).toBe('Set bursary, accepted, £120.00 claimed')
   })
 })
 

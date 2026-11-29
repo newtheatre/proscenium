@@ -89,7 +89,7 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 
 ## Awards on a settlement: BC-41 (29 November 2026)
 
-- **The note.** Budgets answers `companies.settlement-note` (Companies declares it; Budgets only `uses` Companies). For an engagement with a production, each award for that company and production that is offered, accepted or closed is one line: its name and state ("Set bursary, accepted"), its amount in its budget's currency, and a link to the award. Drafts, declined and withdrawn awards are left out. The line says nothing of what has been claimed yet; that comes with claims against an award (BC-39).
+- **The note.** Budgets answers `companies.settlement-note` (Companies declares it; Budgets only `uses` Companies). For an engagement with a production, each award for that company and production that is offered, accepted or closed is one line: its name and state ("Set bursary, accepted"), its amount in its budget's currency, and a link to the award. Drafts, declined and withdrawn awards are left out. Once anything is claimed against it, the line says so ("Set bursary, accepted, £120.00 claimed").
 
 ## A lump sum paid as one claim: BC-40 (29 November 2026)
 
