@@ -15,6 +15,7 @@ export default defineModule({
   }),
 
   contributes: {
+    'core.record-tab': [{ id: 'audit.account', record: 'core.account', ability: 'core.audit.view', component: 'AuditAccountTab', order: 90 }],
     'core.navigation': [
       { id: 'audit.log', menu: 'admin', group: 'upkeep', to: '/admin/audit', icon: 'i-lucide-scroll-text', ability: 'core.audit.view', order: 75 },
     ],
