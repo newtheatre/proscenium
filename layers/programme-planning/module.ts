@@ -2,9 +2,9 @@
 // programme worked out on a board before it is scheduled. This file grows with the build; it
 // declares what the code so far uses.
 import { z } from 'zod'
-import { ability, defineAbilities, defineModule, defineRecords, defineSettings, event, point, setting } from '#kit'
+import { ability, defineAbilities, defineModule, defineRecords, defineSettings, event, job, point, setting } from '#kit'
 import { tables } from './server/db/schema'
-import { RIGHTS, TECH_NEED, WITHDRAWN_REASONS } from './shared/plans'
+import { NOTICE_KINDS, RIGHTS, TECH_NEED, WITHDRAWN_REASONS } from './shared/plans'
 
 const change = 'programme-planning.plan.manage'
 const entry = z.object({ entryId: z.string(), planId: z.string() })
@@ -50,6 +50,11 @@ export default defineModule({
   tables,
 
   // PP-29: a season's board days from another module, such as a festival's own days.
+  // N1, N4: telling acts their slots, after a publish and as changes settle.
+  jobs: {
+    'programme-planning.send-slot-notices': job({ payload: z.object({ planId: z.string(), published: z.boolean().optional() }), lane: 'prompt' }),
+  },
+
   points: {
     'programme-planning.board-days': point({ kind: 'code', contract: 'board-days' }),
   },
@@ -70,6 +75,24 @@ export default defineModule({
       // Screen 11, PP-23: set up from the board's cog as well as in Admin.
       { id: 'programme-planning.spaces', menu: 'admin', group: 'modules', to: '/admin/modules/programme-planning/spaces', icon: 'i-lucide-door-open', ability: 'programme-planning.plan.manage', order: 70, settingsIn: ['programme-planning.plans'] },
     ],
+    // PP-20: an act's slots, the first time in full and after that only what changed (N3).
+    'core.notification-type': [{
+      id: 'programme-planning.slots',
+      category: 'transactional' as const,
+      side: 'audience' as const,
+      channels: ['email' as const, 'inbox' as const],
+      variables: { title: 'text' as const, slots: 'text' as const },
+      link: '/account/entries',
+      wording: { 'en-GB': { subject: 'When and where {{ title }} is on', body: '{{ theatre }} has placed **{{ title }}**:\n\n{{ slots }}', action: 'See my entries' } },
+    }, {
+      id: 'programme-planning.slots-changed',
+      category: 'transactional' as const,
+      side: 'audience' as const,
+      channels: ['email' as const, 'inbox' as const],
+      variables: { title: 'text' as const, slots: 'text' as const },
+      link: '/account/entries',
+      wording: { 'en-GB': { subject: 'A change to when {{ title }} is on', body: 'What has changed for **{{ title }}**:\n\n{{ slots }}', action: 'See my entries' } },
+    }],
     'core.record-resolver': [
       { id: 'programme-planning.plan', file: 'plan' },
       { id: 'programme-planning.entry', file: 'entry' },
@@ -81,6 +104,12 @@ export default defineModule({
   },
 
   events: {
+    // N4: a told slot changed in core, so its act is owed a word.
+    listens: {
+      'core.performance.rescheduled': 'performance-changed',
+      'core.performance.moved': 'performance-changed',
+      'core.performance.cancelled': 'performance-changed',
+    },
     announces: {
       'programme-planning.plan.started': event({ version: 1, payload: z.object({ planId: z.string(), seasonId: z.string() }), internal: true }),
       'programme-planning.entry.added': event({ version: 1, payload: entry, internal: true }),
@@ -93,6 +122,7 @@ export default defineModule({
       'programme-planning.entry.declined': event({ version: 1, payload: z.object({ entryId: z.string(), reason: z.enum(['staff', 'call']) }), internal: true }),
       'programme-planning.entry.withdrawn': event({ version: 1, payload: z.object({ entryId: z.string(), reason: z.enum(WITHDRAWN_REASONS) }), internal: true }),
       // U4: Festival announces a festival that opens with its programme.
+      'programme-planning.slots.told': event({ version: 1, payload: z.object({ entryId: z.string(), kind: z.enum(NOTICE_KINDS) }), internal: true }),
       'programme-planning.plan.published': event({ version: 1, payload: z.object({ planId: z.string(), seasonId: z.string(), scheduledCount: z.number().int() }) }),
     },
   },

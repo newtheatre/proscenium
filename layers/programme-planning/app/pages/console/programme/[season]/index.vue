@@ -31,6 +31,7 @@ const { data: listed, refresh: refreshEntries } = await useAPI<{ entries: Entry[
 const tray = computed(() => (listed.value?.entries ?? []).filter(e => e.inTray))
 const adding = ref(false)
 const bringing = ref(false)
+const telling = ref(false)
 const starting = ref(false)
 const TONES = { planning: 'info', published: 'success', closed: 'neutral' } as const
 
@@ -47,11 +48,14 @@ const facts = computed(() => {
 const actions = computed(() => {
   if (!plan.value) return []
   const board = { label: t('programme-planning.board.open'), icon: 'i-lucide-layout-dashboard', to: `/console/programme/${data.value!.season.slug}/board`, lesser: true }
-  if (!data.value?.may.manageEntries || plan.value.state === 'closed') return [board]
+  // Screen 10, N5: telling acts by hand, once the plan is published.
+  const tell = plan.value.state === 'published' && data.value?.may.publish ? [{ label: t('programme-planning.tell.open'), icon: 'i-lucide-send', lesser: true, onSelect: () => { telling.value = true } }] : []
+  if (!data.value?.may.manageEntries || plan.value.state === 'closed') return [board, ...tell]
   return [
     { label: t('programme-planning.entry.add'), icon: 'i-lucide-plus', onSelect: () => { adding.value = true } },
     { label: t('programme-planning.entry.bring'), icon: 'i-lucide-drama', lesser: true, onSelect: () => { bringing.value = true } },
     board,
+    ...tell,
   ]
 })
 
@@ -162,6 +166,12 @@ useSeoMeta({ title: () => data.value?.season.name ?? t('programme-planning.navig
       v-model:open="bringing"
       :plan-id="plan.id"
       @added="changed"
+    />
+    <ProgrammePlanningTellDialog
+      v-if="plan"
+      v-model:open="telling"
+      :plan-id="plan.id"
+      @told="changed"
     />
   </PageFrame>
 </template>

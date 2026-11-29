@@ -11,6 +11,7 @@ export const NEED_LEVELS = ['required', 'preferred'] as const
 /** W8: what an entry may need and a space may offer. */
 export const TECH_NEED = 'programme-planning.tech-need'
 export const NOTICE_KINDS = ['slots', 'changed', 'cancelled'] as const
+export type NoticeKind = typeof NOTICE_KINDS[number]
 
 export type PlanState = typeof PLAN_STATES[number]
 export type EntryKind = typeof ENTRY_KINDS[number]
