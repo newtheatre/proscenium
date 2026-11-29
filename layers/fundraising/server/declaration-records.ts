@@ -2,12 +2,13 @@
 // gifts it covers, a paper form entered, and ending or superseding one. A declaration is never edited.
 import { z } from 'zod'
 import { all, first, nowMs, refuse, today, type Actor, type UnitView } from '#kit'
-import { notify, notifyAddress } from '#modules/core'
+import { fileUrl, notify, notifyAddress } from '#modules/core'
 import { ENDING_REASONS } from './db/schema'
 import { declarationFields, declarationWording, declare } from './declarations'
 import type { DonationLine } from './donations'
 import { refreshDonor, type Donor } from './gift-aid'
 import { dayWords } from './words'
+import { attachScan } from './declaration-scans'
 
 const PAGE = 200 // not-policy: one screen of a list, searched for the rest
 
@@ -23,6 +24,8 @@ export interface DeclarationRecord extends DeclarationLine {
   recordedBy: string | null
   supersedesId: string | null
   supersededById: string | null
+  /** The scanned paper form (FR-24), opened at its address once core has checked it. */
+  scan: { name: string | null, state: string, url: string | null } | null
   gifts: DonationLine[]
   canManage: boolean
 }
@@ -41,9 +44,9 @@ export async function listDeclarations(q?: string): Promise<DeclarationLine[]> {
 
 /** C10: one declaration, its wording version, what it replaced or was replaced by, and the gifts it covers. */
 export async function getDeclaration(id: string, canManage: boolean): Promise<DeclarationRecord> {
-  const row = await first<Omit<DeclarationRecord, 'gifts' | 'canManage'>>(
+  const row = await first<Omit<DeclarationRecord, 'gifts' | 'canManage' | 'scan'> & { scanId: string | null }>(
     `SELECT ${LINE}, d.house, d.address, d.covers_from AS coversFrom, d.account_id AS accountId, a.name AS account, d.contact_email AS email, v.number AS version, r.name AS recordedBy,
-       d.supersedes_id AS supersedesId, (SELECT n.id FROM fundraising_declarations n WHERE n.supersedes_id = d.id) AS supersededById
+       d.supersedes_id AS supersedesId, (SELECT n.id FROM fundraising_declarations n WHERE n.supersedes_id = d.id) AS supersededById, d.evidence_file_id AS scanId
       ${FROM} JOIN core_policy_versions v ON v.id = d.wording_version_id LEFT JOIN core_accounts a ON a.id = d.account_id LEFT JOIN core_accounts r ON r.id = d.recorded_by
       WHERE d.id = ?`, id)
   if (!row) refuse('core.not-found', 'There is no declaration with that reference.', { status: 404 }) // not-policy: HTTP status
@@ -52,7 +55,10 @@ export async function getDeclaration(id: string, canManage: boolean): Promise<De
        f.name AS fund, g.channel, g.state, g.received_on AS receivedOn, g.gift_aid AS giftAid
       FROM fundraising_donations g JOIN fundraising_funds f ON f.id = g.fund_id LEFT JOIN core_accounts a ON a.id = g.account_id
       WHERE g.declaration_id = ? ORDER BY g.received_on DESC LIMIT ${PAGE}`, id)
-  return { ...row!, gifts, canManage }
+  const { scanId, ...declaration } = row!
+  const file = scanId ? await first<{ name: string | null, state: string }>('SELECT original_name AS name, state FROM core_files WHERE id = ?', scanId) : null
+  const scan = file && { ...file, url: file.state === 'ready' ? fileUrl(scanId!) : null }
+  return { ...declaration, scan, gifts, canManage }
 }
 
 interface Held { id: string, account_id: string | null, contact_email: string | null, kind: 'single' | 'enduring', covers_from: string, ends_on: string | null }
@@ -101,6 +107,7 @@ export const paperFields = declarant.extend({
   accountId: z.string().optional(),
   email: z.string().trim().email().max(254).optional(), // not-policy: the longest address the mail standards allow
   madeOn: z.iso.date(),
+  scan: z.object({ declarationId: z.string().max(40), fileId: z.string().max(40) }).strict().optional(), // not-policy: ids are short
 }).strict()
 
 async function paperDonor(input: z.infer<typeof paperFields>): Promise<Donor> {
@@ -110,12 +117,13 @@ async function paperDonor(input: z.infer<typeof paperFields>): Promise<Donor> {
   return { accountId: known!.id, email: null }
 }
 
-/** FR-24: a signed paper form, enduring, dated the day it was signed; it supersedes the one in force. */
+/** FR-24: a signed paper form, enduring, dated the day it was signed, with its scan if uploaded; it supersedes the one in force. */
 export async function enterPaper(unit: UnitView, actor: Actor, input: z.infer<typeof paperFields>): Promise<{ declarationId: string }> {
   if (input.madeOn > await today()) refuse('fundraising.declaration.signed-later', 'A form cannot be signed after today.', { status: 422, fields: { madeOn: 'fundraising.declaration.signed-later' } }) // not-policy: HTTP status
-  const { accountId: _a, email: _e, madeOn, ...fields } = input
+  const { accountId: _a, email: _e, madeOn, scan, ...fields } = input
   const donor = await paperDonor(input)
-  const { made, change } = await declare(unit, { donor, fields: { ...fields, scope: 'enduring' }, donationId: null, method: 'paper', recordedBy: actor.accountId, madeOn })
+  if (scan) await attachScan(unit, actor, scan)
+  const { made, change } = await declare(unit, { donor, fields: { ...fields, scope: 'enduring' }, donationId: null, method: 'paper', recordedBy: actor.accountId, madeOn, scan })
   await refreshDonor(unit, donor, change)
   return { declarationId: made.id }
 }

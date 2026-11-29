@@ -1,5 +1,6 @@
 <!-- Declaration (C10): who declared and where they live, what it covers and the wording they agreed to,
-     the gifts it covers, and what replaced it or it replaced. Never edited: ended, or replaced by a new one. -->
+     the scan of a paper form (FR-24), the gifts it covers, and what replaced it or it replaced. Never
+     edited: ended, or replaced by a new one. -->
 <script setup lang="ts">
 import type { DonationLine } from '../../../../../composables/useDonationText'
 
@@ -24,6 +25,7 @@ interface Declaration {
   recordedBy: string | null
   supersedesId: string | null
   supersededById: string | null
+  scan: { name: string | null, state: string, url: string | null } | null
   gifts: DonationLine[]
   canManage: boolean
 }
@@ -122,6 +124,22 @@ const facts = computed(() => d.value
                 {{ t('fundraising.declaration.version', { number: d.version }) }}
               </ULink>
             </dd>
+            <template v-if="d.scan">
+              <dt class="text-muted">
+                {{ t('fundraising.declaration.scan') }}
+              </dt>
+              <dd>
+                <ULink
+                  v-if="d.scan.url"
+                  :to="d.scan.url"
+                  target="_blank"
+                  class="text-primary"
+                >
+                  {{ d.scan.name ?? t('fundraising.declaration.scan-open') }}
+                </ULink>
+                <span v-else>{{ d.scan.name }}</span>
+              </dd>
+            </template>
             <template v-if="d.endReason">
               <dt class="text-muted">
                 {{ t('fundraising.declaration.reason') }}
