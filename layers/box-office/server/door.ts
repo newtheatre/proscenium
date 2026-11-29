@@ -169,6 +169,7 @@ export async function scan(input: ScanInput): Promise<ScanOutcome> {
   })
   const recorded = async (outcome: Omit<ScanOutcome, 'scanId'>, ticketId: string | null = null): Promise<ScanOutcome> => {
     row(outcome.result, ticketId)
+    unit.view().audit({ action: 'update', record: ['core.performance', input.performanceId], detail: { scanId, result: outcome.result, ticketId, offline: !!offline } })
     await unit.commit()
     return { ...outcome, scanId }
   }
@@ -251,6 +252,7 @@ export async function scan(input: ScanInput): Promise<ScanOutcome> {
       SELECT ?1, t.id, ?2, CASE WHEN t.admitted_scan_id = ?1 THEN 'admitted' ELSE 'already_admitted' END, CASE WHEN t.admitted_scan_id = ?1 THEN ?7 ELSE 0 END, ?3, ?4, ?5, ?8, ?9 FROM box_office_tickets t WHERE t.id = ?6`, // not-policy: numbered parameters
     params: [scanId, input.performanceId, actor, input.deviceLabel ?? null, at, ticket.id, unchecked, received, offline],
   })
+  unit.view().audit({ action: 'update', record: ['core.performance', input.performanceId], detail: { scanId, ticketId: ticket.id, admitting: true, offline: !!offline, ...viaPass ? { viaPass: viaPass.booked ? 'booked' : 'entry' } : {} } })
   await unit.commit()
   const written = await first<{ result: 'admitted' | 'already_admitted' }>('SELECT result FROM box_office_scans WHERE id = ?', scanId)
   const booking = await bookingOf(ticket.id, input.performanceId)
@@ -330,6 +332,7 @@ export async function admitByName(input: AdmitByNameInput): Promise<{ admitted: 
       params: [scanId, input.performanceId, actor, input.deviceLabel ?? null, at, ticket.id, received, offline],
     })
   }
+  unit.view().audit({ action: 'update', record: ['core.performance', input.performanceId], detail: { tickets: scanIds.length, byName: true, offline: !!offline } })
   await unit.commit()
   const written = await all<{ id: string }>(`SELECT id FROM box_office_scans WHERE result = 'admitted' AND id IN (${scanIds.map(() => '?').join(', ')})`, ...scanIds)
   return { admitted: written.length, scanIds: written.map(r => r.id) }

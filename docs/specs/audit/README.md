@@ -96,9 +96,15 @@ log, or that hold nothing anyone chose to do:
 - Logs of the outside world: `core_external_calls`, `payments_webhook_events` and
   `core_email_events_set_aside`. The payment or delivery change an event makes is audited.
 - `core_policy_versions`, the text of each policy as first seen.
+- `availability_imported_blocks`, the busy times copied from a calendar outside the site and read
+  again on a schedule. Connecting, changing, refreshing and disconnecting the calendar are audited.
 
 Everything else is tracked. Some changes have no record of their own: a sweep audits against
 `['core.task', '<task>']`, and a key against `['core.credential', '<name>']`.
+
+A module that keeps its own history of a record writes the audit entry beside it: each row of a
+room booking's history (`spaces_booking_events`) has one, and every change to a person's availability
+is audited on their `core.account` with the dates it touched.
 
 ## Refused attempts
 

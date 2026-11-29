@@ -20,7 +20,7 @@ export function updateDuty(unit: UnitView, id: string, input: DutyInput): void {
       WHERE id = ? AND archived_at IS NULL AND NOT EXISTS (SELECT 1 FROM front_of_house_duties WHERE name = ? AND archived_at IS NULL AND id <> ?)`,
     params: [input.name, input.description ?? null, input.isLead ? 1 : 0, input.callBeforeMinutes, input.stayAfterMinutes, JSON.stringify(input.requirements ?? []), input.sortOrder ?? 0, nowMs(), id, input.name, id],
   }).expect(1, { code: 'front-of-house.duty-name-taken', reason: 'There is already a duty with that name, or this one is archived.' })
-  unit.audit({ action: 'update', detail: { duty: id } })
+  unit.audit({ action: 'update', record: ['front-of-house.duty', id] })
 }
 
 /** An archived duty takes no new shifts; shifts it already has carry on. */
@@ -28,7 +28,7 @@ export function archiveDuty(unit: UnitView, id: string): void {
   const at = nowMs()
   unit.add({ sql: 'UPDATE front_of_house_duties SET archived_at = ?, updated_at = ? WHERE id = ? AND archived_at IS NULL', params: [at, at, id] })
     .expect(1, { code: 'front-of-house.duty-archived', reason: 'This duty is already archived.' })
-  unit.audit({ action: 'update', detail: { duty: id, archived: true } })
+  unit.audit({ action: 'update', record: ['front-of-house.duty', id], detail: { archived: true } })
 }
 
 /** Brings an archived duty back with everything it had. Refused while a live duty holds its name. */
@@ -43,7 +43,7 @@ export async function restoreDuty(unit: UnitView, id: string): Promise<void> {
       AND NOT EXISTS (SELECT 1 FROM front_of_house_duties o WHERE o.name = front_of_house_duties.name AND o.archived_at IS NULL)`,
     params: [nowMs(), id],
   }).expect(1, refusal)
-  unit.audit({ action: 'update', detail: { duty: id, restored: true } })
+  unit.audit({ action: 'update', record: ['front-of-house.duty', id], detail: { restored: true } })
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -244,6 +244,7 @@ export async function performanceCancelled(unit: UnitView, performanceId: string
 export async function performanceMoved(unit: UnitView, performanceId: string, eventId: string): Promise<void> {
   const performance = await getPerformance(performanceId)
   unit.add({ sql: 'UPDATE front_of_house_shifts SET venue_id = ?, updated_at = ? WHERE performance_id = ? AND state IN (\'draft\', \'published\')', params: [performance.venueId, nowMs(), performanceId] })
+  unit.audit({ action: 'update', record: ['core.performance', performanceId], detail: { shiftsMovedTo: performance.venueId } })
   await tellPeople(unit, await liveShiftsOf(performanceId), await placeName(performance.spaceId) ?? performance.venueName, eventId)
 }
 

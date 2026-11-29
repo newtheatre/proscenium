@@ -110,3 +110,19 @@ export const cancelInput = z.object({ reason: z.string().trim().max(200).nullabl
 const label = z.string().trim().min(1).max(40) // not-policy: as the table's CHECK
 export const connectInput = z.object({ label, url: z.string().trim().min(1).max(2000), tentativeAs: z.enum(TENTATIVE_AS) }).strict() // not-policy: the address's limit in part 2
 export const connectionInput = z.object({ label, tentativeAs: z.enum(TENTATIVE_AS) }).strict()
+
+// S10: a decided poll by its id, or a slot chosen on Find a time with the groups and people it was found for.
+export const openTargetInput = z.union([
+  z.object({ findId: z.string().min(1).max(40) }).strict(), // not-policy: an id's length
+  z.object({
+    date,
+    start: meetingTime.start,
+    end: meetingTime.end,
+    title: z.string().trim().max(80).nullable(), // not-policy: as a meeting's title
+    groupIds: z.array(z.string().max(200)).max(20), // not-policy: shape bound
+    accountIds: z.array(z.string().max(40)).max(200), // not-policy: rule F1's ceiling
+  }).strict(),
+])
+export type OpenTargetInput = z.infer<typeof openTargetInput>
+
+export const targetsQuery = z.object({ groupIds: z.union([z.string(), z.array(z.string())]).optional().transform(v => (v === undefined ? [] : [v].flat()).slice(0, 20)) }) // not-policy: as a find's groups

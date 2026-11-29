@@ -4,7 +4,7 @@
 import { sql } from 'drizzle-orm'
 import { can, nowMs, refuse, useSetting, wordsFrom, type Actor, type UnitView } from '#kit'
 import { notify } from '#modules/core'
-import { blockersOf, type Bookable, type Blocker, type Booking } from './bookings'
+import { blockersOf, type Bookable, type Blocker, type Booking, auditBookings } from './bookings'
 import { bookingEvents } from './db/schema'
 import { bookingWords } from './words'
 import catalogue from '../i18n/en-GB.json'
@@ -49,6 +49,7 @@ export async function bumpForRequest(unit: UnitView, request: Booking, bookable:
       AND purpose_id IN (SELECT id FROM spaces_purposes WHERE can_be_bumped = 1)`)
     .expect(blockers.length, { code: 'spaces.booking.changed', reason: 'A booking in the way changed just now.', remedy: 'Try again.' })
   unit.insertSet(bookingEvents, blockers.map(b => ({ bookingId: b.id, kind: 'bumped', actor: decider.accountId ?? null, at, note: null, detail: JSON.stringify({ reason: 'higher-tier' }) })))
+  auditBookings(unit, blockers.map(b => b.id), 'bumped')
   unit.announce('spaces.booking.bumped', blockers.map(b => ({
     payload: { bookingId: b.id, bookableId: bookable.id, reason: 'higher-tier', bumpedById: request.id },
     record: ['spaces.booking', b.id] as const,

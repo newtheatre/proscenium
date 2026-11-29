@@ -151,6 +151,29 @@ describe('a set written in a unit of work', () => {
     expect(await rows('SELECT id FROM core_events WHERE record_id = ?', id)).toHaveLength(1)
     expect(await rows('SELECT id FROM core_audit WHERE record_id = ?', id)).toHaveLength(1)
   })
+
+  it('writes every audit entry of a unit in one statement, however many calls made them', async () => {
+    // Thirty calls under a limit of ten statements: saying what a change meant costs one statement.
+    await setLimit('core.units.statement-limit', 10)
+    const ids = await inContext(async () => {
+      const unit = createUnit()
+      const ids = unit.insertSet(performances, Array.from({ length: 30 }, (_, i) => ({ title: `Audited ${i}`, capacity: 1 })))
+      for (const id of ids) unit.audit({ action: 'create', record: ['seats.performance', id], detail: { seats: 1 } })
+      unit.audit({ action: 'seats.orders.sell', record: ['seats.performance', ids[0]!] })
+      await unit.commit()
+      return ids
+    })
+    const audit = await rows<{ action: string, ability: string | null, unit_id: string }>('SELECT action, ability, unit_id FROM core_audit WHERE record_id IN (SELECT value FROM json_each(?)) ORDER BY rowid', JSON.stringify(ids))
+    expect(audit).toHaveLength(31)
+    expect(new Set(audit.map(a => a.unit_id)).size).toBe(1)
+    expect(audit.at(-1)).toMatchObject({ action: 'state', ability: 'seats.orders.sell' })
+  })
+
+  it('refuses an action that is neither a kind of change nor an ability', async () => {
+    await expect(inContext(async () => {
+      createUnit().audit({ action: 'scan', record: ['seats.performance', 'x'] })
+    })).rejects.toThrow(/'scan' is not an action/)
+  })
 })
 
 describe('sending job messages', () => {

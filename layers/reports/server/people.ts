@@ -187,5 +187,6 @@ export async function expirePeople(): Promise<void> {
   const unit = createUnit()
   unit.add({ sql: "UPDATE reports_runs SET state = 'expired' WHERE state IN ('done', 'stale') AND json_extract(question, '$.kind') = 'people' AND finished_at < ?", params: [before] })
   unit.add({ sql: "DELETE FROM reports_person_rows WHERE run_id IN (SELECT id FROM reports_runs WHERE state = 'expired' AND json_extract(question, '$.kind') = 'people')", params: [] })
+  unit.audit({ action: 'delete', record: ['core.task', 'reports.expire-runs'], detail: { peopleExpiredBefore: before } })
   await unit.commit()
 }

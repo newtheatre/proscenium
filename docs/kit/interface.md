@@ -351,6 +351,13 @@ the server for actions and sources when it is first opened, not on every page.
   sort overdue, today, information; a card whose count is zero is absent. With nothing waiting the page
   says so and offers up to three of the viewer's quick actions. The members', Tonight and Admin homes
   use it.
+- **Shell tools.** A button a module puts in a shell's top bar beside the others (the console's
+  bar, the members' bar, a Live page's strip) is a `core.shell-tool` contribution (`{ id, component,
+  shells, ability?, shellsSetting? }`): a component in the module's `app/shell-tools/` folder that
+  receives `shell`. `navigationFor` returns the tools for the shell asked about, and `ShellToolButtons`
+  draws them. `shellsSetting` names a list setting that narrows `shells` on a site. Governance's Send
+  feedback is one. `useRecentFailures()` keeps the last ten requests `$api` saw fail (method, path
+  without its query, status, time) in the page's state, for a tool such as feedback to send on.
 - **`ConsoleHome`** (UI-16): the console's home. Top to bottom: the queue (`HomeCards`, only when
   something is waiting, with no empty panel otherwise); up to six of the viewer's quick actions
   (`core.quick-action`, by `order`); then a grid of headline figures from `core.home-figure`. A figure
