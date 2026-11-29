@@ -3,7 +3,7 @@
 // module id and the addresses say spaces. This file grows with the build; it declares what the code
 // so far uses.
 import { z } from 'zod'
-import { ability, code, defineAbilities, defineModule, defineRecords, defineSettings, event, job, setting, task } from '#kit'
+import { ability, code, defineAbilities, defineModule, defineRecords, defineSettings, event, job, point, setting, task } from '#kit'
 import { tables } from './server/db/schema'
 
 const change = 'spaces.settings.manage'
@@ -15,7 +15,7 @@ export default defineModule({
   manifest: 1,
   since: '0.5.0',
   stability: 'experimental',
-  uses: ['forms'],
+  uses: ['forms', 'inventory'],
   requires: ['occupancy'],
 
   // Part 6. Every setting holds one value for the whole theatre; a value that varies by purpose or
@@ -65,6 +65,11 @@ export default defineModule({
     'purpose.manage': ability({}),
     'settings.manage': ability({ risk: 'privileged' }),
   }),
+
+  points: {
+    // SP-50: another module's records bookable as resources.
+    'spaces.resource-origin': point({ kind: 'code', contract: 'resource-origin' }),
+  },
 
   tables,
 
@@ -209,6 +214,9 @@ export default defineModule({
     'core.space-busy': [{ id: 'spaces.room-bookings', file: 'room-bookings' }],
     'core.erasure-handler': [{ id: 'spaces.bookings', file: 'bookings' }],
     'core.change-impact': [{ id: 'spaces.room-bookings', file: 'room-bookings' }],
+    // Bookable kit (SP-51, SP-52): no loan of an item over its confirmed bookings, and the item page's line.
+    'inventory.diary': [{ id: 'spaces.bookings', file: 'bookings' }],
+    'core.record-check': [{ id: 'spaces.inventory-item', file: 'inventory-item' }],
     // The room manager and read-only oversight of part 6's presets; a theatre's own role of the same key is kept.
     'core.role-preset': [
       { id: 'spaces.technical-manager', key: 'technical-manager', name: 'Technical manager', description: 'Looks after the rooms: sets them up, decides booking requests and manages anyone\'s booking.', abilities: ['spaces.booking.view', 'spaces.booking.decide', 'spaces.booking.manage', 'spaces.bookable.manage'], opensMembersArea: true },
@@ -240,6 +248,8 @@ export default defineModule({
       'spaces.bookable.archived': event({ version: 1, payload: z.object({ bookableId: z.string() }), internal: true }),
     },
     listens: {
+      // B4: kit out of service or missing pauses its bookable, disposed archives it; bookings ahead go.
+      'inventory.item.withdrawn': 'follow-origin',
       'core.space.managed-changed': 'follow-managed',
       'core.space.archived': 'follow-archived',
       'core.venue.archived': 'follow-archived',
@@ -258,6 +268,7 @@ export default defineModule({
         z.object({ reason: z.literal('performance'), performanceId: z.string() }),
         z.object({ reason: z.literal('closure'), closureId: z.string() }),
         z.object({ reason: z.literal('bookable-removed'), spaceId: z.string().optional(), venueId: z.string().optional() }),
+        z.object({ reason: z.literal('origin-removed'), bookableId: z.string() }),
       ]),
       lane: 'bulk',
     }),

@@ -116,4 +116,24 @@ export const notificationTypes = [{
     body: 'In **{{ department }}**, {{ overdue }} inspections are overdue and {{ due }} more fall due by **{{ by }}**. Plan a session before they block lending.',
     action: 'See what is due',
   } },
+}, {
+  ...base,
+  id: 'inventory.fault-reported',
+  link: '/console/inventory/faults/{{ fault }}',
+  variables: { item: text, department: text, safety: text, fault: text },
+  wording: { 'en-GB': {
+    subject: 'Fault reported: {{ item }}',
+    body: 'A fault has been reported on **{{ item }}** in {{ department }}. {{ safety }} Repair it or write it off from the faults list.',
+    action: 'See the fault',
+  } },
+}, {
+  ...base,
+  id: 'inventory.kit-withdrawn',
+  link: theirs,
+  variables: { department: text, item: text, loan: text },
+  wording: { 'en-GB': {
+    subject: 'Kit withdrawn from a loan: {{ item }}',
+    body: '**{{ item }}** has been disposed of, so it has come off a loan from {{ department }} that it was promised to. Find something else for the borrower, or tell them.',
+    action: 'See the loan',
+  } },
 }]
