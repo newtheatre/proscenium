@@ -31,3 +31,6 @@ export const BOARD_MAX_DAYS = 14 // not-policy: PP-03's one read
 
 /** What the place dialogue is for: a new placement of an accepted entry, or moving a draft one. */
 export type PlaceTarget = { kind: 'place', entryId: string, title: string } | { kind: 'move', performanceId: string, title: string, spaceId: string, startsAt: number }
+
+/** An entry as the board's tray lists it (W9). */
+export interface TrayEntry { id: string, title: string, state: 'candidate' | 'accepted' | 'declined' | 'withdrawn', minutes: number | null, performancesWanted: number, placed: number, inTray: boolean }
