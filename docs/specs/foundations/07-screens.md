@@ -85,10 +85,12 @@ One page, two halves.
 
 ## Audit
 
-- Search by person, record, module, action, ability and date. Results show who, what, which record (as a link), when, and what allowed it.
-- Opening a row shows the fields that changed, without personal free text.
+The screen is Admin > Audit log, from the always-on `audit` module ([its specification](../audit/README.md)); the kit records every change it lists (U10).
+
+- One row for each change, newest first. Filter by person, module, what did it (someone on the site, a background job, a follow-on job, a scheduled task) and date; search by the route, job or ability behind a change. Rows show who, what (each record by title, as a link where its module resolves one), when, and what allowed it. A record's own changes are its history panel.
+- Opening a row shows each audit entry with its detail, the tables written, the changes that led to it and the background work it caused, without personal free text.
 - Every search and every export of the audit is itself audited.
-- Export as a file needs `core.audit.export`, a privileged ability.
+- Export as a file needs `audit.log.export`, a privileged ability.
 - The log cannot be edited or deleted from any screen.
 
 ## States every screen must handle
