@@ -66,6 +66,7 @@ Rules checked together: Gift Aid on needs the charity name, HMRC reference, year
 | `fundraising.sponsorship.redact` | `fundraising.sponsorship` | privileged | ignored | `sponsorship.view` | Search sponsorship contacts for erasure | Data protection lead |
 | `fundraising.settings.manage` | site | privileged | ignored |  | Change Fundraising's settings and vocabularies | Treasurer |
 | `fundraising.collection.record` | `fundraising.collection` | normal | grants |  | Count, check and bank collections, and record collections for another charity and their hand-over (SD8); the second counter needs it too | Treasurer; front of house managers |
+| `fundraising.collection.correct` | `fundraising.collection` | privileged | ignored | `collection.record` | Correct a collection for another charity once it is handed over, with a reason (SD8) | Fundraising lead; treasurer |
 | `fundraising.grant.view` | `fundraising.grant` | normal | grants |  | See grant applications, awards, payments and reports | Committee |
 | `fundraising.grant.manage` | `fundraising.grant` | normal | grants | `fundraising.grant.view` | Create applications, record decisions, payments and reports | Fundraising lead; treasurer |
 
