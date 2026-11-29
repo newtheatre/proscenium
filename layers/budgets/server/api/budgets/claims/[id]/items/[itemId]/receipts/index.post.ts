@@ -1,5 +1,6 @@
-// Uploads a receipt photo or PDF for an item (BC-19). The body is the file's bytes; its name comes in
-// the query. Core checks the file's kind from its bytes and strips an image's metadata.
+// Uploads a receipt photo or PDF for an item (BC-19), by the claim's claimant: a member, or a company's
+// contact claiming against an award (BC-39). The body is the file's bytes; its name comes in the query.
+// Core checks the file's kind from its bytes and strips an image's metadata.
 import { getHeader, getRouterParam, readRawBody } from 'h3'
 import { z } from 'zod'
 import { defineRoute, refuse } from '#kit'
@@ -7,7 +8,7 @@ import { receiptLimit, requireClaim, requireItem, requireOwnEditable, uploadRece
 
 const input = z.object({ name: z.string().trim().min(1).max(255) }) // not-policy: core's column limit for a file's name
 
-export default defineRoute({ ability: 'budgets.claim.make', rateLimit: 'write', body: 'binary', input }, async (event, { input, unit, actor }) => {
+export default defineRoute({ ability: 'signed-in', rateLimit: 'write', body: 'binary', input }, async (event, { input, unit, actor }) => {
   const claim = await requireClaim(getRouterParam(event, 'id'))
   await requireOwnEditable(actor, claim)
   const item = await requireItem(claim, getRouterParam(event, 'itemId'))

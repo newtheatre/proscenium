@@ -1,7 +1,8 @@
-// Claims against funding awards (BC-40, spec part 3). A lump sum accepted is claimed at once: one item
-// for the whole amount, made by the system for the company, approved by the act of recording the
-// acceptance and paid to the company's payee. Fully claimed and paid, the award closes.
-import { all, first, newId, nowMs, today, type Actor, type UnitView } from '#kit'
+// Claims against funding awards (BC-39, BC-40, spec part 3). A lump sum accepted is claimed at once: one
+// item for the whole amount, made by the system for the company, approved by the act of recording the
+// acceptance and paid to the company's payee. An award paid against receipts is claimed by the
+// company's contacts, item by item. Fully claimed and paid, the award closes.
+import { all, first, newId, nowMs, refuse, today, type Actor, type UnitView } from '#kit'
 import type { Award } from './awards'
 import { postExpense } from './claim-decisions'
 import { logEvent, takeNumber, type Claim } from './claims'
@@ -31,6 +32,20 @@ export async function lumpSumClaim(unit: UnitView, actor: Actor, award: Award): 
   return id
 }
 
+/** BC-39: a contact starts a draft claim against an accepted award paid against receipts, by its day to claim by. */
+export async function startAwardClaim(unit: UnitView, actor: Actor, award: Award, title: string): Promise<string> {
+  if (award.state !== 'accepted' || award.paidAs !== 'receipts') refuse('budgets.award.wrong-state', 'Claims are made against an accepted award paid against receipts.', { status: 409, detail: { state: award.state } })
+  if (award.claimBy && award.claimBy < await today()) refuse('budgets.award.too-late', 'The day to claim this award by has passed.', { status: 409, remedy: 'Ask the theatre whether you may still claim.' })
+  if (award.claimedMinor >= award.amountMinor) refuse('budgets.award.over', 'All of this award has been claimed.', { status: 409 })
+  const id = newId('ecl')
+  unit.add({
+    sql: "INSERT INTO budgets_claims (id, claimant_id, award_id, title, state, currency, pay_route, created_at, updated_at) VALUES (?, ?, ?, ?, 'draft', ?, 'bank-transfer', ?, ?)",
+    params: [id, actor.accountId ?? null, award.id, title, award.currency, nowMs(), nowMs()],
+  })
+  unit.audit({ action: 'create', record: ['budgets.claim', id], detail: { awardId: award.id } })
+  return id
+}
+
 /** A claim against an award paid in full: the award closes once all it promised is claimed and nothing is left to pay. */
 export async function closeIfSettled(unit: UnitView, claim: Claim): Promise<void> {
   if (!claim.awardId) return
@@ -49,8 +64,9 @@ export async function awardPayee(awardId: string): Promise<{ module: string, id:
   return award ? { module: 'companies', id: award.companyId } : null
 }
 
-export interface AwardClaim { id: string, number: string | null, state: string, approvedMinor: number | null, paidMinor: number }
+export interface AwardClaim { id: string, number: string | null, title: string, state: string, totalMinor: number, approvedMinor: number | null, paidMinor: number, claimantId: string | null }
 
 /** The claims against an award, oldest first, for its page. */
 export const claimsOf = (awardId: string): Promise<AwardClaim[]> => all<AwardClaim>(
-  'SELECT id, number, state, approved_minor AS approvedMinor, paid_minor AS paidMinor FROM budgets_claims WHERE award_id = ? ORDER BY created_at, id', awardId)
+  `SELECT id, number, title, state, total_minor AS totalMinor, approved_minor AS approvedMinor, paid_minor AS paidMinor, claimant_id AS claimantId
+    FROM budgets_claims WHERE award_id = ? ORDER BY created_at, id`, awardId)

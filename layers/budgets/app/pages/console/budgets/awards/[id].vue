@@ -3,11 +3,11 @@
      closes. Every answer carries a note of how it came. Claims against it are listed (BC-40). -->
 <script setup lang="ts">
 import type { AwardChoices, AwardTerms } from '../../../../components/BudgetsAwardDialog.vue'
-import type { AwardState, ClaimState } from '../../../../composables/useBudgetText'
+import type { AwardState } from '../../../../composables/useBudgetText'
+import type { AwardClaim } from '../../../../components/BudgetsAwardClaims.vue'
 
 type Step = 'offer' | 'accept' | 'decline' | 'withdraw' | 'close'
 interface Award extends AwardTerms { companyName: string | null, productionTitle: string, lineName: string, budgetId: string, budgetName: string, currency: string, state: AwardState, respondBy: string | null, note: string | null, claimedMinor: number }
-interface AwardClaim { id: string, number: string | null, state: ClaimState, approvedMinor: number | null, paidMinor: number }
 
 const { t } = useT()
 const text = useBudgetText()
@@ -105,21 +105,11 @@ const facts = computed(() => {
           v-if="data?.claims.length"
           :title="t('budgets.screens.awards.claims')"
         >
-          <ul class="divide-y divide-default">
-            <li
-              v-for="claim in data.claims"
-              :key="claim.id"
-              class="flex items-center justify-between gap-4 py-2"
-            >
-              <ULink :to="`/console/budgets/claims/${claim.id}`">
-                {{ claim.number ?? t('budgets.screens.awards.unnumbered') }}
-              </ULink>
-              <span class="flex items-center gap-3">
-                <span class="tabular-nums">{{ text.money(claim.approvedMinor ?? 0, award.currency) }}</span>
-                <StatusBadge v-bind="text.claimState(claim.state)" />
-              </span>
-            </li>
-          </ul>
+          <BudgetsAwardClaims
+            :claims="data.claims"
+            :currency="award.currency"
+            :link-of="claim => `/console/budgets/claims/${claim.id}`"
+          />
         </PageSection>
         <PageSection
           v-if="award.note"
