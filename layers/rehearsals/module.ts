@@ -97,8 +97,7 @@ export default defineModule({
       { id: 'rehearsals.call', file: 'call' },
     ],
     // Part 5: the members' workspace tab. Team members reach it with schedule.read once it lands.
-    // The printable sheets (P6) sit under /members/rehearsals, in the plain live layout with no menu of their own.
-    'core.navigation': [{ id: 'rehearsals.mine', menu: 'account', group: 'theatre', to: '/account/rehearsals', match: '/members/rehearsals', icon: 'i-lucide-clapperboard', ability: 'signed-in', order: 33, count: 'rehearsals.mine', hideEmpty: true }, { id: 'rehearsals.kinds', menu: 'admin', group: 'modules', to: '/admin/modules/rehearsals/kinds', icon: 'i-lucide-clapperboard', ability: 'rehearsals.settings.manage', order: 60 }],
+    'core.navigation': [{ id: 'rehearsals.mine', menu: 'account', group: 'theatre', to: '/account/rehearsals', icon: 'i-lucide-clapperboard', ability: 'signed-in', order: 33, count: 'rehearsals.mine', hideEmpty: true }, { id: 'rehearsals.kinds', menu: 'admin', group: 'modules', to: '/admin/modules/rehearsals/kinds', icon: 'i-lucide-clapperboard', ability: 'rehearsals.settings.manage', order: 60 }],
     'productions.workspace-tab': [{ id: 'rehearsals.rehearsals', ability: 'rehearsals.schedule.view', component: 'RehearsalsWorkspaceTab', order: 30 }],
     'core.notification-topic': notificationTopics,
     'core.notification-type': notificationTypes,

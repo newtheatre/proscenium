@@ -209,5 +209,16 @@
   "rehearsals.print.cancelled-note": "Cancelled: {note}",
   "rehearsals.print.list": "Issued call sheets",
   "rehearsals.print.list-item": "Sheet {number}, {range}",
-  "rehearsals.print.issued": "Issued {when}"
+  "rehearsals.print.issued": "Issued {when}",
+  "rehearsals.strip.label": "Unavailable at the usual call time",
+  "rehearsals.strip.out": "out",
+  "rehearsals.strip.late": "late {until}",
+  "rehearsals.strip.leaves": "leaves {from}",
+  "rehearsals.strip.away": "away {from} to {until}",
+  "rehearsals.planner.copy-week": "Copy week",
+  "rehearsals.planner.copied.one": "1 call copied to next week as a draft",
+  "rehearsals.planner.copied.other": "{count} calls copied to next week as drafts",
+  "rehearsals.planner.copied-warnings.one": "1 warning: open the call to see it.",
+  "rehearsals.planner.copied-warnings.other": "{count} warnings: open the calls to see them.",
+  "rehearsals.planner.copy-failed": "The week could not be copied."
 }

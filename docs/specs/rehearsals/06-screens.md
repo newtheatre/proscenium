@@ -22,7 +22,7 @@ Rehearsals has thirteen screens: four for anyone called (My conflicts went to Av
 | P3 | Breakdown | `…/rehearsals/breakdown` | view; manage to edit | Units down, team across, a tick where a person is in a unit. Import units by pasting lines |
 | P4 | Availability | `…/rehearsals/availability` | view; reasons `only where shared and Availability's canPlan allows` | People down, days across, shaded where unavailable. Ask the team for availability; close or reopen the request |
 | P5 | Issue a call sheet | `…/rehearsals/sheets/new` | manage | Choose a week, see what will publish and a preview of one person's message, add a covering note, issue |
-| P6 | Call sheet, printable | `/members/rehearsals/<production>/sheets/<n>` | view | A day-by-day sheet for the rehearsal room wall, A4, light theme |
+| P6 | Call sheet, printable | `/members/productions/rehearsal-sheets/<production>/<n>` | view | A day-by-day sheet for the rehearsal room wall, A4, light theme |
 | P7 | Attendance and report | `…/rehearsals/calls/<id>/after` | manage; team reads sent reports | Tick who came; write notes by department, flag actions, send |
 | C1 | Rehearsal settings | Admin > Modules > Rehearsals | `rehearsals.settings.manage` | The settings in part 6, and the call kinds with the room purpose each uses |
 | C2 | Rehearsals this week | `/console/rehearsals` | `rehearsals.schedule.view` site-wide | Every production's calls this week; filters for no room confirmed and room lost. Read-only; links to each planner |

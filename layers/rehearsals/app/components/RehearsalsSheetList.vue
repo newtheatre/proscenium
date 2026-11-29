@@ -17,7 +17,7 @@ const { range, dateTime } = useDates()
         v-for="s in sheets"
         :key="s.number"
         icon="i-lucide-printer"
-        :to="`/members/rehearsals/${encodeURIComponent(productionId)}/sheets/${s.number}`"
+        :to="`/members/productions/rehearsal-sheets/${encodeURIComponent(productionId)}/${s.number}`"
         :name="t('rehearsals.print.list-item', { number: s.number, range: range(s.coversFrom, s.coversTo) })"
         :description="t('rehearsals.print.issued', { when: dateTime(s.issuedAt) })"
       />

@@ -471,7 +471,9 @@ sessions. It takes:
   its state as `{ label, edge }`, and where acting on it goes (`to`).
 - `columns`: the day view's columns, such as spaces. An item with no column spans them all.
 
-It emits `day` when a day is chosen, to open the day view.
+It emits `day` when a day is chosen, to open the day view. Its `day-note` slot (given `{ day }`) puts a
+line under each day's heading in the week and list views, such as the Rehearsals planner's strip of
+who is away.
 
 Four rules:
 

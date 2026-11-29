@@ -17,7 +17,12 @@ const props = defineProps<{
 const { t } = useT()
 const planner = await usePlanner(() => props.productionId, () => props.kinds)
 const { data, status, error, refresh, days, heading, step, items, drafts, open, editing, newDay, startNew, close, show } = planner
+const away = useAwayStrip(() => props.productionId, () => days.value[0]!)
 const issuing = ref(false)
+const copying = useCopyWeek(() => props.productionId, async () => {
+  await refresh()
+  step(1)
+})
 
 const panel = computed({
   get: () => props.canManage && open.value !== null,
@@ -57,6 +62,14 @@ function onDay(day: string) {
           @click="startNew(days.find(inPeriod) ?? days[0]!)"
         />
         <UButton
+          color="neutral"
+          variant="outline"
+          icon="i-lucide-copy"
+          :label="t('rehearsals.planner.copy-week')"
+          :loading="copying.busy.value"
+          @click="copying.copy(days[0]!)"
+        />
+        <UButton
           icon="i-lucide-send"
           :label="drafts ? t('rehearsals.planner.issue', { count: drafts }) : t('rehearsals.planner.issue-none')"
           @click="issuing = true"
@@ -75,7 +88,11 @@ function onDay(day: string) {
         :items="items"
         :empty="t('rehearsals.planner.empty')"
         @day="onDay"
-      />
+      >
+        <template #day-note="{ day }">
+          <RehearsalsAwayStrip :people="away(day)" />
+        </template>
+      </CalendarBoard>
     </DataBoundary>
     <RehearsalsSheetList
       v-if="data?.sheets.length"
