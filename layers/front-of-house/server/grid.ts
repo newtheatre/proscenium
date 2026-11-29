@@ -73,7 +73,7 @@ export async function makeBatch(unit: UnitView, input: BatchInput, by: string): 
   })
   const shiftIds = unit.insertSet(shifts, rows)
   unit.expect(rows.length)
-  unit.audit({ action: 'create', detail: { batch: batchId, template: template.id, days: days.length, shifts: rows.length } })
+  unit.audit({ action: 'create', record: ['front-of-house.batch', batchId], detail: { template: template.id, days: days.length, shifts: rows.length } })
   return { batchId, shiftIds }
 }
 
@@ -97,7 +97,7 @@ export async function removeBatch(unit: UnitView, batchId: string): Promise<{ ca
   })
   unit.add({ sql: 'UPDATE front_of_house_shift_batches SET state = \'removed\', updated_at = ? WHERE id = ? AND state = \'made\'', params: [at, batchId] })
     .expect(1, { code: 'front-of-house.batch.removed', reason: 'This batch has just been removed.' })
-  unit.audit({ action: 'update', detail: { batch: batchId, removed: true, kept: kept.length } })
+  unit.audit({ action: 'update', record: ['front-of-house.batch', batchId], detail: { removed: true, kept: kept.length } })
   return { cancelled: Number(open?.n ?? 0), kept: kept.map(k => ({ shiftId: k.id, dutyName: k.duty_name, callAt: k.call_at, placesTaken: k.places_taken })) }
 }
 

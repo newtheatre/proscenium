@@ -3,7 +3,7 @@
 import { sql } from 'drizzle-orm'
 import { all, can, first, nowMs, refuse, useSetting, type Actor, type UnitView } from '#kit'
 import { notify } from '#modules/core'
-import { changeTime, history, insertBooking, moveBooking, requireBookable, requireBooking, type Booking } from './bookings'
+import { changeTime, history, insertBooking, moveBooking, requireBookable, requireBooking, type Booking, auditBookings } from './bookings'
 import { bookingEvents } from './db/schema'
 import { checkRequest, refuseVerdict, type Verdict } from './rules'
 import { bookingWords } from './words'
@@ -124,6 +124,7 @@ export async function sweepBookings(unit: UnitView, limit: number): Promise<{ co
     unit.add(sql`UPDATE spaces_bookings SET state = ${to}, updated_at = ${at} WHERE id IN (SELECT value FROM json_each(${ids})) AND state = ${from}`)
       .expect(rows.length, { code: 'spaces.sweep.moved', reason: 'A booking changed during the sweep.' })
     unit.insertSet(bookingEvents, rows.map(r => ({ bookingId: r.id, kind: to, actor: null, at })))
+    auditBookings(unit, rows.map(r => r.id), to)
     unit.announce(`spaces.booking.${to}`, rows.map(r => ({ payload: { bookingId: r.id, bookableId: r.bookable_id }, record: ['spaces.booking', r.id] as const })))
   }
   // A6: the booker of a request nobody decided in time is told.

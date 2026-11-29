@@ -6,7 +6,7 @@ import { localDateOf } from '#kit/clock'
 import { notify, refusedAddress, siteMarker } from '#modules/core'
 import { personsBusy } from '#modules/person-busy'
 import type { ConnectionKind, ConnectionState, TentativeAs } from '../shared/levels'
-import { importedBlocks } from './db/schema'
+import { calendarConnections, importedBlocks } from './db/schema'
 import { readCalendar, type ReadBlock } from './ics'
 import { fetchCalendar } from './calls/calendar/fetch'
 
@@ -79,6 +79,7 @@ export async function connectIcs(unit: UnitView, accountId: string, input: Conne
   const at = nowMs()
   unit.add(sql`INSERT INTO availability_calendar_connections (id, account_id, kind, label, ics_url, tentative_as, state, last_synced_at, last_tried_at, failures, created_at, updated_at)
     VALUES (${id}, ${accountId}, 'ics', ${input.label}, ${await sealSpecial(url)}, ${input.tentativeAs}, 'active', ${at}, ${at}, 0, ${at}, ${at})`)
+  unit.audit({ action: 'create', record: ['availability.calendar', id], subject: accountId, detail: { blocks: blocks.length } })
   replaceBlocks(unit, id, blocks)
   await announce(unit, accountId)
   return id
@@ -98,6 +99,7 @@ async function refresh(unit: UnitView, row: ConnectionRow): Promise<ConnectionSt
     if (!url) throw new Error('no address')
     const blocks = await withoutOurs(row.account_id, await fetchBlocks(url, row.tentative_as))
     unit.add(sql`UPDATE availability_calendar_connections SET state = 'active', failures = 0, last_synced_at = ${at}, last_tried_at = ${at}, updated_at = ${at} WHERE id = ${row.id}`)
+    unit.audit({ action: 'update', record: ['availability.calendar', row.id], subject: row.account_id, detail: { state: 'active', blocks: blocks.length } })
     replaceBlocks(unit, row.id, blocks)
     await announce(unit, row.account_id)
     return 'active'
@@ -106,6 +108,7 @@ async function refresh(unit: UnitView, row: ConnectionRow): Promise<ConnectionSt
     const failures = row.failures + 1
     const state: ConnectionState = failures >= BROKEN_AFTER ? 'broken' : 'failing'
     unit.add(sql`UPDATE availability_calendar_connections SET state = ${state}, failures = ${failures}, last_tried_at = ${at}, updated_at = ${at} WHERE id = ${row.id}`)
+    unit.audit({ action: 'update', record: ['availability.calendar', row.id], subject: row.account_id, detail: { state, failures } })
     if (state === 'broken' && row.state !== 'broken') {
       await notify(unit, 'availability.calendar-broken', { to: [{ accountId: row.account_id, variables: { label: row.label }, dedupeKey: `calendar-broken:${row.id}:${row.last_synced_at ?? 0}` }] })
     }
@@ -130,6 +133,7 @@ export async function refreshNow(unit: UnitView, id: string, accountId: string):
 export async function changeConnection(unit: UnitView, id: string, accountId: string, input: { label: string, tentativeAs: TentativeAs }): Promise<void> {
   const row = await ownConnection(id, accountId)
   unit.add(sql`UPDATE availability_calendar_connections SET label = ${input.label}, tentative_as = ${input.tentativeAs}, updated_at = ${nowMs()} WHERE id = ${id}`)
+  unit.audit({ action: 'update', record: ['availability.calendar', id], subject: accountId, change: { table: calendarConnections, before: { label: row.label, tentative_as: row.tentative_as }, after: { label: input.label, tentative_as: input.tentativeAs } } })
   if (input.tentativeAs !== row.tentative_as) unit.enqueue('availability.refresh-calendar', { connectionId: id })
 }
 
@@ -138,6 +142,7 @@ export async function disconnect(unit: UnitView, id: string, accountId: string):
   const row = await ownConnection(id, accountId)
   unit.add(sql`DELETE FROM availability_imported_blocks WHERE connection_id = ${row.id}`)
   unit.add(sql`DELETE FROM availability_calendar_connections WHERE id = ${row.id}`).expect(1)
+  unit.audit({ action: 'delete', record: ['availability.calendar', row.id], subject: accountId })
   await announce(unit, accountId)
 }
 
