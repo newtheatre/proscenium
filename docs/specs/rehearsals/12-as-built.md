@@ -124,7 +124,6 @@ What the code does, slice by slice, and where it departs from parts 1 to 9.
 - **Route.** `PUT /api/rehearsals/calls/<id>/attendance` (`rehearsals.schedule.manage`, idempotent) with `marks`: each an account called to the call, `present`, `late`, `absent` or `excused`, and an optional note of up to 200 characters. It is refused as `rehearsals.attendance.off` while `rehearsals.attendance.enabled` is off (the default). It is refused as `rehearsals.attendance.window` before the call starts, more than seven days after it ends, or for a call that is not published or done. Naming someone not called is refused as `rehearsals.attendance.not-called`. All the marks are written in one statement. People left out keep their mark, or stay unmarked, and the first mark sets `attendance_taken`. A mark changes nothing else (A5).
 - **Reading.** For those who run calls, the schedule read gives each person's `attendance` and says whether attendance is on.
 - **P7.** In the call editor, a call that has started shows "Who came" above the form when attendance is on. Each person has Present, Late, Absent and Excused, saved as soon as one is chosen, and "Mark the rest present (n)" marks everyone still unmarked. The P7 address in part 5 (`…/calls/<id>/after`) is the editor's panel instead, because the workspace page cannot have pages beneath it.
-- **Not yet.** The per-person hours figure (I-24).
 
 ## Rehearsal reports (P7, second part; rules R1 to R3), 29 November 2026
 
@@ -134,4 +133,10 @@ What the code does, slice by slice, and where it departs from parts 1 to 9.
 - **Actions.** `POST /api/rehearsals/report-notes/<id>/done` ticks an action done, by a member of its department or by those who run the call; anyone else is refused as `core.access.denied`, and a note that is not an action as `rehearsals.report.not-action`.
 - **P7.** In the call editor, a call that has started shows "Rehearsal report" to those who run it: the summary, one note per department with Action, "Goes to" with the names, Save draft and Send report. Once sent, the notes stand and Send new notes sends the additions.
 - **Home card.** `GET /api/rehearsals/me/actions` (signed in) lists the open actions in sent reports for the departments the person leads on a production's team; a department with no lead on that team falls back to every lead of the production. The members' area home shows them as a card (count `rehearsals.actions`, absent at zero), each with Done.
-- **Not yet.** The per-person hours figure (I-24).
+
+## Hours attended per person (I-24; RH-51, R3-27), 29 November 2026
+
+- **Figure.** `rehearsals.person-hours-attended`, a `core.person-measure` in minutes, combined by sum, broken down by production and scoped to a production or to everything. Each row is an account and the time of each published or done call starting in the period that the person was marked present or late at, using their own times where they have them. With `rehearsals.attendance.enabled` off it answers no rows. Any other scope is unsupported.
+- **Who reads it.** Only Reports, through core's `readPersonMeasure`, for someone holding `reports.people.view` and the new privileged `rehearsals.person-hours.read`; core audits every read with that ability.
+- **Privacy.** A `core.privacy-record` entry, `rehearsals.calls`, says which rehearsals people were called to, whether they said they could come and whether they came, kept for `rehearsals.attendance.keep-for`.
+- **Not yet.** The aggregate figures (RH-43): calls held, hours scheduled, calls that lost their room and the attendance rate.
