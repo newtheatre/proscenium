@@ -20,10 +20,25 @@ export async function callWords(callId: string): Promise<CallWords> {
   }
 }
 
-/** "Tuesday 8 December, 19:00 to 22:00" in the theatre's zone and language. */
-async function spanWords(from: number, to: number): Promise<string> {
+async function formats() {
   const [language, timeZone] = await Promise.all([useSetting('core.locale.language') as Promise<string | null>, theatreTimeZone()])
   const as = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(language ?? 'en-GB', { ...options, timeZone })
-  const clock = as({ timeStyle: 'short' })
-  return `${as({ weekday: 'long', day: 'numeric', month: 'long' }).format(from)}, ${clock.format(from)} to ${clock.format(to)}`
+  return { day: as({ weekday: 'long', day: 'numeric', month: 'long' }), clock: as({ timeStyle: 'short' }) }
+}
+
+/** "Tuesday 8 December, 19:00 to 22:00" in the theatre's zone and language. */
+async function spanWords(from: number, to: number): Promise<string> {
+  const { day, clock } = await formats()
+  return `${day.format(from)}, ${clock.format(from)} to ${clock.format(to)}`
+}
+
+/** "19:30" in the theatre's zone and language. */
+export async function clockWords(at: number): Promise<string> {
+  return (await formats()).clock.format(at)
+}
+
+/** "Thursday 3 December" for a local date. */
+export async function dateWords(date: string): Promise<string> {
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number]
+  return new Intl.DateTimeFormat((await useSetting('core.locale.language') as string | null) ?? 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(Date.UTC(y, m - 1, d))
 }

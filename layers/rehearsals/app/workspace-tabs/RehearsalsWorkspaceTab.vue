@@ -1,5 +1,5 @@
 <!-- The Rehearsals tab of a production's workspace (part 5): the rehearsal period, set the first time
-     here, and the breakdown of the script into units with who is in each (P3, RH-05, RH-08, RH-09). -->
+     here, the planner's week of calls (P1, P2), and the breakdown into units with who is in each (P3). -->
 <script setup lang="ts">
 const props = defineProps<{ productionId: string }>()
 const { t } = useT()
@@ -59,6 +59,19 @@ const facts = computed(() => {
             />
           </template>
           <FactStrip :facts="facts" />
+        </PageSection>
+        <PageSection
+          :title="t('rehearsals.planner.heading')"
+          :description="t('rehearsals.planner.help')"
+        >
+          <RehearsalsPlanner
+            :production-id="productionId"
+            :can-manage="d.canManage"
+            :schedule="d.schedule"
+            :kinds="d.kinds"
+            :people="breakdown.people.value"
+            :units="d.units"
+          />
         </PageSection>
         <PageSection
           :title="t('rehearsals.breakdown.title')"

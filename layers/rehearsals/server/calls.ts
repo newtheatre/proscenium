@@ -7,7 +7,10 @@ import { requireKind, type Kind } from './kinds'
 import { clampTimes, planLineup, writeLineup, type LineupPlan } from './lineup'
 import { bookRoom, giveUpRoom, moveRoom } from './rooms'
 import { activeSchedule } from './schedules'
+import { noteChange, tellCancelled, tellPublished } from './telling'
+import { markClashes, warningsFor, type CalledPerson } from './warnings'
 import type { CallChange, CallInput, CallAnswer, Lineup } from '../shared/calls'
+import type { CallWarning } from '../shared/warnings'
 import type { CallState, RoomState } from '../shared/states'
 
 const FIVE_MINUTES = 300_000 // not-policy: rule C2's boundary
@@ -76,6 +79,22 @@ async function currentLineup(callId: string): Promise<{ units: NonNullable<Lineu
   return { units: units.map(u => ({ unitId: u.unit_id, atLocal: u.at_local })), people: people.map(p => ({ accountId: p.account_id, fromAt: p.from_at, untilAt: p.until_at, timesOnly: p.source === 'unit' })) }
 }
 
+/** W1 to W7 on the call as saved, with clash marked in the same unit (written after its lineup). */
+async function warn(unit: UnitView, actor: Actor, call: { id: string, productionId: string, startsAt: number, endsAt: number }, people: CalledPerson[]): Promise<CallWarning[]> {
+  const schedule = await activeSchedule(call.productionId)
+  const warnings = await warningsFor({ ...call, firstDate: schedule.firstDate, lastDate: schedule.lastDate }, people, actor)
+  markClashes(unit, call.id, warnings)
+  return warnings
+}
+
+/** The people called after a change: the new lineup, or those called now with own times outside the new times dropped as clampTimes drops them. */
+async function calledAfter(callId: string, { startsAt, endsAt }: { startsAt: number, endsAt: number }, plan: LineupPlan | null): Promise<CalledPerson[]> {
+  if (plan) return plan.people
+  const inside = (at: number | null) => at !== null && at >= startsAt && at <= endsAt ? at : null
+  const rows = await all<{ account_id: string, from_at: number | null, until_at: number | null }>('SELECT account_id, from_at, until_at FROM rehearsals_call_people WHERE call_id = ? ORDER BY account_id', callId)
+  return rows.map(r => ({ accountId: r.account_id, fromAt: inside(r.from_at), untilAt: inside(r.until_at) }))
+}
+
 /** C1 to C6 and B1: a draft call, with its room booking when it is in a room. */
 export async function makeCall(unit: UnitView, actor: Actor, input: CallInput): Promise<CallAnswer> {
   const schedule = await activeSchedule(input.productionId)
@@ -93,8 +112,9 @@ export async function makeCall(unit: UnitView, actor: Actor, input: CallInput): 
     WHERE EXISTS (SELECT 1 FROM rehearsals_schedules WHERE id = ${schedule.id} AND state = 'active')`)
     .expect(1, { code: 'rehearsals.closed', reason: 'This rehearsal schedule closed just now.' })
   if (plan) writeLineup(unit, plan)
+  const warnings = await warn(unit, actor, { id: callId, productionId: input.productionId, startsAt: input.startsAt, endsAt: input.endsAt }, plan?.people ?? [])
   unit.audit({ action: 'create', record: ['rehearsals.call', callId], detail: { called: plan?.people.length ?? 0 } })
-  return { callId, roomState }
+  return { callId, roomState, warnings }
 }
 
 /** Which parts of a call a change touches (rule N1): the room follows any of them. */
@@ -142,12 +162,22 @@ export async function changeCall(unit: UnitView, actor: Actor, call: Call, chang
     .expect(1, { code: 'rehearsals.call.changed', reason: 'This call changed just now, so nothing was saved.', remedy: 'Reload it and try again.' })
   if (plan) writeLineup(unit, plan)
   else if (t.when) clampTimes(unit, call.id, change.startsAt, change.endsAt)
+  if (changed) await noteChange(unit, changeOf(call, change.startsAt, plan, t.when || t.where))
   if (changed && (t.when || t.where)) announceChange(unit, call, { ...change, kind })
+  const warnings = await warn(unit, actor, { ...call, startsAt: change.startsAt, endsAt: change.endsAt }, await calledAfter(call.id, change, plan))
   unit.audit({ action: 'update', record: ['rehearsals.call', call.id], detail: { added: plan?.added.length ?? 0, removed: plan?.removed.length ?? 0 } })
-  return { callId: call.id, roomState }
+  return { callId: call.id, roomState, warnings }
 }
 
-const recasts = (plan: LineupPlan | null) => !!plan && (plan.added.length > 0 || plan.removed.length > 0)
+const recasts = (plan: LineupPlan | null) => !!plan && (plan.added.length > 0 || plan.removed.length > 0 || plan.retimed.length > 0 || plan.orderChanged)
+
+/** N1, N2: who a published call's change reaches; a new time or place, or running order, reaches everyone. */
+function changeOf(call: Call, startsAt: number, plan: LineupPlan | null, moved: boolean) {
+  return {
+    callId: call.id, startsAt, oldVersion: call.version, newVersion: call.version + 1,
+    everyone: moved || !!plan?.orderChanged, affected: plan ? [...plan.added, ...plan.retimed] : [], removedTold: plan?.removedTold ?? [],
+  }
+}
 
 /** N1: what the people called would be told about raises a published call's version. */
 function isChange(call: Call, change: CallChange, plan: LineupPlan | null): boolean {
@@ -164,7 +194,7 @@ function announceChange(unit: UnitView, call: Call, change: CallChange & { kind:
 }
 
 /** RH-14, U5: a call's lineup alone, with its units' people read afresh; a published call's recast raises its version. */
-export async function changeLineup(unit: UnitView, call: Call, input: Lineup): Promise<{ added: number, removed: number }> {
+export async function changeLineup(unit: UnitView, actor: Actor, call: Call, input: Lineup): Promise<{ added: number, removed: number, warnings: CallWarning[] }> {
   if (call.state !== 'draft' && call.state !== 'published') refuse('rehearsals.closed', 'This call has ended or been cancelled, so it can no longer be changed.', { status: 409 })
   if (call.startsAt <= nowMs()) refuse('rehearsals.closed', 'This call has started, so it can no longer be changed.', { status: 409 })
   await activeSchedule(call.productionId)
@@ -174,8 +204,10 @@ export async function changeLineup(unit: UnitView, call: Call, input: Lineup): P
   unit.add(sql`UPDATE rehearsals_calls SET version = version + ${changed ? 1 : 0}, updated_at = ${nowMs()} WHERE id = ${call.id} AND state = ${call.state} AND version = ${call.version}`)
     .expect(1, { code: 'rehearsals.call.changed', reason: 'This call changed just now, so nothing was saved.', remedy: 'Reload it and try again.' })
   writeLineup(unit, plan)
+  if (changed) await noteChange(unit, changeOf(call, call.startsAt, plan, false))
+  const warnings = await warn(unit, actor, call, plan.people)
   unit.audit({ action: 'update', record: ['rehearsals.call', call.id], detail: { added: plan.added.length, removed: plan.removed.length } })
-  return { added: plan.added.length, removed: plan.removed.length }
+  return { added: plan.added.length, removed: plan.removed.length, warnings }
 }
 
 /** S4: one draft call published on its own, before it starts. */
@@ -186,6 +218,7 @@ export async function publishCall(unit: UnitView, call: Call): Promise<void> {
   unit.add(sql`UPDATE rehearsals_calls SET state = 'published', published_at = ${at}, updated_at = ${at} WHERE id = ${call.id} AND state = 'draft' AND starts_at > ${at}`)
     .expect(1, { code: 'rehearsals.call.not-draft', reason: 'This call has started or changed, so it was not published.', remedy: 'Reload it.' })
   unit.announce('rehearsals.call.published', { callId: call.id, productionId: call.productionId, kindSlug: kind.slug, startsAt: call.startsAt, endsAt: call.endsAt, sheetId: null }, { record: ['rehearsals.call', call.id] })
+  await tellPublished(unit, call.id, call.version)
   unit.audit({ action: 'update', record: ['rehearsals.call', call.id], detail: { published: true } })
 }
 
@@ -198,6 +231,7 @@ export async function cancelCall(unit: UnitView, actor: Actor, call: Call, note:
     WHERE id = ${call.id} AND state = 'published' AND ends_at > ${at}`)
     .expect(1, { code: 'rehearsals.call.not-published', reason: 'This call has ended or changed, so it was not cancelled.', remedy: 'Reload it.' })
   await giveUpRoom(unit, call.id, actor.accountId ?? null)
+  await tellCancelled(unit, call.id, note)
   unit.announce('rehearsals.call.cancelled', { callId: call.id, productionId: call.productionId, kindSlug: kind.slug }, { record: ['rehearsals.call', call.id] })
   unit.audit({ action: 'update', record: ['rehearsals.call', call.id], detail: { cancelled: true } })
 }

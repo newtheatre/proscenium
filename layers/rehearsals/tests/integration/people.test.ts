@@ -70,7 +70,6 @@ describe('units call their people (I-2; U1, N2)', () => {
 
     ok(await m('PUT', `/api/rehearsals/calls/${callId}/lineup`, { units: [{ unitId, atLocal: null }] }))
     ok(await req(sm, 'POST', `/api/rehearsals/calls/${callId}/publish`, {}))
-    await rows('UPDATE rehearsals_call_people SET told_version = 0 WHERE call_id = ?', callId)
     const asked = await m('PUT', `/api/rehearsals/calls/${callId}/lineup`, { units: [] })
     expect(asked.status).toBe(409)
     expect(code(asked)).toBe('rehearsals.confirm-removal')
@@ -78,6 +77,19 @@ describe('units call their people (I-2; U1, N2)', () => {
     ok(await m('PUT', `/api/rehearsals/calls/${callId}/lineup`, { units: [], confirmRemoval: true }))
     expect(await called(callId)).toEqual([])
     expect((await rows<{ version: number }>('SELECT version FROM rehearsals_calls WHERE id = ?', callId))[0]!.version).toBe(1)
+  })
+})
+
+describe('own times for a unit\'s people (U4, P2)', () => {
+  it('times someone called through a unit without naming them directly, and drops them with the unit', async () => {
+    const { productionId, cast, unitId, kindId } = await company()
+    const { callId } = ok(await req(sm, 'POST', '/api/rehearsals/calls', { ...callBody(productionId, kindId, 3), units: [{ unitId, atLocal: null }] }))
+    const units = [{ unitId, atLocal: null }]
+    ok(await m('PUT', `/api/rehearsals/calls/${callId}/lineup`, { units, people: [{ accountId: cast[0], fromAt: at(3, 20), untilAt: null, timesOnly: true }] }))
+    expect((await called(callId)).find(p => p.account_id === cast[0])).toEqual({ account_id: cast[0], source: 'unit', from_at: at(3, 20) })
+    expect(code(await m('PUT', `/api/rehearsals/calls/${callId}/lineup`, { units, people: [{ accountId: cast[0], fromAt: at(3, 23), untilAt: null, timesOnly: true }] }))).toBe('rehearsals.rule')
+    ok(await m('PUT', `/api/rehearsals/calls/${callId}/lineup`, { units: [], people: [{ accountId: cast[0], fromAt: at(3, 20), untilAt: null, timesOnly: true }] }))
+    expect(await called(callId)).toEqual([])
   })
 })
 
@@ -94,7 +106,8 @@ describe('changing a unit\'s people (I-3; U5)', () => {
     expect((await called(draft)).map(p => p.account_id)).toEqual([...kept, extra].sort())
     expect((await called(published)).map(p => p.account_id)).toEqual(cast)
 
-    ok(await m('PUT', `/api/rehearsals/calls/${published}/lineup`, {}))
+    expect(code(await m('PUT', `/api/rehearsals/calls/${published}/lineup`, {}))).toBe('rehearsals.confirm-removal')
+    ok(await m('PUT', `/api/rehearsals/calls/${published}/lineup`, { confirmRemoval: true }))
     expect((await called(published)).map(p => p.account_id)).toEqual([...kept, extra].sort())
   })
 })

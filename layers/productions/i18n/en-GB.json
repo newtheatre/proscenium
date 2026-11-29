@@ -90,5 +90,6 @@
   "productions.schedule.from-to": "{from} to {to}",
   "productions.schedule.sources.performances": "Performances",
   "productions.schedule.kinds.performance": "Performance",
-  "productions.schedule.kinds.performance-cancelled": "Performance, cancelled"
+  "productions.schedule.kinds.performance-cancelled": "Performance, cancelled",
+  "productions.schedule.kinds.rehearsal": "Rehearsal"
 }
