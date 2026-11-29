@@ -61,9 +61,8 @@ export default defineNuxtConfig({
     // Nuxt Content's Cloudflare handler serves each collection's dump from the ASSETS binding, which
     // the prerenderer does not have. The Worker answers these routes itself, so they are not prerendered.
     prerender: { ignore: [/^\/__nuxt_content\/[^/]+\/sql_dump\.txt$/] },
-    // esbuild minifies each chunk instead of Terser, whose syntax trees for the whole Worker held gigabytes.
-    minify: false,
-    esbuild: { options: { minify: true } },
+    // Minified by Oxc (Nitro v3), which is light enough on memory for the Worker's size.
+    minify: true,
     cloudflare: {
       deployConfig: true,
       nodeCompat: true,

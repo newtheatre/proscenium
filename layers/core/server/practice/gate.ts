@@ -63,7 +63,7 @@ export const practiceGate: PracticeGate = {
   },
 
   unmarked(event) {
-    const method = event.method.toUpperCase()
+    const method = event.req.method.toUpperCase()
     if (method === 'GET' || method === 'HEAD') return
     if (!refererPath(event)?.startsWith('/practice/')) return
     log.error('core.practice.unmarked-request', { path: event.url.pathname, method })
