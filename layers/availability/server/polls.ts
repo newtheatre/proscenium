@@ -12,12 +12,13 @@ import { entryDates } from './entries'
 import { MUST_MAX, peopleOf } from './find'
 import { resolveDay } from './levels'
 import { rowsOf } from './reading'
+import type { TargetSlot } from './points/target'
 
 const MINUTE_MS = 60_000 // not-policy: a minute
 
 export interface PollInput { title: string, groupIds: string[], accountIds: string[], must: string[], spaceIds: string[], length: number, slots: { date: string, start: number }[], answersBy: string }
 
-interface FindRow { id: string, title: string, length_minutes: number, created_by: string, answers_by: number, state: PollState, decided_slot_id: string | null, decided_at: number | null, abandoned_at: number | null, outcome_ref: string | null }
+interface FindRow { id: string, title: string, length_minutes: number, created_by: string, answers_by: number, state: PollState, decided_slot_id: string | null, decided_at: number | null, abandoned_at: number | null, outcome_ref: string | null, target_id: string | null, group_refs: string }
 export interface PollSlot { id: string, date: string, start: number, end: number }
 
 const local = async (ms: number) => {
@@ -93,7 +94,7 @@ const isAsked = async (findId: string, accountId: string) =>
   !!await useDb().get(sql`SELECT 1 FROM availability_find_people WHERE find_id = ${findId} AND ${inAccountScope('account_id', accountId)}`)
 
 export interface PollView {
-  poll: { id: string, title: string, length: number, answersBy: number, state: PollState, open: boolean, decidedSlotId: string | null, organiser: string, meetingId: string | null }
+  poll: { id: string, title: string, length: number, answersBy: number, state: PollState, open: boolean, decidedSlotId: string | null, organiser: string, meetingId: string | null, targetId: string | null, groupIds: string[] }
   slots: PollSlot[]
   organiser: boolean
   asked: boolean
@@ -124,7 +125,7 @@ export async function pollView(id: string, viewer: Actor): Promise<PollView> {
   const mine = Object.fromEntries(votes.filter(v => v.account_id === viewer.accountId).map(v => [v.slot_id, v.answer]))
   const names = await useDb().all<{ id: string, name: string | null }>(sql`SELECT id, name FROM core_accounts WHERE id = ${f.created_by}`)
   const view: PollView = {
-    poll: { id, title: f.title, length: f.length_minutes, answersBy: f.answers_by, state: f.state, open: f.state === 'polling' && f.answers_by > nowMs(), decidedSlotId: f.decided_slot_id, organiser: names[0]?.name ?? '', meetingId: f.outcome_ref?.startsWith('availability.meeting:') ? f.outcome_ref.slice('availability.meeting:'.length) : null },
+    poll: { id, title: f.title, length: f.length_minutes, answersBy: f.answers_by, state: f.state, open: f.state === 'polling' && f.answers_by > nowMs(), decidedSlotId: f.decided_slot_id, organiser: names[0]?.name ?? '', meetingId: f.outcome_ref?.startsWith('availability.meeting:') ? f.outcome_ref.slice('availability.meeting:'.length) : null, targetId: f.target_id, groupIds: JSON.parse(f.group_refs) as string[] },
     slots,
     organiser,
     asked,
@@ -167,6 +168,15 @@ export async function decide(unit: UnitView, id: string, slotId: string, actor: 
   unit.announce('availability.poll.decided', { findId: id, from: starts, to: starts + f.length_minutes * MINUTE_MS }, { record: ['availability.find', id] })
   const variables = words(f, { when: await whenOf(slot) })
   await notify(unit, 'availability.poll-decided', { to: (await peopleIds(id)).filter(a => a !== f.created_by).map(accountId => ({ accountId, variables, dedupeKey: `poll-decided:${id}` })) })
+}
+
+/** S10: a decided poll's time, people and groups, for its organiser to turn into something. */
+export async function decidedSlot(id: string, actor: Actor): Promise<TargetSlot> {
+  const f = await organised(id, actor)
+  const slot = f.state === 'decided' ? (await slotsOf(id, f.length_minutes)).find(s => s.id === f.decided_slot_id) : undefined
+  if (!slot) refuse('availability.poll.undecided', 'Decide on a time first.', { status: 409 })
+  const from = instantOfLocal(slot.date, clockOf(slot.start), await theatreTimeZone())
+  return { from, to: from + f.length_minutes * MINUTE_MS, accountIds: await peopleIds(id), groupIds: JSON.parse(f.group_refs) as string[], title: f.title }
 }
 
 /** F8: the organiser gives the poll up; everyone asked is told. */

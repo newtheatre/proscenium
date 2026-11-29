@@ -409,5 +409,10 @@
   "availability.settings.import.refresh.label": "Read each calendar every",
   "availability.settings.import.refresh.help": "How often a connected calendar is read again.",
   "availability.settings.import.max-connections.label": "Calendars per person",
-  "availability.settings.import.max-connections.help": "How many calendars one person may connect."
+  "availability.settings.import.max-connections.help": "How many calendars one person may connect.",
+  "availability.target.turn-into": "Turn into…",
+  "availability.target.opened": "{what} opened in a new tab",
+  "availability.target.failed": "That could not be made",
+  "availability.target.made": "Turned into: {what}",
+  "availability.target.made-other": "Already turned into something"
 }
