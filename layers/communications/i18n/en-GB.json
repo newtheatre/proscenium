@@ -1,0 +1,8 @@
+{
+  "communications.module.name": "Communications",
+  "communications.module.description": "Mailing lists people choose to join, with a record of what they agreed to, and notices to the people who need to know something, such as everyone holding a ticket for a performance.",
+  "communications.sources.production-team": "A production's team",
+  "communications.sources.role-holders": "Everyone holding a role",
+  "communications.sources.ability-holders": "Everyone who can do something",
+  "communications.sources.members": "Every member"
+}

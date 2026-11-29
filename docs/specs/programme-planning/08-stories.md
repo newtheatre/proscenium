@@ -175,6 +175,12 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - **Who (N2, as far as built).** The entry's applicant, while their account stands. An entry with nobody to tell stays owed and says "Nobody to tell yet". The entry's contacts and `programme-planning.entry-contacts` come with `entry_people`.
 - **Deviations.** The two message types are transactional, so there is no `programme-planning.slots` topic to opt out of. Each entry is its own message, rather than one message per person across all their entries.
 
+## As built: keeping unsuccessful entries, PP-24 (29 November 2026)
+
+- **The sweep.** The weekly task `programme-planning.sweep-unsuccessful` (Mondays, 04:20) deletes every declined or withdrawn entry decided longer ago than `programme-planning.retention.unsuccessful`, with its entry windows, needs, slot choices, pencils, placement rows and notice rows, in one unit. Candidates and accepted entries are never touched, and core's performances and productions stay: a withdrawn entry's drafts went when it was withdrawn, and a cancelled performance is core's. The form response is forms' to keep or delete under its own retention.
+- **Shortening.** The setting is `onChange: confirm`, so the settings page asks again before saving, and the next run deletes by the new period.
+- **Not yet:** the confirmation says what will change but not how many entries will go; that needs a way for a setting to state its consequence, which the kit does not have yet.
+
 ## As built: the call page and offered slots, screens 7 and 8 (29 November 2026)
 
 - **`/console/programme/<season>/call`**, "Call and slots", reached from the plan's overview by holders of `plan.manage`. Its first section is the call form: forms' own slot control (`FormsSlotForms`, slot `programme-planning.call`, the season as subject), or, while Forms is off, a line saying to turn it on. Its second is the offered slots.

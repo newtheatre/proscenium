@@ -5,6 +5,9 @@
 import type { UnitView } from '#kit'
 import type { AccountRef } from '#modules/finance'
 
+/** How a part was paid (PAY-09); `card` is a card whose presentation nobody reported, `mixed` more than one way. */
+export type PaidWith = 'cash' | 'contactless' | 'chip-and-pin' | 'card' | 'online' | 'other' | 'mixed'
+
 /** One part of a payment, as its owner is told about it. */
 export interface Part {
   id: string
@@ -15,6 +18,8 @@ export interface Part {
   currency: string
   /** For money recorded as received away from the desk (P-A2), the day it arrived, theatre-local. */
   receivedOn?: string
+  /** How the payment was taken, for a part settled by an answer or as money received. */
+  paidWith?: PaidWith
   /**
    * For a till sale split between people by item: who paid for which of this part's summary lines
    * (by index, and by the line's `key` where the panel gave one), with the address each person gave
