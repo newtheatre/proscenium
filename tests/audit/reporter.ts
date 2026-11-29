@@ -44,10 +44,15 @@ export default class AuditReporter implements Reporter {
       const bare = [...new Set([...baseline.bare.filter(s => !stale.includes(s)), ...added])].sort()
       writeFileSync(FILE, `${JSON.stringify({ ...baseline, bare }, null, 2)}\n`)
       console.log(`\naudit-baseline.json: ${added.length} added, ${stale.length} taken off, ${bare.length} listed.`)
+      const unseen = bare.filter(source => !seen[source])
+      if (unseen.length) console.log(`Listed but not seen in this run: ${unseen.join(', ')}`)
       return
     }
     const covered = Object.values(seen).filter(s => s.bare === 0).length
     console.log(`\nAudit: ${Object.keys(seen).length} sources changed something, ${covered} audited every change, ${baseline.bare.length} listed in ${FILE}.`)
+    // A listed source this run never saw: untested here, or writing only bookkeeping now, so it may come off.
+    const unseen = baseline.bare.filter(source => !seen[source])
+    if (unseen.length) console.log(`Listed but not seen in this run: ${unseen.join(', ')}`)
     if (added.length) console.log(`\n✗ These change something with no audit entry naming a record. Add unit.audit({ action, record }) where the change is made:\n${added.map(s => `    ${s}`).join('\n')}\n  As JSON: ${JSON.stringify(added)}`)
     if (stale.length) console.log(`\n✗ These now audit every change; take them off ${FILE}:\n${stale.map(s => `    ${s}`).join('\n')}`)
     if (added.length || stale.length) process.exitCode = 1

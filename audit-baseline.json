@@ -1,28 +1,4 @@
 {
-  "bare": [
-    "job core.send-notifications",
-    "job core.send-sign-in-link",
-    "job notify.send-ticket",
-    "job training.notify-holders",
-    "listener box-office.follow-guidance",
-    "listener core.queue-webhooks",
-    "listener spaces.tell-approvers",
-    "route POST /api/box-office/orders/link/account",
-    "route POST /api/core/me/inbox/:id/archive",
-    "route POST /api/core/me/inbox/:id/read",
-    "route POST /api/core/me/inbox/read-all",
-    "route POST /api/core/me/passkeys/options",
-    "route POST /api/core/me/reassert/code",
-    "route POST /api/core/me/reassert/options",
-    "route POST /api/core/owner-recovery/options",
-    "route POST /api/core/setup/passkey",
-    "route POST /api/core/setup/start",
-    "route POST /api/core/sign-in/email",
-    "route POST /api/core/sign-in/passkey/options",
-    "route POST /api/payments/webhooks/:account",
-    "task core.sweep-notifications"
-  ],
-  "quiet": [
-    "forms.form.edit"
-  ]
+  "bare": [],
+  "quiet": []
 }
