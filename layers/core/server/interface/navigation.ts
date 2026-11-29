@@ -1,7 +1,7 @@
 // What the shells show and what the guard allows come from one place: the navigation entries that
 // modules which are switched on contribute, plus a settings page generated for each module that
 // has settings. The menu and the guard agree because they read the same declaration.
-import { can, usePoint, STRONGER_SIGN_IN, type Actor, type Decision } from '#kit'
+import { can, usePoint, useSetting, STRONGER_SIGN_IN, type Actor, type Decision } from '#kit'
 import { countOf, shows } from './counts'
 import { enabledModules } from '#kit/modules-store'
 import { useRegistry } from '#kit/registry'
@@ -119,10 +119,24 @@ function item(entry: DeclaredEntry): NavItem {
 }
 
 /** The flat list for a shell without groups, or the grouped sidebar for the console. */
-export async function navigationFor(actor: Actor, shell: ShellName): Promise<{ items: NavItem[], groups: NavGroup[] }> {
+interface ShellTool { id: string, component: string, shells: ShellName[], ability?: string | string[], shellsSetting?: string }
+
+/** The shell's tools the viewer may use, as the components to draw, in the order the modules declare them. */
+export async function shellTools(actor: Actor, shell: ShellName): Promise<{ id: string, component: string }[]> {
+  const out: { id: string, component: string }[] = []
+  for (const { value: tool } of await usePoint<ShellTool>('core.shell-tool')) {
+    const shells = tool.shellsSetting ? (await useSetting(tool.shellsSetting as never) as string[]).filter(s => tool.shells.includes(s as ShellName)) : tool.shells
+    if (!shells.includes(shell) || !holds(await mayOpen(actor, tool))) continue
+    out.push({ id: tool.id, component: tool.component })
+  }
+  return out
+}
+
+export async function navigationFor(actor: Actor, shell: ShellName): Promise<{ items: NavItem[], groups: NavGroup[], tools: { id: string, component: string }[] }> {
   const entries = await allowedEntries(actor, shell)
+  const tools = await shellTools(actor, shell)
   // The console and Admin are grouped; the others are flat lists.
-  if (shell !== 'console' && shell !== 'admin') return { items: entries.map(item).sort(byOrder), groups: [] }
+  if (shell !== 'console' && shell !== 'admin') return { items: entries.map(item).sort(byOrder), groups: [], tools }
   const declared = (await declaredGroups()).filter(g => (g.menu ?? 'console') === shell)
   // Admin's Overview is the shell's home and sits in no group; a module's tabs are on its page.
   const grouped = shell === 'admin' ? entries.filter(e => e.group && !moduleTabOf(e)) : entries
@@ -143,7 +157,7 @@ export async function navigationFor(actor: Actor, shell: ShellName): Promise<{ i
       setup: members.filter(e => e.section === 'setup').map(item).sort(byOrder),
     })
   }
-  return { items: [], groups }
+  return { items: [], groups, tools }
 }
 
 export interface ModuleTab {

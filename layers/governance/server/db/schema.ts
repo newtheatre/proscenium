@@ -4,7 +4,7 @@
 import { integer, text, check, index, primaryKey, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import { sql } from 'drizzle-orm'
 import { col, defineTable } from '#kit/db'
-import { CAPACITIES, DOCUMENT_LIMITS, END_REASONS, LIMITS, SIGN_OFF_KINDS, TERM_RULES, VISIBILITIES } from '../../shared/governance'
+import { CAPACITIES, DOCUMENT_LIMITS, END_REASONS, FEEDBACK_KINDS, FEEDBACK_LIMITS, FEEDBACK_SHELLS, FEEDBACK_STATES, LIMITS, SIGN_OFF_KINDS, TERM_RULES, UPSTREAM_STATES, VISIBILITIES } from '../../shared/governance'
 
 const inList = (values: readonly string[]) => sql.raw(values.map(v => `'${v}'`).join(', '))
 const DAY = sql.raw('\'[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]\'')
@@ -215,4 +215,46 @@ export const signOffs = defineTable('governance_sign_offs', {
   ],
 })
 
-export const tables = { bodies, posts, terms, termEnds, termListings, documents, documentVersions, signOffs }
+// Feedback (GV-10, GV-11): a report from a staff screen and its triage. State changes, so not
+// append-only; the reporter's words and browser go on erasure.
+export const feedback = defineTable('governance_feedback', {
+  id: col.id(),
+  reporterId: col.account('reporter_id', { role: 'subject', onMerge: 'alias' }),
+  kind: col.internal(text('kind', { enum: FEEDBACK_KINDS }).notNull()),
+  body: col.freeText(text('body').notNull()),
+  pagePath: col.internal(text('page_path').notNull()),
+  shell: col.internal(text('shell', { enum: FEEDBACK_SHELLS }).notNull()),
+  module: col.internal(text('module')),
+  userAgent: col.personal(text('user_agent'), { erase: 'clear' }),
+  recentFailures: col.internal(text('recent_failures', { mode: 'json' }).$type<{ method: string, path: string, status: number, at: number }[]>().default(sql`'[]'`), { erase: 'clear' }),
+  state: col.internal(text('state', { enum: FEEDBACK_STATES }).notNull().default('new')),
+  forwardedRef: col.internal(text('forwarded_ref')),
+  triageNote: col.freeText(text('triage_note')),
+  handledBy: col.account('handled_by', { role: 'actor', onMerge: 'alias', nullable: true }),
+  handledAt: col.timestamp('handled_at'),
+  sendWordsUpstream: col.internal(integer('send_words_upstream', { mode: 'boolean' }).notNull().default(false)),
+  upstreamState: col.internal(text('upstream_state', { enum: UPSTREAM_STATES }).notNull().default('not_sent')),
+  upstreamRef: col.internal(text('upstream_ref')),
+  createdAt: col.createdAt(),
+  updatedAt: col.updatedAt(),
+}, {
+  id: 'gvf',
+  realm: 'operational',
+  retention: 'governance.feedback.keep-for',
+  extra: t => [
+    index('governance_feedback_state').on(t.state, t.createdAt),
+    index('governance_feedback_reporter').on(t.reporterId, t.createdAt),
+    check('governance_feedback_handled', sql`(${t.state} = 'new') = (${t.handledAt} IS NULL)`),
+    check('governance_feedback_kind', sql`${t.kind} IN (${inList(FEEDBACK_KINDS)})`),
+    check('governance_feedback_shell', sql`${t.shell} IN (${inList(FEEDBACK_SHELLS)})`),
+    check('governance_feedback_state_list', sql`${t.state} IN (${inList(FEEDBACK_STATES)})`),
+    check('governance_feedback_upstream', sql`${t.upstreamState} IN (${inList(UPSTREAM_STATES)})`),
+    check('governance_feedback_body', sql`length(${t.body}) BETWEEN 1 AND ${sql.raw(String(FEEDBACK_LIMITS.body))}`),
+    check('governance_feedback_path', sql`length(${t.pagePath}) BETWEEN 1 AND ${sql.raw(String(FEEDBACK_LIMITS.pagePath))}`),
+    check('governance_feedback_agent', sql`${t.userAgent} IS NULL OR length(${t.userAgent}) <= ${sql.raw(String(FEEDBACK_LIMITS.userAgent))}`),
+    check('governance_feedback_ref', sql`${t.forwardedRef} IS NULL OR length(${t.forwardedRef}) <= ${sql.raw(String(FEEDBACK_LIMITS.ref))}`),
+    check('governance_feedback_note', sql`${t.triageNote} IS NULL OR length(${t.triageNote}) <= ${sql.raw(String(FEEDBACK_LIMITS.note))}`),
+  ],
+})
+
+export const tables = { bodies, posts, terms, termEnds, termListings, documents, documentVersions, signOffs, feedback }

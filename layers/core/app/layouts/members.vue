@@ -50,6 +50,7 @@ const top = computed<NavigationMenuItem[]>(() => sections.value.map(i => ({ labe
         :aria-label="area"
       />
       <template #right>
+        <ShellToolButtons shell="members" />
         <InboxBell side="members" />
         <AccountMenu />
       </template>

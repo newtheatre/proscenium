@@ -4,6 +4,21 @@ export const VISIBILITIES = ['staff', 'members', 'public'] as const
 export const SIGN_OFF_KINDS = ['approved', 'reviewed-unchanged'] as const
 export type Visibility = typeof VISIBILITIES[number]
 export type SignOffKind = typeof SIGN_OFF_KINDS[number]
+export const FEEDBACK_KINDS = ['bug', 'idea'] as const
+export const FEEDBACK_SHELLS = ['console', 'live', 'members'] as const
+export const FEEDBACK_STATES = ['new', 'acknowledged', 'forwarded', 'done', 'dismissed'] as const
+export const UPSTREAM_STATES = ['not_sent', 'queued', 'sent', 'failed'] as const
+export const FEEDBACK_LIMITS = { body: 4000, pagePath: 500, userAgent: 400, failures: 10, ref: 500, note: 1000 } as const // not-policy: the data model's column limits
+export type FeedbackKind = typeof FEEDBACK_KINDS[number]
+export type FeedbackShell = typeof FEEDBACK_SHELLS[number]
+export type FeedbackState = typeof FEEDBACK_STATES[number]
+/** F2: where a report may move to, from which states. Nothing returns to new. */
+export const FEEDBACK_MOVES: Record<Exclude<FeedbackState, 'new'>, readonly FeedbackState[]> = {
+  acknowledged: ['new'],
+  forwarded: ['new'],
+  done: ['new', 'acknowledged', 'forwarded'],
+  dismissed: ['new', 'acknowledged', 'forwarded'],
+}
 export type DocumentState = 'draft' | 'current' | 'review-due' | 'lapsed' | 'retired'
 
 export const LIMITS = {

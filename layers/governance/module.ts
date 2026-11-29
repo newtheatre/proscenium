@@ -4,7 +4,7 @@
 import { z } from 'zod'
 import { ability, code, defineAbilities, defineFacts, defineModule, defineRecords, defineSettings, event, factDecl, point, setting, task } from '#kit'
 import { tables } from './server/db/schema'
-import { CAPACITIES, END_REASONS, LISTING_DEFAULTS } from './shared/governance'
+import { CAPACITIES, END_REASONS, FEEDBACK_KINDS, FEEDBACK_SHELLS, LISTING_DEFAULTS } from './shared/governance'
 
 const change = 'governance.settings.manage'
 const documentEvent = z.object({ documentId: z.string(), kind: code(), recordType: code().nullable(), recordId: z.string().nullable() })
@@ -24,6 +24,9 @@ export default defineModule({
     'committee.out-of-date-notice': setting.boolean({ default: true, change, audience: 'staff' }),
     'documents.default-review': setting.duration({ default: '1y', min: '1mo', max: '5y', units: ['month', 'year'], change, audience: 'staff' }),
     'documents.due-warning': setting.duration({ default: '30d', min: '1d', max: '6mo', units: ['day', 'week', 'month'], change, audience: 'staff' }),
+    'feedback.shells': setting.list({ of: 'choice', default: ['console', 'live'], options: [...FEEDBACK_SHELLS], change, audience: 'staff' }),
+    'feedback.per-day': setting.integer({ default: 10, min: 1, max: 100, change, audience: 'staff' }),
+    'feedback.keep-for': setting.duration({ default: '2y', min: '1mo', max: '7y', units: ['month', 'year'], change, audience: 'staff', onChange: 'confirm' }),
   }),
 
   records: defineRecords('governance', {
@@ -31,6 +34,7 @@ export default defineModule({
     post: { table: 'governance_posts', parent: 'governance.body' },
     term: { table: 'governance_terms', parent: 'governance.post', owner: 'account_id' },
     document: { table: 'governance_documents' },
+    feedback: { table: 'governance_feedback', owner: 'reporter_id' },
   }),
 
   // Part 6. No preset role (R-03): these map onto Identity's existing keys and onto the two facts.
@@ -47,6 +51,8 @@ export default defineModule({
     'document.manage': ability({ grantAt: ['site'], implies: ['document.view', 'document.upload'] }),
     'document.sign-off': ability({ on: 'governance.document', implies: ['document.view'] }),
     'document.publish': ability({ on: 'governance.document', risk: 'privileged', implies: ['document.view'] }),
+    // GV-11: reading every report is audited as a read and never asks for a fresh sign-in; moving one does.
+    'feedback.triage': ability({ grantAt: ['site'], risk: 'privileged', audit: 'read' }),
   }),
 
   // Part 3, "Authority". Both open the members' area and may be pinned to one body or one post.
@@ -90,6 +96,8 @@ export default defineModule({
       // Announced by the daily task, so up to a day late: nothing may decide on them.
       'governance.document.review-due': event({ version: 1, payload: z.object({ documentId: z.string(), kind: code(), nextReviewOn: code() }), internal: true }),
       'governance.document.lapsed': event({ version: 1, payload: documentEvent, internal: true }),
+      // F3: carries no words or path; a receiver reads the report through the API under feedback.triage.
+      'governance.feedback.received': event({ version: 1, payload: z.object({ feedbackId: z.string(), kind: z.enum(FEEDBACK_KINDS), shell: z.enum(FEEDBACK_SHELLS), module: code().nullable() }), internal: false }),
     },
   },
 
@@ -110,8 +118,11 @@ export default defineModule({
     'core.navigation': [
       { id: 'governance.committee', menu: 'console', group: 'governance', section: 'everyday', to: '/console/governance', match: '/console/governance', icon: 'i-lucide-landmark', ability: 'governance.term.view', order: 10 },
       { id: 'governance.documents', menu: 'console', group: 'governance', section: 'everyday', to: '/console/governance/documents', match: '/console/governance/documents', icon: 'i-lucide-file-text', ability: 'governance.document.view', order: 20 },
+      { id: 'governance.feedback', menu: 'console', group: 'governance', section: 'everyday', to: '/console/governance/feedback', match: '/console/governance/feedback', icon: 'i-lucide-message-square-warning', ability: 'governance.feedback.triage', order: 30 },
       { id: 'governance.mine', menu: 'account', group: 'theatre', to: '/account/posts', icon: 'i-lucide-landmark', ability: 'signed-in', order: 38, count: 'governance.mine', hideEmpty: true },
     ],
+    // GV-10: the feedback button, in the shells the theatre chose (console and live by default).
+    'core.shell-tool': [{ id: 'governance.feedback', component: 'GovernanceFeedbackButton', shells: ['console', 'live', 'members'], shellsSetting: 'governance.feedback.shells' }],
     'core.public-component': [
       { id: 'committee', component: 'GovernanceCommittee', alias: 'committee', description: 'Who runs the theatre: every listed body with its posts in order, each post\'s address, and its holders named only with their agreement.' },
       { id: 'post', component: 'GovernancePost', alias: 'post', description: 'One post inline, by its key (of="treasurer"): who holds it (field="holder", the default), its name (field="name") or its address (field="address").' },

@@ -193,3 +193,48 @@ date it was told for, so a sign-off that moves the date makes it due to be told 
 the task twice tells nobody twice. Retired documents are never told. Filing a version and signing off
 announce `governance.document.filed` and `governance.document.signed-off`. None of these events
 leaves for a webhook.
+
+## Feedback, server side (GV-10, GV-11; F1 to F3)
+
+`POST /api/governance/feedback` takes a kind (bug or idea), the words, the page's path, the shell,
+the module and up to ten recent failed requests (method, path, status, time). Paths keep no query
+string or fragment. The server adds the browser's user agent. A shell not in
+`governance.feedback.shells` (console and live by default) is refused. A person may send
+`governance.feedback.per-day` reports (10 by default) in any rolling day: the next is refused,
+saying how long until another may be sent. Each report announces `governance.feedback.received`
+with its id, kind, shell and module only.
+
+`GET /api/governance/feedback` (`governance.feedback.triage`, privileged, every read audited) lists
+new reports first, then the rest newest first, with the reporter's name and who handled each.
+`POST .../feedback/[id]/triage` moves a report: from new to acknowledged, forwarded (with a link),
+done or dismissed; from acknowledged or forwarded to done or dismissed; never back to new. The move is
+conditional on the state it comes from, so a second triager acting on the same report is told it has
+moved. The first move records who handled it and when. Reports are deleted after
+`governance.feedback.keep-for` (2 years by default) by the core retention sweep; erasure redacts the
+words and the triage note and clears the user agent and failures.
+
+**Deviations.** Sending needs only a sign-in, not a `governance.feedback.send` ability: the button
+shows only in the shells the theatre chose, which are staff shells by default, and the daily limit
+bounds it. The event leaves out the page path, which the kit's payload rules do not allow as free
+text; a receiver reads it through the API. Moving a report asks for a fresh sign-in; reading the
+queue does not. The path is not yet checked against the site's routes.
+
+## Feedback screens (GV-10, GV-11)
+
+**Send feedback** is a button in the top bar of each shell the theatre chose (`governance.feedback.shells`:
+the console and Live pages by default; the members' area may be added). It opens a sheet, from the
+bottom on a phone: the kind (something is wrong, or an idea) and the words. The page's path and module
+and the last ten failed requests on this page go with it. Sending closes the sheet with a toast and
+leaves the screen as it was, so a live screen is never interrupted. The button is a kit shell tool
+(`core.shell-tool`, see `docs/kit/interface.md`).
+
+**Feedback** in the console (`/console/governance/feedback`, `governance.feedback.triage`) lists the
+reports with a state filter. Each row shows the words, the kind, who sent it, the page and when, then
+what had just failed, where it was forwarded, who handled it and the browser. A row's menu offers only
+the moves its state allows; Forward asks for a link.
+
+`tests/e2e/governance-feedback.spec.ts` sends a report from the console's bar (refused empty first)
+and acknowledges it then marks it done in the queue, with axe on each screen.
+
+**Not yet:** a home card for new reports, and the members' area is off until a theatre adds it.
+

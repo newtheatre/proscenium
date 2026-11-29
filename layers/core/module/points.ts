@@ -94,6 +94,18 @@ export const points = {
       hideEmpty: z.boolean().optional(),
     }).strict().refine(e => !e.hideEmpty || e.count !== undefined, { message: 'hideEmpty needs a count', path: ['hideEmpty'] }),
   }),
+  // A button at the top of a shell's pages, such as Governance's "Send feedback", drawn by the module's
+  // own component. `shellsSetting` names a list setting whose values narrow the shells it shows in.
+  'core.shell-tool': point({
+    kind: 'data',
+    schema: z.object({
+      id: z.string(),
+      component: z.string(),
+      shells: z.array(z.enum(['account', 'members', 'console', 'admin', 'live'])).min(1),
+      ability: ability.optional(),
+      shellsSetting: z.string().optional(),
+    }).strict(),
+  }),
   // A card on a home page: one fact and one action, drawn by the module's own component. Cards are
   // sorted overdue, today, information, and a card whose count is zero is not shown.
   'core.home-card': point({
