@@ -16,7 +16,7 @@ export default defineModule({
   manifest: 1,
   since: '0.1.0',
   stability: 'experimental',
-  requires: ['productions', 'spaces', 'occupancy', 'availability', 'calendar-feed'],
+  requires: ['productions', 'spaces', 'occupancy', 'availability', 'calendar-feed', 'person-busy'],
 
   // Part 6. Every number is a proposed default for the workshops.
   settings: defineSettings('rehearsals', {
@@ -105,5 +105,8 @@ export default defineModule({
     // My account lists My rehearsals once the person has a call to go to.
     'core.count': [{ id: 'rehearsals.mine', file: 'mine' }],
     'core.calendar-feed': [{ id: 'rehearsals.calls', file: 'calls', from: ['core_productions.title', 'core_terms.label', 'core_venues.name', 'core_spaces.name'] }],
+    // F3: published calls are commitments for other planners' warnings; each unit is a group to plan for.
+    'core.person-busy': [{ id: 'rehearsals.calls', file: 'calls' }],
+    'availability.group': [{ id: 'rehearsals.units', file: 'units' }],
   },
 })

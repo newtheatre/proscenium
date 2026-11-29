@@ -116,5 +116,6 @@
   "rehearsals.mine.running-order": "Running order",
   "rehearsals.mine.notes": "Notes",
   "rehearsals.mine.not-found": "Call not found",
-  "rehearsals.mine.not-found-description": "You are not called to this rehearsal, or it ended more than a week ago."
+  "rehearsals.mine.not-found-description": "You are not called to this rehearsal, or it ended more than a week ago.",
+  "rehearsals.person-busy.call": "Rehearsal call"
 }

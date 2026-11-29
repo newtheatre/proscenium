@@ -1,6 +1,7 @@
 // What the call routes take (part 4, "Routes"): making or changing a rehearsal call, its room or place.
 import { z } from 'zod'
 import { id, words } from './fields'
+import type { CallWarning } from './warnings'
 
 const instant = z.number().int().positive()
 
@@ -58,4 +59,4 @@ export const scheduleInput = z.object({
 }).strict().refine(v => v.lastDate >= v.firstDate, { message: 'The last day is on or after the first.', path: ['lastDate'] })
 export type ScheduleInput = z.infer<typeof scheduleInput>
 
-export interface CallAnswer { callId: string, roomState: 'none' | 'requested' | 'confirmed' | 'lost' }
+export interface CallAnswer { callId: string, roomState: 'none' | 'requested' | 'confirmed' | 'lost', warnings: CallWarning[] }

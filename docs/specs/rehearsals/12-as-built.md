@@ -57,7 +57,7 @@ What the code does, slice by slice, and where it departs from parts 1 to 9.
 - **The sweep.** The task is `rehearsals.sweep-calls`, every 15 minutes, since the kit names tasks verb and noun (part 3 calls it `rehearsals.sweep`). Published calls whose end has passed become Done. Drafts whose start passed more than `rehearsals.drafts.expire-after` ago are deleted with their running order, people and room booking. Each is audited.
 - **Reminders (N4).** Everyone called gets `rehearsals.call.reminder` (optional, topic `rehearsals.calls`) once their own call time is within `rehearsals.reminders.before`; zero sends none. One per call time, so a moved call reminds again.
 - **The nudge (A2).** With `rehearsals.calls.ask-to-confirm` on, a person who has not answered gets `rehearsals.call.confirm-nudge` once, within 48 hours of the call.
-- **Not yet.** Flagging an unconfirmed room (B6) arrives with the warnings; the M1 and M2 screens with the members' pages.
+- **Not yet.** The M1 and M2 screens arrive with the members' pages. B6 is in the warnings slice below.
 
 ## My rehearsals pages (M1, M2; RH-31, RH-32), 29 November 2026
 
@@ -66,3 +66,16 @@ What the code does, slice by slice, and where it departs from parts 1 to 9.
 - **M2.** One call in full: the day, the person's own time and the place as facts, the running order, the notes, a banner when it was cancelled or changed since last seen, and the same answer buttons. Who else is called is not shown yet.
 - **Undo.** The response route also takes `none`, which Undo sends to take back a "seen".
 - **Calendar feed.** Rehearsals now requires the support module `calendar-feed`, so the feed it contributes to is on whenever Rehearsals is.
+
+## Warnings, unconfirmed rooms and what Rehearsals gives back (RH-17, RH-22, RH-23, RH-36, RH-50; W1 to W7, B6, F2, F3), 29 November 2026
+
+- **Where warnings appear.** Making a call, changing one and changing its lineup each return `warnings` beside the answer, worked out for the call as saved. Each is `{ rule, accountId, level?, labelKey?, from?, to?, hours? }`, and none ever refuses. Changing a unit's people (U5) changes its draft calls without recounting their warnings; the next save of the call recounts them.
+- **W1, W5.** Outside the rehearsal period by the call's local start date; ending after `rehearsals.calls.latest-end` on that date.
+- **W2 (F2).** One `levels()` read for everyone called, over the call, as the person saving it. Busy over a person's own time warns with `level: 'busy'` and sets `clash`; maybe warns with `level: 'maybe'` and does not. Someone the saver may not plan for gets no warning, as Availability rules.
+- **W3.** `personsBusy` for everyone called. It leaves out this call, and Availability's stated busy time, which is W2 already. Each overlap warns with the contributor's `labelKey` only, and sets `clash`. Rehearsals now requires the support module `person-busy`.
+- **W4.** A person's own hours across this production's draft and published calls starting that local day, this one included, against `rehearsals.calls.max-hours-a-day`, with `hours` to one decimal place.
+- **W6, W7.** `ageStatuses` on the call's date. Under 18 gives W6 always. W7 is given only once `core.under-18.latest-finish` is set and the person's own time ends after it. The schedule read adds `clash` and `underEighteen` to each person only for holders of `rehearsals.schedule.manage`.
+- **Clash.** Each save rewrites `clash` for everyone on the call: set for W2 busy or W3, cleared otherwise.
+- **B6.** The sweep finds published calls whose room is still `requested` inside `rehearsals.rooms.warn-before`, and tells their schedule managers once (`rehearsals.manager.room-unconfirmed`, transactional, deduplicated per call). The schedule read flags such a call with `roomUnconfirmed`.
+- **F3.** Published calls go to `core.person-busy` (`rehearsals.calls`), each person over their own time: kind `rehearsal`, firm, label `rehearsals.person-busy.call`, record the call. Each active unit of an active breakdown is an `availability.group` (`rehearsals.unit:<id>`), listed for and planned by the production's schedule managers. A person's groups show as "Production: unit", planned by the stage managers. No module contributes a production team group yet, so a person called directly and in no unit gives W2 only to a saver holding `availability.find.anyone`.
+- **Not yet.** The planner's wording of warnings (P1, P2) and the Availability target (Find a time to a draft call) arrive with the planner.

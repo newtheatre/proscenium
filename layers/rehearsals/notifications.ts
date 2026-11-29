@@ -71,6 +71,20 @@ export const notificationTypes = [{
   variables: { ...aboutCall, person: text, note: text },
   wording: { 'en-GB': { subject: 'Cannot come: {{ person }}, {{ call }}', body: '{{ person }} cannot make **{{ call }}** ({{ production }}, {{ when }}).\n\n{{ note }}\n\nThey are still called; you decide what changes.', action: 'Open the call' } },
 }, {
+  // B6: a published call's room is still awaiting a decision close to the day; once per call.
+  id: 'rehearsals.manager.room-unconfirmed',
+  category: 'transactional' as const,
+  ...members,
+  link: managerLink,
+  variables: { ...aboutCall, room: text },
+  wording: {
+    'en-GB': {
+      subject: 'Room not confirmed: {{ call }}, {{ when }}',
+      body: 'The room for **{{ call }}** ({{ production }}, {{ when }}) is still waiting for a decision: {{ room }} has not been confirmed.\n\nThe people called see "room to be confirmed". Ask whoever manages the room, or choose another room or time.',
+      action: 'Open the call',
+    },
+  },
+}, {
   // B5: a call's room was declined, expired, bumped or cancelled; the people called are not told.
   id: 'rehearsals.manager.room-lost',
   category: 'transactional' as const,
