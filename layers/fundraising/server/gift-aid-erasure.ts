@@ -1,6 +1,6 @@
 // E2: a declaration that covered a claimed gift is kept for HMRC until the Gift Aid retention has
 // passed after the accounting year of the last such gift; one that never did is anonymised at once.
-import { nowMs, today, useSetting, type UnitView } from '#kit'
+import { first, nowMs, today, useSetting, type UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
 import { financeYearOf } from '#modules/finance'
 
@@ -29,6 +29,9 @@ export async function sweepDeclarations(unit: UnitView): Promise<void> {
   const yearEnd = `date((CAST(substr(${last}, 1, 4) AS INTEGER) + (substr(${last}, 6) >= ?1)) || '-' || ?1, '-1 day')`
   const due = `SELECT e.declaration_id FROM fundraising_declaration_erasures e WHERE coalesce(date(${yearEnd}, '+' || ?2 || ' days') < ?3, 1)`
   const params = [starts, days, await today()]
+  const count = (await first<{ n: number }>(`SELECT count(*) AS n FROM (${due})`, ...params))?.n ?? 0
+  if (!count) return
   unit.add({ sql: `UPDATE fundraising_declarations SET ${ANONYMISE} WHERE id IN (${due})`, params })
   unit.add({ sql: `DELETE FROM fundraising_declaration_erasures WHERE declaration_id IN (${due})`, params })
+  unit.audit({ action: 'erase', detail: { giftAidDeclarations: count } })
 }
