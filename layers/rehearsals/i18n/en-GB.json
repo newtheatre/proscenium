@@ -220,5 +220,14 @@
   "rehearsals.planner.copied.other": "{count} calls copied to next week as drafts",
   "rehearsals.planner.copied-warnings.one": "1 warning: open the call to see it.",
   "rehearsals.planner.copied-warnings.other": "{count} warnings: open the calls to see them.",
-  "rehearsals.planner.copy-failed": "The week could not be copied."
+  "rehearsals.planner.copy-failed": "The week could not be copied.",
+  "rehearsals.console.title": "Rehearsals this week",
+  "rehearsals.console.description": "Every production's rehearsal calls. Open a call to see it in its production's planner.",
+  "rehearsals.console.this-week": "This week",
+  "rehearsals.console.empty": "No rehearsal calls this week.",
+  "rehearsals.console.show.label": "Show",
+  "rehearsals.console.show.all": "Every call",
+  "rehearsals.console.show.unconfirmed": "Rooms not yet confirmed",
+  "rehearsals.console.show.lost": "Rooms lost",
+  "rehearsals.navigation.week.label": "Rehearsals this week"
 }

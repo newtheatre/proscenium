@@ -7,7 +7,7 @@ import AxeBuilder from '@axe-core/playwright'
 
 const stamp = Date.now() % 1_000_000
 const grants = (abilities: string[]) => abilities.map(ability => ({ ability, via: 'test' }))
-const manager = { kind: 'person', accountId: 'acc_e2eowner', name: 'Browser Tests', assurance: 'strong', reassertedAt: Date.now(), facts: ['core.member'], grants: grants(['core.modules.manage', 'core.settings.manage', 'core.production.create', 'productions.team.view', 'productions.team.manage', 'productions.position.manage', 'rehearsals.schedule.manage', 'rehearsals.settings.manage']) }
+const manager = { kind: 'person', accountId: 'acc_e2eowner', name: 'Browser Tests', assurance: 'strong', reassertedAt: Date.now(), facts: ['core.member'], grants: grants(['rehearsals.schedule.view', 'core.modules.manage', 'core.settings.manage', 'core.production.create', 'productions.team.view', 'productions.team.manage', 'productions.position.manage', 'rehearsals.schedule.manage', 'rehearsals.settings.manage']) }
 const output = fileURLToPath(new URL('../../.output', import.meta.url))
 const as = (actor: object) => ({ extraHTTPHeaders: { 'x-test-actor': JSON.stringify(actor) } })
 let writes = 0
@@ -78,4 +78,20 @@ test('makes a call on a day, sees it as a draft, and issues the week\'s call she
   await expect(page.getByText('The studio')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Print' })).toBeVisible()
   await noViolations(page)
+})
+
+test('lists the call in the console\'s Rehearsals this week, and opens it in the planner', async ({ page }) => {
+  await visit(page, `/console/rehearsals?week=${monday}`)
+  await expect(page.getByRole('heading', { name: 'Rehearsals this week', level: 1 })).toBeVisible()
+  const call = page.getByRole('link', { name: new RegExp(`The Tempest ${stamp}: Rehearsal, Act 1 blocking`) })
+  await expect(call).toBeVisible()
+  await noViolations(page)
+  await page.getByRole('combobox', { name: 'Show' }).click()
+  await page.getByRole('option', { name: 'Rooms lost' }).click()
+  await expect(call).toBeHidden()
+  await page.getByRole('combobox', { name: 'Show' }).click()
+  await page.getByRole('option', { name: 'Every call' }).click()
+  await call.click()
+  await expect(page).toHaveURL(/tab=rehearsals\.rehearsals/)
+  await expect(page.getByRole('dialog').getByRole('heading', { name: 'Call', exact: true })).toBeVisible()
 })
