@@ -38,6 +38,7 @@ export async function followRoom(unit: UnitView, callId: string): Promise<void> 
     WHERE id = ${call.id} AND room_state = ${call.room_state} AND room_lost_reason IS ${call.room_lost_reason} AND bookable_id = ${call.bookable_id}
       AND starts_at = ${call.starts_at} AND ends_at = ${call.ends_at}`)
     .expect(1, { code: 'rehearsals.call.changed', reason: 'The call changed while its room was being followed.' })
+  unit.audit({ action: 'update', record: ['rehearsals.call', call.id], detail: { roomState: now.state } })
   if (now.state !== 'lost') return
   unit.announce('rehearsals.call.room-lost', { callId: call.id, productionId: call.production_id, reason: now.reason! }, { record: ['rehearsals.call', call.id] })
   const managers = await holdersOf('rehearsals.schedule.manage', ['rehearsals.call', call.id])

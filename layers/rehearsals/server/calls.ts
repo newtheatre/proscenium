@@ -138,6 +138,7 @@ export async function publishCall(unit: UnitView, call: Call): Promise<void> {
   unit.add(sql`UPDATE rehearsals_calls SET state = 'published', published_at = ${at}, updated_at = ${at} WHERE id = ${call.id} AND state = 'draft' AND starts_at > ${at}`)
     .expect(1, { code: 'rehearsals.call.not-draft', reason: 'This call has started or changed, so it was not published.', remedy: 'Reload it.' })
   unit.announce('rehearsals.call.published', { callId: call.id, productionId: call.productionId, kindSlug: kind.slug, startsAt: call.startsAt, endsAt: call.endsAt, sheetId: null }, { record: ['rehearsals.call', call.id] })
+  unit.audit({ action: 'update', record: ['rehearsals.call', call.id], detail: { published: true } })
 }
 
 /** Published to Cancelled, before its end, with a note for the people called; the room is given up (B3). */
