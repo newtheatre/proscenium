@@ -14,6 +14,8 @@ export const SETUP_COOKIE = '__Host-proscenium-setup'
 export const PROVIDER_COOKIE = '__Host-proscenium-provider'
 /** A provider identity waiting for its address to be proven by emailed code (MS3), sealed. */
 export const PROVIDER_LINK_COOKIE = '__Host-proscenium-provider-link'
+/** Carries a calendar consent's state, nonce, verifier and account between the redirect and the callback (ID-48), sealed. */
+export const CONSENT_COOKIE = '__Host-proscenium-consent'
 
 // The return path after signing in is checked in shared code, so pages apply the same rule.
 export { safeNext } from '../../shared/next'

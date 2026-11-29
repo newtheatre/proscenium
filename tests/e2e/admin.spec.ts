@@ -268,7 +268,8 @@ test.describe('sign-in providers', () => {
     await expect(page.getByRole('tab', { name: 'Providers' })).toHaveAttribute('aria-selected', 'true')
     await page.getByRole('button', { name: 'Manage Google' }).click()
     const panel = page.getByRole('dialog')
-    await expect(panel.getByLabel('Redirect URI')).toHaveValue(/\/api\/core\/sign-in\/google\/callback$/)
+    await expect(panel.getByLabel('Redirect URI', { exact: true })).toHaveValue(/\/api\/core\/sign-in\/google\/callback$/)
+    await expect(panel.getByLabel('Redirect URI for calendars')).toHaveValue(/\/api\/core\/calendar-consent\/google\/callback$/)
     await expect(panel.getByText('Save the client ID and secret before putting it in use.')).toBeVisible()
     // Both are needed, said beside each field.
     await panel.getByRole('button', { name: 'Save', exact: true }).click()
