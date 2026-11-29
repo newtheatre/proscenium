@@ -18,7 +18,7 @@ export async function bundleSchema(modules: Loaded[], owner: Owner): Promise<str
     naming: `${owner}.[ext]`,
     target: 'node',
     format: 'esm',
-    external: ['drizzle-orm', 'drizzle-orm/*', 'zod', 'h3', 'jiti'],
+    external: ['drizzle-orm', 'drizzle-orm/*', 'zod', 'h3', 'jiti', 'nuxt/server'],
     plugins: [{
       name: 'kit-alias',
       setup(build) {
