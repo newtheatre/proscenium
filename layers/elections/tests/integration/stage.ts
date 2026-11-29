@@ -58,7 +58,7 @@ export async function req<T = any>(method: string, path: string, body?: object, 
   const r = await handle(new Request(`https://test${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }))
   return { status: r.status, body: await r.json() as T }
 }
-export const run = () => inContext(() => advance())
+export const run = () => inContext(() => advance(createUnit().view(), { dueAt: nowMs() }) as Promise<void>)
 export const at = (offset: number) => setClock(NOW + offset)
 
 /** An election in voting: each contest as given, with valid candidates by these ballot names. */
