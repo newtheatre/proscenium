@@ -47,6 +47,10 @@ export interface Invoice {
   issuedBy: string | null
   issuedAt: number | null
   createdAt: number
+  returnedNote: string
+  pdfFileId: string | null
+  /** The kind of the last allocation that was not a reversal: what settled it, once closed. */
+  settledBy: 'payment' | 'credit' | 'write_off' | null
 }
 
 export interface Line {
@@ -70,7 +74,8 @@ export const COLUMNS = `i.id, i.direction, i.kind, i.credits_id AS creditsId, i.
   i.supplied_on AS suppliedOn, i.currency, i.net_minor AS netMinor, i.tax_minor AS taxMinor, i.total_minor AS totalMinor,
   i.allocated_minor AS allocatedMinor, i.state, i.notes, i.internal_note AS internalNote, i.source_module AS sourceModule,
   i.source_type AS sourceType, i.source_id AS sourceId, i.posting_id AS postingId, i.version, i.created_by AS createdBy,
-  i.issued_by AS issuedBy, i.issued_at AS issuedAt, i.created_at AS createdAt`
+  i.issued_by AS issuedBy, i.issued_at AS issuedAt, i.created_at AS createdAt, i.returned_note AS returnedNote, i.pdf_file_id AS pdfFileId,
+  (SELECT a.kind FROM invoicing_allocations a WHERE a.invoice_id = i.id AND a.kind <> 'reversal' ORDER BY a.created_at DESC, a.id DESC LIMIT 1) AS settledBy`
 
 const changed = { code: 'invoicing.invoice.changed', reason: 'Someone else changed this invoice a moment ago.', remedy: 'Reload it and try again.' }
 
@@ -103,29 +108,38 @@ export async function draftChoices() {
   }
 }
 
-interface Worked { lines: (Omit<Line, 'id' | 'ownerKey'>)[], netMinor: number, taxMinor: number }
+export interface Worked { lines: (Omit<Line, 'id' | 'ownerKey'>)[], netMinor: number, taxMinor: number }
+
+interface LineRules { registered: boolean, defaultTaxCode: string, accounts: Set<string>, rates: Map<string, number>, partyTaxCode: string | null, accountReason: string }
+interface LineIn { description: string, quantityMilli: number, unitMinor: number, accountId: string, taxCode?: string, productionId?: string | null }
+
+export function lineRules(choices: { registered: boolean, defaultTaxCode: string, accounts: { id: string }[], taxCodes: { code: string, rateBp: number }[] }, partyTaxCode: string | null, accountReason: string): LineRules {
+  return { registered: choices.registered, defaultTaxCode: choices.defaultTaxCode, accounts: new Set(choices.accounts.map(a => a.id)), rates: new Map(choices.taxCodes.map(c => [c.code, c.rateBp])), partyTaxCode, accountReason }
+}
+
+/** A line's account and VAT code checked (I-05, I-06, I-07), and its net and the rate's VAT worked out. */
+export function workLine(rules: LineRules, line: LineIn, position: number) {
+  if (!rules.accounts.has(line.accountId)) refuse('invoicing.line.account', rules.accountReason, { status: 422, fields: { [`lines.${position}.accountId`]: 'invoicing.line.account' } }) // not-policy: HTTP status
+  let taxCode = 'none'
+  if (rules.registered) {
+    taxCode = line.taxCode ?? rules.partyTaxCode ?? rules.defaultTaxCode
+    if (!rules.rates.has(taxCode)) refuse('invoicing.tax-code-needed', 'Choose a VAT rate for every line.', { status: 422, fields: { [`lines.${position}.taxCode`]: 'invoicing.tax-code-needed' } }) // not-policy: HTTP status
+  }
+  const taxRateBp = rules.rates.get(taxCode) ?? 0
+  const netMinor = lineNet(line.quantityMilli, line.unitMinor)
+  return { position, description: line.description, quantityMilli: line.quantityMilli, unitMinor: line.unitMinor, netMinor, taxCode, taxRateBp, taxMinor: lineTax(netMinor, taxRateBp), accountId: line.accountId, productionId: line.productionId ?? null }
+}
+
+export const workedOf = (lines: Worked['lines']): Worked => ({ lines, netMinor: lines.reduce((n, l) => n + l.netMinor, 0), taxMinor: lines.reduce((n, l) => n + l.taxMinor, 0) })
 
 /** Works out each line's net and VAT on the server, checking accounts and codes (I-05, I-06, I-07, I-42). */
 async function work(input: DraftInput, partyTaxCode: string | null): Promise<Worked> {
-  const choices = await draftChoices()
-  const accounts = new Set(choices.accounts.map(a => a.id))
-  const rates = new Map(choices.taxCodes.map(c => [c.code, c.rateBp]))
-  const lines = input.lines.map((line, position) => {
-    if (!accounts.has(line.accountId)) refuse('invoicing.line.account', 'Choose one of the income accounts invoices post to.', { status: 422, fields: { [`lines.${position}.accountId`]: 'invoicing.line.account' } })
-    let taxCode = 'none'
-    if (choices.registered) {
-      taxCode = line.taxCode ?? partyTaxCode ?? choices.defaultTaxCode
-      if (!rates.has(taxCode)) refuse('invoicing.tax-code-needed', 'Choose a VAT rate for every line.', { status: 422, fields: { [`lines.${position}.taxCode`]: 'invoicing.tax-code-needed' } })
-    }
-    const taxRateBp = rates.get(taxCode) ?? 0
-    const netMinor = lineNet(line.quantityMilli, line.unitMinor)
-    return { position, description: line.description, quantityMilli: line.quantityMilli, unitMinor: line.unitMinor, netMinor, taxCode, taxRateBp, taxMinor: lineTax(netMinor, taxRateBp), accountId: line.accountId, productionId: line.productionId ?? null }
-  })
-  return { lines, netMinor: lines.reduce((n, l) => n + l.netMinor, 0), taxMinor: lines.reduce((n, l) => n + l.taxMinor, 0) }
+  const rules = lineRules(await draftChoices(), partyTaxCode, 'Choose one of the income accounts invoices post to.')
+  return workedOf(input.lines.map((line, position) => workLine(rules, line, position)))
 }
 
 /** The party's columns: a person's account (their name, the party row's address) or a one-off name. */
-async function partyOf(input: DraftInput): Promise<{ module: string | null, id: string | null, accountId: string | null, name: string, address: string, email: string | null, taxCode: string | null }> {
+export async function partyOf(input: Pick<DraftInput, 'party' | 'billToName' | 'billToAddress' | 'billToEmail'>): Promise<{ module: string | null, id: string | null, accountId: string | null, name: string, address: string, email: string | null, taxCode: string | null }> {
   if (input.party.kind === 'one-off') {
     if (!input.billToName) refuse('invoicing.invoice.party', 'Give the name the invoice is made out to.', { status: 422, fields: { billToName: 'invoicing.invoice.party' } })
     return { module: null, id: null, accountId: null, name: input.billToName!, address: input.billToAddress, email: input.billToEmail ?? null, taxCode: null }
@@ -138,7 +152,7 @@ async function partyOf(input: DraftInput): Promise<{ module: string | null, id: 
   return { module: 'core', id: accountId, accountId, name: input.billToName || await accountLabel(accountId), address: input.billToAddress || party?.address || '', email, taxCode: party?.defaultTaxCode ?? null }
 }
 
-function writeLines(unit: UnitView, invoiceId: string, worked: Worked): void {
+export function writeLines(unit: UnitView, invoiceId: string, worked: Worked): void {
   unit.add({ sql: "DELETE FROM invoicing_lines WHERE invoice_id IN (SELECT id FROM invoicing_invoices WHERE id = ? AND state = 'draft')", params: [invoiceId] })
   if (!worked.lines.length) return
   unit.insertSet(lineTable, worked.lines.map(l => ({ invoiceId, ...l, ownerKey: null, performanceId: null, budgetLineId: null, budgetRequestId: null })))
@@ -198,17 +212,18 @@ export async function dueFrom(invoice: Invoice, issueOn: string): Promise<string
 }
 
 /** The shown state (part 3): draft, issued, part paid, paid, credited, written off or settled; overdue beside. */
-export function shownState(invoice: Pick<Invoice, 'state' | 'allocatedMinor' | 'totalMinor' | 'dueOn'>, on: string): { label: string, overdueDays: number } {
-  const overdueDays = invoice.state === 'open' && invoice.dueOn && invoice.dueOn < on ? daysBetween(invoice.dueOn, on) : 0
+export function shownState(invoice: Pick<Invoice, 'kind' | 'state' | 'allocatedMinor' | 'totalMinor' | 'dueOn' | 'settledBy'>, on: string): { label: string, overdueDays: number } {
+  const overdueDays = invoice.kind === 'invoice' && invoice.state === 'open' && invoice.dueOn && invoice.dueOn < on ? daysBetween(invoice.dueOn, on) : 0
   if (invoice.state === 'draft') return { label: 'draft', overdueDays: 0 }
-  if (invoice.state === 'closed') return { label: 'paid', overdueDays: 0 }
+  if (invoice.kind === 'credit_note') return { label: invoice.state === 'open' ? 'to-give-back' : 'credit-note', overdueDays: 0 }
+  if (invoice.state === 'closed') return { label: invoice.settledBy === 'write_off' ? 'written-off' : invoice.settledBy === 'credit' ? 'credited' : 'paid', overdueDays: 0 }
   return { label: invoice.allocatedMinor > 0 ? 'part-paid' : 'issued', overdueDays }
 }
 
 const DAY_MS = 86_400_000 // not-policy: a calendar day of UTC dates
 
 /** Whole calendar days from one theatre-local date to a later one. */
-function daysBetween(from: string, to: string): number {
+export function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS)
 }
 
@@ -232,6 +247,7 @@ export async function powersOn(actor: Actor, invoice: Invoice) {
   return {
     canEdit: invoice.state === 'draft' && (await can(actor, 'invoicing.invoice.draft')).allowed,
     canIssue: invoice.state === 'draft' && (await can(actor, 'invoicing.invoice.issue', on)).allowed,
-    canRecordPayment: invoice.state === 'open' && (await can(actor, 'invoicing.payment.record', on)).allowed,
+    canRecordPayment: invoice.kind === 'invoice' && invoice.state === 'open' && (await can(actor, 'invoicing.payment.record', on)).allowed,
+    canSend: invoice.direction === 'out' && invoice.kind === 'invoice' && (invoice.state === 'open' || invoice.state === 'closed') && !!invoice.billToEmail && (await can(actor, 'invoicing.invoice.issue', on)).allowed,
   }
 }

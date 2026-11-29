@@ -100,3 +100,17 @@ export const refunds = (totals: PerformanceTotal[]) => -credits(totals, 'refund'
 export const net = (totals: PerformanceTotal[]) => credits(totals)
 /** What was kept, less the tax within it. */
 export const netOfVat = (totals: PerformanceTotal[]) => credits(totals) - totals.reduce((sum, t) => sum + t.taxMinor, 0)
+
+/**
+ * People counted in with the door counter (BO-73), less presses undone, on performances in the
+ * period and scope; `timedOnly` keeps timed performances, whose counted people are walk-ups.
+ */
+export async function countHeadcount(query: MeasureQuery, options: { timedOnly?: boolean } = {}): Promise<{ rows: MeasureRow[] } | 'unsupported'> {
+  if (query.filter) return 'unsupported'
+  const performances = measuredPerformances(query, performanceKeys(query.by))
+  if (!performances) return 'unsupported'
+  const timed = options.timedOnly ? sql` AND mp.performance_id IN (SELECT id FROM core_performances WHERE shape = 'timed')` : sql``
+  return grouped(query, sql`coalesce(sum(h.quantity), 0)`, sql`FROM (${performances}) mp
+    JOIN box_office_headcount_taps h ON h.performance_id = mp.performance_id
+    WHERE h.kind = 'in' AND NOT EXISTS (SELECT 1 FROM box_office_headcount_taps u WHERE u.reverses_id = h.id)${timed}`)
+}
