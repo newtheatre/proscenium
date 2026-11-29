@@ -3,7 +3,7 @@
 import { z } from 'zod'
 import { sql } from 'drizzle-orm'
 import { all, first, inAccountScope, newId, nowMs, refuse, useDb } from '#kit'
-import type { Actor, UnitOfWork } from '#kit'
+import type { Actor, UnitOfWork, UnitView } from '#kit'
 import { findOrCreateAccount } from '#modules/core'
 import { welcomeContact } from './welcome'
 import { LIMITS, RECEIVES } from '../shared/companies'
@@ -37,7 +37,7 @@ export const contactChangeInput = z.object({
 
 /** Adds a contact. The first live contact of a company is its primary unless another is named (G4). */
 /** `input.known` is an account already found or made in this unit, which a second lookup could not see yet. */
-export async function addContact(unit: UnitOfWork, actor: Actor, company: Company, input: z.infer<typeof contactInput> & { known?: { accountId: string, madeWith?: { address: string } | null } }): Promise<string> {
+export async function addContact(unit: UnitView, actor: Actor, company: Company, input: z.infer<typeof contactInput> & { known?: { accountId: string, madeWith?: { address: string } | null } }): Promise<string> {
   if (company.archivedAt !== null) refuse('companies.company.archived', 'This company is archived.', { status: 409, remedy: 'Restore it first.' })
   const { accountId, madeWith } = input.known ?? await contactAccount(unit, input)
   const id = newId('cpc')
@@ -59,7 +59,7 @@ export async function addContact(unit: UnitOfWork, actor: Actor, company: Compan
  * Rule G2: the account a new contact is. An address finds the account that verified it, or the
  * unclaimed one made with it, and otherwise makes an unclaimed account; it never joins an unverified address.
  */
-async function contactAccount(unit: UnitOfWork, input: z.infer<typeof contactInput>): Promise<{ accountId: string, madeWith?: { address: string } | null }> {
+async function contactAccount(unit: UnitView, input: z.infer<typeof contactInput>): Promise<{ accountId: string, madeWith?: { address: string } | null }> {
   if (input.email) return findOrCreateAccount(unit, { address: input.email, name: input.name ?? null, origin: 'invite' })
   if (!(await first('SELECT 1 FROM core_accounts WHERE id = ? AND anonymised_at IS NULL', input.accountId))) refuse('core.not-found', 'There is no such person.', { status: 404 })
   return { accountId: input.accountId! }

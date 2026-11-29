@@ -16,7 +16,7 @@ export default defineModule({
   stability: 'experimental',
   switchable: true,
   requires: ['finance', 'payments'],
-  uses: ['forms', 'festival'],
+  uses: ['forms', 'festival', 'programme-planning'],
 
   // Part 6. Every number is a proposed default for the workshops (part 9, Q6).
   settings: defineSettings('companies', {
@@ -94,6 +94,10 @@ export default defineModule({
       'companies.call.changed': event({ version: 1, payload: z.object({ engagementId: z.string(), callId: z.string() }), internal: false }),
       'companies.engagement.changed': event({ version: 1, payload: engagementMoved, internal: false }),
       'companies.settlement.approved': event({ version: 1, payload: z.object({ settlementId: z.string(), engagementId: z.string() }), internal: false }),
+    },
+    // CO-13, rule E2: an entry accepted on the programme board opens its engagement.
+    listens: {
+      'programme-planning.entry.accepted': 'entry-accepted',
     },
   },
 
