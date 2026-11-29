@@ -1,4 +1,4 @@
-<!-- An election's timetable as a stepper (screens 2 and 14): each stage with its time in the
+<!-- An election's timetable as a timeline (screens 2 and 14): each stage with its time in the
      theatre's zone, the one it is at now, and a line on what happens next and when. -->
 <script setup lang="ts">
 const props = defineProps<{ election: TimetableTimes & { cancelledReason?: string | null }, audience?: 'console' | 'public' }>()
@@ -10,9 +10,8 @@ const current = computed(() => currentStep(props.election, steps.value))
 const items = computed(() => steps.value.map((s, i) => ({
   value: i,
   title: t(`elections.timetable.steps.${s.id}`),
-  description: s.at ? dateTime(s.at) : undefined,
+  date: s.at ? dateTime(s.at) : undefined,
   icon: i < current.value ? 'i-lucide-check' : undefined,
-  disabled: true,
 })))
 // When the next stage falls: the time of the step the election is at now.
 const next = computed(() => {
@@ -32,12 +31,11 @@ const next = computed(() => {
     >
       {{ next }}
     </p>
-    <UStepper
+    <UTimeline
       :model-value="current"
       :items="items"
-      orientation="vertical"
       size="sm"
-      disabled
+      :ui="{ date: 'text-muted' }"
     />
   </div>
 </template>

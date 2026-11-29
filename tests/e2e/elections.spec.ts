@@ -49,11 +49,21 @@ test.beforeAll(async ({ playwright }) => {
   await api.dispose()
 })
 
+// Specs share one database: switched back off so later public pages show no membership links.
+test.afterAll(async ({ playwright }) => {
+  const api = await playwright.request.newContext({ baseURL: 'http://localhost:8788', extraHTTPHeaders: as(manager) })
+  for (const id of ['elections', 'membership']) {
+    const response = await api.put(`/api/core/modules/${id}`, { data: { on: false }, headers: { 'idempotency-key': crypto.randomUUID() } })
+    expect(response.ok(), `${id}: ${await response.text()}`).toBe(true)
+  }
+  await api.dispose()
+})
+
 test.describe.serial('elections', () => {
   test('a manager finds the draft in the list and opens New election', async ({ browser }) => {
     const page = await pageAs(browser, manager)
     await visit(page, '/console/elections')
-    await expect(page.getByRole('link', { name: new RegExp(title) }).first()).toBeVisible()
+    await expect(page.getByRole('row', { name: new RegExp(title) })).toBeVisible()
     await noViolations(page)
     await page.getByRole('link', { name: 'New election' }).click()
     await expect(page.getByRole('heading', { name: 'New election', level: 1 })).toBeVisible()
@@ -82,7 +92,7 @@ test.describe.serial('elections', () => {
     await expect(page.getByText('Constitution', { exact: true })).toBeVisible()
 
     await page.getByRole('tab', { name: 'Officials' }).click()
-    await expect(page.getByText('Scrutineer', { exact: true })).toBeVisible()
+    await expect(page.getByRole('list', { name: 'Officials' }).getByText('Scrutineer', { exact: true })).toBeVisible()
     await noViolations(page)
     await page.getByRole('tab', { name: 'Log' }).click()
     await expect(page.getByText('Official appointed')).toBeVisible()
@@ -98,7 +108,7 @@ test.describe.serial('elections', () => {
     await noViolations(page)
 
     await visit(page, '/elections/receipt')
-    await page.getByLabel('Receipt code').fill('AAAA-BBBB-CCCC-DDDD')
+    await page.getByRole('textbox', { name: 'Receipt code' }).fill('AAAA-BBBB-CCCC-DDDD')
     await page.getByRole('button', { name: 'Check' }).click()
     await expect(page.getByText('No ballot holds this receipt')).toBeVisible()
     await noViolations(page)

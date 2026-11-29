@@ -27,8 +27,8 @@ async function noViolations(page: Page) {
   expect(results.violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(' | ')}`)).toEqual([])
 }
 
-// Both already use the console as committee members; an incoming holder who does not reaches the pack later (as-built).
-const holder = (accountId: string, name: string) => ({ kind: 'person', accountId, name, assurance: 'strong', reassertedAt: stamp, grants: [grant('governance.term.view')] })
+// Both already use the console as holders of another post; an incoming holder who does not reaches the pack later (as-built).
+const holder = (accountId: string, name: string) => ({ kind: 'person', accountId, name, assurance: 'strong', reassertedAt: stamp, grants: ['governance.term.view', 'governance.handover.write'].map(grant) })
 async function pageAs(browser: Browser, actor: object): Promise<Page> {
   return (await browser.newContext({ extraHTTPHeaders: as(actor) })).newPage()
 }

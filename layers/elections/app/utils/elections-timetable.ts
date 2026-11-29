@@ -1,5 +1,5 @@
 // An election's timetable as steps (part 3, the election): which have passed for its state, and when
-// each falls. Pure, so the console and the public page draw the same stepper.
+// each falls. Pure, so the console and the public page draw the same timeline.
 import type { ElectionState } from '../../shared/elections'
 
 export type TimetableStepId = 'notice' | 'nominations-open' | 'nominations-close' | 'voting-opens' | 'voting-closes' | 'declared'

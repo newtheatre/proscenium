@@ -36,6 +36,7 @@ const items = computed(() => (data.value?.log ?? []).map(entry => ({
         v-if="items.length"
         :items="items"
         size="xs"
+        :ui="{ date: 'text-muted' }"
       />
       <p
         v-else

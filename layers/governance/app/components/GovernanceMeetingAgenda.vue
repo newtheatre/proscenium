@@ -92,7 +92,7 @@ const menu = (item: MeetingItem, at: number) => [
               v-for="a in arising"
               :key="a.id"
             >
-              {{ a.words }} <span class="text-dimmed">({{ arisingLine(a) }})</span>
+              {{ a.words }} <span>({{ arisingLine(a) }})</span>
             </li>
           </ul>
           <p
@@ -117,7 +117,7 @@ const menu = (item: MeetingItem, at: number) => [
     <p
       v-if="editable && items.length > 1"
       id="governance-agenda-order-help"
-      class="text-xs text-dimmed"
+      class="text-xs text-muted"
     >
       {{ t('governance.agenda.order-help') }}
     </p>

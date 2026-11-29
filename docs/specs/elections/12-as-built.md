@@ -157,7 +157,7 @@ The gate's screens use the kit's page types, and every refusal a voter or candid
 | --- | --- | --- | --- |
 | 12 | Elections | `/console/elections` | Title, state, voting window and turnout; New election for managers |
 | 13 | New election | `/console/elections/new`, and `/console/elections/[id]/edit` | One form (`PageForm`): title, notice, the four timetable times in the theatre's zone, and the quorum. A share is typed as a percentage. It saves a draft and opens it |
-| 14 | Election overview | `/console/elections/[id]` | `PageRecord`: the timetable as a stepper beside the tabs with what happens next, Publish the notice for the returning officer, Change details and Cancel the election (with a reason) for managers |
+| 14 | Election overview | `/console/elections/[id]` | `PageRecord`: the timetable as a timeline beside the tabs with what happens next, Publish the notice for the returning officer, Change details and Cancel the election (with a reason) for managers |
 | 14a | Contests tab | as 14 | Add, change and withdraw (a draft's are deleted) a seat contest or a motion |
 | 14b | Nominations tab | as 14 | Grouped by seat contest; Valid, and Reject with the reason inline |
 | 14d | Count tab | as 14 | Run the count or Recount per contest, the stage table, the tie panel (Draw lots in the app, Record a lot drawn in the room), and Declare once every contest that needs a count has one. Unopposed contests and shows of hands are said to need none |
