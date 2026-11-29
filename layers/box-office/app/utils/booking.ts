@@ -20,6 +20,8 @@ export interface BookingView {
   show?: BookingShow | null
   /** Passes bought with the booking; `buyers` while the buyer still holds it. */
   passes?: BookingPass[]
+  /** What was paid for beside the tickets, such as a gift, each as its own module words it. */
+  extras?: { label: string, amountMinor: number }[]
 }
 
 export interface BookingPass { id: string, name: string, priceName: string, code: string | null, buyers: boolean }

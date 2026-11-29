@@ -16,7 +16,7 @@ export default defineModule({
   stability: 'experimental',
   switchable: true,
   requires: ['finance', 'payments'],
-  uses: ['forms'],
+  uses: ['forms', 'festival'],
 
   // Part 6. Every number is a proposed default for the workshops (part 9, Q6).
   settings: defineSettings('companies', {
@@ -98,6 +98,8 @@ export default defineModule({
   },
 
   contributes: {
+    // A space's calls on a festival venue-day sheet (Festival part 4).
+    'festival.sheet-section': [{ id: 'companies.calls', file: 'calls' }],
     'core.navigation': [
       { id: 'companies.mine', menu: 'account', group: 'theatre', to: '/account/companies', match: '/account/companies', icon: 'i-lucide-building-2', ability: 'signed-in', order: 38, count: 'companies.mine', hideEmpty: true },
       { id: 'companies.companies', menu: 'console', group: 'programme', section: 'everyday', to: '/console/companies', match: '/console/companies', icon: 'i-lucide-building-2', ability: 'companies.company.view', order: 30 },

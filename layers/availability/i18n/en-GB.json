@@ -328,6 +328,7 @@
   "availability.poll.asked-answered": "Answered. You can change your answers until {due}.",
   "availability.unavailable": "Said they are unavailable",
   "availability.meeting": "Meeting",
+  "availability.schedule-entry.meetings": "Meetings",
   "availability.abilities.meeting.arrange.label": "Arrange meetings",
   "availability.meeting.title": "Meeting",
   "availability.meeting.responses.pending": "Not answered",
