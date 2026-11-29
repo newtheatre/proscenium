@@ -17,6 +17,7 @@ export default defineModule({
   switchable: true,
   // Meetings write busy time and calendar events (C-66, C-70).
   requires: ['calendar-feed', 'person-busy'],
+  uses: ['elections'],
 
   // Part 6. Every number is a proposed default for the workshops; settings land with their stories.
   settings: defineSettings('governance', {
@@ -149,6 +150,8 @@ export default defineModule({
   },
 
   contributes: {
+    // GV-18: committee posts are what an election's seat contests fill.
+    'elections.subject': [{ id: 'governance.post', file: 'post' }],
     'governance.handover-section': [
       { id: 'governance.documents', file: 'documents' },
       { id: 'governance.actions', file: 'actions' },

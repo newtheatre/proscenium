@@ -252,6 +252,9 @@ export const identityPoints = {
   // A module's merge handler, for its onMerge 'handler' columns (the kit's MergeHandler). The merge
   // job runs a module's handlers, in the order given, before re-pointing its move columns.
   'core.merge-handler': point({ kind: 'code', contract: 'merge-handler' }),
+  // A module that keeps a person's calendar consent (ID-48): whether it offers a provider now, and what
+  // it does with the sealed refresh token once the person has given it. Never a sign-in.
+  'core.calendar-consent': point({ kind: 'code', contract: 'calendar-consent' }),
   // Given an account, material for its data download that the registry cannot find (ID-15).
   'core.export-contributor': point({ kind: 'code', contract: 'export-contributor' }),
   // A reason a module reads access needs. The core knows none in advance (part 5, the purpose point).

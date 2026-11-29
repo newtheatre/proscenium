@@ -142,12 +142,28 @@ RON is an option like any other. A seat it wins is counted as unfilled, as is a 
 
 RON is taken out of the elected and counts as an unfilled seat. The quorum is checked on turnout, a share being of `eligible_at_close` in hundredths of a per cent. An inquorate election leaves every seat unfilled and every motion not carried (C6). The election moves to declared, the log counts contests and turnout, and `elections.election.declared` is announced for the notices (EL-22).
 
-**Final.** The clock makes every provisional result final once the challenge window has passed for all of them and none has a challenge open (D4). The election moves to final, and `elections.election.final` is announced. Applying a result to its subject (D6, EL-26) and the challenges themselves (EL-25) come with their stories, so `applied` stays false for now.
+**Final.** The clock makes every provisional result final once the challenge window has passed for all of them and none has a challenge open (D4). The election moves to final, and `elections.election.final` is announced. In the same unit each result whose contest has a subject is applied to it (D6, EL-26, below). The challenges themselves (EL-25) come with their story.
 
 ### Where this differs
 
 - **Unopposed returns leave the paper.** E6 says such a contest has no ballot, so the paper (screen 6) leaves it off and nobody casts for it.
 - **The quorum share's unit.** `quorum_value` for a share is in hundredths of a per cent (5000 is half), the same scale as `LIMITS.share`.
+
+## Electing to a post (EL-26, D6)
+
+A seat contest may name what it fills, its **subject**, as `subject_ref` (`<kind>:<record id>`). The kinds are the contributions to the code point `elections.subject` (contract in `server/points/subject.ts`), and only those of modules that are on are offered. Governance contributes `governance.post` (GV-18).
+
+- **Picking one.** The contest form's **What it elects to** lists every subject on offer (`GET /api/elections/subjects?q=`, for `elections.election.manage`), grouped by kind, with "A position named in words" for none. Choosing one hides Seats: the subject's seats are used. The contest's candidate rules default to the subject's when the contest gives none. A motion, or a subject nobody offers now, is refused with `elections.contest.subject`.
+- **Declaring tries it.** Declaring runs each subject's `apply` in a unit that is never committed, so a clash (a seat the winner cannot take) refuses the declaration with the subject's own words, naming both people. The election stays closed until it is put right.
+- **Final applies it.** The unit that makes the results final also applies each quorate result with a subject: the subject's statements, `applied = 1` guarded on `state = 'final' AND applied = 0`, an `applied` log entry and an audit entry on `elections.result`. Each result is tried first in a scratch unit; one whose subject refuses, or whose module is off, is made final and left unapplied rather than holding the others back.
+- **Applying later.** The results tab shows "Terms started in {post}" or "Not applied" under a final result with a subject, and the returning officer (`elections.election.run`) has **Start the terms**, `POST /api/elections/results/:id/apply`. It refuses a result that is not final, already applied or inquorate (`elections.result.applied`), and one whose subject's module is still off (`elections.result.no-subject`).
+- **Who records it.** The terms are recorded by the returning officer in office (`elections.result.no-officer` if there is none) or, applied later, by whoever applies.
+
+### Where this differs
+
+- **A code point, not a data point.** `elections.subject` is declared `point({ kind: 'code', contract: 'subject' })`; a contribution's default export is the subject object and its id is the kind. There is no `defineElectionSubject`.
+- **The result carries `by`.** Part 5's `result` gains `by`, the account the subject records the change under, since Governance's terms need a person who recorded them.
+- **Declaration checks, final applies.** D6 places `apply` at final only; trying it at declaration as well is what lets a clash refuse while it can still be put right.
 
 ## Screens (the gate)
 
@@ -182,4 +198,4 @@ The gate's screens use the kit's page types, and every refusal a voter or candid
 
 ### Still to come
 
-The four-step wizard for screen 13 (electorate and register mode, contests and officials as steps), the register tab (14c), challenges, making final, voiding and applying on the results tab, the elections index (screen 1), nominating someone else and answering a request (screens 4 and 5), the count stages page (screen 10), the meeting desk (screen 15), reordering contests by drag and drop, and notices (EL-22) with the first-release stories.
+The four-step wizard for screen 13 (electorate and register mode, contests and officials as steps), the register tab (14c), challenges, making final and voiding on the results tab, the elections index (screen 1), nominating someone else and answering a request (screens 4 and 5), the count stages page (screen 10), the meeting desk (screen 15), reordering contests by drag and drop, and notices (EL-22) with the first-release stories.

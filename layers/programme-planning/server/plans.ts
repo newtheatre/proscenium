@@ -109,6 +109,7 @@ export async function mayOn(actor: Actor, seasonId: string, planId: string | nul
   const plan = planId ? ['programme-planning.plan', planId] as const : season
   return {
     manage: await allowed('programme-planning.plan.manage', season),
+    publish: await allowed('programme-planning.plan.publish', season),
     viewEntries: await allowed('programme-planning.entry.view', plan),
     manageEntries: await allowed('programme-planning.entry.manage', plan),
   }
@@ -118,6 +119,29 @@ export async function mayOn(actor: Actor, seasonId: string, planId: string | nul
 function touch(unit: UnitOfWork, plan: Plan, at: number): void {
   unit.add({ sql: 'UPDATE programme_planning_plans SET version = version + 1, updated_at = ? WHERE id = ? AND state <> \'closed\'', params: [at, plan.id] })
     .expect(1, { code: 'programme-planning.plan.closed', reason: 'This plan is closed.', remedy: 'Reopen the plan to change it.' })
+}
+
+const STALE = { code: 'programme-planning.plan.changed', reason: 'Someone else changed the plan just now.', remedy: 'The board has been reloaded; try again.' }
+
+/** Rule P8: a board write made against the version the screen loaded, refused when anyone has written since. */
+export function touchAt(unit: UnitOfWork, plan: Plan, version: number, at = nowMs()): void {
+  if (plan.state === 'closed') refuse('programme-planning.plan.closed', 'This plan is closed.', { status: 409, remedy: 'Reopen the plan to change it.' })
+  if (plan.version !== version) refuse(STALE.code, STALE.reason, { status: 409, remedy: STALE.remedy })
+  unit.add({ sql: 'UPDATE programme_planning_plans SET version = version + 1, updated_at = ? WHERE id = ? AND version = ? AND state <> \'closed\'', params: [at, plan.id, version] })
+    .expect(1, STALE)
+}
+
+export interface EntryRow { id: string, planId: string, state: EntryState, title: string, kind: EntryKind, categoryTermId: string | null, productionId: string | null, minutes: number | null, shape: 'timed' | 'drop-in', collectionIds: string, rightsStatus: string, applicantAccountId: string | null, companyId: string | null }
+
+/** One of the plan's entries, or a 404. */
+export async function requireEntry(plan: Plan, id: string | undefined): Promise<EntryRow> {
+  const entry = id
+    ? await first<EntryRow>(`SELECT id, plan_id AS planId, state, title, kind, category_term_id AS categoryTermId, production_id AS productionId, minutes, shape,
+      collection_ids AS collectionIds, rights_status AS rightsStatus, applicant_account_id AS applicantAccountId, company_id AS companyId
+    FROM programme_planning_entries WHERE id = ? AND plan_id = ?`, id, plan.id)
+    : null
+  if (!entry) refuse('core.not-found', 'There is no such entry.', { status: 404 })
+  return entry!
 }
 
 export const entryInput = z.object({

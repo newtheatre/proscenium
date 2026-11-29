@@ -67,7 +67,7 @@ describe('the board (PP-03)', () => {
     const items = board.body.occupancy.find((s: { spaceId: string }) => s.spaceId === place.spaceId).items
     expect(items).toEqual([
       expect.objectContaining({ record: { type: 'core.performance', id: behind }, kind: 'performance-scheduled', placement: null, label: null }),
-      expect.objectContaining({ record: { type: 'core.performance', id: placed }, kind: 'performance-draft', placement: { entryId, title: 'Twelfth Night' } }),
+      expect.objectContaining({ record: { type: 'core.performance', id: placed }, kind: 'performance-draft', placement: { entryId, title: 'Twelfth Night', warnings: expect.any(Array) } }),
     ])
   })
 

@@ -1,11 +1,12 @@
-// Contests on the ballot paper (EL-02): seats to fill, for now a position named in free text, or a
-// motion. Contests change only before voting opens (E5); one is withdrawn, never deleted, once scheduled.
+// Contests on the ballot paper (EL-02, EL-26): seats for a post (elections.subject) or a free-text
+// position, or a motion. They change only before voting opens (E5); once scheduled, one is withdrawn, not deleted.
 import { all, first, newId, nowMs, refuse, useSetting } from '#kit'
 import type { UnitView } from '#kit'
 import { LIMITS } from '../shared/elections'
 import type { ElectionRow } from './elections'
 import type { ContestInput } from './input'
 import { logEntry } from './log'
+import { checkSubject } from './subjects'
 
 export interface ContestRow {
   id: string
@@ -55,6 +56,7 @@ interface Shape { method: string, threshold: string | null, includeRon: boolean,
 
 /** A seat contest takes a seat method and the theatre's defaults; a motion takes the motion method and a threshold. */
 async function shapeOf(input: ContestInput): Promise<Shape> {
+  const subject = await checkSubject(input.kind, input.subjectRef)
   if (input.kind === 'motion') {
     if (!input.motionText) refuse('elections.contest.motion-text', 'Give the motion\'s wording.', { status: 422, fields: { motionText: 'Needed for a motion.' } })
     return { method: 'motion', threshold: input.threshold ?? 'majority', includeRon: false, motionText: input.motionText!, seats: 1, candidateRefs: [] }
@@ -63,7 +65,9 @@ async function shapeOf(input: ContestInput): Promise<Shape> {
   const method = input.method ?? await useSetting('elections.counting.default-method') as string
   if (method === 'motion') refuse('elections.contest.method', 'A seat contest is counted by a seat method.', { status: 422, fields: { method: 'Choose a seat method.' } })
   const [ron, candidates] = await Promise.all([useSetting('elections.ballots.ron') as Promise<boolean>, useSetting('elections.defaults.candidates') as Promise<string[]>])
-  return { method, threshold: null, includeRon: input.includeRon ?? ron, motionText: null, seats: input.seats, candidateRefs: input.candidateRefs ?? candidates }
+  // EL-26: a post's own requirements are the default candidate rules for a contest that fills it.
+  const fromSubject = input.candidateRefs ?? (subject ? await subject.candidateRefs(input.subjectRef!) : undefined)
+  return { method, threshold: null, includeRon: input.includeRon ?? ron, motionText: null, seats: input.seats, candidateRefs: fromSubject ?? candidates }
 }
 
 export async function addContest(unit: UnitView, election: ElectionRow, input: ContestInput): Promise<string> {
@@ -72,13 +76,14 @@ export async function addContest(unit: UnitView, election: ElectionRow, input: C
   const id = newId('elc')
   unit.add({
     sql: `INSERT INTO elections_contests (id, election_id, kind, title, motion_text, seats, method, threshold, voting, include_ron, candidate_refs,
-            proposers_needed, seconders_needed, term_from, term_to, speaking_minutes, sort_order, created_at, updated_at)
-          SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16,
+            proposers_needed, seconders_needed, term_from, term_to, speaking_minutes, subject_ref, sort_order, created_at, updated_at)
+          SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?19,
             (SELECT coalesce(max(sort_order), 0) + 1 FROM elections_contests WHERE election_id = ?2), ?17, ?17
           WHERE (SELECT count(*) FROM elections_contests WHERE election_id = ?2 AND withdrawn_at IS NULL) < ?18
             AND EXISTS (SELECT 1 FROM elections_elections WHERE id = ?2 AND state IN ('draft', 'scheduled', 'nominations', 'candidates'))`,
     params: [id, election.id, input.kind, input.title, shape.motionText, shape.seats, shape.method, shape.threshold, input.voting, shape.includeRon ? 1 : 0,
-      JSON.stringify(shape.candidateRefs), input.proposersNeeded, input.secondersNeeded, input.termFrom ?? null, input.termTo ?? null, input.speakingMinutes ?? null, nowMs(), LIMITS.contests],
+      JSON.stringify(shape.candidateRefs), input.proposersNeeded, input.secondersNeeded, input.termFrom ?? null, input.termTo ?? null, input.speakingMinutes ?? null, nowMs(), LIMITS.contests,
+      input.subjectRef ?? null],
   }).expect(1, { code: 'elections.contest.too-many', reason: `An election holds at most ${LIMITS.contests} contests.` })
   if (election.state !== 'draft') logEntry(unit, election.id, 'changed', { figures: { contest: id } })
   unit.audit({ action: 'create', record: ['elections.contest', id] })
@@ -91,10 +96,10 @@ export async function updateContest(unit: UnitView, election: ElectionRow, conte
   const shape = await shapeOf(input)
   unit.add({
     sql: `UPDATE elections_contests SET title = ?2, motion_text = ?3, seats = ?4, method = ?5, threshold = ?6, voting = ?7, include_ron = ?8, candidate_refs = ?9,
-            proposers_needed = ?10, seconders_needed = ?11, term_from = ?12, term_to = ?13, speaking_minutes = ?14, updated_at = ?15
+            proposers_needed = ?10, seconders_needed = ?11, term_from = ?12, term_to = ?13, speaking_minutes = ?14, updated_at = ?15, subject_ref = ?17
           WHERE id = ?1 AND withdrawn_at IS NULL AND EXISTS (SELECT 1 FROM elections_elections WHERE id = ?16 AND state IN ('draft', 'scheduled', 'nominations', 'candidates'))`,
     params: [contest.id, input.title, shape.motionText, shape.seats, shape.method, shape.threshold, input.voting, shape.includeRon ? 1 : 0, JSON.stringify(shape.candidateRefs),
-      input.proposersNeeded, input.secondersNeeded, input.termFrom ?? null, input.termTo ?? null, input.speakingMinutes ?? null, nowMs(), election.id],
+      input.proposersNeeded, input.secondersNeeded, input.termFrom ?? null, input.termTo ?? null, input.speakingMinutes ?? null, nowMs(), election.id, input.subjectRef ?? null],
   }).expect(1, { code: 'elections.contest.voting-begun', reason: 'Voting has opened, so the ballot paper is fixed.' })
   if (election.state !== 'draft') logEntry(unit, election.id, 'changed', { figures: { contest: contest.id } })
   unit.audit({ action: 'update', record: ['elections.contest', contest.id] })
