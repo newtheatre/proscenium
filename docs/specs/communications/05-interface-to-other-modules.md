@@ -71,13 +71,14 @@ A way of choosing people that another module understands. This is the only route
 
 | A contributor supplies | Meaning |
 | --- | --- |
-| key | Named with the contributor's module id: `box-office.ticket-holders-of-performance` |
+| key | The contribution's id, named with the contributor's module id: `box-office.ticket-holders-of-performance` |
+| label | The i18n key of its name |
 | side | `audience` or `members`. A source serves one side |
-| parameters | A schema, each parameter a record picker or a number: a performance, a production, a number of months |
+| parameters | A schema, each parameter a record picker, a number or a code: a performance, a production, a number of months, an ability's name |
 | notices | true if being in this source is itself a reason to be told something. Only such a source can receive a notice. Box office calls this purpose 'service' |
-| ability | The ability a person needs, on the parameter record where there is one, to use the source |
+| ability, abilityOn | The ability a person needs to use the source, checked on the record named by the parameter `abilityOn` where there is one |
 | count(params) | How many subjects, for the composer |
-| page(params, cursor) | `{ subjects, next }`, a page at a time, stable for the length of a snapshot. Each subject is `{ accountId }` or `{ email }` |
+| page(params, cursor) | `{ subjects, next }`, a page at a time, stable for the length of a snapshot. Each subject is `{ accountId }` or `{ email }`; `cursor` is null for the first page and `next` null after the last. The contract type is `AudienceSource`, exported from `#modules/communications` |
 
 A resolver is a read. It returns subjects and nothing else: no name, and no address for an account.
 

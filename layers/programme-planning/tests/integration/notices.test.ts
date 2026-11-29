@@ -1,0 +1,105 @@
+// Telling acts (PP-20, PP-21, N1 to N6): the first notice lists every slot, a later one only what
+// changed or was cancelled, each sent once; changes gather before the job sends them, sending by hand
+// stops the job, and an entry with nobody to tell stays owed.
+import { describe, expect, it } from 'vitest'
+import { createUnit, newId } from '#kit'
+import type { Actor } from '#kit'
+import { call, env, inContext, person, rows, server } from '../../../../tests/integration/helpers'
+import noticesGet from '../../server/api/programme-planning/plans/[id]/notices.get'
+import noticesPost from '../../server/api/programme-planning/plans/[id]/notices.post'
+import sendJob from '../../server/jobs/send-slot-notices'
+import changed from '../../server/listeners/performance-changed'
+import { NOV_24, production, programmer, req, season, setting, started, venue } from './stage'
+
+const app = server({
+  'GET /api/programme-planning/plans/:id/notices': noticesGet,
+  'POST /api/programme-planning/plans/:id/notices': noticesPost,
+})
+async function ask(actor: Actor, method: string, path: string, count = 1) {
+  const response = await call(app, method, path, { actor, body: method === 'POST' ? { count } : undefined, headers: { 'idempotency-key': newId('req') } })
+  return { status: response.status, body: await response.json() as any }
+}
+const runJob = (payload: { planId: string, published?: boolean }) => inContext(async () => {
+  const unit = createUnit()
+  await sendJob(payload, unit.view())
+  await unit.commit()
+})
+const told = (accountId: string) => rows<{ type_key: string }>('SELECT type_key FROM core_notifications WHERE account_id = ? ORDER BY created_at, id', accountId)
+const JAN_12 = Date.UTC(2027, 0, 12, 19)
+let halls = 0
+
+async function published(applicant: ReturnType<typeof person> | null) {
+  if (applicant) await rows('INSERT OR IGNORE INTO core_accounts (id, name, origin, created_at) VALUES (?, ?, \'self\', 0)', applicant.accountId, applicant.name)
+  const s = await season()
+  const planId = await started(s.slug)
+  const entryId = (await req(programmer, 'POST', `/api/programme-planning/plans/${planId}/entries`, { title: 'Told Act', kind: 'visiting' })).body.entryId as string
+  const prod = await production(s.id, { title: 'Told Act' })
+  await rows('UPDATE programme_planning_entries SET state = \'accepted\', production_id = ?, applicant_account_id = ? WHERE id = ?', prod, applicant?.accountId ?? null, entryId)
+  const place = await venue(`Notice Hall ${++halls}`)
+  const performanceId = newId('perf')
+  await env.DB.prepare('INSERT INTO core_performances (id, production_id, venue_id, space_id, starts_at, ends_at, operating_day, state, created_at) VALUES (?, ?, ?, ?, ?, ?, \'2027-01-12\', \'scheduled\', 0)').bind(performanceId, prod, place.venueId, place.spaceId, JAN_12, JAN_12 + 5_400_000).run()
+  await env.DB.prepare('INSERT INTO programme_planning_placements (performance_id, entry_id, created_at, updated_at) VALUES (?, ?, 0, 0)').bind(performanceId, entryId).run()
+  await rows('UPDATE programme_planning_plans SET state = \'published\', published_at = ? WHERE id = ?', NOV_24, planId)
+  return { planId, entryId, performanceId }
+}
+
+describe('telling acts', () => {
+  it('lists every slot first, then only what changed or was cancelled, each once', async () => {
+    const act = person([], { name: 'Ari Act' })
+    const { planId, entryId, performanceId } = await published(act)
+    const preview = await ask(programmer, 'GET', `/api/programme-planning/plans/${planId}/notices`)
+    expect(preview.status, JSON.stringify(preview.body)).toBe(200)
+    expect(preview.body.notices).toEqual([expect.objectContaining({ entryId, kind: 'slots', recipients: ['Ari Act'], lines: [{ now: expect.stringContaining('Notice Hall'), was: null }] })])
+
+    await runJob({ planId, published: true })
+    expect(await told(act.accountId!)).toEqual([{ type_key: 'programme-planning.slots' }])
+    expect((await ask(programmer, 'GET', `/api/programme-planning/plans/${planId}/notices`)).body.notices).toEqual([])
+    await runJob({ planId, published: true })
+    expect(await told(act.accountId!)).toHaveLength(1)
+
+    await rows('UPDATE core_performances SET starts_at = starts_at + 3600000, ends_at = ends_at + 3600000 WHERE id = ?', performanceId)
+    await rows('UPDATE programme_planning_placements SET updated_at = ? WHERE performance_id = ?', Date.now(), performanceId)
+    const changed = (await ask(programmer, 'GET', `/api/programme-planning/plans/${planId}/notices`)).body.notices
+    expect(changed).toEqual([expect.objectContaining({ kind: 'changed', lines: [{ now: expect.any(String), was: expect.any(String) }] })])
+    expect(changed[0].lines[0].now).not.toBe(changed[0].lines[0].was)
+    // Still gathering: nothing goes yet.
+    await runJob({ planId })
+    expect(await told(act.accountId!)).toHaveLength(1)
+    expect((await ask(programmer, 'POST', `/api/programme-planning/plans/${planId}/notices`)).body).toEqual({ sent: 1 })
+    expect((await told(act.accountId!)).at(-1)).toEqual({ type_key: 'programme-planning.slots-changed' })
+
+    await rows('UPDATE core_performances SET state = \'cancelled\', cancelled_at = 1, cancel_reason_term_id = (SELECT id FROM core_terms LIMIT 1) WHERE id = ?', performanceId)
+    const cancelled = (await ask(programmer, 'GET', `/api/programme-planning/plans/${planId}/notices`)).body.notices
+    expect(cancelled).toEqual([expect.objectContaining({ kind: 'cancelled', lines: [{ now: null, was: expect.stringContaining('Notice Hall') }] })])
+    expect((await ask(programmer, 'POST', `/api/programme-planning/plans/${planId}/notices`)).body).toEqual({ sent: 1 })
+    expect(await rows('SELECT kind, recipients FROM programme_planning_notices WHERE entry_id = ? ORDER BY created_at, kind', entryId)).toHaveLength(3)
+    expect((await ask(programmer, 'GET', `/api/programme-planning/plans/${planId}/notices`)).body.notices).toEqual([])
+  })
+
+  it('sends nothing from the job when sending is manual, and keeps an entry with nobody to tell owed', async () => {
+    const act = person([], { name: 'Mo Manual' })
+    const manual = await published(act)
+    await setting('programme-planning.notices.send', 'manual')
+    await runJob({ planId: manual.planId, published: true })
+    expect(await told(act.accountId!)).toEqual([])
+    await setting('programme-planning.notices.send', 'automatic')
+
+    const nobody = await published(null)
+    expect((await ask(programmer, 'POST', `/api/programme-planning/plans/${nobody.planId}/notices`)).body.code).toBe('programme-planning.notice.changed')
+    expect((await ask(programmer, 'POST', `/api/programme-planning/plans/${nobody.planId}/notices`, 0)).body).toEqual({ sent: 0 })
+    expect((await ask(programmer, 'GET', `/api/programme-planning/plans/${nobody.planId}/notices`)).body.notices).toEqual([expect.objectContaining({ recipients: [] })])
+  })
+
+  it('gathers from a change core announces, queueing the job once for the plan', async () => {
+    const { planId, performanceId } = await published(person([], { name: 'Gil Gathered' }))
+    const hear = () => inContext(async () => {
+      const unit = createUnit()
+      await changed({ name: 'core.performance.moved', payload: { performanceId } } as never, unit.view())
+      await unit.commit()
+    })
+    await hear()
+    await hear()
+    expect(await rows('SELECT count(*) AS n FROM core_jobs WHERE name = ? AND dedupe_key = ? AND state = \'queued\'', 'programme-planning.send-slot-notices', planId)).toEqual([{ n: 1 }])
+    expect((await rows<{ updated_at: number }>('SELECT updated_at FROM programme_planning_placements WHERE performance_id = ?', performanceId))[0]!.updated_at).toBeGreaterThan(0)
+  })
+})

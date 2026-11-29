@@ -1,0 +1,11 @@
+# 12. As built
+
+What the code does, slice by slice, where it adds to or differs from parts 1 to 11.
+
+## Audience sources (COM-19, part 4), 29 November 2026
+
+- **The module.** `layers/communications`, switchable, requires only core. This slice declares the point and four sources; tables, lists and notices follow.
+- **The point.** `communications.audience-source`, a code point. The contract is `AudienceSource` in `server/points/audience-source.ts`, exported as a type from `#modules/communications` with `AudienceSubject`, `AudienceParameter`, `AudienceParams`, `AudiencePage` and `AudienceSide`. A source's key is its contribution id, named with the contributor's module id. Each source gives a `label` (an i18n key), `side`, `parameters`, `notices`, `ability` (and `abilityOn`, the parameter naming the record the ability is checked on), `count(params)` and `page(params, cursor)` answering `{ subjects, next }`, where a subject is `{ accountId }` or `{ email }` and `next` is null on the last page.
+- **Parameters.** Part 4's record picker and number, plus a third kind, `code`, for a plain value such as an ability's name. `checkParams` (exported) refuses a missing required parameter, a number out of range, a value of the wrong kind and any parameter the source does not declare, as `communications.source.parameter`.
+- **Finding a source.** `audienceSources(side?)` lists the sources whose module is on; `audienceSource(key)` refuses `communications.source.unavailable` for one whose module is off or that does not exist, so a campaign naming it cannot send.
+- **Communications' own.** `communications.production-team` (core's fact `core.production-team` on a production; notices; ability `core.production.view` on it), `communications.role-holders` (identity's `holdersOfRole`; ability `core.role.read`), `communications.ability-holders` (identity's `holdersOf`, on a record when both `recordType` and `recordId` are given; ability `core.role.read`) and `communications.members` (core's fact `core.member`; ability `core.account.find`). All four are members' side and answer accounts only. Each works out its ids in memory and pages them in id order, 500 a page, so a snapshot taken page by page is stable. `communications.list-subscribers` arrives with the tables; `communications.campaign-recipients` is later.
