@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "3d92c975-a3d1-415c-8805-2b28332e5525",
+  "id": "72ca7428-9ce1-4b90-98c3-4aeb25168faf",
   "prevIds": [
-    "01e3a86e-0554-494b-aadb-c304632658e0"
+    "5ede0b37-cfef-4831-8656-e2411272cf9d"
   ],
   "ddl": [
     {
@@ -296,6 +296,22 @@
     },
     {
       "name": "budgets_categories",
+      "entityType": "tables"
+    },
+    {
+      "name": "budgets_claim_events",
+      "entityType": "tables"
+    },
+    {
+      "name": "budgets_claim_items",
+      "entityType": "tables"
+    },
+    {
+      "name": "budgets_claims",
+      "entityType": "tables"
+    },
+    {
+      "name": "budgets_counters",
       "entityType": "tables"
     },
     {
@@ -952,6 +968,10 @@
     },
     {
       "name": "invoicing_parties",
+      "entityType": "tables"
+    },
+    {
+      "name": "invoicing_reminders",
       "entityType": "tables"
     },
     {
@@ -9177,6 +9197,456 @@
       "entityType": "columns"
     },
     {
+      "table": "budgets_claim_events",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claim_events",
+      "name": "claim_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claim_events",
+      "name": "action",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claim_events",
+      "name": "by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claim_events",
+      "name": "at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claim_events",
+      "name": "amount_minor",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claim_events",
+      "name": "note",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claim_events",
+      "name": "disbursement_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claim_events",
+      "name": "posting_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "claim_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "spent_on",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "description",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "supplier",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "amount_minor",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "line_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "category_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "no_receipt_reason",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "approved_minor",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "part_reason",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "sort_order",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "number",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "claimant_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "request_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "title",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "state",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'draft'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "currency",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "total_minor",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "approved_minor",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "paid_minor",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "pay_route",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "declared_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "submitted_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "decided_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "first_approved_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "chased_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "expense_posting_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "version",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_counters",
+      "name": "year_starts_on",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_counters",
+      "name": "next_number",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "budgets_holders",
       "name": "budget_id",
       "type": "text",
@@ -9378,6 +9848,16 @@
     },
     {
       "table": "budgets_lines",
+      "name": "over_notified_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_lines",
       "name": "created_at",
       "type": "integer",
       "notNull": true,
@@ -9479,6 +9959,16 @@
     {
       "table": "budgets_spending_requests",
       "name": "decided_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_spending_requests",
+      "name": "chased_at",
       "type": "integer",
       "notNull": false,
       "autoincrement": false,
@@ -12249,6 +12739,26 @@
     {
       "table": "core_audit",
       "name": "unit_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "core_audit",
+      "name": "subject_account_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "core_audit",
+      "name": "changes",
       "type": "text",
       "notNull": false,
       "autoincrement": false,
@@ -25668,6 +26178,16 @@
     },
     {
       "table": "invoicing_allocations",
+      "name": "reason_term",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_allocations",
       "name": "on_date",
       "type": "text",
       "notNull": true,
@@ -26328,6 +26848,16 @@
     },
     {
       "table": "invoicing_invoices",
+      "name": "returned_note",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
       "name": "source_module",
       "type": "text",
       "notNull": false,
@@ -26413,6 +26943,26 @@
       "notNull": true,
       "autoincrement": false,
       "default": "true",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "relief_claimed_on",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_invoices",
+      "name": "relief_claimed_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
       "generated": null,
       "entityType": "columns"
     },
@@ -26769,6 +27319,66 @@
     {
       "table": "invoicing_parties",
       "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_reminders",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_reminders",
+      "name": "invoice_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_reminders",
+      "name": "step",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_reminders",
+      "name": "notification_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_reminders",
+      "name": "sent_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_reminders",
+      "name": "created_at",
       "type": "integer",
       "notNull": true,
       "autoincrement": false,
@@ -36247,6 +36857,134 @@
       "entityType": "indexes"
     },
     {
+      "table": "budgets_claim_events",
+      "name": "budgets_claim_events_claim",
+      "columns": [
+        {
+          "value": "claim_id",
+          "isExpression": false
+        },
+        {
+          "value": "at",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "budgets_claim_items_claim",
+      "columns": [
+        {
+          "value": "claim_id",
+          "isExpression": false
+        },
+        {
+          "value": "sort_order",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "budgets_claim_items_line",
+      "columns": [
+        {
+          "value": "line_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "budgets_claims_number",
+      "columns": [
+        {
+          "value": "number",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": "number IS NOT NULL",
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "budgets_claims_posting",
+      "columns": [
+        {
+          "value": "expense_posting_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": "expense_posting_id IS NOT NULL",
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "budgets_claims_claimant",
+      "columns": [
+        {
+          "value": "claimant_id",
+          "isExpression": false
+        },
+        {
+          "value": "created_at",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "budgets_claims_state",
+      "columns": [
+        {
+          "value": "state",
+          "isExpression": false
+        },
+        {
+          "value": "submitted_at",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "budgets_claims_request",
+      "columns": [
+        {
+          "value": "request_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "budgets_holders",
       "name": "budgets_holders_account",
       "columns": [
@@ -36918,6 +37656,24 @@
       "columns": [
         {
           "value": "unit_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "core_audit",
+      "name": "core_audit_subject",
+      "columns": [
+        {
+          "value": "subject_account_id",
+          "isExpression": false
+        },
+        {
+          "value": "at",
           "isExpression": false
         }
       ],
@@ -40513,6 +41269,42 @@
       "entityType": "indexes"
     },
     {
+      "table": "invoicing_reminders",
+      "name": "invoicing_reminders_invoice",
+      "columns": [
+        {
+          "value": "invoice_id",
+          "isExpression": false
+        },
+        {
+          "value": "created_at",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "invoicing_reminders",
+      "name": "invoicing_reminders_step",
+      "columns": [
+        {
+          "value": "invoice_id",
+          "isExpression": false
+        },
+        {
+          "value": "step",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": "step IN ('sent', 'before-due', 'overdue-1', 'overdue-2')",
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "invoicing_series",
       "name": "invoicing_series_default",
       "columns": [
@@ -44064,6 +44856,81 @@
       "entityType": "fks"
     },
     {
+      "table": "budgets_claim_events",
+      "name": "fk_budgets_claim_events_claim_id_budgets_claims_id_fk",
+      "columns": [
+        "claim_id"
+      ],
+      "tableTo": "budgets_claims",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "fk_budgets_claim_items_claim_id_budgets_claims_id_fk",
+      "columns": [
+        "claim_id"
+      ],
+      "tableTo": "budgets_claims",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "fk_budgets_claim_items_line_id_budgets_lines_id_fk",
+      "columns": [
+        "line_id"
+      ],
+      "tableTo": "budgets_lines",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "fk_budgets_claim_items_category_id_budgets_categories_id_fk",
+      "columns": [
+        "category_id"
+      ],
+      "tableTo": "budgets_categories",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "fk_budgets_claims_request_id_budgets_spending_requests_id_fk",
+      "columns": [
+        "request_id"
+      ],
+      "tableTo": "budgets_spending_requests",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "budgets_holders",
       "name": "fk_budgets_holders_budget_id_budgets_budgets_id_fk",
       "columns": [
@@ -46680,6 +47547,21 @@
       "entityType": "fks"
     },
     {
+      "table": "invoicing_allocations",
+      "name": "fk_invoicing_allocations_reason_term_core_terms_id_fk",
+      "columns": [
+        "reason_term"
+      ],
+      "tableTo": "core_terms",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "invoicing_export_codes",
       "name": "fk_invoicing_export_codes_profile_id_invoicing_export_profiles_id_fk",
       "columns": [
@@ -46806,6 +47688,21 @@
         "default_account_id"
       ],
       "tableTo": "finance_accounts",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "invoicing_reminders",
+      "name": "fk_invoicing_reminders_invoice_id_invoicing_invoices_id_fk",
+      "columns": [
+        "invoice_id"
+      ],
+      "tableTo": "invoicing_invoices",
       "columnsTo": [
         "id"
       ],
@@ -49301,6 +50198,42 @@
       "entityType": "pks"
     },
     {
+      "table": "budgets_claim_events",
+      "name": "budgets_claim_events_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "budgets_claim_items_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "budgets_claims_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "budgets_counters",
+      "name": "budgets_counters_pk",
+      "columns": [
+        "year_starts_on"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
       "table": "budgets_line_amounts",
       "name": "budgets_line_amounts_pk",
       "columns": [
@@ -50464,6 +51397,15 @@
     {
       "table": "invoicing_parties",
       "name": "invoicing_parties_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "invoicing_reminders",
+      "name": "invoicing_reminders_pk",
       "columns": [
         "id"
       ],
@@ -51965,6 +52907,96 @@
       "table": "budgets_categories",
       "name": "budgets_categories_description_length",
       "value": "length(\"description\") <= 300",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_claim_events",
+      "name": "budgets_claim_events_action",
+      "value": "\"action\" IN ('submitted', 'returned', 'resubmitted', 'approved', 'declined', 'withdrawn', 'voided', 'paid', 'payment-reversed')",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_claim_events",
+      "name": "budgets_claim_events_note",
+      "value": "\"note\" IS NULL OR length(\"note\") <= 500",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "budgets_claim_items_amount",
+      "value": "\"amount_minor\" > 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "budgets_claim_items_approved",
+      "value": "\"approved_minor\" IS NULL OR \"approved_minor\" BETWEEN 0 AND \"amount_minor\"",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "budgets_claim_items_part",
+      "value": "\"approved_minor\" IS NULL OR \"approved_minor\" = \"amount_minor\" OR \"part_reason\" IS NOT NULL",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "budgets_claim_items_description",
+      "value": "length(\"description\") <= 200",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "budgets_claim_items_supplier",
+      "value": "\"supplier\" IS NULL OR length(\"supplier\") <= 80",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "budgets_claim_items_reason",
+      "value": "\"no_receipt_reason\" IS NULL OR length(\"no_receipt_reason\") <= 300",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "budgets_claim_items_part_reason",
+      "value": "\"part_reason\" IS NULL OR length(\"part_reason\") <= 300",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "budgets_claims_state",
+      "value": "\"state\" IN ('draft', 'submitted', 'returned', 'approved', 'declined', 'withdrawn', 'voided', 'paid')",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "budgets_claims_route",
+      "value": "\"pay_route\" IN ('bank-transfer', 'parent-body', 'cash', 'cheque')",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "budgets_claims_title",
+      "value": "length(\"title\") <= 80",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "budgets_claims_total",
+      "value": "\"total_minor\" >= 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "budgets_claims_paid",
+      "value": "\"paid_minor\" >= 0 AND \"paid_minor\" <= coalesce(\"approved_minor\", 0)",
+      "entityType": "checks"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "budgets_claims_numbered",
+      "value": "\"state\" IN ('draft', 'withdrawn') OR \"number\" IS NOT NULL",
       "entityType": "checks"
     },
     {
@@ -54249,6 +55281,12 @@
     },
     {
       "table": "invoicing_invoices",
+      "name": "invoicing_invoices_returned",
+      "value": "length(\"returned_note\") <= 500",
+      "entityType": "checks"
+    },
+    {
+      "table": "invoicing_invoices",
       "name": "invoicing_invoices_amounts",
       "value": "\"net_minor\" >= 0 AND \"tax_minor\" >= 0 AND \"total_minor\" = \"net_minor\" + \"tax_minor\"",
       "entityType": "checks"
@@ -54329,6 +55367,12 @@
       "table": "invoicing_parties",
       "name": "invoicing_parties_note",
       "value": "length(\"note\") <= 500",
+      "entityType": "checks"
+    },
+    {
+      "table": "invoicing_reminders",
+      "name": "invoicing_reminders_steps",
+      "value": "\"step\" IN ('sent', 'before-due', 'overdue-1', 'overdue-2', 'manual')",
       "entityType": "checks"
     },
     {
