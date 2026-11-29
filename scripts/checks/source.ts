@@ -223,6 +223,8 @@ export function checkAbilities(modules: Loaded[], registry: any): string[] {
       for (const [, name] of text.matchAll(/(?:can|requireAbility)\([^,]+,\s*['"]([^'"]+)['"]/g)) required.add(name!)
       // A requirement source's guards: the kit checks them on every check and holder() call.
       for (const [, name] of text.matchAll(/\b(?:checkAbility|holderAbility):\s*['"]([^'"]+)['"]/g)) required.add(name!)
+      // A figure names the ability its reader needs; core checks it on every read.
+      if (/contributions\/core\.(?:person-)?measure\//.test(file)) for (const [, name] of text.matchAll(/\bability:\s*['"]([^'"]+)['"]/g)) required.add(name!)
     }
   }
   for (const [key] of registry.abilities as Map<string, any>) if (!required.has(key)) problems.push(`abilities.${key}: is declared but nothing requires it`)
