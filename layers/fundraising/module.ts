@@ -1,6 +1,6 @@
 // Fundraising (third round, spec 10): gifts of money and the records a charity needs to claim tax
-// back on them: funds, giving online and at checkout, campaigns, donations, Gift Aid, sponsorships,
-// collections, small donations and grant applications.
+// back on them: funds, giving online, at checkout and at the till, campaigns, donations, Gift Aid,
+// sponsorships, collections, small donations and grant applications.
 import { z } from 'zod'
 import { ability, defineAbilities, defineModule, defineRecords, defineSettingRules, defineSettings, event, setting, task } from '#kit'
 import { CHANNELS, tables } from './server/db/schema'
@@ -29,6 +29,8 @@ export default defineModule({
     'checkout.round-up': setting.choice({ default: 'pound', options: ['off', 'pound', 'five-pounds'], change, audience: 'public' }),
     // How long a gift's payment stays open.
     'giving.pay-within': setting.duration({ default: '30m', min: '10m', max: '2h', change, audience: 'staff' }),
+    // FR-15: the Donation panel in the till.
+    'desk.enabled': setting.boolean({ default: true, change, audience: 'staff' }),
     // A donor's details on gifts with no Gift Aid hold.
     // Defaults for a new campaign: whether its page shows raised and target, and whether Gift Aid counts (K1).
     'campaigns.show-total': setting.boolean({ default: true, change, audience: 'staff' }),
@@ -97,6 +99,8 @@ export default defineModule({
     'donation.correct': ability({ on: 'fundraising.donation', risk: 'privileged', owner: 'refuses', implies: ['donation.view'] }),
     // FR-16: a cheque, a transfer or a gift made elsewhere, received at once.
     'donation.record': ability({ risk: 'privileged', implies: ['donation.view'] }),
+    // FR-15: a gift taken in the till's Donation panel, alone or beside other items.
+    'donation.take': ability(),
     'declaration.view': ability({ on: 'fundraising.declaration', risk: 'privileged', fresh: false, audit: 'read', implies: ['core.account.find'] }),
     'declaration.manage': ability({ on: 'fundraising.declaration', risk: 'privileged', owner: 'refuses', implies: ['declaration.view'] }),
     // C5: making claims and downloading the schedule; every read is audited.
@@ -363,6 +367,7 @@ export default defineModule({
     // S4: a sponsor's logo, shown on the supporters page and the production it covers (FR-33).
     'core.file-slot': [{ id: 'fundraising.sponsor-logo', owner: 'fundraising.sponsorship', ability: 'fundraising.sponsorship.manage', accepts: ['png' as const, 'jpeg' as const, 'webp' as const], limit: 'core.files.image-limit', access: 'public' as const, textClass: 'public' as const, clean: true }],
     'public-site.production-section': [{ id: 'fundraising.sponsors', file: 'sponsors' }],
+    'payments.desk-basket': [{ id: 'fundraising' }],
     // FR-52: grant figures for Reports; aggregates only.
     'core.measure': ['grants-asked', 'grants-awarded', 'grants-received', 'grants-won', 'grants-decided', 'grant-success-rate'].map(file => ({ id: `fundraising.${file}`, file })),
     // My account shows Your giving only to somebody who has given or declared.
