@@ -61,6 +61,20 @@ export async function enabledModules(): Promise<Set<string>> {
   return resolveOn([...useRegistry().modules.values()].map(e => e.manifest), id => map.get(id) === true)
 }
 
+/** The modules on once a unit with these events commits: one switched on in it hears its own core.module.enabled (E5). */
+export function afterSwitching(enabled: Set<string>, events: { name: string, events: { payload: Record<string, unknown> }[] }[]): Set<string> {
+  const out = new Set(enabled)
+  for (const item of events) {
+    if (item.name !== 'core.module.enabled' && item.name !== 'core.module.disabled') continue
+    for (const event of item.events) {
+      if (typeof event.payload.moduleId !== 'string') continue
+      if (item.name === 'core.module.enabled') out.add(event.payload.moduleId)
+      else out.delete(event.payload.moduleId)
+    }
+  }
+  return out
+}
+
 export async function isEnabled(id: string): Promise<boolean> {
   if (!useRegistry().modules.has(id)) return false
   return (await enabledModules()).has(id)
