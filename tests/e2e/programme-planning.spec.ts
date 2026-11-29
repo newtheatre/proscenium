@@ -124,6 +124,6 @@ test('a programmer accepts an entry, drags it onto a space and publishes the sea
   const review = page.getByRole('dialog')
   await review.getByRole('button', { name: 'Publish 1 performance' }).click()
   await expect(review).toBeHidden()
-  await expect(page.getByText('1 performance scheduled')).toBeVisible()
+  await expect(page.getByText('1 performance scheduled').first()).toBeVisible()
   await expect(placed.getByRole('listitem').filter({ hasText: 'Night Music' })).toContainText('Scheduled')
 })
