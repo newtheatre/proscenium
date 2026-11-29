@@ -7,12 +7,19 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { changeSetting, createUnit, newId, nowMs, setClock } from '#kit'
 import { currentPolicyVersion } from '#modules/core'
 import { cancelIntent, checkoutOffers, collect, extraLines, extrasSummary, intentStatus, recordAnswer, startAttempt, type ExtraInput } from '../../../payments/server/services'
-import { call, inContext, rows, server, setModule } from '../../../../tests/integration/helpers'
+import { call, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
 import defaultFund from '../../server/listeners/default-fund'
 import optionsGet from '../../server/api/fundraising/checkout/options.get'
+import campaignGet from '../../server/api/fundraising/campaigns/[id]/index.get'
+import campaignCheckout from '../../server/api/fundraising/campaigns/[id]/checkout.post'
 
 const NOV_29 = Date.UTC(2026, 10, 29, 12) // not-policy: a test's moment
-const handle = server({ 'GET /api/fundraising/checkout/options': optionsGet })
+const handle = server({
+  'GET /api/fundraising/checkout/options': optionsGet,
+  'GET /api/fundraising/campaigns/:id': campaignGet,
+  'POST /api/fundraising/campaigns/:id/checkout': campaignCheckout,
+})
+const treasurer = person(['fundraising.settings.manage', 'fundraising.campaign.manage'])
 let buyer = ''
 let version = 0
 let cardco = ''
@@ -41,8 +48,8 @@ async function pay(intentId: string): Promise<void> {
   const started = await inContext(() => startAttempt(intentId, { method: 'card_online', providerAccountId: cardco, origin: 'https://theatre.example' }))
   await inContext(() => recordAnswer(started.attemptId, { state: 'succeeded', providerRef: `cc_${started.attemptId}` }, { kind: 'poll' }))
 }
-const gifts = (orderId: string) => rows<{ id: string, state: string, channel: string, amount_minor: number, account_id: string | null, gift_aid: string, reference: string | null }>(
-  'SELECT id, state, channel, amount_minor, account_id, gift_aid, reference FROM fundraising_donations WHERE rode_with = ?', `tickets:${orderId}`)
+const gifts = (orderId: string) => rows<{ id: string, state: string, channel: string, amount_minor: number, account_id: string | null, gift_aid: string, reference: string | null, campaign_id: string | null }>(
+  'SELECT id, state, channel, amount_minor, account_id, gift_aid, reference, campaign_id FROM fundraising_donations WHERE rode_with = ?', `tickets:${orderId}`)
 
 beforeAll(async () => {
   setClock(NOV_29)
@@ -111,5 +118,31 @@ describe('FR-14: a gift chosen at checkout', () => {
     const made = await checkout(2500, [{ extra: 'fundraising', input: { amountMinor: 1000 } }])
     await commit(unit => cancelIntent(unit, made.intentId))
     expect(await gifts(made.orderId)).toMatchObject([{ state: 'abandoned' }])
+  })
+})
+
+describe('FR-14: checkout gifts to a campaign', () => {
+  async function campaign(slug: string, state: string): Promise<string> {
+    const id = newId('gcp')
+    const fund = (await rows<{ id: string }>('SELECT id FROM fundraising_funds WHERE is_default = 1'))[0]!.id
+    await env.DB.prepare(`INSERT INTO fundraising_campaigns (id, slug, title, summary, fund_id, currency, opens_at, state, show_total, count_gift_aid, created_by, created_at, updated_at)
+      VALUES (?, ?, ?, 'A campaign.', ?, 'GBP', ?, ?, 1, 0, ?, ?, ?)`).bind(id, slug, slug === 'roof' ? 'Roof appeal' : 'Old seats', fund, NOV_29, state, buyer, NOV_29, NOV_29).run()
+    return id
+  }
+  const choose = (id: string, use: boolean) => call(handle, 'POST', `/api/fundraising/campaigns/${id}/checkout`, { actor: treasurer, body: { use } })
+
+  it('sends gifts to the open campaign chosen on its page, and back to the default fund once stopped', async () => {
+    const roof = await campaign('roof', 'open')
+    expect((await choose(await campaign('seats', 'closed'), true)).status).toBe(409)
+    expect((await choose(roof, true)).status).toBe(200)
+    expect(await (await call(handle, 'GET', `/api/fundraising/campaigns/${roof}`, { actor: treasurer })).json()).toMatchObject({ checkout: { chosen: true, canChoose: true } })
+    expect(await inContext(() => extrasSummary(context('tko_x', 2500), [{ extra: 'fundraising', input: { amountMinor: 500 } }]))).toMatchObject({ lines: [{ label: 'Gift to Roof appeal' }] })
+    const made = await checkout(2500, [{ extra: 'fundraising', input: { amountMinor: 500 } }])
+    expect(await gifts(made.orderId)).toMatchObject([{ campaign_id: roof }])
+    await pay(made.intentId)
+    const status = (await inContext(() => intentStatus(made.intentId)))!
+    expect(await inContext(() => extraLines(status.parts))).toEqual([{ label: 'Thank you for your gift to Roof appeal', amountMinor: 500 }])
+    expect((await choose(roof, false)).status).toBe(200)
+    expect(await inContext(() => extrasSummary(context('tko_x', 2500), [{ extra: 'fundraising', input: { amountMinor: 500 } }]))).toMatchObject({ lines: [{ label: 'Gift to General fund' }] })
   })
 })

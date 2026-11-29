@@ -792,7 +792,7 @@
   "fundraising.sponsor-logo.default-alt": "{sponsor} logo",
   "fundraising.settings-sections.checkout": "Gifts at checkout",
   "fundraising.settings.checkout.enabled.label": "Offer a gift at online checkout",
-  "fundraising.settings.checkout.enabled.help": "Buyers paying online for tickets see a card to add a gift to the default fund. Nothing is chosen for them.",
+  "fundraising.settings.checkout.enabled.help": "Buyers paying online for tickets see a card to add a gift to the default fund, or to the campaign chosen for checkout gifts. Nothing is chosen for them.",
   "fundraising.settings.checkout.presets.label": "Checkout amounts",
   "fundraising.settings.checkout.presets.help": "Up to four smaller buttons on the checkout card, within the smallest and largest gift.",
   "fundraising.settings.checkout.round-up.label": "Round up",
@@ -800,6 +800,8 @@
   "fundraising.settings.checkout.round-up.options.off": "No round up",
   "fundraising.settings.checkout.round-up.options.pound": "To the next pound",
   "fundraising.settings.checkout.round-up.options.five-pounds": "To the next five pounds",
+  "fundraising.settings.checkout.campaign.label": "Campaign that checkout gifts go to",
+  "fundraising.settings.checkout.campaign.help": "Chosen on an open campaign's page. With none chosen, or once the campaign closes, checkout gifts go to the default fund.",
   "fundraising.settings.rules.checkout-presets-within": "Each checkout amount must be within the smallest and largest gift.",
   "fundraising.checkout.help": "A gift goes to {fund}. It is separate from your tickets: removing it changes nothing else.",
   "fundraising.checkout.round-up": "Round up to {total}",
@@ -814,5 +816,11 @@
   "fundraising.desk.email": "Donor's email",
   "fundraising.desk.email-help": "Optional. We send the thanks there, with a link to add Gift Aid.",
   "fundraising.desk.email-wrong": "Check the email address.",
-  "fundraising.settings-sections.desk": "Gifts at the till"
+  "fundraising.settings-sections.desk": "Gifts at the till",
+  "fundraising.campaign.checkout.choose": "Take checkout gifts for this campaign",
+  "fundraising.campaign.checkout.stop": "Stop taking checkout gifts for this campaign",
+  "fundraising.campaign.checkout.chosen": "Gifts added at checkout now go to this campaign",
+  "fundraising.campaign.checkout.stopped": "Gifts added at checkout now go to the default fund",
+  "fundraising.campaign.checkout.label": "Checkout gifts",
+  "fundraising.campaign.checkout.value": "Go to this campaign while it is open"
 }

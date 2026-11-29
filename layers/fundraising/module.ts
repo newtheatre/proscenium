@@ -27,6 +27,7 @@ export default defineModule({
     'checkout.enabled': setting.boolean({ default: false, change, audience: 'public', onChange: 'confirm' }),
     'checkout.presets': setting.custom({ schema: z.array(z.number().int().min(1)).min(1).max(4), default: [200, 500, 1000], change, audience: 'public' }),
     'checkout.round-up': setting.choice({ default: 'pound', options: ['off', 'pound', 'five-pounds'], change, audience: 'public' }),
+    'checkout.campaign': setting.reference({ record: 'fundraising.campaign', change, audience: 'public', screen: '/console/fundraising/campaigns' }),
     // How long a gift's payment stays open.
     'giving.pay-within': setting.duration({ default: '30m', min: '10m', max: '2h', change, audience: 'staff' }),
     // FR-15: the Donation panel in the till.
