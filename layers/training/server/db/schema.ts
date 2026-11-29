@@ -362,6 +362,9 @@ export const evidence = defineTable('training_evidence', {
   decidedAt: col.timestamp('decided_at'),
   rejectReason: col.freeText(text('reject_reason')),
   retentionDueAt: col.timestamp('retention_due_at'),
+  // Set by the retention sweep on evidence a kept sign-off points to: its details and file are gone,
+  // bar the day it was issued, which a certificate's row must keep.
+  anonymisedAt: col.timestamp('anonymised_at'),
   createdAt: col.createdAt(),
   updatedAt: col.updatedAt(),
 }, {

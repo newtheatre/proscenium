@@ -125,6 +125,8 @@ export default defineModule({
     'training.send-reminders': task({ every: '30m' }),
     // Warns of expiry, announces lapses (L3) and reads step sources again (H2).
     'training.sweep-records': task({ dailyAt: '06:00' }),
+    // Retention (part 2): redacts ended records and their sign-offs, and removes old evidence.
+    'training.sweep-retention': task({ dailyAt: '03:30' }),
   },
 
   points: {
