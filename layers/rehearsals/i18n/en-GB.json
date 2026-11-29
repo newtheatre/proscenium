@@ -39,7 +39,6 @@
   "rehearsals.abilities.schedule.view.label": "See a production's rehearsal drafts and private notes",
   "rehearsals.abilities.schedule.manage.label": "Run a production's rehearsals",
   "rehearsals.abilities.settings.manage.label": "Change the rehearsal settings",
-  "rehearsals.navigation.groups.rehearsals.label": "Rehearsals",
   "rehearsals.settings-sections.calls": "Calls",
   "rehearsals.settings-sections.drafts": "Drafts",
   "rehearsals.settings-sections.schedule": "Who sees what",
@@ -81,5 +80,10 @@
   "rehearsals.breakdown.caption": "Who is in each unit",
   "rehearsals.breakdown.unit": "Unit",
   "rehearsals.breakdown.called": "Called",
-  "rehearsals.breakdown.tick": "{name} in {unit}"
+  "rehearsals.breakdown.tick": "{name} in {unit}",
+  "rehearsals.navigation.kinds.label": "Call kinds and rooms",
+  "rehearsals.kinds.help": "The room purpose each kind of call books its room for, which sets its priority in Spaces. Rename or add call kinds in Admin's lists.",
+  "rehearsals.kinds.purpose": "Room purpose for {kind}",
+  "rehearsals.kinds.saved": "{kind} now books rooms for that purpose",
+  "rehearsals.kinds.retired": "No longer used"
 }
