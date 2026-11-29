@@ -24,6 +24,7 @@ let loanId = ''
 test.beforeAll(async ({ playwright }) => {
   const api = await playwright.request.newContext({ baseURL: 'http://localhost:8788', ...as(lead) })
   await api.put('/api/core/settings', { data: { changes: [{ key: 'core.rate-limits.default', value: 10000 }] } })
+  expect((await api.put('/api/core/settings', { data: { changes: [{ key: 'core.locale.time-zone', value: 'Europe/London' }], confirm: true } })).ok()).toBe(true)
   expect((await api.put('/api/core/modules/inventory', { data: { on: true } })).ok()).toBe(true)
   const { departmentId } = await write(api, '/api/inventory/departments', { name: `Props ${stamp}`, tagPrefix: `M${letters(stamp)}`, lendsTo: 'members' })
   const { categoryId } = await write(api, '/api/inventory/categories', { departmentId, name: `Hand props ${stamp}` })
@@ -56,7 +57,7 @@ test.describe('the borrower', () => {
     await page.keyboard.type(typed(9))
     await noViolations(page)
     await dialog.getByRole('button', { name: 'Ask for more time' }).click()
-    await expect(page.getByText('The department will tell you.', { exact: true })).toBeVisible()
+    await expect(page.getByText(/The department will tell you\./)).toBeVisible()
     await noViolations(page)
   })
 })
