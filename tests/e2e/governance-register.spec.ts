@@ -43,7 +43,7 @@ test.beforeAll(async ({ playwright }) => {
 
 test.describe.serial('the register', () => {
   test('a manager files a policy and uploads its first version', async ({ browser }) => {
-    const page = await browser.newPage({ extraHTTPHeaders: as(manager) })
+    const page = await (await browser.newContext({ extraHTTPHeaders: as(manager) })).newPage()
     await visit(page, '/console/governance/documents')
     await expect(page.getByRole('heading', { name: 'Documents', level: 1 })).toBeVisible()
     await noViolations(page)
@@ -69,11 +69,11 @@ test.describe.serial('the register', () => {
     await upload.getByRole('button', { name: 'Upload' }).click()
     await expect(page.getByText('Version 1', { exact: true })).toBeVisible({ timeout: 30_000 })
     await expect(page.getByText('Waiting for sign-off')).toBeVisible()
-    await page.close()
+    await page.context().close()
   })
 
   test('someone else signs it off, and it becomes current with a review date', async ({ browser }) => {
-    const page = await browser.newPage({ extraHTTPHeaders: as(signer) })
+    const page = await (await browser.newContext({ extraHTTPHeaders: as(signer) })).newPage()
     await visit(page, documentPath)
     await page.getByRole('button', { name: /More actions|Actions/ }).first().click()
     await page.getByRole('menuitem', { name: 'Sign off' }).click()
@@ -87,6 +87,6 @@ test.describe.serial('the register', () => {
     await visit(page, '/console/governance/documents')
     await expect(page.getByRole('link', { name: title })).toBeVisible()
     await page.screenshot({ path: 'test-results/governance-documents.png', fullPage: true })
-    await page.close()
+    await page.context().close()
   })
 })
