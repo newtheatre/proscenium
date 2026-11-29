@@ -48,6 +48,16 @@ export default defineModule({
   abilities: defineAbilities('inventory', {
     'settings.manage': ability({ risk: 'privileged' }),
     'setup.manage': ability({ risk: 'privileged' }),
+    'item.view': ability({ on: 'inventory.department' }),
+    'item.edit': ability({ on: 'inventory.department', implies: ['item.view'] }),
+    // The borrower sees their own loan; nobody approves their own (L4).
+    'loan.view': ability({ on: 'inventory.loan', risk: 'privileged', fresh: false, audit: 'read', owner: 'grants', implies: ['item.view'] }),
+    'loan.approve': ability({ on: 'inventory.loan', owner: 'refuses', implies: ['loan.view'] }),
+    'catalogue.browse': ability(),
+    'loan.request': ability({ implies: ['catalogue.browse'] }),
+    'pull-list.edit': ability({ on: 'core.production', implies: ['catalogue.browse'] }),
+    'loan.issue': ability({ on: 'inventory.department', implies: ['loan.view'] }),
+    'requirement.override': ability({ on: 'inventory.department', risk: 'privileged', implies: ['loan.issue'] }),
   }),
 
   tables,
@@ -55,6 +65,12 @@ export default defineModule({
   contributes: {
     // Set-up screens are Admin tabs of the module (S10); tags are its Lists tab.
     'core.navigation': [
+      { id: 'inventory.items', menu: 'console', group: 'inventory', section: 'everyday', to: '/console/inventory', match: '/console/inventory', icon: 'i-lucide-package-search', ability: 'inventory.item.view', order: 10 },
+      { id: 'inventory.loans', menu: 'console', group: 'inventory', section: 'everyday', to: '/console/inventory/loans', match: '/console/inventory/loans', icon: 'i-lucide-hand-helping', ability: 'inventory.loan.view', order: 20 },
+      // One loan's page also opens for whoever edits its production's pull lists (S5, S15).
+      { id: 'inventory.loan', menu: 'console', group: 'inventory', section: 'everyday', to: '/console/inventory/loans', match: '/console/inventory/loans/', icon: 'i-lucide-hand-helping', ability: ['inventory.loan.view', 'inventory.pull-list.edit'], unlisted: true },
+      { id: 'inventory.desk', menu: 'console', group: 'inventory', section: 'everyday', to: '/console/inventory/desk', match: '/console/inventory/desk', icon: 'i-lucide-scan-barcode', ability: 'inventory.loan.issue', order: 30 },
+      { id: 'inventory.borrow', menu: 'members', to: '/members/kit', match: '/members/kit', icon: 'i-lucide-hand-helping', ability: 'inventory.loan.request', order: 60 },
       { id: 'inventory.departments', menu: 'admin', group: 'modules', to: '/admin/modules/inventory/departments', icon: 'i-lucide-boxes', ability: 'inventory.setup.manage', order: 80 },
       { id: 'inventory.locations', menu: 'admin', group: 'modules', to: '/admin/modules/inventory/locations', icon: 'i-lucide-warehouse', ability: 'inventory.setup.manage', order: 81 },
       { id: 'inventory.inspection-kinds', menu: 'admin', group: 'modules', to: '/admin/modules/inventory/inspection-kinds', icon: 'i-lucide-clipboard-check', ability: 'inventory.setup.manage', order: 82 },
@@ -64,12 +80,17 @@ export default defineModule({
       { id: 'inventory.departments', required: true, to: '/admin/modules/inventory/departments', order: 80 },
       { id: 'inventory.locations', required: true, to: '/admin/modules/inventory/locations', order: 81 },
     ],
+    // A production's pull lists and loans (S15), agreed with Productions.
+    'core.record-tab': [{ id: 'inventory.production', record: 'core.production', ability: ['inventory.pull-list.edit', 'inventory.loan.view'], component: 'InventoryProductionKit', order: 30 }],
+    'core.record-fact': [{ id: 'inventory.production', record: 'core.production', ability: ['inventory.pull-list.edit', 'inventory.loan.view'], component: 'InventoryProductionKitFact', order: 30 }],
     'core.vocabulary': [{ id: 'inventory.tag', label: 'Kit tags', description: 'Free tags for finding kit, such as a period, a colour or a size.', ordering: 'alphabetical' as const, terms: [] }],
     'core.record-resolver': [
       { id: 'inventory.department', file: 'department' },
       { id: 'inventory.category', file: 'category' },
       { id: 'inventory.location', file: 'location' },
       { id: 'inventory.inspection-kind', file: 'inspection-kind' },
+      { id: 'inventory.item', file: 'item' },
+      { id: 'inventory.loan', file: 'loan' },
     ],
   },
 

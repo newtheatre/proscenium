@@ -89,7 +89,7 @@ export async function outboxEmail(id: string) {
 export async function pretendReassert(): Promise<{ reassertedAt: number }> {
   inStore()
   const at = nowMs()
-  await useContext().env.DB.prepare('UPDATE core_practice_session SET reasserted_at = ?').bind(at).run()
+  await useContext().env.DB.prepare('UPDATE core_practice_session SET reasserted_at = ?').bind(at).run() // outside-unit: the practice store's own bookkeeping
   return { reassertedAt: at }
 }
 
@@ -100,7 +100,7 @@ export async function answerCardReader(attemptId: string, outcome: 'approved' | 
   const { env } = useContext()
   const attempt = await env.DB.prepare("SELECT purpose, reference FROM core_external_calls WHERE id = ? AND phase = 'attempt'").bind(attemptId).first<{ purpose: string, reference: string }>()
   if (!attempt) refuse('core.not-found', 'There is nothing here.', { status: 404 })
-  await env.DB.prepare("INSERT INTO core_practice_calls (id, attempt_id, call, reference, answer, chosen_by, at) VALUES (?, ?, ?, ?, 'unknown', 'trainee', ?)").bind(newId('pca'), attemptId, attempt.purpose, attempt.reference, nowMs()).run()
+  await env.DB.prepare("INSERT INTO core_practice_calls (id, attempt_id, call, reference, answer, chosen_by, at) VALUES (?, ?, ?, ?, 'unknown', 'trainee', ?)").bind(newId('pca'), attemptId, attempt.purpose, attempt.reference, nowMs()).run() // outside-unit: the practice store's own bookkeeping
   return { state: 'unknown' }
 }
 
