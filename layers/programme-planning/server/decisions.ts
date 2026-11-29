@@ -3,6 +3,7 @@
 import { all, nowMs, refuse } from '#kit'
 import type { UnitOfWork } from '#kit'
 import { createProduction, deletePerformance } from '#modules/core'
+import { pencilsToDrafts, rubOut } from './pencils'
 import { touchAt } from './plans'
 import type { EntryRow, Plan } from './plans'
 
@@ -12,7 +13,7 @@ function decided(unit: UnitOfWork, entry: EntryRow, sql: string, params: unknown
   unit.add({ sql: `UPDATE programme_planning_entries SET ${sql}, updated_at = ? WHERE id = ? AND state = 'candidate'`, params: [...params, nowMs(), entry.id] }).expect(1, CANDIDATE)
 }
 
-/** E4: the draft production from the entry's details, then the entry accepted and announced. */
+/** E4: the draft production from the entry's details, its first-option pencils made drafts, then the entry accepted and announced. */
 export async function accept(unit: UnitOfWork, plan: Plan, entry: EntryRow, version: number): Promise<string> {
   if (entry.state !== 'candidate') refuse(CANDIDATE.code, CANDIDATE.reason, { status: 409, remedy: CANDIDATE.remedy })
   touchAt(unit, plan, version)
@@ -20,6 +21,7 @@ export async function accept(unit: UnitOfWork, plan: Plan, entry: EntryRow, vers
     title: entry.title, kind: entry.kind, seasonId: plan.seasonId, categoryTermId: entry.categoryTermId ?? undefined,
     runningMinutes: entry.minutes ?? undefined, collectionIds: JSON.parse(entry.collectionIds) as string[],
   })
+  await pencilsToDrafts(unit, entry, productionId)
   decided(unit, entry, 'state = \'accepted\', production_id = ?, decided_at = ?', [productionId, nowMs()])
   unit.audit({ action: 'state', record: ['programme-planning.entry', entry.id], detail: { from: 'candidate', to: 'accepted', productionId } })
   unit.announce('programme-planning.entry.accepted', {
@@ -28,10 +30,11 @@ export async function accept(unit: UnitOfWork, plan: Plan, entry: EntryRow, vers
   return productionId
 }
 
-/** E5: a candidate declined. Its pencils, once there are any, go with it. */
+/** E5: a candidate declined. Its pencils go with it. */
 export function decline(unit: UnitOfWork, plan: Plan, entry: EntryRow, version: number): void {
   if (entry.state !== 'candidate') refuse(CANDIDATE.code, CANDIDATE.reason, { status: 409, remedy: CANDIDATE.remedy })
   touchAt(unit, plan, version)
+  rubOut(unit, entry.id)
   decided(unit, entry, 'state = \'declined\', decided_at = ?', [nowMs()])
   unit.audit({ action: 'state', record: ['programme-planning.entry', entry.id], detail: { from: 'candidate', to: 'declined' } })
   unit.announce('programme-planning.entry.declined', { entryId: entry.id, reason: 'staff' }, { record: ['programme-planning.entry', entry.id] })
@@ -52,6 +55,7 @@ export async function withdraw(unit: UnitOfWork, plan: Plan, entry: EntryRow, ve
       .expect(drafts.length, { code: 'programme-planning.plan.changed', reason: 'Someone else changed the plan just now.' })
     for (const p of drafts) await deletePerformance(unit, p.performance_id)
   }
+  rubOut(unit, entry.id)
   unit.add({ sql: 'UPDATE programme_planning_entries SET state = \'withdrawn\', withdrawn_reason = \'staff\', decided_at = coalesce(decided_at, ?), updated_at = ? WHERE id = ? AND state = ?', params: [nowMs(), nowMs(), entry.id, entry.state] })
     .expect(1, CANDIDATE)
   unit.audit({ action: 'state', record: ['programme-planning.entry', entry.id], detail: { from: entry.state, to: 'withdrawn' } })

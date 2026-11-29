@@ -1,7 +1,7 @@
 <!-- The board's Day view (PP-03): spaces across, time down, for one operating day between the plan's
      first and last hour. This plan's placements are drawn in front in colour; everything else that
      takes a space (other shows, closures, room bookings) is grey behind, named only where the reader
-     may see it. With `movable`, a column takes a drop and a draft placement can be dragged (PP-04).
+     may see it. Its pencils are dotted (PP-12). With `movable`, a column takes a drop and a draft placement can be dragged (PP-04).
      At phone width it is a list by space and time. -->
 <script setup lang="ts">
 import type { BoardDay, BoardItem, BoardSpace } from '../../shared/board'
@@ -29,31 +29,40 @@ const height = computed(() => ((props.day.end - props.day.start) / HOUR) * HOUR_
 const kindWord = (kind: string) => te(`occupancy.kinds.${kind}`) ? t(`occupancy.kinds.${kind}`) : t('occupancy.kinds.other')
 
 interface Block { id: string, title: string, day: string, startsAt: number, endsAt: number, colour: 1 | 8, state: { label: string, edge: keyof typeof EDGE, usual?: boolean } }
-interface Drawn { key: string, block: Block, edge: string, when: string, top: number, height: number, mine: boolean, movable: boolean }
+interface Drawn { key: string, block: Block, edge: string, when: string, top: number, height: number, mine: boolean, movable: boolean, pencil: boolean }
+function edgeOf(item: BoardItem): keyof typeof EDGE {
+  if (item.pencil) return 'dotted'
+  if (item.placement) return item.kind === 'performance-scheduled' ? 'solid' : 'dashed'
+  return OTHER_EDGE[item.kind] ?? 'solid'
+}
+function stateOf(item: BoardItem, edge: keyof typeof EDGE): Block['state'] {
+  if (item.placement?.warnings.some(w => w.hard)) return { label: t('programme-planning.warnings.will-not-publish'), edge }
+  if (item.pencil && item.pencil.option > 1) return { label: t('programme-planning.pencil.option', { option: item.pencil.option }), edge }
+  return { label: kindWord(item.kind), edge, usual: !!item.placement && item.kind === 'performance-draft' }
+}
 function drawn(item: BoardItem): Drawn {
   const from = Math.max(item.from, props.day.start)
   const to = Math.min(item.to, props.day.end)
-  const mine = !!item.placement
-  const edge: keyof typeof EDGE = mine ? (item.kind === 'performance-scheduled' ? 'solid' : 'dashed') : (OTHER_EDGE[item.kind] ?? 'solid')
+  const mine = !!item.placement || !!item.pencil
+  const edge = edgeOf(item)
   return {
     key: `${item.record.type}:${item.record.id}`,
     block: {
       id: item.record.id,
-      title: item.placement?.title ?? item.label ?? t('programme-planning.board.busy'),
+      title: item.placement?.title ?? item.pencil?.title ?? item.label ?? t('programme-planning.board.busy'),
       day: item.day,
       startsAt: item.from,
       endsAt: item.to,
       colour: mine ? 1 : 8,
-      state: item.placement?.warnings.some(w => w.hard)
-        ? { label: t('programme-planning.warnings.will-not-publish'), edge }
-        : { label: kindWord(item.kind), edge, usual: mine && item.kind === 'performance-draft' },
+      state: stateOf(item, edge),
     },
     edge: EDGE[edge],
     when: `${time(item.from)}–${time(item.to)}`,
     top: ((from - props.day.start) / HOUR) * HOUR_PX,
     height: Math.max(((to - from) / HOUR) * HOUR_PX, HOUR_PX / 3),
     mine,
-    movable: mine && !!props.movable && item.kind === 'performance-draft',
+    movable: mine && !!props.movable && (!!item.pencil || item.kind === 'performance-draft'),
+    pencil: !!item.pencil,
   }
 }
 const columns = computed(() => props.spaces.map((space) => {
@@ -163,6 +172,7 @@ const placed = computed(() => columns.value.reduce((n, c) => n + c.blocks.filter
               :id="b.block.id"
               :key="b.key"
               :movable="b.movable"
+              :pencil="b.pencil"
               class="absolute inset-x-1 overflow-hidden"
               :class="b.mine ? 'z-[2]' : 'z-[1] opacity-80'"
               :style="{ top: `${b.top}px`, height: `${b.height}px` }"

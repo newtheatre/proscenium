@@ -150,5 +150,16 @@
   "programme-planning.publish.done.one": "{count} performance scheduled",
   "programme-planning.publish.done.other": "{count} performances scheduled",
   "programme-planning.publish.nothing.title": "Nothing to publish",
-  "programme-planning.publish.nothing.description": "Every placement on the board is already scheduled."
+  "programme-planning.publish.nothing.description": "Every placement on the board is already scheduled.",
+  "programme-planning.pencil.add": "Pencil in",
+  "programme-planning.pencil.word": "Pencilled",
+  "programme-planning.pencil.option": "Option {option}",
+  "programme-planning.pencil.pencilled": "{title} pencilled",
+  "programme-planning.pencil.moved": "{title} moved",
+  "programme-planning.pencil.remove": "Rub out",
+  "programme-planning.pencil.removed": "{title} rubbed out",
+  "programme-planning.placement.pencil-title": "Pencil in {title}",
+  "programme-planning.placement.pencil-description": "A pencil holds the time for its running time. It stops nobody else booking the space, and nobody is told.",
+  "programme-planning.placement.move-pencil-title": "Move {title}",
+  "programme-planning.placement.move-pencil-description": "It keeps its length."
 }
