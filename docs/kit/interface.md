@@ -63,7 +63,7 @@ contributes: {
   itself, has none.
 - `section` is `everyday` or `setup`; everyday entries come first in a group.
 - An entry shows only to someone holding one of its abilities (or any signed-in person, for an
-  account entry with none). `match` widens the addresses an entry covers.
+  account entry with none). `match` widens the addresses an entry covers; a `match` ending in a slash covers only the pages beneath it, so an `unlisted` entry can give a record's own pages wider abilities than its list.
 - Every page of settings gets an entry without declaring one (see "Pages of settings" in the kit
   README). A module's own page of settings is the Settings tab of its page in Admin
   (`/admin/modules/<module>`), so a module that is off takes its settings with it. No page of settings
@@ -576,8 +576,9 @@ a layout, not a shell, and it has no navigation of its own.
 - **The Tonight hub** (`/live`) lists the performances of the theatre's operating day (so a show
   that runs past midnight stays until `core.locale.day-start`), each with its start time and the
   figures modules give for it through `core.tonight-figure` (`label`, `ability`, `order`,
-  `read(performanceId)` → `{ value, state, unit?, to? }`; a currency `unit` makes the value money in
-  minor units): Box office gives sold, not yet paid, in, still to come and seats left, Payments
+  `read(performanceId)` → `{ value, state, unit?, to? }`, or null to say nothing for that
+  performance; a currency `unit` makes the value money in minor units): Box office gives sold, not
+  yet paid, in, inside (drop-in only), still to come and seats left, Payments
   what the tills have taken. The hub reads them again every 30 seconds while open. On a day with
   no performance the route also answers `next` (the first scheduled performance after today) and the
   hub says "Next: The Lighthouse Keeper, Sun 22 Nov, 19:30, Main house". The screens' tiles follow. Someone whose only work is in live mode who opens the console is sent here.
@@ -693,8 +694,10 @@ A module may give a season its own public words (C-67), such as a festival calli
 "events". It contributes to `core.public-wording` (`{ appliesTo(seasonId), terms }`, the contract in
 `layers/core/server/points/public-wording.ts`), where `terms` maps any of production, productions,
 performance, performances, season, seasons, company and companies to a translation key holding the
-word in lower case. `publicWordingFor(seasonId)` from `#modules/core` answers the first applying
-contributor's terms, or null; the public production and season answers carry it as `wording`.
+word in lower case, or to the word itself where no catalogue has that key. `terms` may instead be
+`terms(seasonId)`, for words kept per season (a festival keeps its own on its row). `publicWordingFor(seasonId)`
+from `#modules/core` answers the first applying contributor's terms, or null; a contributor whose
+`appliesTo` or `terms` fails counts as not applying. The public production and season answers carry it as `wording`.
 
 On a public page, `usePublicWords(() => answer.wording)` gives `word(term)` and `Word(term)` (to open
 a sentence); a string that names one of these words takes it as a parameter, such as

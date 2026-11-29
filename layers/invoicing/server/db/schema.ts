@@ -157,7 +157,7 @@ export const parties = defineTable('invoicing_parties', {
   ],
 })
 
-/** An invoice or credit note out (bills in come later). Its document columns are fixed once out of draft (I-14). */
+/** An invoice or credit note out, or a supplier's bill in. Its document columns are fixed once out of draft (I-14). */
 export const invoices = defineTable('invoicing_invoices', {
   id: col.id(),
   direction: col.internal(text('direction', { enum: ['out', 'in'] }).notNull()),
@@ -185,6 +185,8 @@ export const invoices = defineTable('invoicing_invoices', {
   state: col.internal(text('state', { enum: INVOICE_STATES }).notNull().default('draft')),
   notes: col.freeText(text('notes').notNull().default('')),
   internalNote: col.freeText(text('internal_note').notNull().default('')),
+  // Why an approver sent a bill back, for whoever logged it; cleared when it is submitted again.
+  returnedNote: col.freeText(text('returned_note').notNull().default('')),
   sourceModule: col.internal(text('source_module')),
   sourceType: col.internal(text('source_type')),
   sourceId: col.internal(text('source_id')),
@@ -194,6 +196,9 @@ export const invoices = defineTable('invoicing_invoices', {
   payTokenHash: col.internal(text('pay_token_hash')),
   payTokenExpiresAt: col.timestamp('pay_token_expires_at'),
   remindersOn: col.internal(integer('reminders_on', { mode: 'boolean' }).notNull().default(true)),
+  // Bad debt relief on a written-off VAT invoice, recorded once it is claimed so it is listed once (I-45).
+  reliefClaimedOn: col.localDate('relief_claimed_on'),
+  reliefClaimedBy: col.account('relief_claimed_by', { role: 'actor', onMerge: 'alias', nullable: true }),
   // Raised by every change to a draft and by issue, so a stale screen cannot overwrite a newer one.
   version: col.internal(integer('version').notNull().default(0)),
   createdBy: col.account('created_by', { role: 'actor', onMerge: 'alias', nullable: true }),
@@ -227,6 +232,7 @@ export const invoices = defineTable('invoicing_invoices', {
     check('invoicing_invoices_tax_number', sql`length(${t.taxNumber}) <= 30`),
     check('invoicing_invoices_reference', sql`length(${t.reference}) <= 60`),
     check('invoicing_invoices_notes', sql`length(${t.notes}) <= 1000 AND length(${t.internalNote}) <= 1000`),
+    check('invoicing_invoices_returned', sql`length(${t.returnedNote}) <= 500`),
     check('invoicing_invoices_amounts', sql`${t.netMinor} >= 0 AND ${t.taxMinor} >= 0 AND ${t.totalMinor} = ${t.netMinor} + ${t.taxMinor}`),
     check('invoicing_invoices_allocated', sql`${t.allocatedMinor} BETWEEN 0 AND ${t.totalMinor}`),
     check('invoicing_invoices_source_set', sql`(${t.sourceModule} IS NULL) = (${t.sourceId} IS NULL) AND (${t.sourceType} IS NULL) = (${t.sourceId} IS NULL)`),
@@ -278,6 +284,8 @@ export const allocations = defineTable('invoicing_allocations', {
   disbursementId: col.internal(text('disbursement_id')),
   creditNoteId: col.internal(text('credit_note_id')),
   postingId: col.internal(text('posting_id')),
+  // A write-off's reason, a term of invoicing.write-off-reason.
+  reasonTerm: col.ref('core_terms', { nullable: true }),
   onDate: col.localDate('on_date').notNull(),
   by: col.account('by', { role: 'actor', onMerge: 'alias', nullable: true }),
   createdAt: col.createdAt(),
@@ -295,4 +303,26 @@ export const allocations = defineTable('invoicing_allocations', {
   ],
 })
 
-export const tables = { series, parties, invoices, lines, allocations, exportProfiles, exportCodes, exportRuns }
+export const REMINDER_STEPS = ['sent', 'before-due', 'overdue-1', 'overdue-2', 'manual'] as const
+
+/** Each time an invoice out was emailed: when issued, each reminder step once, and any sent by hand (I-17, I-31, I-35). */
+export const reminders = defineTable('invoicing_reminders', {
+  id: col.id(),
+  invoiceId: col.ref('invoicing_invoices'),
+  step: col.internal(text('step', { enum: REMINDER_STEPS }).notNull()),
+  notificationId: col.internal(text('notification_id').notNull()),
+  sentBy: col.account('sent_by', { role: 'actor', onMerge: 'alias', nullable: true }),
+  createdAt: col.createdAt(),
+}, {
+  id: 'ivn',
+  realm: 'operational',
+  subject: { via: 'invoice_id' },
+  appendOnly: true,
+  extra: t => [
+    index('invoicing_reminders_invoice').on(t.invoiceId, t.createdAt),
+    uniqueIndex('invoicing_reminders_step').on(t.invoiceId, t.step).where(sql`step IN ('sent', 'before-due', 'overdue-1', 'overdue-2')`),
+    check('invoicing_reminders_steps', sql`${t.step} IN ('sent', 'before-due', 'overdue-1', 'overdue-2', 'manual')`),
+  ],
+})
+
+export const tables = { series, parties, invoices, lines, allocations, reminders, exportProfiles, exportCodes, exportRuns }
