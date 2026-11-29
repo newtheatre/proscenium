@@ -17,7 +17,7 @@ async function entryAged(days: number) {
   const unitId = newId('unt')
   const at = Date.now() - days * DAY
   await env.DB.prepare('INSERT INTO core_audit (id, at, actor_kind, action, unit_id) VALUES (?, ?, \'system\', \'update\', ?)').bind(id, at, unitId).run()
-  await env.DB.prepare('INSERT INTO core_audit_units (id, at, actor_kind, source_kind, writes) VALUES (?, ?, \'system\', \'task\', \'{}\')').bind(unitId, at).run()
+  await env.DB.prepare('INSERT INTO core_audit_units (id, at, actor_kind, source_kind, writes) VALUES (?, ?, \'system\', \'kit\', \'{}\')').bind(unitId, at).run()
   return { id, unitId }
 }
 const kept = async ({ id, unitId }: { id: string, unitId: string }) => ({
