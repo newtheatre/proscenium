@@ -1,7 +1,8 @@
 // Part 3: cancel an election not yet final, with a reason shown on its public page.
 import { getRouterParam } from 'h3'
 import { defineRoute } from '#kit'
-import { cancelElection, cancelInput, requireElection } from '../../../elections'
+import { cancelElection, requireElection } from '../../../elections'
+import { cancelInput } from '../../../input'
 
 export default defineRoute({
   ability: 'elections.election.manage',

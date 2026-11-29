@@ -96,8 +96,10 @@ export default defineModule({
     'core.merge-handler': [{ id: 'elections.voters', file: 'voters' }],
     'elections.method': ['stv', 'plurality', 'approval', 'motion'].map(file => ({ id: `elections.${file}`, file })),
     'core.record-resolver': ['election', 'contest', 'nomination', 'result'].map(file => ({ id: `elections.${file}`, file })),
+    'core.count': [{ id: 'elections.mine', file: 'mine' }],
     'core.navigation': [
       { id: 'elections.elections', menu: 'console', group: 'people', section: 'everyday', to: '/console/elections', match: '/console/elections', icon: 'i-lucide-vote', ability: 'elections.election.view', order: 50 },
+      { id: 'elections.mine', menu: 'account', group: 'theatre', to: '/account/elections', icon: 'i-lucide-vote', ability: 'signed-in', order: 41, count: 'elections.mine', hideEmpty: true },
     ],
   },
 })

@@ -98,4 +98,21 @@ describe('turnout (R4, R5)', () => {
     expect(closed).toMatchObject({ voted: 1, at: 'close', entitled: open.entitled })
     expect((await rows<{ figures: string }>('SELECT figures FROM elections_log WHERE election_id = ? AND action = \'eligible-counted\'', id)).map(r => JSON.parse(r.figures))).toEqual([{ eligible: open.entitled }])
   })
+
+  it('lists papers cast for whoever may see counts, and the entitled once counted at close (screen 12)', async () => {
+    const { id } = await paperElection()
+    await req('POST', `/api/elections/${id}/vote`, { ballots: [] }, await member('Lister'))
+    const listed = (actor?: Actor) => req('GET', '/api/elections', undefined, actor)
+    const asManager = await listed()
+    expect(asManager.body.mayManage).toBe(true)
+    expect(asManager.body.elections.find((e: { id: string }) => e.id === id).turnout).toBeNull()
+    const asOfficer = await listed(cast.officer)
+    expect(asOfficer.body.mayManage).toBe(false)
+    expect(asOfficer.body.elections.find((e: { id: string }) => e.id === id).turnout).toEqual({ voted: 1, entitled: null })
+    at(18 * DAY + 60_000)
+    await run()
+    const closed = (await listed(cast.officer)).body.elections.find((e: { id: string }) => e.id === id).turnout
+    expect(closed.voted).toBe(1)
+    expect(closed.entitled).toBeGreaterThanOrEqual(1)
+  })
 })

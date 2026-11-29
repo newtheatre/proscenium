@@ -1,8 +1,9 @@
 // EL-02: a contest on the ballot paper: seats for a position named in free text, or a motion.
 import { getRouterParam } from 'h3'
 import { defineRoute } from '#kit'
-import { addContest, contestInput } from '../../../contests'
+import { addContest } from '../../../contests'
 import { requireElection } from '../../../elections'
+import { contestInput } from '../../../input'
 
 export default defineRoute({
   ability: 'elections.election.manage',

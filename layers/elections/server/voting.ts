@@ -148,6 +148,16 @@ export async function checkReceipt(code: string): Promise<{ election: string, co
   return rows.length ? { election: rows[0]!.election, contests: rows.map(r => r.contest) } : null
 }
 
+const VOTED_STATES = ['voting', 'closed', 'declared', 'final']
+
+/** Screen 12: papers cast in each of these elections once voting has opened, with the entitled at close; no live count. */
+export async function listTurnout(elections: ElectionRow[]): Promise<Map<string, { voted: number, entitled: number | null }>> {
+  const opened = elections.filter(e => VOTED_STATES.includes(e.state))
+  if (!opened.length) return new Map()
+  const counts = new Map((await all<{ id: string, n: number }>('SELECT election_id AS id, count(*) AS n FROM elections_register WHERE voted = 1 GROUP BY election_id')).map(r => [r.id, r.n]))
+  return new Map(opened.map(e => [e.id, { voted: counts.get(e.id) ?? 0, entitled: e.eligibleAtClose }]))
+}
+
 /** R4, R5: how many have voted, and how many are entitled now (while open) or were at close. */
 export async function turnoutOf(election: ElectionRow, entitledNow: () => Promise<number>): Promise<{ voted: number, entitled: number | null, at: 'now' | 'close' | null }> {
   const voted = (await first<{ n: number }>('SELECT count(*) AS n FROM elections_register WHERE election_id = ? AND voted = 1', election.id))?.n ?? 0

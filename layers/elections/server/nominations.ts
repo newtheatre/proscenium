@@ -1,6 +1,6 @@
 // Standing for election and the returning officer's decision (EL-05, EL-06; part 3, N1 to N8). A
 // nomination's words are seen by the electorate only from the close of nominations (N8).
-import { z } from 'zod'
+import type { z } from 'zod'
 import { all, first, newId, nowMs, refuse, requirements, useSetting } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
 import type { Actor, UnitView } from '#kit'
@@ -9,21 +9,11 @@ import { LIMITS } from '../shared/elections'
 import type { ContestRow } from './contests'
 import { requireElection } from './elections'
 import type { ElectionRow } from './elections'
+import type { decideInput, StandInput } from './input'
 import { logEntry } from './log'
 import { holdsRole } from './officials'
 
 export const LIVE = '\'draft\', \'awaiting-acceptance\', \'awaiting-support\', \'submitted\', \'valid\'' // not-policy: the states of a live nomination
-
-export const standInput = z.object({
-  ballotName: z.string().trim().min(1).max(LIMITS.ballotName),
-  manifesto: z.string().trim().max(LIMITS.notice).nullable().optional(),
-})
-export type StandInput = z.infer<typeof standInput>
-
-export const decideInput = z.object({
-  decision: z.enum(['valid', 'rejected']),
-  reason: z.string().trim().min(1).max(LIMITS.reason).nullable().optional(),
-}).refine(d => d.decision === 'valid' || !!d.reason, { path: ['reason'], message: 'Say why, for the nominee.' })
 
 export interface NominationRow {
   id: string
@@ -56,6 +46,11 @@ export async function nominationsOf(electionId: string): Promise<NominationRow[]
 export async function nominationsFor(accountId: string): Promise<(NominationRow & { contest: string, election: string })[]> {
   return all(`SELECT ${COLUMNS}, c.title AS contest, e.title AS election ${FROM} JOIN elections_elections e ON e.id = c.election_id
     WHERE n.account_id IN (${accountScopeSql('?1')}) ORDER BY n.created_at DESC, n.id DESC`, accountId)
+}
+
+/** Screen 11's count: the account's nominations in any election, in its account scope. */
+export async function countNominationsFor(accountId: string): Promise<number> {
+  return (await first<{ n: number }>(`SELECT count(*) AS n FROM elections_nominations WHERE account_id IN (${accountScopeSql('?1')})`, accountId))?.n ?? 0
 }
 
 /** N8: the valid candidates of each contest, once nominations have closed; nothing before. */

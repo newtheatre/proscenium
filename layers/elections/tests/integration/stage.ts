@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach } from 'vitest'
 import { changeSetting, createUnit, newId, nowMs, setAccessProvider, setClock } from '#kit'
 import { resetRateLimits } from '#kit/ratelimit'
 import { env, inContext, person, server, setModule, testAccess } from '../../../../tests/integration/helpers'
+import listGet from '../../server/api/elections/index.get'
 import createPost from '../../server/api/elections/index.post'
 import electionGet from '../../server/api/elections/[id].get'
 import contestsPost from '../../server/api/elections/[id]/contests.post'
@@ -20,6 +21,7 @@ import decidePost from '../../server/api/elections/nominations/[id]/decide.post'
 import advance from '../../server/tasks/advance-elections'
 
 const handle = server({
+  'GET /api/elections': listGet,
   'POST /api/elections': createPost,
   'GET /api/elections/:id': electionGet,
   'POST /api/elections/:id/contests': contestsPost,

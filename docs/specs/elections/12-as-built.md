@@ -149,6 +149,37 @@ RON is taken out of the elected and counts as an unfilled seat. The quorum is ch
 - **Unopposed returns leave the paper.** E6 says such a contest has no ballot, so the paper (screen 6) leaves it off and nobody casts for it.
 - **The quorum share's unit.** `quorum_value` for a share is in hundredths of a per cent (5000 is half), the same scale as `LIMITS.share`.
 
+## Screens (the gate)
+
+The gate's screens use the kit's page types, and every refusal a voter or candidate meets is worded from the catalogue (`elections.refusals.*`), so "You aren't on the register for this election." is followed by the source's own reason, and "You've already voted in this election." replaces the server's code.
+
+| # | Screen | Page | As built |
+| --- | --- | --- | --- |
+| 12 | Elections | `/console/elections` | Title, state, voting window and turnout; New election for managers |
+| 13 | New election | `/console/elections/new`, and `/console/elections/[id]/edit` | One form (`PageForm`): title, notice, the four timetable times in the theatre's zone, and the quorum. A share is typed as a percentage. It saves a draft and opens it |
+| 14 | Election overview | `/console/elections/[id]` | `PageRecord`: the timetable as a stepper beside the tabs with what happens next, Publish the notice for the returning officer, Change details and Cancel the election (with a reason) for managers |
+| 14a | Contests tab | as 14 | Add, change and withdraw (a draft's are deleted) a seat contest or a motion |
+| 14b | Nominations tab | as 14 | Grouped by seat contest; Valid, and Reject with the reason inline |
+| 14d | Count tab | as 14 | Run the count or Recount per contest, the stage table, the tie panel (Draw lots in the app, Record a lot drawn in the room), and Declare once every contest that needs a count has one. Unopposed contests and shows of hands are said to need none |
+| 14e | Results tab | as 14 | What was declared, as screen 9 shows it |
+| 14f | Log tab | as 14 | The log as a timeline, newest first, numbers and roles only |
+| 14 | Officials tab | as 14 | Appoint by account search with a role; stand down |
+| 2 | An election | `/elections/[id]` | Notice, timetable, contests, and candidates with manifestos from the close of nominations; Vote, Stand and Results as the state allows |
+| 3 | Stand for election | `/elections/[id]/stand` | Contest, ballot name, and a manifesto with a live count against `elections.nominations.manifesto-length`, hidden when it is 0 |
+| 6 | Ballot paper | `/elections/[id]/vote` | One contest per step below 1024 pixels and all on one page above, with a side panel; then the review ("Cast my vote"). STV takes an order (`SortableList`, with arrow keys on the handle and Move up and Move down in the row's menu); plurality and approval take ticks; a motion takes yes, no or abstain. Every contest can be left blank |
+| 7 | Voted | as 6 | The receipt code, once, with Copy |
+| 8 | Check a receipt | `/elections/receipt` | A code in, the election's and contests' titles out |
+| 9 | Results | `/elections/[id]/results` | Per contest: elected, unfilled seats, carried or not, quorate; turnout and those entitled at close |
+| 11 | Your elections | `/account/elections` | The person's nominations and their states, with any reason for a rejection. The account entry shows only to someone with a nomination (`core.count` `elections.mine`) |
+
+**Route changes.** `GET /api/elections` now also answers `mayManage`, and each election's `turnout` (`{ voted, entitled }`, entitled only once counted at close) for whoever holds `elections.count.view` on it, or `null`. The routes' input schemas moved to `server/input.ts`, which imports no server code, so the forms check with the same schemas; no shape changed.
+
+### Where this differs
+
+- **Voted is not its own address.** The receipt code is shown once, so the voted state is drawn on the ballot paper's page after casting rather than at `/elections/[id]/voted`, where a reload or the browser's history would lose or keep it.
+- **Already voted does not say the channel.** The paper route refuses with `elections.already-voted` and no channel, so the words stop at "You've already voted in this election." until in-person voting (EL-27) adds one.
+- **My elections lists nominations only.** What a person can vote in and has voted in needs a route of its own.
+
 ### Still to come
 
-The console and public screens for the gate, then notices (EL-22) and the first-release stories.
+The four-step wizard for screen 13 (electorate and register mode, contests and officials as steps), the register tab (14c), challenges, making final, voiding and applying on the results tab, the elections index (screen 1), nominating someone else and answering a request (screens 4 and 5), the count stages page (screen 10), the meeting desk (screen 15), reordering contests by drag and drop, and notices (EL-22) with the first-release stories.

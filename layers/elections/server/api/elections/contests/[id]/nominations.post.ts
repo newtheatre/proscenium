@@ -2,7 +2,8 @@
 import { getRouterParam } from 'h3'
 import { defineRoute } from '#kit'
 import { requireContest } from '../../../../contests'
-import { stand, standInput } from '../../../../nominations'
+import { standInput } from '../../../../input'
+import { stand } from '../../../../nominations'
 
 export default defineRoute({
   ability: 'signed-in',

@@ -1,29 +1,11 @@
 // Contests on the ballot paper (EL-02): seats to fill, for now a position named in free text, or a
 // motion. Contests change only before voting opens (E5); one is withdrawn, never deleted, once scheduled.
-import { z } from 'zod'
 import { all, first, newId, nowMs, refuse, useSetting } from '#kit'
 import type { UnitView } from '#kit'
-import { CONTEST_KINDS, LIMITS, METHODS, THRESHOLDS, VOTING } from '../shared/elections'
+import { LIMITS } from '../shared/elections'
 import type { ElectionRow } from './elections'
+import type { ContestInput } from './input'
 import { logEntry } from './log'
-
-export const contestInput = z.object({
-  kind: z.enum(CONTEST_KINDS),
-  title: z.string().trim().min(1).max(LIMITS.title),
-  motionText: z.string().trim().min(1).max(LIMITS.motionText).nullable().optional(),
-  seats: z.number().int().min(1).max(LIMITS.seats).default(1),
-  method: z.enum(METHODS).optional(),
-  threshold: z.enum(THRESHOLDS).nullable().optional(),
-  voting: z.enum(VOTING).default('ballot'),
-  includeRon: z.boolean().optional(),
-  candidateRefs: z.array(z.string().min(1).max(LIMITS.ref)).max(LIMITS.refs).optional(),
-  proposersNeeded: z.number().int().min(0).max(LIMITS.supporters).default(0),
-  secondersNeeded: z.number().int().min(0).max(LIMITS.supporters).default(0),
-  termFrom: z.iso.date().nullable().optional(),
-  termTo: z.iso.date().nullable().optional(),
-  speakingMinutes: z.number().int().min(1).max(LIMITS.speakingMinutes).nullable().optional(),
-})
-export type ContestInput = z.infer<typeof contestInput>
 
 export interface ContestRow {
   id: string

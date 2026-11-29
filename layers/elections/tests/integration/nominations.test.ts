@@ -16,6 +16,7 @@ import amendPatch from '../../server/api/elections/nominations/[id].patch'
 import decidePost from '../../server/api/elections/nominations/[id]/decide.post'
 import minePost from '../../server/api/elections/nominations/mine.get'
 import advance from '../../server/tasks/advance-elections'
+import mineCount from '../../server/contributions/core.count/mine'
 
 const handle = server({
   'POST /api/elections': createPost,
@@ -146,6 +147,15 @@ describe('standing for election (EL-05)', () => {
     expect((await req('PATCH', `/api/elections/nominations/${nominationId}`, { ballotName: 'Lee Smith' }, lee)).status).toBe(200)
     await decide(nominationId, { decision: 'valid' })
     expect((await req('PATCH', `/api/elections/nominations/${nominationId}`, { ballotName: 'Lee' }, lee)).body.code).toBe('elections.nomination.fixed')
+  })
+
+  it('counts the person\'s own nominations, so My account shows Your elections only to a nominee (screen 11)', async () => {
+    const { contestId } = await open()
+    const kit = await someone('Kit')
+    expect(await inContext(() => mineCount.value(kit), kit)).toBe(0)
+    await standFor(contestId, kit)
+    expect(await inContext(() => mineCount.value(kit), kit)).toBe(1)
+    expect(await inContext(() => mineCount.value(ANONYMOUS), ANONYMOUS)).toBe(0)
   })
 })
 

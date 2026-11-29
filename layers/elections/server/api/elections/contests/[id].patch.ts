@@ -1,8 +1,9 @@
 // EL-02, E5: change a contest until voting opens.
 import { getRouterParam } from 'h3'
 import { defineRoute } from '#kit'
-import { contestInput, requireContest, updateContest } from '../../../contests'
+import { requireContest, updateContest } from '../../../contests'
 import { requireElection } from '../../../elections'
+import { contestInput } from '../../../input'
 
 export default defineRoute({
   ability: 'elections.election.manage',

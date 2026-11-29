@@ -1,7 +1,8 @@
 // EL-06: the returning officer marks a nomination valid, or rejected with a reason for the nominee (N5).
 import { getRouterParam } from 'h3'
 import { defineRoute } from '#kit'
-import { decide, decideInput, requireNomination } from '../../../../nominations'
+import { decideInput } from '../../../../input'
+import { decide, requireNomination } from '../../../../nominations'
 
 export default defineRoute({
   ability: 'elections.election.run',

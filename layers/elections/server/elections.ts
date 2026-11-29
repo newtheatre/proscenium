@@ -1,31 +1,12 @@
 // Elections and their timetable (EL-02, EL-04; part 3, rules E2 to E5). Times are instants in UTC
 // milliseconds, shown in the theatre's time zone (0014). A draft is seen only in the console.
-import { z } from 'zod'
 import { all, first, newId, nowMs, refuse, useSetting } from '#kit'
 import type { Actor, UnitView } from '#kit'
-import { AUDIENCES, LIMITS, QUORUM_KINDS } from '../shared/elections'
 import type { ElectionState } from '../shared/elections'
+import type { ElectionInput } from './input'
 import { logEntry } from './log'
 
-const instant = z.number().int().positive()
 const SECOND = 1000 // not-policy: milliseconds in a second
-
-export const electionInput = z.object({
-  title: z.string().trim().min(1).max(LIMITS.title),
-  notice: z.string().trim().max(LIMITS.notice).nullable().optional(),
-  electorateRefs: z.array(z.string().min(1).max(LIMITS.ref)).min(1).max(LIMITS.refs).optional(),
-  nominationsOpenAt: instant.nullable().optional(),
-  nominationsCloseAt: instant.nullable().optional(),
-  votingOpensAt: instant,
-  votingClosesAt: instant,
-  meetingAt: instant.nullable().optional(),
-  meetingVenueId: z.string().min(1).nullable().optional(),
-  quorumKind: z.enum(QUORUM_KINDS).default('none'),
-  quorumValue: z.number().int().min(1).max(LIMITS.share).nullable().optional(),
-  resultsAudience: z.enum(AUDIENCES).optional(),
-  receipts: z.boolean().optional(),
-})
-export type ElectionInput = z.infer<typeof electionInput>
 
 export interface ElectionRow {
   id: string
@@ -145,8 +126,6 @@ export async function updateElection(unit: UnitView, election: ElectionRow, inpu
   if (election.state === 'scheduled') logEntry(unit, election.id, 'changed', { role: 'returning-officer' })
   unit.audit({ action: 'update', record: ['elections.election', election.id] })
 }
-
-export const cancelInput = z.object({ reason: z.string().trim().min(1).max(LIMITS.reason) })
 
 /** Part 3: any election not yet final may be cancelled with a reason; its ballots go with it. */
 export function cancelElection(unit: UnitView, election: ElectionRow, reason: string): void {
