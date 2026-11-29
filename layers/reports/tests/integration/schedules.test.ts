@@ -1,0 +1,176 @@
+// REP-14 to REP-16: a schedule runs its report on a cadence as its owner, claims each slot once (S2),
+// skips missed slots (S3), emails headline figures to recipients checked at sending (S5, S8), and
+// pauses when its owner loses the report (S6) or after three failures (S7).
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { changeSetting, createUnit, newId, setClock, type Actor } from '#kit'
+import { setAccessProvider } from '#kit/access'
+import { resetRateLimits } from '#kit/ratelimit'
+import makeSchedule from '../../server/api/reports/schedules/index.post'
+import listSchedules from '../../server/api/reports/schedules/index.get'
+import changeSchedule from '../../server/api/reports/schedules/[id].patch'
+import { afterScheduledRun, runDueSchedules } from '../../server/schedules'
+import { call, deliver, inContext, person, rows, server, setModule, testAccess } from '../../../../tests/integration/helpers'
+import { house, NOV_16, ready, type House } from '../../../box-office/tests/integration/stage'
+
+const handle = server({
+  'POST /api/reports/schedules': makeSchedule,
+  'GET /api/reports/schedules': listSchedules,
+  'PATCH /api/reports/schedules/:id': changeSchedule,
+})
+const SALES = 'box-office.sales-and-attendance'
+const READS = ['reports.report.view', 'box-office.report.view']
+const manager = person([...READS, 'reports.schedule.manage'])
+const reader = person(READS)
+const outsider = person(['reports.report.view'])
+// A job reads as the schedule's owner; here their grants come from the actor the test made.
+const known = new Map<string, Actor>([manager, reader, outsider].map(a => [a.accountId!, a]))
+let h: House
+
+const send = async (method: string, path: string, actor: Actor, body?: unknown) => {
+  const response = await call(handle, method, path, { actor, body })
+  return { status: response.status, body: await response.json() as any }
+}
+const weekly = (recipients: string[], extra: Record<string, unknown> = {}) => ({ report: SALES, scope: `production:${h.productionId}`, cadence: 'weekly', onDay: 1, sendAt: '07:00', periodRule: 'scope', recipients, ...extra })
+const make = async (actor: Actor, recipients: string[]) => {
+  const made = await send('POST', '/api/reports/schedules', actor, weekly(recipients))
+  expect(made.status, JSON.stringify(made.body)).toBe(200)
+  return made.body.id as string
+}
+const schedule = async (id: string) => (await rows<{ state: string, paused_reason: string | null, next_due_at: number | null, failures: number, owner_id: string }>('SELECT state, paused_reason, next_due_at, failures, owner_id FROM reports_schedules WHERE id = ?', id))[0]!
+const tick = () => inContext(() => runDueSchedules(), { kind: 'job' })
+const sent = async (type: string, accountId: string) => (await rows<{ n: number }>('SELECT count(*) AS n FROM core_notifications WHERE type_key = ? AND account_id = ?', type, accountId))[0]!.n
+const MONDAY_23 = Date.UTC(2026, 10, 23, 7)
+
+beforeAll(async () => {
+  setAccessProvider({ ...testAccess, grants: async actor => known.get(actor.accountId ?? '')?.grants ?? actor.grants ?? [] })
+  setClock(NOV_16)
+  await ready()
+  await setModule('reports', true)
+  h = await house(40, { startsAt: Date.UTC(2026, 10, 20, 19, 30) })
+})
+beforeEach(() => {
+  setClock(NOV_16)
+  resetRateLimits()
+})
+afterAll(() => setAccessProvider(testAccess))
+
+describe('making a schedule (S1)', () => {
+  it('lets a reader schedule to themselves alone, starting at the next slot', async () => {
+    const id = await make(reader, [reader.accountId!])
+    expect(await schedule(id)).toMatchObject({ state: 'active', next_due_at: MONDAY_23, owner_id: reader.accountId })
+    const others = await send('POST', '/api/reports/schedules', reader, weekly([reader.accountId!, manager.accountId!]))
+    expect(others.body).toMatchObject({ code: 'reports.schedule.others' })
+  })
+  it('lets a manager send to others who may see the report, and refuses someone who may not', async () => {
+    await make(manager, [manager.accountId!, reader.accountId!])
+    const refused = await send('POST', '/api/reports/schedules', manager, weekly([outsider.accountId!]))
+    expect(refused.body).toMatchObject({ code: 'reports.schedule.recipient' })
+  })
+  it('needs a fixed record and a day that fits the cadence', async () => {
+    expect((await send('POST', '/api/reports/schedules', reader, weekly([reader.accountId!], { scope: null }))).body).toMatchObject({ code: 'reports.schedule.no-scope' })
+    expect((await send('POST', '/api/reports/schedules', reader, weekly([reader.accountId!], { onDay: 9 }))).body).toMatchObject({ code: 'reports.schedule.day' })
+    expect((await send('POST', '/api/reports/schedules', reader, weekly([reader.accountId!], { cadence: 'committee-year-end', onDay: null }))).status).toBe(200)
+  })
+  it('keeps to reports.schedules.per-owner', async () => {
+    const owner = person(READS)
+    known.set(owner.accountId!, owner)
+    await inContext(async () => {
+      const unit = createUnit()
+      await changeSetting(unit.view(), 'reports.schedules.per-owner', 1, { reason: 'test' })
+      await unit.commit()
+    })
+    try {
+      await make(owner, [owner.accountId!])
+      expect((await send('POST', '/api/reports/schedules', owner, weekly([owner.accountId!]))).body).toMatchObject({ code: 'reports.schedule.limit' })
+    }
+    finally {
+      await inContext(async () => {
+        const unit = createUnit()
+        await changeSetting(unit.view(), 'reports.schedules.per-owner', 10, { reason: 'test' })
+        await unit.commit()
+      })
+    }
+  })
+})
+
+describe('running and sending', () => {
+  it('claims a slot once under two ticks at once, then moves to the next slot (S2)', async () => {
+    const id = await make(manager, [manager.accountId!, reader.accountId!])
+    setClock(MONDAY_23 + 60_000)
+    await Promise.all([tick(), tick()])
+    expect(await rows('SELECT count(*) AS n FROM reports_runs WHERE schedule_id = ?', id)).toEqual([{ n: 1 }])
+    expect((await schedule(id)).next_due_at).toBe(Date.UTC(2026, 10, 30, 7))
+  })
+  it('runs a slot missed long ago once, for now, and never catches up (S3)', async () => {
+    const id = await make(manager, [manager.accountId!])
+    setClock(Date.UTC(2027, 0, 13, 12))
+    await tick()
+    await tick()
+    expect(await rows('SELECT count(*) AS n FROM reports_runs WHERE schedule_id = ?', id)).toEqual([{ n: 1 }])
+    expect((await schedule(id)).next_due_at).toBe(Date.UTC(2027, 0, 18, 7))
+  })
+  it('emails headline figures and a link to each recipient who may see them, and tells the owner once of one who may not (S5, S8)', async () => {
+    const owner = person([...READS, 'reports.schedule.manage'])
+    const leaver = person(READS)
+    known.set(owner.accountId!, owner).set(leaver.accountId!, leaver)
+    const id = await make(owner, [owner.accountId!, leaver.accountId!])
+    known.set(leaver.accountId!, { ...leaver, grants: [] })
+    setClock(MONDAY_23 + 60_000)
+    await tick()
+    await deliver()
+    expect(await sent('reports.scheduled-sent', owner.accountId!)).toBe(1)
+    expect(await sent('reports.scheduled-sent', leaver.accountId!)).toBe(0)
+    expect(await sent('reports.recipient-skipped', owner.accountId!)).toBe(1)
+    const [note] = await rows<{ payload: string }>('SELECT payload FROM core_notifications WHERE type_key = ? AND account_id = ?', 'reports.scheduled-sent', owner.accountId)
+    const payload = JSON.parse(note!.payload)
+    expect(JSON.stringify(payload)).toContain('Capacity: 40')
+    expect((await rows<{ skipped_at: number | null }>('SELECT skipped_at FROM reports_schedule_recipients WHERE schedule_id = ? AND account_id = ?', id, leaver.accountId))[0]!.skipped_at).not.toBeNull()
+  })
+  it('pauses when its owner can no longer see the report, telling them and the managers (S6)', async () => {
+    const owner = person(READS)
+    known.set(owner.accountId!, owner)
+    const id = await make(owner, [owner.accountId!])
+    known.set(owner.accountId!, { ...owner, grants: [] })
+    setClock(MONDAY_23 + 60_000)
+    await tick()
+    expect(await schedule(id)).toMatchObject({ state: 'paused', paused_reason: 'owner-lost-ability', next_due_at: null })
+    expect(await sent('reports.schedule-paused', owner.accountId!)).toBe(1)
+    const resumed = await send('PATCH', `/api/reports/schedules/${id}`, manager, { action: 'resume' })
+    expect(resumed.body).toMatchObject({ code: 'reports.schedule.owner-cannot-read' })
+    expect((await send('PATCH', `/api/reports/schedules/${id}`, manager, { action: 'take-over' })).status).toBe(200)
+    expect((await send('PATCH', `/api/reports/schedules/${id}`, manager, { action: 'resume' })).status).toBe(200)
+    expect(await schedule(id)).toMatchObject({ state: 'active', owner_id: manager.accountId, next_due_at: Date.UTC(2026, 10, 30, 7) })
+  })
+  it('pauses after three failed runs in a row (S7)', async () => {
+    const id = await make(reader, [reader.accountId!])
+    for (let i = 0; i < 3; i++) {
+      const runId = newId('rpr')
+      await rows("INSERT INTO reports_runs (id, report_key, schedule_id, question, requested_by, state, unavailable, failure, created_at) VALUES (?, ?, ?, '{}', ?, 'failed', '[]', 'reports.run.failed', ?)", runId, SALES, id, reader.accountId, NOV_16)
+      await inContext(() => afterScheduledRun(runId), { kind: 'job' })
+    }
+    expect(await schedule(id)).toMatchObject({ state: 'paused', paused_reason: 'failed-three-times', failures: 3 })
+  })
+})
+
+describe('changing a schedule', () => {
+  it('lets its owner pause, resume and end it, and nobody else', async () => {
+    const id = await make(reader, [reader.accountId!])
+    const stranger = person(READS)
+    known.set(stranger.accountId!, stranger)
+    expect((await send('PATCH', `/api/reports/schedules/${id}`, stranger, { action: 'pause' })).status).toBe(403)
+    expect((await send('PATCH', `/api/reports/schedules/${id}`, reader, { action: 'pause' })).status).toBe(200)
+    expect(await schedule(id)).toMatchObject({ state: 'paused', paused_reason: 'by-person', next_due_at: null })
+    expect((await send('PATCH', `/api/reports/schedules/${id}`, reader, { action: 'resume' })).status).toBe(200)
+    expect((await send('PATCH', `/api/reports/schedules/${id}`, reader, { action: 'end' })).status).toBe(200)
+    expect((await schedule(id)).state).toBe('ended')
+    expect((await send('PATCH', `/api/reports/schedules/${id}`, reader, { action: 'resume' })).status).toBe(409)
+  })
+  it('lists a person\'s own schedules, and every one for a manager', async () => {
+    const mine = (await send('GET', '/api/reports/schedules', reader)).body
+    expect(mine.mayManageAll).toBe(false)
+    expect(mine.schedules.every((s: { owner: { me: boolean } }) => s.owner.me)).toBe(true)
+    const all = (await send('GET', '/api/reports/schedules', manager)).body
+    expect(all.schedules.length).toBeGreaterThan(mine.schedules.length)
+    expect(all.schedules[0]).toMatchObject({ report: { id: SALES, name: { key: 'box-office.ready-made.sales-and-attendance' } } })
+  })
+})

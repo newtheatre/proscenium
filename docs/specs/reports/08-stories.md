@@ -194,3 +194,32 @@ data download lists them, both from the table's declaration. Deviations: keeping
 that skips a fresh sign-in may not gate a route that writes; a saved report whose period rule is
 "chosen" opens on last month's dates until the reader chooses. See
 `layers/reports/tests/integration/people.test.ts`.
+
+REP-14 to REP-16 are built in Reports. Tables `reports_schedules` (`rpsh`) and
+`reports_schedule_recipients`, and `reports_runs.schedule_id`, come in migration
+`reports-schedules`. A report's page offers Schedule (not for a people report, P3), which opens the
+schedule dialog: how often (every week, every month, when each season ends, when the committee year
+ends), the day, the time (starting at `reports.schedules.send-at`, 07:00), the dates and, for a
+holder of `reports.schedule.manage`, the people it goes to; anyone else schedules to themselves
+alone (S1). Every recipient must hold `reports.report.view` and every figure's ability for the
+schedule's record, and one person may run at most `reports.schedules.per-owner` (10). A season-end
+schedule sends the day after each season's last day, and a committee-year one the day after
+`core.organisation.year-end`, both at the chosen time in the theatre's time zone
+(`layers/reports/server/cadence.ts`). The task `reports.run-schedules` (every 15 minutes) claims each
+due slot with a conditional write on `next_due_at` and moves it to the first slot after now, so two
+ticks queue one run (S2) and a missed slot runs once (S3). The run reads as the owner (S4); an owner
+who can no longer read the report pauses the schedule with `owner-lost-ability`, and the owner and
+every holder of `reports.schedule.manage` are told (S6). When the run is done, each recipient is
+checked again: those who may read it get the optional email `reports.scheduled-sent` (topic
+`reports.scheduled`) with up to six headline figures and a link to the copy, never the table or a
+file (S8); anyone else is left out, `skipped_at` is set and the owner is told once (S5). Three failed
+runs in a row pause it with `failed-three-times` (S7), and archiving a saved report pauses its
+schedules (D6). `/console/reports/schedules` lists every schedule to a manager and a person's own
+otherwise, with the cadence in words, recipients, owner, state and next send; a row's menu changes,
+pauses, resumes, takes over (managers) or ends it. Deviations: a merge leaves the two accounts' rows
+on the schedule (`onMerge: 'move'`) and a send reads recipients distinct, rather than a merge
+handler dropping the duplicate; a schedule whose recipients were all erased pauses with `by-person`
+at its next send rather than in the erasure step; the scope is stored as `<kind>:<id>`; the
+`reports.schedule.paused` event, the `reports.schedules` health check and the schedule record
+resolver are not built yet. See `layers/reports/tests/integration/schedules.test.ts`,
+`layers/reports/tests/unit/cadence.test.ts` and `tests/e2e/reports-schedules.spec.ts`.

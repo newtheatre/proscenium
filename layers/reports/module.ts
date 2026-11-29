@@ -21,12 +21,15 @@ export default defineModule({
     'runs.keep-for': setting.duration({ default: '730d', min: '30d', max: '2555d', units: DAYS, change, audience: 'staff', onChange: 'confirm' }),
     'runs.row-limit': setting.integer({ default: 20_000, min: 1000, max: 100_000, unit: 'reports.units.rows', change, audience: 'staff' }),
     'people.keep-for': setting.duration({ default: '90d', min: '1d', max: '365d', units: DAYS, change, audience: 'public', quotable: true, onChange: 'confirm' }),
+    'schedules.send-at': setting.time({ default: '07:00', min: '00:00', max: '23:45', change, audience: 'staff' }),
+    'schedules.per-owner': setting.integer({ default: 10, min: 1, max: 50, unit: 'reports.units.schedules', change, audience: 'staff' }),
     'builder.max-columns': setting.integer({ default: 60, min: 1, max: 200, unit: 'reports.units.columns', change, audience: 'staff' }),
   }),
 
   records: defineRecords('reports', {
     run: { table: 'reports_runs', owner: 'requested_by' },
     definition: { table: 'reports_definitions', owner: 'made_by' },
+    schedule: { table: 'reports_schedules', owner: 'owner_id' },
   }),
 
   abilities: defineAbilities('reports', {
@@ -41,6 +44,8 @@ export default defineModule({
     'people.view': ability({ risk: 'privileged', fresh: false, audit: 'read', implies: ['report.view'] }),
     // Downloading one (rule P4): made on the fly from the stored rows and never kept.
     'people.export': ability({ risk: 'privileged', implies: ['people.view'] }),
+    // Sending to others, and pausing, resuming, taking over or ending any schedule (S1, S6); its owner holds it for their own.
+    'schedule.manage': ability({ on: 'reports.schedule', owner: 'grants', implies: ['report.view'] }),
     'settings.manage': ability({ risk: 'privileged' }),
   }),
 
@@ -53,6 +58,8 @@ export default defineModule({
 
   tasks: {
     'reports.expire-runs': task({ dailyAt: '03:40' }),
+    // Claims each due slot once and queues its run (S2, S3).
+    'reports.run-schedules': task({ every: '15m' }),
   },
 
   points: {
@@ -80,6 +87,7 @@ export default defineModule({
   contributes: {
     'core.navigation': [
       { id: 'reports.reports', menu: 'console', group: 'reports', section: 'everyday', to: '/console/reports', icon: 'i-lucide-chart-column', ability: 'reports.report.view', order: 10 },
+      { id: 'reports.schedules', menu: 'console', group: 'reports', section: 'everyday', to: '/console/reports/schedules', match: '/console/reports/schedules', icon: 'i-lucide-calendar-clock', ability: 'reports.report.view', order: 25 },
       { id: 'reports.runs', menu: 'console', group: 'reports', section: 'everyday', to: '/console/reports/runs', match: '/console/reports/runs', icon: 'i-lucide-files', ability: 'reports.report.view', order: 20 },
     ],
     'core.file-slot': [
@@ -87,6 +95,55 @@ export default defineModule({
       { id: 'reports.run-data', owner: 'reports.run', ability: 'reports.run.view', accepts: ['json' as const], limit: 'core.files.document-limit', access: 'record' as const, textClass: 'internal' as const, clean: false, source: 'server' as const },
     ],
     'core.file-access': [{ id: 'reports.run', file: 'run' }],
+    'core.notification-topic': [{ id: 'reports.scheduled', side: 'members' as const, order: 80 }],
+    'core.notification-type': [{
+      id: 'reports.scheduled-sent',
+      category: 'optional' as const,
+      side: 'members' as const,
+      channels: ['email' as const],
+      topic: 'reports.scheduled',
+      lane: 'bulk' as const,
+      link: '/console/reports/runs/{{ run }}',
+      variables: { report: 'text' as const, period: 'text' as const, figures: 'text' as const, run: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: '{{ report }}: {{ period }}',
+          body: '**{{ report }}** for {{ period }}.\n\n{{ figures }}\n\nOpen the copy for the full table.',
+          action: 'Open the copy',
+        },
+      },
+    }, {
+      id: 'reports.schedule-paused',
+      category: 'transactional' as const,
+      side: 'members' as const,
+      channels: ['email' as const, 'inbox' as const],
+      link: '/console/reports/schedules',
+      variables: { report: 'text' as const, reason: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: 'A scheduled report has stopped: {{ report }}',
+          body: 'The schedule for **{{ report }}** has been paused because {{ reason }}. It sends nothing until someone resumes it or takes it over.',
+          action: 'See schedules',
+        },
+      },
+    }, {
+      id: 'reports.recipient-skipped',
+      category: 'transactional' as const,
+      side: 'members' as const,
+      channels: ['email' as const, 'inbox' as const],
+      link: '/console/reports/schedules',
+      variables: { report: 'text' as const, person: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: 'Someone was left out of {{ report }}',
+          body: '{{ person }} no longer may see every figure in **{{ report }}**, so the scheduled email was not sent to them. Remove them from the schedule, or ask an admin to give them access.',
+          action: 'See schedules',
+        },
+      },
+    }],
+    'core.privacy-record': [
+      { id: 'reports.schedule-recipients', holds: 'Who receives which scheduled reports', why: 'So they can be sent', basis: 'Our legitimate interests in running the theatre', keptFor: 'While the schedule exists', order: 700 },
+    ],
     // A merge moves a copy's rows to the survivor and marks the copy stale (rule P7).
     'core.merge-handler': [{ id: 'reports.person-rows', file: 'person-rows' }],
   },
