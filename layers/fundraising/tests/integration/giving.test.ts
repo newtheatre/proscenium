@@ -18,7 +18,7 @@ import thanksGet from '../../server/api/fundraising/give/[token]/index.get'
 import payPost from '../../server/api/fundraising/give/[token]/pay.post'
 import checkPost from '../../server/api/fundraising/give/[token]/check.post'
 import donationsGet from '../../server/api/fundraising/donations/index.get'
-import donationGet from '../../server/api/fundraising/donations/[id].get'
+import donationGet from '../../server/api/fundraising/donations/[id]/index.get'
 
 const NOV_24 = Date.UTC(2026, 10, 24, 12) // not-policy: a test's moment
 const handle = server({
