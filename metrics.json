@@ -4,5 +4,5 @@
   "typeCoverageServer": 91.69,
   "typeCoverageApp": 92.3,
   "ignoreComments": 4,
-  "auditGaps": 22
+  "auditGaps": 0
 }

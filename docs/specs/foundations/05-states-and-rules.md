@@ -85,7 +85,7 @@ stateDiagram-v2
 - **E2.** Delivery is at least once and unordered. A listener must be safe to run twice and must read current state, not trust the payload.
 - **E3.** A listener runs as a job in the prompt lane, in its own unit, with the system as actor and the original actor recorded.
 - **E4.** Events are facts in the past tense. A listener cannot veto. Anything that must be able to stop an action is a point of kind code that the acting module calls before it commits (for example `core.delete-guard`).
-- **E5.** A listener of a module that is off receives nothing and is not caught up later.
+- **E5.** A listener of a module that is off receives nothing and is not caught up later. "Off" means off once the announcing unit commits: a module switched on in that unit hears its own `core.module.enabled`, and one switched off there hears nothing more.
 
 * **E6.** Every event is deliverable to an outgoing webhook unless its declaration says `internal: true`. A webhook receives the event's name, time, ids and the record's public title only. Delivery is a job in the bulk lane, so a slow receiver cannot delay anything inside the system.
 * **E7.** A payload never holds a name, an address, free text or any value from a column classed personal, freeText or special. Listeners and webhooks both rely on this; a conformance check enforces it.
