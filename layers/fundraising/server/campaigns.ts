@@ -82,6 +82,12 @@ export async function listCampaigns(): Promise<CampaignLine[]> {
     ORDER BY CASE c.state WHEN 'open' THEN 0 WHEN 'draft' THEN 1 WHEN 'closed' THEN 2 ELSE 3 END, c.opens_at DESC`) // not-policy: list order
 }
 
+/** T3: a production's campaigns, open first. */
+export async function campaignsFor(productionId: string): Promise<CampaignLine[]> {
+  return all<CampaignLine>(`SELECT ${LINE} ${FROM} WHERE c.production_id = ?
+    ORDER BY CASE c.state WHEN 'open' THEN 0 WHEN 'draft' THEN 1 WHEN 'closed' THEN 2 ELSE 3 END, c.opens_at DESC`, productionId) // not-policy: list order
+}
+
 export async function getCampaign(where: { id: string } | { slug: string }): Promise<Campaign | null> {
   const row = 'id' in where
     ? await first<Record<string, unknown>>(`SELECT ${FULL} ${FROM} WHERE c.id = ?`, where.id)
@@ -215,4 +221,18 @@ export async function markTargetReached(unit: UnitView, campaignId: string): Pro
   const to = [...new Set([c.createdBy, ...await holdersOf('fundraising.campaign.manage')])]
   const variables = { campaign: c.title, target: await amountWords(c.target, c.currency) }
   await notify(unit, 'fundraising.campaign-target-reached', { to, variables, dedupeKey: campaignId, subject: ['fundraising.campaign', campaignId] })
+}
+
+/** Part 5: a cancelled production's open campaigns close, and each one's maker is told. */
+export async function closeForCancelledProduction(unit: UnitView, productionId: string): Promise<void> {
+  const open = await all<{ id: string, title: string, createdBy: string }>(
+    "SELECT id, title, created_by AS createdBy FROM fundraising_campaigns WHERE production_id = ? AND state = 'open'", productionId)
+  const at = nowMs()
+  for (const c of open) {
+    close(unit, c.id, at)
+    unit.audit({ action: 'update', record: ['fundraising.campaign', c.id], detail: { step: 'close', because: 'production-cancelled' } })
+    await notify(unit, 'fundraising.campaign-closed-cancelled', { to: c.createdBy, variables: { campaign: c.title }, dedupeKey: c.id, subject: ['fundraising.campaign', c.id] })
+  }
+  // A scheduled campaign goes back to draft, or the task would open it for a show that is off.
+  unit.add({ sql: "UPDATE fundraising_campaigns SET published_at = NULL, updated_at = ? WHERE production_id = ? AND state = 'draft' AND published_at IS NOT NULL", params: [at, productionId] })
 }

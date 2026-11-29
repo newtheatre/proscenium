@@ -1,5 +1,6 @@
-<!-- Donations (C2, FR-17): gifts received, newest first, searched by reference or donor and filtered
-     by fund. Gifts still being paid for, or never paid, are a choice of their own. -->
+<!-- Donations (C2, FR-16, FR-17): gifts received, newest first, searched by reference or donor and
+     filtered by fund. Gifts still being paid for, or never paid, are a choice of their own. Those who
+     may record a gift that came by cheque or transfer do it from here. -->
 <script setup lang="ts">
 import { refDebounced } from '@vueuse/core'
 import type { DonationLine } from '../../../../composables/useDonationText'
@@ -11,9 +12,10 @@ const fundId = ref<string | undefined>(undefined)
 const state = ref<string | undefined>(undefined)
 const debounced = refDebounced(query, 300) // not-policy: a pause in typing
 const params = computed(() => ({ q: debounced.value || undefined, fundId: fundId.value, state: state.value }))
-const { data, status, error, refresh } = await useAPI<{ donations: DonationLine[] }>('/api/fundraising/donations', { key: 'fundraising:donations', query: params })
+const { data, status, error, refresh } = await useAPI<{ donations: DonationLine[], canRecord: boolean }>('/api/fundraising/donations', { key: 'fundraising:donations', query: params })
 const { data: funds } = await useAPI<{ funds: { id: string, name: string }[] }>('/api/fundraising/give/options', { key: 'fundraising:donations:funds' })
 const fundItems = computed(() => (funds.value?.funds ?? []).map(f => ({ value: f.id, label: f.name })))
+const recording = ref(false)
 const stateItems = computed(() => ['pending', 'abandoned', 'refunded'].map(s => ({ value: s, label: t(`fundraising.states.${s}`) })))
 </script>
 
@@ -24,6 +26,12 @@ const stateItems = computed(() => ['pending', 'abandoned', 'refunded'].map(s => 
         v-model="query"
         v-model:open="searching"
         :label="t('fundraising.donations.search')"
+      />
+      <UButton
+        v-if="data?.canRecord"
+        icon="i-lucide-plus"
+        :label="t('fundraising.record.title')"
+        @click="recording = true"
       />
     </template>
     <div class="mb-4 flex flex-wrap gap-2">
@@ -67,5 +75,10 @@ const stateItems = computed(() => ['pending', 'abandoned', 'refunded'].map(s => 
         :label="t('fundraising.navigation.donations.label')"
       />
     </DataBoundary>
+    <FundraisingRecordDialog
+      v-if="data?.canRecord"
+      v-model:open="recording"
+      @recorded="id => navigateTo(`/console/fundraising/donations/${id}`)"
+    />
   </PageFrame>
 </template>
