@@ -1,0 +1,54 @@
+// The audience sources (part 4): finding one, checking its parameters and paging a list of account
+// ids. A source that resolves to ids in memory pages them in id order, so a snapshot is stable.
+import { refuse, usePoint } from '#kit'
+import type { AudienceParams, AudiencePage, AudienceSide, AudienceSource } from './points/audience-source'
+
+const PAGE = 500 // not-policy: subjects a page, under core.units.set-rows-limit's floor
+
+export interface AvailableSource extends AudienceSource { key: string, module: string }
+
+/** Every source whose module is on, optionally of one side. */
+export async function audienceSources(side?: AudienceSide): Promise<AvailableSource[]> {
+  const found = await usePoint<AudienceSource>('communications.audience-source')
+  return found.filter(c => !side || c.value.side === side).map(c => ({ ...c.value, key: c.id, module: c.module }))
+}
+
+/** One source, or a refusal naming it as unavailable (its module is off, or there is none). */
+export async function audienceSource(key: string): Promise<AvailableSource> {
+  const found = (await audienceSources()).find(s => s.key === key)
+  if (!found) refuse('communications.source.unavailable', 'That way of choosing people is not available.', { status: 409 })
+  return found
+}
+
+/** The parameters as the source declares them: each required one present, numbers in range, nothing else. */
+export function checkParams(source: AudienceSource, params: AudienceParams): AudienceParams {
+  const out: AudienceParams = {}
+  for (const [name, p] of Object.entries(source.parameters)) {
+    const value = params[name]
+    if (value === undefined || value === '') {
+      if (!p.optional) refuse('communications.source.parameter', `"${name}" is needed.`, { status: 422 })
+      continue
+    }
+    const ok = p.kind === 'number' ? typeof value === 'number' && Number.isInteger(value) && value >= p.min && value <= p.max : typeof value === 'string'
+    if (!ok) refuse('communications.source.parameter', `"${name}" is not right.`, { status: 422 })
+    out[name] = value
+  }
+  if (Object.keys(params).some(k => !(k in source.parameters))) refuse('communications.source.parameter', 'There is a parameter this source does not take.', { status: 422 })
+  return out
+}
+
+/** A page of account ids taken in id order after `cursor`. */
+export function pageOfAccounts(ids: Iterable<string>, cursor: string | null): AudiencePage {
+  const sorted = [...new Set(ids)].sort().filter(id => cursor === null || id > cursor)
+  const taken = sorted.slice(0, PAGE)
+  return { subjects: taken.map(accountId => ({ accountId })), next: sorted.length > PAGE ? taken.at(-1)! : null }
+}
+
+/** A source over a list of account ids worked out in memory: count and page read the same list. */
+export function accountsSource(base: Omit<AudienceSource, 'count' | 'page'>, ids: (params: AudienceParams) => Promise<string[]>): AudienceSource {
+  return {
+    ...base,
+    count: async params => new Set(await ids(params)).size,
+    page: async (params, cursor) => pageOfAccounts(await ids(params), cursor),
+  }
+}
