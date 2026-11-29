@@ -1,11 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "c9cf7526-41fc-4107-b834-7d1c7cf75992",
+  "id": "46b8cbf4-e31d-4943-b9d6-787723a163a7",
   "prevIds": [
-    "636de7ec-8ad2-4047-84c7-3ce9b88bc932",
-    "78d2169a-4d0c-4a23-a179-4d0e1bfdab9e",
-    "cc0534f1-9377-49ee-a87d-dbb88409709b"
+    "34e8e580-b0e3-439a-ae27-027d8769b263"
   ],
   "ddl": [
     {
@@ -842,6 +840,10 @@
     },
     {
       "name": "front_of_house_timings",
+      "entityType": "tables"
+    },
+    {
+      "name": "fundraising_campaigns",
       "entityType": "tables"
     },
     {
@@ -22519,6 +22521,236 @@
       "entityType": "columns"
     },
     {
+      "table": "fundraising_campaigns",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "slug",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "title",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "summary",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "body",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "fund_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "production_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "target_minor",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "currency",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "offset_minor",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "offset_note",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "opens_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "closes_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "published_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "state",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'draft'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "show_total",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "count_gift_aid",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "list_names",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "false",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "list_amounts",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'none'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "target_reached_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "created_by",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "fundraising_donations",
       "name": "id",
       "type": "text",
@@ -38645,6 +38877,52 @@
       "entityType": "indexes"
     },
     {
+      "table": "fundraising_campaigns",
+      "name": "fundraising_campaigns_slug",
+      "columns": [
+        {
+          "value": "slug",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "fundraising_campaigns_state",
+      "columns": [
+        {
+          "value": "state",
+          "isExpression": false
+        },
+        {
+          "value": "opens_at",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "fundraising_campaigns_production",
+      "columns": [
+        {
+          "value": "production_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "fundraising_donations",
       "name": "fundraising_donations_reference",
       "columns": [
@@ -44837,6 +45115,21 @@
       "entityType": "fks"
     },
     {
+      "table": "fundraising_campaigns",
+      "name": "fk_fundraising_campaigns_fund_id_fundraising_funds_id_fk",
+      "columns": [
+        "fund_id"
+      ],
+      "tableTo": "fundraising_funds",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "fundraising_donations",
       "name": "fk_fundraising_donations_fund_id_fundraising_funds_id_fk",
       "columns": [
@@ -49014,6 +49307,15 @@
       "entityType": "pks"
     },
     {
+      "table": "fundraising_campaigns",
+      "name": "fundraising_campaigns_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
       "table": "fundraising_donations",
       "name": "fundraising_donations_pk",
       "columns": [
@@ -52206,6 +52508,54 @@
       "table": "front_of_house_timings",
       "name": "front_of_house_timings_kind_check",
       "value": "\"kind\" IN ('house_open', 'curtain_up', 'interval_start', 'interval_end', 'curtain_down', 'house_clear')",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "fundraising_campaigns_state",
+      "value": "\"state\" IN ('draft', 'open', 'closed', 'archived')",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "fundraising_campaigns_list_amounts",
+      "value": "\"list_amounts\" IN ('none', 'band', 'exact')",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "fundraising_campaigns_slug_shape",
+      "value": "\"slug\" GLOB '[a-z0-9]*' AND \"slug\" NOT GLOB '*[^a-z0-9-]*' AND \"slug\" NOT LIKE '%-' AND length(\"slug\") <= 80",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "fundraising_campaigns_title",
+      "value": "length(\"title\") BETWEEN 1 AND 120",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "fundraising_campaigns_summary",
+      "value": "length(\"summary\") BETWEEN 1 AND 200",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "fundraising_campaigns_target",
+      "value": "\"target_minor\" IS NULL OR \"target_minor\" > 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "fundraising_campaigns_offset",
+      "value": "\"offset_minor\" >= 0 AND (\"offset_minor\" = 0 OR length(coalesce(\"offset_note\", '')) > 0)",
+      "entityType": "checks"
+    },
+    {
+      "table": "fundraising_campaigns",
+      "name": "fundraising_campaigns_closes",
+      "value": "\"closes_at\" IS NULL OR \"closes_at\" > \"opens_at\"",
       "entityType": "checks"
     },
     {
