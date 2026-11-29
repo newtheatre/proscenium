@@ -1,6 +1,6 @@
 // A document's page (GV-08): its versions newest first, each with its sign-offs, and what the person
 // looking may do to it.
-import { all, can, fact } from '#kit'
+import { all, can, fact, first } from '#kit'
 import type { Actor } from '#kit'
 import { accountLabel, fileUrl } from '#modules/core'
 import type { DocumentRow } from './documents'
@@ -38,6 +38,13 @@ export async function documentVersions(documentId: string): Promise<VersionView[
     uploadedBy: await label(uploader),
     signOffs: await Promise.all(signOffs.filter(s => s.versionId === v.id).map(async s => ({ kind: s.kind, by: await label(s.accountId), capacity: s.capacity, signedAt: s.signedAt }))),
   })))
+}
+
+/** Who owns it, as it reads: the post with its body, or the person. */
+export async function ownerLabel(doc: DocumentRow): Promise<string | null> {
+  if (doc.ownerAccountId) return accountLabel(doc.ownerAccountId)
+  const post = await first<{ title: string }>('SELECT p.name || \' (\' || b.name || \')\' AS title FROM governance_posts p JOIN governance_bodies b ON b.id = p.body_id WHERE p.id = ?', doc.ownerPostId)
+  return post?.title ?? null
 }
 
 export interface DocumentPermissions { mayEdit: boolean, mayUpload: boolean, maySignOff: boolean, mayRetire: boolean, mayPublish: boolean }

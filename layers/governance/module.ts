@@ -98,6 +98,7 @@ export default defineModule({
     'core.file-access': [{ id: 'governance.document', file: 'document' }],
     'core.navigation': [
       { id: 'governance.committee', menu: 'console', group: 'governance', section: 'everyday', to: '/console/governance', match: '/console/governance', icon: 'i-lucide-landmark', ability: 'governance.term.view', order: 10 },
+      { id: 'governance.documents', menu: 'console', group: 'governance', section: 'everyday', to: '/console/governance/documents', match: '/console/governance/documents', icon: 'i-lucide-file-text', ability: 'governance.document.view', order: 20 },
       { id: 'governance.mine', menu: 'account', group: 'theatre', to: '/account/posts', icon: 'i-lucide-landmark', ability: 'signed-in', order: 38, count: 'governance.mine', hideEmpty: true },
     ],
     'core.public-component': [

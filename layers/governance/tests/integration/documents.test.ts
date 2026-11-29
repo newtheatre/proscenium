@@ -16,6 +16,7 @@ import versionsPost from '../../server/api/governance/documents/[id]/versions.po
 import signOffPost from '../../server/api/governance/documents/[id]/sign-off.post'
 import retirePost from '../../server/api/governance/documents/[id]/retire.post'
 import publishPost from '../../server/api/governance/documents/[id]/publish.post'
+import ownersGet from '../../server/api/governance/documents/owners.get'
 import fileAccess from '../../server/contributions/core.file-access/document'
 import { requireDocument } from '../../server/register/documents'
 import { uploadVersion } from '../../server/register/versions'
@@ -32,6 +33,7 @@ const handle = server({
   'POST /api/governance/documents/:id/sign-off': signOffPost,
   'POST /api/governance/documents/:id/retire': retirePost,
   'POST /api/governance/documents/:id/publish': publishPost,
+  'GET /api/governance/documents/owners': ownersGet,
 })
 const COMMITTEE = ['governance.body.manage', 'governance.post.manage', 'governance.term.view', 'governance.term.manage']
 const REGISTER = ['governance.document.manage', 'governance.document.sign-off', 'governance.document.publish']
@@ -208,6 +210,14 @@ describe('state over time (D5, D7)', () => {
     expect((await detail(id)).document.state).toBe('review-due')
     setClock(Date.parse('2026-09-30T23:30:00Z'))
     expect((await detail(id)).document.state).toBe('lapsed')
+  })
+})
+
+describe('the owner picker (screens, New document)', () => {
+  it('offers the live posts to a document manager, and nobody else', async () => {
+    const posts = (await req('GET', '/api/governance/documents/owners')).body.posts
+    expect(posts).toContainEqual({ id: ownerPostId, name: 'Secretary', bodyName: 'Executive' })
+    expect((await req('GET', '/api/governance/documents/owners', undefined, signer)).status).toBe(403)
   })
 })
 

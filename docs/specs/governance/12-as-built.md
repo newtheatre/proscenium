@@ -158,3 +158,23 @@ access instead and `core.file-access` lets anyone read the version in force of a
 later version or a document made private again needs nothing changed on the files. Review reminders
 and lapsing (D7, GV-09), the screens, policy tracking (GV-21) and the documents tab on other records
 follow in their own slices.
+
+## The register's screens (screens, "Documents (register)")
+
+**Documents** (`/console/governance/documents`, in the console's Governance menu for anyone with
+`governance.document.view`) lists the documents most urgent first: lapsed, review due, drafts, then
+current, by title within each, and retired ones below a divider. Each row shows the kind, the review
+date and "Version 2 waiting for sign-off" where one waits, with its state as a word and an icon. The
+kind filter is a searchable dropdown and the search icon finds by title. A row's menu, and a right
+click on it, offers only what the person may do now: Upload a version, Sign off, Review unchanged,
+Make public, Retire. **New document** (document managers) asks for the kind, title, summary, the
+owner (a post, chosen from the live posts, or a person, found by name through
+`GET /api/governance/documents/owners`), a review period of its own in days, and staff or members.
+Only standalone kinds are offered there; a kind that belongs to a record is added from the record.
+
+**Document** (`/console/governance/documents/[id]`) shows the kind, owner, next review date, who can
+read it and the version in force, then every version newest first: who uploaded it and when, what
+changed, "In force" or "Waiting for sign-off", a link to open the file, and each sign-off with the
+signer's name and posts. Upload a version is the main action; it sends the file, waits while it is
+checked, then files it. Sign off, Review unchanged, Make public and Retire ask first, and Edit
+details is in the same menu for managers.
