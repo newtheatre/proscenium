@@ -43,6 +43,9 @@ export default defineNuxtConfig({
   nitro: {
     preset: 'cloudflare_module',
     experimental: { asyncContext: true },
+    // esbuild minifies each chunk instead of Terser, whose syntax trees for the whole Worker held gigabytes.
+    minify: false,
+    esbuild: { options: { minify: true } },
     cloudflare: {
       deployConfig: true,
       nodeCompat: true,
