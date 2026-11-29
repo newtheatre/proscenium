@@ -49,19 +49,19 @@ const actions = computed(() => {
   if (!plan.value) return []
   const board = { label: t('programme-planning.board.open'), icon: 'i-lucide-layout-dashboard', to: `/console/programme/${data.value!.season.slug}/board`, lesser: true }
   const seen = data.value?.may.viewEntries ? [board, { label: t('programme-planning.entries.open'), icon: 'i-lucide-list', to: `/console/programme/${data.value!.season.slug}/entries`, lesser: true }] : [board]
-  // Screen 7: the call's form and its offered slots.
-  const call = data.value?.may.manage ? [{ label: t('programme-planning.call-page.open'), icon: 'i-lucide-megaphone', to: `/console/programme/${data.value!.season.slug}/call`, lesser: true }] : []
   // Screen 10, N5: telling acts by hand, once the plan is published.
   const tell = plan.value.state === 'published' && data.value?.may.publish ? [{ label: t('programme-planning.tell.open'), icon: 'i-lucide-send', lesser: true, onSelect: () => { telling.value = true } }] : []
-  if (!data.value?.may.manageEntries || plan.value.state === 'closed') return [...seen, ...call, ...tell]
+  if (!data.value?.may.manageEntries || plan.value.state === 'closed') return [...seen, ...tell]
   return [
     { label: t('programme-planning.entry.add'), icon: 'i-lucide-plus', onSelect: () => { adding.value = true } },
     { label: t('programme-planning.entry.bring'), icon: 'i-lucide-drama', lesser: true, onSelect: () => { bringing.value = true } },
     ...seen,
-    ...call,
     ...tell,
   ]
 })
+
+// Screen 7 sits in the ellipsis menu, so the bar keeps room for the season's name.
+const menu = computed(() => plan.value && data.value?.may.manage ? [{ label: t('programme-planning.call-page.open'), icon: 'i-lucide-megaphone', to: `/console/programme/${data.value.season.slug}/call` }] : [])
 
 function describe(e: Entry): string {
   return [
@@ -110,7 +110,10 @@ useSeoMeta({ title: () => data.value?.season.name ?? t('programme-planning.navig
       v-if="actions.length"
       #primary
     >
-      <PageActions :actions="actions" />
+      <PageActions
+        :actions="actions"
+        :menu="menu"
+      />
     </template>
     <DataBoundary
       :data="data"
