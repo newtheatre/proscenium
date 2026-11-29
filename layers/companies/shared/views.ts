@@ -1,0 +1,64 @@
+// What the console's Companies list and a company's record page are sent (part 5), shared by the server and the screens.
+import type { EngagementKind, EngagementState, Receives } from './companies'
+
+export interface CompanyRow {
+  id: string
+  name: string
+  publicName: string | null
+  archived: boolean
+  live: number
+  kinds: EngagementKind[]
+  primaryContact: string | null
+  lastDate: number | null
+}
+
+export interface ContactRow {
+  id: string
+  accountId: string
+  name: string
+  email: string | null
+  role: string | null
+  isPrimary: boolean
+  receives: Receives[]
+  dayPhone: string | null
+  unclaimed: boolean
+}
+
+export interface EngagementRow { id: string, title: string, kind: EngagementKind, state: EngagementState, productionId: string | null, lastDate: number | null }
+
+export interface CompanyDetail {
+  id: string
+  name: string
+  publicName: string | null
+  legalName: string | null
+  registration: string | null
+  taxNumber: string | null
+  address: string | null
+  postcode: string | null
+  invoiceEmail: string | null
+  website: string | null
+  description: string | null
+  notes: string | null
+  individual: boolean
+  archived: boolean
+  createdAt: number
+  canManage: boolean
+  canManageContacts: boolean
+  contacts: ContactRow[]
+  engagements: EngagementRow[]
+}
+
+/** Something a contact owes on an engagement: guests to name (with how many and by when), an agreement to answer, a settlement to agree. */
+export interface ToDo { kind: 'name-guests' | 'answer-agreement' | 'agree-settlement', count: number, due: number | null }
+
+export interface MyEngagement {
+  id: string
+  title: string
+  kind: EngagementKind
+  state: EngagementState
+  companyId: string
+  company: string
+  firstDate: number | null
+  lastDate: number | null
+  toDo: ToDo[]
+}
