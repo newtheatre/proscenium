@@ -16,7 +16,7 @@ export default defineModule({
   stability: 'experimental',
   switchable: true,
   requires: ['finance', 'payments'],
-  uses: ['forms', 'festival'],
+  uses: ['forms', 'festival', 'programme-planning'],
 
   // Part 6. Every number is a proposed default for the workshops (part 9, Q6).
   settings: defineSettings('companies', {
@@ -78,6 +78,8 @@ export default defineModule({
   points: {
     // BO-75: the selling module that issues a company's guests their tickets (part 4).
     'companies.guest-issuer': point({ kind: 'code', contract: 'guest-issuer' }),
+    // BC-41: notes on a settlement from modules that fund a company, such as Budgets' awards.
+    'companies.settlement-note': point({ kind: 'code', contract: 'settlement-note' }),
     // A block of another module's own on an engagement's page, such as Festival's information (FE-26).
     'companies.engagement-panel': point({ kind: 'code', contract: 'engagement-panel' }),
   },
@@ -94,6 +96,10 @@ export default defineModule({
       'companies.call.changed': event({ version: 1, payload: z.object({ engagementId: z.string(), callId: z.string() }), internal: false }),
       'companies.engagement.changed': event({ version: 1, payload: engagementMoved, internal: false }),
       'companies.settlement.approved': event({ version: 1, payload: z.object({ settlementId: z.string(), engagementId: z.string() }), internal: false }),
+    },
+    // CO-13, rule E2: an entry accepted on the programme board opens its engagement.
+    listens: {
+      'programme-planning.entry.accepted': 'entry-accepted',
     },
   },
 

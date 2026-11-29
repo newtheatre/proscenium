@@ -5,6 +5,7 @@ import { can, defineRoute, refuse } from '#kit'
 import { accountLabel } from '#modules/core'
 import { eventsOf, heldBudgets, budgetsOf, isClaimant, itemsOf, mayView, requireClaim } from '../../../claims'
 import { reviewOf } from '../../../claim-decisions'
+import { awardCompanyName } from '../../../awards'
 
 export default defineRoute({ ability: 'signed-in', rateLimit: 'default' }, async (event, { actor, unit }) => {
   const claim = await requireClaim(getRouterParam(event, 'id'))
@@ -15,7 +16,7 @@ export default defineRoute({ ability: 'signed-in', rateLimit: 'default' }, async
   if (!mine && !held.size) unit.audit({ action: 'read', ability: 'budgets.claim.view-all', record: ['budgets.claim', claim.id] })
   const review = !mine && held.size ? await reviewOf(actor, claim) : null
   return {
-    claim: { ...claim, claimant: claim.claimantId ? await accountLabel(claim.claimantId) : null },
+    claim: { ...claim, claimant: claim.claimantId ? await accountLabel(claim.claimantId) : claim.awardId ? await awardCompanyName(claim.awardId) : null },
     items,
     events: await eventsOf(claim.id),
     mine,

@@ -198,7 +198,7 @@ async function askSecond(unit: UnitView, claim: Claim, first: Actor, total: numb
 }
 
 /** What a claim posts at approval: each item debits its category's account, tagged with its line and production; claims-payable is credited. */
-async function postExpense(unit: UnitView, claim: Claim, items: (Item & { approvedMinor: number, lineId: string })[], at: number): Promise<string> {
+export async function postExpense(unit: UnitView, claim: Pick<Claim, 'id' | 'currency'>, items: (Pick<Item, 'categoryId'> & { approvedMinor: number, lineId: string })[], at: number): Promise<string> {
   const accounts = await all<{ lineId: string, accountId: string | null, productionId: string | null }>(
     `SELECT l.id AS lineId, k.account_id AS accountId, b.production_id AS productionId FROM budgets_lines l JOIN budgets_budgets b ON b.id = l.budget_id
       LEFT JOIN budgets_categories k ON k.id = l.category_id WHERE l.id IN (SELECT value FROM json_each(?))`, JSON.stringify([...new Set(items.map(i => i.lineId))]))
@@ -222,6 +222,12 @@ async function postExpense(unit: UnitView, claim: Claim, items: (Item & { approv
     currency: claim.currency,
     entries,
   })
+}
+
+/** A voided claim against an award gives back what it claimed, so it counts as committed again (BC-40). */
+function releaseAward(unit: UnitView, claim: Claim, at: number): void {
+  unit.add({ sql: 'UPDATE budgets_awards SET claimed_minor = max(0, claimed_minor - ?), updated_at = ? WHERE id = ?', params: [claim.approvedMinor ?? 0, at, claim.awardId] })
+  unit.audit({ action: 'update', record: ['budgets.award', claim.awardId!], detail: { releasedMinor: claim.approvedMinor ?? 0, claimId: claim.id } })
 }
 
 /** BC-27: an approved claim fulfils the request it names, up to the request's amount. */
@@ -281,6 +287,7 @@ export async function voidClaim(unit: UnitView, actor: Actor, claim: Claim, inpu
     sql: "UPDATE budgets_claims SET state = 'voided', version = version + 1, updated_at = ? WHERE id = ? AND state = 'approved' AND paid_minor = 0 AND version = ?",
     params: [at, claim.id, input.version],
   }).expect(1, changed())
+  if (claim.awardId) releaseAward(unit, claim, at)
   if (claim.requestId) {
     unit.add({
       sql: 'UPDATE budgets_spending_requests SET fulfilled_minor = max(0, fulfilled_minor - ?1), state = CASE WHEN state = \'fulfilled\' THEN \'approved\' ELSE state END, updated_at = ?2 WHERE id = ?3', // not-policy: numbered parameters

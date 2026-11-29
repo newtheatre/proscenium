@@ -2,6 +2,8 @@
 import { getRouterParam } from 'h3'
 import { can, defineRoute, isEnabled, refuse } from '#kit'
 import { settlementVersions } from '../../../../settlement-flow'
+import { requireEngagement } from '../../../../engagements'
+import { settlementNotes } from '../../../../views'
 import type { SettlementPage } from '../../../../../shared/views'
 
 export default defineRoute({ ability: 'signed-in', rateLimit: 'default' }, async (event, { actor }): Promise<SettlementPage> => {
@@ -10,6 +12,8 @@ export default defineRoute({ ability: 'signed-in', rateLimit: 'default' }, async
     .map(a => can(actor, a, record).then(d => !!d.allowed)))
   if (!view && !own) refuse('core.access.denied', 'You cannot see this engagement\'s settlement.', { status: 403 })
   const versions = await settlementVersions(record[1], { staff: !!view })
+  const engagement = await requireEngagement(record[1])
+  const notes = await settlementNotes({ id: engagement.id, companyId: engagement.companyId, productionId: engagement.productionId })
   const live = (state: string) => !['superseded', 'void'].includes(state)
   return {
     versions: await Promise.all(versions.map(async v => ({
@@ -20,5 +24,6 @@ export default defineRoute({ ability: 'signed-in', rateLimit: 'default' }, async
     canPrepare: !!prepare,
     canAnswer: !!answer,
     invoicing: await isEnabled('invoicing'),
+    notes: notes.map(n => ({ ...n, link: view ? n.link : null })),
   }
 })
