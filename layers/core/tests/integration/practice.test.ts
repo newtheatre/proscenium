@@ -87,6 +87,21 @@ describe('starting practice (PM-08, S1 to S4, S8)', () => {
     expect(await fingerprint()).toEqual(before)
   })
 
+  it('copies the theatre\'s public files, ready and kept, with their words, and no other file', async () => {
+    const file = async (access: string, state = 'ready', extra = '') => {
+      const id = newId('fil')
+      await inContext(() => createUnit().add({ sql: `INSERT INTO core_files (id, object_key, owner_type, owner_id, slot, original_name, text_class, title, alt_text, media_type, byte_size, sha256, access, state, created_at${extra ? ', ' + extra : ''}) VALUES (?, ?, 'core.site', 'site', 'logo', 'my-logo.png', 'public', 'Our logo', ?, 'image/png', 10, 'abc', ?, ?, ?${extra ? ', ?' : ''})`, params: [id, `k/${id}`, 'The theatre\'s mask', access, state, Date.now(), ...(extra ? [Date.now() + 60_000] : [])] }).commit())
+      return id
+    }
+    const logo = await file('public')
+    const others = [await file('signed_in'), await file('record'), await file('public', 'pending'), await file('public', 'ready', 'deleted_at'), await file('public', 'ready', 'expires_at')]
+    const me = admin()
+    await begin(me)
+    const store = storeOf(me.accountId!)
+    expect(await store.prepare('SELECT title, alt_text, original_name, access FROM core_files WHERE id = ?').bind(logo).first()).toEqual({ title: 'Our logo', alt_text: 'The theatre\'s mask', original_name: null, access: 'public' })
+    for (const id of others) expect(await store.prepare('SELECT count(*) AS n FROM core_files WHERE id = ?').bind(id).first('n')).toBe(0)
+  })
+
   it('carries on the same store when started again, and asks before replacing another scenario\'s (S2, S8, T-PM-10)', async () => {
     const me = admin()
     const first = await begin(me)

@@ -40,10 +40,12 @@ export type OverrideReason = typeof OVERRIDE_REASONS[number]
 export const FAULT_STATES = ['open', 'repaired', 'written-off'] as const
 export type FaultState = typeof FAULT_STATES[number]
 export const FAULT_SOURCES = ['report', 'return', 'inspection', 'show-report'] as const
+export type FaultSource = typeof FAULT_SOURCES[number]
 
 export const DISPOSAL_STATES = ['proposed', 'approved', 'declined', 'done'] as const
 export type DisposalState = typeof DISPOSAL_STATES[number]
 export const DISPOSAL_METHODS = ['sold', 'donated', 'recycled', 'scrapped', 'lost', 'stolen', 'returned-to-owner'] as const
+export type DisposalMethod = typeof DISPOSAL_METHODS[number]
 
 type Moves<S extends string> = Readonly<Record<S, readonly S[]>>
 
@@ -78,7 +80,7 @@ export const LINE_MOVES: Moves<LineState> = {
 
 export const FAULT_MOVES: Moves<FaultState> = {
   'open': ['repaired', 'written-off'],
-  'repaired': [],
+  'repaired': ['open'],
   'written-off': [],
 }
 

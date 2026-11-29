@@ -3,17 +3,18 @@
 import { lineTax } from '../../shared/invoices'
 import type { DraftChoices, LineForm, SavedLineBase } from './useDraftLines'
 
-export type BillChoices = Omit<DraftChoices, 'taxNumberSet'>
-export interface BillLineForm extends LineForm { taxMinor: number | null }
+export interface BudgetLineChoice { id: string, name: string, budgetName: string, remainingMinor: number, requests: { id: string, description: string, remainingMinor: number }[] }
+export type BillChoices = Omit<DraftChoices, 'taxNumberSet'> & { budgetLines?: BudgetLineChoice[] }
+export interface BillLineForm extends LineForm { taxMinor: number | null, budgetLineId: string | undefined, budgetRequestId: string | undefined }
 export interface SavedBill { partyModule: string | null, partyId: string | null, billToName: string, number: string | null, issueOn: string | null, dueOn: string | null, taxNumber: string, internalNote: string }
-export interface SavedBillLine extends SavedLineBase { taxMinor: number }
+export interface SavedBillLine extends SavedLineBase { taxMinor: number, budgetLineId: string | null, budgetRequestId: string | null }
 export type BillBody = ReturnType<ReturnType<typeof useBillDraft>['body']>
 
 const PENNY = 1 // not-policy: rule I-43 warns beyond a penny
 
 export function useBillDraft(choices: Ref<BillChoices | null | undefined>) {
   const { blank, fromSaved, rateOf, netOf, sum, lineBody, lineNeeds } = useDraftLines(choices)
-  const blankLine = (): BillLineForm => ({ ...blank(), taxMinor: null })
+  const blankLine = (): BillLineForm => ({ ...blank(), taxMinor: null, budgetLineId: undefined, budgetRequestId: undefined })
   const form = reactive({ billToName: '', supplierNumber: '', issueOn: '', dueOn: '', taxNumber: '', internalNote: '', lines: [blankLine()] })
   const { addLine, removeLine, restore } = useLineList(form, blankLine)
 
@@ -25,7 +26,10 @@ export function useBillDraft(choices: Ref<BillChoices | null | undefined>) {
       dueOn: saved.dueOn ?? '',
       taxNumber: saved.taxNumber,
       internalNote: saved.internalNote,
-      lines: restore(lines, l => ({ ...fromSaved(l), taxMinor: choices.value?.registered ? l.taxMinor : null })),
+      lines: restore(lines, l => ({
+        ...fromSaved(l), taxMinor: choices.value?.registered ? l.taxMinor : null,
+        budgetLineId: l.budgetLineId ?? undefined, budgetRequestId: l.budgetRequestId ?? undefined,
+      })),
     })
   }
 
@@ -50,6 +54,7 @@ export function useBillDraft(choices: Ref<BillChoices | null | undefined>) {
       lines: form.lines.map(l => ({
         ...lineBody(l),
         ...(choices.value?.registered && l.taxCode ? { taxCode: l.taxCode, ...(l.taxMinor === null ? {} : { taxMinor: l.taxMinor }) } : {}),
+        ...(choices.value?.budgetLines?.length ? { budgetLineId: l.budgetLineId ?? null, budgetRequestId: l.budgetRequestId ?? null } : {}),
       })),
     }
   }

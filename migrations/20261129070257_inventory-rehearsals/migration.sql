@@ -185,6 +185,8 @@ CREATE TABLE `rehearsals_units` (
 	CONSTRAINT "rehearsals_units_state" CHECK("state" IN ('active', 'cut'))
 );
 --> statement-breakpoint
+ALTER TABLE `inventory_loans` ADD `more_time_on` text;--> statement-breakpoint
+ALTER TABLE `spaces_bookables` ADD `origin` text;--> statement-breakpoint
 CREATE UNIQUE INDEX `rehearsals_call_people_called` ON `rehearsals_call_people` (`call_id`,`account_id`);--> statement-breakpoint
 CREATE INDEX `rehearsals_call_people_account` ON `rehearsals_call_people` (`account_id`,`call_id`);--> statement-breakpoint
 CREATE INDEX `rehearsals_call_people_attendance` ON `rehearsals_call_people` (`call_id`,`attendance`);--> statement-breakpoint
@@ -197,7 +199,8 @@ CREATE UNIQUE INDEX `rehearsals_reports_call` ON `rehearsals_reports` (`call_id`
 CREATE UNIQUE INDEX `rehearsals_schedules_production` ON `rehearsals_schedules` (`production_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `rehearsals_sheets_number` ON `rehearsals_sheets` (`schedule_id`,`number`);--> statement-breakpoint
 CREATE INDEX `rehearsals_unit_people_account` ON `rehearsals_unit_people` (`account_id`);--> statement-breakpoint
-CREATE UNIQUE INDEX `rehearsals_units_label` ON `rehearsals_units` (`schedule_id`,lower("label"));
+CREATE UNIQUE INDEX `rehearsals_units_label` ON `rehearsals_units` (`schedule_id`,lower("label"));--> statement-breakpoint
+CREATE UNIQUE INDEX `spaces_bookables_origin` ON `spaces_bookables` (`origin`) WHERE origin IS NOT NULL;
 --> statement-breakpoint
 DROP TRIGGER IF EXISTS `rehearsals_sheets_append_only_delete`;
 --> statement-breakpoint

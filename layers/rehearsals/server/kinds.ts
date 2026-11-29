@@ -51,5 +51,5 @@ export async function setKindPurpose(unit: UnitView, termId: string, purposeSlug
   if (!await first('SELECT 1 FROM spaces_purposes WHERE slug = ? AND state = \'active\'', purposeSlug)) refuse('rehearsals.room', UNKNOWN, { status: 422, fields: { purposeSlug: UNKNOWN }, detail: { spaces: 'spaces.request.purpose-unknown' } })
   unit.add(sql`INSERT INTO rehearsals_kind_purposes (term_id, purpose_slug, updated_at) VALUES (${termId}, ${purposeSlug}, ${nowMs()})
     ON CONFLICT (term_id) DO UPDATE SET purpose_slug = excluded.purpose_slug, updated_at = excluded.updated_at`)
-  unit.audit({ action: 'update', detail: { kind: kind!.slug, purpose: purposeSlug } })
+  unit.audit({ action: 'update', record: ['core.vocabulary', CALL_KIND_VOCABULARY], detail: { kind: kind!.slug, purpose: purposeSlug } })
 }

@@ -4,7 +4,7 @@
 // formats (JSON, and the contributors' own files) with a readable index. It is built by a job,
 // stored as a file on the account that only the person can read, announced by email, and removed
 // by the files sweep after core.privacy.export-lifetime.
-import { all, newId, nowMs, refuse, usePoint, useSetting, type Actor, type UnitView } from '#kit'
+import { accountScopeIds, all, newId, nowMs, refuse, usePoint, useSetting, type Actor, type UnitView } from '#kit'
 import { useRegistry } from '#kit/registry'
 import type { TableMeta } from '#kit/db'
 import type { ExportContributor, ExportPart } from '../points/export-contributor'
@@ -69,6 +69,18 @@ ${items}
 `
 }
 
+/**
+ * What others did to the person's records, from the audit trail: when, what, to which record and
+ * under which ability. Whoever did it is given only as a kind (another person, background work), never by name.
+ */
+async function actionsOnThem(accountId: string): Promise<Record<string, unknown>[]> {
+  const scope = 'IN (SELECT value FROM json_each(?1))'
+  return all(`SELECT at, action, module_id, record_type, record_id, ability, allowed_by, changes,
+      CASE actor_kind WHEN 'person' THEN 'another person' ELSE actor_kind END AS done_by
+    FROM core_audit WHERE (subject_account_id ${scope} OR (record_type = 'core.account' AND record_id ${scope}))
+      AND (actor_account_id IS NULL OR actor_account_id NOT ${scope}) ORDER BY at, id`, JSON.stringify(await accountScopeIds(accountId)))
+}
+
 /** Builds the download's bytes for one account. */
 export async function buildExport(accountId: string, at = nowMs()): Promise<Uint8Array> {
   const emails = await verifiedAddressesOf(accountId)
@@ -83,6 +95,13 @@ export async function buildExport(accountId: string, at = nowMs()): Promise<Uint
     const path = `records/${t.module}/${t.table}.json`
     entries.push({ name: path, bytes: JSON.stringify(rows, null, 2) })
     listed.push({ path, what: `${t.table.replaceAll('_', ' ')} (${t.module})`, rows: rows.length })
+  }
+
+  const done = await actionsOnThem(accountId)
+  if (done.length) {
+    const path = 'records/core/done-to-your-records.json'
+    entries.push({ name: path, bytes: JSON.stringify(done, null, 2) })
+    listed.push({ path, what: 'What others did to your records, from the audit trail (core)', rows: done.length })
   }
 
   for (const { module, value } of await usePoint<ExportContributor>('core.export-contributor') as { module: string, value: ExportContributor }[]) {

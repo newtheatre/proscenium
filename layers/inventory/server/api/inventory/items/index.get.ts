@@ -10,6 +10,7 @@ export default defineRoute({ ability: 'signed-in', rateLimit: 'default' }, async
   const departments = await departmentsFor(actor, 'inventory.item.view')
   if (!departments.length) refuse('core.access.denied', 'You do not have permission to do this.', { status: 403, remedy: 'Ask an administrator for this permission.' })
   const editable = (await departmentsFor(actor, 'inventory.item.edit')).map(d => d.id)
+  const exportable = (await departmentsFor(actor, 'inventory.item.export')).length > 0
   const ids = departments.map(d => d.id)
   const [items, categories, locations, window] = await Promise.all([listItems(ids), listCategories(), listLocations(), dueWindow()])
   return {
@@ -17,6 +18,7 @@ export default defineRoute({ ability: 'signed-in', rateLimit: 'default' }, async
     ...window,
     departments,
     editable,
+    exportable,
     categories: categories.filter(c => c.state === 'active' && ids.includes(c.departmentId)).map(c => ({ id: c.id, name: c.name, departmentId: c.departmentId })),
     locations: locations.filter(l => l.state === 'active').map(l => ({ id: l.id, name: l.name, parentId: l.parentId })),
   } satisfies ItemsList
