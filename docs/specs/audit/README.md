@@ -141,7 +141,7 @@ Six slices, each its own pull request:
 3. This module: the screens, the export and the ability.
 4. Who a change was about (`subject_account_id`) and which fields changed (`unit.audit({ change })`, values only for internal columns), with the Activity tab and the history panel.
 5. The retention sweep (5a), then refused attempts recorded and the audit in a person's data export (5b).
-6. Burning down the baseline.
+6. Burning down the baseline, in four parts (6a to 6d), until `audit-baseline.json` listed nothing.
 
 ## Tests
 

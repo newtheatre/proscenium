@@ -60,7 +60,7 @@ export default defineModule({
     'form.create': ability(),
     // The draft saves itself as the author works, so each save is not an audit entry; a change to
     // the form's own fields is, and so is every publish.
-    'form.edit': ability({ on: 'forms.form', owner: 'grants', audit: false }),
+    'form.edit': ability({ on: 'forms.form', owner: 'grants' }),
     'form.publish': ability({ on: 'forms.form', implies: ['form.edit'] }),
     // Correct answers, points and the pass mark (FB-513): apart from editing, so more people may edit wording than marking.
     'form.mark': ability({ on: 'forms.form', implies: ['form.edit'], audit: false }),

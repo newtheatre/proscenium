@@ -816,7 +816,10 @@ itself, unless `audit-baseline.json` lists it under `bare`; a listed one now aud
 it is taken off, so the list only shrinks. `bun run test:integration` with `AUDIT_BASELINE=write`
 rewrites the list, for removing what is fixed; adding to it is for review to refuse. `quiet` lists the
 abilities still declared `audit: false` under which a changing route runs, which the conformance check
-otherwise refuses. `bun run metrics` counts both lists as "Actions with no audit entry".
+otherwise refuses. `bun run metrics` counts both lists as "Actions with no audit entry". Both lists are empty
+since 29 November 2026, so every change the tests run is audited. The run's summary names any listed
+source it never saw: one that now writes only bookkeeping tables leaves no unit record, so a full
+run that does not see it means it can come off.
 
 ## Measurements still owed
 
