@@ -52,7 +52,7 @@ export default defineModule({
     // The coming week's performances, on the console home's grid.
     'core.home-figure': [{ id: 'core.performances', file: 'performances' }],
     // Practice mode's base sample sets (C-76): the people and tonight's show every scenario starts from.
-    'core.practice-sample': [{ id: 'core.people', file: 'people' }, { id: 'core.tonight', file: 'tonight' }],
+    'core.practice-sample': [{ id: 'core.people', file: 'people' }, { id: 'core.tonight', file: 'tonight' }, { id: 'core.busy-day', file: 'busy-day' }],
     'core.account-notice': [...identity.identityContributions['core.account-notice']],
     'core.account-section': [...identity.identityContributions['core.account-section'], ...domain.contributes['core.account-section']],
     // My account's entries (identity spec part 6). The passkey offer after signing in is a getting-in
@@ -100,6 +100,7 @@ export default defineModule({
       // Venues and spaces on their own for now, with room for the building's management to join them.
       { id: 'venues', icon: 'i-lucide-building' },
       { id: 'spaces', icon: 'i-lucide-building-2' },
+      { id: 'inventory', icon: 'i-lucide-package' },
       { id: 'training', icon: 'i-lucide-graduation-cap' },
       { id: 'membership', icon: 'i-lucide-id-card' },
       { id: 'people', icon: 'i-lucide-users' },

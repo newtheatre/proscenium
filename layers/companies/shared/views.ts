@@ -43,7 +43,78 @@ export interface CompanyDetail {
   archived: boolean
   createdAt: number
   canManage: boolean
+  canOpenEngagement: boolean
   canManageContacts: boolean
   contacts: ContactRow[]
   engagements: EngagementRow[]
+}
+
+/** Something a contact owes on an engagement: guests to name (with how many and by when), an agreement to answer, a settlement to agree. */
+export interface ToDo { kind: 'name-guests' | 'answer-agreement' | 'agree-settlement', count: number, due: number | null }
+
+export interface MyEngagement {
+  id: string
+  title: string
+  kind: EngagementKind
+  state: EngagementState
+  companyId: string
+  company: string
+  firstDate: number | null
+  lastDate: number | null
+  toDo: ToDo[]
+}
+
+export interface EngagementListRow {
+  id: string
+  title: string
+  kind: EngagementKind
+  state: EngagementState
+  productionId: string | null
+  companyId: string
+  company: string
+  firstDate: number | null
+  lastDate: number | null
+}
+
+export interface EngagementDetail {
+  id: string
+  title: string
+  kind: EngagementKind
+  state: EngagementState
+  cancelReason: string | null
+  currency: string
+  productionId: string | null
+  production: string | null
+  seasonId: string | null
+  companyId: string
+  company: string
+  createdAt: number
+  firstDate: number | null
+  lastDate: number | null
+  canManage: boolean
+  history: { id: string, kind: string, fromState: EngagementState | null, toState: EngagementState | null, at: number, actor: string | null }[]
+}
+
+/** One version of an engagement's agreement as the screens show it; durations in seconds. */
+export interface AgreementVersion {
+  id: string
+  version: number
+  dealType: 'split' | 'guarantee' | 'guarantee-or-split' | 'hire' | 'none'
+  companyShareBp: number | null
+  shareBasis: 'net-of-fees' | 'gross' | null
+  guaranteeMinor: number | null
+  hireFeeMinor: number | null
+  hireFeeBasis: 'flat' | 'per-performance' | 'per-hour' | null
+  depositMinor: number
+  guestPlaces: number
+  guestNamesDue: number
+  settleWithin: number
+  clauses: string | null
+  state: 'draft' | 'sent' | 'accepted' | 'declined' | 'superseded' | 'withdrawn'
+  sentAt: number | null
+  createdAt: number
+  answer: 'accepted' | 'declined' | null
+  answeredAt: number | null
+  onPaper: boolean
+  responder: string | null
 }

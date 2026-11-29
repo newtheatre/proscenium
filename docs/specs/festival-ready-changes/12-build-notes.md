@@ -71,6 +71,7 @@ What the build settled that the parts above leave open, and where it differs fro
 - **What changes.** The production page (the about heading, the access and effects lines of a date, the "has no warnings" sentences) and the season page's empty state take the words. The public production and season answers carry `wording`.
 - **Emails and the feed.** No booking email names any of the eight words today (they say the show's title and date), so none changes. The calendar feed (C-70, lane A) should call `publicWordingFor` when it lands.
 - **Failing contributors** count as not applying.
+- **A season's own words.** Added with Festival's first slice: `terms` may be a function of the season, and a term may be the word itself rather than a key, since a festival's words are free text on its row. `usePublicWords` shows a term as written when no catalogue has it as a key.
 - **Tests.** `layers/public-site/tests/integration/public-wording.test.ts`, through the `worded` fixture module.
 
 ## BO-73: door headcount
@@ -83,3 +84,29 @@ What the build settled that the parts above leave open, and where it differs fro
 - **Out (HC3).** Out is offered while `box-office.door.count-out` is on. Drop-in performances (C-62) are not on `next` yet; when they land, `countsOut` in `headcount.ts` also answers true for them, and the counter's heading reads Inside for them.
 - **Night report.** Box office's attendance section adds "Walk-ups counted in", "Counted out" (when any) and "Most inside at once" when the counter was used.
 - **Left for BO-74.** The `festival.*` contributions wait for Festival's points, and `core.measure` for Reports'; the Tonight hub's "Inside now" figure waits for drop-in performances.
+
+## FH-51: shadowed shifts for Training
+
+- Sign-up (SH1): someone who does not meet the duty's requirements takes a shadow place instead of
+  being refused, while `front-of-house.shifts.shadow-places` (default 1) has one free. A shadow is
+  extra to the shift's places: `places_taken` never counts it, releasing it frees none and needs no
+  cover, and the privacy recount leaves shadows out. With no shadow place free, or the setting at 0,
+  the sign-up is refused as before. A manager's assignment is unchanged (it still overrides).
+- The lead's tick (SH2): `POST /api/front-of-house/assignments/<id>/shadow { confirmed }` needs
+  `front-of-house.shadow.confirm` on the performance (a default of the `leading-shift` fact, and
+  implied by `shift.manage`), the person checked in, and the night report not yet signed off. Nobody
+  ticks their own row, Owners included, because Training never counts a self-confirmation (H3).
+  Clearing the tick sets both columns back to null in one statement.
+- `front-of-house.shadow.confirmed` (SH3) carries `{ assignmentId, accountId }`. It is declared
+  internal, as every Front of house event about a person is, though the spec's table says false.
+- `front-of-house.shadowed-shift` on `training.step-source`: params `{ dutyId }`, picked in the
+  course editor with `FrontOfHouseShadowDutyPicker`; occurrences are confirmed shadowing on that
+  duty's shifts on or after the day asked, on the performance's operating day. Training now lists the
+  event under `events.listens`, naming its `step-source-confirmed` listener.
+
+## FH-52 (busy half): who is on shift
+
+- Front of house contributes `core.person-busy`: each asked person's live places on draft or
+  published shifts, call to end, kind `shift`, firm once confirmed (a request is not), with the shift
+  as the record. Shadows count, since they are there all the same. Merged accounts are read through
+  the account scope. The `festival.sheet-section` half waits for Festival.
