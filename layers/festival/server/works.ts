@@ -1,17 +1,17 @@
 // An exhibition's works (FE-10, WK-1 to WK-7): made, changed, ordered, shown and withdrawn by staff,
 // each with at most one image, and the public list that shows only what WK-6 and WK-7 allow.
 import { all, first, newId, nowMs, refuse, useSetting, type UnitView } from '#kit'
-import { attachFile, detachFile, fileUrl } from '#modules/core'
+import { accountLabel, attachFile, detachFile, fileUrl } from '#modules/core'
 import type { ExhibitionSettings, PublicWork, PublicWorks, Work, WorkFields, WorkState, WorksView } from '../shared/works'
 import { WORK_MOVES } from '../shared/works'
 
 export const IMAGE_SLOT = 'festival.work-image'
 const NOT_FOUND = () => refuse('core.not-found', 'There is no such work.', { status: 404 })
 
-interface WorkRow extends Omit<Work, 'image' | 'linked' | 'imageShown'> { productionId: string, imageShown: number, linked: number }
+interface WorkRow extends Omit<Work, 'image' | 'artistLabel' | 'imageShown'> { productionId: string, imageShown: number }
 
 const WORK = `w.id, w.title, w.artist_name AS artistName, w.medium, w.dimensions, w.year, w.description, w.location, w.sale, w.price,
-  w.image_shown AS imageShown, w.image_credit AS imageCredit, w.state, w.sort, w.artist_account_id IS NOT NULL AS linked, e.production_id AS productionId`
+  w.image_shown AS imageShown, w.image_credit AS imageCredit, w.state, w.sort, w.artist_account_id AS artistAccountId, e.production_id AS productionId`
 
 export async function workRow(id: string): Promise<WorkRow> {
   const row = await first<WorkRow>(`SELECT ${WORK} FROM festival_works w JOIN festival_exhibitions e ON e.id = w.exhibition_id WHERE w.id = ?`, id)
@@ -48,7 +48,9 @@ export async function listWorks(productionId: string): Promise<WorksView> {
   const [p, exhibition, currency] = await Promise.all([production(productionId), exhibitionOf(productionId), useSetting('core.locale.currency')])
   const rows = exhibition ? await rowsOf(productionId, exhibition.orderBy) : []
   const images = await imagesOf(rows.map(r => r.id))
-  const works = rows.map(({ productionId: _p, imageShown, linked, ...r }) => ({ ...r, imageShown: !!imageShown, linked: !!linked, image: images.get(r.id) ?? null }))
+  const labels = new Map<string, string>()
+  for (const a of new Set(rows.flatMap(r => r.artistAccountId ? [r.artistAccountId] : []))) labels.set(a, await accountLabel(a))
+  const works = rows.map(({ productionId: _p, imageShown, ...r }) => ({ ...r, imageShown: !!imageShown, artistLabel: r.artistAccountId ? labels.get(r.artistAccountId) ?? null : null, image: images.get(r.id) ?? null }))
   return { productionId, title: p.title, currency: String(currency), exhibition, works }
 }
 
@@ -58,16 +60,23 @@ function checkShowable(fields: Pick<WorkFields, 'sale' | 'price'>, state: WorkSt
     refuse('festival.work.price-needed', 'A work for sale needs a price before it is shown.', { status: 422, fields: { price: 'Give the price.' } })
 }
 
+/** WK-8: a linked artist is a real account. */
+async function checkArtist(accountId: string | null): Promise<void> {
+  if (accountId && !await first('SELECT 1 AS one FROM core_accounts WHERE id = ?', accountId))
+    refuse('festival.work.no-artist', 'There is no such person to link the work to.', { status: 422, fields: { artistAccountId: 'Choose the artist again.' } })
+}
+
 /** WK-1: the production's exhibition, made with its first work, then the work at the end, as a draft. */
 export async function addWork(unit: UnitView, productionId: string, fields: WorkFields): Promise<{ workId: string }> {
   await production(productionId)
+  await checkArtist(fields.artistAccountId)
   unit.add({ sql: 'INSERT OR IGNORE INTO festival_exhibitions (id, production_id, created_at, updated_at) VALUES (?, ?, ?, ?)', params: [newId('exh'), productionId, nowMs(), nowMs()] })
   const id = newId('exw')
   unit.add({
-    sql: `INSERT INTO festival_works (id, exhibition_id, title, artist_name, medium, dimensions, year, description, location, sale, price, image_shown, image_credit, state, sort, created_at, updated_at)
-      SELECT ?1, e.id, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 'draft', coalesce((SELECT max(sort) + 1 FROM festival_works WHERE exhibition_id = e.id), 0), ?13, ?13
+    sql: `INSERT INTO festival_works (id, exhibition_id, title, artist_name, medium, dimensions, year, description, location, sale, price, image_shown, image_credit, artist_account_id, state, sort, created_at, updated_at)
+      SELECT ?1, e.id, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?15, 'draft', coalesce((SELECT max(sort) + 1 FROM festival_works WHERE exhibition_id = e.id), 0), ?13, ?13
       FROM festival_exhibitions e WHERE e.production_id = ?14`,
-    params: [id, fields.title, fields.artistName, fields.medium, fields.dimensions, fields.year, fields.description, fields.location, fields.sale, fields.price, fields.imageShown ? 1 : 0, fields.imageCredit, nowMs(), productionId],
+    params: [id, fields.title, fields.artistName, fields.medium, fields.dimensions, fields.year, fields.description, fields.location, fields.sale, fields.price, fields.imageShown ? 1 : 0, fields.imageCredit, nowMs(), productionId, fields.artistAccountId],
   }).expect(1)
   unit.audit({ action: 'create', record: ['festival.work', id], detail: { productionId } })
   return { workId: id }
@@ -77,10 +86,11 @@ export async function updateWork(unit: UnitView, id: string, patch: Partial<Work
   const row = await workRow(id)
   const next = { ...row, imageShown: !!row.imageShown, ...patch }
   checkShowable(next, row.state)
+  if (patch.artistAccountId !== undefined) await checkArtist(patch.artistAccountId)
   unit.add({
-    sql: `UPDATE festival_works SET title = ?, artist_name = ?, medium = ?, dimensions = ?, year = ?, description = ?, location = ?, sale = ?, price = ?, image_shown = ?, image_credit = ?, updated_at = ?
+    sql: `UPDATE festival_works SET title = ?, artist_name = ?, medium = ?, dimensions = ?, year = ?, description = ?, location = ?, sale = ?, price = ?, image_shown = ?, image_credit = ?, artist_account_id = ?, updated_at = ?
       WHERE id = ? AND state = ?`,
-    params: [next.title, next.artistName, next.medium, next.dimensions, next.year, next.description, next.location, next.sale, next.price, next.imageShown ? 1 : 0, next.imageCredit, nowMs(), id, row.state],
+    params: [next.title, next.artistName, next.medium, next.dimensions, next.year, next.description, next.location, next.sale, next.price, next.imageShown ? 1 : 0, next.imageCredit, next.artistAccountId, nowMs(), id, row.state],
   }).expect(1, { code: 'festival.work.changed', reason: 'The work changed while you were editing it.', remedy: 'Reload the page and try again.' })
   unit.audit({ action: 'update', record: ['festival.work', id], detail: { fields: Object.keys(patch) } })
 }

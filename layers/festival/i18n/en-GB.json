@@ -362,5 +362,21 @@
   "festival.works.public.heading": "The works",
   "festival.works.public.credit": "© the artist. Photograph: {credit}",
   "festival.works.public.copyright": "© the artist",
-  "festival.works.public.ask": "Ask about this work"
+  "festival.works.public.ask": "Ask about this work",
+  "festival.abilities.work.take-down.label": "Take down my own work",
+  "festival.navigation.works-mine.label": "My works",
+  "festival.works.form.artist-account": "The artist's account",
+  "festival.works.form.artist-account-help": "Link the artist's account so they see the work under My works and can hide its image or withdraw it at once.",
+  "festival.works.form.unlink": "Unlink the account",
+  "festival.works.mine.help": "Works the theatre has credited to you. You can hide a work's image or withdraw a work at any time, without asking; the theatre is told.",
+  "festival.works.mine.none": "No works are linked to your account.",
+  "festival.works.mine.hide-image": "Hide the image",
+  "festival.works.mine.keep": "Keep it as it is",
+  "festival.works.mine.ask.hide-image": "Hide the image of {title}?",
+  "festival.works.mine.ask.withdraw": "Withdraw {title}?",
+  "festival.works.mine.ask.help": "This happens at once on the public page, and the theatre is told. Ask the theatre if you want it back.",
+  "festival.works.mine.confirm.hide-image": "Hide the image",
+  "festival.works.mine.confirm.withdraw": "Withdraw the work",
+  "festival.works.mine.done.hide-image": "The image of {title} is hidden.",
+  "festival.works.mine.done.withdraw": "{title} is withdrawn."
 }

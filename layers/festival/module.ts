@@ -39,7 +39,7 @@ export default defineModule({
   records: defineRecords('festival', {
     festival: { table: 'festival_festivals', parent: 'core.season' },
     exhibition: { table: 'festival_exhibitions', parent: 'core.production' },
-    work: { table: 'festival_works', parent: 'festival.exhibition' },
+    work: { table: 'festival_works', parent: 'festival.exhibition', owner: 'artist_account_id' },
   }),
 
   // Part 6. A festival is managed on its season, so a festival's director need not manage every season.
@@ -53,6 +53,8 @@ export default defineModule({
     'attendance.view': ability({}),
     // FE-10, FE-25: an exhibition's works, managed on its production.
     'work.manage': ability({ on: 'core.production' }),
+    // WK-8: the linked artist's takedown, held through the owner grant alone.
+    'work.take-down': ability({ on: 'festival.work', owner: 'grants' }),
     'settings.manage': ability({ risk: 'privileged' }),
   }),
 
@@ -62,6 +64,7 @@ export default defineModule({
     announces: {
       'festival.festival.announced': event({ version: 1, payload: festival, internal: false }),
       'festival.festival.archived': event({ version: 1, payload: festival, internal: false }),
+      'festival.work.taken-down': event({ version: 1, payload: z.object({ workId: z.string(), productionId: z.string() }), internal: false }),
     },
     // FS-4: archiving a season archives its festival.
     listens: {
@@ -97,6 +100,7 @@ export default defineModule({
   contributes: {
     'core.navigation': [
       { id: 'festival.festivals', menu: 'console', group: 'programme', section: 'everyday', to: '/console/festival', match: '/console/festival', icon: 'i-lucide-tent', ability: ['festival.festival.manage', 'festival.timetable.preview'], order: 15 },
+      { id: 'festival.works-mine', menu: 'account', group: 'theatre', to: '/account/works', icon: 'i-lucide-frame', ability: 'signed-in', order: 38, count: 'festival.works-mine', hideEmpty: true },
       { id: 'festival.control', menu: 'live', to: '/live/festival', icon: 'i-lucide-layout-grid', ability: 'festival.control.view', order: 30 },
     ],
     'core.record-resolver': [{ id: 'festival.festival', file: 'festival' }, { id: 'festival.exhibition', file: 'exhibition' }, { id: 'festival.work', file: 'work' }],
@@ -104,6 +108,12 @@ export default defineModule({
     // A work's image is a file of its own, never a gallery photo: the image is the work, its rights the artist's.
     'core.file-slot': [{ id: 'festival.work-image', owner: 'festival.work', ability: 'festival.work.manage', accepts: ['png' as const, 'jpeg' as const, 'webp' as const], limit: 'core.files.image-limit', access: 'public' as const, textClass: 'public' as const, clean: true }],
     'public-site.production-section': [{ id: 'festival.works', file: 'works' }],
+    // A2: My works, only for an artist with a linked work; erasure keeps the name and drops the link (WK-9).
+    'core.account-section': [
+      { id: 'festival.works-mine', target: 'account' as const, side: 'members' as const, ability: 'signed-in', component: 'FestivalMyWorks', order: 38, to: '/account/works', icon: 'i-lucide-frame', count: 'festival.works-mine', hideEmpty: true },
+    ],
+    'core.count': [{ id: 'festival.works-mine', file: 'works-mine' }],
+    'core.erasure-handler': [{ id: 'festival.works', file: 'works' }],
     'core.public-wording': [{ id: 'festival.wording', file: 'wording' }],
     'core.calendar-feed': [{ id: 'festival.plan', file: 'plan', from: ['core_productions.title', 'core_spaces.name', 'core_venues.name'] }],
     'core.upcoming': [{ id: 'festival.plan', file: 'plan' }],
@@ -120,6 +130,21 @@ export default defineModule({
     ],
     'core.notification-topic': [{ id: 'festival.plan', side: 'audience' as const, order: 80 }],
     'core.notification-type': [{
+      // WK-8: staff who manage the production's works, when the artist takes one down.
+      id: 'festival.work-taken-down',
+      category: 'transactional' as const,
+      side: 'members' as const,
+      channels: ['email' as const, 'inbox' as const],
+      link: '/console/programme/productions/{{ productionId }}?tab=festival.works',
+      variables: { title: 'text' as const, artist: 'text' as const, production: 'text' as const, what: 'text' as const, productionId: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: '{{ artist }} took down {{ title }}',
+          body: '{{ artist }} {{ what }}: **{{ title }}**, in {{ production }}. It has changed on the public page already.',
+          action: 'See the works',
+        },
+      },
+    }, {
       // PL-5: a starred performance moved, rescheduled or cancelled, to those Box office does not already tell.
       id: 'festival.plan-changed',
       category: 'optional' as const,

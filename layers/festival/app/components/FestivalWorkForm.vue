@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { LIMITS } from '../../shared/festival'
 import { SALE_STATES, type Work, type WorkFields } from '../../shared/works'
 
-const props = defineProps<{ work: Work | null, currency: string, save: (fields: WorkFields, key: string) => Promise<unknown>, image: (w: Work, file: File, altText: string) => Promise<boolean> }>()
+const props = defineProps<{ work: Work | null, productionId: string, currency: string, save: (fields: WorkFields, key: string) => Promise<unknown>, image: (w: Work, file: File, altText: string) => Promise<boolean> }>()
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ saved: [] }>()
 const { t } = useT()
@@ -13,14 +13,16 @@ const { t } = useT()
 type Texts = 'medium' | 'dimensions' | 'description' | 'location' | 'imageCredit'
 const TEXTS: Texts[] = ['medium', 'dimensions', 'description', 'location', 'imageCredit']
 type WorkForm = Omit<WorkFields, Texts> & Record<Texts, string> & { file: File | null, altText: string }
-const blank = (): WorkForm => ({ title: '', artistName: '', medium: '', dimensions: '', year: null, description: '', location: '', sale: 'not-for-sale', price: null, imageShown: false, imageCredit: '', file: null, altText: '' })
+const blank = (): WorkForm => ({ title: '', artistName: '', artistAccountId: null, medium: '', dimensions: '', year: null, description: '', location: '', sale: 'not-for-sale', price: null, imageShown: false, imageCredit: '', file: null, altText: '' })
 const form = reactive(blank())
+const linkedLabel = ref<string | null>(null)
 const formEl = useFormRef('formEl')
 const { refusal, attempt } = useRecordDialog(open, formEl, () => {
   Object.assign(form, blank())
   const w = props.work
+  linkedLabel.value = w?.artistLabel ?? null
   if (!w) return
-  Object.assign(form, { title: w.title, artistName: w.artistName, year: w.year, sale: w.sale, price: w.price, imageShown: w.imageShown })
+  Object.assign(form, { title: w.title, artistName: w.artistName, artistAccountId: w.artistAccountId, year: w.year, sale: w.sale, price: w.price, imageShown: w.imageShown })
   for (const k of TEXTS) form[k] = w[k] ?? ''
 })
 const schema = z.object({
@@ -76,6 +78,31 @@ async function submit() {
             v-model="form.artistName"
             :maxlength="LIMITS.workTitle"
           />
+        </UFormField>
+        <UFormField
+          name="artistAccountId"
+          :label="t('festival.works.form.artist-account')"
+          :help="t('festival.works.form.artist-account-help')"
+        >
+          <div class="flex items-center gap-2">
+            <span
+              v-if="form.artistAccountId && linkedLabel"
+              class="text-sm"
+            >{{ linkedLabel }}</span>
+            <PersonPicker
+              v-else
+              :model-value="form.artistAccountId ?? undefined"
+              :endpoint="`/api/festival/productions/${encodeURIComponent(productionId)}/people`"
+              @update:model-value="form.artistAccountId = $event ?? null"
+              @picked="p => linkedLabel = p?.label ?? null"
+            />
+            <IconButton
+              v-if="form.artistAccountId"
+              icon="i-lucide-x"
+              :label="t('festival.works.form.unlink')"
+              @click="form.artistAccountId = null; linkedLabel = null"
+            />
+          </div>
         </UFormField>
         <div class="grid gap-4 sm:grid-cols-2">
           <UFormField

@@ -2,7 +2,7 @@
 import { z } from 'zod'
 import { idSchema, refuse } from '#kit'
 import { LIMITS, OPENS } from '../shared/festival'
-import { ENQUIRIES, ORDER_BY, SALE_STATES, WORK_STATES } from '../shared/works'
+import { ENQUIRIES, ORDER_BY, SALE_STATES, TAKE_DOWNS, WORK_STATES } from '../shared/works'
 
 const text = (max: number) => z.string().trim().max(max).transform(v => v || null).nullable()
 
@@ -65,11 +65,14 @@ const workFields = z.object({
   price: z.number().int().min(0).nullable(),
   imageShown: z.boolean(),
   imageCredit: text(LIMITS.workMedium),
+  artistAccountId: idSchema('acc').nullable(),
 })
 export const workInput = workFields.strict()
 export const workPatch = workFields.partial().strict()
 export const workMoveInput = z.object({ to: z.enum(WORK_STATES) }).strict()
 export const worksOrderInput = z.object({ ids: z.array(idSchema('exw')).min(1).max(LIMITS.works) }).strict()
+export const takeDownInput = z.object({ what: z.enum(TAKE_DOWNS) }).strict()
+export const peopleInput = z.object({ q: z.string().trim().min(3).max(120) }).strict() // not-policy: the search index needs three letters
 export const imageInput = z.object({ fileId: z.string().min(1).max(LIMITS.fileId) }).strict()
 export const exhibitionInput = z.object({
   worksFrom: z.number().int().min(0).nullable(),

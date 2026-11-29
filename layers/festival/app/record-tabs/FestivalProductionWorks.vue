@@ -151,6 +151,7 @@ function onHandleKey(event: KeyboardEvent, i: number) {
         <FestivalWorkForm
           v-model:open="formOpen"
           :work="editing"
+          :production-id="d.productionId"
           :currency="d.currency"
           :save="save"
           :image="works.image"

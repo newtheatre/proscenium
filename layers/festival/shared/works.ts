@@ -22,13 +22,16 @@ export interface WorkFields {
   price: number | null
   imageShown: boolean
   imageCredit: string | null
+  /** WK-8: the artist's own account, when staff have linked it, for My works and the takedown. */
+  artistAccountId: string | null
 }
 
 export interface Work extends WorkFields {
   id: string
   state: WorkState
   sort: number
-  linked: boolean
+  /** The linked account's name, as the person picker shows it. */
+  artistLabel: string | null
   image: { id: string, url: string, altText: string | null } | null
 }
 
@@ -57,3 +60,17 @@ export interface PublicWork {
 }
 
 export interface PublicWorks { currency: string, enquiriesEmail: string | null, works: PublicWork[] }
+
+/** WK-8: what a linked artist may do to their work at once. */
+export const TAKE_DOWNS = ['hide-image', 'withdraw'] as const
+export type TakeDown = typeof TAKE_DOWNS[number]
+
+/** A2: a work credited to the person asking, with what they may still take down. */
+export interface MyWork {
+  id: string
+  title: string
+  productionTitle: string
+  state: WorkState
+  imageShown: boolean
+  hasImage: boolean
+}
