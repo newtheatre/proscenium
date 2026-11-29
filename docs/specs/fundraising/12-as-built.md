@@ -211,3 +211,9 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **The sweep.** The daily `fundraising.sweep-retention` task now clears a donor's details on a gift (name, email, how they asked to be thanked, their message and whether the amount shows) once `fundraising.retention.donations` (seven years) has passed since the gift was received, or since it was made for a gift never received. The amount, fund, campaign, dates, channel and Gift Aid status stay (E1), and one audit entry counts the gifts cleared.
 - **Gift Aid hold.** A gift claimed for Gift Aid (claimed or adjusted) keeps its details until `fundraising.retention.gift-aid` has also passed after the end of the accounting year it was received in, as its declaration is kept (E2).
 - **Not changed.** The gift's link to the donor's account stays: the account's own erasure anonymises it (E1). A declaration is not swept by this; only an erased donor's kept declaration is (slice 10).
+
+## Company merges: E3 (29 November 2026)
+
+- **The merge.** Fundraising now uses Companies and listens for `companies.company.merged`. A merge repoints `company_id` on gifts and sponsorships and `funder_company_id` on grant applications from the duplicate to the company kept, in one batch. The names written on them (`organisation_name`, `sponsor_name`, `funder_name`) stay as they were.
+- **The undo.** What moved is written down in `fundraising_company_moves`, so the undo event moves back exactly those rows and then forgets them. A gift or grant linked to the company kept after the merge stays with it. Hearing the same merge twice moves nothing more.
+- **Audit.** Each repoint and each undo leaves an `update` entry on the company kept, with the merge id and whether it was an undo.

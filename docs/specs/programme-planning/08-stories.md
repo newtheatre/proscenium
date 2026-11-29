@@ -132,6 +132,15 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - Every change raises the plan's version, so an open board reloads before its next write, but is not itself checked against a version: the entry page is not the board.
 - **Not yet:** the response, people, slot choices and notices (they come with the call, PP-08 to PP-11 and PP-20); the warnings that read windows and needs (PP-13 to PP-16).
 
+## As built: soft warnings and acknowledging, PP-13 to PP-16 (29 November 2026)
+
+- **W4, changeover.** In an exclusive space, a placement closer to another performance than the larger of the space's changeover (its own, else the setting, never below the turnaround) and the earlier show's get-out plus the later one's get-in warns "Changeover too short". Closer than the turnaround stays the hard "Too close to another show". Get-in and get-out are known only for this plan's own placements; other performances count as none.
+- **W6, entry windows.** The placement widened by get-in and get-out warns "Outside when it can play" when the entry has "Can" windows and none holds it, or when it touches a "Cannot". Inside a "Would rather" window the day's list says "At a preferred time".
+- **W8, tech needs.** Each required need the space does not offer warns, naming it; a preferred one is a note. **W10.** A placement more than five minutes off the running time is a note.
+- **Severity.** Every warning now says `hard`, `note` and its `key`. Hard warnings label the block "Will not publish"; a soft one still asking for attention labels it "Needs a look"; notes are said in the day's list and ask for nothing. The publish review lists only soft warnings still asking for attention.
+- **W11, acknowledging (PP-16).** `POST /api/programme-planning/plans/<id>/acknowledgements` with `key` and an optional `note`, or `withdraw: true`, under `placement.manage`. Rows are appended; the latest for a key stands. A hard warning or a note refuses with `programme-planning.warning.hard`. The key is the kind, the placement and core's `shortHash` of every fact the warning rests on (both shows' times, the changeover, the windows, the need), so moving either show, or changing a window, makes a new warning that asks again. In the day's list, each soft warning is acknowledged from the placement's menu, with a note, or the acknowledgement withdrawn.
+- **W7 (in two places)** waits for the entry's people (PP-09); warnings on pencils and the board's side panel of warnings come later.
+
 ## As built: the call, PP-08 to PP-11 (29 November 2026)
 
 - **The slot** `programme-planning.call` takes one form per season (`limit: 1`, C1), attached by holders of `programme-planning.plan.manage` on the season; a second refuses with forms' `forms.slot.full`. The call opens and closes at the placement's own times (C2). Forms has no payment at all, so a call form can take none (C3).

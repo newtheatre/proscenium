@@ -8,6 +8,7 @@ import type { DropdownMenuItem } from '@nuxt/ui'
 import { DragDropProvider, PointerSensor } from '@dnd-kit/vue'
 import type { BoardAnswer, PlaceTarget, TrayEntry as Entry } from '../../../../../shared/board'
 import type { Placed } from '../../../../composables/usePlacedToday'
+import { canAcknowledge } from '../../../../../shared/warnings'
 
 definePageMeta({ layout: 'console' })
 
@@ -71,7 +72,10 @@ function decisions(e: Entry): DropdownMenuItem[] {
 }
 
 function placedActions(p: Placed): DropdownMenuItem[] {
-  if (!page.value?.may.manage || !p.movable) return []
+  if (!page.value?.may.manage) return []
+  return [...(p.movable ? moves(p) : []), ...acknowledging(p)]
+}
+function moves(p: Placed): DropdownMenuItem[] {
   const at = { title: p.title, spaceId: p.spaceId, startsAt: p.item.from }
   return p.pencil
     ? [
@@ -83,6 +87,17 @@ function placedActions(p: Placed): DropdownMenuItem[] {
         { label: t('programme-planning.placement.remove'), icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => remove({ id: p.item.record.id, title: p.title }) },
       ]
 }
+// W11: each soft warning can be acknowledged once weighed, or the acknowledgement withdrawn.
+function acknowledging(p: Placed): DropdownMenuItem[] {
+  return (p.item.placement?.warnings ?? []).filter(w => canAcknowledge(w.kind)).map((w) => {
+    const warning = t(`programme-planning.warnings.${w.kind}`)
+    return w.acknowledged
+      ? { label: t('programme-planning.acknowledge.withdraw', { warning }), icon: 'i-lucide-rotate-ccw', onSelect: () => writes.send('/acknowledgements', 'POST', { key: w.key, withdraw: true }, t('programme-planning.acknowledge.withdrawn', { warning, title: p.title })) }
+      : { label: t('programme-planning.acknowledge.open', { warning }), icon: 'i-lucide-check-check', onSelect: () => { weighing.value = { key: w.key, warning, title: p.title } } }
+  })
+}
+const weighing = ref<{ key: string, warning: string, title: string } | null>(null)
+const acknowledgingOpen = computed({ get: () => !!weighing.value, set: (v) => { if (!v) weighing.value = null } })
 
 const describe = (e: Entry) => [
   t(`programme-planning.entry.state.${e.state}`),
@@ -228,6 +243,13 @@ useSeoMeta({ title: () => t('programme-planning.board.title-for', { season: page
       :target="target"
       :starts-at="startOf"
       @saved="reload()"
+    />
+    <ProgrammePlanningAcknowledgeDialog
+      v-if="planId"
+      v-model:open="acknowledgingOpen"
+      :plan-id="planId"
+      :target="weighing"
+      @acknowledged="reload()"
     />
     <ProgrammePlanningPublishDialog
       v-if="planId"

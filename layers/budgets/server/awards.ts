@@ -144,10 +144,12 @@ const STAMP: Record<AwardStep, string> = {
   close: 'closed_at = ?4',
 }
 
-async function respondBy(): Promise<string> {
-  const within = await useSetting('budgets.awards.respond-within') as number
-  return new Date(Date.parse(await today()) + Math.ceil(within * SECOND / DAY) * DAY).toISOString().slice(0, 10) // not-policy: the date part
+/** The date a duration setting's whole days after `on`. */
+async function daysAfter(on: string, key: 'budgets.awards.respond-within' | 'budgets.awards.remind-before'): Promise<string> {
+  const within = await useSetting(key) as number
+  return new Date(Date.parse(on) + Math.ceil(within * SECOND / DAY) * DAY).toISOString().slice(0, 10) // not-policy: the date part
 }
+const respondBy = async (): Promise<string> => daysAfter(await today(), 'budgets.awards.respond-within')
 
 /**
  * Part 3 by hand. Offering needs the line still live; withdrawing needs a note. Accepting or declining
@@ -178,6 +180,15 @@ export async function closeLapsedAwards(unit: UnitView, on: string): Promise<voi
   for (const { id } of await all<{ id: string }>("SELECT id FROM budgets_awards WHERE state = 'accepted' AND claim_by IS NOT NULL AND claim_by < ?", on)) {
     unit.add({ sql: "UPDATE budgets_awards SET state = 'closed', closed_at = ?, updated_at = ? WHERE id = ? AND state = 'accepted'", params: [at, at, id] })
     unit.audit({ action: 'state', record: ['budgets.award', id], detail: { from: 'accepted', to: 'closed' } })
+  }
+}
+
+/** Reminds the contacts once of an offer still unanswered within budgets.awards.remind-before of its day to answer by (BC-39). */
+export async function remindUnanswered(unit: UnitView, on: string): Promise<void> {
+  const until = await daysAfter(on, 'budgets.awards.remind-before')
+  for (const award of await listAwards()) {
+    if (award.state !== 'offered' || !award.respondBy || award.respondBy < on || award.respondBy > until) continue
+    await tellContacts(unit, award, award.respondBy, `award-reminder:${award.id}`)
   }
 }
 
