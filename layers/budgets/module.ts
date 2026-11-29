@@ -1,7 +1,7 @@
 // Budgets and claims (third round, spec 8). The plan first: categories mapped to expense accounts, and
 // budgets for a production, a department and year, a season or a general purpose, approved by someone
-// other than who proposed them, with spent read from Finance. Requests and claims follow; this file
-// declares only what is built.
+// other than who proposed them, with spent read from Finance; spending requests, expense claims and
+// funding awards to companies.
 import { ability, defineAbilities, defineFacts, defineModule, defineRecords, defineSettingRules, defineSettings, event, factDecl, setting, task } from '#kit'
 import { z } from 'zod'
 import { tables } from './server/db/schema'
@@ -14,7 +14,7 @@ export default defineModule({
   switchable: true,
   requires: ['finance'],
   // Claims are paid through Payments' outgoing payments when it is on; without it they are paid outside the app.
-  uses: ['payments'],
+  uses: ['payments', 'companies'],
 
   records: defineRecords('budgets', {
     'budget': { table: 'budgets_budgets' },
@@ -23,6 +23,7 @@ export default defineModule({
     'request': { table: 'budgets_spending_requests', parent: 'budgets.line' },
     'claim': { table: 'budgets_claims' },
     'claim-item': { table: 'budgets_claim_items', parent: 'budgets.claim' },
+    'award': { table: 'budgets_awards', parent: 'budgets.line' },
   }),
   abilities: defineAbilities('budgets', {
     // Aggregates only: no claimant is named under it.
@@ -43,6 +44,8 @@ export default defineModule({
     'claim.approve-any': ability({ risk: 'privileged', implies: ['claim.view-all'] }),
     // Records payments of approved claims and downloads the parent body's schedule (BC-29 to BC-32).
     'claim.pay': ability({ risk: 'privileged', implies: ['claim.view-all'] }),
+    // Draft, offer, withdraw and close funding awards, and record the company's answer (BC-38).
+    'award.manage': ability({ implies: ['budget.view'] }),
   }),
 
   // Read from budgets_holders at each request (decision 0009): authority from a fact, not a standing grant.
@@ -72,6 +75,8 @@ export default defineModule({
     'claims.default-route': setting.choice({ default: 'bank-transfer', options: ['bank-transfer', 'parent-body', 'cash', 'cheque'], change: 'budgets.settings.manage', audience: 'staff' }),
     // When an undecided claim or request is chased, and again each time this passes.
     'reminders.approver-after': setting.duration({ default: '7d', min: '1d', max: '60d', change: 'budgets.settings.manage', audience: 'staff' }),
+    // An offered award asks the company to answer within this (BC-38).
+    'awards.respond-within': setting.duration({ default: '14d', min: '1d', max: '90d', units: ['week', 'day'], change: 'budgets.settings.manage', audience: 'staff' }),
     'retention.claims': setting.duration({ default: '6y', min: '2y', max: '10y', change: 'budgets.settings.manage', audience: 'staff', onChange: 'confirm' }),
   }),
 
@@ -81,7 +86,7 @@ export default defineModule({
   ]),
 
   tasks: {
-    // Lapses approved requests past their date, and anonymises decided ones past retention.
+    // Lapses approved requests past their date, anonymises decided ones past retention, and closes lapsed awards.
     'budgets.sweep-requests': task({ dailyAt: '04:50' }),
     // Chases undecided claims and requests, anonymises claims past retention, and checks lines over budget.
     'budgets.sweep-claims': task({ dailyAt: '05:00' }),
@@ -94,6 +99,9 @@ export default defineModule({
       'budgets.budget.approved': event({ version: 1, payload: z.object({ budgetId: z.string(), scope: z.enum(['production', 'department', 'season', 'general']), productionId: z.string().optional(), totalMinor: z.number().int(), currency: z.enum(['GBP', 'EUR', 'USD']) }), internal: false }),
       'budgets.budget.closed': event({ version: 1, payload: z.object({ budgetId: z.string() }), internal: false }),
       'budgets.claim.decided': event({ version: 1, payload: z.object({ claimId: z.string(), decision: z.enum(['approved', 'returned', 'declined', 'voided']), amountMinor: z.number().int() }), internal: true }),
+      'budgets.award.offered': event({ version: 1, payload: z.object({ awardId: z.string(), productionId: z.string(), companyId: z.string(), amountMinor: z.number().int() }), internal: false }),
+      'budgets.award.accepted': event({ version: 1, payload: z.object({ awardId: z.string(), productionId: z.string(), companyId: z.string(), amountMinor: z.number().int() }), internal: false }),
+      'budgets.award.declined': event({ version: 1, payload: z.object({ awardId: z.string(), productionId: z.string(), companyId: z.string(), amountMinor: z.number().int() }), internal: false }),
       'budgets.request.decided': event({ version: 1, payload: z.object({ requestId: z.string(), decision: z.enum(['approved', 'declined']), amountMinor: z.number().int() }), internal: true }),
     },
     listens: {
@@ -113,7 +121,7 @@ export default defineModule({
     'core.record-tab': [{ id: 'budgets.production', record: 'core.production', ability: 'budgets.budget.view', component: 'BudgetsProductionTab', order: 40 }],
     'core.record-fact': [{ id: 'budgets.production', record: 'core.production', ability: 'budgets.budget.view', component: 'BudgetsProductionFact', order: 40 }],
     'core.erasure-handler': [{ id: 'budgets', file: 'budgets' }],
-    'core.record-resolver': [{ id: 'budgets.budget', file: 'budget' }, { id: 'budgets.line', file: 'line' }, { id: 'budgets.category', file: 'category' }, { id: 'budgets.request', file: 'request' }, { id: 'budgets.claim', file: 'claim' }],
+    'core.record-resolver': [{ id: 'budgets.budget', file: 'budget' }, { id: 'budgets.line', file: 'line' }, { id: 'budgets.category', file: 'category' }, { id: 'budgets.request', file: 'request' }, { id: 'budgets.claim', file: 'claim' }, { id: 'budgets.award', file: 'award' }],
     // Receipts: images and PDFs on an item, read by its claimant and its approvers (BC-19, BC-21).
     'core.file-slot': [{ id: 'budgets.receipt', owner: 'budgets.claim-item', ability: 'budgets.claim.view-all', many: true, accepts: ['png' as const, 'jpeg' as const, 'webp' as const, 'pdf' as const], limit: 'core.files.document-limit', access: 'record' as const, textClass: 'personal' as const, clean: true }],
     'core.file-access': [{ id: 'budgets.claim-item', file: 'claim-item' }],
@@ -208,6 +216,7 @@ export default defineModule({
       { id: 'budgets.budgets', menu: 'console', group: 'money', section: 'everyday', to: '/console/budgets', icon: 'i-lucide-piggy-bank', ability: 'budgets.budget.view', order: 85 },
       // Shown to whoever has a request waiting on them: holders hold budgets one by one, so no ability names them all.
       { id: 'budgets.approvals', menu: 'console', group: 'money', section: 'everyday', to: '/console/budgets/approvals', icon: 'i-lucide-inbox', order: 86, count: 'budgets.approvals', hideEmpty: true },
+      { id: 'budgets.awards', menu: 'console', group: 'money', section: 'everyday', to: '/console/budgets/awards', icon: 'i-lucide-award', ability: 'budgets.award.manage', order: 88 },
       { id: 'budgets.to-pay', menu: 'console', group: 'money', section: 'everyday', to: '/console/budgets/to-pay', icon: 'i-lucide-banknote-arrow-up', ability: 'budgets.claim.pay', order: 87 },
       { id: 'budgets.expenses', menu: 'members', to: '/members/expenses', icon: 'i-lucide-receipt', ability: ['budgets.claim.make', 'budgets.request.make'], order: 40 },
       { id: 'budgets.categories', menu: 'admin', group: 'modules', to: '/admin/modules/budgets/categories', icon: 'i-lucide-tags', ability: 'budgets.category.manage', order: 35 },
