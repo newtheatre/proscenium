@@ -45,7 +45,7 @@ const route = useRoute()
 const router = useRouter()
 
 interface Contributed { id: string, labelKey: string, component: string, count?: number }
-const { data: contributed } = await useAPI<{ tabs: Contributed[] }>('/api/core/record-tabs', { query: { record: props.recordType }, key: `core:record-tabs:${props.recordType}`, default: () => ({ tabs: [] }) })
+const { data: contributed } = await useAPI<{ tabs: Contributed[] }>('/api/core/record-tabs', { query: { record: props.recordType, id: props.recordId }, key: `core:record-tabs:${props.recordType}:${props.recordId}`, default: () => ({ tabs: [] }) })
 
 // A component no one answers to is left out rather than breaking the page.
 const others = computed(() => (contributed.value?.tabs ?? []).flatMap((c) => {
@@ -75,7 +75,7 @@ const hasAside = computed(() => !!slots.aside || checks.value.length > 0)
 const slots = useSlots()
 
 const historyOpen = ref(false)
-const history = ref<{ at: number, who: string | null, kind: string, action: string, ability: string | null, detail: Record<string, unknown> }[] | null>(null)
+const history = ref<{ at: number, who: string | null, kind: string, action: string, ability: string | null, detail: Record<string, unknown>, changes: { field: string }[] }[] | null>(null)
 const historyFailed = ref(false)
 watch(historyOpen, async (open) => {
   if (!open || history.value) return
@@ -88,12 +88,14 @@ watch(historyOpen, async (open) => {
   }
 })
 const { dateTime: when } = useDates()
+const { listOf: list } = useModuleWords()
 const actionName = (action: string) => (te(`core.history.action.${action}`) ? t(`core.history.action.${action}`) : action)
 // What happened, who did it and when, newest first as the server gives them. A person's change has
 // a person's icon and the system's own a cog, so the two can be told apart down the line.
+const fieldName = useFieldName(props.recordType)
 const timeline = computed(() => (history.value ?? []).map((entry, i) => ({
   value: i,
-  title: actionName(entry.action),
+  title: entry.changes.length ? t('core.history.changed', { action: actionName(entry.action), fields: list(entry.changes.map(c => fieldName(c.field))) }) : actionName(entry.action),
   description: entry.who ?? t('core.history.system'),
   date: when(entry.at),
   icon: entry.who ? 'i-lucide-user' : 'i-lucide-cog',

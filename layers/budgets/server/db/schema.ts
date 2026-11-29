@@ -78,6 +78,8 @@ export const lines = defineTable('budgets_lines', {
   categoryId: col.ref('budgets_categories', { nullable: true }),
   sortOrder: col.internal(integer('sort_order').notNull()),
   archivedAt: col.timestamp('archived_at'),
+  // When its holders were told it went over budget (BC-34); cleared once it is back within it.
+  overNotifiedAt: col.timestamp('over_notified_at'),
   createdAt: col.createdAt(),
   updatedAt: col.updatedAt(),
 }, {
@@ -125,4 +127,181 @@ export const lineSources = defineTable('budgets_line_sources', {
   extra: t => [primaryKey({ columns: [t.lineId, t.accountKey] })],
 })
 
-export const tables = { categories, budgets, lines, lineAmounts, lineSources }
+/** A budget's holders (BC-14): who approves spending on its lines, read as the fact budgets.holder-of. */
+export const holders = defineTable('budgets_holders', {
+  budgetId: col.ref('budgets_budgets'),
+  accountId: col.account('account_id', { role: 'subject', onMerge: 'alias' }),
+  addedBy: col.account('added_by', { role: 'actor', onMerge: 'alias', nullable: true }),
+  addedAt: col.timestamp('added_at').notNull(),
+}, {
+  realm: 'operational',
+  subject: 'account_id',
+  extra: t => [primaryKey({ columns: [t.budgetId, t.accountId] }), index('budgets_holders_account').on(t.accountId)],
+})
+
+export const REQUEST_STATES = ['requested', 'approved', 'declined', 'withdrawn', 'fulfilled', 'lapsed'] as const
+
+/** Asking to spend on a line before spending (BC-15): once approved, it counts as committed until it is fulfilled or lapses. */
+export const requests = defineTable('budgets_spending_requests', {
+  id: col.id(),
+  // Null for a request a module made, such as a licence fee, and once retention has passed.
+  requestedBy: col.account('requested_by', { role: 'subject', onMerge: 'alias', nullable: true }),
+  lineId: col.ref('budgets_lines'),
+  amountMinor: col.minor('amount_minor').notNull(),
+  description: col.freeText(text('description').notNull()),
+  neededBy: col.localDate('needed_by'),
+  state: col.internal(text('state', { enum: REQUEST_STATES }).notNull()),
+  decidedBy: col.account('decided_by', { role: 'actor', onMerge: 'alias', nullable: true }),
+  decidedAt: col.timestamp('decided_at'),
+  chasedAt: col.timestamp('chased_at'),
+  // Seen by the requester; required when declining.
+  decisionNote: col.freeText(text('decision_note')),
+  fulfilledMinor: col.minor('fulfilled_minor').notNull().default(0),
+  lapsesOn: col.localDate('lapses_on'),
+  sourceModule: col.internal(text('source_module')),
+  sourceType: col.internal(text('source_type')),
+  sourceId: col.internal(text('source_id')),
+  createdAt: col.createdAt(),
+  updatedAt: col.updatedAt(),
+}, {
+  id: 'bgr',
+  realm: 'members',
+  subject: { account: 'requested_by', unlinked: 'staff' },
+  // Counted from the decision by the module's daily task.
+  retention: 'budgets.retention.requests',
+  extra: t => [
+    index('budgets_spending_requests_line').on(t.lineId, t.state),
+    index('budgets_spending_requests_by').on(t.requestedBy, t.createdAt),
+    index('budgets_spending_requests_state').on(t.state, t.createdAt),
+    uniqueIndex('budgets_spending_requests_source').on(t.sourceModule, t.sourceType, t.sourceId).where(sql`source_id IS NOT NULL`),
+    check('budgets_spending_requests_amount', sql`${t.amountMinor} > 0`),
+    check('budgets_spending_requests_fulfilled', sql`${t.fulfilledMinor} BETWEEN 0 AND ${t.amountMinor}`),
+    check('budgets_spending_requests_description', sql`length(${t.description}) <= 500`),
+    check('budgets_spending_requests_note', sql`${t.decisionNote} IS NULL OR length(${t.decisionNote}) <= 500`),
+    check('budgets_spending_requests_state', sql`${t.state} IN ('requested', 'approved', 'declined', 'withdrawn', 'fulfilled', 'lapsed')`),
+    check('budgets_spending_requests_declined', sql`${t.state} <> 'declined' OR ${t.decisionNote} IS NOT NULL`),
+    check('budgets_spending_requests_source', sql`(${t.sourceModule} IS NULL) = (${t.sourceId} IS NULL) AND (${t.sourceType} IS NULL) = (${t.sourceId} IS NULL)`),
+  ],
+})
+
+export const CLAIM_STATES = ['draft', 'submitted', 'returned', 'approved', 'declined', 'withdrawn', 'voided', 'paid'] as const
+export const PAY_ROUTES = ['bank-transfer', 'parent-body', 'cash', 'cheque'] as const
+export const CLAIM_ACTIONS = ['submitted', 'returned', 'resubmitted', 'approved', 'declined', 'withdrawn', 'voided', 'paid', 'payment-reversed'] as const
+
+// A claim is a financial record: its claimant's words stay while the accounts may be asked for.
+const kept = { erase: 'retain', until: 'budgets.retention.claims', reason: 'budgets.retention.financial-record' } as const
+
+/** An expense claim (BC-19 on): numbered when first submitted; its content is fixed once submitted. */
+export const claims = defineTable('budgets_claims', {
+  id: col.id(),
+  // "2026-0042": the finance year and a counter; null while a draft.
+  number: col.internal(text('number')),
+  // Null once anonymised at the end of retention.
+  claimantId: col.account('claimant_id', { role: 'subject', onMerge: 'move', reason: 'The surviving account is owed the money', nullable: true }),
+  requestId: col.ref('budgets_spending_requests', { nullable: true }),
+  title: col.freeText(text('title').notNull(), kept),
+  state: col.internal(text('state', { enum: CLAIM_STATES }).notNull().default('draft')),
+  currency: col.currency('currency').notNull(),
+  totalMinor: col.minor('total_minor').notNull().default(0),
+  approvedMinor: col.minor('approved_minor'),
+  paidMinor: col.minor('paid_minor').notNull().default(0),
+  payRoute: col.internal(text('pay_route', { enum: PAY_ROUTES }).notNull()),
+  declaredAt: col.timestamp('declared_at'),
+  submittedAt: col.timestamp('submitted_at'),
+  decidedAt: col.timestamp('decided_at'),
+  // Who gave the first of two approvals above budgets.claims.second-approval-above (C4); null otherwise.
+  firstApprovedBy: col.account('first_approved_by', { role: 'actor', onMerge: 'alias', nullable: true }),
+  // When its approvers were last reminded it waits on them (budgets.reminders.approver-after).
+  chasedAt: col.timestamp('chased_at'),
+  expensePostingId: col.internal(text('expense_posting_id')),
+  version: col.internal(integer('version').notNull().default(0)),
+  createdAt: col.createdAt(),
+  updatedAt: col.updatedAt(),
+}, {
+  id: 'ecl',
+  realm: 'members',
+  subject: { account: 'claimant_id', unlinked: 'staff' },
+  retention: 'budgets.retention.claims',
+  extra: t => [
+    uniqueIndex('budgets_claims_number').on(t.number).where(sql`number IS NOT NULL`),
+    uniqueIndex('budgets_claims_posting').on(t.expensePostingId).where(sql`expense_posting_id IS NOT NULL`),
+    index('budgets_claims_claimant').on(t.claimantId, t.createdAt),
+    index('budgets_claims_state').on(t.state, t.submittedAt),
+    index('budgets_claims_request').on(t.requestId),
+    check('budgets_claims_state', sql`${t.state} IN ('draft', 'submitted', 'returned', 'approved', 'declined', 'withdrawn', 'voided', 'paid')`),
+    check('budgets_claims_route', sql`${t.payRoute} IN ('bank-transfer', 'parent-body', 'cash', 'cheque')`),
+    check('budgets_claims_title', sql`length(${t.title}) <= 80`),
+    check('budgets_claims_total', sql`${t.totalMinor} >= 0`),
+    check('budgets_claims_paid', sql`${t.paidMinor} >= 0 AND ${t.paidMinor} <= coalesce(${t.approvedMinor}, 0)`),
+    check('budgets_claims_numbered', sql`${t.state} IN ('draft', 'withdrawn') OR ${t.number} IS NOT NULL`),
+  ],
+})
+
+/** One purchase on a claim; it owns the receipts in the file slot budgets.receipt. */
+export const claimItems = defineTable('budgets_claim_items', {
+  id: col.id(),
+  claimId: col.ref('budgets_claims'),
+  spentOn: col.localDate('spent_on').notNull(),
+  description: col.freeText(text('description').notNull(), kept),
+  supplier: col.internal(text('supplier')),
+  amountMinor: col.minor('amount_minor').notNull(),
+  // The claimant suggests; the approver confirms.
+  lineId: col.ref('budgets_lines', { nullable: true }),
+  categoryId: col.ref('budgets_categories', { nullable: true }),
+  noReceiptReason: col.freeText(text('no_receipt_reason'), kept),
+  approvedMinor: col.minor('approved_minor'),
+  partReason: col.freeText(text('part_reason'), kept),
+  sortOrder: col.internal(integer('sort_order').notNull()),
+  createdAt: col.createdAt(),
+  updatedAt: col.updatedAt(),
+}, {
+  id: 'eci',
+  realm: 'members',
+  subject: { via: 'claim_id' },
+  extra: t => [
+    index('budgets_claim_items_claim').on(t.claimId, t.sortOrder),
+    index('budgets_claim_items_line').on(t.lineId),
+    check('budgets_claim_items_amount', sql`${t.amountMinor} > 0`),
+    check('budgets_claim_items_approved', sql`${t.approvedMinor} IS NULL OR ${t.approvedMinor} BETWEEN 0 AND ${t.amountMinor}`),
+    check('budgets_claim_items_part', sql`${t.approvedMinor} IS NULL OR ${t.approvedMinor} = ${t.amountMinor} OR ${t.partReason} IS NOT NULL`),
+    check('budgets_claim_items_description', sql`length(${t.description}) <= 200`),
+    check('budgets_claim_items_supplier', sql`${t.supplier} IS NULL OR length(${t.supplier}) <= 80`),
+    check('budgets_claim_items_reason', sql`${t.noReceiptReason} IS NULL OR length(${t.noReceiptReason}) <= 300`),
+    check('budgets_claim_items_part_reason', sql`${t.partReason} IS NULL OR length(${t.partReason}) <= 300`),
+  ],
+})
+
+/** The decision log of a claim. */
+export const claimEvents = defineTable('budgets_claim_events', {
+  id: col.id(),
+  claimId: col.ref('budgets_claims'),
+  action: col.internal(text('action', { enum: CLAIM_ACTIONS }).notNull()),
+  by: col.account('by', { role: 'actor', onMerge: 'alias', nullable: true }),
+  at: col.timestamp('at').notNull(),
+  amountMinor: col.minor('amount_minor'),
+  // Seen by the claimant; required when returned, declined or voided.
+  note: col.freeText(text('note'), kept),
+  disbursementId: col.internal(text('disbursement_id')),
+  postingId: col.internal(text('posting_id')),
+}, {
+  id: 'ece',
+  realm: 'members',
+  subject: { via: 'claim_id' },
+  appendOnly: true,
+  extra: t => [
+    index('budgets_claim_events_claim').on(t.claimId, t.at),
+    check('budgets_claim_events_action', sql`${t.action} IN ('submitted', 'returned', 'resubmitted', 'approved', 'declined', 'withdrawn', 'voided', 'paid', 'payment-reversed')`),
+    check('budgets_claim_events_note', sql`${t.note} IS NULL OR length(${t.note}) <= 500`),
+  ],
+})
+
+/** The next claim number in each finance year, raised in the batch that numbers a claim. */
+export const counters = defineTable('budgets_counters', {
+  yearStartsOn: col.localDate('year_starts_on').primaryKey(),
+  nextNumber: col.internal(integer('next_number').notNull()),
+}, {
+  realm: 'system',
+  subject: 'none',
+})
+
+export const tables = { categories, budgets, lines, lineAmounts, lineSources, holders, requests, claims, claimItems, claimEvents, counters }

@@ -14,7 +14,7 @@ export const SHELL_PREFIXES: Record<ShellName, string> = {
 
 /** The console's groups in the fixed order that does not vary by viewer. */
 export const CONSOLE_GROUP_ORDER = [
-  'tonight', 'programme', 'box-office', 'front-of-house', 'bar', 'venues', 'spaces', 'training', 'membership',
+  'tonight', 'programme', 'box-office', 'front-of-house', 'bar', 'venues', 'spaces', 'inventory', 'training', 'membership',
   'people', 'money', 'communications', 'forms', 'reports', 'system',
 ] as const
 
@@ -121,14 +121,18 @@ function covers(prefix: string, path: string): boolean {
   return path === p || path.startsWith(`${p}/`)
 }
 
-/** The entry whose address or `match` prefix covers `path`, preferring the longest. */
+/**
+ * The entry whose address or `match` prefix covers `path`, preferring the longest. A `match` ending
+ * in a slash covers only the pages beneath it, and its entry nothing else: a record's own pages.
+ */
 export function resolveEntry<E extends { to: string, match?: string }>(entries: readonly E[], path: string): E | undefined {
   const clean = (path.split(/[?#]/)[0] ?? '').replace(/(?<=.)\/$/, '')
   let best: E | undefined
   let length = -1
   for (const entry of entries) {
-    for (const prefix of [entry.to, entry.match]) {
-      if (prefix && covers(prefix, clean) && prefix.length > length) {
+    const beneath = !!entry.match && entry.match.length > 1 && entry.match.endsWith('/')
+    for (const prefix of beneath ? [entry.match] : [entry.to, entry.match]) {
+      if (prefix && (beneath ? clean.startsWith(prefix) : covers(prefix, clean)) && prefix.length > length) {
         best = entry
         length = prefix.length
       }
