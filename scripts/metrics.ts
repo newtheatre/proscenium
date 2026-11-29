@@ -71,7 +71,13 @@ async function measure(): Promise<Record<string, Metric>> {
     typeCoverageServer: { value: await typeCoverage('.nuxt/tsconfig.server.json'), better: 'higher', label: 'Type coverage, server (strict)', unit: '%' },
     typeCoverageApp: { value: await typeCoverage('.nuxt/tsconfig.app.json'), better: 'higher', label: 'Type coverage, app .ts (strict)', unit: '%' },
     ignoreComments: { value: await ignoreComments(), better: 'lower', label: 'ts-ignore and eslint-disable comments' },
+    auditGaps: { value: auditGaps(), better: 'lower', label: 'Actions with no audit entry (audit-baseline.json)' },
   }
+}
+
+function auditGaps(): number {
+  const baseline = JSON.parse(readFileSync('audit-baseline.json', 'utf8')) as { bare: string[], quiet?: string[] }
+  return baseline.bare.length + (baseline.quiet?.length ?? 0)
 }
 
 // Size grows with features, so the Worker may grow by this share in one change before it fails.

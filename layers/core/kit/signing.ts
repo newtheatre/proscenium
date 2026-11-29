@@ -97,7 +97,7 @@ async function currentKey(purpose: string): Promise<KeyRow> {
   // The first signature under a purpose makes its first key. Two instances racing both try; the
   // unique index keeps one and the other's insert does nothing.
   const made = await makeKey(purpose, nowMs())
-  await db.prepare(`${made.sql} ON CONFLICT DO NOTHING`).bind(...made.params).run()
+  await db.prepare(`${made.sql} ON CONFLICT DO NOTHING`).bind(...made.params).run() // outside-unit: a signing key made on first use; a race keeps one
   const row = await select()
   if (!row) throw new Error(`No current signing key for ${purpose}`)
   return row
