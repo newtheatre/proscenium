@@ -93,5 +93,7 @@ export async function publish(unit: UnitOfWork, plan: Plan, input: { version: nu
   unit.add({ sql: 'UPDATE programme_planning_plans SET state = \'published\', published_at = ?, published_by = ? WHERE id = ?', params: [at, actor.accountId ?? null, plan.id] })
   unit.audit({ action: 'state', record: ['programme-planning.plan', plan.id], detail: { from: plan.state, to: 'published', scheduled: scheduled.length } })
   unit.announce('programme-planning.plan.published', { planId: plan.id, seasonId: plan.seasonId, scheduledCount: scheduled.length }, { record: ['programme-planning.plan', plan.id] })
+  // N1: the acts are told once this commits, unless the programmer tells them by hand (N5).
+  if (await useSetting('programme-planning.notices.send') !== 'manual') unit.enqueue('programme-planning.send-slot-notices', { planId: plan.id, published: true })
   return scheduled.length
 }

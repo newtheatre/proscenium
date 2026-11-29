@@ -34,7 +34,7 @@ export async function recordReceived(unit: UnitView, input: ReceivedInput): Prom
   unit.add({ sql: "UPDATE payments_intents SET state = 'succeeded', settled_at = ?, updated_at = ? WHERE id = ? AND state = 'open'", params: [at, at, intentId] }).expect(1)
   unit.add({ sql: 'UPDATE payments_intent_parts SET settled_at = ? WHERE intent_id = ?', params: [at, intentId] }).expect(1)
 
-  const part = { id: partId, intentId, record: input.owner.record, amountMinor: input.amountMinor, currency, receivedOn: input.receivedOn }
+  const part = { id: partId, intentId, record: input.owner.record, amountMinor: input.amountMinor, currency, receivedOn: input.receivedOn, paidWith: 'other' as const }
   const own = await handler.settle(unit, part)
   const occurredAt = input.receivedOn === await today() ? at : instantOfLocal(input.receivedOn, '12:00', await theatreTimeZone()) // not-policy: midday, safely inside the day
   await postAttested(unit, { intentId, owner: input.owner, amountMinor: input.amountMinor, currency, providerAccountId: input.providerAccountId, by: input.by, occurredAt, detail: { received: input.amountMinor } }, own)
