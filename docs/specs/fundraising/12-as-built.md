@@ -118,7 +118,7 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **Never the theatre's money.** A collection for another charity makes no donation and no ledger entry, and counts in no total, figure or claim.
 - **Health check.** Warns while any checked collection is still held `collections.hand-over-notice` after it was collected, naming the oldest.
 - **Deviations.** `checked_by_id` is empty until the second counter checks, as they confirm on their own sign-in; part 2 has it not null. The table declares no retention yet: it holds nothing about a person, and the Small Donations Scheme's retention (counted from the tax year claimed in) comes with that slice. The performance a collection was taken at is accepted by the API but not offered on screen, as performances have no search yet.
-- **Not yet built:** correcting a handed-over collection with a reason. Collections for a fund came with slice 16.
+- **Later:** correcting a handed-over collection came later (below). Collections for a fund came with slice 16.
 
 ## Slice 13: grant applications and the reports they owe, FR-49 and FR-51 (29 November 2026)
 
@@ -222,3 +222,10 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 
 - **The form.** While Companies is on, the application form offers a company as the funder, from the same list a sponsorship's form offers (`GET /api/fundraising/grants/options` now returns `companies`). Choosing one fills in the funder's name if none is typed; the name stays editable and is what the application shows.
 - **Saving.** `funder_company_id` is saved with the application and returned by its GET. A company that is not there is refused with `core.not-found` on `funderCompanyId`. Clearing the choice leaves a typed funder.
+
+## Correcting a collection handed over: SD8 (29 November 2026)
+
+- **Who.** A new ability, `fundraising.collection.correct` (privileged, on the collection, implying `collection.record`), for a fundraising manager. The collections list returns `canCorrect`, and a handed-over collection for another charity then has a "Correct" action.
+- **What.** `POST /api/fundraising/collections/<id>/correct` takes the charity's name, the amount, the day collected, the day handed over and a reason: `miscounted`, `wrong-charity` or `wrong-date`. The reason is a code, since audit detail holds no words. Only a handed-over collection is corrected (`fundraising.collection.not-handed-over`); the days keep the hand-over rule (`fundraising.collection.hand-over-date`); a correction that changes nothing is refused (`fundraising.collection.unchanged`).
+- **Kept.** The write is guarded on the values the screen saw. The audit entry is an `update` with the reason and the amount before and after. The counters and the check stay as they were, and nothing reaches the ledger.
+- **Still to come:** correcting a banked collection, which has donations and ledger entries behind it.
