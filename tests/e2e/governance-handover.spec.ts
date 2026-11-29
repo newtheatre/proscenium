@@ -76,7 +76,7 @@ test.describe.serial('handover', () => {
   test('the outgoing holder ticks a line, writes a note and marks it ready', async ({ browser }) => {
     const page = await pageAs(browser, holder(outgoingId, `Olu Outgoing ${stamp}`))
     await visit(page, packPath)
-    await page.getByRole('checkbox', { name: 'Change the bank mandate' }).check()
+    await page.getByRole('checkbox', { name: 'Change the bank mandate' }).click()
     await expect(page.getByText(/^Done by Olu Outgoing/)).toBeVisible()
     await page.getByRole('button', { name: 'Add a note' }).click()
     const sheet = page.getByRole('dialog')
