@@ -575,5 +575,8 @@
   "productions.settings.team.contact-sheet.label": "Team contact sheet",
   "productions.settings.team.contact-sheet.help": "Shows a contact sheet on each production's workspace. Each person still chooses whether to appear on it.",
   "productions.schedule.kinds.rehearsal": "Rehearsal",
+  "productions.abilities.risk-assessment.sign-off.label": "Sign off a production's risk assessment",
+  "productions.document-kinds.risk-assessment": "Risk assessment",
+  "productions.document-kinds.licence-agreement": "Licence agreement",
   "productions.schedule.kinds.meeting": "Meeting"
 }
