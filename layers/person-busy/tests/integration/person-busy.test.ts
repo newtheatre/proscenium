@@ -15,8 +15,10 @@ const HOUR = 3_600_000
 const alex = newId('acc')
 const sam = newId('acc')
 const stranger = newId('acc')
+const pat = newId('acc')
 let scheduled: string
 let draft: string
+let dropIn: string
 
 async function switchCrewcall(on: boolean): Promise<string[]> {
   return await inContext(async () => {
@@ -44,6 +46,7 @@ beforeAll(async () => {
   const cancelled = newId('perf')
   scheduled = newId('perf')
   draft = newId('perf')
+  dropIn = newId('perf')
   await env.DB.batch([
     env.DB.prepare("INSERT INTO core_productions (id, slug, title, kind, state, listed, credits_public, interval_count, advisories_confirmed_none, created_at) VALUES (?, ?, 'Hamlet', 'own', 'draft', 1, 1, 0, 0, 0)").bind(production, production),
     env.DB.prepare("INSERT INTO core_performances (id, production_id, venue_id, space_id, starts_at, doors_at, ends_at, operating_day, state, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, '2026-12-03', 'scheduled', 0)").bind(scheduled, production, venue, space, NIGHT, NIGHT - HOUR / 2, NIGHT + 3 * HOUR),
@@ -51,6 +54,8 @@ beforeAll(async () => {
     env.DB.prepare("INSERT INTO core_performances (id, production_id, venue_id, space_id, starts_at, ends_at, operating_day, state, cancelled_at, cancel_reason_term_id, created_at) VALUES (?, ?, ?, ?, ?, ?, '2026-12-05', 'cancelled', 1, (SELECT id FROM core_terms LIMIT 1), 0)").bind(cancelled, production, venue, space, NIGHT + 48 * HOUR, NIGHT + 51 * HOUR),
     env.DB.prepare("INSERT INTO core_production_credits (id, production_id, account_id, credited_name, role, section_term_id, visibility, sort) VALUES (?, ?, ?, 'Alex', 'Hamlet', (SELECT id FROM core_terms LIMIT 1), 'public', 0)").bind(newId('crd'), production, alex),
     env.DB.prepare("INSERT INTO core_production_credits (id, production_id, account_id, credited_name, role, section_term_id, visibility, sort) VALUES (?, ?, ?, 'Someone', 'Ophelia', (SELECT id FROM core_terms LIMIT 1), 'public', 1)").bind(newId('crd'), production, stranger),
+    env.DB.prepare("INSERT INTO core_performances (id, production_id, venue_id, space_id, starts_at, ends_at, operating_day, state, shape, created_at) VALUES (?, ?, ?, ?, ?, ?, '2026-12-05', 'scheduled', 'drop-in', 0)").bind(dropIn, production, venue, space, NIGHT + 60 * HOUR, NIGHT + 66 * HOUR),
+    env.DB.prepare("INSERT INTO core_production_credits (id, production_id, account_id, credited_name, role, section_term_id, visibility, sort, performance_id) VALUES (?, ?, ?, 'Pat', 'Guest', (SELECT id FROM core_terms LIMIT 1), 'public', 2, ?)").bind(newId('crd'), production, pat, scheduled),
   ])
   await switchCrewcall(true)
 })
@@ -75,6 +80,15 @@ describe('person-busy (C-66)', () => {
       { accountId: alex, kind: 'performance', from: NIGHT - HOUR / 2, to: NIGHT + 3 * HOUR, firm: true, labelKey: 'core.person-busy.performance', record: { type: 'core.performance', id: scheduled }, source: 'core' },
       { accountId: alex, kind: 'performance', from: NIGHT + 24 * HOUR, to: NIGHT + 27 * HOUR, firm: false, labelKey: 'core.person-busy.performance', record: { type: 'core.performance', id: draft }, source: 'core' },
     ])
+  })
+
+  it('makes nobody busy for a drop-in performance, which has opening hours rather than a call', async () => {
+    expect(await inContext(() => personBusy(alex, NIGHT + 59 * HOUR, NIGHT + 67 * HOUR))).toEqual([])
+  })
+
+  it('makes someone credited for one performance busy for that performance only', async () => {
+    const rows = await inContext(() => personBusy(pat, NIGHT - 24 * HOUR, NIGHT + 72 * HOUR))
+    expect(rows.map(r => r.record)).toEqual([{ type: 'core.performance', id: scheduled }])
   })
 
   it('merges every contributor with its source, sorted by person then time', async () => {
