@@ -54,7 +54,12 @@ describe('online lessons (TR-39, TR-40; O1, O2, O5)', () => {
     // Saving the steps again keeps the lesson's sections.
     await req(manager, 'PUT', `/api/training/courses/${courseId}/steps`, { steps: [{ id: stepIds[0], kind: 'lesson', title: 'Bar basics' }, { kind: 'reading', title: 'The licence' }] })
     expect(await rows('SELECT title FROM training_lesson_sections WHERE step_id = ?', stepIds[0])).toEqual([{ title: 'Pouring' }])
+    const editing = await req(manager, 'GET', `/api/training/courses/${courseId}/steps/${stepIds[0]}/sections`)
+    expect(editing.status, JSON.stringify(editing.body)).toBe(200)
+    expect(editing.body).toMatchObject({ step: { title: 'Bar basics' }, editable: true, sections: [{ title: 'Pouring', carried: false }] })
+    expect((await req(await learner(), 'GET', `/api/training/courses/${courseId}/steps/${stepIds[0]}/sections`)).status).toBe(403)
     await req(manager, 'POST', `/api/training/courses/${courseId}/publish`, {})
+    expect((await req(manager, 'GET', `/api/training/courses/${courseId}/steps/${stepIds[0]}/sections`)).body.editable).toBe(false)
     const frozen = await req(manager, 'PUT', `/api/training/courses/${courseId}/steps/${stepIds[0]}/sections`, { sections: [{ kind: 'content', title: 'Changed' }] })
     expect(frozen.body.code).toBe('training.version-published')
 
@@ -63,6 +68,8 @@ describe('online lessons (TR-39, TR-40; O1, O2, O5)', () => {
       JOIN training_course_versions v ON v.id = s.version_id WHERE v.course_id = ? AND v.number = 2`, courseId)
     const [original] = await rows<{ id: string }>('SELECT id FROM training_lesson_sections WHERE step_id = ?', stepIds[0])
     expect(copied).toEqual([{ title: 'Pouring', carries_section_id: original!.id }])
+    const next = (await rows<{ id: string }>('SELECT s.id FROM training_course_steps s JOIN training_course_versions v ON v.id = s.version_id WHERE v.course_id = ? AND v.number = 2', courseId))[0]!.id
+    expect((await req(manager, 'GET', `/api/training/courses/${courseId}/steps/${next}/sections`)).body).toMatchObject({ editable: true, sections: [{ title: 'Pouring', carried: true }] })
   })
 })
 
@@ -85,6 +92,7 @@ describe('quizzes (TR-42 to TR-45; Q1 to Q6)', () => {
     expect(read.status, JSON.stringify(read.body)).toBe(200)
     expect(JSON.stringify(read.body.definition)).not.toMatch(/"answer"|passMark/)
     expect(read.body.state).toMatchObject({ tries: 2, used: 0, passed: false })
+    expect(read.body.today).toMatch(/^\d{4}-\d{2}-\d{2}$/)
 
     const wrong = { exit: 'right', alone: true }
     const first = await req(person, 'POST', `/api/training/courses/${courseId}/steps/${stepId}/quiz`, { answers: wrong })
@@ -103,7 +111,7 @@ describe('quizzes (TR-42 to TR-45; Q1 to Q6)', () => {
     const pass = await req(person, 'POST', `/api/training/courses/${courseId}/steps/${stepId}/quiz`, { answers: { exit: 'left', alone: false } })
     expect(pass.status, JSON.stringify(pass.body)).toBe(200)
     expect(pass.body).toMatchObject({ score: 2, outOf: 2, passed: true })
-    expect(pass.body.questions).toEqual([{ questionId: 'exit', correct: true, feedback: 'Yes' }, { questionId: 'alone', correct: true }])
+    expect(pass.body.questions).toEqual([{ questionId: 'exit', label: 'Question exit', correct: true, feedback: 'Yes' }, { questionId: 'alone', label: 'Question alone', correct: true }])
     expect(pass.body.recordId).toBeNull()
     expect(await rows('SELECT kind, attempt_id FROM training_sign_offs WHERE account_id = ?', person.accountId)).toEqual([{ kind: 'quiz', attempt_id: pass.body.attemptId }])
     expect((await req(person, 'POST', `/api/training/courses/${courseId}/steps/${stepId}/quiz`, { answers: { exit: 'left', alone: false } })).body.code).toBe('training.quiz.passed')
