@@ -1,5 +1,5 @@
 // Collections (screen 25, FR-39, FR-53): of the kinds switched on, those still to bank or hand over first.
-import { all, defineRoute } from '#kit'
+import { all, can, defineRoute } from '#kit'
 import { outsideAccounts } from '#modules/payments'
 import { collectionsOn, listCollections } from '../../../collections'
 
@@ -13,5 +13,6 @@ export default defineRoute({ ability: 'fundraising.collection.record', rateLimit
     accounts: on.forFunds ? await outsideAccounts() : [],
     // The first counter cannot check their own count (SD3).
     you: actor.accountId ?? null,
+    canCorrect: (await can(actor, 'fundraising.collection.correct')).allowed,
   }
 })
