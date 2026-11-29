@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "55371d76-6d50-4038-9c2f-682334684fea",
+  "id": "23cf1427-b5ba-44fb-be38-3518a22148b8",
   "prevIds": [
-    "5ede0b37-cfef-4831-8656-e2411272cf9d"
+    "dea8983e-d7d6-4430-9287-c365bc986930"
   ],
   "ddl": [
     {
@@ -676,6 +676,26 @@
     },
     {
       "name": "core_webhooks",
+      "entityType": "tables"
+    },
+    {
+      "name": "festival_columns",
+      "entityType": "tables"
+    },
+    {
+      "name": "festival_day_notes",
+      "entityType": "tables"
+    },
+    {
+      "name": "festival_days",
+      "entityType": "tables"
+    },
+    {
+      "name": "festival_festivals",
+      "entityType": "tables"
+    },
+    {
+      "name": "festival_plan_entries",
       "entityType": "tables"
     },
     {
@@ -18298,6 +18318,446 @@
     },
     {
       "table": "core_webhooks",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_columns",
+      "name": "festival_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_columns",
+      "name": "space_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_columns",
+      "name": "short_label",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_columns",
+      "name": "colour",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_columns",
+      "name": "sort",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_columns",
+      "name": "shown",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "true",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_columns",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_columns",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_day_notes",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_day_notes",
+      "name": "festival_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_day_notes",
+      "name": "space_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_day_notes",
+      "name": "operating_day",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_day_notes",
+      "name": "body",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_day_notes",
+      "name": "author_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_day_notes",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_days",
+      "name": "festival_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_days",
+      "name": "operating_day",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_days",
+      "name": "label",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_days",
+      "name": "grid_from",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_days",
+      "name": "grid_until",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_days",
+      "name": "note",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_days",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_days",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_festivals",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_festivals",
+      "name": "season_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_festivals",
+      "name": "state",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'draft'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_festivals",
+      "name": "opens",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'with-plan'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_festivals",
+      "name": "opens_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_festivals",
+      "name": "announced_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_festivals",
+      "name": "word_event",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_festivals",
+      "name": "word_events",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_festivals",
+      "name": "word_festival",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_festivals",
+      "name": "info",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_festivals",
+      "name": "travel_minutes",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_festivals",
+      "name": "created_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_festivals",
+      "name": "archived_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_festivals",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_festivals",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_plan_entries",
+      "name": "account_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_plan_entries",
+      "name": "performance_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_plan_entries",
+      "name": "festival_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_plan_entries",
+      "name": "came_from",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'star'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_plan_entries",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "festival_plan_entries",
       "name": "updated_at",
       "type": "integer",
       "notNull": true,
@@ -38913,6 +39373,78 @@
       "entityType": "indexes"
     },
     {
+      "table": "festival_day_notes",
+      "name": "festival_day_notes_sheet",
+      "columns": [
+        {
+          "value": "festival_id",
+          "isExpression": false
+        },
+        {
+          "value": "space_id",
+          "isExpression": false
+        },
+        {
+          "value": "operating_day",
+          "isExpression": false
+        },
+        {
+          "value": "created_at",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "festival_festivals",
+      "name": "festival_festivals_season",
+      "columns": [
+        {
+          "value": "season_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "festival_plan_entries",
+      "name": "festival_plan_entries_festival",
+      "columns": [
+        {
+          "value": "festival_id",
+          "isExpression": false
+        },
+        {
+          "value": "account_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "festival_plan_entries",
+      "name": "festival_plan_entries_performance",
+      "columns": [
+        {
+          "value": "performance_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "finance_accounts",
       "name": "finance_accounts_code",
       "columns": [
@@ -45851,6 +46383,111 @@
       "entityType": "fks"
     },
     {
+      "table": "festival_columns",
+      "name": "fk_festival_columns_festival_id_festival_festivals_id_fk",
+      "columns": [
+        "festival_id"
+      ],
+      "tableTo": "festival_festivals",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "festival_columns",
+      "name": "fk_festival_columns_space_id_core_spaces_id_fk",
+      "columns": [
+        "space_id"
+      ],
+      "tableTo": "core_spaces",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "festival_day_notes",
+      "name": "fk_festival_day_notes_festival_id_festival_festivals_id_fk",
+      "columns": [
+        "festival_id"
+      ],
+      "tableTo": "festival_festivals",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "festival_day_notes",
+      "name": "fk_festival_day_notes_space_id_core_spaces_id_fk",
+      "columns": [
+        "space_id"
+      ],
+      "tableTo": "core_spaces",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "festival_days",
+      "name": "fk_festival_days_festival_id_festival_festivals_id_fk",
+      "columns": [
+        "festival_id"
+      ],
+      "tableTo": "festival_festivals",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "festival_festivals",
+      "name": "fk_festival_festivals_season_id_core_seasons_id_fk",
+      "columns": [
+        "season_id"
+      ],
+      "tableTo": "core_seasons",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "festival_plan_entries",
+      "name": "fk_festival_plan_entries_festival_id_festival_festivals_id_fk",
+      "columns": [
+        "festival_id"
+      ],
+      "tableTo": "festival_festivals",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "finance_entries",
       "name": "fk_finance_entries_posting_id_finance_postings_id_fk",
       "columns": [
@@ -49212,6 +49849,36 @@
       "entityType": "pks"
     },
     {
+      "table": "festival_columns",
+      "name": "festival_columns_pk",
+      "columns": [
+        "festival_id",
+        "space_id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "festival_days",
+      "name": "festival_days_pk",
+      "columns": [
+        "festival_id",
+        "operating_day"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "festival_plan_entries",
+      "name": "festival_plan_entries_pk",
+      "columns": [
+        "account_id",
+        "performance_id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
       "table": "forms_answers",
       "name": "forms_answers_pk",
       "columns": [
@@ -50643,6 +51310,24 @@
     {
       "table": "core_webhooks",
       "name": "core_webhooks_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "festival_day_notes",
+      "name": "festival_day_notes_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "festival_festivals",
+      "name": "festival_festivals_pk",
       "columns": [
         "id"
       ],
@@ -53692,6 +54377,84 @@
       "table": "core_webhooks",
       "name": "core_webhooks_state",
       "value": "\"state\" IN ('active', 'paused', 'failing')",
+      "entityType": "checks"
+    },
+    {
+      "table": "festival_columns",
+      "name": "festival_columns_label",
+      "value": "(\"short_label\" IS NULL OR length(\"short_label\") BETWEEN 1 AND 20)",
+      "entityType": "checks"
+    },
+    {
+      "table": "festival_columns",
+      "name": "festival_columns_colour",
+      "value": "\"colour\" IS NULL OR \"colour\" GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'",
+      "entityType": "checks"
+    },
+    {
+      "table": "festival_day_notes",
+      "name": "festival_day_notes_body",
+      "value": "length(\"body\") BETWEEN 1 AND 2000",
+      "entityType": "checks"
+    },
+    {
+      "table": "festival_days",
+      "name": "festival_days_label",
+      "value": "(\"label\" IS NULL OR length(\"label\") BETWEEN 1 AND 40)",
+      "entityType": "checks"
+    },
+    {
+      "table": "festival_days",
+      "name": "festival_days_note",
+      "value": "(\"note\" IS NULL OR length(\"note\") BETWEEN 1 AND 200)",
+      "entityType": "checks"
+    },
+    {
+      "table": "festival_days",
+      "name": "festival_days_grid",
+      "value": "(\"grid_from\" IS NULL OR \"grid_from\" BETWEEN 0 AND 1439)\n      AND (\"grid_until\" IS NULL OR \"grid_until\" BETWEEN 1 AND 1680)\n      AND (\"grid_from\" IS NULL OR \"grid_until\" IS NULL OR \"grid_until\" > \"grid_from\")",
+      "entityType": "checks"
+    },
+    {
+      "table": "festival_festivals",
+      "name": "festival_festivals_state",
+      "value": "\"state\" IN ('draft', 'announced', 'archived')",
+      "entityType": "checks"
+    },
+    {
+      "table": "festival_festivals",
+      "name": "festival_festivals_opens",
+      "value": "\"opens\" IN ('manual', 'with-plan', 'at-time')",
+      "entityType": "checks"
+    },
+    {
+      "table": "festival_festivals",
+      "name": "festival_festivals_opens_at",
+      "value": "\"opens\" <> 'at-time' OR \"opens_at\" IS NOT NULL",
+      "entityType": "checks"
+    },
+    {
+      "table": "festival_festivals",
+      "name": "festival_festivals_words",
+      "value": "(\"word_event\" IS NULL OR length(\"word_event\") BETWEEN 1 AND 30) AND (\"word_events\" IS NULL OR length(\"word_events\") BETWEEN 1 AND 30) AND (\"word_festival\" IS NULL OR length(\"word_festival\") BETWEEN 1 AND 30)",
+      "entityType": "checks"
+    },
+    {
+      "table": "festival_festivals",
+      "name": "festival_festivals_info",
+      "value": "(\"info\" IS NULL OR length(\"info\") BETWEEN 1 AND 5000)",
+      "entityType": "checks"
+    },
+    {
+      "table": "festival_festivals",
+      "name": "festival_festivals_travel",
+      "value": "\"travel_minutes\" IS NULL OR \"travel_minutes\" BETWEEN 0 AND 60",
+      "entityType": "checks"
+    },
+    {
+      "table": "festival_plan_entries",
+      "name": "festival_plan_entries_came_from",
+      "value": "\"came_from\" IN ('star', 'device')",
       "entityType": "checks"
     },
     {
