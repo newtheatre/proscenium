@@ -29,6 +29,8 @@ export interface Grant extends GrantLine {
   reason: string | null
   funderTold: boolean
 }
+export interface GrantFile { id: string, name: string | null, state: 'pending' | 'ready' | 'rejected', mediaType: string }
+
 export interface GrantReport { id: string, kind: 'interim' | 'final' | 'financial' | 'other', dueOn: string, state: 'due' | 'sent' | 'waived', sentOn: string | null, sentByName: string | null, note: string | null, overdue: boolean }
 export interface ReportDue { grantId: string, reportId: string, title: string, kind: GrantReport['kind'], dueOn: string, overdue: boolean }
 type Tone = 'success' | 'warning' | 'danger' | 'info' | 'neutral'

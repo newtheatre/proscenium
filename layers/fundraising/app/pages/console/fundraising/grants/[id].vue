@@ -4,7 +4,7 @@
 import type { DropdownMenuItem } from '@nuxt/ui'
 import type { BankPayment } from '../../../../components/FundraisingPaymentList.vue'
 import type { GrantDialogStep } from '../../../../components/FundraisingGrantStepDialog.vue'
-import { FINISHED_GRANTS, type Grant, type GrantReport } from '../../../../composables/useGrantText'
+import { FINISHED_GRANTS, type Grant, type GrantFile, type GrantReport } from '../../../../composables/useGrantText'
 
 const { t } = useT()
 const text = useGrantText()
@@ -15,7 +15,7 @@ const { toRefusal } = useRefusal()
 const toast = useToast()
 const route = useRoute()
 const id = computed(() => String(route.params.id))
-const { data, status, error, refresh } = await useAPI<{ grant: Grant, reports: GrantReport[], payments: BankPayment[], accounts: { id: string, label: string }[], canManage: boolean }>(() => `/api/fundraising/grants/${id.value}`, { key: `fundraising:grant:${id.value}` })
+const { data, status, error, refresh } = await useAPI<{ grant: Grant, reports: GrantReport[], files: GrantFile[], payments: BankPayment[], accounts: { id: string, label: string }[], canManage: boolean }>(() => `/api/fundraising/grants/${id.value}`, { key: `fundraising:grant:${id.value}` })
 const g = computed(() => data.value?.grant)
 const editing = ref<Grant | undefined>(undefined)
 const stepping = ref<GrantDialogStep | null>(null)
@@ -72,7 +72,7 @@ const facts = computed(() => g.value
       ...(g.value.decidedOn ? [{ label: t('fundraising.grant.decided-on'), value: day(g.value.decidedOn) }] : []),
     ]
   : [])
-const tabs = computed(() => [{ id: 'reports', label: t('fundraising.grant.reports') }, { id: 'payments', label: t('fundraising.grant.payments') }, { id: 'details', label: t('fundraising.grant.details') }])
+const tabs = computed(() => [{ id: 'reports', label: t('fundraising.grant.reports') }, { id: 'payments', label: t('fundraising.grant.payments') }, { id: 'files', label: t('fundraising.grant-files.label') }, { id: 'details', label: t('fundraising.grant.details') }])
 </script>
 
 <template>
@@ -108,6 +108,14 @@ const tabs = computed(() => [{ id: 'reports', label: t('fundraising.grant.report
         <FundraisingPaymentList
           :payments="data?.payments ?? []"
           :empty-help="t('fundraising.grant.payments-empty-help')"
+        />
+      </template>
+      <template #tab-files>
+        <FundraisingGrantFiles
+          :grant-id="g.id"
+          :files="data?.files ?? []"
+          :can-manage="!!data?.canManage"
+          @changed="refresh()"
         />
       </template>
       <template #tab-details>

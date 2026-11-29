@@ -372,8 +372,10 @@ export default defineModule({
       { id: 'fundraising.sponsor-logo', owner: 'fundraising.sponsorship', ability: 'fundraising.sponsorship.manage', accepts: ['png' as const, 'jpeg' as const, 'webp' as const], limit: 'core.files.image-limit', access: 'public' as const, textClass: 'public' as const, clean: true },
       // FR-24: the scanned paper form, kept with its declaration for HMRC.
       { id: 'fundraising.declaration-scan', owner: 'fundraising.declaration', ability: 'fundraising.declaration.manage', accepts: ['png' as const, 'jpeg' as const, 'webp' as const, 'pdf' as const], limit: 'core.files.document-limit', access: 'record' as const, textClass: 'personal' as const, clean: true },
+      // FR-49: the funder's guidance, the bid sent and the award letter, kept with the application.
+      { id: 'fundraising.grant-file', owner: 'fundraising.grant', ability: 'fundraising.grant.manage', many: true, accepts: ['png' as const, 'jpeg' as const, 'webp' as const, 'pdf' as const], limit: 'core.files.document-limit', access: 'record' as const, textClass: 'personal' as const, clean: true },
     ],
-    'core.file-access': [{ id: 'fundraising.declaration', file: 'declaration' }],
+    'core.file-access': [{ id: 'fundraising.declaration', file: 'declaration' }, { id: 'fundraising.grant', file: 'grant' }],
     'public-site.production-section': [{ id: 'fundraising.campaigns', file: 'campaigns' }, { id: 'fundraising.sponsors', file: 'sponsors' }],
     'payments.desk-basket': [{ id: 'fundraising' }],
     // FR-52: grant figures for Reports; aggregates only.

@@ -73,6 +73,7 @@ export default defineModule({
       terms: NEEDS_OFFERED.map(label => ({ slug: label.toLowerCase().replaceAll(' ', '-'), label })),
     }],
     'core.navigation': [
+      { id: 'programme-planning.mine', menu: 'account', group: 'theatre', to: '/account/entries', icon: 'i-lucide-clapperboard', ability: 'signed-in', order: 46, count: 'programme-planning.mine', hideEmpty: true },
       { id: 'programme-planning.plans', menu: 'console', group: 'programme', section: 'everyday', to: '/console/programme', match: '/console/programme/plans', icon: 'i-lucide-layout-dashboard', ability: 'programme-planning.plan.view', order: 5 },
       // Screen 11, PP-23: set up from the board's cog as well as in Admin.
       { id: 'programme-planning.spaces', menu: 'admin', group: 'modules', to: '/admin/modules/programme-planning/spaces', icon: 'i-lucide-door-open', ability: 'programme-planning.plan.manage', order: 70, settingsIn: ['programme-planning.plans'] },
@@ -95,6 +96,11 @@ export default defineModule({
       link: '/account/entries',
       wording: { 'en-GB': { subject: 'A change to when {{ title }} is on', body: 'What has changed for **{{ title }}**:\n\n{{ slots }}', action: 'See my entries' } },
     }],
+    // Screen 12, PP-22: My entries, shown to somebody who has applied.
+    'core.account-section': [
+      { id: 'programme-planning.mine', target: 'account' as const, side: 'audience' as const, ability: 'signed-in', component: 'ProgrammePlanningMine', order: 46, to: '/account/entries', icon: 'i-lucide-clapperboard', count: 'programme-planning.mine', hideEmpty: true },
+    ],
+    'core.count': [{ id: 'programme-planning.mine', file: 'mine' }],
     // C1 to C3: one form per season; forms has no payment, so none can be taken.
     'forms.slot': [{ id: 'programme-planning.call', subject: 'core.season', attach: 'programme-planning.plan.manage', label: 'programme-planning.forms.call.label', limit: 1 }],
     'forms.outcome-action': [{ id: 'programme-planning.make-entry', file: 'make-entry' }, { id: 'programme-planning.accept-entry', file: 'accept-entry' }],
