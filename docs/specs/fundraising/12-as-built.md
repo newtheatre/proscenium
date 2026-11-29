@@ -237,3 +237,12 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **Showing them.** The application's GET returns `files` (name, state, kind), shown on a new Files tab, where a manager adds or removes them.
 - **Retention.** The daily sweep removes a finished application's files once `fundraising.retention.grants` has passed since it ended, alongside its contact.
 
+
+## The small donations top-up in a claim: FR-46 (29 November 2026)
+
+- **Which year (SD6).** While a claim is gathered, it takes the earliest tax year (6 April to 5 April) that has eligible small gifts up to the claim's day, that the claim also carries Gift Aid gifts for, and whose two-year deadline has not passed. A claim carries one year at most.
+- **The figure (SD5).** The lowest of the year's eligible small gifts up to the claim's day, `small-donations.annual-cap`, and ten times the year's Gift Aid gifts on this and earlier claims, less what earlier claims took for the year. Claimed small gifts refunded since come off it (SD4). The top-up is the figure times the claim's rate, rounded down. The claim stores the figure and how it was reached, and a Small donations panel on the claim shows them for Charities Online.
+- **Changes.** Making the claim ready and submitting it work the figure out again and refuse with `fundraising.claim.stale` if the gifts give a different one; refreshing gathers it afresh.
+- **Submission (M8).** The year's eligible small gifts up to the claim's day become `claimed`. The top-up is owed by HMRC (`fundraising.gift-aid-receivable`) and is income of each fund in a new scoped account, `fundraising.small-donations`, by its share of those gifts. HMRC's payment is expected to be the Gift Aid plus the top-up; a difference is shared across the Gift Aid funds, as before.
+- **Deadline (C6).** The deadline warning also counts eligible small gifts within the warning of two years after their tax year ends.
+- **Deviations.** Community buildings are not built: there is no `small-donations.community-buildings` setting and a collection records no space, so every small gift falls under the one annual cap. When a limit cuts the figure, all the year's small gifts up to the day are still marked claimed, so the part over the limit is never claimed later.

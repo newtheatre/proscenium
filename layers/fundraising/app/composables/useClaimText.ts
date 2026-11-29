@@ -1,4 +1,5 @@
 // A Gift Aid claim as the console names it: its number, its state's badge and a line of its figures.
+export interface SmallDonations { taxYear: string | null, eligibleMinor: number, capMinor: number, matchingMinor: number, earlierMinor: number, deductedMinor: number, totalMinor: number, topupMinor: number }
 export interface ClaimSummary { id: string, number: number, state: 'draft' | 'ready' | 'submitted' | 'paid' | 'cancelled', upTo: string, lineCount: number, claimedMinor: number, currency: string }
 
 const TONES = { draft: 'info', ready: 'warning', submitted: 'info', paid: 'success', cancelled: 'neutral' } as const

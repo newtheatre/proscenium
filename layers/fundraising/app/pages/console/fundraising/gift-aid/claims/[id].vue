@@ -2,10 +2,10 @@
      HMRC will see them, then the one step that moves it on. A second person records submission and payment. -->
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui'
-import type { ClaimSummary } from '../../../../../composables/useClaimText'
+import type { ClaimSummary, SmallDonations } from '../../../../../composables/useClaimText'
 
 interface Row { row: number, donationId: string | null, title: string | null, firstName: string | null, lastName: string | null, house: string | null, postcode: string | null, aggregated: boolean, gifts: number, date: string, amountMinor: number }
-interface Claim extends ClaimSummary { ratePercent: number, donationsMinor: number, hmrcReference: string | null, submittedOn: string | null, paidOn: string | null, paidMinor: number | null, note: string | null }
+interface Claim extends ClaimSummary { ratePercent: number, donationsMinor: number, hmrcReference: string | null, submittedOn: string | null, paidOn: string | null, paidMinor: number | null, note: string | null, smallDonations: SmallDonations }
 interface Detail { claim: Claim, schedule: { rows: Row[], earliest: string | null, adjustment: { count: number, taxMinor: number } }, hmrcReference: string | null, canSubmit: boolean, secondPersonNeeded: boolean, accounts: { id: string, label: string }[] }
 
 const { t } = useT()
@@ -104,6 +104,11 @@ const forHmrc = computed(() => data.value && c.value
             </template>
           </dl>
         </PageSection>
+        <FundraisingClaimSmallDonations
+          v-if="c.smallDonations.taxYear"
+          :small="c.smallDonations"
+          :currency="c.currency"
+        />
         <PageSection :title="t('fundraising.claim.schedule')">
           <p
             v-if="!data.schedule.rows.length"
@@ -151,7 +156,7 @@ const forHmrc = computed(() => data.value && c.value
         v-if="c.state === 'submitted'"
         v-model:open="paying"
         :claim-id="c.id"
-        :claimed-minor="c.claimedMinor"
+        :claimed-minor="c.claimedMinor + c.smallDonations.topupMinor"
         :currency="c.currency"
         :accounts="data.accounts"
         @done="refresh()"

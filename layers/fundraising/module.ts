@@ -169,6 +169,8 @@ export default defineModule({
       { id: 'donations', name: 'Donations', kind: 'income', scoped: true },
       { id: 'gift-aid', name: 'Gift Aid', kind: 'income', scoped: true },
       { id: 'gift-aid-receivable', name: 'Gift Aid owed by HMRC', kind: 'asset' },
+      // M8: the Small Donations Scheme top-up, income of each fund by its share of the small gifts.
+      { id: 'small-donations', name: 'Small donations top-up', kind: 'income', scoped: true },
       // M7: what funders pay against awards, credited to the award's fund.
       { id: 'grant-income', name: 'Grant income', kind: 'income', scoped: true },
       // S3: what sponsors pay, by invoice or into the bank, with the production it covers.
