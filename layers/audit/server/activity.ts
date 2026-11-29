@@ -3,7 +3,7 @@
 import { and, sql, type SQL } from 'drizzle-orm'
 import { all, readListQuery, searchWords, usePoint } from '#kit'
 import { accountLabel, auditUnits, type RecordResolver } from '#modules/core'
-import type { Activity } from '../shared/activity'
+import type { Activity, FieldChange } from '../shared/activity'
 import source from './lists/activity'
 
 type Query = Record<string, string | string[] | undefined>
@@ -41,10 +41,10 @@ export interface UnitRow {
   originUnitId: string | null
 }
 
-interface EntryRow { unit_id: string, action: string, record_type: string | null, record_id: string | null, detail: string | null }
+interface EntryRow { unit_id: string | null, action: string, record_type: string | null, record_id: string | null, detail: string | null, changes: string | null }
 
 /** Titles and addresses for the records the entries name, one lookup for each distinct record. */
-async function recordTitles(entries: readonly EntryRow[]): Promise<Map<string, { title: string, to?: string }>> {
+export async function recordTitles(entries: readonly Pick<EntryRow, 'record_type' | 'record_id'>[]): Promise<Map<string, { title: string, to?: string }>> {
   const resolvers = new Map((await usePoint<RecordResolver>('core.record-resolver')).map(r => [r.id, r.value]))
   const titles = new Map<string, { title: string, to?: string }>()
   for (const e of entries) {
@@ -60,7 +60,7 @@ async function recordTitles(entries: readonly EntryRow[]): Promise<Map<string, {
 export async function describeUnits(units: readonly UnitRow[], options: { details?: boolean } = {}): Promise<Activity[]> {
   if (!units.length) return []
   const entries = await all<EntryRow>(
-    'SELECT unit_id, action, record_type, record_id, detail FROM core_audit WHERE unit_id IN (SELECT value FROM json_each(?)) ORDER BY at, id',
+    'SELECT unit_id, action, record_type, record_id, detail, changes FROM core_audit WHERE unit_id IN (SELECT value FROM json_each(?)) ORDER BY at, id',
     JSON.stringify(units.map(u => u.id)))
   const titles = await recordTitles(entries)
   const names = new Map<string, string>()
@@ -82,6 +82,7 @@ export async function describeUnits(units: readonly UnitRow[], options: { detail
       recordId: e.record_id,
       ...titles.get(`${e.record_type}:${e.record_id}`),
       ...(options.details && e.detail ? { detail: JSON.parse(e.detail) as Record<string, unknown> } : {}),
+      ...(options.details && e.changes ? { changes: JSON.parse(e.changes) as FieldChange[] } : {}),
     })),
     originId: u.originUnitId,
   }))
