@@ -30,6 +30,8 @@ export default defineModule({
     'safeguarding.one-to-one': setting.boolean({ default: true, change, audience: 'staff' }),
     'polls.abandon-after': setting.duration({ default: '14d', min: '1d', max: '60d', units: ['day'], change, audience: 'staff' }),
     'import.ics': setting.boolean({ default: true, change, audience: 'staff', onChange: 'confirm' }),
+    'import.google': setting.boolean({ default: true, change, audience: 'staff', onChange: 'confirm' }),
+    'import.microsoft': setting.boolean({ default: true, change, audience: 'staff', onChange: 'confirm' }),
     'import.window': setting.duration({ default: '90d', min: '14d', max: '366d', units: ['day'], change, audience: 'staff' }),
     'import.refresh': setting.duration({ default: '1h', min: '15m', max: '24h', units: ['minute', 'hour'], change, audience: 'staff' }),
     'import.max-connections': setting.integer({ default: 3, min: 1, max: 5, change, audience: 'staff' }),
@@ -78,6 +80,8 @@ export default defineModule({
   jobs: {
     // I5: one connection's refresh, on the bulk lane so a slow calendar never holds up the prompt one.
     'availability.refresh-calendar': job({ payload: z.object({ connectionId: z.string() }), retries: 1, lane: 'bulk' }),
+    // I5: withdraws a Google consent after disconnecting or erasure, retried until Google answers.
+    'availability.revoke-calendar': job({ payload: z.object({ provider: z.enum(['google', 'microsoft']), token: z.string() }), retries: 8, lane: 'bulk' }),
   },
 
   contributes: {
@@ -90,7 +94,9 @@ export default defineModule({
     'core.person-busy': [{ id: 'availability' }],
     'core.calendar-feed': [{ id: 'availability', file: 'meetings', from: ['availability_meetings.title', 'availability_meetings.place'] }],
     // Erasure: invitations to meetings still to come go; past ones stay as the tombstone.
-    'core.erasure-handler': [{ id: 'availability', file: 'invitations' }],
+    'core.erasure-handler': [{ id: 'availability', file: 'invitations' }, { id: 'availability.calendars', file: 'calendars' }],
+    // AV-31: Google and Microsoft calendars, through Identity's calendar consent (ID-48).
+    'core.calendar-consent': [{ id: 'availability.calendars', file: 'calendars' }],
     'core.merge-handler': [{ id: 'availability.settle-merge', file: 'settle' }],
     'productions.schedule-entry': [{ id: 'availability.meetings', file: 'meetings' }],
     'core.record-resolver': [{ id: 'availability.request', file: 'request' }, { id: 'availability.find', file: 'find' }, { id: 'availability.meeting', file: 'meeting' }],
@@ -259,6 +265,20 @@ export default defineModule({
         'en-GB': {
           subject: 'We cannot read your calendar "{{ label }}"',
           body: 'Your calendar **{{ label }}** has not answered three times in a row, so its busy times will stop updating. Check the address, or disconnect it and connect it again.',
+          action: 'See your calendars',
+        },
+      },
+    }, {
+      id: 'availability.calendar-consent-lost',
+      category: 'transactional' as const,
+      side: 'members' as const,
+      channels: ['email' as const, 'inbox' as const],
+      link: '/members/availability/calendars',
+      variables: { label: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: 'We can no longer read your calendar "{{ label }}"',
+          body: 'Permission to read your calendar **{{ label }}** has been withdrawn or has run out, so its busy times will stop updating. Connect it again to carry on.',
           action: 'See your calendars',
         },
       },

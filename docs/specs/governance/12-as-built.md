@@ -547,3 +547,12 @@ Governance contributes kind `governance.post` to Elections' `elections.subject` 
 - **Applying.** Each winner, in order of election, gets a term through `recordTerm`: capacity elected, the contest's term dates or else `nextTerm`, source `elections.contest:<id>`, recorded by the returning officer (or whoever applies the result later). T1 and T2 hold as for any term, and the own-record check does not apply, since nobody is recording their own term by hand.
 - **A clash.** `governance.term.seats-full` is reworded to name the winner as well as the holders in the way ("Sam Winner cannot take a seat as Secretary. Secretary has no seat free for those dates: Pat Holder."), with the remedy to end that term and declare again. Elections tries this at declaration, so the clash refuses there.
 - **The audit detail.** A term's audit `source` is now the reference split into its parts (`['elections.contest', '<id>']`), since audit detail values are tokens.
+
+## Committees in Availability (part 5, AV-29)
+
+Governance now also `uses: ['availability']` and contributes, without importing Availability's types
+(a soft dependency talks through points only):
+
+- **`availability.group` `governance.body`** (`server/contributions/availability.group/body.ts`): each live body is a group of its post holders today, planned for by those holders.
+- **`availability.target` `governance.meeting`** (`server/contributions/availability.target/meeting.ts`): a time found for one body becomes a draft meeting of it (`createMeeting`, kind ordinary) for those who may run its meetings, and it replaces Availability's own arranged meeting for body groups (Availability's F9). The agenda's list comes from the body's holders when it is sent, as for any meeting. Busy time is written by Governance's own `core.person-busy` contribution, as before.
+
