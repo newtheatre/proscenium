@@ -116,6 +116,8 @@ export interface CanOptions {
    * re-authentication only for a setting that asks for confirmation or a reason).
    */
   fresh?: boolean
+  /** With no record, a grant or fact held on any record counts. For showing the way only (a menu entry, a card), never an action (F-38). */
+  anyRecord?: boolean
 }
 
 export async function can(actor: Actor, ability: AbilityName | 'signed-in', recordIn?: Ref | readonly [string, string], options: CanOptions = {}): Promise<Decision> {
@@ -159,7 +161,7 @@ export async function can(actor: Actor, ability: AbilityName | 'signed-in', reco
       if (!levels.includes(level as any)) continue
       const covers = grant.module ? grant.module === module : !!grant.ability && granting.has(grant.ability)
       if (!covers) continue
-      if (grant.record && !chain.some(r => r.type === grant.record!.type && r.id === grant.record!.id)) continue
+      if (grant.record && !(options.anyRecord && !record) && !chain.some(r => r.type === grant.record!.type && r.id === grant.record!.id)) continue
       by = grant.via
       break
     }
@@ -170,8 +172,8 @@ export async function can(actor: Actor, ability: AbilityName | 'signed-in', reco
       if (!abilities.some(a => granting.has(a))) continue
       const fact = registry.facts.get(factName)
       if (!fact || !(await isEnabled(fact.module))) continue
-      // Through an implying ability, a fact held on any record will do; it is found from its holders.
-      const anyRecord = !record && fact.decl.on && abilities.some(a => implying.has(a))
+      // Through an implying ability, or to show the way, a fact held on any record will do; it is found from its holders.
+      const anyRecord = !record && fact.decl.on && (options.anyRecord || abilities.some(a => implying.has(a)))
       if ((await holdsFact(factName, actor, record)) || (anyRecord && actor.accountId && (await factHolders(factName))?.includes(actor.accountId))) {
         by = `fact:${factName}`
         break

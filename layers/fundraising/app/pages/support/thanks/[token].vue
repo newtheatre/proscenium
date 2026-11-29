@@ -2,7 +2,7 @@
      arrived; once it has, the reference, amount, fund and date. A payment that did not complete
      sends the donor back to try again. -->
 <script setup lang="ts">
-interface Thanks { state: 'pending' | 'received' | 'abandoned' | 'refunded', reference: string | null, amountMinor: number, currency: string, fund: string, receivedOn: string | null }
+interface Thanks { state: 'pending' | 'received' | 'abandoned' | 'refunded', reference: string | null, amountMinor: number, currency: string, fund: string, receivedOn: string | null, giftAid: string, addGiftAid: GiftAidOffer | null }
 
 definePageMeta({ key: 'fundraising-thanks' })
 const { t } = useT()
@@ -55,6 +55,17 @@ onMounted(async () => {
                 { label: t('fundraising.thanks.amount'), value: money(gift.amountMinor, gift.currency) },
                 { label: t('fundraising.thanks.date'), value: gift.receivedOn ? dayLong(gift.receivedOn) : '', strong: false },
               ]"
+            />
+            <p v-if="gift.giftAid === 'eligible'">
+              {{ t('fundraising.thanks.gift-aid') }}
+            </p>
+            <FundraisingGiftAidForm
+              v-else-if="gift.addGiftAid && gift.state === 'received'"
+              :offer="gift.addGiftAid"
+              :path="`${path}/gift-aid`"
+              :amount-minor="gift.amountMinor"
+              :currency="gift.currency"
+              @added="refresh()"
             />
           </template>
           <p

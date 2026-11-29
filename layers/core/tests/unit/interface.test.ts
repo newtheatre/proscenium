@@ -24,6 +24,13 @@ describe('shells and entries (UI-08)', () => {
     expect(resolveEntry(entries, '/console/barn')).toBeUndefined()
   })
 
+  it('lets a match ending in a slash cover only the pages beneath it, such as one record\'s page', () => {
+    const entries = [{ id: 'list', to: '/console/kit/loans' }, { id: 'record', to: '/console/kit/loans', match: '/console/kit/loans/' }]
+    expect(resolveEntry(entries, '/console/kit/loans')?.id).toBe('list')
+    expect(resolveEntry(entries, '/console/kit/loans/kln_1')?.id).toBe('record')
+    expect(resolveEntry([...entries].reverse(), '/console/kit/loans')?.id).toBe('list')
+  })
+
   it('derives translation keys from ids', () => {
     expect(entryLabelKey('bar.stock')).toBe('bar.navigation.stock.label')
     expect(groupLabelKey('bar', 'bar')).toBe('bar.navigation.groups.bar.label')
