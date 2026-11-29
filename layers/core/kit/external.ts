@@ -94,7 +94,7 @@ export async function externalCall(name: string, options: {
 async function practiseCall(name: string, attempt: Row, handler: ReturnType<typeof lookup>['handler'], module: string): Promise<ExternalCallResult> {
   const answer = await handler.practice!(asAttempt(attempt))
   const { env } = useContext()
-  await env.DB.prepare('INSERT INTO core_practice_calls (id, attempt_id, call, reference, answer, chosen_by, at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+  await env.DB.prepare('INSERT INTO core_practice_calls (id, attempt_id, call, reference, answer, chosen_by, at) VALUES (?, ?, ?, ?, ?, ?, ?)') // outside-unit: a practice store records a pretend outside call
     .bind(newId('pca'), attempt.id, name, attempt.reference, answer === 'ask-trainee' ? 'waiting' : answer.result, answer === 'ask-trainee' ? 'trainee' : 'default', nowMs()).run()
   if (answer === 'ask-trainee') return { state: 'unknown', attempt: asAttempt(attempt) }
   return settle(name, attempt, answer, handler, module)
@@ -107,7 +107,7 @@ export async function answerPracticeCall(attemptId: string, outcome: CallOutcome
   const attempt = await env.DB.prepare("SELECT * FROM core_external_calls WHERE id = ? AND phase = 'attempt'").bind(attemptId).first<Row>()
   if (!attempt) throw new Refusal('core.not-found', 'There is nothing here.', { status: 404 })
   const { handler, module } = lookup(attempt.purpose)
-  await env.DB.prepare('INSERT INTO core_practice_calls (id, attempt_id, call, reference, answer, chosen_by, at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+  await env.DB.prepare('INSERT INTO core_practice_calls (id, attempt_id, call, reference, answer, chosen_by, at) VALUES (?, ?, ?, ?, ?, ?, ?)') // outside-unit: a practice store records a pretend outside call
     .bind(newId('pca'), attempt.id, attempt.purpose, attempt.reference, outcome.result, 'trainee', nowMs()).run()
   return settle(attempt.purpose, attempt, outcome, handler, module)
 }
