@@ -1,9 +1,8 @@
 // The breakdown (RH-08, RH-09; rule U2, part of I-1): units pasted as lines, edited, ordered, cut or
 // deleted, and who is in each, from the production's team only.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { createUnit, newId, setClock } from '#kit'
-import { inContext, person, rows, server, call } from '../../../../tests/integration/helpers'
-import seedPositions from '../../../productions/server/listeners/positions'
+import { newId, setClock } from '#kit'
+import { person, rows, server, call } from '../../../../tests/integration/helpers'
 import breakdown from '../../server/api/rehearsals/productions/[id]/units/index.get'
 import addUnit from '../../server/api/rehearsals/productions/[id]/units/index.post'
 import importUnits from '../../server/api/rehearsals/productions/[id]/units/import.post'
@@ -11,7 +10,7 @@ import orderUnits from '../../server/api/rehearsals/productions/[id]/units/order
 import changeUnit from '../../server/api/rehearsals/productions/[id]/units/[unit]/index.patch'
 import deleteUnit from '../../server/api/rehearsals/productions/[id]/units/[unit]/index.delete'
 import unitPeople from '../../server/api/rehearsals/productions/[id]/units/[unit]/people.put'
-import { admin, at, code, env, kind, manager, ok, production, ready, req } from './stage'
+import { admin, at, castMember, code, env, kind, manager, ok, positions, production, ready, req } from './stage'
 
 const units = server({
   'GET /api/rehearsals/productions/:id/units': breakdown,
@@ -28,23 +27,9 @@ async function u<T = any>(method: string, path: string, body?: unknown, actor = 
   return { status: response.status, body: await response.json() as T }
 }
 
-/** An account on the production's team as a cast member. */
-async function castMember(productionId: string, name: string): Promise<string> {
-  const accountId = newId('acc')
-  await env.DB.prepare('INSERT INTO core_accounts (id, name, origin, created_at) VALUES (?, ?, \'staff\', ?)').bind(accountId, name, Date.now()).run()
-  const [position] = await rows<{ id: string }>('SELECT id FROM productions_positions WHERE archived_at IS NULL ORDER BY sort LIMIT 1')
-  await env.DB.prepare('INSERT INTO productions_team_members (id, production_id, account_id, position_id, joined_on, created_at) VALUES (?, ?, ?, ?, \'2026-11-01\', ?)')
-    .bind(newId('ptm'), productionId, accountId, position!.id, Date.now()).run()
-  return accountId
-}
-
 beforeAll(async () => {
   await ready()
-  await inContext(async () => {
-    const unit = createUnit()
-    await seedPositions({ payload: { moduleId: 'productions' } } as never, unit.view())
-    await unit.commit()
-  })
+  await positions()
 })
 afterAll(() => setClock(undefined))
 
@@ -99,8 +84,8 @@ describe('who is in each unit (RH-09, U2)', () => {
     const [ann, ben] = [await castMember(productionId, 'Ann Hale'), await castMember(productionId, 'Ben Ito')]
     ok(await u('POST', `/${productionId}/units/import`, { lines: '1.1 One' }))
     const [unit] = ok(await u('GET', `/${productionId}/units`)).units
-    expect(ok(await u('PUT', `/${productionId}/units/${unit.id}/people`, { people: [{ accountId: ann, part: 'Ophelia' }, { accountId: ben }] }))).toEqual({ added: [ann, ben], removed: [] })
-    expect(ok(await u('PUT', `/${productionId}/units/${unit.id}/people`, { people: [{ accountId: ann, part: 'Ophelia' }] }))).toEqual({ added: [], removed: [ben] })
+    expect(ok(await u('PUT', `/${productionId}/units/${unit.id}/people`, { people: [{ accountId: ann, part: 'Ophelia' }, { accountId: ben }] }))).toEqual({ added: [ann, ben], removed: [], published: [] })
+    expect(ok(await u('PUT', `/${productionId}/units/${unit.id}/people`, { people: [{ accountId: ann, part: 'Ophelia' }] }))).toEqual({ added: [], removed: [ben], published: [] })
     const got = ok(await u('GET', `/${productionId}/units`))
     expect(got.members).toEqual([{ unitId: unit.id, accountId: ann, part: 'Ophelia' }])
     expect(got.team.map((m: any) => m.accountId).sort()).toEqual([ann, ben].sort())

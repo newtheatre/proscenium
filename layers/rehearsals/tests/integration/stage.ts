@@ -1,9 +1,9 @@
 // Shared set-up for the rehearsals tests: the modules on, a production with a schedule, a room in
 // Spaces with the purposes the call kinds use, and requests made as a schedule manager.
 import { expect } from 'vitest'
-import { changeSetting, createUnit, newId, setClock, type Actor } from '#kit'
+import { changeSetting, createUnit, newId, setAccessProvider, setClock, type Actor } from '#kit'
 import { resetRateLimits } from '#kit/ratelimit'
-import { call, env, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
+import { call, env, inContext, person, rows, server, setModule, testAccess } from '../../../../tests/integration/helpers'
 import createProduction from '../../../core/server/api/core/productions/index.post'
 import addPerformance from '../../../core/server/api/core/productions/[id]/performances/index.post'
 import schedulePerformance from '../../../core/server/api/core/performances/[id]/schedule.post'
@@ -14,6 +14,7 @@ import changeCall from '../../server/api/rehearsals/calls/[id]/index.patch'
 import deleteCall from '../../server/api/rehearsals/calls/[id]/index.delete'
 import publishCall from '../../server/api/rehearsals/calls/[id]/publish.post'
 import cancelCall from '../../server/api/rehearsals/calls/[id]/cancel.post'
+import seedPositions from '../../../productions/server/listeners/positions'
 import { CALL_KIND_VOCABULARY } from '../../shared/states'
 
 export const app = server({
@@ -89,6 +90,38 @@ export async function kind(slug = 'rehearsal'): Promise<string> {
   await inContext(() => ensureVocabularies('rehearsals'))
   const [term] = await rows<{ id: string }>('SELECT id FROM core_terms WHERE vocabulary_key = ? AND slug = ?', CALL_KIND_VOCABULARY, slug)
   return term!.id
+}
+
+/** A schedule manager the theatre has granted in the database, so holdersOf finds them; the access provider answers for them too. */
+export async function grantedManager(): Promise<string> {
+  const lead = newId('acc')
+  const at = DEC_8 - 30 * DAY
+  const roleId = newId('rol')
+  await env.DB.prepare('INSERT INTO core_accounts (id, name, origin, created_at, first_signed_in_at) VALUES (?, \'Stage Manager\', \'self\', ?, ?)').bind(lead, at, at).run()
+  await env.DB.prepare('INSERT INTO core_roles (id, key, name, fixed, opens_members_area, needs_managed_identity, expiry_rule, created_at) VALUES (?, ?, \'SMs\', 0, 1, 0, \'none\', ?)').bind(roleId, `sms-${roleId.slice(-8)}`, at).run()
+  await env.DB.prepare('INSERT INTO core_role_abilities (role_id, ability) VALUES (?, \'rehearsals.schedule.manage\')').bind(roleId).run()
+  await env.DB.prepare('INSERT INTO core_grants (id, account_id, role_id, scope, starts_at, granted_by, granted_at) VALUES (?, ?, ?, \'site\', ?, \'acc_testgranter\', ?)').bind(newId('gra'), lead, roleId, at, at).run()
+  setAccessProvider({ ...testAccess, grants: async actor => (actor.accountId === lead ? [{ ability: 'rehearsals.schedule.manage', via: 'role' }] : actor.grants ?? []) as never })
+  return lead
+}
+
+/** The production team's positions, which a team member needs one of. */
+export async function positions(): Promise<void> {
+  await inContext(async () => {
+    const unit = createUnit()
+    await seedPositions({ payload: { moduleId: 'productions' } } as never, unit.view())
+    await unit.commit()
+  })
+}
+
+/** An account on the production's team. */
+export async function castMember(productionId: string, name: string): Promise<string> {
+  const accountId = newId('acc')
+  await env.DB.prepare('INSERT INTO core_accounts (id, name, origin, created_at) VALUES (?, ?, \'staff\', ?)').bind(accountId, name, Date.now()).run()
+  const [position] = await rows<{ id: string }>('SELECT id FROM productions_positions WHERE archived_at IS NULL ORDER BY sort LIMIT 1')
+  await env.DB.prepare('INSERT INTO productions_team_members (id, production_id, account_id, position_id, joined_on, created_at) VALUES (?, ?, ?, ?, \'2026-11-01\', ?)')
+    .bind(newId('ptm'), productionId, accountId, position!.id, Date.now()).run()
+  return accountId
 }
 
 export const callRow = (id: string) => rows<{ state: string, room_state: string, room_lost_reason: string | null, starts_at: number, version: number }>(
