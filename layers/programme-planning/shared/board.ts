@@ -1,4 +1,6 @@
 // The board's answer (PP-03), shared by the server and the screen.
+import type { Warning } from './warnings'
+
 export interface BoardSpace { id: string, name: string, venue: string, exclusive: boolean }
 /** A board day; `label` is a festival day's own name (PP-29). */
 export interface BoardDay { day: string, start: number, end: number, label?: string | null }
@@ -13,7 +15,7 @@ export interface BoardItem {
   record: { type: string, id: string }
   label: string | null
   /** Set when the item is one of this plan's own placements. */
-  placement: { entryId: string, title: string } | null
+  placement: { entryId: string, title: string, warnings: Warning[] } | null
 }
 export interface BoardAnswer {
   plan: { id: string, version: number, state: string, boardFrom: string, boardTo: string }
@@ -26,3 +28,6 @@ export interface BoardAnswer {
 }
 
 export const BOARD_MAX_DAYS = 14 // not-policy: PP-03's one read
+
+/** What the place dialogue is for: a new placement of an accepted entry, or moving a draft one. */
+export type PlaceTarget = { kind: 'place', entryId: string, title: string } | { kind: 'move', performanceId: string, title: string, spaceId: string, startsAt: number }

@@ -1,16 +1,18 @@
 <!-- The board (screen 3, PP-03): one operating day at a time, spaces across and time down, with the
      tray beside it. The days come fourteen at a time in one read; the tabs pick a day within them and
-     Earlier and Later move to the next fourteen. Placing by drag comes with PP-04. -->
+     Earlier and Later move to the next fourteen. Entries are decided and placed from the tray, and a
+     day's placements moved or removed from its list (PP-04, PP-07); Publish opens the review (PP-06). -->
 <script setup lang="ts">
-import type { BoardAnswer } from '../../../../../shared/board'
+import type { DropdownMenuItem } from '@nuxt/ui'
+import type { BoardAnswer, BoardItem, PlaceTarget } from '../../../../../shared/board'
 
 definePageMeta({ layout: 'console' })
 
-interface Page { season: { id: string, slug: string, name: string }, plan: { id: string } | null, may: { viewEntries: boolean } }
+interface Page { season: { id: string, slug: string, name: string }, plan: { id: string } | null, may: { manage: boolean, publish: boolean, viewEntries: boolean, manageEntries: boolean } }
 interface Entry { id: string, title: string, state: 'candidate' | 'accepted' | 'declined' | 'withdrawn', minutes: number | null, performancesWanted: number, placed: number, inTray: boolean }
 
 const { t } = useT()
-const { dayBrief, dayLong } = useDates()
+const { dayBrief, dayLong, time } = useDates()
 const route = useRoute()
 const router = useRouter()
 const key = computed(() => String(route.params.season))
@@ -23,7 +25,7 @@ const { data: board, status, error, refresh } = await useAPI<BoardAnswer>(() => 
   query: computed(() => asked.value ? { day: asked.value } : {}),
   immediate: !!planId.value,
 })
-const { data: listed } = await useAPI<{ entries: Entry[] }>(() => `/api/programme-planning/plans/${planId.value}/entries`, {
+const { data: listed, refresh: refreshEntries } = await useAPI<{ entries: Entry[] }>(() => `/api/programme-planning/plans/${planId.value}/entries`, {
   key: `programme-planning:entries:${key.value}`,
   immediate: !!planId.value && !!page.value?.may.viewEntries,
 })
@@ -35,6 +37,49 @@ const day = computed(() => {
 })
 const tabs = computed(() => (board.value?.days ?? []).map(d => ({ value: d.day, label: d.label ? `${d.label}, ${dayBrief(d.day)}` : dayBrief(d.day) })))
 const go = (to: string | null) => { if (to) router.push({ query: { ...route.query, day: to } }) }
+
+const reload = () => Promise.all([refresh(), refreshEntries()])
+const { decide, remove } = usePlanBoard(() => planId.value, () => board.value?.plan.version, reload)
+const placing = ref(false)
+const publishing = ref(false)
+const target = ref<PlaceTarget | null>(null)
+const startOf = computed(() => day.value ? day.value.start : 0)
+function placeEntry(e: Entry) {
+  target.value = { kind: 'place', entryId: e.id, title: e.title }
+  placing.value = true
+}
+function entryActions(e: Entry): DropdownMenuItem[] {
+  if (!page.value?.may.manageEntries) return []
+  const withdraw = { label: t('programme-planning.decide.withdraw'), icon: 'i-lucide-undo-2', onSelect: () => decide(e, 'withdraw') }
+  if (e.state === 'accepted') return [{ label: t('programme-planning.placement.place'), icon: 'i-lucide-calendar-plus', onSelect: () => placeEntry(e) }, withdraw]
+  return [
+    { label: t('programme-planning.decide.accept'), icon: 'i-lucide-circle-check', onSelect: () => decide(e, 'accept') },
+    { label: t('programme-planning.decide.decline'), icon: 'i-lucide-circle-x', onSelect: () => decide(e, 'decline') },
+    withdraw,
+  ]
+}
+
+interface Placed { item: BoardItem, space: string, title: string, hard: boolean }
+const placedToday = computed<Placed[]>(() => {
+  if (!board.value || !day.value) return []
+  const names = new Map(board.value.spaces.map(s => [s.id, s.name]))
+  return board.value.occupancy.flatMap(o => o.items.filter(i => i.placement && i.day === day.value!.day).map(i => ({
+    item: i, space: names.get(o.spaceId) ?? '', title: i.placement!.title, hard: i.placement!.warnings.some(w => w.hard),
+  }))).sort((a, b) => a.item.from - b.item.from)
+})
+const placedWords = (p: Placed) => [
+  `${time(p.item.from)}–${time(p.item.to)}`, p.space,
+  t(p.item.kind === 'performance-draft' ? 'programme-planning.placement.draft' : 'programme-planning.placement.scheduled'),
+  ...[...new Set(p.item.placement!.warnings.map(w => t(`programme-planning.warnings.${w.kind}`)))],
+].join(' · ')
+function placedActions(p: Placed): DropdownMenuItem[] {
+  if (!page.value?.may.manage || p.item.kind !== 'performance-draft') return []
+  const spaceId = board.value!.occupancy.find(o => o.items.includes(p.item))!.spaceId
+  return [
+    { label: t('programme-planning.placement.move'), icon: 'i-lucide-move', onSelect: () => { target.value = { kind: 'move', performanceId: p.item.record.id, title: p.title, spaceId, startsAt: p.item.from }; placing.value = true } },
+    { label: t('programme-planning.placement.remove'), icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => remove({ id: p.item.record.id, title: p.title }) },
+  ]
+}
 
 const describe = (e: Entry) => [
   t(`programme-planning.entry.state.${e.state}`),
@@ -54,6 +99,14 @@ useSeoMeta({ title: () => t('programme-planning.board.title-for', { season: page
       ...(page ? [{ label: page.season.name, to: `/console/programme/${page.season.slug}` }] : []),
     ]"
   >
+    <template
+      v-if="page?.may.publish && planId"
+      #primary
+    >
+      <PageActions
+        :actions="[{ label: t('programme-planning.publish.open'), icon: 'i-lucide-calendar-check', onSelect: () => { publishing = true } }]"
+      />
+    </template>
     <DataBoundary
       :data="page"
       :status="pageStatus"
@@ -94,7 +147,13 @@ useSeoMeta({ title: () => t('programme-planning.board.title-for', { season: page
               :name="e.title"
               :description="describe(e)"
               :muted="e.state === 'candidate'"
-            />
+            >
+              <RowActions
+                v-if="entryActions(e).length"
+                :items="entryActions(e)"
+                :label="t('programme-planning.tray.actions', { title: e.title })"
+              />
+            </RecordListItem>
           </RecordList>
         </PageSection>
 
@@ -154,9 +213,45 @@ useSeoMeta({ title: () => t('programme-planning.board.title-for', { season: page
               :spaces="board.spaces"
               :occupancy="board.occupancy"
             />
+            <PageSection
+              v-if="placedToday.length"
+              :title="t('programme-planning.placement.today')"
+            >
+              <RecordList flush>
+                <RecordListItem
+                  v-for="p in placedToday"
+                  :key="p.item.record.id"
+                  :icon="p.hard ? 'i-lucide-octagon-x' : 'i-lucide-calendar'"
+                  :name="p.title"
+                  :description="placedWords(p)"
+                >
+                  <RowActions
+                    v-if="placedActions(p).length"
+                    :items="placedActions(p)"
+                    :label="t('programme-planning.placement.actions', { title: p.title })"
+                  />
+                </RecordListItem>
+              </RecordList>
+            </PageSection>
           </div>
         </DataBoundary>
       </div>
     </DataBoundary>
+    <ProgrammePlanningPlaceDialog
+      v-if="planId && board"
+      v-model:open="placing"
+      :plan-id="planId"
+      :version="board.plan.version"
+      :spaces="board.spaces"
+      :target="target"
+      :starts-at="startOf"
+      @saved="reload()"
+    />
+    <ProgrammePlanningPublishDialog
+      v-if="planId"
+      v-model:open="publishing"
+      :plan-id="planId"
+      @published="reload()"
+    />
   </PageFrame>
 </template>
