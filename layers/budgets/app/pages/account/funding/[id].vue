@@ -5,15 +5,13 @@ import type { AwardState } from '../../../composables/useBudgetText'
 
 interface MyAward { id: string, title: string, companyName: string | null, productionTitle: string, amountMinor: number, claimedMinor: number, currency: string, paidAs: 'receipts' | 'lump-sum', conditions: string | null, claimBy: string | null, respondBy: string | null, state: AwardState }
 
+const id = computed(() => String(useRoute().params.id))
+const { data, status, error, refresh } = await useAPI<{ award: MyAward }>(() => `/api/budgets/funding/${id.value}`, { key: `budgets:funding:${id.value}` })
 const { t } = useT()
-const { day } = useDates()
 const text = useBudgetText()
-const route = useRoute()
-const id = computed(() => String(route.params.id))
 const { $api } = useNuxtApp()
 const { toRefusal } = useRefusal()
-const toast = useToast()
-const { data, status, error, refresh } = await useAPI<{ award: MyAward }>(() => `/api/budgets/funding/${id.value}`, { key: `budgets:funding:${id.value}` })
+const { offer } = useUndo()
 const award = computed(() => data.value?.award)
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 const declining = ref(false)
@@ -24,25 +22,15 @@ async function answer(choice: 'accept' | 'decline') {
   try {
     await $api(`/api/budgets/funding/${id.value}/answer` as string, { method: 'POST', body: { answer: choice, note: note.value.trim() || null } })
     declining.value = false
-    toast.add({ title: t(`budgets.screens.funding.done.${choice}`), color: 'success' })
+    offer(t(`budgets.screens.funding.done.${choice}`))
     await refresh()
   }
   catch (e) {
     refusal.value = toRefusal(e)
   }
 }
-const facts = computed(() => {
-  const a = award.value!
-  return [
-    { label: t('budgets.screens.awards.company'), value: a.companyName ?? t('budgets.screens.awards.unknown-company') },
-    { label: t('budgets.screens.awards.production'), value: a.productionTitle },
-    { label: t('budgets.screens.awards.amount'), value: text.money(a.amountMinor, a.currency) },
-    { label: t('budgets.screens.awards.paid-as'), value: t(`budgets.screens.funding.paid-as.${a.paidAs}`) },
-    ...(a.claimBy ? [{ label: t('budgets.screens.awards.claim-by'), value: day(a.claimBy) }] : []),
-    ...(a.state === 'offered' && a.respondBy ? [{ label: t('budgets.screens.awards.respond-by'), value: day(a.respondBy) }] : []),
-    ...(['accepted', 'closed'].includes(a.state) ? [{ label: t('budgets.screens.awards.claimed'), value: text.money(a.claimedMinor, a.currency) }] : []),
-  ]
-})
+const factsOf = useAwardFacts()
+const facts = computed(() => factsOf(award.value!))
 </script>
 
 <template>

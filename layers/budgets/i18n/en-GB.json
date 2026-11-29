@@ -375,8 +375,6 @@
   "budgets.screens.funding.decline-note-help": "Optional. It is kept with the award.",
   "budgets.screens.funding.done.accept": "Award accepted",
   "budgets.screens.funding.done.decline": "Award declined",
-  "budgets.screens.funding.paid-as.receipts": "Claimed with receipts",
-  "budgets.screens.funding.paid-as.lump-sum": "Paid as one sum",
   "budgets.settings-sections.awards": "Funding awards",
   "budgets.settings.awards.respond-within.label": "Companies answer within",
   "budgets.settings.awards.respond-within.help": "An offered award asks the company to accept or decline within this long. The date is shown on the award.",
