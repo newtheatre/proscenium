@@ -267,6 +267,8 @@
   "programme-planning.entries.column.source": "Came from",
   "programme-planning.entries.column.placed": "Placed",
   "programme-planning.entries.column.added": "Added",
+  "programme-planning.entries.filter.warnings": "Has warnings",
+  "programme-planning.entries.filter.collection": "Collection",
   "programme-planning.entries.placed.short": "Still wants placing",
   "programme-planning.entries.placed.full": "Placed in full",
   "programme-planning.entries.view.open": "On the board",
