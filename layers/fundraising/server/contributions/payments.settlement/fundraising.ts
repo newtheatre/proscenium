@@ -1,16 +1,17 @@
-// Fundraising's part of a payment (FR-02, rules M1, D6): settle receives the gift and credits its
-// fund; a refund reverses as much as was refunded; a payment that never completed leaves the gift
-// abandoned. HMRC's payment of a Gift Aid claim settles through the same handler. Each is safe to run twice.
+// Fundraising's part of a payment (FR-02, M1, D6): settle receives the gift; a refund reverses what was
+// refunded; an unfinished payment abandons the gift. HMRC's payment of a claim and a funder's payment of
+// a grant settle here too. Each is safe to run twice.
 import { first, nowMs, type UnitView } from '#kit'
 import type { Part, Settlement } from '#modules/payments'
 import { claimSettled, isClaim } from '../../claim-money'
 import { donationFor, fundAccount, receive } from '../../receipt'
+import { grantSettled, isGrant } from '../../grant-money'
 
 export default {
-  settle: (unit: UnitView, part: Part) => isClaim(part.record) ? claimSettled(unit, part) : receive(unit, part),
+  settle: (unit: UnitView, part: Part) => isClaim(part.record) ? claimSettled(unit, part) : isGrant(part.record) ? grantSettled(unit, part) : receive(unit, part),
 
   async refunded(unit: UnitView, part: Part, refund: { id: string, amountMinor: number }) {
-    if (isClaim(part.record)) throw new Error(`HMRC's payment of claim ${part.record} cannot be refunded`)
+    if (isClaim(part.record) || isGrant(part.record)) throw new Error(`The payment for ${part.record} came by bank and cannot be refunded here`)
     const gift = await donationFor(part)
     if (!gift) throw new Error(`No donation ${part.record} for payment part ${part.id}`)
     unit.add({
@@ -31,6 +32,10 @@ export default {
     if (isClaim(record)) {
       const claim = await first<{ number: number }>('SELECT number FROM fundraising_claims WHERE id = ?', record)
       return claim ? { reference: `Gift Aid claim ${claim.number}`, buyer: 'HMRC', to: `/console/fundraising/gift-aid/claims/${record}` } : null
+    }
+    if (isGrant(record)) {
+      const grant = await first<{ title: string, funder: string }>('SELECT title, funder_name AS funder FROM fundraising_grant_applications WHERE id = ?', record)
+      return grant ? { reference: grant.title, buyer: grant.funder, to: `/console/fundraising/grants/${record}` } : null
     }
     const row = await first<{ reference: string | null, donor: string | null }>('SELECT reference, coalesce(donor_name, acknowledge_as) AS donor FROM fundraising_donations WHERE id = ?', record)
     return row ? { reference: row.reference ?? 'Gift', buyer: row.donor, to: `/console/fundraising/donations/${record}` } : null

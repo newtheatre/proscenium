@@ -148,6 +148,8 @@ export default defineModule({
       { id: 'donations', name: 'Donations', kind: 'income', scoped: true },
       { id: 'gift-aid', name: 'Gift Aid', kind: 'income', scoped: true },
       { id: 'gift-aid-receivable', name: 'Gift Aid owed by HMRC', kind: 'asset' },
+      // M7: what funders pay against awards, credited to the award's fund.
+      { id: 'grant-income', name: 'Grant income', kind: 'income', scoped: true },
     ],
     // FR-02: a gift is its own part of a payment.
     'payments.settlement': [{ id: 'fundraising' }],

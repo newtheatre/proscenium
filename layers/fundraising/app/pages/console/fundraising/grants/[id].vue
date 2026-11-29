@@ -1,5 +1,5 @@
-<!-- Grant application (screen 28, FR-49, FR-51): its state with the next step, the money asked,
-     awarded and received, the reports the award owes and its details. -->
+<!-- Grant application (screen 28, FR-49 to FR-51): its state with the next step, the money asked,
+     awarded and received, the payments, the reports the award owes and its details. -->
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
 import type { GrantDialogStep } from '../../../../components/FundraisingGrantStepDialog.vue'
@@ -14,10 +14,12 @@ const { toRefusal } = useRefusal()
 const toast = useToast()
 const route = useRoute()
 const id = computed(() => String(route.params.id))
-const { data, status, error, refresh } = await useAPI<{ grant: Grant, reports: GrantReport[], canManage: boolean }>(() => `/api/fundraising/grants/${id.value}`, { key: `fundraising:grant:${id.value}` })
+interface Payment { intentId: string, amountMinor: number, currency: string, at: number, takenByName: string | null }
+const { data, status, error, refresh } = await useAPI<{ grant: Grant, reports: GrantReport[], payments: Payment[], accounts: { id: string, label: string }[], canManage: boolean }>(() => `/api/fundraising/grants/${id.value}`, { key: `fundraising:grant:${id.value}` })
 const g = computed(() => data.value?.grant)
 const editing = ref<Grant | undefined>(undefined)
 const stepping = ref<GrantDialogStep | null>(null)
+const paying = ref(false)
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 
 async function draft() {
@@ -35,12 +37,19 @@ const NEXT: Partial<Record<Grant['state'], GrantDialogStep | 'draft'>> = { plann
 const primary = computed(() => {
   const next = g.value && data.value?.canManage ? NEXT[g.value.state] : undefined
   if (!next) return undefined
+  if (next === 'close' && g.value!.receivedMinor < (g.value!.awardedMinor ?? 0) && data.value?.accounts.length) return { label: t('fundraising.grant.record-payment'), run: () => { paying.value = true } }
   return { label: t(`fundraising.grant.step.${next}`), run: () => next === 'draft' ? draft() : (stepping.value = next) }
 })
 const actions = computed<DropdownMenuItem[][]>(() => {
   if (!g.value || !data.value?.canManage || FINISHED_GRANTS.includes(g.value.state)) return []
   const groups: DropdownMenuItem[][] = [[{ label: t('fundraising.grant.edit'), icon: 'i-lucide-pencil', onSelect: () => { editing.value = g.value } }]]
   if (g.value.state === 'submitted') groups.push([{ label: t('fundraising.grant.step.decline'), icon: 'i-lucide-thumbs-down', onSelect: () => { stepping.value = 'decline' } }])
+  if (g.value.state === 'awarded') {
+    groups.push([
+      { label: t('fundraising.grant.record-payment'), icon: 'i-lucide-banknote', disabled: !data.value.accounts.length, onSelect: () => { paying.value = true } },
+      { label: t('fundraising.grant.step.close'), icon: 'i-lucide-archive', onSelect: () => { stepping.value = 'close' } },
+    ])
+  }
   if (g.value.state !== 'awarded') groups.push([{ label: t('fundraising.grant.step.withdraw'), icon: 'i-lucide-circle-x', color: 'error', onSelect: () => { stepping.value = 'withdraw' } }])
   return groups
 })
@@ -63,7 +72,7 @@ const facts = computed(() => g.value
       ...(g.value.decidedOn ? [{ label: t('fundraising.grant.decided-on'), value: day(g.value.decidedOn) }] : []),
     ]
   : [])
-const tabs = computed(() => [{ id: 'reports', label: t('fundraising.grant.reports') }, { id: 'details', label: t('fundraising.grant.details') }])
+const tabs = computed(() => [{ id: 'reports', label: t('fundraising.grant.reports') }, { id: 'payments', label: t('fundraising.grant.payments') }, { id: 'details', label: t('fundraising.grant.details') }])
 </script>
 
 <template>
@@ -95,6 +104,26 @@ const tabs = computed(() => [{ id: 'reports', label: t('fundraising.grant.report
           @changed="refresh()"
         />
       </template>
+      <template #tab-payments>
+        <EmptyState
+          v-if="!data?.payments.length"
+          icon="i-lucide-banknote"
+          :title="t('fundraising.grant.payments-empty')"
+          :description="t('fundraising.grant.payments-empty-help')"
+        />
+        <RecordList
+          v-else
+          :label="t('fundraising.grant.payments')"
+        >
+          <RecordListItem
+            v-for="p in data.payments"
+            :key="p.intentId"
+            icon="i-lucide-banknote"
+            :name="money(p.amountMinor, p.currency)"
+            :description="[dateTime(p.at), p.takenByName].filter(Boolean).join(' · ')"
+          />
+        </RecordList>
+      </template>
       <template #tab-details>
         <div class="space-y-6">
           <FactStrip :facts="facts" />
@@ -118,6 +147,13 @@ const tabs = computed(() => [{ id: 'reports', label: t('fundraising.grant.report
     <FundraisingGrantDialog
       :grant="editing"
       @close="editing = undefined"
+      @saved="refresh()"
+    />
+    <FundraisingGrantPaymentDialog
+      v-if="g"
+      v-model:open="paying"
+      :grant="g"
+      :accounts="data?.accounts ?? []"
       @saved="refresh()"
     />
     <FundraisingGrantStepDialog
