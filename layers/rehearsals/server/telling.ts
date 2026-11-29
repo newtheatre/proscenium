@@ -40,7 +40,9 @@ async function tellAbout(unit: UnitView, type: 'rehearsals.call.yours' | 'rehear
   const to = await Promise.all(people.map(async p => ({ accountId: p.accountId, variables: { yours: await lineFor(text, p) } })))
   await notify(unit, type, { to, variables: about(callId, text.words), dedupeKey: `${type}:${callId}:v${version}`, subject: ['rehearsals.call', callId] })
   const named = sql`account_id IN (SELECT value FROM json_each(${ids(people.map(p => p.accountId))}))` // exact-account: ids read from these rows
-  unit.add(sql`UPDATE rehearsals_call_people SET told_version = ${version}, updated_at = ${nowMs()} WHERE call_id = ${callId} AND told_version < ${version} AND ${named}`)
+  // M1: a change shows as changed until it is seen again; a "cannot come" stands.
+  const unseen = type === 'rehearsals.call.changed' ? sql`, response = CASE WHEN response = 'seen' THEN 'none' ELSE response END` : sql``
+  unit.add(sql`UPDATE rehearsals_call_people SET told_version = ${version}${unseen}, updated_at = ${nowMs()} WHERE call_id = ${callId} AND told_version < ${version} AND ${named}`)
 }
 
 async function peopleOf(callId: string, where = sql``): Promise<(Person & { toldVersion: number })[]> {

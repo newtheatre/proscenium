@@ -2,7 +2,7 @@
 // rehearsal calls, who is called, their rooms through Spaces, and call sheets. The gate (RH-01 to
 // RH-04) is a call and its room booking saved, moved and cancelled together. This file grows with the build.
 import { z } from 'zod'
-import { ability, code, defineAbilities, defineModule, defineRecords, defineSettings, event, job, setting } from '#kit'
+import { ability, code, defineAbilities, defineModule, defineRecords, defineSettings, event, job, setting, task } from '#kit'
 import { tables } from './server/db/schema'
 import { CALL_KINDS, CALL_KIND_VOCABULARY, ROOM_LOST_REASONS } from './shared/states'
 import { notificationTopics, notificationTypes } from './notifications'
@@ -80,6 +80,11 @@ export default defineModule({
     'rehearsals.tell-changes': job({ payload: z.object({ callId: z.string() }), retries: 3 }),
   },
 
+  tasks: {
+    // Part 3's sweep: Done, expired drafts, reminders (N4) and the confirmation nudge (A2).
+    'rehearsals.sweep-calls': task({ every: '15m' }),
+  },
+
   contributes: {
     'core.vocabulary': [{
       id: CALL_KIND_VOCABULARY,
@@ -96,5 +101,7 @@ export default defineModule({
     'productions.workspace-tab': [{ id: 'rehearsals.rehearsals', ability: 'rehearsals.schedule.view', component: 'RehearsalsWorkspaceTab', order: 30 }],
     'core.notification-topic': notificationTopics,
     'core.notification-type': notificationTypes,
+    // V4: each person's own published calls in core's one calendar feed, titled by production and kind only.
+    'core.calendar-feed': [{ id: 'rehearsals.calls', file: 'calls', from: ['core_productions.title', 'core_terms.label', 'core_venues.name', 'core_spaces.name'] }],
   },
 })

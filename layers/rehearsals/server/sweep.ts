@@ -1,0 +1,75 @@
+// The sweep (part 3, "Sweeps and reminders"), every 15 minutes: finished calls become Done, long-past
+// drafts go, and the people called are reminded (N4) and nudged (A2). Each step is safe to repeat.
+import { sql } from 'drizzle-orm'
+import { all, nowMs, useSetting, type UnitView } from '#kit'
+import { notify } from '#modules/core'
+import { giveUpRoom } from './rooms'
+import { callTexts, lineFor, type Person } from './telling'
+
+const NUDGE_BEFORE = 48 * 3_600_000 // not-policy: rule A2's 48 hours
+
+/** Published calls whose end has passed become Done. */
+async function finish(unit: UnitView, at: number): Promise<number> {
+  const ended = await all<{ id: string }>('SELECT id FROM rehearsals_calls WHERE state = \'published\' AND ends_at <= ? ORDER BY id', at)
+  if (!ended.length) return 0
+  unit.add(sql`UPDATE rehearsals_calls SET state = 'done', updated_at = ${at} WHERE state = 'published' AND ends_at <= ${at}`)
+  unit.audit(ended.map(c => ({ action: 'update' as const, record: ['rehearsals.call', c.id] as [string, string], detail: { state: 'done' } })))
+  return ended.length
+}
+
+/** A draft whose start passed more than rehearsals.drafts.expire-after ago is deleted with its room booking. */
+async function expire(unit: UnitView, at: number): Promise<number> {
+  const cutoff = at - (await useSetting('rehearsals.drafts.expire-after') as number) * 1000 // not-policy: seconds to milliseconds
+  const drafts = await all<{ id: string }>('SELECT id FROM rehearsals_calls WHERE state = \'draft\' AND starts_at < ? ORDER BY id', cutoff)
+  if (!drafts.length) return 0
+  for (const d of drafts) await giveUpRoom(unit, d.id, null)
+  const gone = sql`call_id IN (SELECT id FROM rehearsals_calls WHERE state = 'draft' AND starts_at < ${cutoff})`
+  unit.add(sql`DELETE FROM rehearsals_call_units WHERE ${gone}`)
+  unit.add(sql`DELETE FROM rehearsals_call_people WHERE ${gone}`)
+  unit.add(sql`DELETE FROM rehearsals_calls WHERE state = 'draft' AND starts_at < ${cutoff}`)
+  unit.audit(drafts.map(d => ({ action: 'delete' as const, record: ['rehearsals.call', d.id] as [string, string], detail: { expired: true } })))
+  return drafts.length
+}
+
+interface Due { call_id: string, account_id: string, from_at: number | null, until_at: number | null, called_at: number }
+
+/** Messages of one type to people grouped by call, each with their own line about it. */
+async function tellEach(unit: UnitView, type: string, due: Due[], key: (d: Due) => string): Promise<void> {
+  const byCall = new Map<string, Due[]>()
+  for (const d of due) byCall.set(d.call_id, [...byCall.get(d.call_id) ?? [], d])
+  const texts = await callTexts([...byCall.keys()])
+  for (const [callId, people] of byCall) {
+    const text = texts.get(callId)!
+    const to = await Promise.all(people.map(async (d) => {
+      const person: Person = { accountId: d.account_id, fromAt: d.from_at, untilAt: d.until_at }
+      return { accountId: d.account_id, dedupeKey: key(d), variables: { yours: await lineFor(text, person) } }
+    }))
+    const w = text.words
+    await notify(unit, type, { to, variables: { production: w.production, call: w.call, when: w.when, slug: w.slug, callId }, subject: ['rehearsals.call', callId] })
+  }
+}
+
+const DUE = `SELECT p.call_id, p.account_id, p.from_at, p.until_at, coalesce(p.from_at, c.starts_at) AS called_at
+  FROM rehearsals_call_people p JOIN rehearsals_calls c ON c.id = p.call_id WHERE c.state = 'published'`
+
+/** N4: everyone called, rehearsals.reminders.before their own call time; zero sends none. */
+async function remind(unit: UnitView, at: number): Promise<number> {
+  const before = (await useSetting('rehearsals.reminders.before') as number) * 1000 // not-policy: seconds to milliseconds
+  if (before <= 0) return 0
+  const due = await all<Due>(`${DUE} AND coalesce(p.from_at, c.starts_at) > ? AND coalesce(p.from_at, c.starts_at) <= ? ORDER BY p.call_id, p.account_id`, at, at + before)
+  await tellEach(unit, 'rehearsals.call.reminder', due, d => `reminder:${d.call_id}:${d.called_at}`)
+  return due.length
+}
+
+/** A2: with rehearsals.calls.ask-to-confirm on, one nudge to each person who has not answered 48 hours before. */
+async function nudge(unit: UnitView, at: number): Promise<number> {
+  if (!await useSetting('rehearsals.calls.ask-to-confirm')) return 0
+  const due = await all<Due>(`${DUE} AND p.response = 'none' AND c.starts_at > ? AND c.starts_at <= ? ORDER BY p.call_id, p.account_id`, at, at + NUDGE_BEFORE)
+  await tellEach(unit, 'rehearsals.call.confirm-nudge', due, d => `nudge:${d.call_id}`)
+  return due.length
+}
+
+export async function sweep(unit: UnitView): Promise<{ done: number, expired: number, reminded: number, nudged: number }> {
+  const at = nowMs()
+  return { done: await finish(unit, at), expired: await expire(unit, at), reminded: await remind(unit, at), nudged: await nudge(unit, at) }
+}

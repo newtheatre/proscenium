@@ -43,6 +43,33 @@ export const notificationTypes = [{
   variables: aboutCall,
   wording: { 'en-GB': { subject: 'No longer called: {{ call }}, {{ when }}', body: 'You are no longer called to **{{ call }}** for {{ production }} on {{ when }}.', action: 'See the schedule' } },
 }, {
+  // N4: before the person's own call time.
+  id: 'rehearsals.call.reminder',
+  category: 'optional' as const,
+  ...members,
+  topic: 'rehearsals.calls',
+  link: callLink,
+  variables: { ...aboutCall, yours: text },
+  wording: { 'en-GB': { subject: 'Reminder: {{ call }}, {{ when }}', body: 'A reminder that you are called to **{{ call }}** for {{ production }}.\n\n{{ yours }}', action: 'Open the call' } },
+}, {
+  // A2: no answer 48 hours before, when the theatre asks people to confirm.
+  id: 'rehearsals.call.confirm-nudge',
+  category: 'optional' as const,
+  ...members,
+  topic: 'rehearsals.calls',
+  link: callLink,
+  variables: { ...aboutCall, yours: text },
+  wording: { 'en-GB': { subject: 'Please confirm: {{ call }}, {{ when }}', body: 'Please say you have seen your call to **{{ call }}** for {{ production }}, or tell the stage manager you cannot make it.\n\n{{ yours }}', action: 'Answer' } },
+}, {
+  // A1: someone called says they cannot come; it does not change who is called.
+  id: 'rehearsals.manager.cannot-come',
+  category: 'optional' as const,
+  ...members,
+  topic: 'rehearsals.calls',
+  link: callLink,
+  variables: { ...aboutCall, person: text, note: text },
+  wording: { 'en-GB': { subject: 'Cannot come: {{ person }}, {{ call }}', body: '{{ person }} cannot make **{{ call }}** ({{ production }}, {{ when }}).\n\n{{ note }}\n\nThey are still called; you decide what changes.', action: 'Open the call' } },
+}, {
   // B5: a call's room was declined, expired, bumped or cancelled; the people called are not told.
   id: 'rehearsals.manager.room-lost',
   category: 'transactional' as const,
