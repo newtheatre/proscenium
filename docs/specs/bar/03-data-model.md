@@ -264,7 +264,7 @@ bar\_tabs: realm by row (`members` for a staff tab, `audience` for a floating ta
 | `holder_email` | `col.email` | nullable; floating tabs only | personal | erase | Where the receipt is sent. Cleared in the batch that records `receipt_sent_at` |
 | `holder_email_digest` | text | nullable; indexed | personal | erase | The core's `addressDigest(address, 'bar.tab-receipt')`. Stays after the address is cleared, and shows the tab to the account whose verified address matches (part 3) |
 | `receipt_sent_at` | timestamp | nullable | internal | keep |  |
-| `state` | text | one of open, settling, settled, written\_off, joined | internal | keep | settled and written\_off are final. A joined tab takes no charges and is never paid by itself: its sales are paid, or left unpaid, with the tab it was joined to |
+| `state` | text | one of open, settling, settled, written\_off, joined | internal | keep | settled and written\_off are final. A joined tab leaves that state only when the merge that joined it is undone, to open, settled or written\_off. A joined tab takes no charges and is never paid by itself: its sales are paid, or left unpaid, with the tab it was joined to |
 | `limit_minor` | minor units | nullable; above 0 | internal | keep | Copied when opened from `bar.tabs.staff-limit` or `bar.tabs.limit`; null when that setting is 0. A person with `bar.tab.write-off` may raise a floating tab's |
 | `total_minor` | minor units | not null, at least 0; trigger-kept | internal | keep | The sum of the bar sales charged to it |
 | `currency` | currency | not null | internal | keep |  |
@@ -272,6 +272,7 @@ bar\_tabs: realm by row (`members` for a staff tab, `audience` for a floating ta
 | `opened_by` | account (actor, alias) | not null | internal | keep | The seller, or the holder when a staff tab opened itself by self-service |
 | `closed_by` | account (actor, alias) | nullable | internal | keep | Who settled it or wrote it off |
 | `joined_to` | ref bar\_tabs | nullable; set exactly when the state is joined | internal | keep | The staff tab this one was joined to when two accounts were merged |
+| `joined_by_merge` | text | nullable; set only while the state is joined | internal | keep | The account merge that joined it, so undoing that merge finds it (part 5, `core.merge-handler`) |
 | `opened_at`, `closed_at` | timestamp |  | internal | keep |  |
 | `write_off_reason_term` | text | nullable; vocabulary `bar.write-off-reason` | internal | keep | Required when written off |
 
