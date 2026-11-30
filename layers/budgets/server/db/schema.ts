@@ -254,6 +254,9 @@ export const claimItems = defineTable('budgets_claim_items', {
   noReceiptReason: col.freeText(text('no_receipt_reason'), kept),
   approvedMinor: col.minor('approved_minor'),
   partReason: col.freeText(text('part_reason'), kept),
+  // BC-45: a code from finance_tax_codes and the VAT within the amount; none for a theatre not registered.
+  taxCode: col.internal(text('tax_code').notNull().default('none')),
+  taxMinor: col.minor('tax_minor').notNull().default(0),
   sortOrder: col.internal(integer('sort_order').notNull()),
   createdAt: col.createdAt(),
   updatedAt: col.updatedAt(),

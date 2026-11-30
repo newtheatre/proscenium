@@ -9,6 +9,7 @@ import optionsGet from '../../server/api/fundraising/grants/options.get'
 import listPost from '../../server/api/fundraising/grants/index.post'
 import oneGet from '../../server/api/fundraising/grants/[id]/index.get'
 import onePatch from '../../server/api/fundraising/grants/[id]/index.patch'
+import companyGrants from '../../server/api/fundraising/companies/[id]/grants.get'
 
 const NOV_29 = Date.UTC(2026, 10, 29, 12) // not-policy: a test's moment
 const handle = server({
@@ -16,6 +17,7 @@ const handle = server({
   'POST /api/fundraising/grants': listPost,
   'GET /api/fundraising/grants/:id': oneGet,
   'PATCH /api/fundraising/grants/:id': onePatch,
+  'GET /api/fundraising/companies/:id/grants': companyGrants,
 })
 const lead = person(['fundraising.grant.manage'])
 
@@ -57,6 +59,13 @@ describe('a grant funder from Companies', () => {
     expect((await req('GET', `/api/fundraising/grants/${id}`)).body.grant).toMatchObject({ funderCompanyId: trust, funderName: 'Arts Trust' })
     expect((await req('PATCH', `/api/fundraising/grants/${id}`, fields({ funderCompanyId: null, funderName: 'A typed funder' }))).status).toBe(200)
     expect((await req('GET', `/api/fundraising/grants/${id}`)).body.grant).toMatchObject({ funderCompanyId: null, funderName: 'A typed funder' })
+  })
+
+  it('lists the applications made to a company on its Grants tab', async () => {
+    const id = (await req('POST', '/api/fundraising/grants', fields({ title: 'Studio seating' }))).body.grantId
+    const listed = (await req('GET', `/api/fundraising/companies/${trust}/grants`)).body.grants
+    expect(listed).toContainEqual(expect.objectContaining({ id, title: 'Studio seating', funderName: 'Arts Trust' }))
+    expect((await req('GET', '/api/fundraising/companies/cmp_other/grants')).body.grants).toEqual([])
   })
 
   it('refuses a company that is not there', async () => {

@@ -9,7 +9,8 @@ import createProduction from '../../../core/server/api/core/productions/index.po
 import addPerformance from '../../../core/server/api/core/productions/[id]/performances/index.post'
 import schedulePerformance from '../../../core/server/api/core/performances/[id]/schedule.post'
 import createVenue from '../../../core/server/api/core/venues/index.post'
-import { inContext, person, rows, server, setModule, testAccess } from '../../../../tests/integration/helpers'
+import { readMeasure } from '#modules/core'
+import { call, inContext, person, rows, server, setModule, testAccess } from '../../../../tests/integration/helpers'
 import billing from '../../server/contributions/core.public-lines/billing'
 import materialsSource from '../../server/contributions/productions.schedule-entry/materials'
 import { estimateRoyalties } from '../../server/licence-return'
@@ -22,6 +23,7 @@ import feePatch from '../../server/api/productions/[id]/licences/[licence]/fees/
 import materialsPost from '../../server/api/productions/[id]/licences/[licence]/materials/index.post'
 import returnGet from '../../server/api/productions/[id]/licences/[licence]/return.get'
 import returnPost from '../../server/api/productions/[id]/licences/[licence]/return.post'
+import oneReport from '../../../reports/server/api/reports/definitions/[id]/index.get'
 
 const handle = server({
   'POST /api/core/productions': createProduction,
@@ -36,6 +38,7 @@ const handle = server({
   'POST /api/productions/:id/licences/:licence/materials': materialsPost,
   'GET /api/productions/:id/licences/:licence/return': returnGet,
   'POST /api/productions/:id/licences/:licence/return': returnPost,
+  'GET /api/reports/definitions/:id': oneReport,
 })
 const producer = person(['core.production.create', 'core.performance.schedule', 'core.venue.manage', 'productions.licence.manage'])
 const NOW = Date.UTC(2027, 0, 10, 12)
@@ -130,6 +133,36 @@ describe('the royalty return (PD-26)', () => {
     expect((await fees(p))[0]).toMatchObject({ amountMinor: 13_000, estimated: false })
     expect((await req('GET', `/api/productions/${p}/licences/${id}/return`)).body.panel).toMatchObject({ sent: true, totalMinor: 13_000 })
     expect((await req('POST', `/api/productions/${p}/licences/${id}/return`, { figures: {} })).status).toBe(409)
+  })
+
+  it('gives each performance\'s figure and royalty to Reports, from the sent return or the live terms', async () => {
+    const reader = person(['productions.licence.view'])
+    const read = (id: string, p: string) => inContext(() => readMeasure(`productions.${id}`, { from: '2027-02-01', to: '2027-03-31', by: ['performance'], scope: { production: p } }, reader), reader)
+    const byPerformance = (answer: { state: string, rows?: { keys: { performance?: string }, value: number }[] }) =>
+      Object.fromEntries((answer.rows ?? []).map(r => [r.keys.performance, r.value]))
+    const flat = await production()
+    const one = await performance(flat, Date.UTC(2027, 1, 20, 19))
+    const two = await performance(flat, Date.UTC(2027, 1, 21, 19))
+    await granted(flat, { feeBasis: 'per-performance', flatMinor: 7500 })
+    expect(byPerformance(await read('royalty-due', flat))).toEqual({ [one]: 7500, [two]: 7500 })
+    expect(byPerformance(await read('licensed-figure', flat))).toEqual({})
+
+    const p = await production()
+    const first = await performance(p, Date.UTC(2027, 2, 10, 19))
+    const second = await performance(p, Date.UTC(2027, 2, 11, 19))
+    const id = await granted(p, { feeBasis: 'royalty-with-minimum', royaltyBp: 1000, minimumMinor: 5000, royaltyMeasure: 'box-office.gross' })
+    setClock(Date.UTC(2027, 2, 12, 12))
+    expect((await req('POST', `/api/productions/${p}/licences/${id}/return`, { figures: { [first]: 80_000, [second]: 20_000 } })).status).toBe(200)
+    expect(byPerformance(await read('licensed-figure', p))).toEqual({ [first]: 80_000, [second]: 20_000 })
+    expect(byPerformance(await read('royalty-due', p))).toEqual({ [first]: 8000, [second]: 5000 })
+    expect(await read('royalty-due', p)).toMatchObject({ rows: [{ currency: 'GBP' }, { currency: 'GBP' }] })
+
+    await setModule('reports', true)
+    await setModule('box-office', true)
+    const report = await call(handle, 'GET', `/api/reports/definitions/productions.licensing-return?scope=production:${p}`, { actor: person(['reports.report.view', 'productions.licence.view', 'box-office.report.view']) })
+    const body = await report.json() as { breakdown: string, columns: { id: string, readable: boolean }[] }
+    expect(report.status, JSON.stringify(body)).toBe(200)
+    expect(body.columns.map(c => [c.id, c.readable])).toEqual([['box-office.tickets-sold', true], ['productions.licensed-figure', true], ['productions.royalty-due', true]])
   })
 
   it('moves an estimated line with the return date and announces only a change', async () => {

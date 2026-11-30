@@ -5,6 +5,7 @@ import { myRequests, offeredLines } from '../../requests'
 import { payRoutes } from '../../claims'
 import { myClaims } from '../../claims-mine'
 import { listCategories } from '../../categories'
+import { claimTaxCodes } from '../../claim-vat'
 
 export default defineRoute({ ability: 'signed-in', rateLimit: 'default' }, async (_event, { actor }) => {
   const canClaim = (await can(actor, 'budgets.claim.make')).allowed
@@ -19,5 +20,6 @@ export default defineRoute({ ability: 'signed-in', rateLimit: 'default' }, async
     lines: await offeredLines(),
     routes: await payRoutes(),
     categories: (await listCategories()).filter(c => !c.archivedAt).map(c => ({ id: c.id, name: c.name, description: c.description })),
+    taxCodes: await claimTaxCodes(),
   }
 })

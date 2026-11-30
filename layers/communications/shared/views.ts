@@ -23,7 +23,15 @@ export interface ListDetail extends ListSummary {
 
 export interface Wording { id: string, locale: string, version: number, text: string, createdAt: number }
 
-export interface ListPage { list: ListDetail, locked: boolean, canManage: boolean, wordings: Wording[] }
+export interface ListPage {
+  list: ListDetail
+  locked: boolean
+  canManage: boolean
+  canSeeSubscribers: boolean
+  canManageSubscribers: boolean
+  canExport: boolean
+  wordings: Wording[]
+}
 
 /** A source's parameter, as the picker draws it. */
 export type SourceParameter
@@ -89,4 +97,16 @@ export interface SignupList {
   description: string | null
   side: Side
   wording: string | null
+}
+
+/** One row of S8 Subscribers. */
+export interface SubscriberRow {
+  id: string
+  accountId: string | null
+  /** The account's name, or for someone who joined signed out, the address. */
+  name: string
+  byAddress: boolean
+  state: SubscriptionState
+  source: string
+  since: number
 }

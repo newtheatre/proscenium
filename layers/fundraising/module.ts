@@ -377,6 +377,8 @@ export default defineModule({
       { id: 'fundraising.production', record: 'core.production', ability: 'fundraising.campaign.manage', component: 'FundraisingProductionTab', order: 60 },
       { id: 'fundraising.production-grants', record: 'core.production', ability: 'fundraising.grant.view', component: 'FundraisingProductionGrants', order: 61 },
       { id: 'fundraising.company-sponsorships', record: 'companies.company', ability: 'fundraising.sponsorship.view', component: 'FundraisingCompanySponsorships', order: 50 },
+      { id: 'fundraising.company-grants', record: 'companies.company', ability: 'fundraising.grant.view', component: 'FundraisingCompanyGrants', order: 51 },
+      { id: 'fundraising.account-giving', record: 'core.account', ability: 'fundraising.donation.view', component: 'FundraisingAccountGiving', order: 45 },
     ],
     // S4: a sponsor's logo, shown on the supporters page and the production it covers (FR-33).
     'core.file-slot': [
