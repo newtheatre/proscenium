@@ -265,3 +265,12 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **What counts.** A campaign with `count_gift_aid` on adds Gift Aid to raised on each of its gifts that is eligible, claimed or adjusted: the gift less refunds, times `fundraising.gift-aid.rate-percent`, rounded down. Gifts with no Gift Aid, or refused it, add nothing; a campaign with the flag off is as before.
 - **Where.** The campaign's console page and list, the Support us pages, a production's open campaigns, the target check (K2) and the `fundraising.campaign-raised` figure all use the same sum.
 - **Deviations.** Claimed Gift Aid is counted at today's rate, not read from the claim lines, so raised moves if the rate changes; the rate has been 25% since 2008.
+
+## A person's Giving tab and a funder's Grants tab: FR-17 and FR-49 (30 November 2026)
+
+- **Giving on an account (FR-17).** A person's page gains a Giving tab for holders of `fundraising.donation.view`: their received and refunded gifts, merged accounts included, each opening its own page. Their Gift Aid declarations show under it only for holders of `fundraising.declaration.view`.
+- **Grants on a company.** A company's page gains a Grants tab for holders of `fundraising.grant.view`, listing the applications that name it as funder, as the production's tab does.
+
+## Search (30 November 2026)
+
+- **Sources.** Four `core.search-source` entries, console only, as part 5: gifts by reference or donor (`fundraising.donation.view`), campaigns by title or slug (`fundraising.campaign.manage`), sponsorships by sponsor (`fundraising.sponsorship.view`) and grant applications by title or funder (`fundraising.grant.view`). Each answers up to 20 ids, newest first, for the record resolvers to show.

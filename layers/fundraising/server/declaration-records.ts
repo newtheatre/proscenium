@@ -2,6 +2,7 @@
 // gifts it covers, a paper form entered, and ending or superseding one. A declaration is never edited.
 import { z } from 'zod'
 import { all, first, nowMs, refuse, today, type Actor, type UnitView } from '#kit'
+import { accountScopeSql } from '#kit/accounts'
 import { fileUrl, notify, notifyAddress } from '#modules/core'
 import { ENDING_REASONS } from './db/schema'
 import { declarationFields, declarationWording, declare } from './declarations'
@@ -40,6 +41,11 @@ export async function listDeclarations(q?: string): Promise<DeclarationLine[]> {
     `SELECT ${LINE} ${FROM}
       WHERE (? IS NULL OR replace(lower(d.first_name || d.last_name), ' ', '') LIKE ? OR replace(lower(coalesce(d.postcode, '')), ' ', '') LIKE ?)
       ORDER BY d.made_on DESC, d.created_at DESC LIMIT ${PAGE}`, like, like, like)
+}
+
+/** A person's declarations, merged accounts included, for the Giving tab on their account. */
+export async function declarationsOf(accountId: string): Promise<DeclarationLine[]> {
+  return all<DeclarationLine>(`SELECT ${LINE} ${FROM} WHERE d.account_id IN (${accountScopeSql('?1')}) ORDER BY d.made_on DESC, d.created_at DESC LIMIT ${PAGE}`, accountId)
 }
 
 /** C10: one declaration, its wording version, what it replaced or was replaced by, and the gifts it covers. */

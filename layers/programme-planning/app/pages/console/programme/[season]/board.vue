@@ -1,5 +1,5 @@
 <!-- The board (screen 3, PP-03): one operating day at a time, spaces across and time down, with the
-     tray beside it. The days come fourteen at a time in one read; the tabs pick a day within them and
+     tray beside it; or the Season view (screen 4), spaces against every day with the offered slots. The days come fourteen at a time in one read; the tabs pick a day within them and
      Earlier and Later move to the next fourteen. Entries are decided from the tray and dragged onto a
      space, or placed from their menu; a draft placement is dragged, or moved and removed from the
      day's list (PP-04, PP-07). Publish opens the review (PP-06). -->
@@ -15,6 +15,7 @@ definePageMeta({ layout: 'console' })
 interface Page { season: { id: string, slug: string, name: string }, plan: { id: string } | null, may: { manage: boolean, publish: boolean, viewEntries: boolean, manageEntries: boolean } }
 
 const { t } = useT()
+const warningWords = useWarningWords()
 const { dayBrief, dayLong } = useDates()
 const route = useRoute()
 const router = useRouter()
@@ -33,6 +34,7 @@ const { data: listed, refresh: refreshEntries } = await useAPI<{ entries: Entry[
   immediate: !!planId.value && !!page.value?.may.viewEntries,
 })
 const tray = computed(() => (listed.value?.entries ?? []).filter(e => e.inTray))
+const { view, views, showView, season, seasonStatus, seasonError, refreshSeason, slots, refreshSlots, slotting, slotEntry, toSlot } = await useSeasonView(() => planId.value, key)
 
 const day = computed(() => {
   const days = board.value?.days ?? []
@@ -41,11 +43,13 @@ const day = computed(() => {
 const tabs = computed(() => (board.value?.days ?? []).map(d => ({ value: d.day, label: d.label ? `${d.label}, ${dayBrief(d.day)}` : dayBrief(d.day) })))
 const go = (to: string | null) => { if (to) router.push({ query: { ...route.query, day: to } }) }
 
-const reload = () => Promise.all([refresh(), refreshEntries()])
+const reload = () => Promise.all([refresh(), refreshEntries(), refreshSeason(), refreshSlots()])
 const writes = usePlanBoard(() => planId.value, () => board.value?.plan.version, reload)
 const { decide, remove, rubOut, leave } = writes
 const { placed: placedToday, words: placedWords, targetOf, hostsFor } = usePlacedToday(() => board.value, () => day.value, () => tray.value)
-const { onDragEnd } = useBoardDrag(() => day.value, targetOf, writes)
+const { onDragEnd } = useBoardDrag(() => day.value, targetOf, writes, (e, host) => {
+  if (hostsFor(e.id).some(h => h.value === host)) joining.value = { ...e, host }
+})
 const sensors = [PointerSensor]
 // A drop-in needs no running time: it takes the day's opening hours (PP-19).
 const draggable = (e: Entry) => !!page.value?.may.manage && (!!e.minutes || e.shape === 'drop-in')
@@ -57,7 +61,7 @@ function open(to: PlaceTarget) {
   target.value = to
   placing.value = true
 }
-const joining = ref<{ id: string, title: string, pencil?: boolean } | null>(null)
+const joining = ref<{ id: string, title: string, host?: string, pencil?: boolean } | null>(null)
 const joiningOpen = computed({ get: () => !!joining.value, set: (v) => { if (!v) joining.value = null } })
 function entryActions(e: Entry): DropdownMenuItem[] {
   const opening = { label: t('programme-planning.entry-page.open'), icon: 'i-lucide-file-text', to: `/console/programme/entries/${e.id}` }
@@ -65,9 +69,11 @@ function entryActions(e: Entry): DropdownMenuItem[] {
 }
 function decisions(e: Entry): DropdownMenuItem[] {
   const withdraw = { label: t('programme-planning.decide.withdraw'), icon: 'i-lucide-undo-2', onSelect: () => decide(e, 'withdraw') }
+  const inSlot = slots.value.length ? [{ label: t('programme-planning.slot.place-in'), icon: 'i-lucide-calendar-range', onSelect: () => toSlot(e) }] : []
   if (e.state === 'accepted') {
     return [
       { label: t('programme-planning.placement.place'), icon: 'i-lucide-calendar-plus', onSelect: () => open({ kind: 'place', entryId: e.id, title: e.title }) },
+      ...inSlot,
       { label: t('programme-planning.line-up.open'), icon: 'i-lucide-list-ordered', onSelect: () => { joining.value = { id: e.id, title: e.title } } },
       withdraw,
     ]
@@ -103,7 +109,7 @@ function moves(p: Placed): DropdownMenuItem[] {
 // W11: each soft warning can be acknowledged once weighed, or the acknowledgement withdrawn.
 function acknowledging(p: Placed): DropdownMenuItem[] {
   return (p.item.placement?.warnings ?? []).filter(w => canAcknowledge(w.kind)).map((w) => {
-    const warning = t(`programme-planning.warnings.${w.kind}`)
+    const warning = warningWords(w)
     return w.acknowledged
       ? { label: t('programme-planning.acknowledge.withdraw', { warning }), icon: 'i-lucide-rotate-ccw', onSelect: () => writes.send('/acknowledgements', 'POST', { key: w.key, withdraw: true }, t('programme-planning.acknowledge.withdrawn', { warning, title: p.title })) }
       : { label: t('programme-planning.acknowledge.open', { warning }), icon: 'i-lucide-check-check', onSelect: () => { weighing.value = { key: w.key, warning, title: p.title } } }
@@ -165,85 +171,116 @@ useSeoMeta({ title: () => t('programme-planning.board.title-for', { season: page
             :draggable="draggable"
           />
 
-          <DataBoundary
-            :data="board"
-            :status="status"
-            :error="error"
-            @retry="refresh()"
-          >
-            <div
-              v-if="board && day"
-              class="space-y-4"
+          <div class="min-w-0 space-y-4">
+            <UTabs
+              :model-value="view"
+              :items="views"
+              :content="false"
+              size="sm"
+              class="w-fit"
+              :aria-label="t('programme-planning.season.views')"
+              @update:model-value="v => showView(String(v))"
+            />
+            <DataBoundary
+              v-if="view === 'season'"
+              :data="season"
+              :status="seasonStatus"
+              :error="seasonError"
+              @retry="refreshSeason()"
             >
-              <div class="flex flex-wrap items-center gap-2">
-                <UButton
-                  :label="t('programme-planning.board.earlier')"
-                  icon="i-lucide-chevron-left"
-                  color="neutral"
-                  variant="outline"
-                  size="sm"
-                  :disabled="!board.before"
-                  @click="go(board.before)"
-                />
-                <TabStrip class="min-w-0 flex-1">
-                  <UTabs
-                    :model-value="day.day"
-                    :items="tabs"
-                    :content="false"
-                    variant="link"
-                    :ui="{ list: 'overflow-x-auto overflow-y-hidden [scrollbar-width:none]', trigger: 'shrink-0', label: 'whitespace-nowrap overflow-visible' }"
-                    :aria-label="t('programme-planning.board.days')"
-                    @update:model-value="v => go(String(v))"
-                  />
-                </TabStrip>
-                <UButton
-                  :label="t('programme-planning.board.later')"
-                  trailing-icon="i-lucide-chevron-right"
-                  color="neutral"
-                  variant="outline"
-                  size="sm"
-                  :disabled="!board.after"
-                  @click="go(board.after)"
-                />
-              </div>
-              <h2 class="text-lg font-semibold text-highlighted">
-                {{ dayLong(day.day) }}
-              </h2>
               <EmptyState
-                v-if="!board.spaces.length"
+                v-if="season && !season.spaces.length"
                 :title="t('programme-planning.board.no-spaces.title')"
                 :description="t('programme-planning.board.no-spaces.description')"
                 icon="i-lucide-door-open"
               />
-              <ProgrammePlanningDayBoard
-                v-else
-                :day="day"
-                :spaces="board.spaces"
-                :occupancy="board.occupancy"
-                :movable="page?.may.manage"
+              <ProgrammePlanningSeasonBoard
+                v-else-if="season"
+                :season="season"
+                :slots="slots"
               />
-              <PageSection
-                v-if="placedToday.length"
-                :title="t('programme-planning.placement.today')"
+            </DataBoundary>
+            <DataBoundary
+              v-else
+              :data="board"
+              :status="status"
+              :error="error"
+              @retry="refresh()"
+            >
+              <div
+                v-if="board && day"
+                class="space-y-4"
               >
-                <RecordList flush>
-                  <RecordListItem
-                    v-for="p in placedToday"
-                    :key="p.item.record.id"
-                    :icon="p.hard ? 'i-lucide-octagon-x' : p.pencil ? 'i-lucide-pencil' : 'i-lucide-calendar'"
-                    :name="p.title"
-                    :description="placedWords(p)"
-                  >
-                    <RowActions
-                      v-if="placedActions(p).length"
-                      :items="placedActions(p)"
-                      :label="t('programme-planning.placement.actions', { title: p.title })"
+                <div class="flex flex-wrap items-center gap-2">
+                  <UButton
+                    :label="t('programme-planning.board.earlier')"
+                    icon="i-lucide-chevron-left"
+                    color="neutral"
+                    variant="outline"
+                    size="sm"
+                    :disabled="!board.before"
+                    @click="go(board.before)"
+                  />
+                  <TabStrip class="min-w-0 flex-1">
+                    <UTabs
+                      :model-value="day.day"
+                      :items="tabs"
+                      :content="false"
+                      variant="link"
+                      :ui="{ list: 'overflow-x-auto overflow-y-hidden [scrollbar-width:none]', trigger: 'shrink-0', label: 'whitespace-nowrap overflow-visible' }"
+                      :aria-label="t('programme-planning.board.days')"
+                      @update:model-value="v => go(String(v))"
                     />
-                  </RecordListItem>
-                </RecordList>
-              </PageSection>
-            </div>
-          </DataBoundary>
+                  </TabStrip>
+                  <UButton
+                    :label="t('programme-planning.board.later')"
+                    trailing-icon="i-lucide-chevron-right"
+                    color="neutral"
+                    variant="outline"
+                    size="sm"
+                    :disabled="!board.after"
+                    @click="go(board.after)"
+                  />
+                </div>
+                <h2 class="text-lg font-semibold text-highlighted">
+                  {{ dayLong(day.day) }}
+                </h2>
+                <EmptyState
+                  v-if="!board.spaces.length"
+                  :title="t('programme-planning.board.no-spaces.title')"
+                  :description="t('programme-planning.board.no-spaces.description')"
+                  icon="i-lucide-door-open"
+                />
+                <ProgrammePlanningDayBoard
+                  v-else
+                  :day="day"
+                  :spaces="board.spaces"
+                  :occupancy="board.occupancy"
+                  :movable="page?.may.manage"
+                />
+                <PageSection
+                  v-if="placedToday.length"
+                  :title="t('programme-planning.placement.today')"
+                >
+                  <RecordList flush>
+                    <RecordListItem
+                      v-for="p in placedToday"
+                      :key="p.item.record.id"
+                      :icon="p.hard ? 'i-lucide-octagon-x' : p.pencil ? 'i-lucide-pencil' : 'i-lucide-calendar'"
+                      :name="p.title"
+                      :description="placedWords(p)"
+                    >
+                      <RowActions
+                        v-if="placedActions(p).length"
+                        :items="placedActions(p)"
+                        :label="t('programme-planning.placement.actions', { title: p.title })"
+                      />
+                    </RecordListItem>
+                  </RecordList>
+                </PageSection>
+              </div>
+            </DataBoundary>
+          </div>
         </div>
       </DragDropProvider>
     </DataBoundary>
@@ -255,6 +292,15 @@ useSeoMeta({ title: () => t('programme-planning.board.title-for', { season: page
       :spaces="board.spaces"
       :target="target"
       :starts-at="startOf"
+      @saved="reload()"
+    />
+    <ProgrammePlanningSlotPlaceDialog
+      v-if="planId && board"
+      v-model:open="slotting"
+      :plan-id="planId"
+      :version="board.plan.version"
+      :slots="slots"
+      :entry="slotEntry"
       @saved="reload()"
     />
     <ProgrammePlanningLineUpDialog

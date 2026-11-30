@@ -1,6 +1,6 @@
 # 4. Interface
 
-Programme planning requires only core and the support module occupancy (question 1, decided (d)), uses `forms` and `companies`, and reaches every other module through services, events, points and facts as Foundations defines them. Because it must run with Companies, Festival, Spaces and Rehearsals switched off, it calls no service of theirs (Foundations' rule M3); they reach it through the five points it declares, and it reaches them through core's points.
+Programme planning requires only core and the support modules occupancy (question 1, decided (d)) and person-busy (W7), uses `forms` and `companies`, and reaches every other module through services, events, points and facts as Foundations defines them. Because it must run with Companies, Festival, Spaces and Rehearsals switched off, it calls no service of theirs (Foundations' rule M3); they reach it through the five points it declares, and it reaches them through core's points.
 
 ## The module
 
@@ -15,7 +15,7 @@ export default defineModule({
   manifest: 1,
   since: '0.9.0',
   stability: 'experimental',
-  requires: ['occupancy'],
+  requires: ['occupancy', 'person-busy'],
   uses: ['forms', 'companies'],
 
   settings, abilities, records, tables,
@@ -116,6 +116,7 @@ Payloads carry ids and enumerated values only. Every entry event is internal, be
 | `forms.field-type` | Forms | `programme-planning.offered-slot`, a picker of the plan's offered slots; `programme-planning.time-ranges`, can and cannot times inside the plan's range |
 | `forms.outcome-action` | Forms | `programme-planning.accept-entry` (rule E4), safe to run twice by its guard |
 | `forms.template` | Forms | "Call for proposals" and "Festival call", each with its bindings set |
+| `forms.source` | Forms | `programme-planning.offered-slot`: the offered slots of every plan not closed whose last day has not passed, named "<slot> · <space>" with the season beside it, so a call's "record" question can ask which slots a proposer would like (PP-17) |
 | `core.space-busy` | Core | Pencils, as yielding, labelled "Pencilled" to anyone who may not view the plan |
 | `core.person-busy` | Core | Pencils for an entry's people, advisory |
 | `core.vocabulary` | Core | `programme-planning.tech-need`, starting terms: blackout, piano, projector, sprung floor, haze allowed, live band, fly bars, wheelchair access to the stage |

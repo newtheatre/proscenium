@@ -4,7 +4,7 @@
 import { integer, text, check, index, primaryKey, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import { sql } from 'drizzle-orm'
 import { col, defineTable } from '#kit/db'
-import { ENTRY_KINDS, ENTRY_SHAPES, ENTRY_SOURCES, ENTRY_STATES, NEED_LEVELS, NOTICE_KINDS, PLAN_STATES, RIGHTS, WINDOW_KINDS, WITHDRAWN_REASONS } from '../../shared/plans'
+import { ENTRY_KINDS, ENTRY_SHAPES, ENTRY_SOURCES, ENTRY_STATES, NEED_LEVELS, NOTICE_KINDS, PERSON_ROLES, PLAN_STATES, RIGHTS, WINDOW_KINDS, WITHDRAWN_REASONS } from '../../shared/plans'
 
 const inList = (values: readonly string[]) => sql.raw(values.map(v => `'${v}'`).join(', '))
 const clock = (c: unknown) => sql`(${c} GLOB '[0-2][0-9]:[0-5][0-9]' AND ${c} <= '24:00')`
@@ -168,6 +168,35 @@ export const entryNeeds = defineTable('programme_planning_entry_needs', {
   ],
 })
 
+/** An entry's people (N2, W7). A contact is told about its slots while `told`; erasing the person deletes the row. */
+export const entryPeople = defineTable('programme_planning_entry_people', {
+  entryId: col.ref('programme_planning_entries'),
+  accountId: col.account('account_id', { role: 'subject', onMerge: 'handler' }),
+  role: col.internal(text('role', { enum: PERSON_ROLES }).notNull()),
+  told: col.internal(integer('told', { mode: 'boolean' }).notNull().default(true)),
+  createdAt: col.createdAt(),
+  updatedAt: col.updatedAt(),
+}, {
+  realm: 'members',
+  onErasure: 'delete-row',
+  extra: t => [
+    primaryKey({ columns: [t.entryId, t.accountId] }),
+    index('programme_planning_entry_people_account').on(t.accountId),
+    check('programme_planning_entry_people_role', sql`${t.role} IN (${inList(PERSON_ROLES)})`),
+  ],
+})
+
+/** What a company merge moved (Companies' G5), so its undo puts back exactly those entries. */
+export const companyMoves = defineTable('programme_planning_company_moves', {
+  mergeId: col.internal(text('merge_id').notNull()),
+  entryId: col.ref('programme_planning_entries'),
+  createdAt: col.createdAt(),
+}, {
+  realm: 'operational',
+  subject: 'none',
+  extra: t => [primaryKey({ columns: [t.mergeId, t.entryId] })],
+})
+
 /** An entry's choices among a call's offered slots, 1 being its first. */
 export const slotChoices = defineTable('programme_planning_slot_choices', {
   entryId: col.ref('programme_planning_entries'),
@@ -283,4 +312,4 @@ export const notices = defineTable('programme_planning_notices', {
   ],
 })
 
-export const tables = { plans, entries, placements, offeredSlots, entryWindows, entryNeeds, slotChoices, spaceProfiles, spaceFeatures, pencils, acknowledgements, notices }
+export const tables = { plans, entries, placements, offeredSlots, entryWindows, entryNeeds, entryPeople, companyMoves, slotChoices, spaceProfiles, spaceFeatures, pencils, acknowledgements, notices }

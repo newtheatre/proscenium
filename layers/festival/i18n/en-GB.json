@@ -81,7 +81,7 @@
   "festival.opening.title": "Opening",
   "festival.opening.description": "When the timetable becomes public.",
   "festival.opens.label": "The timetable opens",
-  "festival.opens.help": "Until the programme can be published from the scheduling board, announce the festival by hand.",
+  "festival.opens.help": "When the programme is published, the festival is announced if its season is published and it has a day. Otherwise announce it by hand.",
   "festival.opens.manual": "By hand",
   "festival.opens.with-plan": "When the programme is published",
   "festival.opens.at-time": "At a set time",
@@ -414,5 +414,6 @@
   "festival.map.remove": "Take the map down",
   "festival.map.used": "The map is up.",
   "festival.map.removed": "The map is taken down.",
-  "festival.map.open-full": "Open the map full size"
+  "festival.map.open-full": "Open the map full size",
+  "festival.site.venue-mark": "In {festival}"
 }

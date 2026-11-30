@@ -3,6 +3,7 @@
 // contributor that fails is treated as not applying, so the theatre's own site always shows.
 import { usePoint } from '#kit'
 import type { PageSection } from './points/page-section'
+import type { VenueMark, VenueMarks } from './points/venue-mark'
 import type { FrontPage, MenuEntry, ProductionAddress, SiteMenu } from './points/site-shape'
 
 export interface ShownSection { id: string, component: string }
@@ -30,6 +31,17 @@ export async function sectionsFor(point: 'public-site.production-section' | 'pub
     if (await holds(() => s.value.appliesTo(id))) shown.push({ id: s.id, component: s.value.component })
   }
   return shown
+}
+
+/** Each venue's marks from every contributor, in manifest order; a contributor that fails marks nothing. */
+export async function venueMarks(venueIds: string[]): Promise<Map<string, VenueMark[]>> {
+  const out = new Map(venueIds.map(id => [id, [] as VenueMark[]]))
+  if (!venueIds.length) return out
+  for (const c of await usePoint<VenueMarks>('public-site.venue-mark')) {
+    const found = await c.value.marks(venueIds).catch(() => ({} as Record<string, VenueMark>))
+    for (const [id, mark] of Object.entries(found)) out.get(id)?.push(mark)
+  }
+  return out
 }
 
 /** Every contributor of a point that applies now, in manifest order. */

@@ -184,6 +184,13 @@ export default defineModule({
     // FR-02: a gift is its own part of a payment.
     'payments.settlement': [{ id: 'fundraising' }],
     'payments.checkout-extra': [{ id: 'fundraising' }],
+    // The command palette's searches (spec 05).
+    'core.search-source': [
+      { id: 'fundraising.donations', record: 'fundraising.donation', ability: 'fundraising.donation.view', route: '/api/fundraising/search/donations', shells: ['console'] },
+      { id: 'fundraising.campaigns', record: 'fundraising.campaign', ability: 'fundraising.campaign.manage', route: '/api/fundraising/search/campaigns', shells: ['console'] },
+      { id: 'fundraising.sponsorships', record: 'fundraising.sponsorship', ability: 'fundraising.sponsorship.view', route: '/api/fundraising/search/sponsorships', shells: ['console'] },
+      { id: 'fundraising.grants', record: 'fundraising.grant', ability: 'fundraising.grant.view', route: '/api/fundraising/search/grants', shells: ['console'] },
+    ],
     'core.record-resolver': [{ id: 'fundraising.fund', file: 'fund' }, { id: 'fundraising.campaign', file: 'campaign' }, { id: 'fundraising.donation', file: 'donation' }, { id: 'fundraising.claim', file: 'claim' }, { id: 'fundraising.sponsorship', file: 'sponsorship' }, { id: 'fundraising.collection', file: 'collection' }, { id: 'fundraising.grant', file: 'grant' }],
     'core.vocabulary': [{
       id: 'fundraising.sponsor-level',
@@ -370,6 +377,8 @@ export default defineModule({
       { id: 'fundraising.production', record: 'core.production', ability: 'fundraising.campaign.manage', component: 'FundraisingProductionTab', order: 60 },
       { id: 'fundraising.production-grants', record: 'core.production', ability: 'fundraising.grant.view', component: 'FundraisingProductionGrants', order: 61 },
       { id: 'fundraising.company-sponsorships', record: 'companies.company', ability: 'fundraising.sponsorship.view', component: 'FundraisingCompanySponsorships', order: 50 },
+      { id: 'fundraising.company-grants', record: 'companies.company', ability: 'fundraising.grant.view', component: 'FundraisingCompanyGrants', order: 51 },
+      { id: 'fundraising.account-giving', record: 'core.account', ability: 'fundraising.donation.view', component: 'FundraisingAccountGiving', order: 45 },
     ],
     // S4: a sponsor's logo, shown on the supporters page and the production it covers (FR-33).
     'core.file-slot': [

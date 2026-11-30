@@ -17,8 +17,8 @@ export type PostingKind = 'sale' | 'refund' | 'fee' | 'payout' | 'recognition' |
 export const PURPOSES = ['expense', 'disbursement', 'bill', 'invoice', 'credit_note', 'write_off'] as const
 export type PostingPurpose = typeof PURPOSES[number]
 
-/** The modules that may write entries for another module's part: Payments (a payment) and Invoices (an invoice line) (F-A1). */
-export const COLLECTORS: readonly string[] = ['payments', 'invoicing']
+/** The modules that may write entries for another module's account: Payments, Invoices (F-A1) and Budgets for a claim's VAT (BC-45). */
+export const COLLECTORS: readonly string[] = ['payments', 'invoicing', 'budgets']
 
 /** An account by id, or by the system key a module declared (and, for a scoped account, its scope). */
 export type AccountRef = string | { key: string, scope?: string }
@@ -190,7 +190,7 @@ export async function postEntries(unit: UnitView, posting: PostingInput): Promis
     const owner = entry.forModule ?? posting.source.module
     const manual = posting.source.module === 'finance' && (posting.kind === 'correction' || posting.kind === 'opening')
     if (entry.forModule && entry.forModule !== posting.source.module && !COLLECTORS.includes(posting.source.module))
-      throw new Refusal('finance.entry.wrong-module', `Only Payments and Invoices post entries on behalf of another module (posting ${posting.key}).`, { status: 500 })
+      throw new Refusal('finance.entry.wrong-module', `Only Payments, Invoices and Budgets post entries on behalf of another module (posting ${posting.key}).`, { status: 500 })
     if (!manual && resolved[i]!.module !== owner)
       throw new Refusal('finance.entry.wrong-module', `${owner} cannot post to an account that belongs to ${resolved[i]!.module}.`, { status: 500 })
   })
