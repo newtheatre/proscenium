@@ -139,17 +139,11 @@ async function move(term: Term, to: number) {
   if (!await run(() => api('/order', 'PUT', { ids: next.map(t => t.id) }))) await refresh()
 }
 // On a handle the arrow keys move the row one place, and the handle keeps the focus.
-async function onHandleKey(event: KeyboardEvent, id: string, at: number, moveTo: (to: number) => Promise<void>) {
-  const by = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0
+function onHandleKey(event: KeyboardEvent, id: string, at: number, moveTo: (to: number) => Promise<void>): Promise<void> | undefined {
+  const by = handleKeyMove(event)
   if (!by) return
   event.preventDefault()
-  const focus = () => document.querySelector<HTMLElement>(`[data-drag-handle="${id}"]`)?.focus()
-  const saving = moveTo(at + by)
-  await nextTick()
-  focus()
-  await saving
-  await nextTick()
-  focus()
+  return moveKeepingFocus(id, () => moveTo(at + by))
 }
 
 const retire = (term: Term) => run(() => api(`/terms/${term.id}/retire`, 'POST'), t('core.vocabulary-terms.retired-toast', { label: term.label }), () => api(`/terms/${term.id}/restore`, 'POST'))
