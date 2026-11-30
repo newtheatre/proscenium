@@ -215,3 +215,11 @@ Training declares the fact `training.practice-open` on Practice's record type `c
 - **Deviation.** The fact has no holders list: nothing asks who may practise a scenario.
 
 `tests/integration/practice-open.test.ts` covers viewers, courses in preparation and retired, trainers, records and a version that drops the scenario.
+
+## Default access for members and rostered volunteers (part 6, TR-53), 30 November 2026
+
+Training offers `training.course.view` and `training.place.book` to core's fact `core.member` and to Front of house's `front-of-house.rostered` through `factOffers`, so on a fresh install members, and anyone on a rota who is not a member, can take courses and book places. The rostered offer is made once both modules are on. The kit now lets a module offer abilities to a fact of a module it only `uses`.
+
+- **Deviation.** The rows of part 6 for the roles `technical-manager` and `administrator` are not offered: the kit leaves alone a role whose key already exists, and other modules offer `technical-manager` first. Until roles can be extended, an Owner grants Training's managing abilities.
+
+`tests/integration/defaults.test.ts` checks the three default mappings.
