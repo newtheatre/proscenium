@@ -1,24 +1,15 @@
 <!-- Nominate someone (screen 4, EL-12): a seat contest, the nominee's address and the name for the
      ballot paper; the nominee is asked to accept and stands only if they do (N3). -->
 <script setup lang="ts">
-import type { ElectionPage } from '../../../../shared/views'
 import { nominateInput } from '../../../../server/input'
 
 const { t } = useT()
-const route = useRoute()
 const { viewer } = useViewer()
 const { send, refusal } = useElectionsAct()
 const nominateForm = useFormRef('nominateForm')
-const id = computed(() => String(route.params.id))
-const back = computed(() => `/elections/${encodeURIComponent(id.value)}`)
-const { data, status, error, refresh } = await useAPI<ElectionPage>(() => `/api/elections/${encodeURIComponent(id.value)}/candidates`, { key: `elections:page:${id.value}` })
-const contests = computed(() => (data.value?.contests ?? []).filter(c => c.kind === 'seats').map(c => ({ value: c.id, label: c.title })))
 const state = reactive({ contestId: undefined as string | undefined, email: '', ballotName: '' })
-watchEffect(() => {
-  if (!state.contestId && contests.value.length === 1) state.contestId = contests.value[0]!.value
-})
+const { data, status, error, refresh, back, contests, trail } = await useSeatContests(state)
 const done = ref(false)
-const trail = computed(() => [{ label: data.value?.election.title ?? t('elections.page.title'), to: back.value }])
 
 async function nominate() {
   const body = { email: state.email, ballotName: state.ballotName }

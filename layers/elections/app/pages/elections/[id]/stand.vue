@@ -1,27 +1,18 @@
 <!-- Stand for election (screen 3): choose a seat contest, the name for the ballot paper and, where the
      theatre takes them, a manifesto with a live count of what is left (N1, N2). -->
 <script setup lang="ts">
-import type { ElectionPage } from '../../../../shared/views'
 import { standInput } from '../../../../server/input'
 
 const { t } = useT()
-const route = useRoute()
 const { viewer } = useViewer()
 const { data: settings } = usePublicSettings()
 const { send, refusal } = useElectionsAct()
 const standForm = useFormRef('standForm')
-const id = computed(() => String(route.params.id))
-const back = computed(() => `/elections/${encodeURIComponent(id.value)}`)
-const { data, status, error, refresh } = await useAPI<ElectionPage>(() => `/api/elections/${encodeURIComponent(id.value)}/candidates`, { key: `elections:page:${id.value}` })
-const contests = computed(() => (data.value?.contests ?? []).filter(c => c.kind === 'seats').map(c => ({ value: c.id, label: c.title })))
 const longest = computed(() => Number(settings.value?.['elections.nominations.manifesto-length']?.value ?? 0))
 const state = reactive({ contestId: undefined as string | undefined, ballotName: viewer.value.name ?? '', manifesto: '' })
-watchEffect(() => {
-  if (!state.contestId && contests.value.length === 1) state.contestId = contests.value[0]!.value
-})
+const { data, status, error, refresh, back, contests, trail } = await useSeatContests(state)
 const left = computed(() => longest.value - state.manifesto.length)
 const done = ref<'submitted' | 'awaiting-support' | null>(null)
-const trail = computed(() => [{ label: data.value?.election.title ?? t('elections.page.title'), to: back.value }])
 
 async function stand() {
   if (state.manifesto.length > longest.value) {
