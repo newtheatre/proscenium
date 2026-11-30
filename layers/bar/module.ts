@@ -210,7 +210,7 @@ export default defineModule({
     'payments.settlement': [{ id: 'bar' }],
     'payments.desk-basket': [{ id: 'bar' }],
     // Practice mode (BAR-59): the till on a stocked bar outlet, with a float and the practice card reader.
-    // Bar tabs are not built yet, so the spec's tab task waits for them.
+    // Settling a tab is not built yet, so the tab task is opening one and adding a drink to it.
     'core.practice-scenario': [{
       id: 'bar.till',
       version: 1,
@@ -221,10 +221,11 @@ export default defineModule({
       samples: ['core.tonight', 'payments.float', 'bar.stocked'],
       start: '/live/till',
       routes: ['/live/till'],
-      abilities: ['payments.session.open', 'payments.session.view', 'payments.attempt.attest', 'bar.sale.sell', 'bar.opening.manage'],
+      abilities: ['payments.session.open', 'payments.session.view', 'payments.attempt.attest', 'bar.sale.sell', 'bar.opening.manage', 'bar.tab.open'],
       tasks: [
         { id: 'recipe-drink', label: 'bar.practice.recipe-drink' },
         { id: 'refuse-age', label: 'bar.practice.refuse-age', when: 'ageCheck' },
+        { id: 'tab-drink', label: 'bar.practice.tab-drink', when: 'tabs' },
       ],
     }],
     'core.practice-sample': [{ id: 'bar.stocked', file: 'stocked' }],
