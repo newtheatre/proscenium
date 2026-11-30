@@ -1,6 +1,6 @@
 // Reports keeps no figures of its own. A saved report is a question; a run is one working-out of a
 // question, kept as files (the CSV and the page's JSON) until reports.runs.keep-for passes.
-import { integer, text, check, index } from 'drizzle-orm/sqlite-core'
+import { integer, text, check, index, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import { sql } from 'drizzle-orm'
 import { col, defineTable } from '#kit/db'
 
@@ -153,4 +153,26 @@ export const personRows = defineTable('reports_person_rows', {
   ],
 })
 
-export const tables = { definitions, runs, schedules, scheduleRecipients, personRows }
+/** A report pinned to a committee post (REP-26, rule D5): its handover pack runs it for the post's year. */
+export const pins = defineTable('reports_pins', {
+  id: col.id(),
+  definitionId: col.ref('reports_definitions', { nullable: true }),
+  reportKey: col.internal(text('report_key')),
+  // A governance.post id, checked through core.record-resolver: Reports never reads Governance's tables.
+  postId: col.internal(text('post_id').notNull()),
+  sort: col.internal(integer('sort').notNull().default(0)),
+  pinnedBy: col.account('pinned_by', { role: 'actor' }),
+  createdAt: col.createdAt(),
+}, {
+  id: 'rpp',
+  realm: 'operational',
+  subject: 'none',
+  extra: t => [
+    uniqueIndex('reports_pins_saved').on(t.postId, t.definitionId).where(sql`definition_id IS NOT NULL`),
+    uniqueIndex('reports_pins_ready_made').on(t.postId, t.reportKey).where(sql`report_key IS NOT NULL`),
+    index('reports_pins_definition').on(t.definitionId),
+    check('reports_pins_one_report', sql`(${t.definitionId} IS NULL) <> (${t.reportKey} IS NULL)`),
+  ],
+})
+
+export const tables = { definitions, runs, schedules, scheduleRecipients, personRows, pins }
