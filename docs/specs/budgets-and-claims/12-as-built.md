@@ -129,3 +129,6 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **The migration** also makes Invoices' `invoicing_export_schedules` table and `invoicing_export_runs.schedule_id` for IE-30, so the two share one migration slot.
 - **Deviation.** The approver does not change an item's code or VAT; to correct one, the claim is sent back.
 
+## Search (30 November 2026)
+
+- **Sources.** Two `core.search-source` entries, console only, as part 5: claims by number or title, never a draft, for holders of `budgets.claim.view-all`; and budgets by name, under `budgets.budget.view`. Each answers up to 20 ids, newest first.

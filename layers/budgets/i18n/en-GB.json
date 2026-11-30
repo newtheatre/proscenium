@@ -440,5 +440,7 @@
   "budgets.screens.claims.tax-code": "VAT",
   "budgets.screens.claims.no-vat": "No VAT on the receipt",
   "budgets.screens.claims.vat": "VAT on the receipt",
-  "budgets.screens.claims.vat-help": "Left empty, it is worked out at the rate from the amount."
+  "budgets.screens.claims.vat-help": "Left empty, it is worked out at the rate from the amount.",
+  "budgets.records.claim": "Claims",
+  "budgets.records.budget": "Budgets"
 }
