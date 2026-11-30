@@ -295,6 +295,7 @@
   "elections.results.title": "Results",
   "elections.results.state": "Results",
   "elections.results.turnout": "Voted",
+  "elections.results.former-candidate": "Former candidate",
   "elections.results.eligible": "Entitled to vote",
   "elections.results.carried": "Carried",
   "elections.results.not-carried": "Not carried",
@@ -478,5 +479,7 @@
   "elections.answer.done-recount": "Recounted and declared again",
   "elections.answer.done-void": "Result set aside",
   "elections.answer.unchanged": "The recount agrees, so the result stands",
-  "elections.answer.tied": "The recount is tied. Draw lots on the Count tab, then recount again."
+  "elections.answer.tied": "The recount is tied. Draw lots on the Count tab, then recount again.",
+  "elections.on-register.staff": "This person is on the register of an election that is not yet final. Their erasure runs once it is final, so turnout cannot change under the count.",
+  "elections.on-register.person": "You are on the register of an election that is not yet final. Your account will be erased once its results are final."
 }

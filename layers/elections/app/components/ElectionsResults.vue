@@ -102,7 +102,7 @@ function outcome(r: ContestResult): string {
               name="i-lucide-badge-check"
               class="size-4 text-success"
             />
-            {{ person.ballotName }}
+            {{ person.former ? t('elections.results.former-candidate') : person.ballotName }}
           </li>
         </ul>
       </div>

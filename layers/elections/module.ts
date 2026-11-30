@@ -93,6 +93,8 @@ export default defineModule({
   tasks: {
     // Part 3: moves each election whose time has come, so nobody opens or closes voting late by forgetting.
     'elections.advance-elections': task({ every: '5m' }),
+    // EL-32: daily, each final election past a retention period is pruned.
+    'elections.prune-elections': task({ dailyAt: '04:20' }),
   },
 
   jobs: {
@@ -103,6 +105,7 @@ export default defineModule({
   contributes: {
     'core.health-check': [{ id: 'elections.electorate', file: 'electorate' }],
     'core.merge-handler': [{ id: 'elections.voters', file: 'voters' }],
+    'core.erasure-hold': [{ id: 'elections.on-register', file: 'register' }],
     'elections.method': ['stv', 'plurality', 'approval', 'motion'].map(file => ({ id: `elections.${file}`, file })),
     'core.record-resolver': ['election', 'contest', 'nomination', 'result'].map(file => ({ id: `elections.${file}`, file })),
     'core.count': [{ id: 'elections.mine', file: 'mine' }],

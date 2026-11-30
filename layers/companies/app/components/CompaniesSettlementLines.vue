@@ -24,7 +24,7 @@ const facts = computed(() => [
         v-for="line in version.lines"
         :key="line.id"
         :name="lineLabel(line)"
-        :description="rounding(line, version.currency) ?? undefined"
+        :description="rounding(line, version.currency) ?? (line.kind === 'deposit-kept' ? t('companies.settlements.lines.deposit-kept-help') : undefined)"
       >
         <span class="tabular-nums">{{ money(line.amountMinor, version.currency) }}</span>
       </RecordListItem>

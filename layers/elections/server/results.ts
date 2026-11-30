@@ -124,7 +124,7 @@ export interface PublicResult {
   kind: string
   seats: number
   state: string
-  elected: { id: string, ballotName: string }[]
+  elected: { id: string, ballotName: string, former?: true }[]
   unfilled: number
   carried: boolean | null
   quorate: boolean
@@ -142,12 +142,13 @@ export async function resultsOf(election: ElectionRow): Promise<{ results: Publi
     `SELECT r.id AS resultId, r.contest_id AS contestId, c.title, c.kind, c.seats, r.state, r.elected, r.unfilled, r.carried, r.quorate, r.turnout, r.void_reason AS voidReason,
         r.applied, c.subject_ref AS subjectRef, r.challenges_open AS challengesOpen, r.declared_at AS declaredAt
        FROM elections_results r JOIN elections_contests c ON c.id = r.contest_id WHERE c.election_id = ? ORDER BY c.sort_order, c.id, r.state = 'void', r.created_at`, election.id)
-  const names = new Map((await all<{ id: string, ballotName: string }>(`SELECT n.id, n.ballot_name AS ballotName FROM elections_nominations n
-    JOIN elections_contests c ON c.id = n.contest_id WHERE c.election_id = ?`, election.id)).map(n => [n.id, n.ballotName]))
+  const names = new Map((await all<{ id: string, ballotName: string, erased: number }>(`SELECT n.id, n.ballot_name AS ballotName,
+      EXISTS (SELECT 1 FROM core_accounts a WHERE a.id = n.account_id AND a.anonymised_at IS NOT NULL) AS erased
+    FROM elections_nominations n JOIN elections_contests c ON c.id = n.contest_id WHERE c.election_id = ?`, election.id)).map(n => [n.id, n]))
   const results = await Promise.all(rows.map(async ({ turnout: _, subjectRef, declaredAt, ...r }) => ({
     ...r,
     challengeUntil: r.state === 'provisional' && declaredAt !== null ? declaredAt + election.challengeForSeconds * SECOND : null, carried: r.carried === null ? null : !!r.carried, quorate: !!r.quorate, applied: !!r.applied, subject: await describeSubject(subjectRef),
-    elected: (JSON.parse(r.elected) as string[]).map(id => ({ id, ballotName: names.get(id) ?? '' })),
+    elected: (JSON.parse(r.elected) as string[]).map(id => ({ id, ballotName: names.get(id)?.ballotName ?? '', ...(names.get(id)?.erased ? { former: true as const } : {}) })),
   })))
   return { results, turnout: rows[0]?.turnout ?? null, eligible: election.eligibleAtClose }
 }

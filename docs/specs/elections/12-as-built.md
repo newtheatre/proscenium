@@ -177,6 +177,27 @@ A seat contest may name what it fills, its **subject**, as `subject_ref` (`<kind
 - **The result carries `by`.** Part 5's `result` gains `by`, the account the subject records the change under, since Governance's terms need a person who recorded them.
 - **Declaration checks, final applies.** D6 places `apply` at final only; trying it at declaration as well is what lets a clash refuse while it can still be put right.
 
+## Erasure and the prune (EL-31, EL-32)
+
+**Erasure.** The data-class registry does the work part 2 describes: account columns keep their account, which erasure anonymises, so register, official, nominee and supporter rows stay and counts, turnout and results stay true; a nominee's ballot name becomes the placeholder and the manifesto and any rejection reason are blanked. Elections adds:
+
+- **A hold, `elections.on-register`** (`core.erasure-hold`), while the person has a register row in an election in voting, closed or declared, so turnout cannot change under a count. The erasure runs once the election is final or cancelled.
+- **"Former candidate".** A result's elected entry carries `former: true` when the nominee's account has been erased, and screen 9 shows "Former candidate" in place of the placeholder.
+
+**The prune.** The task `elections.prune-elections` runs daily at 04:20. For each final election, counted from the latest `final_at` of its results:
+
+- after `elections.retention.ballots`, its ballots are deleted, logged as `ballots-pruned` with how many;
+- after `elections.retention.register`, each register row's account is replaced by a random id that names no account, and `added_by` is cleared, so the rows still count but no longer say who voted;
+- after `elections.retention.manifestos`, the manifestos of nominees not elected in a final result are cleared.
+
+Each election is pruned in a unit of its own with an audit entry naming what went; a part already done is not done again.
+
+### Where this differs
+
+- **Only the ballots are logged.** The log's codes are fixed by its check constraint, and part 2 names `ballots-pruned` only; unlinking the register and clearing manifestos are in core's audit.
+- **Unlinking, not anonymising, the register.** The register is unique on election and account, so its rows cannot all move to the one anonymous account; each gets an id of its own that no account has.
+- **No photos yet.** The candidate photo slot (`elections.candidate-photo`) is not built, so the prune clears manifestos only.
+
 ## Screens (the gate)
 
 The gate's screens use the kit's page types, and every refusal a voter or candidate meets is worded from the catalogue (`elections.refusals.*`), so "You aren't on the register for this election." is followed by the source's own reason, and "You've already voted in this election." replaces the server's code.

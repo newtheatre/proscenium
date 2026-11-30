@@ -74,6 +74,14 @@ REP-01 is built in core: the point `core.measure`, `defineMeasure` in the kit, `
 carries four test figures (sold, capacity, fill as a ratio, takings as money); see
 `tests/integration/measures.test.ts`.
 
+REP-24 is built in part in core: figures `core.performances-count`, `core.capacity-scheduled` and
+`core.minutes-performing` under `core.production.view`, from performances scheduled or done (never a
+draft or a cancelled one), by every shared key a performance answers and narrowed by venue, space or
+season. Seats are each performance's capacity, else its production's, else its space's default.
+Deviation: `core.room-use` and the Room use report wait for Spaces to offer hours open and hours
+booked, because the occupancy read covers a window of weeks, not a period. See
+`layers/core/tests/integration/programme-figures.test.ts`.
+
 REP-41 is built in core: the point `core.person-measure`, `definePersonMeasure` in the kit and
 `readPersonMeasure` in core's services (`layers/core/server/measures/people.ts`). A figure per person
 counts or totals minutes, breaks down by at most one shared key (never a module's own), and says
@@ -224,6 +232,13 @@ at its next send rather than in the erasure step; the scope is stored as `<kind>
 `reports.schedule.paused` event, the `reports.schedules` health check and the schedule record
 resolver are not built yet. See `layers/reports/tests/integration/schedules.test.ts`,
 `layers/reports/tests/unit/cadence.test.ts` and `tests/e2e/reports-schedules.spec.ts`.
+
+REP-27 is built in Reports (30 November 2026). A report's page offers Print (not for a people
+report). Printed, the page is A4 with the theatre's name, the question in words and the day it was
+printed above the figures; the console's sidebar, the report's controls and its actions are left
+off, and the console's panels print at full length rather than their scrolled height (a change in
+core's console layout and `PageFrame`, so every printed console page gains it). See the REP-27 test
+in `tests/e2e/reports-numbers.spec.ts`.
 
 REP-17 is built in Reports. `/console/reports/figures` ("Figures" in the Reports menu) reads
 `GET /api/reports/catalogue` and lists every figure the reader may read, figures per person

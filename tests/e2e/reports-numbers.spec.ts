@@ -42,3 +42,18 @@ test('a producer sees Numbers on their production and nothing for another', asyn
   await expect(page.getByRole('tab', { name: 'Numbers' })).toHaveCount(0)
   await context.close()
 })
+
+test('a report prints as its question and figures alone, on A4, with the day it was printed (REP-27)', async ({ browser }) => {
+  const record = { type: 'core.production', id: mine }
+  const producer = { kind: 'person', accountId: 'acc_numbersprinter', name: 'Pip Printer', assurance: 'strong', reassertedAt: Date.now(), grants: [{ ability: 'core.production.view', via: 'test' }, ...['reports.report.view', 'box-office.report.view'].map(ability => ({ ability, record, via: 'test' }))] }
+  const context = await browser.newContext(as(producer))
+  const page = await context.newPage()
+  await visit(page, `/console/reports/box-office.sales-and-attendance?scope=production:${mine}`)
+  await expect(page.getByText('Tickets sold').first()).toBeVisible()
+  await expect(page.getByText(/^Printed /)).toBeHidden()
+  await page.emulateMedia({ media: 'print' })
+  await expect(page.getByText(/^Printed /)).toBeVisible()
+  await expect(page.locator('#console')).toBeHidden()
+  await expect(page.getByText('Tickets sold').first()).toBeVisible()
+  await context.close()
+})

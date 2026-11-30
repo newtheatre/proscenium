@@ -123,6 +123,7 @@ An ability granted on a production or a performance therefore reaches its shifts
 | `core.change-impact` | For a performance: "6 shifts, 9 people confirmed". Not a change guard: a rota never blocks a change to the programme |
 | `core.notification-type` | See below |
 | `core.notification-topic` | "Shifts open for sign-up", "Cover needed", "Night reports" |
+| `core.measure`, `reports.key`, `reports.report` (REP-19) | Figures for Reports: places on shifts, filled, unfilled, no-shows, time worked, volunteers and incidents, as aggregates; the keys duty, incident kind, severity and incident category; the ready-made Volunteers and Incidents reports |
 | `core.vocabulary` | `front-of-house.incident-category` (slip or fall, illness, behaviour, fire alarm, building, lost child, other), `front-of-house.exception-reason` (broken, missing, not safe, no time, other). Theatres edit both |
 | `core.erasure-hold`, `core.erasure-handler`, `core.export-contributor`, `core.merge-handler` | As in part 3. The merge handler keeps one assignment when two accounts on the same shift become one; the rule, its claim stamp and what happens on undo are in part 3, "Account merge and undo" |
 | `core.privacy-record` | Rota and volunteer hours (legitimate interests); incident records (legal obligation and vital interests), with the retention periods |

@@ -6,6 +6,8 @@ import { all, first, inAccountScope, isEnabled, newId, nowMs, refuse, useSetting
 import type { Actor, UnitOfWork, UnitView } from '#kit'
 import { postEntries } from '#modules/finance'
 import type { EntryInput } from '#modules/finance'
+import { keptBySettlement } from './deposits'
+import { expectFigure } from './figures'
 
 export interface Settlement {
   id: string
@@ -20,13 +22,6 @@ export interface Settlement {
 interface Line { kind: string, amountMinor: number }
 
 export const CHANGED = { code: 'companies.settlement.changed-elsewhere', reason: 'Someone changed this settlement just now.', remedy: 'Reload the page.' }
-
-export const moneyWords = (minor: number, currency: string) => new Intl.NumberFormat('en-GB', { style: 'currency', currency }).format(minor / 100) // not-policy: minor units to units
-
-/** Rule M5: the figure the screen showed; a different one refuses, quoting both. */
-export function expectFigure(what: string, shown: number, actual: number, currency: string): void {
-  if (shown !== actual) refuse('companies.settlement.balance-changed', `The ${what} is now ${moneyWords(actual, currency)}, not the ${moneyWords(shown, currency)} shown.`, { status: 409, remedy: 'Reload the settlement and check it again.' })
-}
 
 export function history(unit: UnitView, actor: Actor, row: { settlement: Settlement, kind: string, to: string, detail?: Record<string, unknown> }): void {
   const at = nowMs()
@@ -105,8 +100,13 @@ export async function approveSettlement(unit: UnitOfWork, actor: Actor, settleme
   unit.audit({ action: 'state', record: ['companies.settlement', settlement.id], detail: { from: settlement.state, to: 'approved' } })
   unit.announce('companies.settlement.approved', { settlementId: settlement.id, engagementId: settlement.engagementId }, { record: ['companies.settlement', settlement.id] })
   const postingId = await post(unit, settlement)
+  keptBySettlement(unit, settlement.engagementId, await keptOn(settlement.id))
   if (settlement.balanceMinor === 0) markPaid(unit, actor, settlement)
   return { postingId }
+}
+
+async function keptOn(settlementId: string): Promise<number> {
+  return (await first<{ n: number | null }>('SELECT sum(-amount_minor) AS n FROM companies_settlement_lines WHERE settlement_id = ? AND kind = \'deposit-kept\'', settlementId))!.n ?? 0
 }
 
 /** Rule S8: with Invoices on, Invoicing posts when it issues and only a deposit kept posts here (M2); with it off, every line does, once. */

@@ -2,13 +2,14 @@
 // file, submitted, then approved by someone other than whoever logged it, which posts it once: Dr each
 // line's expense account its net with its VAT code, Dr Finance's input VAT the VAT, Cr Creditors the
 // gross. An approver may send it back with a note instead.
-import { all, can, first, newId, nowMs, refuse, useSetting, type Actor, type UnitView } from '#kit'
+import { all, can, first, isEnabled, newId, nowMs, refuse, useSetting, type Actor, type UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
 import { attachFile, holdersOf, notify } from '#modules/core'
-import { ledgerAccounts, listTaxCodes, postEntries, type EntryInput } from '#modules/finance'
+import { listTaxCodes, postEntries, type EntryInput } from '#modules/finance'
 import { billFields, type BillInput } from '../shared/invoices'
 import { COLUMNS, dueFrom, lineRules, linesOf, partyOf, workedOf, workLine, writeLines, type Invoice, type Worked } from './invoices'
 import { checkCoding, fulfilRequests } from './cost-coding'
+import { expenseAccounts } from './expense-accounts'
 import { formatMoney } from './money'
 import { ownerEntries, refuseWithdrawn } from './owners'
 
@@ -30,10 +31,11 @@ export async function requireBill(id: string | undefined): Promise<Invoice> {
 export async function billChoices() {
   const registered = await useSetting('finance.tax.registered') === true
   return {
-    accounts: (await ledgerAccounts()).filter(a => a.active && a.kind === 'expense').map(a => ({ id: a.id, code: a.code, name: a.name })),
+    accounts: await expenseAccounts(),
     registered,
     taxCodes: registered ? (await listTaxCodes({ activeOnly: true })).filter(c => c.code !== 'none').map(c => ({ code: c.code, label: c.label, rateBp: c.rateBasisPoints })) : [],
     defaultTaxCode: registered ? await useSetting('finance.tax.default-code') as string : 'none',
+    companies: await isEnabled('companies'),
   }
 }
 
