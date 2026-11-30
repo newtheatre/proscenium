@@ -183,6 +183,9 @@ export default defineModule({
       { id: 'training.lesson-media', owner: 'training.course', ability: 'training.course.manage', many: true, accepts: ['png' as const, 'jpeg' as const, 'webp' as const], limit: 'core.files.image-limit', access: 'record' as const, textClass: 'internal' as const, clean: true },
     ],
     'core.file-access': [{ id: 'training.evidence', file: 'evidence' }, { id: 'training.course', file: 'course' }],
+    // TR-15: evidence files in the person's download, and gone at once on erasure.
+    'core.export-contributor': [{ id: 'training.evidence-files', file: 'evidence-files' }],
+    'core.erasure-handler': [{ id: 'training.evidence-files', file: 'evidence-files' }],
     // Two places on one session after an account merge: the stronger is kept.
     'core.merge-handler': [{ id: 'training.places', file: 'places' }],
     'core.notification-type': [{
