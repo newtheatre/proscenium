@@ -1,16 +1,28 @@
 // Screen 5: a plan's entries as a list, with state, kind, where each came from and placed against wanted.
+// Asked for warnings, it works out which entries' drafts have any first, as the publish review does.
 import { and, count, eq, sql } from 'drizzle-orm'
 import { getQuery, getRouterParam } from 'h3'
 import { defineRoute, readListQuery, useDb } from '#kit'
+import type { Actor } from '#kit'
 import { entries } from '../../../../../db/schema'
-import source, { placedCount } from '../../../../../lists/entries'
+import { entriesSource, placedCount } from '../../../../../lists/entries'
+import { requirePlan } from '../../../../../plans'
+import { reviewOf } from '../../../../../publish'
+import { asksAttention } from '../../../../../../shared/warnings'
+
+/** The entries with a draft that will not publish or asks for a look (W1 to W11). */
+async function warnedIn(planId: string, actor: Actor): Promise<string[]> {
+  const { drafts } = await reviewOf(await requirePlan(planId), actor)
+  return [...new Set(drafts.filter(d => d.warnings.some(w => w.hard || asksAttention(w))).map(d => d.entryId))]
+}
 
 export default defineRoute({
   ability: 'programme-planning.entry.view',
   record: event => ['programme-planning.plan', getRouterParam(event, 'id')],
   rateLimit: 'default',
-}, async (event, { record }) => {
-  const read = await readListQuery(getQuery(event) as Record<string, string | string[] | undefined>, source)
+}, async (event, { actor, record }) => {
+  const query = getQuery(event) as Record<string, string | string[] | undefined>
+  const read = await readListQuery(query, entriesSource(query.warnings ? await warnedIn(record!.id, actor) : []))
   const where = and(eq(entries.planId, record!.id), read.where())
   const db = useDb()
   const found = await db.select({

@@ -4,7 +4,7 @@ import { all, nowMs, refuse } from '#kit'
 import type { UnitView } from '#kit'
 import { createProduction, deletePerformance } from '#modules/core'
 import { pencilsToDrafts, rubOut } from './pencils'
-import { clearLineUp, leaveLineUps } from './line-ups'
+import { clearLineUp, leaveLineUps, lineUpPencilsToActs } from './line-ups'
 import { touchAt } from './plans'
 import type { EntryRow, Plan } from './plans'
 
@@ -22,6 +22,7 @@ export async function accept(unit: UnitView, plan: Plan, entry: EntryRow, versio
     title: entry.title, kind: entry.kind, seasonId: plan.seasonId, categoryTermId: entry.categoryTermId ?? undefined,
     runningMinutes: entry.minutes ?? undefined, collectionIds: JSON.parse(entry.collectionIds) as string[],
   })
+  await lineUpPencilsToActs(unit, entry, productionId)
   await pencilsToDrafts(unit, entry, productionId)
   decided(unit, entry, 'state = \'accepted\', production_id = ?, decided_at = ?', [productionId, nowMs()])
   unit.audit({ action: 'state', record: ['programme-planning.entry', entry.id], detail: { from: 'candidate', to: 'accepted', productionId } })
