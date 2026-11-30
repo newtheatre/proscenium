@@ -436,5 +436,7 @@
   "budgets.screens.award-states.accepted": "Accepted",
   "budgets.screens.award-states.declined": "Declined",
   "budgets.screens.award-states.withdrawn": "Withdrawn",
-  "budgets.screens.award-states.closed": "Closed"
+  "budgets.screens.award-states.closed": "Closed",
+  "budgets.records.claim": "Claims",
+  "budgets.records.budget": "Budgets"
 }
