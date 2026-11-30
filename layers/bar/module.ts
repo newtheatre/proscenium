@@ -139,6 +139,19 @@ export default defineModule({
       chart: 'bar',
       ability: 'bar.report.view',
       order: 10,
+    }, {
+      // Bar sales by category for a month (BAR-42); any of the bar's keys can be chosen instead.
+      id: 'bar.sales',
+      label: 'bar.ready-made.sales',
+      description: 'bar.ready-made.sales.description',
+      area: 'bar',
+      scope: 'none',
+      period: 'last-month',
+      breakdown: 'bar.category',
+      figures: ['bar.takings', 'bar.items-sold'],
+      chart: 'bar',
+      ability: 'bar.report.view',
+      order: 20,
     }],
     // The bar's line of the privacy notice's "what we hold" table (/policies/privacy).
     'core.privacy-record': [
@@ -269,6 +282,8 @@ export default defineModule({
       // Bar sales also closes an outlet's opening (S5), so whoever may do either finds it.
       { id: 'bar.sales', menu: 'console', group: 'bar', section: 'everyday', to: '/console/bar/sales', match: '/console/bar/sales', icon: 'i-lucide-receipt', ability: ['bar.sale.view', 'bar.opening.manage'], order: 15 },
       // Stock is one screen with tabs: levels, deliveries and counts, each for whoever may open it.
+      // Takings by payment method against the ledger (BAR-42), for whoever reads the bar's reports.
+      { id: 'bar.takings', menu: 'console', group: 'bar', section: 'everyday', to: '/console/bar/takings', icon: 'i-lucide-scale', ability: 'bar.report.view', order: 20 },
       { id: 'bar.stock-levels', menu: 'console', group: 'bar', section: 'everyday', to: '/console/bar/stock', match: '/console/bar/stock', icon: 'i-lucide-package', ability: 'bar.stock.view', order: 25 },
       // Products holds the choices that products share, as a section at its foot.
       { id: 'bar.products', menu: 'admin', group: 'modules', to: '/admin/modules/bar/products', match: '/admin/modules/bar/products', icon: 'i-lucide-wine', ability: 'bar.product.manage', order: 10 },
