@@ -8,7 +8,8 @@ const order = defineModel<string[]>({ required: true })
 
 const { t } = useT()
 const helpId = useId()
-const nameOf = (id: string) => id === 'ron' ? t('elections.ballot.ron-short') : props.contest.candidates.find(c => c.id === id)?.ballotName ?? id
+const { optionName } = useElectionWords()
+const nameOf = (id: string) => optionName(props.contest, id)
 const unranked = computed(() => props.contest.options.filter(id => !order.value.includes(id)))
 
 function moveTo(from: number, to: number) {

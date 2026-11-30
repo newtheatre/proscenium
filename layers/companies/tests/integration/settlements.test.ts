@@ -196,3 +196,97 @@ describe('paying (CO-34, M4, S9)', () => {
     expect(await rows('SELECT state FROM companies_settlements WHERE id = ?', settlementId)).toEqual([{ state: 'paid' }])
   })
 })
+
+describe('charges from other modules (CO-44, S2)', () => {
+  it('charges a production loan\'s kit hire once, owed by the company, and not on another engagement', async () => {
+    await setModule('inventory', true)
+    const s = await stage({ dealType: 'none' })
+    const department = newId('kdp')
+    await rows('INSERT INTO inventory_departments (id, name, tag_prefix, lends_to, created_at, updated_at) VALUES (?, ?, ?, \'productions\', 0, 0)', department, `Wardrobe ${department}`, Array.from({ length: 4 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join(''))
+    const loan = async (state: string, fee: number) => rows(`INSERT INTO inventory_loans (id, department_id, kind, state, production_id, responsible_account_id, starts_at, due_back_on, due_back_at, hire_fee_minor, cancel_reason, created_at, updated_at)
+      VALUES (?, ?, 'production', ?, ?, 'acc_kit', ?, '2026-11-20', ?, ?, ?, 0, 0)`, newId('kln'), department, state, s.productionId, NOV_16, NOV_16 + 4 * 24 * HOUR, fee, state === 'cancelled' ? 'Not needed' : null)
+    await loan('approved', 7500)
+    await loan('cancelled', 2000)
+    await loan('returned', 0)
+
+    const { settlementId, balanceMinor } = await prepared(s)
+    expect(await rows('SELECT kind, label, amount_minor FROM companies_settlement_lines WHERE settlement_id = ? ORDER BY sort', settlementId))
+      .toEqual([{ kind: 'charge', label: `Kit hire from Wardrobe ${department}`, amount_minor: -7500 }])
+    expect(balanceMinor).toBe(-7500)
+
+    // Only once the first engagement is called off can the production have another; the charge stays with the first.
+    await rows('UPDATE companies_engagements SET state = \'cancelled\', cancel_reason = \'Called off\' WHERE id = ?', s.engagementId)
+    const other = newId('cpe')
+    await rows('INSERT INTO companies_engagements (id, company_id, kind, production_id, title, state, currency, created_at, updated_at) SELECT ?, company_id, kind, production_id, \'Second\', \'confirmed\', currency, 0, 0 FROM companies_engagements WHERE id = ?', other, s.engagementId)
+    await rows('INSERT INTO companies_agreements (id, engagement_id, version, deal_type, guest_names_due, settle_within, state, created_at) VALUES (?, ?, 1, \'none\', \'1d\', \'14d\', \'accepted\', 0)', newId('cpa'), other)
+    const second = await prepared({ ...s, engagementId: other, base: `/api/companies/engagements/${other}/settlements` })
+    expect(await linesOf(second.settlementId)).toEqual([])
+  })
+})
+
+describe('correcting (CO-36, S10)', () => {
+  const approve = async (s: Awaited<ReturnType<typeof stage>>, settlementId: string, balanceMinor: number) => {
+    await req(preparer, 'POST', `${s.base}/${settlementId}/propose`, {})
+    await req(s.contact, 'POST', `${s.base}/${settlementId}/answer`, { answer: 'agreed', balanceMinor })
+    expect((await req(approver, 'POST', `/api/companies/settlements/${settlementId}/approve`, { balanceMinor })).status).toBe(200)
+  }
+  const pay = (id: string, amountMinor: number, outstandingMinor: number) => req(approver, 'POST', `/api/companies/settlements/${id}/payments`, { amountMinor, method: 'bank-transfer', reference: 'BACS', outstandingMinor })
+  const postings = (ids: string[]) => rows<{ source_id: string, kind: string, account: string, n: number }>(`SELECT p.source_id, p.kind, a.system_key AS account, sum(e.amount_minor) AS n
+    FROM finance_postings p JOIN finance_entries e ON e.posting_id = p.id JOIN finance_accounts a ON a.id = e.account_id
+    WHERE p.source_id IN (SELECT value FROM json_each(?)) AND p.kind <> 'payout' GROUP BY p.id, a.system_key ORDER BY p.posted_at, p.reverses_id IS NOT NULL, a.system_key`, JSON.stringify(ids))
+
+  it('reverses the old posting and posts the new, the payments made counting towards it (correction-reverses)', async () => {
+    const s = await stage({ dealType: 'guarantee', guaranteeMinor: 30_000 })
+    const first = (await prepared(s)).settlementId
+    await approve(s, first, 30_000)
+    expect((await pay(first, 10_000, 30_000)).status).toBe(200)
+    expect((await req(preparer, 'POST', s.base, {})).body.code).toBe('companies.settlement.final')
+
+    const second = (await prepared(s, { correctionReason: 'The guarantee was agreed lower', adjustments: [{ label: 'Agreed reduction', amountMinor: -5000 }] })).settlementId
+    const page = (await req(approver, 'GET', s.base)).body
+    expect(page.versions.map((v: { version: number, state: string, corrects: number | null }) => [v.version, v.state, v.corrects])).toEqual([[2, 'draft', 1], [1, 'superseded', null]])
+    await approve(s, second, 25_000)
+
+    const ledger = await postings([first, second])
+    expect(ledger.filter(r => r.source_id === first).map(r => [r.kind, r.account, r.n])).toEqual([
+      ['recognition', 'companies.company-share', 30_000], ['recognition', 'companies.payable', -30_000],
+      ['correction', 'companies.company-share', -30_000], ['correction', 'companies.payable', 30_000],
+    ])
+    const net = new Map<string, number>()
+    for (const r of ledger) net.set(r.account, (net.get(r.account) ?? 0) + r.n)
+    expect(Object.fromEntries(net)).toEqual(Object.fromEntries(ledger.filter(r => r.source_id === second).map(r => [r.account, r.n])))
+
+    const live = (await req(approver, 'GET', s.base)).body.versions[0]
+    expect(live).toMatchObject({ version: 2, state: 'approved', outstandingMinor: 15_000, paysOut: true, payments: [{ amountMinor: 10_000 }] })
+    expect((await pay(second, 15_000, 15_000)).body.paid).toBe(true)
+    expect(await rows('SELECT state FROM companies_engagements WHERE id = ?', s.engagementId)).toEqual([{ state: 'settled' }])
+  })
+
+  it('reopens a settled engagement, and the company pays back what it was overpaid', async () => {
+    const s = await stage({ dealType: 'guarantee', guaranteeMinor: 30_000 })
+    const first = (await prepared(s)).settlementId
+    await approve(s, first, 30_000)
+    expect((await pay(first, 30_000, 30_000)).body.paid).toBe(true)
+    const second = (await prepared(s, { correctionReason: 'Overpaid', adjustments: [{ label: 'Overpaid', amountMinor: -5000 }] })).settlementId
+    expect(await rows('SELECT state FROM companies_engagements WHERE id = ?', s.engagementId)).toEqual([{ state: 'completed' }])
+    await approve(s, second, 25_000)
+    expect((await req(approver, 'GET', s.base)).body.versions[0]).toMatchObject({ outstandingMinor: 5000, paysOut: false })
+    const back = await pay(second, 5000, 5000)
+    expect(back.body.paid).toBe(true)
+    expect(await rows('SELECT direction FROM companies_settlement_payments WHERE id = ?', back.body.paymentId)).toEqual([{ direction: 'in' }])
+    expect(await rows('SELECT state FROM companies_engagements WHERE id = ?', s.engagementId)).toEqual([{ state: 'settled' }])
+  })
+
+  it('leaves a correction to Invoices while it is on', async () => {
+    const s = await stage({ dealType: 'none' })
+    const first = (await prepared(s)).settlementId
+    await approve(s, first, 0)
+    await setModule('invoicing', true)
+    try {
+      expect((await req(preparer, 'POST', s.base, { correctionReason: 'Wrong' })).body.code).toBe('companies.settlement.invoiced')
+    }
+    finally {
+      await setModule('invoicing', false)
+    }
+  })
+})

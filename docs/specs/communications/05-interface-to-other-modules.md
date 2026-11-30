@@ -118,7 +118,7 @@ A content block a body may use: a name, its properties, an email rendering and a
 | core.file-access | Core | Import files: readable with `communications.subscriber.import` on the list |
 | The manifest's `menu` field (a field, not a point) | Foundations | One console group: Notices and Lists in the first release, Mailings and Mailing templates later. Account and members' shells: none of its own (see `core.account-section`) |
 | core.account-section | Interface | "Mailing lists" on the preferences page of each side |
-| core.record-tab | Interface | "Mailings" on an account's console record: subscriptions and consent history. "Messages" on a production: notices about it and its performances (a performance has no record page yet) |
+| core.record-tab | Interface | "Mailings" on an account's console record: subscriptions and consent history. "Messages" on a production: notices about it and its performances. "Messages" on a performance: notices about that performance |
 | core.home-card | Interface | Scheduled and sending campaigns, for holders of `communications.campaign.read`, counted by `core.count` `communications.going-out` |
 | core.quick-action | Interface | "New notice"; later, "New mailing" |
 | core.search-source | Interface | Lists and campaigns by name |

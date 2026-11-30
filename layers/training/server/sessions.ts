@@ -94,7 +94,7 @@ export async function sessionTrainers(session: Pick<Session, 'id' | 'courseId'>)
   )
 }
 
-const whenOf = async (session: Pick<Session, 'startsAt'>) => {
+export const whenOf = async (session: Pick<Session, 'startsAt'>) => {
   return new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: await theatreTimeZone() }).format(session.startsAt)
 }
 const nameOf = (session: Pick<Session, 'title' | 'courseTitle'>) => session.title ?? session.courseTitle

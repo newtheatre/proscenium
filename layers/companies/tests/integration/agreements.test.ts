@@ -99,6 +99,23 @@ describe('answering (CO-19, A3, A4)', () => {
       .toEqual([{ kind: 'staff', label: 'Guests of Yes Please', held: 2 }])
   })
 
+  it('makes the agreed deposit due on acceptance, and a later version changes it until it is taken (M2)', async () => {
+    const s = await stage('Deposit Due')
+    const deposit = async () => (await rows('SELECT deposit_minor, deposit_state FROM companies_engagements WHERE id = ?', s.engagementId))[0]
+    const accept = async (depositMinor: number) => {
+      const id = (await req(admin, 'POST', s.base, { ...SPLIT, depositMinor })).body.agreementId
+      await req(admin, 'POST', `${s.base}/${id}/send`, {})
+      expect((await req(s.contact, 'POST', `${s.base}/${id}/answer`, { answer: 'accepted' })).status).toBe(200)
+    }
+    await accept(5000)
+    expect(await deposit()).toEqual({ deposit_minor: 5000, deposit_state: 'due' })
+    await accept(0)
+    expect(await deposit()).toEqual({ deposit_minor: 0, deposit_state: 'none' })
+    await rows('UPDATE companies_engagements SET deposit_minor = 2000, deposit_state = \'held\' WHERE id = ?', s.engagementId)
+    await accept(9000)
+    expect(await deposit()).toEqual({ deposit_minor: 2000, deposit_state: 'held' })
+  })
+
   it('refuses someone who is not a contact, and moves a decline back to enquiry', async () => {
     const s = await stage('No Thanks')
     const id = (await req(admin, 'POST', s.base, SPLIT)).body.agreementId

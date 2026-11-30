@@ -11,7 +11,7 @@ import type { EvidenceInput, SeenInput } from './inputs'
 import { addSignOff, evaluateAward, samePerson } from './progress'
 
 const SECOND = 1000 // not-policy: settings are whole seconds
-const OWNER = 'training.evidence'
+export const EVIDENCE_OWNER = 'training.evidence'
 export const EVIDENCE_SLOT = 'training.evidence-file'
 const DECLARATION_SLOT = 'training.declaration'
 const VERIFY = 'training.evidence.verify' as const
@@ -103,7 +103,7 @@ export async function uploadEvidenceFile(unit: UnitView, actor: Actor, { courseI
   const sha = [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('') // not-policy: hexadecimal
   unit.add({
     sql: "INSERT INTO core_files (id, object_key, owner_type, owner_id, slot, original_name, text_class, media_type, byte_size, sha256, access, state, uploaded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, 'personal', 'application/octet-stream', ?, ?, 'record', 'pending', ?, ?)",
-    params: [id, objectKey, OWNER, evidenceId, EVIDENCE_SLOT, input.name ?? null, input.bytes.length, sha, actor.accountId ?? null, nowMs()],
+    params: [id, objectKey, EVIDENCE_OWNER, evidenceId, EVIDENCE_SLOT, input.name ?? null, input.bytes.length, sha, actor.accountId ?? null, nowMs()],
   })
   unit.enqueue('core.check-file', { fileId: id })
   unit.audit({ action: 'create', record: ['core.file', id], detail: { slot: EVIDENCE_SLOT } })
@@ -141,7 +141,7 @@ async function checkDates(input: EvidenceInput): Promise<void> {
 
 /** The uploaded file belongs to this evidence, is not used yet, and core has passed it (E4). */
 async function checkFile(evidenceId: string, fileId: string): Promise<void> {
-  const file = await first<{ state: string }>('SELECT state FROM core_files WHERE id = ? AND owner_type = ? AND owner_id = ? AND slot = ? AND attached_at IS NULL', fileId, OWNER, evidenceId, EVIDENCE_SLOT)
+  const file = await first<{ state: string }>('SELECT state FROM core_files WHERE id = ? AND owner_type = ? AND owner_id = ? AND slot = ? AND attached_at IS NULL', fileId, EVIDENCE_OWNER, evidenceId, EVIDENCE_SLOT)
   if (!file) refuse('core.files.not-found', 'There is no such file for this evidence.', { status: 404 })
   if (file.state === 'pending') refuse('core.files.not-ready', 'The file is still being checked. Try again in a moment.', { status: 409 })
   if (file.state !== 'ready') refuse('core.files.not-ready', 'This file was refused, so it cannot be used.', { status: 409, remedy: 'Upload it again as a PDF or a photo.' })

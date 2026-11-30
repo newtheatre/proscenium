@@ -15,7 +15,7 @@ const actions = computed(() => {
   const seats = data.value?.contests.some(c => c.kind === 'seats')
   return [
     ...(s === 'voting' ? [{ label: t('elections.page.vote'), icon: 'i-lucide-vote', to: `${base.value}/vote` }] : []),
-    ...(s === 'nominations' && seats ? [{ label: t('elections.page.stand'), icon: 'i-lucide-hand', to: `${base.value}/stand` }] : []),
+    ...(s === 'nominations' && seats ? [{ label: t('elections.page.stand'), icon: 'i-lucide-hand', to: `${base.value}/stand` }, { label: t('elections.page.nominate'), icon: 'i-lucide-user-plus', to: `${base.value}/nominate`, lesser: true }] : []),
     ...(s === 'declared' || s === 'final' ? [{ label: t('elections.page.results'), icon: 'i-lucide-trophy', to: `${base.value}/results` }] : []),
     { label: t('elections.page.receipt'), icon: 'i-lucide-receipt', to: '/elections/receipt', lesser: true },
   ]

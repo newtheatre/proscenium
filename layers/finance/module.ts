@@ -91,6 +91,8 @@ export default defineModule({
       period: 'scope',
       breakdown: 'finance.account-kind',
       figures: ['finance.income', 'finance.deferred-income'],
+      // Budgets' figures join while Budgets is on and the reader may see them (Reports K4).
+      extraFigures: ['budgets.budgeted', 'budgets.committed', 'budgets.spent'],
       ability: 'finance.ledger.view',
       order: 10,
     }],

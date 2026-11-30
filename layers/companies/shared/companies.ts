@@ -26,6 +26,7 @@ export type EngagementKind = typeof ENGAGEMENT_KINDS[number]
 export type EngagementState = typeof ENGAGEMENT_STATES[number]
 export type Receives = typeof RECEIVES[number]
 export type CallKind = typeof CALL_KINDS[number]
+export type DepositState = typeof DEPOSIT_STATES[number]
 
 /** Part 3's moves a person makes; the listeners and the daily task make the rest. */
 export const MOVES = {

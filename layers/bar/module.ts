@@ -17,7 +17,7 @@ export default defineModule({
   since: '0.1.0',
   stability: 'experimental',
   requires: ['payments', 'finance'],
-  uses: ['promotions'],
+  uses: ['promotions', 'reports'],
 
   settings: defineSettings('bar', {
     // Starts a bar sale's reference, so it is not mistaken for a booking reference.
@@ -115,6 +115,8 @@ export default defineModule({
     'age-check.review': ability({ implies: ['age-check.view'] }),
     // Record and check allergens against labels. Everyone who sells reads them on the till.
     'allergens.manage': ability(),
+    // Bar takings and items sold in Reports (REP-21), on a production so a producer may be given their own show's.
+    'report.view': ability({ on: 'core.production' }),
   }),
 
   tables,
@@ -188,12 +190,27 @@ export default defineModule({
       } },
     }],
     'core.merge-handler': [{ id: 'bar.staff-tabs', file: 'staff-tabs' }],
-    // What open tabs owe, for Reports (a level; the ledger holds nothing until a tab is paid).
-    'core.measure': [{ id: 'bar.tabs-owed', file: 'tabs-owed' }],
     // Floating tabs found by the digest of one of the person's verified addresses (BAR-28): no account
     // column names them, so the bar finds them for the download and the erasure itself.
     'core.export-contributor': [{ id: 'bar.tabs', file: 'tabs' }],
     'core.erasure-handler': [{ id: 'bar.tabs', file: 'tabs' }],
+    // Figures for Reports (REP-21), with the keys only the bar breaks down by. What open tabs owe is a
+    // level: the ledger holds nothing until a tab is paid.
+    'core.measure': ['takings', 'items-sold', 'tabs-owed'].map(file => ({ id: `bar.${file}`, file })),
+    'reports.key': [{ id: 'bar.outlet', file: 'outlet' }, { id: 'bar.category', file: 'category' }, { id: 'bar.price-list', file: 'price-list' }],
+    'reports.report': [{
+      id: 'bar.takings',
+      label: 'bar.ready-made.takings',
+      description: 'bar.ready-made.takings.description',
+      area: 'bar',
+      scope: 'production',
+      period: 'scope',
+      breakdown: 'performance',
+      figures: ['bar.takings', 'bar.items-sold', 'box-office.tickets-sold', 'box-office.admitted'],
+      chart: 'bar',
+      ability: 'bar.report.view',
+      order: 10,
+    }],
     // The bar's line of the privacy notice's "what we hold" table (/policies/privacy).
     'core.privacy-record': [
       { id: 'bar.tabs', holds: 'The name a bar tab is kept under, who holds a staff tab, and the address a tab\'s receipt goes to until it is sent', why: 'To know whose tab it is and who owes it', basis: 'Our legitimate interests in being paid for what we sell', keptFor: 'bar.retention.tab-names', order: 310 },

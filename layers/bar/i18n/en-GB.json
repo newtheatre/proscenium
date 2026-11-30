@@ -133,5 +133,15 @@
   "bar.unpaid-tab.person": "You have a bar tab that is still open. Your account will be erased once it is paid.",
   "bar.abilities.tab.hold.label": "Have a staff bar tab and add to it yourself",
   "bar.measures.tabs-owed": "Owed on bar tabs",
-  "bar.measures.tabs-owed.help": "What open bar tabs, staff and floating, owe now. It is not income until a tab is paid."
+  "bar.measures.tabs-owed.help": "What open bar tabs, staff and floating, owe now. It is not income until a tab is paid.",
+  "bar.abilities.report.view.label": "See bar takings in Reports",
+  "bar.measures.takings": "Bar takings",
+  "bar.measures.takings.help": "What paid bar sales brought in, less refunds, on the night of the bar's opening.",
+  "bar.measures.items-sold": "Bar items sold",
+  "bar.measures.items-sold.help": "How many drinks and snacks paid bar sales took, less any refunded.",
+  "bar.report-keys.outlet": "Outlet",
+  "bar.report-keys.category": "Category",
+  "bar.report-keys.price-list": "Price list",
+  "bar.ready-made.takings": "Bar and tickets",
+  "bar.ready-made.takings.description": "Bar takings and items sold beside tickets issued and people admitted, by performance."
 }

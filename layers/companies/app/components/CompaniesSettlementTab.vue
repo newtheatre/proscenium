@@ -1,5 +1,5 @@
 <!-- An engagement's Settlement tab for finance (CO-30 to CO-34): the current version's figures and its
-     next step (propose, approve, record a payment), then earlier versions. Approving is never the
+     next step (propose, approve, record a payment), the deposit (CO-35), then earlier versions. Approving is never the
      preparer's (S7), so the server only offers it to someone else. Other modules' notes follow (BC-41). -->
 <script setup lang="ts">
 import type { SettlementVersion } from '../../shared/views'
@@ -10,8 +10,18 @@ const dates = useDates()
 const { confirm } = useConfirm()
 const { money } = useMoneyText()
 const { offer } = useUndo()
-const { stateBadge, balanceWords } = useSettlementWords()
+const { stateBadge, balanceWords, preparedWords } = useSettlementWords()
 const { data, status, error, refresh, current, refusal, propose, approve } = await useSettlement(() => props.engagementId)
+const deposit = await useDeposit(() => props.engagementId)
+const keepUpTo = computed(() => ['held', 'kept', 'part-kept', 'returned'].includes(deposit.data.value?.state ?? '') ? deposit.data.value!.amountMinor : 0)
+const final = computed(() => ['approved', 'paid'].includes(current.value?.state ?? ''))
+const correcting = ref(false)
+const keptNow = computed(() => -(current.value?.lines.filter(l => l.kind === 'deposit-kept').reduce((n, l) => n + l.amountMinor, 0) ?? 0))
+function prepare(correct: boolean) {
+  correcting.value = correct
+  preparing.value = true
+}
+watch(() => current.value?.state, () => void deposit.refresh())
 const preparing = ref(false)
 const paying = ref(false)
 const earlier = computed(() => data.value?.versions.filter(v => v.id !== current.value?.id) ?? [])
@@ -44,7 +54,7 @@ function recorded(paid: boolean) {
       <RefusalNotice :refusal="refusal" />
       <PageSection
         :title="current ? t('companies.settlements.version', { version: current.version }) : t('companies.tabs.settlement')"
-        :description="current?.preparer ? t('companies.settlements.prepared-by', { name: current.preparer }) : undefined"
+        :description="current ? preparedWords(current) : undefined"
       >
         <template #actions>
           <StatusBadge
@@ -52,12 +62,20 @@ function recorded(paid: boolean) {
             v-bind="stateBadge(current)"
           />
           <UButton
-            v-if="data.canPrepare && !closed && !['approved', 'paid'].includes(current?.state ?? '')"
+            v-if="data.canPrepare && !closed && !final"
             :label="current ? t('companies.settlements.prepare-again') : t('companies.settlements.prepare')"
             icon="i-lucide-calculator"
             color="neutral"
             variant="outline"
-            @click="preparing = true"
+            @click="prepare(false)"
+          />
+          <UButton
+            v-if="data.canPrepare && !data.invoicing && final"
+            :label="t('companies.settlements.correct')"
+            icon="i-lucide-pencil-line"
+            color="neutral"
+            variant="outline"
+            @click="prepare(true)"
           />
         </template>
         <EmptyState
@@ -107,7 +125,7 @@ function recorded(paid: boolean) {
             />
             <UButton
               v-if="current.canRecordPayment && !data.invoicing && current.outstandingMinor > 0"
-              :label="t(current.balanceMinor > 0 ? 'companies.settlements.record-out' : 'companies.settlements.record-in')"
+              :label="t(current.paysOut ? 'companies.settlements.record-out' : 'companies.settlements.record-in')"
               icon="i-lucide-banknote"
               color="neutral"
               variant="outline"
@@ -116,6 +134,7 @@ function recorded(paid: boolean) {
           </div>
         </div>
       </PageSection>
+      <CompaniesDepositSection :engagement-id="engagementId" />
       <CompaniesSettlementNotes :notes="data.notes" />
       <PageSection
         v-if="earlier.length"
@@ -138,6 +157,9 @@ function recorded(paid: boolean) {
         :engagement-id="engagementId"
         :currency="currency"
         :replacing="current?.version ?? null"
+        :correcting="correcting"
+        :keep-up-to="keepUpTo"
+        :kept-now="correcting ? keptNow : 0"
         @prepared="prepared"
       />
       <CompaniesSettlementPaymentDialog
