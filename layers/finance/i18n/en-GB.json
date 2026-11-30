@@ -37,5 +37,12 @@
   "finance.vat-csv.other": "Other VAT entries",
   "finance.vat-csv.output": "Output VAT",
   "finance.vat-csv.input": "Input VAT",
-  "finance.vat-csv.due": "To pay (negative to reclaim)"
+  "finance.vat-csv.due": "To pay (negative to reclaim)",
+  "finance.measures.income": "Income",
+  "finance.measures.income.help": "What income accounts in the ledger took in, net of VAT and less refunds, on the day each posting was made. Ticket money counts on the night of its performance.",
+  "finance.measures.deferred-income": "Deferred income",
+  "finance.measures.deferred-income.help": "Money held for performances, such as tickets sold for a night still to come, as it stood at the end of the period.",
+  "finance.report-keys.account-kind": "Account",
+  "finance.ready-made.per-show": "Per-show finance",
+  "finance.ready-made.per-show.description": "A production's income and the money still held for its performances, by ledger account."
 }
