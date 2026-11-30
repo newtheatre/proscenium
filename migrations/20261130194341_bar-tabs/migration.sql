@@ -40,7 +40,7 @@ CREATE TABLE `bar_tabs` (
 	CONSTRAINT `fk_bar_tabs_write_off_reason_term_core_terms_id_fk` FOREIGN KEY (`write_off_reason_term`) REFERENCES `core_terms`(`id`),
 	CONSTRAINT "bar_tabs_kind" CHECK("kind" IN ('staff', 'floating')),
 	CONSTRAINT "bar_tabs_state" CHECK("state" IN ('open', 'settling', 'settled', 'written_off', 'joined')),
-	CONSTRAINT "bar_tabs_realm" CHECK("realm" = CASE "kind" WHEN 'staff' THEN 'members' ELSE 'audience' END),
+	CONSTRAINT "bar_tabs_realm" CHECK(("kind" = 'staff' AND "realm" = 'members') OR ("kind" = 'floating' AND "realm" = 'audience')),
 	CONSTRAINT "bar_tabs_place" CHECK(("kind" = 'floating') = ("outlet_id" IS NOT NULL AND "opening_id" IS NOT NULL)),
 	CONSTRAINT "bar_tabs_staff_email" CHECK("kind" = 'floating' OR ("holder_email" IS NULL AND "holder_email_digest" IS NULL)),
 	CONSTRAINT "bar_tabs_name" CHECK("holder_name" IS NULL OR length("holder_name") BETWEEN 1 AND 80),

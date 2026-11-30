@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "bba4f182-7a98-49ad-a373-b8920ac7a6bc",
+  "id": "2329e51d-7401-4b61-9787-00600a226ca7",
   "prevIds": [
     "3aa34126-10cd-48af-8a52-41875a6c4383"
   ],
@@ -67817,7 +67817,7 @@
     {
       "table": "bar_tabs",
       "name": "bar_tabs_realm",
-      "value": "\"realm\" = CASE \"kind\" WHEN 'staff' THEN 'members' ELSE 'audience' END",
+      "value": "(\"kind\" = 'staff' AND \"realm\" = 'members') OR (\"kind\" = 'floating' AND \"realm\" = 'audience')",
       "entityType": "checks"
     },
     {
