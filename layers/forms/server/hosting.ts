@@ -96,6 +96,29 @@ export async function slotAsks(slotId: string, subjectId: string): Promise<boole
   return false
 }
 
+/**
+ * The host's record has closed, so its forms stop taking answers now: each placement here closes at
+ * `at`, unless it closed sooner. Reopening the record clears a closing date already passed.
+ */
+export async function closeSlotForms(unit: UnitView, input: { slot: string, subjectId: string, at: number }): Promise<void> {
+  const slot = await slotIn(input.slot, 'submission')
+  for (const place of await attachedTo(slot.id, input.subjectId)) {
+    if (place.closesAt !== null && place.closesAt <= input.at) continue
+    unit.add({ sql: 'UPDATE forms_placements SET closes_at = ? WHERE id = ? AND status <> \'ended\'', params: [input.at, place.id] })
+    unit.audit({ action: 'update', record: ['forms.form', place.formId], detail: { slot: slot.id, subject: input.subjectId, closes: 'with-record' } })
+  }
+}
+
+/** The host's record has opened again: a placement here whose closing date has passed takes answers again. */
+export async function reopenSlotForms(unit: UnitView, input: { slot: string, subjectId: string, at: number }): Promise<void> {
+  const slot = await slotIn(input.slot, 'submission')
+  for (const place of await attachedTo(slot.id, input.subjectId)) {
+    if (place.closesAt === null || place.closesAt > input.at) continue
+    unit.add({ sql: 'UPDATE forms_placements SET closes_at = NULL WHERE id = ? AND status <> \'ended\'', params: [place.id] })
+    unit.audit({ action: 'update', record: ['forms.form', place.formId], detail: { slot: slot.id, subject: input.subjectId, closes: 'reopened' } })
+  }
+}
+
 export interface Respondent { personId: string, responseId: string, submittedAt: number }
 
 /**
