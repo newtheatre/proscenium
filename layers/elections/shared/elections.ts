@@ -34,6 +34,9 @@ export const LOG_ACTIONS = [
 export type LogAction = typeof LOG_ACTIONS[number]
 export const ACTOR_ROLES = [...OFFICIAL_ROLES, 'system'] as const
 
+// EL-20 (R3): why an official lets someone in or strikes them off; a code, since the log and audit keep no words.
+export const REGISTER_REASONS = { add: ['membership-missed', 'other'], strike: ['not-entitled', 'duplicate-account', 'other'] } as const
+
 export const LIMITS = {
   title: 120,
   notice: 5000,
