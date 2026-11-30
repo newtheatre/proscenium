@@ -124,4 +124,18 @@ describe('offered slots', () => {
     expect(view.body.days.at(-1)).toBe('2027-03-28')
     expect(view.body.cells.filter((c: { spaceId: string }) => c.spaceId === spaceId)).toEqual(expect.arrayContaining([{ spaceId, day: '2027-02-11', count: 1, minutes: 90 }, { spaceId, day: '2027-02-13', count: 1, minutes: 90 }]))
   })
+
+  it('places a drop-in once on each of the slot\'s days, for the day\'s opening hours (PP-19)', async () => {
+    const { seasonId, planId, spaceId, version } = await planned()
+    const slotId = (await req(programmer, 'POST', `/api/programme-planning/plans/${planId}/slots`, { label: 'Exhibition week', spaceId, firstDay: '2027-02-08', lastDay: '2027-02-14', pattern: EVENINGS, version: await version() })).body.slotId as string
+    const entryId = (await req(programmer, 'POST', `/api/programme-planning/plans/${planId}/entries`, { title: 'Open studio', kind: 'visiting', shape: 'drop-in', performancesWanted: 5 })).body.entryId as string
+    await rows('UPDATE programme_planning_entries SET state = \'accepted\', production_id = ? WHERE id = ?', await production(seasonId, { title: 'Open studio' }), entryId)
+    const placed = await req(programmer, 'POST', `/api/programme-planning/plans/${planId}/slots/${slotId}/place`, { entryId, version: await version() })
+    expect(placed.status, JSON.stringify(placed.body)).toBe(200)
+    const made = await rows<{ operating_day: string, shape: string, starts_at: number, ends_at: number }>(`SELECT p.operating_day, p.shape, p.starts_at, p.ends_at FROM programme_planning_placements pl
+      JOIN core_performances p ON p.id = pl.performance_id WHERE pl.entry_id = ? ORDER BY p.starts_at`, entryId)
+    // Thursday, Friday and Saturday, Saturday's two times making one day.
+    expect(made.map(m => [m.operating_day, m.shape])).toEqual([['2027-02-11', 'drop-in'], ['2027-02-12', 'drop-in'], ['2027-02-13', 'drop-in']])
+    expect(new Set(made.map(m => m.ends_at - m.starts_at)).size).toBe(1)
+  })
 })

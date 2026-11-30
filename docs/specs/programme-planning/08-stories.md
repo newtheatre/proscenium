@@ -200,7 +200,7 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 
 - **The shape.** An entry runs "At set times" (`timed`, the default) or as a "Drop-in across opening hours" (`drop-in`), chosen when it is added and changed on its details. A drop-in needs no running time, so the dialogs hide that field for it, and the tray lets it be dragged without one.
 - **Placing and pencilling (P3).** Dropped on the board, a drop-in's performance or pencil runs from the plan's opening to its closing on the board day that contains the drop, whatever time it landed on, and its core performance has shape `drop-in`. Moved, it snaps to the new day's opening hours. It counts as using the space for that whole time, so other placements clash with it as usual.
-- **Not yet:** placing a drop-in in an offered slot, which comes with the slots work.
+- **Placing a drop-in in an offered slot** is built with the Season view (below).
 
 ## As built: line-ups, PP-18 (29 November 2026)
 
@@ -251,4 +251,5 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - **The Season view (screen 4)** is the board's second view, `?view=season`, chosen by the Day and Season tabs above it. Spaces on the board are rows and every day of the plan a column. Each day shows how many performances that are not cancelled are on in the space, and a bar of how much of the board's day (`board.day-starts` to `board.day-ends`) they fill, from `GET /api/programme-planning/plans/<id>/season` (`plan.view`), one grouped read scoped to the board's spaces by subquery. Each space's offered slots sit below it as bands across their days, with how many they take and hold.
 - **Placing in a slot (P4).** `POST /api/programme-planning/plans/<id>/slots/<slot>/place` with an accepted entry and the board's version (`placement.manage`). The entry gets one draft performance of its running time at each of the slot's times in order, up to the performances it still wants, each placement carrying the slot. The slot is refused once it holds `takes` entries (`programme-planning.slot.full`), with the predicate on every insert so two at once cannot both get in. An entry already in the slot (`.already`), one with all the performances it wants (`.placed-enough`) and a candidate (`programme-planning.placement.not-accepted`) are refused.
 - **By pointer and by keyboard.** An accepted entry dragged from the tray onto a band is placed in that slot; "Place in a slot" on its menu does the same from a dialogue, where a full slot cannot be chosen.
+- **A drop-in in a slot (PP-19).** It runs once on each of the slot's days, for that day's opening hours, however many times the slot has that day, up to the performances it still wants. It needs no running time.
 - **Not yet:** a candidate dropped on a slot (a pencil in the slot), and proposers choosing slots in the call.
