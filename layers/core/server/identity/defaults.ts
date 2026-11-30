@@ -116,8 +116,8 @@ async function offerToFacts(unit: UnitOfWork, moduleId: string, by: string | und
   const registry = useRegistry()
   const on = await enabledModules()
   const done = new Set((await all<{ key: string }>('SELECT key FROM core_module_defaults WHERE kind = \'offer\'')).map(r => r.key))
-  const due = [...registry.modules.values()].flatMap(({ manifest: m }) => Object.entries(m.factOffers ?? {}).map(([fact, abilities]) => ({ offerer: m.id, fact, abilities, owner: registry.facts.get(fact)!.module })))
-    .filter(o => (o.offerer === moduleId || o.owner === moduleId) && on.has(o.offerer) && (o.owner === 'core' || on.has(o.owner)) && !done.has(`${o.offerer}:${o.fact}`))
+  const due = [...registry.modules.values()].flatMap(({ manifest: m }) => Object.entries(m.factOffers ?? {}).map(([fact, abilities]) => ({ offerer: m.id, fact, abilities, owner: registry.facts.get(fact)?.module })))
+    .filter((o): o is typeof o & { owner: string } => !!o.owner && (o.offerer === moduleId || o.owner === moduleId) && on.has(o.offerer) && (o.owner === 'core' || on.has(o.owner)) && !done.has(`${o.offerer}:${o.fact}`))
   let made = 0
   for (const { offerer, fact, abilities } of due) {
     const actor = by ?? await recordedBy(offerer)

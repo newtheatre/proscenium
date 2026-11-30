@@ -196,6 +196,21 @@ describe('inspection kinds (INV-08, N10)', () => {
     expect(await rows('SELECT next_due_on FROM inventory_inspections WHERE id = ?', inspection)).toEqual([{ next_due_on: '2026-12-01' }])
   })
 
+  it('offers requirements to choose for departments, categories and inspectors, and keeps those chosen (K1, N5)', async () => {
+    const roleId = newId('rol')
+    await rows('INSERT INTO core_roles (id, key, name, expiry_rule, created_at) VALUES (?, ?, ?, \'none\', 0)', roleId, `riggers-${roleId.slice(-6).toLowerCase()}`, 'Riggers')
+    const role = `core.role:${roleId}`
+    const dept = ok(await req('POST', '/api/inventory/departments', department({ name: 'Rigging', tagPrefix: 'RG', requirements: [role] }))).departmentId
+    const listed = (await req('GET', '/api/inventory/departments')).body
+    expect(listed.departments.find((d: { id: string }) => d.id === dept).requirements).toEqual([role])
+    expect(listed.requirementChoices.options).toContainEqual({ value: role, label: 'Holds the role Riggers' })
+    expect(listed.requirementChoices.options.every((o: { value: string }) => !o.value.startsWith('core.access-scheme'))).toBe(true)
+    const k = ok(await req('POST', '/api/inventory/inspection-kinds', kind({ name: 'Rope check', inspectorRequirements: [role, 'training:gone'] }))).kindId
+    const kinds = (await req('GET', '/api/inventory/inspection-kinds')).body
+    expect(kinds.kinds.find((x: { id: string }) => x.id === k).inspectorRequirements).toEqual([role, 'training:gone'])
+    expect(kinds.requirementChoices.labels[role]).toBe('Holds the role Riggers')
+  })
+
   it('refuses a second kind of the same name', async () => {
     expect(code(await req('POST', '/api/inventory/inspection-kinds', kind({ name: 'pat test' })))).toBe('inventory.kind.taken')
   })

@@ -108,11 +108,19 @@ export default defineModule({
     'settings.manage': ability({ risk: 'privileged' }),
   }),
 
-  // Part 6, "The facts". Both may be pinned to one record on Identity's permission screen.
+  // Part 6, "The facts". The first two may be pinned to one record on Identity's permission screen.
   facts: defineFacts('training', {
     'course-trainer': factDecl({ on: 'training.course', pin: true, defaults: ['training.sign-off.record', 'training.session.run'] }),
     'competent': factDecl({ on: 'training.competency', pin: true }),
+    // TR-58: practice is reached only through a course (Matt, 24 November 2026).
+    'practice-open': factDecl({ on: 'core.practice-scenario', defaults: ['core.practice.use'] }),
   }),
+
+  // Part 6's preset mappings: members, and anyone on a rota (TR-53), may take courses and book places.
+  factOffers: {
+    'core.member': ['training.course.view', 'training.place.book'],
+    'front-of-house.rostered': ['training.course.view', 'training.place.book'],
+  },
 
   tables,
 

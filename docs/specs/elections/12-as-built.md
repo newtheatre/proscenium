@@ -42,7 +42,19 @@ The module `elections` is switchable and requires nothing; it uses Membership, G
 - **`election.run` is of normal risk.** A fact's default abilities may not be privileged, and authority to run an election comes only from the returning officer's fact. Appointing one needs `election.manage`, which is privileged.
 - **Abilities land with their stories.** `register.export`, `ballot.export`, `nomination.view` and `nomination.redact` are declared by the slices that use them, since the conformance check refuses an ability nothing requires.
 - **A draft's contest is deleted, not withdrawn,** while it has no nominations; once the notice is out a contest is withdrawn until voting opens.
-- **Editing after the notice.** A scheduled election's details can change (logged as `changed`) until nominations open; an election further on refuses with `elections.election.started`. Extending voting (E7) comes with EL-23.
+- **Editing after the notice.** A scheduled election's details can change (logged as `changed`) until nominations open; an election further on refuses with `elections.election.started`. Extending voting (E7) is its own route, below.
+
+## Extending voting (EL-23)
+
+`POST /api/elections/:id/extend` takes `votingClosesAt` and a `reason`, for `elections.election.run` on the election. It refuses with `elections.voting.not-open` unless the election is in voting and its close has not passed (the clock may not have moved it yet), and with `elections.voting.not-later` unless the new close is later than the current one (E7: never shorter). The update is guarded on the close it read, so two extensions at once cannot both land. The log records `voting-extended` with `from` and `to`, the two closing times, by the returning officer; the audit entry carries the new time. A notice, `elections.voting-extended`, goes in the same unit to everyone entitled now, with the new close in the theatre's time zone and the reason. The clock reads the close each run, so nothing needs rescheduling.
+
+Screen 14 shows **Extend voting** to the returning officer while voting is open, as a dialogue with the new close (it starts at the current one) and the reason. The log tab shows the two times as dates.
+
+### Where this differs
+
+- **"Past the meeting" means any extension where there is a meeting.** E2 puts the meeting inside the voting window, so the close is already at or after it; voting there closes at the meeting with paper in the room (tab 9), and an extension of an election with a meeting is refused with `elections.voting.past-meeting`. The action is not offered on such an election.
+- **The reason is in the notice only.** The log holds numbers and ids only (0011), and part 2 gives the reason no column, so the log keeps the two times and the reason reaches people in the notice.
+- **The first of part 5's notification types.** `elections.voting-extended` is declared here; the others land with their stories.
 
 ## Nominations (EL-05, EL-06)
 
@@ -202,6 +214,27 @@ A seat contest may name what it fills, its **subject**, as `subject_ref` (`<kind
 - **The result carries `by`.** Part 5's `result` gains `by`, the account the subject records the change under, since Governance's terms need a person who recorded them.
 - **Declaration checks, final applies.** D6 places `apply` at final only; trying it at declaration as well is what lets a clash refuse while it can still be put right.
 
+## Erasure and the prune (EL-31, EL-32)
+
+**Erasure.** The data-class registry does the work part 2 describes: account columns keep their account, which erasure anonymises, so register, official, nominee and supporter rows stay and counts, turnout and results stay true; a nominee's ballot name becomes the placeholder and the manifesto and any rejection reason are blanked. Elections adds:
+
+- **A hold, `elections.on-register`** (`core.erasure-hold`), while the person has a register row in an election in voting, closed or declared, so turnout cannot change under a count. The erasure runs once the election is final or cancelled.
+- **"Former candidate".** A result's elected entry carries `former: true` when the nominee's account has been erased, and screen 9 shows "Former candidate" in place of the placeholder.
+
+**The prune.** The task `elections.prune-elections` runs daily at 04:20. For each final election, counted from the latest `final_at` of its results:
+
+- after `elections.retention.ballots`, its ballots are deleted, logged as `ballots-pruned` with how many;
+- after `elections.retention.register`, each register row's account is replaced by a random id that names no account, and `added_by` is cleared, so the rows still count but no longer say who voted;
+- after `elections.retention.manifestos`, the manifestos of nominees not elected in a final result are cleared.
+
+Each election is pruned in a unit of its own with an audit entry naming what went; a part already done is not done again.
+
+### Where this differs
+
+- **Only the ballots are logged.** The log's codes are fixed by its check constraint, and part 2 names `ballots-pruned` only; unlinking the register and clearing manifestos are in core's audit.
+- **Unlinking, not anonymising, the register.** The register is unique on election and account, so its rows cannot all move to the one anonymous account; each gets an id of its own that no account has.
+- **No photos yet.** The candidate photo slot (`elections.candidate-photo`) is not built, so the prune clears manifestos only.
+
 ## Screens (the gate)
 
 The gate's screens use the kit's page types, and every refusal a voter or candidate meets is worded from the catalogue (`elections.refusals.*`), so "You aren't on the register for this election." is followed by the source's own reason, and "You've already voted in this election." replaces the server's code.
@@ -210,7 +243,7 @@ The gate's screens use the kit's page types, and every refusal a voter or candid
 | --- | --- | --- | --- |
 | 12 | Elections | `/console/elections` | Title, state, voting window and turnout; New election for managers |
 | 13 | New election | `/console/elections/new`, and `/console/elections/[id]/edit` | One form (`PageForm`): title, notice, the four timetable times in the theatre's zone, and the quorum. A share is typed as a percentage. It saves a draft and opens it |
-| 14 | Election overview | `/console/elections/[id]` | `PageRecord`: the timetable as a timeline beside the tabs with what happens next, Publish the notice for the returning officer, Change details and Cancel the election (with a reason) for managers |
+| 14 | Election overview | `/console/elections/[id]` | `PageRecord`: the timetable as a timeline beside the tabs with what happens next, Publish the notice and Extend voting for the returning officer, Change details and Cancel the election (with a reason) for managers |
 | 14a | Contests tab | as 14 | Add, change and withdraw (a draft's are deleted) a seat contest or a motion |
 | 14b | Nominations tab | as 14 | Grouped by seat contest; Valid, and Reject with the reason inline |
 | 14d | Count tab | as 14 | Run the count or Recount per contest, the stage table, the tie panel (Draw lots in the app, Record a lot drawn in the room), and Declare once every contest that needs a count has one. Unopposed contests and shows of hands are said to need none |

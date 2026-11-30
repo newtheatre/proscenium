@@ -155,6 +155,16 @@ async function options(source: string, query = ''): Promise<RequirementOption[]>
   return found ? found.source.options(query) : []
 }
 
+export interface RequirementChoices { options: { value: string, label: string }[], labels: Record<string, string> }
+
+/** A screen's requirement picker: what the switched-on sources it offers hold, and labels for the references already stored. */
+async function choices(stored: readonly string[], offer: (source: string) => boolean): Promise<RequirementChoices> {
+  const offered = (await Promise.all([...(await sources()).keys()].filter(offer).map(id => options(id, '')))).flat()
+  const labels: Record<string, string> = Object.fromEntries(offered.map(o => [o.reference, o.label]))
+  for (const [ref, d] of Object.entries(await describe([...new Set(stored)]))) labels[ref] = d.label
+  return { options: offered.map(o => ({ value: o.reference, label: o.label })), labels }
+}
+
 function factLabel(name: string): string {
   const [module, ...rest] = name.split('.')
   return `${module}.facts.${rest.join('.')}.label`
@@ -348,4 +358,4 @@ async function ask(ref: string, value: string): Promise<AskResult> {
   return found!.source.ask!(actor.accountId!, ref, value)
 }
 
-export const requirements = { options, describe, check, holder, ask }
+export const requirements = { options, describe, choices, check, holder, ask }

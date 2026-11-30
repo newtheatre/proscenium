@@ -61,7 +61,7 @@ export async function bumpForRequest(unit: UnitView, request: Booking, bookable:
   const note = say('spaces.displace.note.higher-tier')
   const contact = (await useSetting('spaces.bumping.contact') as string | null) || say('spaces.displace.contact')
   const to = []
-  for (const b of blockers) to.push({ accountId: b.bookedFor!, variables: { ...await bookingWords(b.id), note, contact }, dedupeKey: `displaced:${b.id}` })
+  for (const b of blockers) to.push({ accountId: b.bookedFor!, variables: { ...await bookingWords(b.id), note, contact, booking: b.id }, dedupeKey: `displaced:${b.id}` })
   await notify(unit, 'spaces.booking-bumped', { to })
   return blockers.length
 }

@@ -15,6 +15,7 @@ const { send, refusal } = useElectionsAct()
 const id = computed(() => String(route.params.id))
 const { data, status, error, refresh } = await useAPI<ElectionConsole>(() => `/api/elections/${encodeURIComponent(id.value)}`, { key: `elections:election:${id.value}` })
 const cancelling = ref(false)
+const extending = ref(false)
 const trail = [{ label: t('elections.navigation.elections.label'), to: '/console/elections' }]
 const e = computed(() => data.value?.election)
 const AFTER_CLOSE = ['closed', 'declared', 'final']
@@ -34,11 +35,12 @@ const actions = computed(() => {
   const s = d.election.state
   const atMeeting = d.mayCheckIn && (s === 'voting' || (s === 'closed' && d.election.paperEntryDoneAt === null))
   const desk = atMeeting ? [[{ label: t('elections.overview.desk'), icon: 'i-lucide-tablet', to: `/live/elections/${encodeURIComponent(d.election.id)}` }]] : []
-  if (!d.mayManage) return desk
+  const extend = d.mayRun && s === 'voting' && d.election.meetingAt === null
   return [
     ...desk,
-    ...(s === 'draft' || s === 'scheduled' ? [[{ label: t('elections.overview.edit'), icon: 'i-lucide-pencil', to: `/console/elections/${encodeURIComponent(d.election.id)}/edit` }]] : []),
-    ...(s !== 'final' && s !== 'cancelled' ? [[{ label: t('elections.overview.cancel'), icon: 'i-lucide-circle-x', color: 'error' as const, onSelect: () => { cancelling.value = true } }]] : []),
+    ...(extend ? [[{ label: t('elections.overview.extend'), icon: 'i-lucide-clock-plus', onSelect: () => { extending.value = true } }]] : []),
+    ...(d.mayManage && (s === 'draft' || s === 'scheduled') ? [[{ label: t('elections.overview.edit'), icon: 'i-lucide-pencil', to: `/console/elections/${encodeURIComponent(d.election.id)}/edit` }]] : []),
+    ...(d.mayManage && s !== 'final' && s !== 'cancelled' ? [[{ label: t('elections.overview.cancel'), icon: 'i-lucide-circle-x', color: 'error' as const, onSelect: () => { cancelling.value = true } }]] : []),
   ]
 })
 const summary = computed(() => {
@@ -128,6 +130,11 @@ async function publish() {
         v-model:open="cancelling"
         :election="d.election"
         @cancelled="refresh()"
+      />
+      <ElectionsExtendDialog
+        v-model:open="extending"
+        :election="d.election"
+        @extended="refresh()"
       />
     </template>
   </DataBoundary>
