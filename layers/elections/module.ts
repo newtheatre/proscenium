@@ -110,6 +110,26 @@ export default defineModule({
     'core.file-access': [{ id: 'elections.nomination', file: 'nomination' }],
     'elections.method': ['stv', 'plurality', 'approval', 'motion'].map(file => ({ id: `elections.${file}`, file })),
     'core.record-resolver': ['election', 'contest', 'nomination', 'result'].map(file => ({ id: `elections.${file}`, file })),
+    // A general meeting under way, for tellers to practise the desk before the real one.
+    'core.practice-scenario': [{
+      id: 'elections.meeting',
+      version: 1,
+      label: 'elections.practice.label',
+      summary: 'elections.practice.summary',
+      minutes: 10,
+      needs: ['elections'],
+      samples: ['core.people', 'elections.meeting'],
+      start: '/live/elections/{meeting}',
+      routes: ['/live/elections'],
+      abilities: ['elections.register.check-in', 'elections.election.view'],
+      tasks: [
+        { id: 'hand-over', label: 'elections.practice.hand-over' },
+        { id: 'hands', label: 'elections.practice.tally' },
+        { id: 'papers', label: 'elections.practice.papers' },
+      ],
+    }],
+    'core.practice-sample': [{ id: 'elections.meeting', file: 'meeting' }],
+    'core.practice-check': [{ id: 'elections.meeting', file: 'meeting' }],
     'core.count': ['mine', 'open-for-me', 'nominations-waiting', 'ready-to-declare'].map(file => ({ id: `elections.${file}`, file })),
     // EL-34: each card is absent while its count is nought; officials' cards count only elections they run.
     'core.home-card': [
@@ -124,6 +144,7 @@ export default defineModule({
     'core.file-slot': [{ id: 'elections.candidate-photo', owner: 'elections.nomination', ability: 'elections.election.run', accepts: ['png' as const, 'jpeg' as const, 'webp' as const], limit: 'core.files.image-limit', access: 'record' as const, textClass: 'personal' as const, clean: true }],
     'core.navigation': [
       { id: 'elections.elections', menu: 'console', group: 'people', section: 'everyday', to: '/console/elections', match: '/console/elections', icon: 'i-lucide-vote', ability: 'elections.election.view', order: 50 },
+      { id: 'elections.desk', menu: 'live', to: '/live/elections', icon: 'i-lucide-vote', ability: 'elections.register.check-in', order: 40 },
       { id: 'elections.mine', menu: 'account', group: 'theatre', to: '/account/elections', icon: 'i-lucide-vote', ability: 'signed-in', order: 41, count: 'elections.mine', hideEmpty: true },
     ],
   },

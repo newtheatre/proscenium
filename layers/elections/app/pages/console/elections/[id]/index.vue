@@ -33,8 +33,11 @@ const actions = computed(() => {
   const d = data.value
   if (!d) return []
   const s = d.election.state
+  const atMeeting = d.mayCheckIn && (s === 'voting' || (s === 'closed' && d.election.paperEntryDoneAt === null))
+  const desk = atMeeting ? [[{ label: t('elections.overview.desk'), icon: 'i-lucide-tablet', to: `/live/elections/${encodeURIComponent(d.election.id)}` }]] : []
   const extend = d.mayRun && s === 'voting' && d.election.meetingAt === null
   return [
+    ...desk,
     ...(extend ? [[{ label: t('elections.overview.extend'), icon: 'i-lucide-clock-plus', onSelect: () => { extending.value = true } }]] : []),
     ...(d.mayManage && (s === 'draft' || s === 'scheduled') ? [[{ label: t('elections.overview.edit'), icon: 'i-lucide-pencil', to: `/console/elections/${encodeURIComponent(d.election.id)}/edit` }]] : []),
     ...(d.mayManage && s !== 'final' && s !== 'cancelled' ? [[{ label: t('elections.overview.cancel'), icon: 'i-lucide-circle-x', color: 'error' as const, onSelect: () => { cancelling.value = true } }]] : []),
