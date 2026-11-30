@@ -20,6 +20,7 @@ import { judgePasses, letGoBaskets, passEntryTypeId, redeemPasses, type JudgedPa
 import { WHEELCHAIR_TYPE } from './prices'
 import { offSaleAt } from './sales-close'
 import { extrasOn, type ExtraLine } from './extras'
+import { addFeeLine, bookingFee, feeMinorOf } from './fees'
 
 /**
  * `references`, one for each ticket in turn, are typed in place of signing in, such as student IDs
@@ -168,7 +169,9 @@ export interface OrderPlan {
   /** Tickets already held that the passes bought here will cover once this order is reserved or paid. */
   covers: PlannedCover[]
   requests: { poolId: string, quantity: number }[]
-  /** Tickets and passes together. */
+  /** The booking fee (BO-15), on the paid tickets bought; nothing when the theatre charges none. */
+  feeMinor: number
+  /** Tickets, passes and the booking fee together. */
   totalMinor: number
 }
 
@@ -203,8 +206,9 @@ export async function planOrder(input: Omit<BasketInput, 'performanceId'> & { pe
   const requests = [...asked.map(l => ({ poolId: pool.get(l.bandId)!.id, quantity: l.quantity })), ...ordinary.map(e => ({ poolId: pool.get(e.bandId)!.id, quantity: 1 }))]
   const owed = await owedHere(used, at)
   const covers = await planCovers(input.cover ?? [], planned, { id: input.performanceId, productionId: performance.productionId }, at)
-  const totalMinor = charged.reduce((sum, amount) => sum + amount, 0) + planned.reduce((sum, p) => sum + p.amountMinor - p.creditMinor, 0) + owed.reduce((sum, o) => sum + o.pass.owedMinor, 0)
-  return { performanceId: input.performanceId, productionId: performance.productionId, currency, pool, guard, lines, entryOf, tickets, discounts, charged, bought, used, planned, owed, covers, requests, totalMinor }
+  const feeMinor = await bookingFee(buyer.channel, charged.slice(0, bought).filter(amount => amount > 0).length)
+  const totalMinor = charged.reduce((sum, amount) => sum + amount, 0) + planned.reduce((sum, p) => sum + p.amountMinor - p.creditMinor, 0) + owed.reduce((sum, o) => sum + o.pass.owedMinor, 0) + feeMinor
+  return { performanceId: input.performanceId, productionId: performance.productionId, currency, pool, guard, lines, entryOf, tickets, discounts, charged, bought, used, planned, owed, covers, requests, feeMinor, totalMinor }
 }
 
 /**
@@ -223,6 +227,7 @@ export async function writeOrder(unit: UnitView, plan: OrderPlan, order: { order
   plan.guard(unit)
   const redemptions = await redeemTickets(unit, plan.tickets, orderId, claimed.slice(0, plan.bought))
   const entries = redeemPasses(unit, orderId, plan.performanceId, plan.productionId, plan.entryOf.flatMap((pass, i) => pass ? [{ pass, claimId: claimed[i]! }] : []))
+  addFeeLine(unit, orderId, plan.performanceId, plan.feeMinor)
   if (!plan.lines.length) return []
   let entry = 0
   const lineIds = unit.insertSet(orderLines, plan.lines.map((l, i) => ({
@@ -287,6 +292,8 @@ export interface BasketView {
   lines: { id: string, performanceId: string, bandId: string, ticketTypeId: string, amountMinor: number, listMinor: number, /** The pass this ticket is an entry of, by its name (the passes ruling). */ pass?: string }[]
   /** The promo code the basket was held with and what it takes off, or null (BO-17). */
   promo: { code: string, savingMinor: number } | null
+  /** The booking fee in the total (BO-15); 0 for none. */
+  bookingFeeMinor: number
   /** Passes paid for with this booking: bought here, or an earlier one still owed. Each must be paid now when `reserveUnpaid` is false. */
   passSales: { name: string, priceName: string, amountMinor: number, fresh: boolean, reserveUnpaid: boolean }[]
   /** What rides in its payment beside the tickets, once checkout has begun, such as a gift. */
@@ -319,6 +326,7 @@ export async function basketByToken(orderId: string, token: string): Promise<Bas
     totalMinor: lapsed ? 0 : order.total_minor,
     lines: lines.map(l => ({ id: l.id, performanceId: l.performance_id, bandId: l.band_id, ticketTypeId: l.ticket_type_id, amountMinor: l.amount_minor, listMinor: l.list_minor, ...(l.pass ? { pass: l.pass } : {}) })),
     promo: code && saving > 0 ? { code, savingMinor: saving } : null,
+    bookingFeeMinor: lapsed ? 0 : await feeMinorOf(order.id),
     passSales: lapsed ? [] : (await passSalesOn(order.id)).map(s => ({ name: s.name, priceName: s.priceName, amountMinor: s.amountMinor, fresh: s.fresh, reserveUnpaid: s.reserveUnpaid })),
     extras: await extrasOn(order.intent_id),
   }

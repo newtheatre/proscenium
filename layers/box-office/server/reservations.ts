@@ -27,6 +27,7 @@ import { assertAgeConfirmed, liveLines, ORDER, RAN_OUT, visitFor, wordsFor, type
 import { releaseTime, salesOf } from './setup'
 import { doorCodesForOrder, ticketNumbers } from './tickets'
 import { extrasOn, type ExtraLine } from './extras'
+import { dropFee, feeMinorOf } from './fees'
 
 export type PaymentTiming = 'pay-now' | 'reserve' | 'buyer-chooses'
 
@@ -226,6 +227,8 @@ export interface OrderView {
    * and the last moment to do it. Null when they may not, and the box office changes the booking.
    */
   buyerCancel: { feeMinor: number, until: number } | null
+  /** The booking fee in the total (BO-15), when there is one. */
+  bookingFeeMinor?: number
   /** The buyer has never signed in, so the page may offer to open their account. Says nothing else about them. */
   accountUnclaimed?: boolean
   /**
@@ -346,6 +349,7 @@ export async function orderByLink(key: OrderKey): Promise<OrderView | null> {
     releaseAt: order.release_at,
     lines: await lineViews(lines),
     buyerCancel: await buyerCancelTerms(order, lines),
+    bookingFeeMinor: await feeMinorOf(order.id),
     // Only where the booking's email could carry the link that opens it, so the page never promises one that did not come.
     accountUnclaimed: order.account_id ? await canSendClaimLink(order.account_id) : false,
     tickets: await ticketsToShow(order),
@@ -416,8 +420,9 @@ export async function cancelFromLink(unit: UnitView, key: OrderKey, lineIds?: st
   const at = nowMs()
   const ids = JSON.stringify(chosen.map(l => l.id))
   const kept = lines.filter(l => !chosen.includes(l))
-  // A pass paid for with this reservation stays owed on it while any ticket does.
-  const totalMinor = kept.reduce((sum, l) => sum + l.amount_minor, 0) + (kept.length ? await passSalesMinor(order.id) : 0)
+  // A pass paid for with this reservation, and its booking fee, stay owed on it while any ticket does.
+  const totalMinor = kept.reduce((sum, l) => sum + l.amount_minor, 0) + (kept.length ? await passSalesMinor(order.id) + await feeMinorOf(order.id) : 0)
+  if (!kept.length) dropFee(unit, order.id, at)
 
   unit.add(sql`UPDATE box_office_order_lines SET state = 'cancelled', updated_at = ${at}
     WHERE order_id = ${order.id} AND state = 'live' AND id IN (SELECT value FROM json_each(${ids}))`).expect(chosen.length, changed)

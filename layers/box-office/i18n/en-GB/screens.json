@@ -552,6 +552,7 @@
   "box-office.basket.title-free": "Check your booking",
   "box-office.basket.free": "Free",
   "box-office.basket.promo": "{code}",
+  "box-office.basket.booking-fee": "Booking fee",
   "box-office.basket.saving": "−{amount}",
   "box-office.basket.change": "Change tickets",
   "box-office.basket.release": "Cancel and release",

@@ -15,6 +15,7 @@ import { liveLines, ORDER, type LineRow, type OrderRow } from './orders'
 import { pricesFor } from './prices'
 import { poolsOf } from './setup'
 import { ensureManagedTicketTypes, managedType } from './ticket-types'
+import { dropFee, owedAfter } from './fees'
 
 const REASONS = 'box-office.comp-reason'
 const HOLD = 60_000 // not-policy: the batch confirms the order it opens; the expiry only has to be in the future
@@ -251,7 +252,9 @@ async function convertReservation(unit: UnitView, request: Pick<CompRow, 'id' | 
   await approveWithinCap(unit, request, decidedBy, at)
   unit.add(sql`UPDATE box_office_order_lines SET ticket_type_id = ${type.id}, price_id = NULL, list_minor = 0, discount_minor = 0, amount_minor = 0, comp_request_id = ${request.id}, updated_at = ${at}
     WHERE order_id = ${order.id} AND kind = 'ticket' AND state = 'live' AND pass_redemption_id IS NULL AND comp_request_id IS NULL`).expect(lines.length, GONE)
-  // Nothing was paid on a reservation, so no money moves: it is confirmed at nothing, as a free order is.
+  // Nothing was paid on a reservation, so no money moves: it is confirmed at nothing, as a free order is,
+  // and a booking fee comes off with the last paid ticket.
+  dropFee(unit, order.id, at)
   unit.add(sql`UPDATE box_office_orders SET total_minor = 0, updated_at = ${at} WHERE id = ${order.id} AND state = 'reserved' AND total_minor = ${order.total_minor}`).expect(1, GONE)
   const free: LineRow[] = lines.map(l => ({ ...l, ticket_type_id: type.id, amount_minor: 0, type_name: type.name, type_kind: 'complimentary' }))
   const confirmed = await confirmOrder(unit, { ...order, total_minor: 0 }, free, { from: 'reserved' })
@@ -294,7 +297,7 @@ export async function compReservationLines(unit: UnitView, orderId: string, line
   await approveWithinCap(unit, { id: requestId, performance_id: performanceId }, null, at)
   unit.add(sql`UPDATE box_office_order_lines SET ticket_type_id = ${type.id}, price_id = NULL, list_minor = 0, discount_minor = 0, amount_minor = 0, comp_request_id = ${requestId}, updated_at = ${at}
     WHERE order_id = ${order.id} AND state = 'live' AND comp_request_id IS NULL AND id IN (SELECT value FROM json_each(${ids}))`).expect(lines.length, GONE)
-  const totalMinor = order.total_minor - lines.reduce((sum, l) => sum + l.amount_minor, 0)
+  const totalMinor = await owedAfter(unit, order, lines.reduce((sum, l) => sum + l.amount_minor, 0), at)
   unit.add(sql`UPDATE box_office_orders SET total_minor = ${totalMinor}, updated_at = ${at} WHERE id = ${order.id} AND state = 'reserved' AND total_minor = ${order.total_minor}`).expect(1, GONE)
   unit.add(sql`UPDATE box_office_comp_requests SET state = 'issued', updated_at = ${at} WHERE id = ${requestId} AND state = 'approved'`).expect(1, CHANGED)
   unit.announce('box-office.comp-request.decided', { requestId, state: 'issued' }, { record: ['box-office.comp-request', requestId] })

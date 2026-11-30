@@ -21,6 +21,7 @@ import { liveLines, ORDER, type OrderRow } from './orders'
 import { covers, type PlannedPass } from './pass-sales'
 import { getPassType, type PassType } from './passes'
 import { HIDDEN_TYPE } from './ticket-types'
+import { owedAfter } from './fees'
 
 /** A ticket a pass could cover, as the person and staff are shown it. */
 export interface CoverChoice {
@@ -346,7 +347,7 @@ async function switchLines(unit: UnitView, items: readonly Item[], by: string | 
   for (const [orderId, list] of orders) {
     const order = (await first<OrderRow>(`${ORDER} WHERE id = ?`, orderId))!
     const offMinor = list.reduce((sum, i) => sum + i.ticket.amountMinor, 0) + (sale?.orderId === orderId ? sale.creditMinor : 0)
-    const totalMinor = order.total_minor - offMinor
+    const totalMinor = order.state === 'reserved' ? await owedAfter(unit, order, offMinor, at) : order.total_minor - offMinor
     unit.add(sql`UPDATE box_office_orders SET total_minor = ${totalMinor}, updated_at = ${at} WHERE id = ${orderId} AND state = ${order.state} AND total_minor = ${order.total_minor}`).expect(1, CHANGED)
     if (totalMinor === 0 && order.state === 'reserved') {
       // Nothing is left to pay: confirmed now, its tickets issued and sent, as any free booking is.
