@@ -14,6 +14,7 @@
   "reports.areas.training": "Training",
   "reports.areas.money": "Money",
   "reports.areas.membership": "Membership",
+  "reports.areas.spaces": "Rooms",
   "reports.areas.year": "Year in numbers",
   "reports.scopes.production": "Production",
   "reports.scopes.season": "Season",
@@ -314,5 +315,13 @@
   "reports.record-tabs.production.label": "Numbers",
   "reports.numbers.open": "Open in Reports",
   "reports.numbers.none": "No numbers for this production",
-  "reports.numbers.none-description": "Ticket sales and attendance show here when Box office is on."
+  "reports.numbers.none-description": "Ticket sales and attendance show here when Box office is on.",
+  "reports.unavailable.not-broken-down": "This figure is not broken down this way; its total is in the Total row.",
+  "reports.ready-made.season": "Season at a glance",
+  "reports.ready-made.season.description": "Each production in the season: its performances and seats, with tickets, attendance, money and bar takings where those modules are on.",
+  "reports.ready-made.year": "Committee year in numbers",
+  "reports.ready-made.year.description": "The committee year by month: performances and seats, with tickets, money, bar takings and members where those modules are on.",
+  "reports.record-tabs.season.label": "Numbers",
+  "reports.print": "Print",
+  "reports.printed": "Printed {day}"
 }

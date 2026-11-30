@@ -358,8 +358,14 @@ Where the build differs from the parts above:
 - **Read.** A new draft takes the standing reference when none is typed and its reminders from the
   party; a raised invoice out takes the company's reference over the owner's, its reminders and its VAT
   rate; the due date already read the party's days.
-- **Deferred.** The default expense account (`default_account_id`) has no field yet: a bill's supplier
-  is a one-off name, so there is no party for it to start a line from.
+- **Expense account.** The tab also keeps the expense account a new bill line starts on
+  (`default_account_id`), any active expense account bills post to. `GET /api/invoicing/bills/party`
+  (`invoicing.bill.log`) answers it with the VAT rate for the bill editor, which fills it in on lines
+  with no account when the supplier is chosen.
+- **Parties on documents.** An invoice's customer and a bill's supplier may be a name typed there, a
+  person with an account, or, while Companies is on, a company it keeps, found through Companies'
+  `companies.companies` search source. A company gives its legal name (else its name), its address
+  with the postcode, and its invoice email, each of which a typed value overrides.
 
 ## As built: paying by card from the invoice (IE-12, 30 November 2026)
 

@@ -35,13 +35,15 @@ describe('ready-made reports (K1)', () => {
     const seen = await get('/api/reports/definitions')
     expect(seen.status, JSON.stringify(seen.body)).toBe(200)
     expect(seen.body.reports).toContainEqual(expect.objectContaining({ id: SALES, area: 'box-office', scope: 'production', module: 'box-office' }))
-    expect((await get('/api/reports/definitions', person(['reports.report.view']))).body.reports).toEqual([])
+    // Reports' own year reports read core's figures only, so reading reports is enough for them.
+    const others = (reports: { module: string }[]) => reports.filter(r => r.module !== 'reports')
+    expect(others((await get('/api/reports/definitions', person(['reports.report.view']))).body.reports)).toEqual([])
     expect((await get('/api/reports/definitions', person(['box-office.report.view']))).status).toBe(403)
   })
   it('lists nothing from a module that is off', async () => {
     await setModule('box-office', false)
     try {
-      expect((await get('/api/reports/definitions')).body.reports).toEqual([])
+      expect((await get('/api/reports/definitions')).body.reports.filter((r: { module: string }) => r.module !== 'reports')).toEqual([])
     }
     finally {
       await setModule('box-office', true)
@@ -94,5 +96,16 @@ describe('reading a figure', () => {
     const before = await rows<{ n: number }>('SELECT count(*) AS n FROM core_audit')
     await get(`/api/reports/figures?id=box-office.gross&from=${day}&to=${day}&scope=production:${h.productionId}&by=performance`)
     expect(await rows<{ n: number }>('SELECT count(*) AS n FROM core_audit')).toEqual(before)
+  })
+})
+
+describe('a ready-made report\'s extra figures (K4)', () => {
+  it('adds the ones offered and readable, without narrowing the breakdowns, and leaves the rest out silently', async () => {
+    await setModule('seats', true)
+    const doorman = person(['reports.report.view', 'seats.figures.view'])
+    const seen = await get('/api/reports/definitions/seats.door?from=2026-11-01&to=2026-11-30', doorman)
+    expect(seen.status, JSON.stringify(seen.body)).toBe(200)
+    expect(seen.body.columns.map((c: { id: string, extra?: boolean }) => [c.id, !!c.extra])).toEqual([['seats.sold', false], ['seats.capacity', false], ['seats.takings', true]])
+    expect(seen.body.breakdowns).toEqual(['performance', 'day'])
   })
 })

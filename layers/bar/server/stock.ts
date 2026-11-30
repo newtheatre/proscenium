@@ -262,11 +262,26 @@ export async function saleMovements(saleId: string): Promise<Movement[]> {
     'SELECT o.stock_location_id AS location_id, s.sold_by FROM bar_sales s JOIN bar_openings op ON op.id = s.opening_id JOIN bar_outlets o ON o.id = op.outlet_id WHERE s.id = ?', saleId,
   )
   if (!sale?.location_id) return []
-  const lines = await all<{ id: string, variant_id: string, quantity: number }>('SELECT id, variant_id, quantity FROM bar_sale_lines WHERE sale_id = ? ORDER BY id', saleId)
-  const picks = await all<{ id: string, sale_line_id: string, group_id: string, item_id: string | null, mixer_variant_id: string | null }>(
-    `SELECT c.id, c.sale_line_id, c.group_id, o.stock_item_id AS item_id, c.mixer_variant_id FROM bar_sale_line_choices c
-       JOIN bar_sale_lines l ON l.id = c.sale_line_id LEFT JOIN bar_choice_options o ON o.id = c.option_id WHERE l.sale_id = ? ORDER BY c.id`, saleId,
+  const lines = await all<SoldLine>('SELECT id, variant_id, quantity FROM bar_sale_lines WHERE sale_id = ? ORDER BY id', saleId)
+  const picks = await all<SoldPick>(
+    `SELECT c.id, c.sale_line_id, c.group_id, c.option_id, c.mixer_variant_id FROM bar_sale_line_choices c
+       JOIN bar_sale_lines l ON l.id = c.sale_line_id WHERE l.sale_id = ? ORDER BY c.id`, saleId,
   )
+  return await movementsOf({ locationId: sale.location_id, soldBy: sale.sold_by, lines, picks })
+}
+
+export interface SoldLine { id: string, variant_id: string, quantity: number }
+export interface SoldPick { id: string, sale_line_id: string, group_id: string, option_id: string | null, mixer_variant_id: string | null }
+
+/** What lines take, by the recipes current now, for lines still being written in the batch as well as stored ones. */
+export async function movementsOf(sold: { locationId: string, soldBy: string, lines: SoldLine[], picks: SoldPick[] }): Promise<Movement[]> {
+  const { lines } = sold
+  const sale = { location_id: sold.locationId, sold_by: sold.soldBy }
+  const options = sold.picks.flatMap(p => p.option_id ? [p.option_id] : [])
+  const items = new Map(options.length
+    ? (await all<{ id: string, stock_item_id: string | null }>('SELECT id, stock_item_id FROM bar_choice_options WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(options))).map(o => [o.id, o.stock_item_id])
+    : [])
+  const picks = sold.picks.map(p => ({ ...p, item_id: p.option_id ? items.get(p.option_id) ?? null : null }))
   const variants = [...new Set([...lines.map(l => l.variant_id), ...picks.flatMap(p => p.mixer_variant_id ? [p.mixer_variant_id] : [])])]
   const recipes = new Map<string, { id: string, stock_item_id: string | null, choice_group_id: string | null, quantity: number }[]>()
   for (const r of await all<{ id: string, variant_id: string, stock_item_id: string | null, choice_group_id: string | null, quantity: number }>(

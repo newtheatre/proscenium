@@ -108,7 +108,7 @@ const [DefineBody, ReuseBody] = createReusableTemplate()
 
   <UDashboardPanel
     v-else-if="dashboard"
-    :ui="{ root: 'h-svh' }"
+    :ui="{ root: 'h-svh print:h-auto', body: 'print:overflow-visible' }"
   >
     <template #header>
       <UDashboardNavbar
@@ -116,7 +116,7 @@ const [DefineBody, ReuseBody] = createReusableTemplate()
         :ui="titleBelow ? { ...navbarUi, title: 'max-sm:sr-only' } : navbarUi"
       >
         <template #leading>
-          <UDashboardSidebarCollapse />
+          <UDashboardSidebarCollapse class="print:hidden" />
           <UBadge
             v-if="admin"
             icon="i-lucide-shield-check"

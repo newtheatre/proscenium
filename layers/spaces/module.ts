@@ -15,7 +15,7 @@ export default defineModule({
   manifest: 1,
   since: '0.5.0',
   stability: 'experimental',
-  uses: ['forms', 'inventory', 'companies'],
+  uses: ['forms', 'inventory', 'companies', 'reports'],
   requires: ['occupancy'],
 
   // Part 6. Every setting holds one value for the whole theatre; a value that varies by purpose or
@@ -64,6 +64,7 @@ export default defineModule({
     'bookable.manage': ability({ on: 'spaces.bookable', implies: ['calendar.view'] }),
     'purpose.manage': ability({}),
     'settings.manage': ability({ risk: 'privileged' }),
+    'report.view': ability({ audit: false }),
   }),
 
   points: {
@@ -84,6 +85,21 @@ export default defineModule({
   },
 
   contributes: {
+    // REP-24: time open, time booked and room use for Reports, and its ready-made Room use report.
+    'core.measure': ['time-open', 'time-booked', 'room-use'].map(file => ({ id: `spaces.${file}`, file })),
+    'reports.report': [{
+      id: 'spaces.room-use',
+      label: 'spaces.ready-made.room-use',
+      description: 'spaces.ready-made.room-use.description',
+      area: 'spaces',
+      scope: 'none',
+      period: 'last-month',
+      breakdown: 'space',
+      figures: ['spaces.time-open', 'spaces.time-booked', 'core.minutes-performing', 'spaces.room-use'],
+      chart: 'bar',
+      ability: 'spaces.report.view',
+      order: 10,
+    }],
     // CO-14: the room bookings a hire engagement is for.
     'companies.hire-source': [{ id: 'spaces.bookings', file: 'bookings' }],
     // Set-up screens are Admin tabs of the module, reached from the console through the cog.
@@ -133,8 +149,9 @@ export default defineModule({
       category: 'transactional' as const,
       side: 'members' as const,
       channels: ['email' as const, 'inbox' as const],
-      link: '/members/spaces/book',
-      variables: { room: 'text' as const, date: 'text' as const, when: 'text' as const, title: 'text' as const, note: 'text' as const, contact: 'text' as const },
+      // B4: Book again opens the request form filled from the booking moved aside, with no time.
+      link: '/members/spaces/book?again={{ booking }}',
+      variables: { room: 'text' as const, date: 'text' as const, when: 'text' as const, title: 'text' as const, note: 'text' as const, contact: 'text' as const, booking: 'text' as const },
       wording: {
         'en-GB': {
           subject: 'Your room booking has been moved aside: {{ room }}, {{ date }}',
@@ -223,8 +240,8 @@ export default defineModule({
     'core.record-check': [{ id: 'spaces.inventory-item', file: 'inventory-item' }],
     // The room manager and read-only oversight of part 6's presets; a theatre's own role of the same key is kept.
     'core.role-preset': [
-      { id: 'spaces.technical-manager', key: 'technical-manager', name: 'Technical manager', description: 'Looks after the rooms: sets them up, decides booking requests and manages anyone\'s booking.', abilities: ['spaces.booking.view', 'spaces.booking.decide', 'spaces.booking.manage', 'spaces.bookable.manage'], opensMembersArea: true },
-      { id: 'spaces.committee-member', key: 'committee-member', name: 'Committee member', description: 'Sees every room booking in full.', abilities: ['spaces.booking.view'], opensMembersArea: true },
+      { id: 'spaces.technical-manager', key: 'technical-manager', name: 'Technical manager', description: 'Looks after the rooms: sets them up, decides booking requests and manages anyone\'s booking.', abilities: ['spaces.booking.view', 'spaces.booking.decide', 'spaces.booking.manage', 'spaces.bookable.manage', 'spaces.report.view'], opensMembersArea: true },
+      { id: 'spaces.committee-member', key: 'committee-member', name: 'Committee member', description: 'Sees every room booking in full, and how much the rooms are used.', abilities: ['spaces.booking.view', 'spaces.report.view'], opensMembersArea: true },
     ],
     'core.record-resolver': [
       { id: 'spaces.bookable', file: 'bookable' },

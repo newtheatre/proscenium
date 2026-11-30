@@ -7,7 +7,7 @@ import { canSendEmail, notify, previewMessage } from '#modules/core'
 import type { RecordResolver } from '#modules/core'
 import { contentProblems, withFields, type ContentProblem } from '../shared/content'
 import type { Side } from '../shared/codes'
-import type { CampaignView, NoticeLine, NoticePreview } from '../shared/views'
+import type { CampaignView, NoticeLine, NoticePreview, NoticesAbout } from '../shared/views'
 import type { CampaignChangeInput, NoticeInput } from './inputs'
 import { withImages } from './images'
 import { audienceSource, audienceSources, checkParams, sideOfSource } from './sources'
@@ -196,11 +196,12 @@ const NOTICES_SHOWN = 200 // not-policy: a page of notices, newest first
 
 const ABOUT_PRODUCTION = `AND ((about_type = 'core.production' AND about_id = ?1)
   OR (about_type = 'core.performance' AND about_id IN (SELECT id FROM core_performances WHERE production_id = ?1)))`
+const ABOUT_PERFORMANCE = 'AND about_type = \'core.performance\' AND about_id = ?1'
 
-/** S4: notices with what each is about and why, newest first; or only those about a production and its performances. */
-export async function listNotices(productionId?: string): Promise<NoticeLine[]> {
-  const rows = productionId
-    ? await all<CampaignRow & { updated_at: number }>(`SELECT * FROM communications_campaigns WHERE kind = 'notice' ${ABOUT_PRODUCTION} ORDER BY updated_at DESC LIMIT ?2`, productionId, NOTICES_SHOWN)
+/** S4: notices with what each is about and why, newest first; or only those about a production (and its performances) or one performance. */
+export async function listNotices(about?: NoticesAbout): Promise<NoticeLine[]> {
+  const rows = about
+    ? await all<CampaignRow & { updated_at: number }>(`SELECT * FROM communications_campaigns WHERE kind = 'notice' ${'production' in about ? ABOUT_PRODUCTION : ABOUT_PERFORMANCE} ORDER BY updated_at DESC LIMIT ?2`, 'production' in about ? about.production : about.performance, NOTICES_SHOWN)
     : await all<CampaignRow & { updated_at: number }>('SELECT * FROM communications_campaigns WHERE kind = \'notice\' ORDER BY updated_at DESC LIMIT ?', NOTICES_SHOWN)
   return Promise.all(rows.map(async r => ({
     id: r.id,

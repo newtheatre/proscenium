@@ -107,7 +107,6 @@ Also `companies.settlement.withdrawn` `{ settlementId }`, when an approved settl
 | `core.production.changed` | Core | Re-reads the title shown on an engagement that has not set its own |
 | `invoicing.invoice.paid` | Invoicing | S9 |
 | `invoicing.invoice.credited` | Invoicing | Reopens the settlement for a new version (S10) |
-| `payments.refund.completed` | Payments | M3: deposit `returned` |
 
 ## Notification types
 

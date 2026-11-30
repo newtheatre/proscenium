@@ -26,7 +26,7 @@ const props = withDefaults(defineProps<{
   filters?: ListFilter[]
   rowKey?: string
   /** Row click opens the record. */
-  rowTo?: (row: Row) => string
+  rowTo?: (row: Row) => string | undefined
   /** What a row is called to a screen reader: "Order 4F7K2". */
   rowLabel: (row: Row) => string
   rowActions?: (row: Row) => DropdownMenuItem[]
@@ -268,7 +268,8 @@ function cardColumnsOf(row: Row) {
   }).slice(0, 4)
 }
 function open(_event: Event, row: TableRow<Row>) {
-  if (props.rowTo) void navigateTo(props.rowTo(row.original))
+  const to = props.rowTo?.(row.original)
+  if (to) void navigateTo(to)
 }
 // A right click on a table row opens what its ellipsis menu offers: the same items, read when asked.
 const rowMenuItems = shallowRef<ReturnType<typeof rowMenu>>([])
@@ -577,8 +578,8 @@ watch(() => [status.value, pageLabel.value] as const, ([now, label], [before, ol
                   </template>
                   <template v-else>
                     <ULink
-                      v-if="rowTo && i === 0"
-                      :to="rowTo(row.original)"
+                      v-if="i === 0 && rowTo?.(row.original)"
+                      :to="rowTo?.(row.original)"
                       class="font-medium text-highlighted hover:underline"
                     >
                       <slot
@@ -663,8 +664,8 @@ watch(() => [status.value, pageLabel.value] as const, ([now, label], [before, ol
                       @update:model-value="toggle(row, $event === true)"
                     />
                     <ULink
-                      v-if="rowTo"
-                      :to="rowTo(row)"
+                      v-if="rowTo?.(row)"
+                      :to="rowTo?.(row)"
                       class="-my-2 min-w-0 truncate py-2 font-medium text-highlighted hover:underline"
                     >
                       {{ rowLabel(row) }}

@@ -201,19 +201,11 @@ function move(type: TicketType, by: -1 | 1): Promise<void> {
   return saveOrder(type)
 }
 
-async function onHandleKey(event: KeyboardEvent, type: TicketType) {
-  const by = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0
+function onHandleKey(event: KeyboardEvent, type: TicketType): Promise<void> | undefined {
+  const by = handleKeyMove(event)
   if (!by) return
   event.preventDefault()
-  // The row is drawn again in its new place, and again once the saved order comes back: keep the
-  // keyboard on its handle both times.
-  const keepFocus = () => document.querySelector<HTMLElement>(`[data-drag-handle="${type.id}"]`)?.focus()
-  const saving = move(type, by)
-  await nextTick()
-  keepFocus()
-  await saving
-  await nextTick()
-  keepFocus()
+  return moveKeepingFocus(type.id, () => move(type, by))
 }
 
 function actions(type: TicketType): DropdownMenuItem[] {

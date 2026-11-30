@@ -17,7 +17,7 @@ export default defineModule({
   since: '0.1.0',
   stability: 'experimental',
   requires: ['payments', 'finance'],
-  uses: ['promotions'],
+  uses: ['promotions', 'reports'],
 
   settings: defineSettings('bar', {
     // Starts a bar sale's reference, so it is not mistaken for a booking reference.
@@ -40,6 +40,13 @@ export default defineModule({
     'stocktake.blind': setting.boolean({ default: true, change, audience: 'staff' }),
     'stocktake.self-approve-under': setting.money({ default: 2000, min: 0, max: 100000, change, audience: 'staff', onChange: 'confirm' }),
     'stocktake.reason-over': setting.money({ default: 1000, min: 0, max: 100000, change, audience: 'staff' }),
+    // Bar tabs (tab 3, "Bar tabs"): off until switched on; the limits are copied onto a tab when it opens, 0 for none.
+    'tabs.enabled': setting.boolean({ default: false, change, audience: 'staff' }),
+    'tabs.limit': setting.money({ default: 5000, min: 0, max: 100000, change, audience: 'staff' }),
+    'tabs.staff-limit': setting.money({ default: 3000, min: 0, max: 100000, change, audience: 'staff' }),
+    'tabs.staff-reminder-after': setting.duration({ default: '30d', min: '1d', max: '365d', units: DAYS, change, audience: 'staff' }),
+    'tabs.self-service-restricted': setting.boolean({ default: false, change, audience: 'staff', onChange: 'confirm' }),
+    'retention.tab-names': setting.duration({ default: '400d', min: '30d', max: '3650d', units: DAYS, change, audience: 'public', quotable: true, onChange: 'confirm' }),
   }),
 
   records: defineRecords('bar', {
@@ -54,6 +61,7 @@ export default defineModule({
     'product-preset': { table: 'bar_product_presets' },
     'opening': { table: 'bar_openings', owner: 'opened_by' },
     'sale': { table: 'bar_sales', owner: 'sold_by' },
+    'tab': { table: 'bar_tabs', parent: 'bar.outlet', owner: 'holder_account' },
     'age-check': { table: 'bar_age_checks', owner: 'by' },
     'register-review': { table: 'bar_register_reviews', owner: 'reviewed_by' },
   }),
@@ -87,10 +95,14 @@ export default defineModule({
     // Bar sales: reading them, and asking for a refund of one (approval and sending are Payments').
     'sale.view': ability(),
     'sale.refund': ability({ implies: ['sale.view'] }),
+    // Open a floating bar tab and add sales to tabs at the till.
+    'tab.open': ability({ on: 'bar.outlet' }),
     'age-check.view': ability(),
     'age-check.review': ability({ implies: ['age-check.view'] }),
     // Record and check allergens against labels. Everyone who sells reads them on the till.
     'allergens.manage': ability(),
+    // Bar takings and items sold in Reports (REP-21), on a production so a producer may be given their own show's.
+    'report.view': ability({ on: 'core.production' }),
   }),
 
   tables,
@@ -122,6 +134,22 @@ export default defineModule({
   },
 
   contributes: {
+    // Figures for Reports (REP-21), with the keys only the bar breaks down by.
+    'core.measure': ['takings', 'items-sold'].map(file => ({ id: `bar.${file}`, file })),
+    'reports.key': [{ id: 'bar.outlet', file: 'outlet' }, { id: 'bar.category', file: 'category' }, { id: 'bar.price-list', file: 'price-list' }],
+    'reports.report': [{
+      id: 'bar.takings',
+      label: 'bar.ready-made.takings',
+      description: 'bar.ready-made.takings.description',
+      area: 'bar',
+      scope: 'production',
+      period: 'scope',
+      breakdown: 'performance',
+      figures: ['bar.takings', 'bar.items-sold', 'box-office.tickets-sold', 'box-office.admitted'],
+      chart: 'bar',
+      ability: 'bar.report.view',
+      order: 10,
+    }],
     // The bar's line of the privacy notice's "what we hold" table (/policies/privacy).
     'core.privacy-record': [
       { id: 'bar.age-checks', holds: 'That a sale at the bar was refused because of age', why: 'Licensing good practice expects a record of refusals', basis: 'Our legitimate interests in selling alcohol responsibly', keptFor: 'bar.retention.age-checks', order: 300 },
@@ -218,6 +246,7 @@ export default defineModule({
       { id: 'bar.price-list', file: 'price-list' },
       { id: 'bar.choice-group', file: 'choice-group' },
       { id: 'bar.sale', file: 'sale' },
+      { id: 'bar.tab', file: 'tab' },
     ],
     // The console's Bar group for everyday work; set-up screens are tabs of the bar's page in Admin.
     // Sizes on sale whose labels are not all read, as a card on the console home for whoever records allergens.

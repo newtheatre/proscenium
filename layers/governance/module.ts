@@ -17,7 +17,7 @@ export default defineModule({
   switchable: true,
   // Meetings write busy time and calendar events (C-66, C-70).
   requires: ['calendar-feed', 'person-busy'],
-  uses: ['elections', 'availability'],
+  uses: ['elections', 'availability', 'communications'],
 
   // Part 6. Every number is a proposed default for the workshops; settings land with their stories.
   settings: defineSettings('governance', {
@@ -207,6 +207,8 @@ export default defineModule({
     'core.measure': ['documents-overdue', 'documents-lapsed', 'feedback-open', 'posts-vacant'].map(file => ({ id: `governance.${file}`, file })),
     'core.calendar-feed': [{ id: 'governance.meetings', file: 'meetings', from: ['governance_bodies.name', 'governance_meetings.kind', 'governance_meetings.place', 'core_spaces.name', 'core_venues.name'] }],
     'core.person-busy': [{ id: 'governance' }],
+    // GV-19: a body's or a post's holders in office today, as an audience for Communications.
+    'communications.audience-source': [{ id: 'governance.body-members', file: 'body-members' }, { id: 'governance.post-holders', file: 'post-holders' }],
     'core.health-check': ['minutes-unwritten', 'committee-out-of-date', 'posts-vacant', 'documents-lapsed', 'holders-unmet'].map(file => ({ id: `governance.${file}`, file })),
     // GV-15, GV-16: a production's documents of other modules' kinds, and its required ones on readiness.
     'core.record-tab': [{ id: 'governance.production-documents', record: 'core.production', ability: 'core.production.view', component: 'GovernanceProductionDocumentsTab', order: 50 }],

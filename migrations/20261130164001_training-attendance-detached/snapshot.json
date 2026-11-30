@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "722e15ca-d1e0-4054-9d4d-a7db79bb24bf",
+  "id": "3aa34126-10cd-48af-8a52-41875a6c4383",
   "prevIds": [
-    "ab1bc696-eacf-477f-88f9-6dcc7e58af86"
+    "146c9a0b-f37a-4a34-98d0-c41d03c3e976"
   ],
   "ddl": [
     {
@@ -1436,10 +1436,6 @@
     },
     {
       "name": "reports_person_rows",
-      "entityType": "tables"
-    },
-    {
-      "name": "reports_pins",
       "entityType": "tables"
     },
     {
@@ -32482,6 +32478,16 @@
     },
     {
       "table": "inventory_loans",
+      "name": "hire_fee_minor",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "inventory_loans",
       "name": "created_at",
       "type": "integer",
       "notNull": true,
@@ -41223,76 +41229,6 @@
     {
       "table": "reports_person_rows",
       "name": "value",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "reports_pins",
-      "name": "id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "reports_pins",
-      "name": "definition_id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "reports_pins",
-      "name": "report_key",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "reports_pins",
-      "name": "post_id",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "reports_pins",
-      "name": "sort",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "0",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "reports_pins",
-      "name": "pinned_by",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "reports_pins",
-      "name": "created_at",
       "type": "integer",
       "notNull": true,
       "autoincrement": false,
@@ -54337,56 +54273,6 @@
       "entityType": "indexes"
     },
     {
-      "table": "reports_pins",
-      "name": "reports_pins_saved",
-      "columns": [
-        {
-          "value": "post_id",
-          "isExpression": false
-        },
-        {
-          "value": "definition_id",
-          "isExpression": false
-        }
-      ],
-      "isUnique": true,
-      "where": "definition_id IS NOT NULL",
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "reports_pins",
-      "name": "reports_pins_ready_made",
-      "columns": [
-        {
-          "value": "post_id",
-          "isExpression": false
-        },
-        {
-          "value": "report_key",
-          "isExpression": false
-        }
-      ],
-      "isUnique": true,
-      "where": "report_key IS NOT NULL",
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "reports_pins",
-      "name": "reports_pins_definition",
-      "columns": [
-        {
-          "value": "definition_id",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
       "table": "reports_runs",
       "name": "reports_runs_requested",
       "columns": [
@@ -54928,6 +54814,24 @@
     },
     {
       "table": "training_lesson_progress",
+      "name": "training_lesson_progress_once",
+      "columns": [
+        {
+          "value": "account_id",
+          "isExpression": false
+        },
+        {
+          "value": "section_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": "account_id <> 'acc_anonymous'",
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "training_lesson_progress",
       "name": "training_lesson_progress_step",
       "columns": [
         {
@@ -55072,7 +54976,7 @@
     },
     {
       "table": "training_session_places",
-      "name": "training_session_places_once",
+      "name": "training_session_places_once_person",
       "columns": [
         {
           "value": "session_id",
@@ -55084,7 +54988,7 @@
         }
       ],
       "isUnique": true,
-      "where": "state != 'cancelled'",
+      "where": "state != 'cancelled' AND account_id <> 'acc_anonymous'",
       "origin": "manual",
       "entityType": "indexes"
     },
@@ -55121,6 +55025,24 @@
       ],
       "isUnique": false,
       "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "training_session_trainers",
+      "name": "training_session_trainers_once",
+      "columns": [
+        {
+          "value": "session_id",
+          "isExpression": false
+        },
+        {
+          "value": "account_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": "account_id <> 'acc_anonymous'",
       "origin": "manual",
       "entityType": "indexes"
     },
@@ -62433,21 +62355,6 @@
       "entityType": "fks"
     },
     {
-      "table": "reports_pins",
-      "name": "fk_reports_pins_definition_id_reports_definitions_id_fk",
-      "columns": [
-        "definition_id"
-      ],
-      "tableTo": "reports_definitions",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
       "table": "reports_runs",
       "name": "fk_reports_runs_definition_id_reports_definitions_id_fk",
       "columns": [
@@ -63826,31 +63733,11 @@
       "entityType": "pks"
     },
     {
-      "table": "training_lesson_progress",
-      "name": "training_lesson_progress_pk",
-      "columns": [
-        "account_id",
-        "section_id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
       "table": "training_route_items",
       "name": "training_route_items_pk",
       "columns": [
         "route_id",
         "position"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "table": "training_session_trainers",
-      "name": "training_session_trainers_pk",
-      "columns": [
-        "session_id",
-        "account_id"
       ],
       "nameExplicit": false,
       "entityType": "pks"
@@ -66576,15 +66463,6 @@
     {
       "table": "reports_person_rows",
       "name": "reports_person_rows_pk",
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "table": "reports_pins",
-      "name": "reports_pins_pk",
       "columns": [
         "id"
       ],
@@ -72715,12 +72593,6 @@
       "table": "reports_person_rows",
       "name": "reports_person_rows_value",
       "value": "\"value\" >= 0",
-      "entityType": "checks"
-    },
-    {
-      "table": "reports_pins",
-      "name": "reports_pins_one_report",
-      "value": "(\"definition_id\" IS NULL) <> (\"report_key\" IS NULL)",
       "entityType": "checks"
     },
     {

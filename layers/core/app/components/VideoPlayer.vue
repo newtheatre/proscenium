@@ -1,16 +1,28 @@
 <!-- A livestream or recording (C-64, VL3, VL4): nothing is fetched from the host until the person
      presses Play on a notice naming it; "Remember" keeps that choice in this browser only. The frame
-     is sandboxed, titled and never autoplays, and a Watch on link sits beneath it always. -->
+     is sandboxed, titled and never autoplays, with a Watch on link beneath it when there is one.
+     The page lets the host's frame in with useVideoFrames. -->
 <script setup lang="ts">
-import { playerUrl, type VideoHost } from '../../shared/video'
+import { playerUrl, type VideoHost, type VideoSource } from '../../shared/video'
 
-const props = defineProps<{ host: VideoHost, videoId: string, watchUrl: string, title: string, /** False where the host is switched off: only the link shows. */ playable: boolean }>()
+const props = defineProps<{
+  host?: VideoHost
+  videoId?: string
+  /** Instead of host and id: a source the page resolved, such as a members-only Stream token minted for this viewer. */
+  source?: VideoSource
+  /** Left out where there is nowhere else to watch it, such as a members-only video. */
+  watchUrl?: string
+  title: string
+  /** False where the host is switched off: only the link shows. */
+  playable: boolean
+}>()
 const { t } = useT()
-const KEY = `proscenium.video.allow.${props.host}`
+const resolved = computed<VideoSource>(() => props.source ?? { host: props.host!, videoId: props.videoId! })
+const KEY = `proscenium.video.allow.${resolved.value.host}`
 const playing = ref(false)
 const remember = ref(false)
-const hostName = computed(() => t(`core.video.hosts.${props.host}`))
-const src = computed(() => playerUrl({ host: props.host, videoId: props.videoId }))
+const hostName = computed(() => t(`core.video.hosts.${resolved.value.host}`))
+const src = computed(() => playerUrl(resolved.value))
 
 onMounted(() => {
   try {
@@ -66,6 +78,7 @@ function play() {
       </div>
     </div>
     <ULink
+      v-if="watchUrl"
       :to="watchUrl"
       target="_blank"
       rel="noopener"

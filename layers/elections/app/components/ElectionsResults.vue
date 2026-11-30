@@ -1,12 +1,17 @@
 <!-- The declared results (screens 9 and 14e): for each contest who was elected, any unfilled seats,
-     whether a motion was carried, the turnout, and (console) whether a final result has started its post's terms. -->
+     whether a motion was carried, the turnout, challenges (EL-25), and (console) whether a final result has started its post's terms. -->
 <script setup lang="ts">
 import type { ContestResult, Results } from '../../shared/views'
 
-const props = defineProps<{ results: Results, /** Console only: whether each post's terms have started. */ showApplied?: boolean, mayApply?: boolean }>()
-const emit = defineEmits<{ apply: [result: ContestResult] }>()
+const props = defineProps<{ results: Results, /** Console only: whether each post's terms have started. */ showApplied?: boolean, mayApply?: boolean, mayAnswer?: boolean }>()
+const emit = defineEmits<{ apply: [result: ContestResult], challenge: [result: ContestResult], answer: [result: ContestResult] }>()
 
 const { t } = useT()
+const { dateTime } = useDates()
+// Past the window's end the route refuses with the reason, so the time is read only as the page draws.
+const challengeable = (r: ContestResult) => props.results.mayChallenge && (r.challengeUntil ?? 0) > Date.now()
+// A result set aside with none in its place can be counted again.
+const recountable = (r: ContestResult) => props.mayAnswer && r.state === 'void' && props.results.state === 'declared' && !props.results.results.some(x => x.contestId === r.contestId && x.state !== 'void')
 const facts = computed(() => [
   { label: t('elections.results.state'), value: t(`elections.states.${props.results.state}`) },
   { label: t('elections.results.turnout'), value: props.results.turnout ?? 0, strong: true },
@@ -32,6 +37,27 @@ function outcome(r: ContestResult): string {
     >
       <template #actions>
         <UButton
+          v-if="challengeable(r)"
+          color="neutral"
+          variant="outline"
+          :label="t('elections.challenge.open')"
+          @click="emit('challenge', r)"
+        />
+        <UButton
+          v-if="mayAnswer && r.challengesOpen > 0"
+          color="neutral"
+          variant="outline"
+          :label="t('elections.answer.open')"
+          @click="emit('answer', r)"
+        />
+        <UButton
+          v-if="recountable(r)"
+          color="neutral"
+          variant="outline"
+          :label="t('elections.answer.recount')"
+          @click="emit('answer', r)"
+        />
+        <UButton
           v-if="mayApply && r.subject && r.state === 'final' && r.quorate && !r.applied"
           color="neutral"
           variant="outline"
@@ -46,6 +72,15 @@ function outcome(r: ContestResult): string {
       <div class="space-y-2 text-sm">
         <p v-if="!r.quorate">
           {{ t('elections.results.inquorate') }}
+        </p>
+        <p v-if="r.challengeUntil">
+          {{ t('elections.results.challenge-until', { when: dateTime(r.challengeUntil) }) }}
+        </p>
+        <p
+          v-if="r.challengesOpen > 0"
+          class="text-warning"
+        >
+          {{ t('elections.results.challenges-open', { count: r.challengesOpen }) }}
         </p>
         <p v-if="r.voidReason">
           {{ t('elections.results.void', { reason: r.voidReason }) }}
@@ -67,7 +102,7 @@ function outcome(r: ContestResult): string {
               name="i-lucide-badge-check"
               class="size-4 text-success"
             />
-            {{ person.ballotName }}
+            {{ person.former ? t('elections.results.former-candidate') : person.ballotName }}
           </li>
         </ul>
       </div>

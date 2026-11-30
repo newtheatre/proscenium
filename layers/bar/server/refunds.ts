@@ -35,7 +35,7 @@ export interface SaleLine {
 export interface SaleDetail {
   id: string
   reference: string
-  state: 'open' | 'awaiting_payment' | 'paid' | 'void'
+  state: 'open' | 'awaiting_payment' | 'on_tab' | 'paid' | 'void'
   totalMinor: number
   currency: string
   outlet: string
@@ -49,10 +49,12 @@ export interface SaleDetail {
 }
 
 const LABEL = "CASE WHEN v.name = 'Each' THEN p.name ELSE p.name || ', ' || v.name END"
+// A charged sale is stored awaiting_payment with its tab (tabs.ts); people see it as on a tab.
+const STATE = "CASE WHEN s.state = 'awaiting_payment' AND s.tab_id IS NOT NULL THEN 'on_tab' ELSE s.state END"
 
 export async function saleByReference(reference: string): Promise<SaleDetail | null> {
   const sale = await first<Omit<SaleDetail, 'lines' | 'soldBy'> & { soldById: string | null }>(
-    `SELECT s.id, s.reference, s.state, s.total_minor AS totalMinor, s.currency, t.name AS outlet, s.opening_id AS openingId,
+    `SELECT s.id, s.reference, ${STATE} AS state, s.total_minor AS totalMinor, s.currency, t.name AS outlet, s.opening_id AS openingId,
             o.operating_day AS operatingDay, s.sold_by AS soldById, s.created_at AS at, s.paid_at AS paidAt, s.intent_id AS intentId
        FROM bar_sales s JOIN bar_openings o ON o.id = s.opening_id JOIN bar_outlets t ON t.id = o.outlet_id
       WHERE s.reference = ?`,
@@ -87,7 +89,7 @@ export async function saleByReference(reference: string): Promise<SaleDetail | n
 export const salesFilters = z.object({
   q: z.string().trim().max(20).optional(), // not-policy: a reference's length, with room
   outlet: z.string().min(1).max(64).optional(), // not-policy: an id's length
-  state: z.enum(['open', 'awaiting_payment', 'paid', 'void']).optional(),
+  state: z.enum(['open', 'awaiting_payment', 'on_tab', 'paid', 'void']).optional(),
   refunded: z.enum(['yes']).optional(),
   opening: z.string().min(1).max(64).optional(), // not-policy: an id's length
 }).strict()
@@ -100,11 +102,11 @@ const PAGE = 100 // not-policy: one screen of sales
 export async function listSales(filters: z.infer<typeof salesFilters>): Promise<SaleRow[]> {
   const q = filters.q ? `%${filters.q.toUpperCase()}%` : null
   return await all<SaleRow>(
-    `SELECT s.reference, s.created_at AS at, t.name AS outlet, s.total_minor AS totalMinor, s.state,
+    `SELECT s.reference, s.created_at AS at, t.name AS outlet, s.total_minor AS totalMinor, ${STATE} AS state,
             coalesce((SELECT sum(quantity) FROM bar_sale_lines WHERE sale_id = s.id), 0) AS items,
             coalesce((SELECT sum(r.amount_minor) FROM bar_sale_reversals r JOIN bar_sale_lines l ON l.id = r.sale_line_id WHERE l.sale_id = s.id AND r.state = 'succeeded'), 0) AS refundedMinor
        FROM bar_sales s JOIN bar_openings o ON o.id = s.opening_id JOIN bar_outlets t ON t.id = o.outlet_id
-      WHERE (? IS NULL OR s.reference LIKE ?) AND (? IS NULL OR o.outlet_id = ?) AND (? IS NULL OR s.state = ?) AND (? IS NULL OR s.opening_id = ?)
+      WHERE (? IS NULL OR s.reference LIKE ?) AND (? IS NULL OR o.outlet_id = ?) AND (? IS NULL OR ${STATE} = ?) AND (? IS NULL OR s.opening_id = ?)
         AND (? IS NULL OR EXISTS (SELECT 1 FROM bar_sale_reversals r JOIN bar_sale_lines l ON l.id = r.sale_line_id WHERE l.sale_id = s.id AND r.state <> 'failed'))
       ORDER BY s.created_at DESC, s.id DESC LIMIT ?`,
     q, q, filters.outlet ?? null, filters.outlet ?? null, filters.state ?? null, filters.state ?? null, filters.opening ?? null, filters.opening ?? null, filters.refunded ?? null, PAGE,

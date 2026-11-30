@@ -31,7 +31,7 @@ Forty-five stories, REP-01 to REP-45 (a new prefix, REP, unused elsewhere): 5 ga
 | REP-17 | A new committee member learns what each figure means | The Figures catalogue lists every figure I may read with help text, unit, combine, breakdowns and owner module; every figure has help text or the build fails |
 | REP-18 | A producer sees their own show's numbers on the production | "Numbers" tab on a production and on a season, for a person with a grant there |
 | REP-19 | Front of house's volunteers and incidents are reported | FoH contributes its figures; ready-made Volunteers and Incidents reports; meets FH-45 |
-| REP-20 | The treasurer sees each show's money in one place | Finance and Payments contribute; ready-made Per-show finance; with Budgets and Companies on, their figures join the same report. As built (ledger spec part 13): Budgets' and Companies' figures are set beside it in a built report, since they share no account rows |
+| REP-20 | The treasurer sees each show's money in one place | Finance and Payments contribute; ready-made Per-show finance; with Budgets and Companies on, their figures join the same report. As built (ledger spec part 13): Budgets' figures join it as extra figures (K4); Companies' are later (CO-42) |
 | REP-21 | The bar manager sees bar takings beside ticket sales | Bar contributes; `bar.report` is withdrawn from the Bar spec; Bar's own screen is unchanged |
 | REP-22 | The secretary sees joiners, renewals and lapses by year | Membership contributes; ready-made Membership report; meets MEM-50 |
 | REP-23 | The technical manager sees training held and lapsing | Training contributes; ready-made Training report by competency and route |
@@ -74,6 +74,23 @@ REP-01 is built in core: the point `core.measure`, `defineMeasure` in the kit, `
 carries four test figures (sold, capacity, fill as a ratio, takings as money); see
 `tests/integration/measures.test.ts`.
 
+REP-24 is built in part in core: figures `core.performances-count`, `core.capacity-scheduled` and
+`core.minutes-performing` under `core.production.view`, from performances scheduled or done (never a
+draft or a cancelled one), by every shared key a performance answers and narrowed by venue, space or
+season. Seats are each performance's capacity, else its production's, else its space's default.
+See `layers/core/tests/integration/programme-figures.test.ts`.
+
+REP-24's room use is built in Spaces (30 November 2026) on its `roomUse` read: `spaces.time-open` (minutes
+each bookable room is open, less closures; a space nobody books is left out), `spaces.time-booked`
+(minutes Confirmed and completed bookings hold it) and `spaces.room-use` (booked over open), under the
+new ability `spaces.report.view` (in the technical manager and committee member presets), by space, venue, operating day, month or committee year and narrowed
+by space or venue. Spaces contributes the ready-made Room use report (area Rooms): last month by space,
+with core's `core.minutes-performing` beside them. Deviation: the figures are Spaces' rather than
+`core.room-use`, because core never reads an optional module, and room use is booked time over open
+time, which passes 100% for a room booked outside its opening hours; performing time sits beside it
+rather than inside it. See
+`layers/spaces/tests/integration/room-use-figures.test.ts`.
+
 REP-41 is built in core: the point `core.person-measure`, `definePersonMeasure` in the kit and
 `readPersonMeasure` in core's services (`layers/core/server/measures/people.ts`). A figure per person
 counts or totals minutes, breaks down by at most one shared key (never a module's own), and says
@@ -106,6 +123,17 @@ more than the total, which is read separately) and one keyed `none` if it is in 
 seats add up across its performances; `orders` and `bookers` are in, as the interface tab lists them.
 `layers/box-office/tests/integration/figures.test.ts` proves the money matches `productionStatement`
 to the penny.
+
+REP-21 is built in Bar: figures `bar.takings` (money) and `bar.items-sold` in
+`layers/bar/server/contributions/core.measure/`, ability `bar.report.view` on a production (the
+treasurer's role template holds it). Both read paid sales less refunds that went through, on the
+opening's operating day; an opening at no performance answers `none` for the show's keys. They break
+down and filter by `bar.outlet`, `bar.category` and `bar.price-list` as well as the performance keys.
+The ready-made report "Bar and tickets" (area bar, scope production) sets takings and items sold beside
+tickets sold and admitted, by performance. Deviations: the ability is granted on a production only, not
+on an outlet, because a figure's scope is a production, season or venue; `wastage-value` is left out,
+because stock valuation (BAR-55) is Later by Bar's spec; `tabs-owed` comes with floating tabs (BAR-24
+to BAR-28), which are not built yet. See `layers/bar/tests/integration/figures.test.ts`.
 
 REP-04 is built as the `reports` module (`layers/reports/`), with abilities `reports.report.view` and
 `reports.people.view` (privileged, audit `read`, implies the first) and the data point
@@ -250,6 +278,19 @@ it has no page of its own). A person's own copy sends them `reports.run-ready` (
 sends only its own email. See the REP-29 and record tests in
 `layers/reports/tests/integration/schedules.test.ts`, and `copies.test.ts` for `reports.run-ready`.
 
+REP-27 is built in Reports (30 November 2026). A report's page offers Print (not for a people
+report). Printed, the page is A4 with the theatre's name, the question in words and the day it was
+printed above the figures; the console's sidebar, the report's controls and its actions are left
+off, and the console's panels print at full length rather than their scrolled height (a change in
+core's console layout and `PageFrame`, so every printed console page gains it). See the REP-27 test
+in `tests/e2e/reports-numbers.spec.ts`.
+
+The `committee-year` breakdown has a key (30 November 2026): the committee year's first day, worked out from
+`core.organisation.year-end` by `committeeYearKey`, or `committeeYearKeySql` inside a query, both in the kit. A
+report shows it as 2026/27, or 2026 for a year that is the calendar year. No figure offers it yet;
+Elections' turnout is the first. See `tests/unit/committee-year.test.ts` and
+`layers/core/tests/integration/committee-year-key.test.ts`.
+
 REP-17 is built in Reports. `/console/reports/figures` ("Figures" in the Reports menu) reads
 `GET /api/reports/catalogue` and lists every figure the reader may read, figures per person
 included for holders of `reports.people.view`, under the module that owns it: its name, its help
@@ -267,6 +308,25 @@ production sees Numbers there and on no other. The tab draws Box office's Sales 
 the production's whole run by performance, through the same `ReportAnswer` component as the report
 page, with "Open in Reports" to change the dates or the breakdown. Ready-made reports now check their
 abilities on the production a view is scoped to, so a grant on one production opens its report
-there. Without Box office the tab says there are no numbers. Deviation: a season has no record page
-in the console yet, so the season half of REP-18 waits for one. See
+there. Without Box office the tab says there are no numbers. A season's page has the same tab
+(`reports.season` on `core.season`), drawing Season at a glance for the season's dates; both tabs
+use the shared `ReportRecordNumbers` component. See
 `layers/reports/tests/integration/numbers-tab.test.ts` and `tests/e2e/reports-numbers.spec.ts`.
+
+REP-25 is built in Reports, which alone may present other modules' figures (K3): "Season at a glance"
+(`reports.season`, scope season, by production) and "Committee year in numbers" (`reports.year`, the
+committee year, by month), both in the area year under `reports.report.view`. Each rests on core's
+performances and seats scheduled (REP-24), always there, and names Box office's, the Bar's and
+Membership's figures as extra figures (K4), which join only where their module is on and the reader
+may see them.
+
+REP-22 is built in Membership, absorbing MEM-50: figures `membership.holders`, `membership.joiners`,
+`membership.renewals` and `membership.lapsed` under `membership.membership.view`, which the members'
+home figure already uses. Holders is a level: the people holding a membership on the period's last day,
+or on each month's last day when broken down by month (at most 36 months), by scheme; one ended early
+counts until it ended. Joiners are memberships that started in the period and renew nothing, renewals
+those that renew an earlier one, and lapsed those that ran out in the period, before today, with no
+renewal taken up; these three break down by day, month and `membership.scheme`. A pending
+application counts nowhere. No figure answers for a scope. The ready-made report "Membership" (area
+membership, the committee year, by month) sets the four side by side. See
+`layers/membership/tests/integration/figures.test.ts`.

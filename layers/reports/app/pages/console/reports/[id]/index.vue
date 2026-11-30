@@ -11,6 +11,8 @@ const router = useRouter()
 const id = computed(() => String(route.params.id))
 const query = computed(() => Object.fromEntries(['scope', 'period', 'from', 'to'].map(k => [k, route.query[k]]).filter(([, v]) => typeof v === 'string' && v)))
 const { data: view, status, error, refresh } = await useAPI<ReportView>(() => `/api/reports/definitions/${id.value}`, { query, key: `reports:definition:${id.value}` })
+const { data: brand } = await useBrand()
+const day = useDates().dayLong
 const { words, keyName } = useReportWords()
 
 const set = (changes: Record<string, string | undefined>) => router.replace({ query: { ...route.query, ...changes } })
@@ -43,6 +45,12 @@ const { keep, download } = useReportCopy(view, by)
 const { archive } = useReportArchive()
 const scheduling = ref(false)
 const pinning = ref(false)
+// REP-27: an A4 page for a meeting, headed with the theatre, the question and the day it was printed.
+const printedAt = ref(Date.now())
+function print() {
+  printedAt.value = Date.now()
+  void nextTick(() => window.print())
+}
 const scheduled = computed(() => view.value ? { id: view.value.id, scope: view.value.scope.id ? `${view.value.scope.kind}:${view.value.scope.id}` : null, scoped: view.value.scopeKind !== 'none' } : undefined)
 const copyActions = (v: ReportView) => ready.value || (people.value && (v.scopeKind === 'none' || v.scope.id))
   ? [
@@ -56,7 +64,9 @@ const actions = computed(() => {
   return [
     ...copyActions(v),
     ...(v.saved?.editable ? [{ label: t('reports.edit'), icon: 'i-lucide-pencil', lesser: true, to: `/console/reports/${v.id}/edit` }] : []),
-    ...(ready.value && !people.value ? [{ label: t('reports.schedules.schedule'), icon: 'i-lucide-calendar-clock', lesser: true, onSelect: () => { scheduling.value = true } }] : []),
+    ...(ready.value && !people.value
+      ? [{ label: t('reports.print'), icon: 'i-lucide-printer', lesser: true, onSelect: print }, { label: t('reports.schedules.schedule'), icon: 'i-lucide-calendar-clock', lesser: true, onSelect: () => { scheduling.value = true } }]
+      : []),
     ...(v.source === 'ready-made' && v.mayCreate ? [{ label: t('reports.save-copy'), icon: 'i-lucide-save', lesser: true, to: `/console/reports/new?from=${v.id}` }] : []),
     ...(v.mayPin && !v.saved?.archived ? [{ label: t('reports.pins.pin'), icon: 'i-lucide-pin', lesser: true, onSelect: () => { pinning.value = true } }] : []),
   ]
@@ -96,6 +106,7 @@ const question = computed(() => {
       <PageActions
         :actions="actions"
         :menu="menu"
+        class="print:hidden"
       />
     </template>
     <DataBoundary
@@ -105,13 +116,23 @@ const question = computed(() => {
       @retry="refresh()"
     >
       <template #default="{ data: loaded }">
-        <div class="space-y-8">
+        <div class="space-y-8 print:space-y-4">
+          <header class="hidden space-y-1 print:block">
+            <p class="font-semibold">
+              {{ brand?.name }}
+            </p>
+            <p>{{ question }}</p>
+            <p class="text-sm">
+              {{ t('reports.printed', { day: day(printedAt) }) }}
+            </p>
+          </header>
           <ReportControls
             v-model:scope-id="scopeId"
             v-model:period="period"
             v-model:dates="dates"
             v-model:by="chosenBy"
             :view="loaded"
+            class="print:hidden"
           />
           <template v-if="loaded.kind === 'people'">
             <UAlert
@@ -160,3 +181,10 @@ const question = computed(() => {
     />
   </PageFrame>
 </template>
+
+<style>
+@page {
+  size: A4;
+  margin: 15mm;
+}
+</style>

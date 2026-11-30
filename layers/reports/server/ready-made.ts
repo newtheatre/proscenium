@@ -38,7 +38,8 @@ export async function reportView(id: string, actor: Actor, query: ViewQuery): Pr
   const record = query.scope?.kind === 'production' ? ['core.production', query.scope.id] as const : undefined
   const found = (await readyMadeFor(actor, record)).find(r => r.report.id === id) ?? refuse('reports.report.unknown', 'There is no such report, or you cannot open it.', { status: 404 })
   const { report, module } = found
-  const columns = await figureColumns(report.figures, actor)
+  const extras = (await figureColumns(report.extraFigures ?? [], actor)).filter(c => c.readable).map(c => ({ ...c, extra: true }))
+  const columns = [...await figureColumns(report.figures, actor), ...extras]
   const base = await viewBase(columns, actor, query, { scopeKind: report.scope, periodRule: report.period })
   return {
     ...base, source: 'ready-made', kind: 'figures', id: report.id, name: { key: report.label }, description: { key: report.description }, module,
@@ -57,7 +58,7 @@ export async function figureColumns(ids: string[], actor: Actor): Promise<Figure
 
 /** What every view shares: the breakdowns its readable figures allow, the scope and the dates. */
 export async function viewBase(columns: ReportColumn[], actor: Actor, query: ViewQuery, usual: { scopeKind: ScopeKind, periodRule: PeriodRule }) {
-  const shown = columns.filter((c): c is FigureColumn => c.kind === 'figure' && c.readable)
+  const shown = columns.filter((c): c is FigureColumn => c.kind === 'figure' && c.readable && !c.extra)
   const candidates = shown.length ? shown[0]!.by.filter(k => shown.every(f => f.by.includes(k))) : []
   const breakdowns: string[] = []
   for (const k of candidates) if (await nameable(k)) breakdowns.push(k)
