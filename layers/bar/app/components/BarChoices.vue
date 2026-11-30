@@ -191,18 +191,12 @@ function moveOption(g: Group, from: number, to: number): Promise<void> {
 function onReorder(g: Group, { id, from, to }: { id: string, from: number, to: number }) {
   if (g.options[from]?.key === id) moveOption(g, from, to)
 }
-async function onHandleKey(event: KeyboardEvent, g: Group, o: Option) {
-  const by = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0
+function onHandleKey(event: KeyboardEvent, g: Group, o: Option): Promise<void> | undefined {
+  const by = handleKeyMove(event)
   if (!by) return
   event.preventDefault()
   const at = g.options.findIndex(x => x.key === o.key)
-  const keepFocus = () => document.querySelector<HTMLElement>(`[data-drag-handle="${o.key}"]`)?.focus()
-  const saving = moveOption(g, at, at + by)
-  await nextTick()
-  keepFocus()
-  await saving
-  await nextTick()
-  keepFocus()
+  return moveKeepingFocus(o.key, () => moveOption(g, at, at + by))
 }
 
 // An option's allergens, from its label: what it brings to the drink it is picked for.
