@@ -48,3 +48,5 @@ export const signupInput = z.object({
 export type SignupInput = z.infer<typeof signupInput>
 
 export const preferencesInput = z.object({ changes: z.array(z.object({ listId: z.string().min(1).max(ID_MAX), on: z.boolean() })).max(PREFERENCE_CHANGES_MAX) }).strict()
+
+export const mineInput = z.object({ on: z.boolean(), locale: z.string().min(2).max(LOCALE_MAX).default('en-GB') }).strict()

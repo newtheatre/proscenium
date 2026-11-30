@@ -5,7 +5,11 @@ import { refuse, useDb, type UnitView } from '#kit'
 import type { SignupInput } from './inputs'
 import type { ListRow } from './lists'
 import { sendAlreadySubscribed, sendConfirmation } from './links'
+import { currentWording } from './lists'
 import { subscribe, subscriptionOf } from './subscriptions'
+import type { SignupList } from '../shared/views'
+
+const FALLBACK_LOCALE = 'en-GB' // not-policy: the locale every list's wording is written in first
 
 async function openLists(keys: string[]): Promise<ListRow[]> {
   const rows = await useDb().all<ListRow>(sql`SELECT * FROM communications_lists WHERE key IN (SELECT value FROM json_each(${JSON.stringify(keys)})) AND state = 'active' AND join_mode = 'open'`)
@@ -28,4 +32,16 @@ export async function signUp(unit: UnitView, input: SignupInput, accountId: stri
     else if (!result.moved) await sendAlreadySubscribed(unit, (await subscriptionOf(list.id, { email }))!)
   }
   return { state: 'check-email' }
+}
+
+/** What the sign-up component shows for the lists it names: each one's name and the sentence beside its box. */
+export async function signupLists(keys: string[], locale: string): Promise<SignupList[]> {
+  const lists = await openLists(keys)
+  const out: SignupList[] = []
+  for (const key of keys) {
+    const list = lists.find(l => l.key === key)!
+    const wording = await currentWording(list.id, locale) ?? await currentWording(list.id, FALLBACK_LOCALE)
+    out.push({ key, name: list.name, description: list.description, side: list.side, wording: wording?.text ?? null })
+  }
+  return out
 }

@@ -53,5 +53,6 @@
   "invoicing.settings-sections.write-off": "Writing off debts",
   "invoicing.settings.write-off.min-overdue.label": "Overdue before a write-off",
   "invoicing.settings.write-off.min-overdue.help": "How long past its due date an invoice must be before it can be written off.",
-  "invoicing.abilities.vat.claim.label": "Mark bad debt relief on a written-off VAT invoice as claimed"
+  "invoicing.abilities.vat.claim.label": "Mark bad debt relief on a written-off VAT invoice as claimed",
+  "invoicing.records.invoice": "Invoices and bills"
 }
