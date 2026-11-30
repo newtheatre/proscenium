@@ -57,6 +57,15 @@ export async function venueInFestival(venueId: string): Promise<boolean> {
     WHERE s.slug = ? AND p.venue_id = ? AND pr.state = 'published' AND pr.listed = 1 AND p.operating_day BETWEEN ? AND ? LIMIT 1`, current.slug, venueId, current.firstDay, current.lastDay)
 }
 
+/** FE-37: which of these venues have an event in the current festival, each marked with its name. */
+export async function venuesInFestival(venueIds: string[]): Promise<Record<string, { key: string, params: Record<string, string> }>> {
+  const current = await festivalSiteApplies() ? await currentFestival() : null
+  if (!current) return {}
+  const found = await all<{ venueId: string }>(`SELECT DISTINCT p.venue_id AS venueId FROM core_performances p JOIN core_productions pr ON pr.id = p.production_id JOIN core_seasons s ON s.id = pr.season_id
+    WHERE s.slug = ? AND p.venue_id IN (SELECT value FROM json_each(?)) AND pr.state = 'published' AND pr.listed = 1 AND p.operating_day BETWEEN ? AND ?`, current.slug, JSON.stringify(venueIds), current.firstDay, current.lastDay)
+  return Object.fromEntries(found.map(f => [f.venueId, { key: 'festival.site.venue-mark', params: { festival: current.name } }]))
+}
+
 /** P12 (TT-11): the venue's events in the current festival, by day. */
 export async function venueEvents(venueId: string): Promise<VenueEvents> {
   const current = await festivalSiteApplies() ? await currentFestival() : null

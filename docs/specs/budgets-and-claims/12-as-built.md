@@ -120,3 +120,6 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **Setting.** `awards.remind-before` (3 days, 1 day to 30 days, staff). The spec names the reminder (`budgets.award-offered`, "reminder before `respond_by`") but gives no figure, so 3 days is this build's choice, to be confirmed.
 - **Sending.** The daily `budgets.sweep-requests` task sends `budgets.award-offered` again to the company's live contacts for each award still offered whose day to answer by is today or within that time. It goes once per award (the notification's dedupe key), so no column is needed.
 
+## Search (30 November 2026)
+
+- **Sources.** Two `core.search-source` entries, console only, as part 5: claims by number or title, never a draft, for holders of `budgets.claim.view-all`; and budgets by name, under `budgets.budget.view`. Each answers up to 20 ids, newest first.

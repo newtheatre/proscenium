@@ -129,6 +129,11 @@ export default defineModule({
     'core.measure': ['outstanding', 'overdue', 'invoiced'].map(file => ({ id: `invoicing.${file}`, file })),
     // A person's draft invoices go when they are erased (spec 05).
     'core.erasure-handler': [{ id: 'invoicing', file: 'invoicing' }],
+    // The command palette's searches (spec 05).
+    'core.search-source': [
+      { id: 'invoicing.invoices', record: 'invoicing.invoice', ability: 'invoicing.invoice.view', route: '/api/invoicing/search/invoices', shells: ['console'] },
+      { id: 'invoicing.bills', record: 'invoicing.invoice', ability: 'invoicing.bill.view', route: '/api/invoicing/search/bills', shells: ['console'] },
+    ],
     'core.record-resolver': [{ id: 'invoicing.export-profile', file: 'export-profile' }, { id: 'invoicing.invoice', file: 'invoice' }, { id: 'invoicing.series', file: 'series' }],
     // Money received against an invoice: the receivable is credited and the payment allocated (I-20, I-21).
     'payments.settlement': [{ id: 'invoicing' }],
