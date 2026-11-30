@@ -42,7 +42,19 @@ The module `elections` is switchable and requires nothing; it uses Membership, G
 - **`election.run` is of normal risk.** A fact's default abilities may not be privileged, and authority to run an election comes only from the returning officer's fact. Appointing one needs `election.manage`, which is privileged.
 - **Abilities land with their stories.** `register.export`, `ballot.export`, `nomination.view` and `nomination.redact` are declared by the slices that use them, since the conformance check refuses an ability nothing requires.
 - **A draft's contest is deleted, not withdrawn,** while it has no nominations; once the notice is out a contest is withdrawn until voting opens.
-- **Editing after the notice.** A scheduled election's details can change (logged as `changed`) until nominations open; an election further on refuses with `elections.election.started`. Extending voting (E7) comes with EL-23.
+- **Editing after the notice.** A scheduled election's details can change (logged as `changed`) until nominations open; an election further on refuses with `elections.election.started`. Extending voting (E7) is its own route, below.
+
+## Extending voting (EL-23)
+
+`POST /api/elections/:id/extend` takes `votingClosesAt` and a `reason`, for `elections.election.run` on the election. It refuses with `elections.voting.not-open` unless the election is in voting and its close has not passed (the clock may not have moved it yet), and with `elections.voting.not-later` unless the new close is later than the current one (E7: never shorter). The update is guarded on the close it read, so two extensions at once cannot both land. The log records `voting-extended` with `from` and `to`, the two closing times, by the returning officer; the audit entry carries the new time. A notice, `elections.voting-extended`, goes in the same unit to everyone entitled now, with the new close in the theatre's time zone and the reason. The clock reads the close each run, so nothing needs rescheduling.
+
+Screen 14 shows **Extend voting** to the returning officer while voting is open, as a dialogue with the new close (it starts at the current one) and the reason. The log tab shows the two times as dates.
+
+### Where this differs
+
+- **"Past the meeting" means any extension where there is a meeting.** E2 puts the meeting inside the voting window, so the close is already at or after it; voting there closes at the meeting with paper in the room (tab 9), and an extension of an election with a meeting is refused with `elections.voting.past-meeting`. The action is not offered on such an election.
+- **The reason is in the notice only.** The log holds numbers and ids only (0011), and part 2 gives the reason no column, so the log keeps the two times and the reason reaches people in the notice.
+- **The first of part 5's notification types.** `elections.voting-extended` is declared here; the others land with their stories.
 
 ## Nominations (EL-05, EL-06)
 
@@ -94,7 +106,34 @@ The module `elections` is switchable and requires nothing; it uses Membership, G
 - **Casting is not kit-idempotent (B5).** The kit's idempotency store keeps the request body's hash and the reply, with the account and the time. That would let a short list of possible choices be tested against a voter's hash, and would store the receipt code in the clear. The register guard makes a retry safe instead: it writes nothing and says the person has voted, though the code from a reply that never arrived is lost.
 - **The receipt's hash is not unique.** One code covers every contest of a paper (as in the first slice's notes).
 - **The paper lists valid candidates only** until withdrawal after voting opens (EL-14) puts "Withdrawn" names back on it.
-- **In person and paper ballots** (B8, EL-27, EL-28) come with their stories.
+- **In person and paper ballots** (B8, EL-27, EL-28) are in the section on the general meeting below.
+
+## The general meeting (EL-27 to EL-29)
+
+**Routes.**
+
+| Route | Ability | Story |
+| --- | --- | --- |
+| `GET /api/elections/:id/desk` | `register.check-in` on the election | Screen 15's figures: papers cast so far and how many in person, those entitled now (or at close), and each contest with its paper ballots entered or its latest show of hands |
+| `GET /api/elections/:id/desk/:account` | `register.check-in` | EL-27: one person's standing, checked live: may vote, voted (online or in person), or not entitled with the source's reason. The read is audited |
+| `POST /api/elections/:id/desk/:account` | `register.check-in` | EL-27, B8: marks them voted in person before they are handed a paper |
+| `POST /api/elections/contests/:id/papers` | `register.check-in` on the contest's election | EL-28: a batch of paper ballots for one contest |
+| `POST /api/elections/:id/paper-entry` | `election.run` | C1: paper entry finished, once voting has closed |
+| `POST /api/elections/contests/:id/tally` | `register.check-in` | EL-29: a show of hands on a motion |
+
+**Handing over a paper (B8).** Only while voting is open. The register row is written with the same guard as an online paper (B1), with channel `in-person`, so someone who voted online is refused with `elections.already-voted` and someone who has a paper cannot then vote online. Someone not entitled is refused with the source's reason. Nothing is logged, since a log entry would date a vote; the audit entry names the teller only.
+
+**Entering papers (B8).** By contest, from when voting opens until paper entry is finished. A batch is refused with `elections.paper.too-many` when it would take the contest's paper ballots past the number handed over in person, and with `elections.paper.batch-small` when it is smaller than `elections.secrecy.minimum-group`, or than the papers still to enter where fewer remain. Every paper not marked spoilt must pass the contest's method, or the batch is refused whole with the paper's place in `fields` (`papers.<n>`). A spoilt paper goes in with no choices and counts as invalid. The batch is shuffled and written as one set, after a guarded statement that repeats the handed-over check, so two tellers at once cannot overfill a contest.
+
+**Finishing paper entry (C1).** The returning officer marks it once voting has closed; the log records `paper-entry-finished` with `handedOver`. Counting a contest was already refused until then when anyone voted in person.
+
+**A show of hands (C7).** Recorded on a show-of-hands motion while voting is open or once it has closed, before declaring. Each tally is a new row and a `tally-recorded` log entry with the contest and the three figures, under the recorder's role; declaring takes the latest.
+
+### Where this differs
+
+- **No push for turnout yet.** Part 5's `elections:<id>:turnout` realtime channel needs a room the election's officials can join, which the kit's rooms (an account's own, or a grant) do not give yet. The desk reads its figures again every ten seconds instead, the same pace the channel would keep.
+- **A batch may be smaller than the minimum group** when fewer papers than that remain for the contest; otherwise a meeting with fewer in-person voters than the group could never be entered. With no time or order on a ballot, a small last batch is not told apart from the rest in the box.
+- **The desk screen comes next.** These routes serve screen 15, which lands with its practice scenario.
 
 ## Counting and ties (EL-09, EL-10)
 
@@ -165,6 +204,27 @@ A seat contest may name what it fills, its **subject**, as `subject_ref` (`<kind
 - **The result carries `by`.** Part 5's `result` gains `by`, the account the subject records the change under, since Governance's terms need a person who recorded them.
 - **Declaration checks, final applies.** D6 places `apply` at final only; trying it at declaration as well is what lets a clash refuse while it can still be put right.
 
+## Erasure and the prune (EL-31, EL-32)
+
+**Erasure.** The data-class registry does the work part 2 describes: account columns keep their account, which erasure anonymises, so register, official, nominee and supporter rows stay and counts, turnout and results stay true; a nominee's ballot name becomes the placeholder and the manifesto and any rejection reason are blanked. Elections adds:
+
+- **A hold, `elections.on-register`** (`core.erasure-hold`), while the person has a register row in an election in voting, closed or declared, so turnout cannot change under a count. The erasure runs once the election is final or cancelled.
+- **"Former candidate".** A result's elected entry carries `former: true` when the nominee's account has been erased, and screen 9 shows "Former candidate" in place of the placeholder.
+
+**The prune.** The task `elections.prune-elections` runs daily at 04:20. For each final election, counted from the latest `final_at` of its results:
+
+- after `elections.retention.ballots`, its ballots are deleted, logged as `ballots-pruned` with how many;
+- after `elections.retention.register`, each register row's account is replaced by a random id that names no account, and `added_by` is cleared, so the rows still count but no longer say who voted;
+- after `elections.retention.manifestos`, the manifestos of nominees not elected in a final result are cleared.
+
+Each election is pruned in a unit of its own with an audit entry naming what went; a part already done is not done again.
+
+### Where this differs
+
+- **Only the ballots are logged.** The log's codes are fixed by its check constraint, and part 2 names `ballots-pruned` only; unlinking the register and clearing manifestos are in core's audit.
+- **Unlinking, not anonymising, the register.** The register is unique on election and account, so its rows cannot all move to the one anonymous account; each gets an id of its own that no account has.
+- **No photos yet.** The candidate photo slot (`elections.candidate-photo`) is not built, so the prune clears manifestos only.
+
 ## Screens (the gate)
 
 The gate's screens use the kit's page types, and every refusal a voter or candidate meets is worded from the catalogue (`elections.refusals.*`), so "You aren't on the register for this election." is followed by the source's own reason, and "You've already voted in this election." replaces the server's code.
@@ -173,7 +233,7 @@ The gate's screens use the kit's page types, and every refusal a voter or candid
 | --- | --- | --- | --- |
 | 12 | Elections | `/console/elections` | Title, state, voting window and turnout; New election for managers |
 | 13 | New election | `/console/elections/new`, and `/console/elections/[id]/edit` | One form (`PageForm`): title, notice, the four timetable times in the theatre's zone, and the quorum. A share is typed as a percentage. It saves a draft and opens it |
-| 14 | Election overview | `/console/elections/[id]` | `PageRecord`: the timetable as a timeline beside the tabs with what happens next, Publish the notice for the returning officer, Change details and Cancel the election (with a reason) for managers |
+| 14 | Election overview | `/console/elections/[id]` | `PageRecord`: the timetable as a timeline beside the tabs with what happens next, Publish the notice and Extend voting for the returning officer, Change details and Cancel the election (with a reason) for managers |
 | 14a | Contests tab | as 14 | Add, change and withdraw (a draft's are deleted) a seat contest or a motion |
 | 14b | Nominations tab | as 14 | Grouped by seat contest; Valid, and Reject with the reason inline |
 | 14d | Count tab | as 14 | Run the count or Recount per contest, the stage table, the tie panel (Draw lots in the app, Record a lot drawn in the room), and Declare once every contest that needs a count has one. Unopposed contests and shows of hands are said to need none |
@@ -199,3 +259,22 @@ The gate's screens use the kit's page types, and every refusal a voter or candid
 ### Still to come
 
 The four-step wizard for screen 13 (electorate and register mode, contests and officials as steps), the register tab (14c), challenges, making final and voiding on the results tab, the elections index (screen 1), nominating someone else and answering a request (screens 4 and 5), the count stages page (screen 10), the meeting desk (screen 15), reordering contests by drag and drop, and notices (EL-22) with the first-release stories.
+
+## Turnout for Reports (EL-33)
+
+Elections adds three figures to Reports (`core.measure`), each broken down by election (the `elections.election` key) or by month, or as one total:
+
+| Figure | Id | What it counts |
+| --- | --- | --- |
+| Papers cast | `elections.ballots-cast` | Those on the register marked voted, online and in person |
+| Entitled to vote | `elections.eligible-voters` | Those entitled: the count taken at the close once voting has closed, and the live register while it is open |
+| Turnout | `elections.turnout` | Papers cast as a share of those entitled |
+
+An election counts in the period its voting closes in, from voting onwards; drafts, cancelled and voided elections are left out. Only whoever may see elections (`elections.election.view`) can read the figures.
+
+**The minimum group.** If any election in the answer has fewer voters than `elections.secrecy.minimum-group`, the whole answer is unsupported rather than that row alone, because the total and the other rows would give the small group away by subtraction.
+
+### Where this differs
+
+- **No committee-year breakdown.** The spec's tab 4 groups by committee year, but no module yet supplies the values of a `committee-year` key to Reports, so month and election are offered instead. Adding it needs the key from Governance first.
+- **No scope.** The figures are the whole theatre's; a scoped question answers unsupported.

@@ -14,6 +14,8 @@ import campaignPatch from '../../../communications/server/api/communications/cam
 import campaignGet from '../../../communications/server/api/communications/campaigns/[id].get'
 import schedulePost from '../../../communications/server/api/communications/campaigns/[id]/schedule.post'
 import messagesGet from '../../../communications/server/api/communications/productions/[id]/messages.get'
+import performanceMessagesGet from '../../../communications/server/api/communications/performances/[id]/messages.get'
+import recordTabs from '../../../core/server/api/core/record-tabs.get'
 import { buy, house, ready, req, type House } from './stage'
 
 const notices = server({
@@ -22,6 +24,8 @@ const notices = server({
   'GET /api/communications/campaigns/:id': campaignGet,
   'POST /api/communications/campaigns/:id/schedule': schedulePost,
   'GET /api/communications/productions/:id/messages': messagesGet,
+  'GET /api/communications/performances/:id/messages': performanceMessagesGet,
+  'GET /api/core/record-tabs': recordTabs,
 })
 const staff = owner(['communications.notice.send', 'communications.campaign.read', 'box-office.order.sell', 'core.production.view'])
 const reader = owner(['communications.campaign.read'])
@@ -119,5 +123,28 @@ describe('a notice from a production\'s Messages tab (COM-21)', () => {
     expect(await rows('SELECT account_id, reason FROM communications_campaign_recipients WHERE campaign_id = ? AND state = \'excluded\'', id)).toEqual([{ account_id: lost.accountId, reason: 'unreachable' }])
     expect(mails.filter(m => m.subject === 'The car park is shut tonight').map(m => m.to)).toEqual([guest.address])
     expect((await ask('GET', `/api/communications/productions/${first.productionId}/messages`)).body.notices).toEqual([expect.objectContaining({ id, name: 'Car park', state: 'sent', handed: 1 })])
+  })
+})
+
+describe('a performance\'s Messages tab (COM-21)', () => {
+  it('is on the performance page, offers only this performance, and lists only the notices about it', async () => {
+    const first = await freeHouse()
+    const second = await freeHouse(first)
+    const tabs = (await ask('GET', `/api/core/record-tabs?record=core.performance&id=${first.performanceId}`, undefined, reader)).body.tabs.map((t: { id: string }) => t.id)
+    expect(tabs).toContain('communications.performance-messages')
+
+    const tab = (await ask('GET', `/api/communications/performances/${first.performanceId}/messages`)).body
+    expect(tab.choices.length).toBeGreaterThan(0)
+    expect(tab.choices.map((c: any) => c.params)).toEqual(tab.choices.map(() => ({ performance: first.performanceId })))
+    const choice = tab.choices.find((c: any) => c.sourceKey === 'box-office.ticket-holders-of-performance')
+    const made = await ask('POST', '/api/communications/campaigns', { name: 'Late start', source: choice.sourceKey, params: choice.params, reason: 'access' })
+    expect(made.status, JSON.stringify(made.body)).toBe(200)
+    const whole = await ask('POST', '/api/communications/campaigns', { name: 'Whole run', source: 'box-office.ticket-holders-of-production', params: { production: first.productionId }, reason: 'access' })
+    expect(whole.status, JSON.stringify(whole.body)).toBe(200)
+
+    expect((await ask('GET', `/api/communications/performances/${first.performanceId}/messages`)).body.notices.map((n: any) => n.id)).toEqual([made.body.campaignId])
+    expect((await ask('GET', `/api/communications/performances/${second.performanceId}/messages`)).body.notices).toEqual([])
+    expect((await ask('GET', `/api/communications/performances/${first.performanceId}/messages`, undefined, reader)).body).toMatchObject({ canSend: false, choices: [] })
+    expect((await ask('GET', '/api/communications/performances/perf_missing/messages')).status).toBe(404)
   })
 })

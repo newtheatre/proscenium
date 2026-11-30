@@ -17,6 +17,7 @@ export default defineModule({
   settings: defineSettings('communications', {
     'consent.double-opt-in': setting.boolean({ default: true, change, audience: 'staff', onChange: 'confirm' }),
     'consent.confirm-window': setting.duration({ default: '7d', min: '1d', max: '30d', units: ['day'], change, audience: 'public' }),
+    'consent.record-retention': setting.duration({ default: '6y', min: '1y', max: '10y', units: ['year'], change, audience: 'staff', onChange: 'confirm' }),
     'campaigns.recipient-retention': setting.duration({ default: '13mo', min: '1mo', max: '36mo', units: ['month'], change, audience: 'staff', onChange: 'confirm' }),
     'engine.tranche-size': setting.integer({ default: 50, min: 10, max: 90, change, audience: 'staff' }),
     'engine.stuck-after': setting.duration({ default: '30m', min: '10m', max: '6h', units: ['minute', 'hour'], change, audience: 'staff' }),
@@ -86,7 +87,10 @@ export default defineModule({
     ],
     // The sources this module declares itself that rest on its own tables, core and identity (part 4).
     // COM-21: the notices about a production and its performances, and New notice filled in from there.
-    'core.record-tab': [{ id: 'communications.production-messages', record: 'core.production', ability: 'communications.campaign.read', component: 'CommunicationsProductionMessagesTab', order: 70 }],
+    'core.record-tab': [
+      { id: 'communications.production-messages', record: 'core.production', ability: 'communications.campaign.read', component: 'CommunicationsProductionMessagesTab', order: 70 },
+      { id: 'communications.performance-messages', record: 'core.performance', ability: 'communications.campaign.read', component: 'CommunicationsPerformanceMessagesTab', order: 70 },
+    ],
     'core.quick-action': [{ id: 'communications.new-notice', to: '/console/communications/notices?new=1', icon: 'i-lucide-megaphone', ability: 'communications.notice.send', keywords: 'communications.quick-actions.new-notice.keywords', order: 40 }],
     // Notices scheduled or going out, on the console home of whoever may read them.
     'core.home-card': [{ id: 'communications.going-out', home: 'console', ability: 'communications.campaign.read', component: 'CommunicationsGoingOutCard', urgency: 'info', count: 'communications.going-out' }],

@@ -550,6 +550,7 @@ async function runEdited() {
 function actions(p: Performance) {
   const items = []
   const inRun = selectable(p) ? runOf(p) : null
+  items.push({ label: t('core.performance.open'), icon: 'i-lucide-arrow-right', to: `/console/programme/performances/${p.id}` })
   if (p.state === 'draft') items.push({ label: 'Schedule', icon: 'i-lucide-calendar-check', onSelect: () => schedule(p) })
   if (p.state === 'draft' || p.state === 'scheduled') {
     items.push({ label: 'Edit', icon: 'i-lucide-pencil', onSelect: () => start(p) })
