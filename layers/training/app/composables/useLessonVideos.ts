@@ -46,5 +46,32 @@ export function useLessonVideos(courseId: MaybeRefOrGetter<string>, named: () =>
     return videoId
   }
 
-  return { videos, upload }
+  const { t } = useT()
+  const { confirm } = useConfirm()
+  const toast = useToast()
+  const { toRefusal, phrase } = useRefusal()
+
+  /** VD8: deletes a video from Stream at once, after a confirmation naming the published versions that use it. */
+  async function removeNow(id: string, section: string): Promise<void> {
+    try {
+      const use = await act<{ versions: { number: number }[] }>(`${base.value}/${encodeURIComponent(id)}`, { method: 'GET' })
+      const numbers = use.versions.map(v => v.number).join(', ')
+      const asked = await confirm({
+        verb: t('training.video-delete.verb'),
+        thing: t('training.video-delete.thing', { section }),
+        consequence: numbers ? t('training.video-delete.used', { versions: numbers }) : t('training.video-delete.unused'),
+        button: t('training.video-delete.button'),
+      })
+      if (!asked) return
+      await act(`${base.value}/${encodeURIComponent(id)}/delete`, { method: 'POST', body: { confirm: true } })
+      videos.value = { ...videos.value, [id]: fresh('deleted') }
+      toast.add({ title: t('training.video-delete.done'), color: 'success' })
+    }
+    catch (e) {
+      const refusal = toRefusal(e)
+      toast.add({ title: phrase(refusal.reason) ?? t('training.video-delete.failed'), description: phrase(refusal.remedy), color: 'error' })
+    }
+  }
+
+  return { videos, upload, removeNow }
 }

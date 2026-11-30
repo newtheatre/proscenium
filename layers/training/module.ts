@@ -150,6 +150,8 @@ export default defineModule({
     'training.sweep-records': task({ dailyAt: '06:00' }),
     // Retention (part 2): redacts ended records and their sign-offs, and removes old evidence.
     'training.sweep-retention': task({ dailyAt: '03:30' }),
+    // VD7: unused uploaded videos are deleted from Stream.
+    'training.sweep-videos': task({ dailyAt: '03:45' }),
   },
 
   points: {

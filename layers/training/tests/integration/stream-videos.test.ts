@@ -1,9 +1,11 @@
 // Uploaded lesson videos (TR-55, TR-56; VD1 to VD6, VD9): Stream is faked at its API, so these show
 // what Training asks of it, what it keeps, and what each viewer is given.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { changeSetting, createUnit, useSetting, type Actor } from '#kit'
+import { advanceClock, changeSetting, createUnit, nowMs, useSetting, type Actor } from '#kit'
 import { deliver, inContext, rows, saveKey } from '../../../../tests/integration/helpers'
+import { eraseAccount } from '../../../core/server/identity/erasure'
 import { setStreamFetch } from '../../server/stream'
+import sweep from '../../server/tasks/sweep-videos'
 import { MANAGER, ready, req, someone } from './stage'
 
 const ACCOUNT = 'c0ffee00c0ffee00c0ffee00c0ffee00'
@@ -34,6 +36,7 @@ beforeEach(async () => {
     }
     if (method === 'POST' && path === '/keys') return answer({ id: 'key-1', jwk })
     if (path === '/storage-usage') return answer({ totalStorageMinutes: 12.4, videoCount: 3 })
+    if (method === 'DELETE') return stream.delete(path.slice(1)) ? answer(null) : answer(null, 404)
     const video = stream.get(path.slice(1))
     return video ? answer({ uid: path.slice(1), status: { state: video.state }, readyToStream: video.readyToStream, duration: video.duration, uploadExpiry: video.uploadExpiry }) : answer(null, 404)
   })
@@ -63,7 +66,9 @@ async function draft(manager: Actor) {
 const streamUid = async (videoId: string) => (await rows<{ stream_uid: string }>('SELECT stream_uid FROM training_videos WHERE id = ?', videoId))[0]!.stream_uid
 async function readyVideo(manager: Actor, courseId: string) {
   const upload = await req(manager, 'POST', `/api/training/courses/${courseId}/videos`, {})
+  expect(upload.status, JSON.stringify(upload.body)).toBe(200)
   stream.set(await streamUid(upload.body.videoId), { state: 'ready', readyToStream: true, duration: 95 })
+  await req(manager, 'POST', `/api/training/courses/${courseId}/videos/${upload.body.videoId}/check`, {})
   return upload.body.videoId as string
 }
 const section = (videoId: string) => ({ kind: 'content', title: 'Watch the fly floor', body: 'Then try it.', videoId, videoCaptionNote: 'Captions are in English.' })
@@ -210,5 +215,93 @@ describe('publishing and playing (VD3 to VD6)', () => {
     expect((await req(manager, 'PUT', nextSections, { sections: [{ ...section(second), id: carried.id, changed: true }] })).status).toBe(200)
     expect((await req(manager, 'GET', nextSections)).body.sections[0]).toMatchObject({ videoId: second, carried: false })
     expect(await rows('SELECT status FROM training_videos WHERE id = ?', first)).toEqual([{ status: 'ready' }])
+  })
+})
+
+async function publishWith(manager: Actor, courseId: string, sections: string, videoId: string, changeKind?: string) {
+  expect((await req(manager, 'PUT', sections, { sections: [section(videoId)] })).status).toBe(200)
+  const published = await req(manager, 'POST', `/api/training/courses/${courseId}/publish`, changeKind ? { changeKind } : {})
+  expect(published.status, JSON.stringify(published.body)).toBe(200)
+}
+async function nextVersion(manager: Actor, courseId: string) {
+  await req(manager, 'POST', `/api/training/courses/${courseId}/versions`, {})
+  const course = await req(manager, 'GET', `/api/training/courses/${courseId}`)
+  return `/api/training/courses/${courseId}/steps/${course.body.preparing.steps[0].id}/sections`
+}
+async function runSweep() {
+  await inContext(async () => {
+    const unit = createUnit()
+    await sweep(unit.view(), { dueAt: nowMs() })
+    await unit.commit()
+  })
+}
+const statusOf = async (id: string) => (await rows<{ status: string }>('SELECT status FROM training_videos WHERE id = ?', id))[0]!.status
+const DAY_MS = 86_400_000
+
+describe('deleting videos (TR-57; VD7, VD8)', () => {
+  it('deletes only what nothing needs, and only after delete-after; a video backing a current record stays (video-delete-unreferenced)', async () => {
+    await switchOn()
+    const manager = await someone(MANAGER)
+    // A replaced version's video, needed by no one.
+    const plain = await draft(manager)
+    const replaced = await readyVideo(manager, plain.courseId)
+    await publishWith(manager, plain.courseId, plain.sections, replaced)
+    const plainNext = await nextVersion(manager, plain.courseId)
+    const current = await readyVideo(manager, plain.courseId)
+    // An upload never saved into a section.
+    const unsaved = (await req(manager, 'POST', `/api/training/courses/${plain.courseId}/videos`, {})).body.videoId as string
+    await publishWith(manager, plain.courseId, plainNext, current, 'records-stand')
+    // A replaced version's video that a current training record was awarded under.
+    const held = await draft(manager)
+    const backing = await readyVideo(manager, held.courseId)
+    const saved = await req(manager, 'PUT', held.sections, { sections: [section(backing)] })
+    await req(manager, 'POST', `/api/training/courses/${held.courseId}/publish`, {})
+    const learner = await someone(['training.course.view'])
+    const finished = await req(learner, 'POST', `/api/training/courses/${held.courseId}/steps/${held.stepId}/sections/${saved.body.sectionIds[0]}/reached`, {})
+    expect(finished.body.recordId).toEqual(expect.any(String))
+    const heldNext = await nextVersion(manager, held.courseId)
+    await publishWith(manager, held.courseId, heldNext, await readyVideo(manager, held.courseId), 'records-stand')
+
+    await runSweep()
+    expect([await statusOf(replaced), await statusOf(unsaved), await statusOf(current), await statusOf(backing)]).toEqual(['ready', 'uploading', 'ready', 'ready'])
+    await inContext(async () => advanceClock(2 * DAY_MS))
+    await runSweep()
+    expect(await statusOf(unsaved)).toBe('deleted')
+    expect(await statusOf(replaced)).toBe('ready')
+    await inContext(async () => advanceClock(90 * DAY_MS))
+    const before = calls.filter(c => c.method === 'DELETE').length
+    await runSweep()
+    expect([await statusOf(replaced), await statusOf(current), await statusOf(backing)]).toEqual(['deleted', 'ready', 'ready'])
+    expect(calls.filter(c => c.method === 'DELETE').map(c => c.path).slice(before)).toEqual([`/${await streamUid(replaced)}`])
+    expect(await rows('SELECT detail FROM core_audit WHERE ability = \'training.video.deleted\' AND detail LIKE ?', `%${replaced}%`)).toEqual([{ detail: JSON.stringify({ video: replaced, why: 'unused' }) }])
+  })
+
+  it('deletes at once when asked, confirming first where a published version uses it (video-delete-now)', async () => {
+    await switchOn()
+    const manager = await someone(MANAGER)
+    const { courseId, stepId, sections } = await draft(manager)
+    const video = await readyVideo(manager, courseId)
+    await publishWith(manager, courseId, sections, video)
+    expect((await req(manager, 'GET', `/api/training/courses/${courseId}/videos/${video}`)).body).toEqual({ status: 'ready', versions: [{ number: 1, status: 'live' }] })
+    const path = `/api/training/courses/${courseId}/videos/${video}/delete`
+    expect((await req(manager, 'POST', path, {})).body.code).toBe('training.video.confirm-needed')
+    expect(stream.has(await streamUid(video))).toBe(true)
+    expect((await req(manager, 'POST', path, { confirm: true })).body.status).toBe('deleted')
+    expect(stream.has(await streamUid(video))).toBe(false)
+    const lesson = await req(await someone(['training.course.view']), 'GET', `/api/training/courses/${courseId}/steps/${stepId}/lesson`)
+    expect(lesson.body.videos[video]).toMatchObject({ status: 'deleted', signedToken: null })
+    // A video only a draft uses needs no confirmation.
+    await nextVersion(manager, courseId)
+    const draftOnly = await readyVideo(manager, courseId)
+    expect((await req(manager, 'POST', `/api/training/courses/${courseId}/videos/${draftOnly}/delete`, {})).body.status).toBe('deleted')
+  })
+
+  it('keeps the video when the person who uploaded it is erased (erasure-walk)', async () => {
+    await switchOn()
+    const manager = await someone(MANAGER)
+    const { courseId } = await draft(manager)
+    const video = await readyVideo(manager, courseId)
+    await inContext(() => eraseAccount(manager.accountId!))
+    expect(await rows('SELECT v.status, a.anonymised_at IS NOT NULL AS gone FROM training_videos v JOIN core_accounts a ON a.id = v.uploaded_by WHERE v.id = ?', video)).toEqual([{ status: 'ready', gone: 1 }])
   })
 })

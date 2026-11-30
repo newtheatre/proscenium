@@ -85,6 +85,8 @@ import lessonImagesPost from '../../server/api/training/courses/[id]/images.post
 import startUpload from '../../server/api/training/courses/[id]/videos/index.post'
 import checkVideo from '../../server/api/training/courses/[id]/videos/[video]/check.post'
 import videoUsage from '../../server/api/training/videos/usage.get'
+import videoUse from '../../server/api/training/courses/[id]/videos/[video]/index.get'
+import deleteVideo from '../../server/api/training/courses/[id]/videos/[video]/delete.post'
 import personTraining from '../../server/api/training/people/[id]/training.get'
 
 export const training = server({
@@ -170,6 +172,8 @@ export const training = server({
   'POST /api/training/courses/:id/videos': startUpload,
   'POST /api/training/courses/:id/videos/:video/check': checkVideo,
   'GET /api/training/videos/usage': videoUsage,
+  'GET /api/training/courses/:id/videos/:video': videoUse,
+  'POST /api/training/courses/:id/videos/:video/delete': deleteVideo,
 })
 
 /** 24 November 2026, 10:00 in London. */
