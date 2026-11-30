@@ -1,12 +1,24 @@
-<!-- Your elections (screen 11, in part): the person's nominations in every election, newest first,
-     each with its state and, when rejected, the returning officer's reason, which only they see. -->
+<!-- Your elections (screen 11, EL-34): what is open to the person now, where they have voted (never how),
+     requests to support someone, and their nominations with their states and the nominee's own acts. -->
 <script setup lang="ts">
-import type { MyNomination } from '../../../../shared/views'
+import type { MyElections, MyNomination, SupportRequest } from '../../../../shared/views'
 
 const { t } = useT()
-const { nominationStatus } = useElectionWords()
-const { data, status, error, refresh } = await useAPI<{ nominations: MyNomination[] }>('/api/elections/nominations/mine', { key: 'elections:mine' })
-const describe = (n: MyNomination) => [n.contest, n.ballotName, n.rejectionReason ? t('elections.nominations.reason', { reason: n.rejectionReason }) : null].filter(Boolean).join(' · ')
+const { dateTime } = useDates()
+const { $api } = useNuxtApp()
+const { data, status, error, refresh } = await useAsyncData('elections:mine', async () => {
+  const [me, mine] = await Promise.all([
+    $api<MyElections>('/api/elections/me'),
+    $api<{ nominations: MyNomination[], requests: SupportRequest[] }>('/api/elections/nominations/mine'),
+  ])
+  return { ...me, nominations: mine.nominations, requests: mine.requests }
+})
+const empty = computed(() => !!data.value && !data.value.open.length && !data.value.voted.length && !data.value.nominations.length && !data.value.requests.length)
+function openLine(e: MyElections['open'][number]): string {
+  if (e.voted) return t('elections.mine.open-voted', { when: dateTime(e.closesAt) })
+  return t(e.state === 'voting' ? 'elections.mine.open-voting' : 'elections.mine.open-nominations', { when: dateTime(e.closesAt) })
+}
+const href = (id: string, page = '') => `/elections/${encodeURIComponent(id)}${page}`
 </script>
 
 <template>
@@ -23,24 +35,80 @@ const describe = (n: MyNomination) => [n.contest, n.ballotName, n.rejectionReaso
       @retry="refresh()"
     >
       <EmptyState
-        v-if="!data?.nominations.length"
+        v-if="empty"
         icon="i-lucide-vote"
         :title="t('elections.mine.none')"
       />
-      <RecordList
-        v-else
-        :label="t('elections.mine.nominations')"
+      <div
+        v-else-if="data"
+        class="space-y-6"
       >
-        <RecordListItem
-          v-for="n in data.nominations"
-          :key="n.id"
-          :to="`/elections/${encodeURIComponent(n.electionId)}`"
-          :name="n.election"
-          :description="describe(n)"
+        <RecordList
+          v-if="data.open.length"
+          :label="t('elections.mine.open')"
         >
-          <StatusBadge v-bind="nominationStatus(n.state)" />
-        </RecordListItem>
-      </RecordList>
+          <RecordListItem
+            v-for="e in data.open"
+            :key="e.id"
+            :to="href(e.id)"
+            :name="e.title"
+            :description="openLine(e)"
+          >
+            <UButton
+              v-if="e.state === 'voting' && !e.voted"
+              :to="href(e.id, '/vote')"
+              :label="t('elections.mine.vote')"
+              color="neutral"
+              variant="outline"
+              size="sm"
+            />
+            <UButton
+              v-else-if="e.state === 'nominations'"
+              :to="href(e.id, '/stand')"
+              :label="t('elections.mine.stand')"
+              color="neutral"
+              variant="outline"
+              size="sm"
+            />
+          </RecordListItem>
+        </RecordList>
+        <RecordList
+          v-if="data.voted.length"
+          :label="t('elections.mine.voted')"
+        >
+          <RecordListItem
+            v-for="e in data.voted"
+            :key="e.id"
+            :to="href(e.id)"
+            :name="e.title"
+            :description="t(e.channel === 'in-person' ? 'elections.mine.voted-in-person' : 'elections.mine.voted-online')"
+          />
+        </RecordList>
+        <RecordList
+          v-if="data.requests.length"
+          :label="t('elections.mine.requests')"
+        >
+          <RecordListItem
+            v-for="r in data.requests"
+            :key="r.id"
+            :to="`/elections/requests/${encodeURIComponent(r.id)}`"
+            :name="t(`elections.support.asks-${r.kind}`, { name: r.ballotName, contest: r.contest, election: r.election })"
+          >
+            <UButton
+              :to="`/elections/requests/${encodeURIComponent(r.id)}`"
+              :label="t('elections.support.answer')"
+              color="neutral"
+              variant="outline"
+              size="sm"
+            />
+          </RecordListItem>
+        </RecordList>
+        <ElectionsMyNominations
+          v-if="data.nominations.length"
+          :nominations="data.nominations"
+          @changed="refresh()"
+        />
+      </div>
     </DataBoundary>
   </PageFrame>
 </template>

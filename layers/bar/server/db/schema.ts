@@ -491,7 +491,7 @@ export const tabs = defineTable('bar_tabs', {
     index('bar_tabs_intent').on(t.intentId),
     check('bar_tabs_kind', sql`${t.kind} IN (${inList(TAB_KINDS)})`),
     check('bar_tabs_state', sql`${t.state} IN (${inList(TAB_STATES)})`),
-    check('bar_tabs_realm', sql`${t.realm} = CASE ${t.kind} WHEN 'staff' THEN 'members' ELSE 'audience' END`),
+    check('bar_tabs_realm', sql`(${t.kind} = 'staff' AND ${t.realm} = 'members') OR (${t.kind} = 'floating' AND ${t.realm} = 'audience')`),
     check('bar_tabs_place', sql`(${t.kind} = 'floating') = (${t.outletId} IS NOT NULL AND ${t.openingId} IS NOT NULL)`),
     check('bar_tabs_staff_email', sql`${t.kind} = 'floating' OR (${t.holderEmail} IS NULL AND ${t.holderEmailDigest} IS NULL)`),
     check('bar_tabs_name', sql`${t.holderName} IS NULL OR length(${t.holderName}) BETWEEN 1 AND 80`),

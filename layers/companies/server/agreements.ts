@@ -12,6 +12,7 @@ import { isLiveContact } from './contacts'
 import { guestIssuer } from './guests'
 import catalogue from '../i18n/en-GB.json'
 import type { Engagement } from './engagements'
+import { depositDue } from './deposits'
 
 const say = wordsFrom(catalogue)
 
@@ -25,6 +26,7 @@ export interface Agreement {
   guaranteeMinor: number | null
   hireFeeMinor: number | null
   hireFeeBasis: string | null
+  depositMinor: number
   guestPlaces: number
   guestNamesDue: string
   state: string
@@ -62,7 +64,7 @@ export const answerInput = z.object({ answer: z.enum(ANSWERS) })
 export const recordInput = answerInput.extend({ responderId: z.string().min(1), onBehalfOf: z.string().trim().max(LIMITS.personName).optional() })
 
 const COLUMNS = `id, engagement_id AS engagementId, version, deal_type AS dealType, company_share_bp AS companyShareBp, share_basis AS shareBasis,
-  guarantee_minor AS guaranteeMinor, hire_fee_minor AS hireFeeMinor, hire_fee_basis AS hireFeeBasis, guest_places AS guestPlaces,
+  guarantee_minor AS guaranteeMinor, hire_fee_minor AS hireFeeMinor, hire_fee_basis AS hireFeeBasis, deposit_minor AS depositMinor, guest_places AS guestPlaces,
   guest_names_due AS guestNamesDue, state, created_by AS createdBy`
 
 export async function requireAgreement(id: string, engagementId?: string): Promise<Agreement> {
@@ -187,6 +189,7 @@ export async function answerAgreement(step: Step, agreement: Agreement, answer: 
   if (answer.answer === 'declined') return moveIf({ unit, actor, engagement }, { from: 'offered', to: 'enquiry', agreementId: agreement.id })
   unit.add({ sql: 'UPDATE companies_agreements SET state = \'superseded\' WHERE engagement_id = ? AND state = \'accepted\' AND id <> ?', params: [engagement.id, agreement.id] })
   moveIf({ unit, actor, engagement }, { from: 'offered', to: 'agreed', agreementId: agreement.id })
+  depositDue(unit, engagement.id, agreement.depositMinor)
   await makeAllocations(unit, engagement, agreement)
 }
 

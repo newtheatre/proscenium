@@ -2,7 +2,8 @@
 // searched and exported; the matrix of people against competencies; and one person's training.
 import { beforeEach, describe, expect, it } from 'vitest'
 import { advanceClock, nowMs, type Actor } from '#kit'
-import { rows } from '../../../../tests/integration/helpers'
+import { ANONYMOUS_ACCOUNT } from '#kit/db'
+import { env, rows } from '../../../../tests/integration/helpers'
 import { DAY, MANAGER, liveCourse, ready, req, someone, text } from './stage'
 
 beforeEach(ready)
@@ -69,6 +70,37 @@ describe('the people list (K5)', () => {
     expect(file.text.split('\n')[0]).toBe('Person,Course,Standing,Awarded,Expires')
     expect(file.text).toContain('Dan Exported')
     expect(await rows('SELECT 1 FROM core_audit WHERE action = \'export\' AND ability = \'training.record.export\'')).not.toHaveLength(0)
+  })
+})
+
+describe('records retention has detached (the anonymous account)', () => {
+  // Retention moves an ended record to the one anonymous account; each was a different person's.
+  async function detached(manager: Actor) {
+    const { courseId } = await liveCourse(manager)
+    const ids = [(await award(manager, courseId, 'Lou Lapsed', 5)).recordId, (await award(manager, courseId, 'Mo Lapsed', 5)).recordId]
+    await award(manager, courseId, 'Nell Lapsed', 5)
+    advanceClock(6 * DAY)
+    await env.DB.prepare('UPDATE training_records SET account_id = ?1 WHERE id IN (SELECT value FROM json_each(?2))').bind(ANONYMOUS_ACCOUNT, JSON.stringify(ids)).run()
+    return courseId
+  }
+
+  it('lists each such record on K5 as the anonymous account, never as one person holding the course', async () => {
+    const manager = await someone([...MANAGER, 'training.record.export'])
+    const courseId = await detached(manager)
+    const lapsed = await req(manager, 'GET', `/api/training/console/records?course=${courseId}&view=lapsed`)
+    expect(lapsed.body.rows.map((r: any) => r.personId === ANONYMOUS_ACCOUNT ? `anonymous ${r.name}` : r.name).sort()).toEqual(['Nell Lapsed', 'anonymous null', 'anonymous null'])
+    expect(lapsed.body.total).toBe(3)
+    expect(names((await req(manager, 'GET', `/api/training/console/records?course=${courseId}&view=lapsed&q=lapsed`)).body)).toEqual(['Nell Lapsed'])
+    const file = await text(manager, `/api/training/console/records/export?course=${courseId}&view=lapsed`)
+    expect(file.text.split('\n').filter(l => l.startsWith('Former member (anonymised),'))).toHaveLength(2)
+  })
+
+  it('leaves the anonymous account out of K7, which lists people', async () => {
+    const manager = await someone(MANAGER)
+    const courseId = await detached(manager)
+    const id = await competency(manager, 'Rigging', courseId)
+    const page = await req(manager, 'GET', `/api/training/console/matrix?competency=${id}`)
+    expect(page.body.rows.map((r: any) => r.name)).toEqual(['Nell Lapsed'])
   })
 })
 

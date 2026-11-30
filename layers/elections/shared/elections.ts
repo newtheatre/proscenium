@@ -34,11 +34,15 @@ export const LOG_ACTIONS = [
 export type LogAction = typeof LOG_ACTIONS[number]
 export const ACTOR_ROLES = [...OFFICIAL_ROLES, 'system'] as const
 
+// EL-20 (R3): why an official lets someone in or strikes them off; a code, since the log and audit keep no words.
+export const REGISTER_REASONS = { add: ['membership-missed', 'other'], strike: ['not-entitled', 'duplicate-account', 'other'] } as const
+
 export const LIMITS = {
   title: 120,
   notice: 5000,
   motionText: 5000,
   reason: 500,
+  challenge: 2000,
   ballotName: 80,
   seats: 50,
   supporters: 10,
@@ -47,4 +51,6 @@ export const LIMITS = {
   contests: 30,
   ref: 120,
   share: 10000,
+  papers: 400,
+  hands: 100000,
 } as const // not-policy: lengths of the stored columns (part 2)

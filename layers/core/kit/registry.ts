@@ -257,8 +257,8 @@ export function buildRegistry(entries: ModuleEntry[]): Registry {
     }
     for (const [fact, abilities] of Object.entries(m.factOffers ?? {})) {
       const owner = r.facts.get(fact)?.module
-      if (!owner) fail(entry, `factOffers.${fact}`, `"${fact}" is not a declared fact`)
-      if (owner !== 'core' && !(m.requires ?? []).includes(owner!)) fail(entry, `factOffers.${fact}`, `${owner} owns this fact, so list it in requires (uses is not enough)`)
+      if (!owner && !absent(fact)) fail(entry, `factOffers.${fact}`, `"${fact}" is not a declared fact`)
+      if (owner && !linked.has(owner)) fail(entry, `factOffers.${fact}`, `${owner} owns this fact, so list it in requires or uses`)
       for (const name of abilities) {
         const ability = r.abilities.get(name)
         if (!ability || ability.module !== m.id) fail(entry, `factOffers.${fact}`, `"${name}" is not an ability of ${m.id}`)
