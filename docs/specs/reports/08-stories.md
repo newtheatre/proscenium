@@ -74,6 +74,14 @@ REP-01 is built in core: the point `core.measure`, `defineMeasure` in the kit, `
 carries four test figures (sold, capacity, fill as a ratio, takings as money); see
 `tests/integration/measures.test.ts`.
 
+REP-24 is built in part in core: figures `core.performances-count`, `core.capacity-scheduled` and
+`core.minutes-performing` under `core.production.view`, from performances scheduled or done (never a
+draft or a cancelled one), by every shared key a performance answers and narrowed by venue, space or
+season. Seats are each performance's capacity, else its production's, else its space's default.
+Deviation: `core.room-use` and the Room use report wait for Spaces to offer hours open and hours
+booked, because the occupancy read covers a window of weeks, not a period. See
+`layers/core/tests/integration/programme-figures.test.ts`.
+
 REP-41 is built in core: the point `core.person-measure`, `definePersonMeasure` in the kit and
 `readPersonMeasure` in core's services (`layers/core/server/measures/people.ts`). A figure per person
 counts or totals minutes, breaks down by at most one shared key (never a module's own), and says
