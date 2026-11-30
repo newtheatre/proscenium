@@ -4,7 +4,7 @@ import { test, expect, type Page } from '@playwright/test'
 
 const grant = (ability: string) => ({ ability, via: 'test' })
 const as = (actor: object) => ({ extraHTTPHeaders: { 'x-test-actor': JSON.stringify(actor) } })
-const owner = { kind: 'person', accountId: 'acc_reportowner', name: 'Report Owner', assurance: 'strong', reassertedAt: Date.now(), grants: ['core.modules.manage', 'core.settings.manage', 'core.production.view', 'core.production.create', 'core.performance.schedule', 'core.venue.manage'].map(grant) }
+const owner = { kind: 'person', accountId: 'acc_reportowner', name: 'Report Owner', assurance: 'strong', reassertedAt: Date.now(), grants: ['core.modules.manage', 'core.production.view', 'core.production.create', 'core.performance.schedule', 'core.venue.manage'].map(grant) }
 const stageManager = { kind: 'person', accountId: 'acc_reportsm', name: 'Sam Stage', assurance: 'strong', reassertedAt: Date.now(), grants: ['productions.report.view', 'productions.report.write', 'productions.report.submit'].map(grant) }
 const HOUR = 3_600_000
 
@@ -17,7 +17,6 @@ test.beforeAll(async ({ playwright }) => {
     return response.json()
   }
   const RUN = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
-  await write('put', '/api/core/settings', { changes: [{ key: 'core.rate-limits.default', value: 10000 }] })
   await write('put', '/api/core/modules/productions', { on: true })
   const production = await write('post', '/api/core/productions', { title: `The Wings ${RUN}`, kind: 'own' })
   const venue = await write('post', '/api/core/venues', { name: `Wings Hall ${RUN}` })
