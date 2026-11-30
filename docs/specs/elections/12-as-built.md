@@ -106,7 +106,34 @@ Screen 14 shows **Extend voting** to the returning officer while voting is open,
 - **Casting is not kit-idempotent (B5).** The kit's idempotency store keeps the request body's hash and the reply, with the account and the time. That would let a short list of possible choices be tested against a voter's hash, and would store the receipt code in the clear. The register guard makes a retry safe instead: it writes nothing and says the person has voted, though the code from a reply that never arrived is lost.
 - **The receipt's hash is not unique.** One code covers every contest of a paper (as in the first slice's notes).
 - **The paper lists valid candidates only** until withdrawal after voting opens (EL-14) puts "Withdrawn" names back on it.
-- **In person and paper ballots** (B8, EL-27, EL-28) come with their stories.
+- **In person and paper ballots** (B8, EL-27, EL-28) are in the section on the general meeting below.
+
+## The general meeting (EL-27 to EL-29)
+
+**Routes.**
+
+| Route | Ability | Story |
+| --- | --- | --- |
+| `GET /api/elections/:id/desk` | `register.check-in` on the election | Screen 15's figures: papers cast so far and how many in person, those entitled now (or at close), and each contest with its paper ballots entered or its latest show of hands |
+| `GET /api/elections/:id/desk/:account` | `register.check-in` | EL-27: one person's standing, checked live: may vote, voted (online or in person), or not entitled with the source's reason. The read is audited |
+| `POST /api/elections/:id/desk/:account` | `register.check-in` | EL-27, B8: marks them voted in person before they are handed a paper |
+| `POST /api/elections/contests/:id/papers` | `register.check-in` on the contest's election | EL-28: a batch of paper ballots for one contest |
+| `POST /api/elections/:id/paper-entry` | `election.run` | C1: paper entry finished, once voting has closed |
+| `POST /api/elections/contests/:id/tally` | `register.check-in` | EL-29: a show of hands on a motion |
+
+**Handing over a paper (B8).** Only while voting is open. The register row is written with the same guard as an online paper (B1), with channel `in-person`, so someone who voted online is refused with `elections.already-voted` and someone who has a paper cannot then vote online. Someone not entitled is refused with the source's reason. Nothing is logged, since a log entry would date a vote; the audit entry names the teller only.
+
+**Entering papers (B8).** By contest, from when voting opens until paper entry is finished. A batch is refused with `elections.paper.too-many` when it would take the contest's paper ballots past the number handed over in person, and with `elections.paper.batch-small` when it is smaller than `elections.secrecy.minimum-group`, or than the papers still to enter where fewer remain. Every paper not marked spoilt must pass the contest's method, or the batch is refused whole with the paper's place in `fields` (`papers.<n>`). A spoilt paper goes in with no choices and counts as invalid. The batch is shuffled and written as one set, after a guarded statement that repeats the handed-over check, so two tellers at once cannot overfill a contest.
+
+**Finishing paper entry (C1).** The returning officer marks it once voting has closed; the log records `paper-entry-finished` with `handedOver`. Counting a contest was already refused until then when anyone voted in person.
+
+**A show of hands (C7).** Recorded on a show-of-hands motion while voting is open or once it has closed, before declaring. Each tally is a new row and a `tally-recorded` log entry with the contest and the three figures, under the recorder's role; declaring takes the latest.
+
+### Where this differs
+
+- **No push for turnout yet.** Part 5's `elections:<id>:turnout` realtime channel needs a room the election's officials can join, which the kit's rooms (an account's own, or a grant) do not give yet. The desk reads its figures again every ten seconds instead, the same pace the channel would keep.
+- **A batch may be smaller than the minimum group** when fewer papers than that remain for the contest; otherwise a meeting with fewer in-person voters than the group could never be entered. With no time or order on a ballot, a small last batch is not told apart from the rest in the box.
+- **The desk screen comes next.** These routes serve screen 15, which lands with its practice scenario.
 
 ## Counting and ties (EL-09, EL-10)
 
@@ -232,3 +259,22 @@ The gate's screens use the kit's page types, and every refusal a voter or candid
 ### Still to come
 
 The four-step wizard for screen 13 (electorate and register mode, contests and officials as steps), the register tab (14c), challenges, making final and voiding on the results tab, the elections index (screen 1), nominating someone else and answering a request (screens 4 and 5), the count stages page (screen 10), the meeting desk (screen 15), reordering contests by drag and drop, and notices (EL-22) with the first-release stories.
+
+## Turnout for Reports (EL-33)
+
+Elections adds three figures to Reports (`core.measure`), each broken down by election (the `elections.election` key) or by month, or as one total:
+
+| Figure | Id | What it counts |
+| --- | --- | --- |
+| Papers cast | `elections.ballots-cast` | Those on the register marked voted, online and in person |
+| Entitled to vote | `elections.eligible-voters` | Those entitled: the count taken at the close once voting has closed, and the live register while it is open |
+| Turnout | `elections.turnout` | Papers cast as a share of those entitled |
+
+An election counts in the period its voting closes in, from voting onwards; drafts, cancelled and voided elections are left out. Only whoever may see elections (`elections.election.view`) can read the figures.
+
+**The minimum group.** If any election in the answer has fewer voters than `elections.secrecy.minimum-group`, the whole answer is unsupported rather than that row alone, because the total and the other rows would give the small group away by subtraction.
+
+### Where this differs
+
+- **No committee-year breakdown.** The spec's tab 4 groups by committee year, but no module yet supplies the values of a `committee-year` key to Reports, so month and election are offered instead. Adding it needs the key from Governance first.
+- **No scope.** The figures are the whole theatre's; a scoped question answers unsupported.

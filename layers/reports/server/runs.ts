@@ -117,6 +117,7 @@ export async function runReport(runId: string): Promise<void> {
       params: [table.rows.length, JSON.stringify(unavailableOf(table)), JSON.stringify(headlineOf(table)), fileId, dataFileId, at, runId],
     }).expect(1)
     view.audit({ action: 'state', record: [OWNER, runId], detail: { to: 'done', rows: table.rows.length } })
+    view.announce('reports.run.finished', { runId, state: 'done', scheduleId: run.schedule_id }, { record: [OWNER, runId] })
     await unit.commit()
   }
   catch (error) {
@@ -129,6 +130,7 @@ async function failRun(runId: string, code: string): Promise<void> {
   const unit = createUnit()
   unit.add({ sql: "UPDATE reports_runs SET state = 'failed', failure = ?, finished_at = ? WHERE id = ? AND state = 'running'", params: [code, nowMs(), runId] })
   unit.audit({ action: 'state', record: [OWNER, runId], detail: { to: 'failed', code } })
+  unit.announce('reports.run.finished', { runId, state: 'failed', scheduleId: (await runById(runId))?.schedule_id ?? null }, { record: [OWNER, runId] })
   await unit.commit()
 }
 

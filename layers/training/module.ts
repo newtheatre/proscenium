@@ -38,7 +38,7 @@ export default defineModule({
   since: '0.5.0',
   stability: 'experimental',
   requires: ['forms', 'occupancy', 'calendar-feed'],
-  uses: ['front-of-house', 'bar', 'spaces', 'availability'],
+  uses: ['front-of-house', 'bar', 'spaces', 'availability', 'reports'],
 
   // Part 6. No rule holds a number; every period is one of these. A course's own validity is a
   // column on the course that defaults from records.default-valid-for.
@@ -160,8 +160,12 @@ export default defineModule({
       { id: 'training.declaration', subject: 'training.course', attach: 'training.course.manage', label: 'training.forms.declaration.label' },
     ],
     // One file per piece of evidence, uploaded through Training's own route (E2, E4).
-    'core.file-slot': [{ id: 'training.evidence-file', owner: 'training.evidence', ability: 'training.settings.manage', accepts: ['png' as const, 'jpeg' as const, 'webp' as const, 'pdf' as const], limit: 'core.files.document-limit', access: 'record' as const, textClass: 'personal' as const, clean: true }],
-    'core.file-access': [{ id: 'training.evidence', file: 'evidence' }],
+    'core.file-slot': [
+      { id: 'training.evidence-file', owner: 'training.evidence', ability: 'training.settings.manage', accepts: ['png' as const, 'jpeg' as const, 'webp' as const, 'pdf' as const], limit: 'core.files.document-limit', access: 'record' as const, textClass: 'personal' as const, clean: true },
+      // Images in lesson sections (K10), read by whoever may open the course's lessons.
+      { id: 'training.lesson-media', owner: 'training.course', ability: 'training.course.manage', many: true, accepts: ['png' as const, 'jpeg' as const, 'webp' as const], limit: 'core.files.image-limit', access: 'record' as const, textClass: 'internal' as const, clean: true },
+    ],
+    'core.file-access': [{ id: 'training.evidence', file: 'evidence' }, { id: 'training.course', file: 'course' }],
     // Two places on one session after an account merge: the stronger is kept.
     'core.merge-handler': [{ id: 'training.places', file: 'places' }],
     'core.notification-type': [{
@@ -269,8 +273,65 @@ export default defineModule({
           action: 'See my training',
         },
       },
+    }, {
+      // TR-44: once, on the failure that uses the last try.
+      id: 'training.quiz-locked',
+      category: 'optional' as const,
+      side: 'members' as const,
+      channels: ['email' as const, 'inbox' as const],
+      topic: 'training.records',
+      link: '/members/training',
+      variables: { course: 'text' as const, quiz: 'text' as const, when: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: 'You can try {{ quiz }} again from {{ when }}',
+          body: 'You have used the tries **{{ quiz }}** on **{{ course }}** allows for now. You can try again from {{ when }}, or ask a trainer of the course for another try sooner.',
+          action: 'See my training',
+        },
+      },
+    }, {
+      // TR-45: the answer to the person's own request, so it cannot be switched off.
+      id: 'training.quiz-allowance',
+      category: 'transactional' as const,
+      side: 'members' as const,
+      channels: ['email' as const, 'inbox' as const],
+      link: '/members/training',
+      variables: { course: 'text' as const, quiz: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: 'You can try {{ quiz }} again now',
+          body: 'A trainer has given you another try at **{{ quiz }}** on **{{ course }}**. You can take it now.',
+          action: 'See my training',
+        },
+      },
     }, ...SESSION_NOTICES],
     'core.requirement': [{ id: 'training', file: 'training' }],
+    // Figures for Reports (TR-51), their own breakdowns and the ready-made Training report (REP-23).
+    'core.measure': ['holders', 'lapsing', 'completions', 'session-attendance', 'quiz-first-attempts', 'quiz-first-passes', 'quiz-pass-rate'].map(file => ({ id: `training.${file}`, file })),
+    'reports.key': ['competency', 'course', 'quiz-step', 'route-kind', 'place-outcome'].map(file => ({ id: `training.${file}`, file })),
+    'reports.report': [{
+      id: 'training.held-and-lapsing',
+      label: 'training.ready-made.held-and-lapsing',
+      description: 'training.ready-made.held-and-lapsing.description',
+      area: 'training',
+      scope: 'none',
+      period: 'committee-year',
+      breakdown: 'training.course',
+      figures: ['training.completions', 'training.lapsing', 'training.session-attendance'],
+      ability: 'training.record.view',
+      order: 10,
+    }, {
+      id: 'training.holders',
+      label: 'training.ready-made.holders',
+      description: 'training.ready-made.holders.description',
+      area: 'training',
+      scope: 'none',
+      period: 'chosen',
+      breakdown: 'training.competency',
+      figures: ['training.holders'],
+      ability: 'training.record.view',
+      order: 20,
+    }],
     'core.record-tab': [{ id: 'training.account', record: 'core.account', ability: 'training.record.view', component: 'TrainingAccountTab', order: 40 }],
     'core.count': [
       { id: 'training.sessions-unmarked', file: 'sessions-unmarked' },

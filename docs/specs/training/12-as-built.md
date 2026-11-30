@@ -169,7 +169,7 @@ Where the build departs from, or is narrower than, this specification and the se
 - **Editing** follows the step editor: the sections are drafts in a sortable list (drag by the handle, or the menu's up and down), each added or changed in a dialogue with its kind (text or practice), title, text in Markdown, a video address with where its captions are, or the practice scenario chosen from those practice mode offers. A copied section offers "This section has changed", so people part-way through reach it again (O5). A video address must be a full `https://` address. "Save" sends them all; there can be at most 30.
 - **The preview** shows the chosen section (the one last kept, or picked with "Preview") as M10 draws it, in a frame the width of a phone.
 - **A published version's** lesson is listed with a preview but no handles, menu or Save, under "This version is published, so its lesson cannot change."
-- **Not yet:** images in a section, uploads to Stream and their states (TR-55 to TR-57), and refusing to publish a video without its caption note.
+- **Not yet:** uploads to Stream and their states (TR-55 to TR-57), and refusing to publish a video without its caption note. Images came on 30 November (below).
 
 ## Training's home cards, 28 November 2026
 
@@ -207,6 +207,32 @@ Training contributes `core.calendar-feed` as `training.sessions` (`server/contri
 
 `tests/integration/calendar-feed.test.ts` covers places, trainers, the waiting list, the window and both kinds of cancelling.
 
+## Quiz notices (TR-44, TR-45), 30 November 2026
+
+- **`training.quiz-locked`** (topic `training.records`, can be switched off) goes once, with the failed attempt that uses the last try, and says when the next try opens: the oldest failure counted plus `retry_after`, in the theatre's time zone.
+- **`training.quiz-allowance`** (cannot be switched off) goes when a trainer allows another try.
+- The quiz's state now also carries `oldestFailAt`, the time of the oldest failure still counted.
+
+## Figures for Reports (TR-51, REP-23), 30 November 2026
+
+Training contributes the seven figures of part 5 to `core.measure`, all needing `training.record.view`, counted from its own tables with no names or accounts (`server/measures.ts`, `server/contributions/core.measure/`). A scope is answered `unsupported`: training belongs to no production, season or venue.
+
+| Figure | Counts | By |
+| --- | --- | --- |
+| `training.holders` | People holding each active competency today (a level, answered only for a period reaching today) | competency |
+| `training.lapsing` | Records still awarded whose date falls in the period | course, month |
+| `training.completions` | Records awarded in the period | course, route kind, month |
+| `training.session-attendance` | Places booked, attended or absent on sessions starting in the period | place outcome, course, month |
+| `training.quiz-first-attempts` | Each account's first attempt at each quiz step | quiz step, month |
+| `training.quiz-first-passes` | Those first attempts that passed | quiz step, month |
+| `training.quiz-pass-rate` | First passes over first attempts | quiz step, month |
+
+Months are calendar months of operating days. Its own breakdowns are labelled through `reports.key`: competency, course, quiz step (named with its course and version), route kind and place outcome. Two ready-made reports sit under Training on the Reports page: "Training this year" (completions, lapsing and places by course over the committee year) and "Who holds each competency".
+
+- **Deviations.** A record's route kind is the way to learn of the step of the sign-off that completed it (the latest), or `direct` for a direct award, so each record counts once. A first attempt is per account, so a person with two merged accounts may count twice.
+
+`tests/integration/measures.test.ts` covers each figure.
+
 ## Practice mode opens through a course (TR-58), 30 November 2026
 
 Training declares the fact `training.practice-open` on Practice's record type `core.practice-scenario` (`server/facts/practice-open.ts`), and maps it to `core.practice.use` by default, so learners who follow a lesson's practice link are let in.
@@ -223,3 +249,13 @@ Training offers `training.course.view` and `training.place.book` to core's fact 
 - **Deviation.** The rows of part 6 for the roles `technical-manager` and `administrator` are not offered: the kit leaves alone a role whose key already exists, and other modules offer `technical-manager` first. Until roles can be extended, an Owner grants Training's managing abilities.
 
 `tests/integration/defaults.test.ts` checks the three default mappings.
+
+## Lesson images (K10, TR-39), 30 November 2026
+
+- **In a section's text.** A line `::image <file id>` is an image; the text around it is Markdown as before. K10's section dialogue has "Add an image": a PNG, JPEG or WebP picture and its description, both required, through the kit's `ImageLineDialog`. The line goes at the end of the text, and moving it moves the picture.
+- **Where it is kept.** The picture is a file in core's slot `training.lesson-media`, owned by the course (`training.course`) and attached by `POST /api/training/courses/<id>/images` (`training.course.manage`), so a section carried into the next version keeps its images. Its access is `record`: Training's `core.file-access` contribution for `training.course` lets anyone who may view the course, or manage it, read it.
+- **Checks.** Saving the sections refuses an image line that names anything but one of the course's own ready, described images (`training.section.image`).
+- **How it is drawn.** The lesson read (M10) and the editor's read (K10) carry `images`, each named image's address and description. `TrainingLessonSection` draws the text between image lines as Markdown and each image full width with its description as alt text. The editor's preview shows an image added since the last save before Save.
+- **Shared with Communications.** Communications' image dialogue became the kit's `ImageLineDialog`; its words that were not about email moved to core (`core.image-line.*`).
+
+Integration tests: `layers/training/tests/integration/lesson-images.test.ts`. Unit tests: `layers/training/tests/unit/lesson-images.test.ts`.
