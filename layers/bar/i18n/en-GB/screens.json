@@ -835,5 +835,16 @@
   "bar.home-figures.takings.detail.other": "{count} sales",
   "bar.home-figures.takings.series": "Takings",
   "bar.home-figures.takings.summary.one": "Bar takings on each of the last {days} days: {count} sale in all.",
-  "bar.home-figures.takings.summary.other": "Bar takings on each of the last {days} days: {count} sales in all."
+  "bar.home-figures.takings.summary.other": "Bar takings on each of the last {days} days: {count} sales in all.",
+  "bar.screens.performance-tab.takings": "Takings",
+  "bar.screens.performance-tab.sales": "Sales",
+  "bar.screens.performance-tab.refusals": "Refused",
+  "bar.screens.performance-tab.none": "The bar has not traded for this performance",
+  "bar.screens.performance-tab.none-help": "An outlet trades for the performance that is next to end when it makes its first sale.",
+  "bar.screens.performance-tab.trading.one": "1 outlet is still open.",
+  "bar.screens.performance-tab.trading.other": "{count} outlets are still open.",
+  "bar.screens.performance-tab.outlets": "Outlets",
+  "bar.screens.performance-tab.top": "Top sellers",
+  "bar.screens.performance-tab.sold.one": "1 sold, {amount}",
+  "bar.screens.performance-tab.sold.other": "{count} sold, {amount}"
 }
