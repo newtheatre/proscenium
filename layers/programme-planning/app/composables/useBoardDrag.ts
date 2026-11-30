@@ -17,11 +17,12 @@ interface Writes { send: (path: string, method: 'POST' | 'PATCH', body: Record<s
 export function useBoardDrag(day: () => BoardDay | null, targetOf: (dragged: Dragged) => PlaceTarget | null, writes: Writes) {
   const { t } = useT()
 
-  // P4: an accepted entry dropped on a slot's band gets one draft at each of the slot's times.
+  // P4: an accepted entry dropped on a slot's band gets one draft at each of the slot's times; a candidate, a pencil at each.
   function ontoSlot(dragged: Dragged, slotId: string): Promise<boolean> | undefined {
-    const target = dragged.kind === 'entry' ? targetOf(dragged) : null
+    const target = dragged.kind === 'entry' || dragged.kind === 'candidate' ? targetOf(dragged) : null
     if (!target) return
-    return writes.send(`/slots/${slotId}/place`, 'POST', { entryId: dragged.id }, t('programme-planning.slot.placed', { title: target.title }))
+    const pencil = dragged.kind === 'candidate'
+    return writes.send(`/slots/${slotId}/${pencil ? 'pencil' : 'place'}`, 'POST', { entryId: dragged.id }, t(pencil ? 'programme-planning.pencil.pencilled' : 'programme-planning.slot.placed', { title: target.title }))
   }
 
   // PP-04, PP-12: dropped on a space in the Day view, at the start its top edge was dropped at.
