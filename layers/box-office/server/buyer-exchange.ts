@@ -112,6 +112,7 @@ export async function exchangeFromLink(unit: UnitView, key: OrderKey, ask: Buyer
   }
   if (quote.dueMinor <= 0) {
     const made = await exchangeLines(unit, order.id, { ...target, by: null, feeEachMinor: terms.feeMinor })
+    unit.audit({ action: 'update', record: ['box-office.order', order.id], detail: { exchanged: count, byBuyer: true, performanceId: target.performanceId } })
     return { state: 'exchanged', token: 'token' in key ? made.token : null, refundMinor: made.refund?.amountMinor ?? 0, feeMinor: made.feeMinor }
   }
   if (!(await methodsFor('online')).length) refuse('box-office.checkout.no-method', 'Online payment is not set up here.', { status: 409, remedy: 'Ask the box office to swap them.' })
