@@ -1,7 +1,8 @@
 // A person's practice session and its store (Practice mode, part 3, rules S1 to S9). The session row
 // lives in the store, so nothing in the real database records that a session exists.
-import { createUnit, log, nowMs, refuse, runInContext, usePoint, useContext, useSetting, type Actor, type PracticeSample, type PracticeSession } from '#kit'
+import { createUnit, isEnabled, log, nowMs, refuse, runInContext, usePoint, useContext, useSetting, type Actor, type PracticeSample, type PracticeSession } from '#kit'
 import { SYSTEM } from '#kit/context'
+import { useRegistry } from '#kit/registry'
 import { storeDatabase } from '#kit/practice/database'
 import { endedKey, practiceEnv, practiceStore } from '#kit/practice/env'
 import { PRACTICE_TABLES } from '#kit/practice/tables'
@@ -81,17 +82,30 @@ export async function touch(row: SessionRow, at: number): Promise<void> {
 /** The sample sets a scenario needs, each after those it names in `after` (part 4). */
 async function orderedSamples(ids: readonly string[]): Promise<{ id: string, sample: PracticeSample }[]> {
   const declared = new Map((await usePoint<PracticeSample>('core.practice-sample')).map(c => [c.id, c.value]))
+  const off = await samplesSwitchedOff()
   const out: { id: string, sample: PracticeSample }[] = []
   const visit = (id: string, path: string[]) => {
     if (out.some(o => o.id === id)) return
     if (path.includes(id)) throw new Error(`Practice sample sets run in a cycle: ${[...path, id].join(' -> ')}`)
     const sample = declared.get(id)
+    // A set from a module the theatre has off runs nothing; the tasks needing its results are left out.
+    if (!sample && off.has(id)) return
     if (!sample) throw new Error(`"${id}" is not a contributed practice sample set`)
     for (const before of sample.after ?? []) visit(before, [...path, id])
     out.push({ id, sample })
   }
   for (const id of ['core.people', ...ids]) visit(id, [])
   return out
+}
+
+/** The sample sets of modules that are installed but switched off. */
+async function samplesSwitchedOff(): Promise<Set<string>> {
+  const off = new Set<string>()
+  for (const { manifest } of useRegistry().modules.values()) {
+    if (await isEnabled(manifest.id)) continue
+    for (const c of (manifest.contributes?.['core.practice-sample'] ?? []) as { id: string }[]) off.add(c.id)
+  }
+  return off
 }
 
 /** Makes the store from nothing (rule S3): the bundle, the copy, the sample sets and the session row. */

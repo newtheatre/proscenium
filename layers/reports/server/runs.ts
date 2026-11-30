@@ -13,7 +13,7 @@ import { savedView } from './definitions'
 import { expirePeople, mayOpenPeople, peopleCopy } from './people'
 import type { PeopleTable } from '../shared/people'
 import { gather, readsFor } from '../shared/plan'
-import { cellKey, layOut, type OkAnswer, type ReportTable } from '../shared/table'
+import { cellKey, committeeYearLabel, layOut, type OkAnswer, type ReportTable } from '../shared/table'
 import type { FigureAnswer, FigureColumn, PeriodRule, ReportColumn, ReportView, ScopeKind, Words } from '../shared/reports'
 
 export const RUN_CSV = 'reports.run-csv'
@@ -117,6 +117,7 @@ export async function runReport(runId: string): Promise<void> {
       params: [table.rows.length, JSON.stringify(unavailableOf(table)), JSON.stringify(headlineOf(table)), fileId, dataFileId, at, runId],
     }).expect(1)
     view.audit({ action: 'state', record: [OWNER, runId], detail: { to: 'done', rows: table.rows.length } })
+    view.announce('reports.run.finished', { runId, state: 'done', scheduleId: run.schedule_id }, { record: [OWNER, runId] })
     await unit.commit()
   }
   catch (error) {
@@ -129,6 +130,7 @@ async function failRun(runId: string, code: string): Promise<void> {
   const unit = createUnit()
   unit.add({ sql: "UPDATE reports_runs SET state = 'failed', failure = ?, finished_at = ? WHERE id = ? AND state = 'running'", params: [code, nowMs(), runId] })
   unit.audit({ action: 'state', record: [OWNER, runId], detail: { to: 'failed', code } })
+  unit.announce('reports.run.finished', { runId, state: 'failed', scheduleId: (await runById(runId))?.schedule_id ?? null }, { record: [OWNER, runId] })
   await unit.commit()
 }
 
@@ -154,6 +156,7 @@ async function namer(): Promise<(key: string, value: string, answer: OkAnswer) =
   return (key, value, answer) => {
     if (key === 'day') return { label: day.format(new Date(`${value}T12:00:00Z`)), sortBy: value }
     if (key === 'month') return { label: month.format(new Date(`${value}-15T12:00:00Z`)), sortBy: value }
+    if (key === 'committee-year') return { label: committeeYearLabel(value), sortBy: value }
     const title = answer.labels[value] ?? value
     const starts = key === 'performance' ? answer.starts?.[value] : undefined
     return starts ? { label: `${title}, ${when.format(starts)}`, sortBy: starts } : { label: title, sortBy: title.toLowerCase() }

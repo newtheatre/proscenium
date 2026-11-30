@@ -115,6 +115,17 @@ seats add up across its performances; `orders` and `bookers` are in, as the inte
 `layers/box-office/tests/integration/figures.test.ts` proves the money matches `productionStatement`
 to the penny.
 
+REP-21 is built in Bar: figures `bar.takings` (money) and `bar.items-sold` in
+`layers/bar/server/contributions/core.measure/`, ability `bar.report.view` on a production (the
+treasurer's role template holds it). Both read paid sales less refunds that went through, on the
+opening's operating day; an opening at no performance answers `none` for the show's keys. They break
+down and filter by `bar.outlet`, `bar.category` and `bar.price-list` as well as the performance keys.
+The ready-made report "Bar and tickets" (area bar, scope production) sets takings and items sold beside
+tickets sold and admitted, by performance. Deviations: the ability is granted on a production only, not
+on an outlet, because a figure's scope is a production, season or venue; `wastage-value` is left out,
+because stock valuation (BAR-55) is Later by Bar's spec; `tabs-owed` comes with floating tabs (BAR-24
+to BAR-28), which are not built yet. See `layers/bar/tests/integration/figures.test.ts`.
+
 REP-04 is built as the `reports` module (`layers/reports/`), with abilities `reports.report.view` and
 `reports.people.view` (privileged, audit `read`, implies the first) and the data point
 `reports.report`. A ready-made report names its area, scope kind (none, season, production or venue),
@@ -228,10 +239,19 @@ otherwise, with the cadence in words, recipients, owner, state and next send; a 
 pauses, resumes, takes over (managers) or ends it. Deviations: a merge leaves the two accounts' rows
 on the schedule (`onMerge: 'move'`) and a send reads recipients distinct, rather than a merge
 handler dropping the duplicate; a schedule whose recipients were all erased pauses with `by-person`
-at its next send rather than in the erasure step; the scope is stored as `<kind>:<id>`; the
-`reports.schedule.paused` event, the `reports.schedules` health check and the schedule record
-resolver are not built yet. See `layers/reports/tests/integration/schedules.test.ts`,
+at its next send rather than in the erasure step; the scope is stored as `<kind>:<id>`. See `layers/reports/tests/integration/schedules.test.ts`,
 `layers/reports/tests/unit/cadence.test.ts` and `tests/e2e/reports-schedules.spec.ts`.
+
+REP-29 is built in Reports (30 November 2026). The health check `reports.schedules` warns, naming the
+counts, while any schedule is paused after three failed runs or any copy has been queued for over an
+hour, and says how to resume one. Reports announces its two internal events: `reports.run.finished`
+(`runId`, `state` done or failed, `scheduleId`) when a copy is made or fails, and
+`reports.schedule.paused` (`scheduleId`, `reason`) whenever a schedule pauses, by a person, by its
+owner losing the report, after three failures or with its report archived. Copies, saved reports and
+schedules resolve to their pages through `core.record-resolver` (a schedule to the schedules list, as
+it has no page of its own). Deviation: `reports.run-ready` is not sent, because the copy's own page
+already says when it is ready and an email for every kept copy would be noise. See the REP-29 and
+record tests in `layers/reports/tests/integration/schedules.test.ts`.
 
 REP-27 is built in Reports (30 November 2026). A report's page offers Print (not for a people
 report). Printed, the page is A4 with the theatre's name, the question in words and the day it was
@@ -239,6 +259,12 @@ printed above the figures; the console's sidebar, the report's controls and its 
 off, and the console's panels print at full length rather than their scrolled height (a change in
 core's console layout and `PageFrame`, so every printed console page gains it). See the REP-27 test
 in `tests/e2e/reports-numbers.spec.ts`.
+
+The `committee-year` breakdown has a key (30 November 2026): the committee year's first day, worked out from
+`core.organisation.year-end` by `committeeYearKey`, or `committeeYearKeySql` inside a query, both in the kit. A
+report shows it as 2026/27, or 2026 for a year that is the calendar year. No figure offers it yet;
+Elections' turnout is the first. See `tests/unit/committee-year.test.ts` and
+`layers/core/tests/integration/committee-year-key.test.ts`.
 
 REP-17 is built in Reports. `/console/reports/figures` ("Figures" in the Reports menu) reads
 `GET /api/reports/catalogue` and lists every figure the reader may read, figures per person
@@ -260,3 +286,14 @@ abilities on the production a view is scoped to, so a grant on one production op
 there. Without Box office the tab says there are no numbers. Deviation: a season has no record page
 in the console yet, so the season half of REP-18 waits for one. See
 `layers/reports/tests/integration/numbers-tab.test.ts` and `tests/e2e/reports-numbers.spec.ts`.
+
+REP-22 is built in Membership, absorbing MEM-50: figures `membership.holders`, `membership.joiners`,
+`membership.renewals` and `membership.lapsed` under `membership.membership.view`, which the members'
+home figure already uses. Holders is a level: the people holding a membership on the period's last day,
+or on each month's last day when broken down by month (at most 36 months), by scheme; one ended early
+counts until it ended. Joiners are memberships that started in the period and renew nothing, renewals
+those that renew an earlier one, and lapsed those that ran out in the period, before today, with no
+renewal taken up; these three break down by day, month and `membership.scheme`. A pending
+application counts nowhere. No figure answers for a scope. The ready-made report "Membership" (area
+membership, the committee year, by month) sets the four side by side. See
+`layers/membership/tests/integration/figures.test.ts`.

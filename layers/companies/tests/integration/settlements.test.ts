@@ -197,6 +197,33 @@ describe('paying (CO-34, M4, S9)', () => {
   })
 })
 
+describe('charges from other modules (CO-44, S2)', () => {
+  it('charges a production loan\'s kit hire once, owed by the company, and not on another engagement', async () => {
+    await setModule('inventory', true)
+    const s = await stage({ dealType: 'none' })
+    const department = newId('kdp')
+    await rows('INSERT INTO inventory_departments (id, name, tag_prefix, lends_to, created_at, updated_at) VALUES (?, ?, ?, \'productions\', 0, 0)', department, `Wardrobe ${department}`, Array.from({ length: 4 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join(''))
+    const loan = async (state: string, fee: number) => rows(`INSERT INTO inventory_loans (id, department_id, kind, state, production_id, responsible_account_id, starts_at, due_back_on, due_back_at, hire_fee_minor, cancel_reason, created_at, updated_at)
+      VALUES (?, ?, 'production', ?, ?, 'acc_kit', ?, '2026-11-20', ?, ?, ?, 0, 0)`, newId('kln'), department, state, s.productionId, NOV_16, NOV_16 + 4 * 24 * HOUR, fee, state === 'cancelled' ? 'Not needed' : null)
+    await loan('approved', 7500)
+    await loan('cancelled', 2000)
+    await loan('returned', 0)
+
+    const { settlementId, balanceMinor } = await prepared(s)
+    expect(await rows('SELECT kind, label, amount_minor FROM companies_settlement_lines WHERE settlement_id = ? ORDER BY sort', settlementId))
+      .toEqual([{ kind: 'charge', label: `Kit hire from Wardrobe ${department}`, amount_minor: -7500 }])
+    expect(balanceMinor).toBe(-7500)
+
+    // Only once the first engagement is called off can the production have another; the charge stays with the first.
+    await rows('UPDATE companies_engagements SET state = \'cancelled\', cancel_reason = \'Called off\' WHERE id = ?', s.engagementId)
+    const other = newId('cpe')
+    await rows('INSERT INTO companies_engagements (id, company_id, kind, production_id, title, state, currency, created_at, updated_at) SELECT ?, company_id, kind, production_id, \'Second\', \'confirmed\', currency, 0, 0 FROM companies_engagements WHERE id = ?', other, s.engagementId)
+    await rows('INSERT INTO companies_agreements (id, engagement_id, version, deal_type, guest_names_due, settle_within, state, created_at) VALUES (?, ?, 1, \'none\', \'1d\', \'14d\', \'accepted\', 0)', newId('cpa'), other)
+    const second = await prepared({ ...s, engagementId: other, base: `/api/companies/engagements/${other}/settlements` })
+    expect(await linesOf(second.settlementId)).toEqual([])
+  })
+})
+
 describe('correcting (CO-36, S10)', () => {
   const approve = async (s: Awaited<ReturnType<typeof stage>>, settlementId: string, balanceMinor: number) => {
     await req(preparer, 'POST', `${s.base}/${settlementId}/propose`, {})

@@ -75,7 +75,7 @@ The ability and purpose names are proposals for those specs to confirm. Training
 
 | Point | Kind | A contribution is | Used by |
 | --- | --- | --- | --- |
-| `reports.report` | data | `{ id, label, description, area, scope: 'none' \| 'season' \| 'collection' \| 'production' \| 'venue' \| 'space', period: <period rule>, breakdown?, figures: [measure ids], chart?, ability }`. Every figure must be declared; a figure from a module that is off is shown unavailable | Productions (licensing return), Front of house, Training, Membership, Fundraising, Box office; Reports' own cross-module ones (rule K3) |
+| `reports.report` | data | `{ id, label, description, area, scope: 'none' \| 'season' \| 'collection' \| 'production' \| 'venue' \| 'space', period: <period rule>, breakdown?, figures: [measure ids], extraFigures?: [measure ids], chart?, ability }`. Every figure must be declared; a figure from a module that is off is shown unavailable. Extra figures join only where offered and readable (K4) | Productions (licensing return), Front of house, Training, Membership, Fundraising, Box office; Reports' own cross-module ones (rule K3) |
 
 ## What Reports contributes
 

@@ -22,6 +22,7 @@ const MOST_SEATS = 40 // not-policy: a small house keeps the store quick to make
 const SOLD = 0.6 // not-policy: the spec's "60% sold"
 const RESERVED = 4 // not-policy: the spec's four unpaid reservations
 const PRICE = 1200 // not-policy: a practice price
+const MEMBER_PRICE = 900 // not-policy: a practice member price
 const PASS_PRICE = 3600 // not-policy: a practice pass, worth three shows
 
 type Person = { id: string, name: string, address: string }
@@ -54,19 +55,27 @@ async function fullPrice(): Promise<{ id: string, name: string, made: boolean }>
   return found ? { id: found.id, name: found.name, made: false } : { id: '', name: t('box-office.practice.full-price'), made: true }
 }
 
-async function setUp(production: string, nights: string[]): Promise<{ type: string }> {
+/** With practice members, the theatre's member price sold at the desk, or one made that any membership meets. */
+async function memberPrice(unit: ReturnType<typeof createUnit>, members: boolean): Promise<string | null> {
+  if (!members) return null
+  const found = (await listTicketTypes()).find(type => type.active && type.available && type.channel !== 'online' && type.requirementRefs.length > 0 && type.requirementRefs.every(r => r.startsWith('membership:')))
+  return found?.id ?? await createTicketType(unit.view(), { name: t('box-office.practice.member-price'), kind: 'standard', channel: 'all', requirementRefs: ['membership:any'] })
+}
+
+async function setUp(production: string, nights: string[], members: boolean): Promise<{ type: string, memberType: string | null }> {
   // The types box office keeps itself, such as a pass's entry, as on a site just set up.
   await ensureManagedTicketTypes()
   const first = createUnit()
   const wanted = await fullPrice()
   const typeId = wanted.made ? await createTicketType(first.view(), { name: wanted.name, kind: 'standard', channel: 'all' }) : wanted.id
+  const memberType = await memberPrice(first, members)
   const bandId = createBand(first.view(), production, { name: t('box-office.practice.band'), kind: 'standard' })
   const currency = await useSetting('core.locale.currency') as string
   await createPassType(first.view(), { name: t('box-office.practice.pass'), covers: 'productions', productionIds: [production], perShow: 'once', prices: [{ name: t('box-office.practice.pass-price'), amountMinor: PASS_PRICE }] }, currency, null)
   await first.commit()
 
   const second = createUnit()
-  setPrices(second.view(), production, currency, [{ bandId, ticketTypeId: typeId, amountMinor: PRICE }], null)
+  setPrices(second.view(), production, currency, [{ bandId, ticketTypeId: typeId, amountMinor: PRICE }, ...memberType ? [{ bandId, ticketTypeId: memberType, amountMinor: MEMBER_PRICE }] : []], null)
   for (const night of nights) {
     const house = await houseOf(night)
     await saveSales(second.view(), night, { pools: [{ bandId, capacity: Math.min(house ?? MOST_SEATS, MOST_SEATS) }] }, useContext().actor)
@@ -83,7 +92,7 @@ async function setUp(production: string, nights: string[]): Promise<{ type: stri
       if ((error as Error)?.name !== 'Refusal') throw error
     }
   }
-  return { type: wanted.name }
+  return { type: wanted.name, memberType }
 }
 
 type Plan = { cast: Person[], holder: Person, type: string, startsAt: { tonight: number, tomorrow: number }, seats: number }
@@ -103,11 +112,12 @@ function bookings({ cast, holder, type, startsAt, seats }: Plan): ImportBooking[
 }
 
 export default definePracticeSample({
-  after: ['core.tonight'],
+  // Membership's set runs first where Membership is on, so the member price has members.
+  after: ['core.tonight', 'membership.members'],
   async seed(_unit, { results }) {
     const production = results.production!
     const nights = await all<{ id: string, starts_at: number }>('SELECT id, starts_at FROM core_performances WHERE id IN (?, ?) ORDER BY starts_at', results.tonight!, results.tomorrow!)
-    const { type } = await setUp(production, nights.map(n => n.id))
+    const { type, memberType } = await setUp(production, nights.map(n => n.id), !!results.member)
     const cast = await people()
     const holder = cast.at(-1)!
     const pass = createUnit()
@@ -119,6 +129,6 @@ export default definePracticeSample({
     const verdicts = await importShare({ importId: 'practice', bookings: bookings({ cast: cast.slice(0, -1), holder, type, startsAt: { tonight: nights[0]!.starts_at, tomorrow: nights[1]!.starts_at }, seats }) })
     const refused = verdicts.find(v => v.result === 'refused')
     if (refused) refuse('box-office.practice.not-seeded', `Practice booking ${refused.reference} could not be made: ${refused.reason}`, { status: 500 })
-    return {}
+    return memberType ? { memberTicket: memberType } : undefined
   },
 })

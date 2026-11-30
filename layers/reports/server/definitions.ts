@@ -3,7 +3,7 @@
 // names the column at fault; opening one still checks each figure's ability (D4, M3).
 import { z } from 'zod'
 import { sql } from 'drizzle-orm'
-import { can, first, inAccountScope, newId, nowMs, refuse, siteWords, useDb, useSetting, type Actor, type UnitView } from '#kit'
+import { all, can, first, inAccountScope, newId, nowMs, refuse, siteWords, useDb, useSetting, type Actor, type UnitView } from '#kit'
 import { listMeasures, listPersonMeasures, type MeasureListing, type PersonMeasureListing } from '#modules/core'
 import { PEOPLE_MAX, personColumns } from './person-columns'
 import { figureColumns, readyMadeFor, scopeTitle, viewBase, type ViewQuery } from './ready-made'
@@ -260,7 +260,10 @@ export async function setArchived(unit: UnitView, actor: Actor, id: string, arch
   }).expect(1, archived ? undefined : NAME_TAKEN)
   unit.audit({ action: 'state', record: ['reports.definition', id], detail: { to } })
   // Its schedules pause with it (D6).
-  if (archived) unit.add({ sql: "UPDATE reports_schedules SET state = 'paused', paused_reason = 'report-archived', next_due_at = NULL, updated_at = ? WHERE definition_id = ? AND state = 'active'", params: [nowMs(), id] })
+  if (!archived) return
+  const pausing = await all<{ id: string }>("SELECT id FROM reports_schedules WHERE definition_id = ? AND state = 'active'", id)
+  unit.add({ sql: "UPDATE reports_schedules SET state = 'paused', paused_reason = 'report-archived', next_due_at = NULL, updated_at = ? WHERE definition_id = ? AND state = 'active'", params: [nowMs(), id] })
+  for (const p of pausing) unit.announce('reports.schedule.paused', { scheduleId: p.id, reason: 'report-archived' }, { record: ['reports.schedule', p.id] })
 }
 
 export interface SavedListing { id: string, kind: DefinitionRow['kind'], name: string, description: string | null, basedOn: string | null, mine: boolean, shared: boolean, archived: boolean, editable: boolean }

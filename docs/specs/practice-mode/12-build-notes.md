@@ -73,7 +73,9 @@ Three scenarios with their sample sets and checks, tested in
 | `core.tonight` | Also makes tomorrow's performance at the same time (`tomorrow`), for the ticket the door turns away |
 | `box-office.sold-house` | A band, the theatre's own full-price ticket type (or a "Full price" one), a price, sales for both nights and 40 seats at most. 60% of tonight is booked through the import service as bookings made elsewhere: four reservations unpaid, one seat taken by a practice pass, the rest paid. The first two paid bookers are accepted on the access scheme, sharing with front of house on the night (a wheelchair user with a companion, and someone who needs things written down and an aisle seat), written by Identity's `acceptedForPractice`, which tells nobody, so Needs tonight lists them. Tomorrow has one paid booking whose code is `TMRW2345`. Sales open only where the store has a way to pay |
 | `box-office.door-scan` | Opens `/live/door/{tonight}`. Tasks: admit five tickets, find a booking by name and let them in, turn away tomorrow's booking, release the unpaid no-shows |
-| `box-office.desk-sale` | Opens `/live/till`. Tasks: sell two tickets paid for (by card), reserve one to pay later |
+| `box-office.desk-sale` | Opens `/live/till`. Tasks: sell two tickets paid for (by card), reserve one to pay later, and (with `memberTicket`) sell a member ticket to Ash Example, which the till checks by their membership. Acts with `membership.card.check` as well, so the till may check a practice member's card |
+| `membership.members` | Where Membership is on: the first three practice people (Ash Example, Sam Sample, Alex Instance) hold a current membership of every open scheme, started today, with no welcome email. Returns `member`. Membership's schemes and length options are copied (`practice: 'copy'`), so the theatre's own member prices check as for real. `box-office.sold-house` runs after it and prices the theatre's member ticket type sold at the desk (one whose requirements are all memberships), or a "Member" type it makes that any membership meets, returning `memberTicket` |
+| Sets of modules switched off | A sample set named in a scenario or an `after` whose module is installed but off is left out, so `box-office.sold-house` can follow `membership.members` on a site without Membership; a task whose `when` result it would give is left out with it |
 | `payments.float` | The practice card reader account (provider `practice-reader`, `practiceOnly`, never offered to a real site), its card clearing account, the till's place at tonight's space and a £50 float where the theatre set none. Returns `cash` when the theatre's own cash account came across |
 | `payments.till` | Opens `/live/till`. Tasks: a card declined then one taken, cash with change (only with `cash`), the till closed with the right count |
 | The practice card reader | `payments.start-payment` answers `'ask-trainee'` in practice; the trainee's answer on the card reader is recorded as the reader's (`applyAnswer`), so the till carries on as it would for real |
@@ -90,8 +92,6 @@ Three scenarios with their sample sets and checks, tested in
   would repeat them.
 - **"Find a booking by surname"** is "find a booking by name and let them in", ticked by the door's
   own answer to an admission from its list, since searching the list writes nothing.
-- **The desk sale's member ticket** waits for a Membership sample set: practice people have no
-  memberships for a member price to check.
 - **The bar till's tab** is not built in Bar yet, so `bar.till` has no tab task when it comes.
 - **Checks may read the change just made** (`context.answer`), and a task may depend on a result
   (`when`), so turning a ticket away and taking cash can be tasks without new tables.

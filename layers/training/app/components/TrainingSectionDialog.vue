@@ -4,8 +4,8 @@
 import { SECTION_KINDS } from '../../shared/states'
 import type { SectionDraft } from '../composables/useLessonEditor'
 
-const props = defineProps<{ section: SectionDraft | null }>()
-const emit = defineEmits<{ done: [section: SectionDraft], close: [] }>()
+const props = defineProps<{ section: SectionDraft | null, courseId: string }>()
+const emit = defineEmits<{ done: [section: SectionDraft], close: [], image: [image: { fileId: string, alt: string }] }>()
 const { t } = useT()
 const { data: practice } = usePracticeList()
 const form = ref<SectionDraft | null>(null)
@@ -13,6 +13,11 @@ watch(() => props.section, (s) => { form.value = s ? structuredClone(toRaw(s)) :
 // The fields are drawn only while there is a form, so they edit it through this.
 const draft = computed(() => form.value!)
 const kinds = SECTION_KINDS.map(value => ({ value, label: t(`training.section-kinds.${value}`) }))
+const addingImage = ref(false)
+function imageAdded(line: string, image: { fileId: string, alt: string }) {
+  draft.value.body = `${draft.value.body.trimEnd()}\n\n${line}\n`.trimStart()
+  emit('image', image)
+}
 const scenarios = computed(() => (practice.value?.enabled ? practice.value.scenarios : []).map(s => ({ value: s.id, label: t(s.label) })))
 
 function validate() {
@@ -87,6 +92,21 @@ function validate() {
             maxlength="20000"
           />
         </UFormField>
+        <UButton
+          :label="t('core.image-line.title')"
+          icon="i-lucide-image-plus"
+          variant="outline"
+          @click="addingImage = true"
+        />
+        <ImageLineDialog
+          v-model:open="addingImage"
+          file-slot="training.lesson-media"
+          :owner="courseId"
+          :endpoint="`/api/training/courses/${encodeURIComponent(courseId)}/images`"
+          :help="t('training.lesson-editor.image-help')"
+          :alt-help="t('training.lesson-editor.image-alt-help')"
+          @added="imageAdded"
+        />
         <UFormField
           name="videoUrl"
           :label="t('training.lesson-editor.video')"

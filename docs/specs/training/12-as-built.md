@@ -169,7 +169,7 @@ Where the build departs from, or is narrower than, this specification and the se
 - **Editing** follows the step editor: the sections are drafts in a sortable list (drag by the handle, or the menu's up and down), each added or changed in a dialogue with its kind (text or practice), title, text in Markdown, a video address with where its captions are, or the practice scenario chosen from those practice mode offers. A copied section offers "This section has changed", so people part-way through reach it again (O5). A video address must be a full `https://` address. "Save" sends them all; there can be at most 30.
 - **The preview** shows the chosen section (the one last kept, or picked with "Preview") as M10 draws it, in a frame the width of a phone.
 - **A published version's** lesson is listed with a preview but no handles, menu or Save, under "This version is published, so its lesson cannot change."
-- **Not yet:** images in a section, uploads to Stream and their states (TR-55 to TR-57), and refusing to publish a video without its caption note.
+- **Not yet:** uploads to Stream and their states (TR-55 to TR-57), and refusing to publish a video without its caption note. Images came on 30 November (below).
 
 ## Training's home cards, 28 November 2026
 
@@ -206,6 +206,12 @@ Training contributes `core.calendar-feed` as `training.sessions` (`server/contri
 - **Deviation.** The location is the space's name: spaces have no separate public name.
 
 `tests/integration/calendar-feed.test.ts` covers places, trainers, the waiting list, the window and both kinds of cancelling.
+
+## Quiz notices (TR-44, TR-45), 30 November 2026
+
+- **`training.quiz-locked`** (topic `training.records`, can be switched off) goes once, with the failed attempt that uses the last try, and says when the next try opens: the oldest failure counted plus `retry_after`, in the theatre's time zone.
+- **`training.quiz-allowance`** (cannot be switched off) goes when a trainer allows another try.
+- The quiz's state now also carries `oldestFailAt`, the time of the oldest failure still counted.
 
 ## Figures for Reports (TR-51, REP-23), 30 November 2026
 
@@ -250,3 +256,13 @@ Training offers `training.course.view` and `training.place.book` to core's fact 
 - **Erasure.** The `core.erasure-handler` contribution `training.evidence-files` deletes the person's evidence files at once, with no restore period: those of their evidence, and any they uploaded for evidence they never sent. Core's next files sweep removes the bytes. The registry clears the evidence's own details as before.
 
 `tests/integration/evidence-files.test.ts` covers both.
+
+## Lesson images (K10, TR-39), 30 November 2026
+
+- **In a section's text.** A line `::image <file id>` is an image; the text around it is Markdown as before. K10's section dialogue has "Add an image": a PNG, JPEG or WebP picture and its description, both required, through the kit's `ImageLineDialog`. The line goes at the end of the text, and moving it moves the picture.
+- **Where it is kept.** The picture is a file in core's slot `training.lesson-media`, owned by the course (`training.course`) and attached by `POST /api/training/courses/<id>/images` (`training.course.manage`), so a section carried into the next version keeps its images. Its access is `record`: Training's `core.file-access` contribution for `training.course` lets anyone who may view the course, or manage it, read it.
+- **Checks.** Saving the sections refuses an image line that names anything but one of the course's own ready, described images (`training.section.image`).
+- **How it is drawn.** The lesson read (M10) and the editor's read (K10) carry `images`, each named image's address and description. `TrainingLessonSection` draws the text between image lines as Markdown and each image full width with its description as alt text. The editor's preview shows an image added since the last save before Save.
+- **Shared with Communications.** Communications' image dialogue became the kit's `ImageLineDialog`; its words that were not about email moved to core (`core.image-line.*`).
+
+Integration tests: `layers/training/tests/integration/lesson-images.test.ts`. Unit tests: `layers/training/tests/unit/lesson-images.test.ts`.

@@ -160,8 +160,12 @@ export default defineModule({
       { id: 'training.declaration', subject: 'training.course', attach: 'training.course.manage', label: 'training.forms.declaration.label' },
     ],
     // One file per piece of evidence, uploaded through Training's own route (E2, E4).
-    'core.file-slot': [{ id: 'training.evidence-file', owner: 'training.evidence', ability: 'training.settings.manage', accepts: ['png' as const, 'jpeg' as const, 'webp' as const, 'pdf' as const], limit: 'core.files.document-limit', access: 'record' as const, textClass: 'personal' as const, clean: true }],
-    'core.file-access': [{ id: 'training.evidence', file: 'evidence' }],
+    'core.file-slot': [
+      { id: 'training.evidence-file', owner: 'training.evidence', ability: 'training.settings.manage', accepts: ['png' as const, 'jpeg' as const, 'webp' as const, 'pdf' as const], limit: 'core.files.document-limit', access: 'record' as const, textClass: 'personal' as const, clean: true },
+      // Images in lesson sections (K10), read by whoever may open the course's lessons.
+      { id: 'training.lesson-media', owner: 'training.course', ability: 'training.course.manage', many: true, accepts: ['png' as const, 'jpeg' as const, 'webp' as const], limit: 'core.files.image-limit', access: 'record' as const, textClass: 'internal' as const, clean: true },
+    ],
+    'core.file-access': [{ id: 'training.evidence', file: 'evidence' }, { id: 'training.course', file: 'course' }],
     // TR-15: evidence files in the person's download, and gone at once on erasure.
     'core.export-contributor': [{ id: 'training.evidence-files', file: 'evidence-files' }],
     'core.erasure-handler': [{ id: 'training.evidence-files', file: 'evidence-files' }],
@@ -269,6 +273,37 @@ export default defineModule({
         'en-GB': {
           subject: 'Your evidence for {{ course }} has been checked',
           body: 'Your evidence for **{{ course }}** has been looked at. {{ outcome }}',
+          action: 'See my training',
+        },
+      },
+    }, {
+      // TR-44: once, on the failure that uses the last try.
+      id: 'training.quiz-locked',
+      category: 'optional' as const,
+      side: 'members' as const,
+      channels: ['email' as const, 'inbox' as const],
+      topic: 'training.records',
+      link: '/members/training',
+      variables: { course: 'text' as const, quiz: 'text' as const, when: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: 'You can try {{ quiz }} again from {{ when }}',
+          body: 'You have used the tries **{{ quiz }}** on **{{ course }}** allows for now. You can try again from {{ when }}, or ask a trainer of the course for another try sooner.',
+          action: 'See my training',
+        },
+      },
+    }, {
+      // TR-45: the answer to the person's own request, so it cannot be switched off.
+      id: 'training.quiz-allowance',
+      category: 'transactional' as const,
+      side: 'members' as const,
+      channels: ['email' as const, 'inbox' as const],
+      link: '/members/training',
+      variables: { course: 'text' as const, quiz: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: 'You can try {{ quiz }} again now',
+          body: 'A trainer has given you another try at **{{ quiz }}** on **{{ course }}**. You can take it now.',
           action: 'See my training',
         },
       },

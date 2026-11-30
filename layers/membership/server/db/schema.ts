@@ -46,6 +46,8 @@ export const schemes = defineTable('membership_schemes', {
   id: 'msch',
   realm: 'operational',
   subject: 'none',
+  // Practice members hold the theatre's own schemes, so its member prices check as for real.
+  practice: 'copy',
   extra: t => [
     uniqueIndex('membership_schemes_key').on(t.key),
     index('membership_schemes_state').on(t.state, t.position),
@@ -76,6 +78,7 @@ export const lengthOptions = defineTable('membership_length_options', {
   id: 'mlo',
   realm: 'operational',
   subject: 'none',
+  practice: 'copy',
   extra: t => [
     uniqueIndex('membership_length_options_count').on(t.schemeId, t.count),
     check('membership_length_options_count_range', sql`${t.count} BETWEEN 1 AND 120`),
