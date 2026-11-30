@@ -13,6 +13,8 @@ import sendPost from '../../server/api/invoicing/invoices/[id]/send.post'
 import paymentsPost from '../../server/api/invoicing/invoices/[id]/payments.post'
 import publicGet from '../../server/api/invoicing/pay/[token].get'
 import publicPdf from '../../server/api/invoicing/pay/[token]/pdf.get'
+import cardPost from '../../server/api/invoicing/pay/[token]/card.post'
+import { recordAnswer } from '../../../payments/server/services'
 import debtorsGet from '../../server/api/invoicing/debtors.get'
 import { stepDue } from '../../server/sending'
 import { bandOf } from '../../server/debtors'
@@ -28,6 +30,7 @@ const handle = server({
   'POST /api/invoicing/invoices/:id/payments': paymentsPost,
   'GET /api/invoicing/pay/:token': publicGet,
   'GET /api/invoicing/pay/:token/pdf': publicPdf,
+  'POST /api/invoicing/pay/:token/card': cardPost,
   'GET /api/invoicing/debtors': debtorsGet,
 })
 const treasurer = person(['invoicing.invoice.issue', 'invoicing.payment.record'], { reassertedAt: NOV_24 })
@@ -78,7 +81,7 @@ const runReminders = () => commit(unit => sendReminders(unit.view()))
 
 beforeAll(async () => {
   setClock(NOV_24)
-  for (const id of ['finance', 'payments', 'invoicing']) await setModule(id, true)
+  for (const id of ['finance', 'payments', 'invoicing', 'cardco']) await setModule(id, true)
   await set('core.locale.time-zone', 'Europe/London')
   await set('core.site.origin', 'https://theatre.example')
   await set('core.organisation.legal-name', 'The New Theatre')
@@ -151,6 +154,47 @@ describe('the public invoice', () => {
     // Paid, it shows nothing owed.
     expect((await json('POST', `/api/invoicing/invoices/${id}/payments`, { amountMinor: 9000, providerAccountId: bank, receivedOn: '2026-11-24', reference: 'BACS' })).status).toBe(200)
     expect((await json('GET', `/api/invoicing/pay/${token}`, undefined, { kind: 'anonymous' } as never)).body.owedMinor).toBe(0)
+  })
+})
+
+describe('paying by card from the invoice (IE-12)', () => {
+  const anonymous = { kind: 'anonymous' } as never
+  const answer = (attemptId: string) => inContext(() => recordAnswer(attemptId, { state: 'succeeded', providerRef: `cc_${attemptId}` }, { kind: 'poll' }))
+
+  it('is offered only once the treasurer turns it on, and pays what is owed', async () => {
+    const { id } = await issued()
+    await deliver()
+    const token = await tokenOf(id)
+    expect((await json('GET', `/api/invoicing/pay/${token}`, undefined, anonymous)).body.payOnline).toBe(false)
+    expect((await json('POST', `/api/invoicing/pay/${token}/card`, {}, anonymous)).body.code).toBe('invoicing.pay.online-off')
+    await env.DB.prepare("INSERT INTO payments_provider_accounts (id, provider, label, channels, mode, active, created_at, updated_at) VALUES ('ppa_card', 'cardco', 'CardCo', '[\"online\"]', 'live', 1, ?, ?)").bind(NOV_24, NOV_24).run()
+    await set('invoicing.pay.online', true)
+    expect((await json('GET', `/api/invoicing/pay/${token}`, undefined, anonymous)).body.payOnline).toBe(true)
+    const started = await json('POST', `/api/invoicing/pay/${token}/card`, {}, anonymous)
+    expect(started.status, JSON.stringify(started.body)).toBe(200)
+    // Paying again takes up the same payment rather than starting a second; the fixture provider cannot resume one.
+    expect((await json('POST', `/api/invoicing/pay/${token}/card`, {}, anonymous)).body.code).toBe('payments.attempt.in-flight')
+    await answer(started.body.attemptId)
+    const [invoice] = await rows<{ state: string, allocated_minor: number }>('SELECT state, allocated_minor FROM invoicing_invoices WHERE id = ?', id)
+    expect(invoice).toEqual({ state: 'closed', allocated_minor: 9000 })
+    const page = (await json('GET', `/api/invoicing/pay/${token}`, undefined, anonymous)).body
+    expect(page).toMatchObject({ owedMinor: 0, payOnline: false })
+    expect((await json('POST', `/api/invoicing/pay/${token}/card`, {}, anonymous)).body.code).toBe('invoicing.invoice.not-open')
+  })
+
+  it('gives up a card payment when one is recorded another way, and holds it to give back if it lands after all (I-22)', async () => {
+    const { id } = await issued()
+    await deliver()
+    const token = await tokenOf(id)
+    const started = await json('POST', `/api/invoicing/pay/${token}/card`, {}, anonymous)
+    expect(started.status, JSON.stringify(started.body)).toBe(200)
+    const bacs = await json('POST', `/api/invoicing/invoices/${id}/payments`, { amountMinor: 9000, providerAccountId: bank, receivedOn: '2026-11-24', reference: 'BACS' })
+    expect(bacs.status, JSON.stringify(bacs.body)).toBe(200)
+    expect(await rows('SELECT state FROM payments_intents WHERE id = ?', started.body.intentId)).toEqual([{ state: 'cancelled' }])
+    expect(await answer(started.body.attemptId)).toMatchObject({ settled: false })
+    const [invoice] = await rows<{ allocated_minor: number }>('SELECT allocated_minor FROM invoicing_invoices WHERE id = ?', id)
+    expect(invoice!.allocated_minor).toBe(9000)
+    expect(await rows('SELECT amount_minor FROM payments_refunds WHERE attempt_id = ?', started.body.attemptId)).toEqual([{ amount_minor: 9000 }])
   })
 })
 

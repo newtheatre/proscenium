@@ -41,7 +41,7 @@ export async function slotsOf(planId: string): Promise<OfferedSlot[]> {
   return (await all<SlotRow>(`${SELECT} WHERE s.plan_id = ? ORDER BY s.sort, lower(s.label), s.id`, planId)).map(toSlot)
 }
 
-async function requireSlot(plan: Plan, id: string | undefined): Promise<OfferedSlot> {
+export async function requireSlot(plan: Plan, id: string | undefined): Promise<OfferedSlot> {
   const row = id ? await first<SlotRow>(`${SELECT} WHERE s.id = ? AND s.plan_id = ?`, id, plan.id) : null
   if (!row) refuse('core.not-found', 'There is no such slot on this plan.', { status: 404 })
   return toSlot(row!)
@@ -109,7 +109,7 @@ export async function removeSlot(unit: UnitView, plan: Plan, id: string | undefi
 const MINUTE = 60_000 // not-policy: a minute in milliseconds
 
 /** The slot's runs in order: each time for a timed show; a drop-in, each day once, for the day's opening hours (PP-19). */
-async function runsIn(plan: Plan, slot: OfferedSlot, dropIn: boolean, minutes: number | null): Promise<{ start: number, end: number }[]> {
+export async function runsIn(plan: Plan, slot: OfferedSlot, dropIn: boolean, minutes: number | null): Promise<{ start: number, end: number }[]> {
   const times = slotTimes(slot.firstDay, slot.lastDay, slot.pattern)
   if (dropIn) return Promise.all([...new Set(times.map(t => t.date))].map(day => openingOn(plan, day)))
   const zone = await theatreTimeZone()

@@ -3,8 +3,8 @@
 // the statement, and closes the invoice when nothing is left, all in Payments' batch. The link stays
 // until it expires, so the public page can say nothing is owed.
 import { z } from 'zod'
-import { first, newId, nowMs, refuse, today, type UnitView } from '#kit'
-import { recordReceived, type Part } from '#modules/payments'
+import { createUnit, first, newId, nowMs, refuse, today, type UnitView } from '#kit'
+import { cancelIntent, openIntentOf, recordReceived, type Part } from '#modules/payments'
 import { formatMoney } from './money'
 import { getInvoice, type Invoice } from './invoices'
 
@@ -21,9 +21,18 @@ export const paymentFields = z.object({
   reference: z.string().trim().min(1).max(80), // not-policy: a bank reference's length
 }).strict()
 
-/** Records a bank transfer or cheque received (I-21); Payments settles it through this module's handler. */
+/**
+ * Records a bank transfer or cheque received (I-21); Payments settles it through this module's handler. A card
+ * payment the customer started is given up first: should it land after all, it is held and given back (I-22).
+ */
 export async function recordPayment(unit: UnitView, by: string, invoice: Invoice, input: z.infer<typeof paymentFields>): Promise<{ intentId: string }> {
   if (!takesMoney(invoice)) refuse('invoicing.invoice.not-open', 'Only an issued invoice with something outstanding takes a payment.', { status: 409 })
+  const started = await openIntentOf({ module: 'invoicing', record: invoice.id })
+  if (started) {
+    const giveUp = createUnit()
+    await cancelIntent(giveUp.view(), started)
+    await giveUp.commit()
+  }
   return recordReceived(unit, { owner: { module: 'invoicing', record: invoice.id }, amountMinor: input.amountMinor, providerAccountId: input.providerAccountId, receivedOn: input.receivedOn, reference: input.reference, by })
 }
 

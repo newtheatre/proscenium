@@ -38,7 +38,7 @@ The VAT stories are not in the cut order: VAT is in the first release by decisio
 | IE-09 | treasurer | to issue an invoice | it is numbered, frozen and in the ledger once | One batch: number, state, posting (I-12, I-13); the frozen columns cannot change afterwards (I-14); 50 people issuing at once get 50 consecutive numbers | IE-08, F-A1 |
 | IE-10 | customer | a PDF of the invoice | I can file and pay it | Made from the frozen row at issue, stored as a core file, retried by a job if it fails (I-16) | IE-09 |
 | IE-11 | customer | the invoice by email with a link to a page | I can see what I owe and download it | Email with PDF and T1 link; page shows outstanding and the theatre's bank details (I-17, I-18) | IE-10 |
-| IE-12 | customer | to pay by card from that page | paying takes a minute | Payments' card form, offered only once the treasurer turns `invoicing.pay-online` on, which is off by default even with Stripe set up; a payment that arrives after the invoice closed is refused and returned (I-22) | IE-11, Stripe |
+| IE-12 | customer | to pay by card from that page | paying takes a minute | Payments' card form, offered only once the treasurer turns `invoicing.pay.online` on, which is off by default even with Stripe set up; a payment that arrives after the invoice closed is refused and returned (I-22) | IE-11, Stripe |
 | IE-13 | treasurer | to record a bank transfer or cheque received | the invoice shows paid | Office channel (P-A2); date and reference; over-payment refused quoting both figures (I-21, I-22) | IE-09, P-A2 |
 | IE-14 | treasurer | part payments, and to undo a payment recorded against the wrong invoice | the outstanding figure is always right | Allocations add up; a reversal row reopens the invoice (I-22, I-25) | IE-13 |
 | IE-15 | treasurer | credit notes for invoices out and from suppliers | a mistake is corrected without editing history | Any lines or part amounts up to what is left; the reverse posting; owners' credit handlers called; two people (owner refuses) (I-27, I-28) | IE-09 |
@@ -116,8 +116,8 @@ the parts above:
 - Lines post to Invoices' own income accounts (`accountsOf('invoicing', 'income')`); choosing any
   income account in the ledger waits for Finance to offer one list for every module.
 - The treasurer's role template gains `invoicing.invoice.issue` and `invoicing.payment.record`.
-- Not yet: card payment on the public page (IE-12) and the over-payment give-back, then bills,
-  credit notes and write-offs.
+- Card payment on the public page (IE-12) came on 30 November 2026; see "As built: paying by card".
+  The over-payment give-back is IE-16.
 
 ## As built: sending, slice 2 (IE-10, IE-11, IE-17, IE-18)
 
@@ -325,3 +325,11 @@ Where the build differs from the parts above:
   needs sign-in, `invoicing.export.take` and `finance.ledger.view`. Past exports mark scheduled runs
   and offer the kept file while it lasts.
 - A schedule is deleted rather than ended; its runs keep their `schedule_id`.
+
+## As built: paying by card from the invoice (IE-12, 30 November 2026)
+
+- **Offered.** `invoicing.pay.online` (off by default) on, an online provider set up, and the invoice open: the public page shows "Pay £x by card" for what is owed. The setting's key follows the module's `pay.` group rather than the `pay-online` the story names.
+- **Paying.** `POST /api/invoicing/pay/<token>/card` makes one online intent for what is owed, with half an hour to pay, and starts it with the first online method: Payments' card form on the page, or the provider's own page and back. Paying again while it is open takes up the same intent; Payments resumes the waiting attempt where its provider can. `POST /api/invoicing/pay/<token>/check` asks the provider for the answer before its webhook brings it. The payment settles through the module's existing settle handler, so it is allocated like a bank transfer and closes the invoice.
+- **Late money (I-22).** Recording a bank transfer or cheque gives up a card payment still open on the invoice first (Payments' `cancelIntent`); if the card is taken after all, Payments holds it and refunds it in full. A card payment that lands once the invoice has closed some other way, such as a credit note, is refused by the settle handler, and Payments holds it as unfulfilled and gives it back.
+- **Payments.** A new read service, `openIntentOf(owner)`, finds the open intent for an owner's record.
+

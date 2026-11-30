@@ -11,6 +11,7 @@ import { deliveries, inboxItems, notifications } from '../db/domain'
 import { addressesFor } from '../identity/addresses'
 import { brandTokens } from '../brand/theme'
 import { checkVariables, linkPath, render } from './render'
+import { wordingLocale, wordsFor } from './content'
 import { suppressedAddresses } from './suppression'
 import { theatreName, type NotificationType } from './send'
 
@@ -143,11 +144,7 @@ export async function notify(unit: UnitView, typeKey: string, options: NotifyOpt
       locales.set(row.id, row.locale)
   }
   const fallbackLocale = (await useSetting('core.locale.language') as string | null) ?? 'en-GB'
-  const localeOf = (accountId: string) => {
-    const own = locales.get(accountId)
-    if (own && type.wording[own]) return own
-    return type.wording[fallbackLocale] ? fallbackLocale : 'en-GB'
-  }
+  const localeOf = (accountId: string) => wordingLocale(type, [locales.get(accountId), fallbackLocale])
 
   const record = recordOf(options.subject)
   const actor = useContext().actor
@@ -202,8 +199,9 @@ export async function notify(unit: UnitView, typeKey: string, options: NotifyOpt
       const brand = await brandTokens()
       const theatre = await theatreName('The theatre')
       const keepFor = await useSetting('core.delivery.inbox-retention') as number
-      unit.insertSet(inboxItems, delivered.map(({ r, i }) => {
-        const message = render(type.wording[localeOf(r.accountId)]!, { values: r.values, kinds: type.variables, accent: brand.light.link, theatre })
+      const worded = await Promise.all(delivered.map(async d => ({ ...d, words: await wordsFor(type, module, { payload: d.r.values, accountId: d.r.accountId, locale: localeOf(d.r.accountId) }) })))
+      unit.insertSet(inboxItems, worded.filter(d => d.words).map(({ r, i, words }) => {
+        const message = render(words!.wording, { values: words!.values, kinds: words!.kinds, accent: brand.light.link, theatre })
         return {
           accountId: r.accountId,
           deliveryId: made[i]!,
