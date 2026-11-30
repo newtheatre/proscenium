@@ -381,6 +381,11 @@ names a `menu` (account, members, console or live) and may set `hideEmpty` besid
 account entry may use the ability `'signed-in'`. A theatre's page may not sit under a reserved
 address prefix (`RESERVED_PREFIXES` in `scripts/checks/routes.ts`) or start with an underscore.
 
+A `core.role-preset` contribution offers a role by key, made once when its module is first on. When
+another module's preset has already made a role with that key (Spaces and Productions both offer
+`technical-manager`), the role gains this module's abilities too, also once; a role the theatre made
+itself with that key is left alone. See `layers/core/tests/integration/identity/role-presets.test.ts`.
+
 An ability's `implies` names the module's own abilities by short name (`order.view`) and another
 module's by full id (`core.account.find`). Another module's ability may come with one only when it
 declares `impliable: true`, is of risk normal, and is owned by core or by a module the implying
