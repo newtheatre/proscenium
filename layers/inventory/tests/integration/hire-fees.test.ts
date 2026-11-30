@@ -41,7 +41,8 @@ describe('hire fees (CO-44)', () => {
     await loan(s.departmentId, 'production', 'returned', 0)
     const lines = await inContext(() => kitHireLines({ productionId }))
     const department = (await rows<{ name: string }>('SELECT name FROM inventory_departments WHERE id = ?', s.departmentId))[0]!.name
-    expect(lines.filter(l => [approved, out].map(id => `inventory:${id}`).includes(l.sourceRef))).toEqual([
+    // Both loans start together, so their order is their random ids': compare in fee order instead.
+    expect(lines.filter(l => [approved, out].map(id => `inventory:${id}`).includes(l.sourceRef)).sort((a, b) => a.amountMinor - b.amountMinor)).toEqual([
       { sourceRef: `inventory:${approved}`, label: `Kit hire from ${department}`, amountMinor: 1500 },
       { sourceRef: `inventory:${out}`, label: `Kit hire from ${department}`, amountMinor: 2500 },
     ])
