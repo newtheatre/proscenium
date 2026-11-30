@@ -10,6 +10,8 @@ import electionGet from '../../server/api/elections/[id].get'
 import contestsPost from '../../server/api/elections/[id]/contests.post'
 import officialsPost from '../../server/api/elections/[id]/officials.post'
 import publishPost from '../../server/api/elections/[id]/publish.post'
+import extendPost from '../../server/api/elections/[id]/extend.post'
+import logGet from '../../server/api/elections/[id]/log.get'
 import paperGet from '../../server/api/elections/[id]/paper.get'
 import votePost from '../../server/api/elections/[id]/vote.post'
 import receiptGet from '../../server/api/elections/receipt.get'
@@ -27,6 +29,8 @@ const handle = server({
   'POST /api/elections/:id/contests': contestsPost,
   'POST /api/elections/:id/officials': officialsPost,
   'POST /api/elections/:id/publish': publishPost,
+  'POST /api/elections/:id/extend': extendPost,
+  'GET /api/elections/:id/log': logGet,
   'GET /api/elections/:id/paper': paperGet,
   'POST /api/elections/:id/vote': votePost,
   'GET /api/elections/receipt': receiptGet,
@@ -64,9 +68,9 @@ export const run = () => inContext(() => advance(createUnit().view(), { dueAt: n
 export const at = (offset: number) => setClock(NOW + offset)
 
 /** An election in voting: each contest as given, with valid candidates by these ballot names. */
-export async function voting(contests: { body: object, candidates?: string[] }[]): Promise<{ id: string, contests: string[], candidates: Record<string, string> }> {
+export async function voting(contests: { body: object, candidates?: string[] }[], extra: object = {}): Promise<{ id: string, contests: string[], candidates: Record<string, string> }> {
   at(0)
-  const id = (await req('POST', '/api/elections', { title: 'Committee', nominationsOpenAt: NOW + 8 * DAY, nominationsCloseAt: NOW + 15 * DAY, votingOpensAt: NOW + 16 * DAY, votingClosesAt: NOW + 18 * DAY })).body.id as string
+  const id = (await req('POST', '/api/elections', { title: 'Committee', nominationsOpenAt: NOW + 8 * DAY, nominationsCloseAt: NOW + 15 * DAY, votingOpensAt: NOW + 16 * DAY, votingClosesAt: NOW + 18 * DAY, ...extra })).body.id as string
   const ids: string[] = []
   for (const contest of contests) ids.push((await req('POST', `/api/elections/${id}/contests`, { candidateRefs: [], ...contest.body })).body.id as string)
   await req('POST', `/api/elections/${id}/officials`, { accountId: cast.officer.accountId, role: 'returning-officer' })

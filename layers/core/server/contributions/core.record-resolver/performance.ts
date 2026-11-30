@@ -8,6 +8,6 @@ export default {
     const row = await first<{ production_id: string, title: string }>(`SELECT f.production_id, p.title FROM core_performances f
       JOIN core_productions p ON p.id = f.production_id WHERE f.id = ?`, id)
     if (!row) return null
-    return { title: row.title, to: `/console/programme/productions/${row.production_id}`, parent: { type: 'core.production', id: row.production_id } }
+    return { title: row.title, to: `/console/programme/performances/${id}`, parent: { type: 'core.production', id: row.production_id } }
   },
 } satisfies RecordResolver
