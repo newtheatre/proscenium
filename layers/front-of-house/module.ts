@@ -153,6 +153,8 @@ export default defineModule({
     'front-of-house.report-section': point({ kind: 'code', contract: 'report-section' }),
     // Who is coming tonight needing help, for the lead's Needs tonight panel (AC-1).
     'front-of-house.tonight-needs': point({ kind: 'code', contract: 'tonight-needs' }),
+    // FH-48: volunteers' availability for the rota grid and Add a person; Availability gives it.
+    'front-of-house.person-levels': point({ kind: 'code', contract: 'person-levels' }),
   },
 
   contributes: {
