@@ -3,7 +3,7 @@
 // docs/specs/training). Whether a person is trained is worked out from rows and dates when asked.
 // This file grows with the build; it declares what the code so far uses.
 import { z } from 'zod'
-import { ability, defineAbilities, defineFacts, defineModule, defineRecords, defineSettingRules, defineSettings, event, factDecl, job, point, setting, task } from '#kit'
+import { ability, credentialDecl, defineAbilities, defineFacts, defineModule, defineRecords, defineSettingRules, defineSettings, event, factDecl, job, point, setting, task } from '#kit'
 import { tables } from './server/db/schema'
 import { SIGN_OFF_KINDS } from './shared/states'
 
@@ -65,7 +65,22 @@ export default defineModule({
     'retention.records': setting.duration({ default: '1095d', min: '0d', max: '3650d', change, audience: 'staff', onChange: 'confirm' }),
     'retention.evidence': setting.duration({ default: '90d', min: '0d', max: '1095d', change, audience: 'staff', onChange: 'confirm' }),
     'retention.attendance': setting.duration({ default: '730d', min: '30d', max: '3650d', change, audience: 'staff', onChange: 'confirm' }),
+    // Uploaded lesson videos (VD1 to VD9). Saving the account switches Stream on in core.video.player-hosts.
+    'videos.stream-account': setting.text({ unset: true, minLength: 32, maxLength: 32, change, audience: 'staff' }),
+    'videos.max-duration': setting.duration({ default: '30m', min: '1m', max: '6h', change, audience: 'staff' }),
+    'videos.playback-for': setting.duration({ default: '2h', min: '10m', max: '24h', change, audience: 'staff' }),
+    'videos.delete-after': setting.duration({ default: '90d', min: '7d', max: '730d', change, audience: 'staff' }),
   }),
+  // The Videos tab draws them beside the Stream token and the minutes stored (VD9).
+  settingGroups: {
+    videos: { screen: '/admin/modules/training/videos' },
+  },
+  credentials: {
+    // A Cloudflare API token with Stream edit on that account; never a Worker secret (part 6).
+    TRAINING_STREAM_TOKEN: credentialDecl({ needed: 'when-used', manage: 'training.settings.manage', confirm: true }),
+    // Made through Stream's API on the first upload and never shown; playback tokens are signed with it (VD4).
+    TRAINING_STREAM_SIGNING_KEY: credentialDecl({ needed: 'when-used' }),
+  },
   settingRules: defineSettingRules('training', [
     { id: 'warn-inside-validity', check: s => (s['records.warn-before'] as number) < (s['records.default-valid-for'] as number) },
     { id: 'renew-inside-validity', check: s => (s['records.renew-window'] as number) <= (s['records.default-valid-for'] as number) },
@@ -135,6 +150,8 @@ export default defineModule({
     'training.sweep-records': task({ dailyAt: '06:00' }),
     // Retention (part 2): redacts ended records and their sign-offs, and removes old evidence.
     'training.sweep-retention': task({ dailyAt: '03:30' }),
+    // VD7: unused uploaded videos are deleted from Stream.
+    'training.sweep-videos': task({ dailyAt: '03:45' }),
   },
 
   points: {
@@ -160,8 +177,12 @@ export default defineModule({
       { id: 'training.declaration', subject: 'training.course', attach: 'training.course.manage', label: 'training.forms.declaration.label' },
     ],
     // One file per piece of evidence, uploaded through Training's own route (E2, E4).
-    'core.file-slot': [{ id: 'training.evidence-file', owner: 'training.evidence', ability: 'training.settings.manage', accepts: ['png' as const, 'jpeg' as const, 'webp' as const, 'pdf' as const], limit: 'core.files.document-limit', access: 'record' as const, textClass: 'personal' as const, clean: true }],
-    'core.file-access': [{ id: 'training.evidence', file: 'evidence' }],
+    'core.file-slot': [
+      { id: 'training.evidence-file', owner: 'training.evidence', ability: 'training.settings.manage', accepts: ['png' as const, 'jpeg' as const, 'webp' as const, 'pdf' as const], limit: 'core.files.document-limit', access: 'record' as const, textClass: 'personal' as const, clean: true },
+      // Images in lesson sections (K10), read by whoever may open the course's lessons.
+      { id: 'training.lesson-media', owner: 'training.course', ability: 'training.course.manage', many: true, accepts: ['png' as const, 'jpeg' as const, 'webp' as const], limit: 'core.files.image-limit', access: 'record' as const, textClass: 'internal' as const, clean: true },
+    ],
+    'core.file-access': [{ id: 'training.evidence', file: 'evidence' }, { id: 'training.course', file: 'course' }],
     // Two places on one session after an account merge: the stronger is kept.
     'core.merge-handler': [{ id: 'training.places', file: 'places' }],
     'core.notification-type': [{
@@ -353,6 +374,7 @@ export default defineModule({
       { id: 'training.people', menu: 'console', group: 'training', section: 'everyday', to: '/console/training/people', match: '/console/training/matrix', icon: 'i-lucide-users', ability: 'training.record.view', order: 30 },
       { id: 'training.evidence', menu: 'console', group: 'training', section: 'everyday', to: '/console/training/evidence', match: '/console/training/evidence', icon: 'i-lucide-file-check', ability: 'training.evidence.verify', order: 40, count: 'training.evidence-waiting' },
       { id: 'training.competencies', menu: 'console', group: 'training', section: 'setup', to: '/console/training/competencies', match: '/console/training/competencies', icon: 'i-lucide-badge-check', ability: 'training.competency.manage', order: 50 },
+      { id: 'training.videos', menu: 'admin', group: 'modules', to: '/admin/modules/training/videos', icon: 'i-lucide-clapperboard', ability: 'training.settings.manage', order: 20 },
     ],
     'core.record-resolver': [
       { id: 'training.course', file: 'course' },
@@ -393,6 +415,8 @@ export default defineModule({
     // Each step source's confirming event, read again for that person (H2).
     listens: {
       'front-of-house.shadow.confirmed': 'step-source-confirmed',
+      // Saving the Stream account lets Stream's player frame lesson pages (part 5).
+      'core.setting.changed': 'stream-host',
     },
   },
 

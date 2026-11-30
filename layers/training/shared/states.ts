@@ -39,6 +39,7 @@ export const ROUTE_ITEM_KINDS = ['course', 'recognised'] as const
 export const SECTION_KINDS = ['content', 'practice'] as const
 export const ATTEMPT_KINDS = ['attempt', 'allowance'] as const
 export const VIDEO_STATES = ['uploading', 'processing', 'ready', 'failed', 'deleted'] as const
+export type VideoState = typeof VIDEO_STATES[number]
 
 export const SESSION_STATES = ['unpublished', 'published', 'cancelled', 'completed'] as const
 export type SessionState = typeof SESSION_STATES[number]

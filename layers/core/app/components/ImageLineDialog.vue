@@ -1,9 +1,9 @@
-<!-- S2's image block: a picture uploaded to the draft and described for people who cannot see it,
-     then handed back as the line the body holds. -->
+<!-- An image for a Markdown body: a picture uploaded to the record's slot and described for people who
+     cannot see it, put to use through `endpoint`, then handed back as the line the body holds. -->
 <script setup lang="ts">
 const open = defineModel<boolean>('open', { required: true })
-const props = defineProps<{ campaignId: string }>()
-const emit = defineEmits<{ added: [line: string] }>()
+const props = defineProps<{ fileSlot: string, owner: string, endpoint: string, help: string, altHelp: string }>()
+const emit = defineEmits<{ added: [line: string, image: { fileId: string, alt: string }] }>()
 const { t } = useT()
 const { $api } = useNuxtApp()
 const { toRefusal } = useRefusal()
@@ -20,16 +20,16 @@ watch(open, (now) => {
 })
 
 const validate = () => [
-  ...(form.file ? [] : [{ name: 'file', message: t('communications.image.choose-first') }]),
-  ...(form.altText.trim() ? [] : [{ name: 'altText', message: t('communications.image.describe') }]),
+  ...(form.file ? [] : [{ name: 'file', message: t('core.image-line.choose-first') }]),
+  ...(form.altText.trim() ? [] : [{ name: 'altText', message: t('core.image-line.describe') }]),
 ]
 
 async function add() {
   refusal.value = null
   try {
-    const fileId = await upload('communications.campaign-image', props.campaignId, form.file!, form.altText.trim())
-    const { line } = await $api<{ line: string }>(`/api/communications/campaigns/${props.campaignId}/images`, { method: 'POST', body: { fileId } })
-    emit('added', line)
+    const fileId = await upload(props.fileSlot, props.owner, form.file!, form.altText.trim())
+    const { line } = await $api<{ line: string }>(props.endpoint, { method: 'POST', body: { fileId } })
+    emit('added', line, { fileId, alt: form.altText.trim() })
     open.value = false
   }
   catch (e) {
@@ -42,12 +42,12 @@ async function add() {
 <template>
   <UModal
     v-model:open="open"
-    :title="t('communications.image.title')"
-    :description="t('communications.image.help')"
+    :title="t('core.image-line.title')"
+    :description="help"
   >
     <template #body>
       <UForm
-        id="communications-image"
+        id="image-line"
         ref="formEl"
         :state="form"
         :validate="validate"
@@ -58,19 +58,19 @@ async function add() {
         <RefusalNotice :refusal="refusal" />
         <UFormField
           name="file"
-          :label="t('communications.image.file')"
+          :label="t('core.image-line.file')"
           required
         >
           <UFileUpload
             v-model="form.file"
             accept="image/png,image/jpeg,image/webp"
-            :label="t('communications.image.choose')"
+            :label="t('core.image-line.choose')"
           />
         </UFormField>
         <UFormField
           name="altText"
-          :label="t('communications.image.alt')"
-          :help="t('communications.image.alt-help')"
+          :label="t('core.image-line.alt')"
+          :help="altHelp"
           required
         >
           <UTextarea
@@ -84,9 +84,9 @@ async function add() {
     <template #footer>
       <UButton
         type="submit"
-        form="communications-image"
+        form="image-line"
         :loading="formEl?.loading"
-        :label="t('communications.image.add')"
+        :label="t('core.image-line.add')"
       />
     </template>
   </UModal>
