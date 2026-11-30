@@ -1,7 +1,7 @@
 // Purposes in tier order (SP-08), with the theatre's limits a purpose falls back to and the
 // starting lists offered while there are none (SP-07).
-import { defineRoute, useSetting } from '#kit'
-import { listPurposes } from '../../../setup'
+import { defineRoute, requirements, useSetting } from '#kit'
+import { listPurposes, offeredForRooms } from '../../../setup'
 import { STARTING_LISTS, startingPurposes } from '../../../../shared/setup'
 
 const MINUTE = 60 // not-policy: settings are whole seconds
@@ -15,5 +15,5 @@ export default defineRoute({ ability: 'spaces.purpose.manage', rateLimit: 'defau
     maxAheadDays: Math.round(await useSetting('spaces.bookings.max-ahead') as number / DAY),
     minNoticeMinutes: Math.round(await useSetting('spaces.bookings.min-notice') as number / MINUTE),
   }
-  return { purposes, starting, fallbacks }
+  return { purposes, starting, fallbacks, requirementChoices: await requirements.choices(purposes.flatMap(p => p.requirements), offeredForRooms) }
 })

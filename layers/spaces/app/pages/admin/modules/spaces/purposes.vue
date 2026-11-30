@@ -28,7 +28,7 @@ const { $api } = useNuxtApp()
 const { toRefusal } = useRefusal()
 const toast = useToast()
 const undo = useUndo()
-const { data, status, error, refresh } = await useAPI<{ purposes: Purpose[], starting: Starting[], fallbacks: { maxLengthMinutes: number, maxAheadDays: number, minNoticeMinutes: number } }>('/api/spaces/purposes', { key: 'spaces:purposes' })
+const { data, status, error, refresh } = await useAPI<{ purposes: Purpose[], starting: Starting[], fallbacks: { maxLengthMinutes: number, maxAheadDays: number, minNoticeMinutes: number }, requirementChoices: { options: { value: string, label: string }[], labels: Record<string, string> } }>('/api/spaces/purposes', { key: 'spaces:purposes' })
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 
 // Each tier's purposes as shown; a drag moves them here first, then the tier's order is saved.
@@ -92,11 +92,12 @@ const describe = (p: Purpose) => [
 
 // ---- The form
 
-const blank = () => ({ name: '', description: '', tier: 5, openTo: 'bookers' as Purpose['openTo'], needsProduction: false, approval: 'automatic' as Purpose['approval'], maxLengthMinutes: null as number | null, maxAheadDays: null as number | null, minNoticeMinutes: null as number | null, mayRepeat: true, canBeBumped: true }) // not-policy: a new purpose's starting values
+const blank = () => ({ name: '', description: '', tier: 5, openTo: 'bookers' as Purpose['openTo'], needsProduction: false, approval: 'automatic' as Purpose['approval'], maxLengthMinutes: null as number | null, maxAheadDays: null as number | null, minNoticeMinutes: null as number | null, mayRepeat: true, canBeBumped: true, requirements: [] as string[] }) // not-policy: a new purpose's starting values
 const form = ref(blank())
 const editing = ref<Purpose | null>(null)
 const open = ref(false)
 const purposeForm = useFormRef('purposeForm')
+const { requirementItems } = useRequirementChoices()
 const tierItems = computed(() => Array.from({ length: 9 }, (_, i) => ({ value: i + 1, label: i === 0 ? t('spaces.purposes.tier-highest', { tier: 1 }) : i === 8 ? t('spaces.purposes.tier-lowest', { tier: 9 }) : String(i + 1) })))
 const openToItems = computed(() => (['bookers', 'production-team', 'staff'] as const).map(v => ({ value: v, label: t(`spaces.purposes.open-to.${v}`) })))
 const approvalItems = computed(() => (['automatic', 'approval'] as const).map(v => ({ value: v, label: t(`spaces.purposes.approval.${v}`) })))
@@ -110,14 +111,14 @@ function add() {
 }
 function edit(p: Purpose) {
   editing.value = p
-  form.value = { name: p.name, description: p.description ?? '', tier: p.tier, openTo: p.openTo, needsProduction: p.needsProduction, approval: p.approval, maxLengthMinutes: p.maxLengthMinutes, maxAheadDays: p.maxAheadDays, minNoticeMinutes: p.minNoticeMinutes, mayRepeat: p.mayRepeat, canBeBumped: p.canBeBumped }
+  form.value = { name: p.name, description: p.description ?? '', tier: p.tier, openTo: p.openTo, needsProduction: p.needsProduction, approval: p.approval, maxLengthMinutes: p.maxLengthMinutes, maxAheadDays: p.maxAheadDays, minNoticeMinutes: p.minNoticeMinutes, mayRepeat: p.mayRepeat, canBeBumped: p.canBeBumped, requirements: [...p.requirements] }
   refusal.value = null
   open.value = true
 }
 
 async function save() {
   refusal.value = null
-  const body = { ...form.value, name: form.value.name.trim(), description: form.value.description.trim() || null, requirements: editing.value?.requirements ?? [] }
+  const body = { ...form.value, name: form.value.name.trim(), description: form.value.description.trim() || null }
   try {
     if (editing.value) await $api(`/api/spaces/purposes/${editing.value.id}`, { method: 'PUT', body })
     else await $api('/api/spaces/purposes', { method: 'POST', body })
@@ -410,6 +411,17 @@ const actions = (group: { purposes: Purpose[] }, p: Purpose): DropdownMenuItem[]
             :label="t('spaces.purposes.can-be-bumped')"
             :description="t('spaces.purposes.can-be-bumped-help')"
           />
+          <UFormField
+            v-if="data?.requirementChoices.options.length || form.requirements.length"
+            name="requirements"
+            :label="t('spaces.requirements.label')"
+            :help="t('spaces.requirements.purpose-help')"
+          >
+            <FieldRequirements
+              v-model="form.requirements"
+              :choices="requirementItems(data!.requirementChoices, form.requirements)"
+            />
+          </UFormField>
         </UForm>
       </template>
       <template #footer>

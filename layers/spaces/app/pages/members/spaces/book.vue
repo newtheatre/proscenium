@@ -74,6 +74,15 @@ watch(() => form.purposeId, () => {
   if (!purpose.value?.mayRepeat) form.repeat = false
 })
 
+// B4: "Book again" from a booking moved aside fills in what it was for and where, but no time.
+interface Again { booking: { purposeId: string, productionId: string | null, bookableId: string, title: string, attendees: number | null, notes: string | null } }
+const again = one(route.query.again)
+const before = again ? await $api<Again>(`/api/spaces/bookings/${encodeURIComponent(again)}`).catch(() => null) : null
+if (before) {
+  const b = before.booking
+  Object.assign(form, { purposeId: b.purposeId, productionId: b.productionId ?? NONE, bookableId: b.bookableId, title: b.title, attendees: b.attendees, notes: b.notes ?? '' })
+}
+
 function timeOf(value: string) {
   try { return value ? parseTime(value) : undefined }
   catch { return undefined }

@@ -38,10 +38,10 @@ defineModule({
 | Module | Figures (all `core.measure`) | Status |
 | --- | --- | --- |
 | Box office | `tickets-sold`, `tickets-comp`, `tickets-issued`, `admitted`, `capacity` (level), `capacity-filled` (ratio of issued over capacity), `gross`, `refunds`, `net`, `net-of-vat`, `orders`, `bookers` (distinct); by performance, production, season, venue, day, month, `box-office.ticket-type`, `box-office.channel` | One Box office amendment story, BO-76 (Integration ruling R3-19); door headcount figures are BO-74; Productions reads `gross`, `net-of-vat` and `tickets-sold` for royalty returns |
-| Payments | `takings` by `payments.method-account` and till; `refunds-paid` | Through Integration |
-| Finance | `income` and `deferred-income` from sealed postings, by production, performance and `finance.account-kind` | Through Integration; Finance's statement screen stays |
+| Payments | `takings` by `payments.method-account` and till; `refunds-paid` | Built (REP-20): ledger spec part 13 |
+| Finance | `income` and `deferred-income` from sealed postings, by production, performance and `finance.account-kind` | Built (REP-20), with the ready-made Per-show finance: ledger spec part 13; Finance's statement screen stays |
 | Bar | `bar.takings`, `bar.items-sold`, `bar.wastage-value`, `bar.tabs-owed` (level); by performance, day, month, `bar.category`, `bar.price-list`, `bar.outlet` | Replaces the later point `bar.report` (change to the Bar spec, below) |
-| Front of house | `shifts`, `shifts-filled`, `minutes-worked` (from `minutes_worked`), `no-shows`, `incidents` by `front-of-house.incident-kind` and severity, `volunteers` (distinct) | Through Integration; absorbs FH-45 |
+| Front of house | `shifts`, `shifts-filled`, `shifts-unfilled`, `time-worked` (from `minutes_worked`), `no-shows`, `incidents` by `front-of-house.incident-kind`, `front-of-house.severity` and `front-of-house.incident-category`, `volunteers` (distinct); ready-made Volunteers and Incidents | Built (REP-19); absorbs FH-45 |
 | Training | `training.holders` (level, by competency), `training.lapsing`, `training.completions` (by `training.route-kind`), `training.session-attendance` (by `training.place-outcome`), `training.quiz-first-attempts`, `training.quiz-first-passes`, ratio `training.quiz-pass-rate` | Agreed with the Training (amended) thread |
 | Membership | `membership.holders` (level, by scheme), `membership.joiners`, `membership.renewals`, `membership.lapsed` | Through Integration; absorbs MEM-50 |
 | Communications | `communications.notices-sent`, `bounced`, `complained`, `unsubscribed` | Through Integration, later |

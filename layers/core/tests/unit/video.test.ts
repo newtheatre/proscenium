@@ -1,7 +1,7 @@
 // VL1 (video-host-parse): each host's address forms give the right id and player address; a lookalike
 // host, an address that is not https and anything else are refused.
 import { describe, expect, it } from 'vitest'
-import { parseVideo, playerUrl, watchUrl } from '../../shared/video'
+import { frameSources, parseVideo, playerUrl, watchUrl } from '../../shared/video'
 
 describe('a video address', () => {
   it('reads YouTube, Vimeo and Stream addresses', () => {
@@ -26,5 +26,12 @@ describe('a video address', () => {
     expect(playerUrl({ host: 'vimeo', videoId: '76979871/abc123def0' })).toBe('https://player.vimeo.com/video/76979871?dnt=1&h=abc123def0')
     expect(playerUrl({ host: 'stream', signedToken: 'a.b.c' })).toBe('https://iframe.videodelivery.net/a.b.c')
     expect(watchUrl({ host: 'youtube', videoId: 'dQw4w9WgXcQ' })).toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ')
+  })
+})
+
+describe('a page with players (VL5)', () => {
+  it('lets in only those hosts\' players, once each, and sends nothing without one', () => {
+    expect(frameSources(['stream', 'youtube', 'stream'])).toBe('frame-src \'self\' https://iframe.videodelivery.net https://www.youtube-nocookie.com')
+    expect(frameSources([])).toBeNull()
   })
 })
