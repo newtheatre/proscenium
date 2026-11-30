@@ -1,6 +1,6 @@
 // Keyed digests of addresses (identity part 5): addressDigest normalises as identity does and keys by
 // name; verifiedAddressDigests gives the digests of an account's verified addresses only, and none
-// for an account merged away or disabled.
+// for an account merged away, disabled or erased.
 import { describe, expect, it } from 'vitest'
 import { newId } from '#kit'
 import { env, inContext, rows } from '../../../../../tests/integration/helpers'
@@ -32,13 +32,14 @@ describe('address digests', () => {
     expect(digests).toEqual([await inContext(() => addressDigest('KEPT@example.org', 'bar.tab-receipt'))])
   })
 
-  it('give nothing for an account merged away or disabled', async () => {
+  it('give nothing for an account merged away, disabled or erased', async () => {
     const survivor = await account([])
     const merged = await account([{ to: 'old@example.org', verified: true }])
     const disabled = await account([{ to: 'off@example.org', verified: true }])
+    const erased = await account([{ to: 'gone@example.org', verified: true }])
     await rows('UPDATE core_accounts SET merged_into_id = ? WHERE id = ?', survivor, merged)
     await rows('UPDATE core_accounts SET disabled_at = ? WHERE id = ?', Date.now(), disabled)
-    expect(await inContext(() => verifiedAddressDigests(merged, 'bar.tab-receipt'))).toEqual([])
-    expect(await inContext(() => verifiedAddressDigests(disabled, 'bar.tab-receipt'))).toEqual([])
+    await rows('UPDATE core_accounts SET anonymised_at = ? WHERE id = ?', Date.now(), erased)
+    for (const id of [merged, disabled, erased]) expect(await inContext(() => verifiedAddressDigests(id, 'bar.tab-receipt'))).toEqual([])
   })
 })
