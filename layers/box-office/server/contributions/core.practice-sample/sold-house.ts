@@ -129,6 +129,6 @@ export default definePracticeSample({
     const verdicts = await importShare({ importId: 'practice', bookings: bookings({ cast: cast.slice(0, -1), holder, type, startsAt: { tonight: nights[0]!.starts_at, tomorrow: nights[1]!.starts_at }, seats }) })
     const refused = verdicts.find(v => v.result === 'refused')
     if (refused) refuse('box-office.practice.not-seeded', `Practice booking ${refused.reference} could not be made: ${refused.reason}`, { status: 500 })
-    return memberType ? { memberTicket: memberType } : {}
+    return memberType ? { memberTicket: memberType } : undefined
   },
 })

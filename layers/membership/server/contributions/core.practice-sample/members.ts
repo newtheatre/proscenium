@@ -10,7 +10,7 @@ export default definePracticeSample({
   async seed(unit, { results, startedAt, staffId }) {
     const people = [results.person1, results.person2, results.person3].filter((id): id is string => !!id)
     const schemes = await listSchemes(['open'])
-    if (!people.length || !schemes.length) return {}
+    if (!people.length || !schemes.length) return undefined
     const startsOn = await localDate(startedAt)
     for (const scheme of schemes) {
       for (const accountId of people) await writeActive(unit, { scheme, accountId, origin: 'added', lengthOptionId: null, count: 1, startsOn, addedBy: staffId, welcome: false })
