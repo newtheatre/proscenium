@@ -73,6 +73,7 @@ With no contributor to `companies.guest-issuer`, guest places are recorded and n
 | `forms.field-type` | Forms | A company picker, for calls and hire enquiry forms |
 | `forms.outcome-action` | Forms | "Open a hire enquiry": makes a company (or finds it) and an `enquiry` engagement of kind `hire` from the answers |
 | `communications.audience-source` | Communications | `companies.contacts`, filtered by season, collection, day, space, engagement kind and state, and what contacts are set to receive |
+| `spaces.booking-link` | Spaces | `companies.hires`: a room booking linked to a hire names it (the company and engagement to someone who may view it or is its contact, otherwise "a hire"), and is agreed while the hire is confirmed (as built, 12-build-notes) |
 | `programme-planning.entry-contacts` | Programme planning | Given an entry and company, the contacts set to receive `schedule` |
 | `programme-planning.entry-source` | Programme planning | For a season: engagements with no production yet, for the tray's "From Companies" group |
 | `festival.sheet-section` | Festival | `companies.calls`: a space's get-ins, get-outs and calls for an operating day, with each company's day-of contact (phone only with `companies.contact.view-details`) |
@@ -169,7 +170,7 @@ Slot notices on publishing a season are Programme planning's, not these.
 | With | Need | Proposed |
 | --- | --- | --- |
 | Box office (built) | Contribute to `companies.guest-issuer` | BO-75, through the Integration thread |
-| Spaces | Contributes to `companies.hire-source` (built); treat calls as blockers (later) | Part 9, Q4 |
+| Spaces | Contributes to `companies.hire-source` (built); declares `spaces.booking-link`, which Companies contributes to (built); treat calls as blockers (later) | Part 9, Q4 |
 | Core | `setProductionCompanyName` service | C-68, asked of Festival-ready changes |
 | Foundations | Register the 13 prefixes and CO as a story prefix | Integration thread |
 

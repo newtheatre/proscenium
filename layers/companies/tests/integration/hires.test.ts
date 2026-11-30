@@ -1,11 +1,14 @@
 // CO-14 and rule E3 (part 8, hire-confirm-needs-booking): a hire's room bookings are linked from Spaces;
 // with Spaces on, confirming needs a confirmed one, and with it off calls in a space suffice. The daily
-// task waits for linked bookings to end (E4).
+// task waits for linked bookings to end (E4). Spaces shows the hire on the booking, and warns before a
+// confirmed hire's booking is moved aside.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { createUnit, newId, setClock } from '#kit'
+import { createUnit, newId, setClock, usePoint } from '#kit'
 import type { Actor } from '#kit'
+import type { ChangeImpact } from '#modules/core'
 import { call, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
-import { at, bookable, NOV_24, place, purpose, ready } from '../../../spaces/tests/integration/stage'
+import { at, bookable, coreReq, NOV_24, place, purpose, ready } from '../../../spaces/tests/integration/stage'
+import spacesBookingGet from '../../../spaces/server/api/spaces/bookings/[id]/index.get'
 import companiesPost from '../../server/api/companies/index.post'
 import engagementsPost from '../../server/api/companies/[id]/engagements.post'
 import movePost from '../../server/api/companies/engagements/[id]/[move].post'
@@ -23,9 +26,11 @@ const app = server({
   'POST /api/companies/engagements/:id/bookings': bookingsPost,
   'DELETE /api/companies/engagements/:id/bookings/:booking': bookingDelete,
   'GET /api/companies/engagements/:id/bookings/linkable': linkableGet,
+  'GET /api/spaces/bookings/:id': spacesBookingGet,
 })
 const manager = person(['companies.company.manage', 'companies.engagement.manage', 'spaces.booking.manage'], { name: 'Robin Rooms' })
 const outsider = person(['companies.engagement.manage'], { name: 'Olly Other' })
+const roomsOnly = person(['spaces.booking.manage'], { name: 'Rhea Rooms' })
 
 async function req<T = any>(actor: Actor, method: string, path: string, body?: unknown): Promise<{ status: number, body: T }> {
   const response = await call(app, method, path, { actor, body, headers: { 'idempotency-key': newId('req') } })
@@ -33,12 +38,12 @@ async function req<T = any>(actor: Actor, method: string, path: string, body?: u
 }
 
 let n = 0
-let room: { bookableId: string, purposeId: string }
+let room: { bookableId: string, purposeId: string, venueId: string, spaceId: string }
 beforeAll(async () => {
   await ready()
   await setModule('companies', true)
-  const { spaceId } = await place()
-  room = { bookableId: (await bookable({ spaceId })).id, purposeId: await purpose() }
+  const { venueId, spaceId } = await place()
+  room = { bookableId: (await bookable({ spaceId })).id, purposeId: await purpose(), venueId, spaceId }
 })
 afterAll(async () => {
   setClock(NOV_24)
@@ -61,6 +66,32 @@ async function booking(state: string, from = at(18), to = at(23)) {
 const link = (actor: Actor, engagementId: string, bookingId: string) => req(actor, 'POST', `/api/companies/engagements/${engagementId}/bookings`, { bookingId })
 const confirm = (id: string) => req(manager, 'POST', `/api/companies/engagements/${id}/confirm`, {})
 const state = async (id: string) => (await rows<{ state: string }>('SELECT state FROM companies_engagements WHERE id = ?', id))[0]!.state
+
+describe('a hire\'s booking in Spaces (CO-14)', () => {
+  it('names the hire on the booking to those who may see it, and warns once the hire is confirmed', async () => {
+    const id = await hire()
+    const bookingId = await booking('confirmed')
+    expect((await link(manager, id, bookingId)).status).toBe(200)
+    const seen = async (who: Actor) => (await req(who, 'GET', `/api/spaces/bookings/${bookingId}`)).body.booking.links
+    const title = (await rows<{ title: string }>('SELECT title FROM companies_engagements WHERE id = ?', id))[0]!.title
+    const company = (await rows<{ name: string }>('SELECT c.name FROM companies_companies c JOIN companies_engagements e ON e.company_id = c.id WHERE e.id = ?', id))[0]!.name
+    expect(await seen(manager)).toEqual([{ bookingId, what: `${company}'s hire (${title})`, to: `/console/companies/engagements/${id}`, agreed: false }])
+    expect(await seen(roomsOnly)).toEqual([{ bookingId, what: 'a hire', to: null, agreed: false }])
+
+    expect((await confirm(id)).status).toBe(200)
+    expect(await seen(manager)).toMatchObject([{ agreed: true }])
+
+    const production = await coreReq('POST', '/api/core/productions', { title: 'In the way', kind: 'own' })
+    const show = await coreReq('POST', `/api/core/productions/${production.body.id}/performances`, { venueId: room.venueId, spaceId: room.spaceId, startsAt: at(19) })
+    expect(show.status, JSON.stringify(show.body)).toBe(200)
+    const lines = await inContext(async () => {
+      const out: string[] = []
+      for (const { value } of await usePoint<ChangeImpact>('core.change-impact')) out.push(...await value.impact({ record: { type: 'core.performance', id: show.body.id }, kind: 'reschedule', to: { startsAt: at(19), endsAt: at(21) } }, manager))
+      return out
+    })
+    expect(lines).toContain(`One of them is for ${company}'s hire (${title}), already confirmed: tell them before you go ahead.`)
+  })
+})
 
 describe('hire bookings (CO-14, E3)', () => {
   it('needs a confirmed linked booking to confirm while Spaces is on', async () => {

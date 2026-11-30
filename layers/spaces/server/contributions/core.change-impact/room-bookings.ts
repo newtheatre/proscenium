@@ -4,13 +4,14 @@
 import { sql } from 'drizzle-orm'
 import { first, wordsFrom } from '#kit'
 import type { ChangeImpact } from '#modules/core'
-import { displacedCount } from '../../displace'
+import { displacedCount, displacedIds } from '../../displace'
+import { bookingLinks } from '../../links'
 import catalogue from '../../../i18n/en-GB.json'
 
 const say = wordsFrom(catalogue)
 
 export default {
-  async impact(change) {
+  async impact(change, actor) {
     if (change.record.type === 'core.space' && change.kind === 'space.managed') {
       if (change.to?.managed !== false) return []
       const { bookings } = await displacedCount(sql`b.bookable_id IN (SELECT id FROM spaces_bookables WHERE kind = 'space' AND space_id = ${change.record.id})`)
@@ -22,10 +23,13 @@ export default {
     const spaceId = change.to?.spaceId ?? now.space_id
     const from = change.to?.startsAt ?? now.starts_at
     const to = change.to?.endsAt ?? now.ends_at
-    const counted = await displacedCount(sql`b.bookable_id IN (SELECT id FROM spaces_bookables WHERE kind = 'space' AND space_id = ${spaceId}) AND b.starts_at < ${to} AND b.ends_at > ${from}`)
+    const where = sql`b.bookable_id IN (SELECT id FROM spaces_bookables WHERE kind = 'space' AND space_id = ${spaceId}) AND b.starts_at < ${to} AND b.ends_at > ${from}`
+    const counted = await displacedCount(where)
+    const agreed = counted.bookings || counted.requests ? (await bookingLinks(await displacedIds(where), actor)).filter(l => l.agreed) : []
     return [
       ...(counted.bookings ? [say('spaces.impact.bookings', { count: counted.bookings })] : []),
       ...(counted.requests ? [say('spaces.impact.requests', { count: counted.requests })] : []),
+      ...agreed.map(l => say('spaces.impact.agreed', { what: l.what })),
     ]
   },
 } satisfies ChangeImpact

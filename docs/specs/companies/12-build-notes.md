@@ -72,7 +72,8 @@ What the build has settled that the parts above leave open, slice by slice.
 - **E3.** With Spaces on, confirming a hire needs a confirmed linked booking (`companies.engagement.needs-booking`); with it off, calls in a space suffice as before.
 - **E4.** The daily task also waits for every requested, confirmed or done booking linked to the hire to end, so a hire with bookings and no calls completes too. While Spaces is off a hire with bookings linked is left for when it is back on.
 - **Per-hour fee.** The hours are the confirmed and done bookings' when the hire has any, else its calls'.
-- **Not yet:** Spaces does not show that a booking is linked to a hire, so cancelling, moving or bumping it after the hire is confirmed says nothing there (a later slice through Spaces' `core.change-impact`); who may link is question 10.
+- **In Spaces.** Companies contributes `companies.hires` to Spaces' `spaces.booking-link` (Companies now `uses` Spaces). A linked booking's page says "This booking is for Acme Players' hire (Spring gala).", with a link to the engagement for staff who may view it or to Your engagement for its contacts; anyone else reads "a hire". Once the hire is confirmed the line is a warning, repeated in the move and cancel dialogs, and a performance rescheduled or moved over the booking adds a line to core's change confirmation. It warns and never refuses.
+- **Not yet:** who may link is question 10.
 
 ## Your engagement (CO-20)
 

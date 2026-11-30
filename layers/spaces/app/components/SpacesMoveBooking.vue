@@ -4,8 +4,9 @@
 <script setup lang="ts">
 import { parseDate, parseDateTime, parseTime, toZoned } from '@internationalized/date'
 import { watchDebounced } from '@vueuse/core'
+import type { BookingLink } from './SpacesBookingLinks.vue'
 
-interface Moving { id: string, bookableId: string, purposeId: string, startsAt: number, endsAt: number }
+interface Moving { id: string, bookableId: string, purposeId: string, startsAt: number, endsAt: number, links?: BookingLink[] }
 interface Option { id: string, name: string, venueName: string | null, kind: 'space' | 'resource', external: boolean, override: boolean, purposes: string[] }
 interface Check { outcome: 'confirm' | 'request' | 'refused', rule: string | null, reason: string | null, remedy: string | null, external: boolean, blockers: { kind: string, startsAt: number, endsAt: number, label?: string }[], nearest: { startsAt: number, endsAt: number } | null, overridden: string[], bumps: boolean }
 
@@ -110,6 +111,10 @@ async function save() {
         novalidate
         @submit="save"
       >
+        <SpacesBookingLinks
+          :links="booking.links ?? []"
+          agreed-only
+        />
         <UFormField
           :label="t('spaces.book.room')"
           name="bookableId"
