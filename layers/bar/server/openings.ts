@@ -4,6 +4,13 @@
 import { all, first, newId, nowMs, refuse, useSetting, type UnitView } from '#kit'
 import { notify, operatingDayOf } from '#modules/core'
 
+// The day's performance an opening trades for: the first not yet over, else the last; at the outlet's
+// venue when it has a space. Null on a day with none, as for a social.
+const PERFORMANCE = `(SELECT p.id FROM core_performances p
+   WHERE p.operating_day = ?1 AND p.state IN ('scheduled', 'completed')
+     AND p.venue_id = coalesce((SELECT c.venue_id FROM bar_outlets t JOIN core_spaces c ON c.id = t.space_id WHERE t.id = ?2), p.venue_id)
+   ORDER BY p.ends_at <= ?3, CASE WHEN p.ends_at > ?3 THEN p.starts_at ELSE -p.ends_at END, p.id LIMIT 1)`
+
 /**
  * Starts the outlet's opening in the batch, unless one is already trading: an outlet opens with its
  * first sale or refusal. Answers the opening's id, the one trading now or the one this batch starts.
@@ -13,8 +20,8 @@ export async function ensureOpening(unit: UnitView, outletId: string, by: string
   const id = trading?.id ?? newId('bopn')
   unit.add({
     sql: `INSERT INTO bar_openings (id, outlet_id, performance_id, operating_day, state, opened_by, opened_at, created_at, updated_at)
-          SELECT ?, ?, NULL, ?, 'open', ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM bar_openings WHERE outlet_id = ? AND state = 'open')`,
-    params: [id, outletId, await operatingDayOf(at), by, at, at, at, outletId],
+          SELECT ?4, ?2, ${PERFORMANCE}, ?1, 'open', ?5, ?3, ?3, ?3 WHERE NOT EXISTS (SELECT 1 FROM bar_openings WHERE outlet_id = ?2 AND state = 'open')`,
+    params: [await operatingDayOf(at), outletId, at, id, by],
   })
   return id
 }

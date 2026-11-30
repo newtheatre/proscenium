@@ -1401,5 +1401,8 @@
   "box-office.layouts.standing.own": "This night's own: {what}",
   "box-office.production-tickets.nights": "Each performance",
   "box-office.audience.ticket-holders-of-performance": "Everyone booked for a performance",
-  "box-office.audience.ticket-holders-of-production": "Everyone booked for a production"
+  "box-office.audience.ticket-holders-of-production": "Everyone booked for a production",
+  "box-office.basket.more-time.title": "Your tickets are about to go back on sale.",
+  "box-office.basket.more-time.button.one": "Give me 1 more minute",
+  "box-office.basket.more-time.button.other": "Give me {count} more minutes"
 }

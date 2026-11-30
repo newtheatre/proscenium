@@ -147,5 +147,13 @@
   "bar.ready-made.takings.description": "Bar takings and items sold beside tickets issued and people admitted, by performance.",
   "bar.abilities.sale.discount.label": "Discount a line at the bar till, with a reason",
   "bar.settings.sales.max-discount-percent.label": "Largest discount on a line",
-  "bar.settings.sales.max-discount-percent.help": "The most of a line a seller may take off, as a percentage. 0 switches line discounts off."
+  "bar.settings.sales.max-discount-percent.help": "The most of a line a seller may take off, as a percentage. 0 switches line discounts off.",
+  "bar.record-tabs.performance.label": "Bar",
+  "bar.figures.takings": "Bar takings",
+  "bar.report.section": "Bar",
+  "bar.report.takings": "Bar takings",
+  "bar.report.refusals": "Sales refused at the bar",
+  "bar.records.product": "Bar products",
+  "bar.records.stock-item": "Stock items",
+  "bar.records.sale": "Bar sales"
 }

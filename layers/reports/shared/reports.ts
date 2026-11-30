@@ -90,6 +90,8 @@ export interface ReportView {
   saved: { editable: boolean, basedOn: string | null, shareRole: string | null, archived: boolean } | null
   /** Whether the reader may save reports of their own, so the page offers Save a copy. */
   mayCreate: boolean
+  /** Whether the reader may pin this report to a committee post (REP-26). */
+  mayPin?: boolean
 }
 
 export type FigureAnswer
