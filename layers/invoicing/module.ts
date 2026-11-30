@@ -130,6 +130,8 @@ export default defineModule({
     'core.record-resolver': [{ id: 'invoicing.export-profile', file: 'export-profile' }, { id: 'invoicing.invoice', file: 'invoice' }, { id: 'invoicing.series', file: 'series' }],
     // Money received against an invoice: the receivable is credited and the payment allocated (I-20, I-21).
     'payments.settlement': [{ id: 'invoicing' }],
+    // FIN-07: invoices and bills count by their own tax point, not their postings' dates (I-46).
+    'finance.vat-figures': [{ id: 'invoicing' }],
     // Money paid out for a bill: Creditors debited and the payment allocated (IE-22, IE-23).
     'payments.disbursement': [{ id: 'invoicing' }],
     // The PDF of an issued invoice, made by the server and read by whoever may see the invoice.
