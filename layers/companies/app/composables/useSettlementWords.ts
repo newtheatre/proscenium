@@ -21,7 +21,9 @@ export function useSettlementWords() {
   const balanceWords = (v: SettlementVersion) => v.balanceMinor === 0
     ? t('companies.settlements.balance-none')
     : t(v.balanceMinor > 0 ? 'companies.settlements.balance-to-company' : 'companies.settlements.balance-by-company', { amount: money(Math.abs(v.balanceMinor), v.currency) })
+  /** Who worked a version out, and the version it corrects (S10). */
+  const preparedWords = (v: SettlementVersion) => [v.preparer ? t('companies.settlements.prepared-by', { name: v.preparer }) : null, v.corrects ? t('companies.settlements.corrects', { version: v.corrects }) : null].filter(Boolean).join('. ') || undefined
   const stateBadge = (v: SettlementVersion) => ({ label: t(`companies.settlements.states.${v.state}`), tone: TONES[v.state] })
 
-  return { lineLabel, rounding, balanceWords, stateBadge }
+  return { lineLabel, rounding, balanceWords, preparedWords, stateBadge }
 }
