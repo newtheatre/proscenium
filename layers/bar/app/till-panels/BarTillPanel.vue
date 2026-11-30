@@ -15,6 +15,7 @@
 <script setup lang="ts">
 import { createReusableTemplate, watchDebounced } from '@vueuse/core'
 import { receiptEmail } from '../../server/input'
+import type { SellerVerdict } from '../components/BarSellerNotice.vue'
 import { answerVerdict, itemVerdict, type AllergenFacts, type Verdict } from '../../shared/allergen-verdict'
 import { matrixAnswer } from '../../shared/allergen-matrix'
 
@@ -33,7 +34,7 @@ interface Category { id: string, name: string, colour: string | null, parentId?:
 // asks only whether ID was checked, and a refusal says nothing of its scope.
 // `priceListStandard`, `priceListRestricted` and `priceListAllowed` say which list the till sells from
 // and whether this seller may; `ageCheck.minimumAge` is the legal age, where the server sends it.
-interface Menu { outletId: string, outlet: string, priceListId: string, priceList: string, priceListStandard?: boolean, priceListRestricted?: boolean, priceListAllowed?: boolean, tillLayout?: 'chips' | 'folders' | 'rail', favourites?: string[], allergenStatement?: string | null, categories: Category[], groups?: Group[], ageCheck: { enabled: boolean, challengeAge: number, minimumAge?: number, description: boolean, idTypes?: string[], refusalScope?: boolean } }
+interface Menu { outletId: string, outlet: string, priceListId: string, priceList: string, priceListStandard?: boolean, priceListRestricted?: boolean, priceListAllowed?: boolean, tillLayout?: 'chips' | 'folders' | 'rail', favourites?: string[], allergenStatement?: string | null, categories: Category[], groups?: Group[], ageCheck: { enabled: boolean, challengeAge: number, minimumAge?: number, description: boolean, idTypes?: string[], refusalScope?: boolean }, seller?: SellerVerdict }
 /** A product as one tile: its sizes, cheapest first as the server lists them. */
 interface Tile { key: string, productId: string, name: string, items: Item[], ageRestricted: boolean, fromMinor: number, choices: boolean, colour: string | null }
 interface Outlet { id: string, name: string, kind: string }
@@ -777,6 +778,10 @@ watch([avoid, refused], keep, { deep: true })
       role="status"
     />
 
+    <BarSellerNotice
+      v-if="menu?.seller"
+      :verdict="menu.seller"
+    />
     <BarTabReceiptEmail
       v-if="settling?.kind === 'floating'"
       v-model="receiptTo"

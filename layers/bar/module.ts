@@ -97,6 +97,8 @@ export default defineModule({
     'sale.use-restricted-price-list': ability({ on: 'bar.outlet' }),
     // Close an outlet's opening; the person who opened it may close it.
     'opening.manage': ability({ on: 'bar.outlet' }),
+    // Let a seller who does not meet the outlet's sell requirement sell for this opening; never yourself.
+    'sale.override-requirement': ability({ on: 'bar.outlet', risk: 'privileged' }),
     'settings.manage': ability({ risk: 'privileged' }),
     // The refusals register: reading it, and signing it as checked (which may erase a description).
     // Bar sales: reading them, and asking for a refund of one (approval and sending are Payments').

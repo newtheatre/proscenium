@@ -46,7 +46,10 @@ export const priceInput = z.object({
 export const priceListInput = z.object({ name, restricted: z.boolean().optional(), fallsBack: z.boolean().optional() }).strict()
 export const priceListPatch = priceListInput.partial().extend({ active: z.boolean().optional() }).strict()
 
-export const outletInput = z.object({ name, kind: z.enum(OUTLET_KINDS), priceListId: id.nullable().optional(), spaceId: id.nullable().optional(), stockLocationId: id.nullable().optional(), tillLayout: z.enum(TILL_LAYOUTS).optional(), selfService: z.boolean().optional() }).strict()
+/** A requirement reference from the kit's picker, `<source>:<id>`, which the bar never reads inside (BAR-23). */
+const requirementRef = z.string().trim().regex(/^[a-z][a-z0-9.-]*:.+$/).max(200) // not-policy: a reference's shape and bound
+
+export const outletInput = z.object({ name, kind: z.enum(OUTLET_KINDS), priceListId: id.nullable().optional(), spaceId: id.nullable().optional(), stockLocationId: id.nullable().optional(), tillLayout: z.enum(TILL_LAYOUTS).optional(), selfService: z.boolean().optional(), sellRequirement: requirementRef.nullable().optional() }).strict()
 export const outletPatch = outletInput.partial().extend({ active: z.boolean().optional() }).strict()
 
 // The sizes pinned to the front of an outlet's till, in order. Replaces the whole set.

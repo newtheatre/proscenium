@@ -12,6 +12,7 @@ import { choiceGroups, groupsByProduct, pickInput, priceGroups, resolvePicks, ty
 import { ensureOpening } from './openings'
 import type { SoldLine, SoldPick } from './stock'
 import { ID_TYPES, saleLineChoices, saleLines } from './db/schema'
+import { requireSeller } from './sell-requirement'
 
 const MAX_LINES = 50 // not-policy: one basket's lines, far beyond a round of drinks
 const MAX_QUANTITY = 99 // not-policy: one line's quantity
@@ -162,6 +163,7 @@ export async function writeBasket(unit: UnitView, value: unknown, how: { priced?
   const self = how.channel === 'self'
   if (self) await requireAbility(actor, 'bar.tab.hold')
   else await requireAbility(actor, 'bar.sale.sell', ['bar.outlet', input.outletId])
+  if (!self) await requireSeller(input.outletId, actor)
   const answer = self ? (how.attested ? 'self_attested' as const : undefined) : input.ageCheck
   const { outlet, priceListId, lines, totalMinor: listMinor } = await priced(input)
   // A restricted list (committee prices) is sold from only by someone allowed to.
