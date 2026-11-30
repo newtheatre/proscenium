@@ -146,7 +146,7 @@ A content block a body may use: a name, its properties, an email rendering and a
 | communications.subscription.already | Transactional | Audience | none | email | prompt | Shipped wording |
 | communications.subscription.preferences | Transactional | Audience | none | email | prompt | Shipped wording |
 | communications.campaign.test | Transactional | Members | none | email | prompt | From the campaign |
-| communications.campaign.finished | Optional | Members | core's staff topic | inbox, email | prompt | Shipped wording |
+| communications.campaign.finished | Optional | Members | core's staff topic; until core has one, `communications.campaign-results` | inbox, email | prompt | Shipped wording |
 | communications.campaign.review-requested | Optional | Members | core's staff topic | inbox, email | prompt | Shipped wording |
 | communications.import.finished | Optional | Members | core's staff topic | inbox | prompt | Shipped wording |
 

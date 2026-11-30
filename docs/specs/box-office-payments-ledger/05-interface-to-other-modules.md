@@ -38,6 +38,7 @@ Every service that writes takes the caller's unit of work and adds statements to
 | `answerAttempt(unit, attemptId, answer, source)` | write | Records an answer in the caller's unit of work: the webhook job, the reconcile task or the attest route creates it. If the answer completes the intent, every part's settle handler adds to the same unit |
 | `requestRefund(unit, { partId, attemptId, amount, requestedBy })` | write | Adds a refund of one part in `requested`, or `approved` when the stored limit allows one step |
 | `intentStatus(intentId)` | read | State, amounts paid and refunded by part, and whether anything is pending or unknown |
+| `openIntentOf(owner)` | read | The open intent taking money for an owner's record, or null; there is at most one. Added for Invoices' card payment (IE-12) |
 | `methodsFor(channel)` | read | The payment methods on offer, from active provider accounts and their capabilities |
 | `openSession(unit, …)`, `closeSession(unit, …)` | write | Till sessions |
 | `recordDisbursement(unit, { owner: { module, record }, amountMinor, method, paidOn, reference?, payeeId? })` | write | Records money already paid out against the owner's record (P-A1): calls the owner's `payments.disbursement` handler and posts one transfer with the purpose `disbursement`. Never sends money |

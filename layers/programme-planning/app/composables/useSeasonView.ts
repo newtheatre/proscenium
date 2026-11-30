@@ -19,9 +19,10 @@ export async function useSeasonView(planId: () => string | undefined, key: Ref<s
   const { data: offered, refresh: refreshSlots } = slotsRead
   const slots = computed(() => offered.value?.slots ?? [])
   const slotting = ref(false)
-  const slotEntry = ref<{ id: string, title: string } | null>(null)
-  function toSlot(entry: { id: string, title: string }) {
-    slotEntry.value = { id: entry.id, title: entry.title }
+  const slotEntry = ref<{ id: string, title: string, pencil: boolean } | null>(null)
+  // A candidate is pencilled in the slot; an accepted entry is placed in it.
+  function toSlot(entry: { id: string, title: string, state: string }) {
+    slotEntry.value = { id: entry.id, title: entry.title, pencil: entry.state === 'candidate' }
     slotting.value = true
   }
   return { view, views, showView, season, seasonStatus, seasonError, refreshSeason, slots, refreshSlots, slotting, slotEntry, toSlot }

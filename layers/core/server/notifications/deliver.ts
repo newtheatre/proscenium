@@ -11,6 +11,7 @@ import { DOMAIN_CODES, MailError, useMailer } from './mailer'
 import { hasLink, linkPath, render, type VariableKind } from './render'
 import { sendingDomain, senderFor, theatreName } from './send'
 import { declaredType, SEND_TO } from './notify'
+import { wordsFor } from './content'
 import { suppressedAddresses } from './suppression'
 
 interface DueRow {
@@ -136,14 +137,20 @@ export async function sendDeliveries(deliveryIds: readonly string[], unit: UnitV
       continue
     }
     const { type } = found
-    const wording = type.wording[row.locale] ?? type.wording['en-GB']!
     // A sealed value, such as a sign-in link, never shows in a practice outbox (O3).
-    const values = { ...JSON.parse(row.payload!), ...(isPractice() ? Object.fromEntries(Object.keys(opened).map(k => [k, PRACTICE_SEALED])) : opened) }
-    const locale = type.wording[row.locale] ? row.locale : 'en-GB'
-    const action = await actionFor(type, wording, locale, values)
-    const message = render(wording, { values, kinds: type.variables, accent: brand.light.link, dark: brand.dark, lang: locale, theatre, footer, action })
-    const sender = (row.sender_key ? await senderByKey(row.sender_key, domain) : undefined) ?? await senderFor(type.topic ?? 'transactional', domain)
+    const payload = { ...JSON.parse(row.payload!), ...(isPractice() ? Object.fromEntries(Object.keys(opened).map(k => [k, PRACTICE_SEALED])) : opened) }
     try {
+      // N1: a resolver's failure is a failed attempt like the mailer's, so it is retried.
+      const words = await wordsFor(type, found.module, { payload, accountId: row.account_id, locale: row.locale })
+      if (!words) {
+        await (await settle(row.id, { state: 'skipped', reason: 'erased' })).commit()
+        counts.skipped++
+        continue
+      }
+      const { wording, values, kinds, locale } = words
+      const action = await actionFor({ link: type.link, variables: kinds }, wording, locale, values)
+      const message = render(wording, { values, kinds, accent: brand.light.link, dark: brand.dark, lang: locale, theatre, footer, action, preheader: words.preheader })
+      const sender = (row.sender_key ? await senderByKey(row.sender_key, domain) : undefined) ?? await senderFor(type.topic ?? 'transactional', domain)
       const result = await useMailer()({ from: { name: sender.name, email: sender.email }, to: address, replyTo: sender.replyTo, ...message, headers: { 'X-Entity-Ref-ID': row.id } })
       await (await settle(row.id, { state: 'sent', providerRef: result.messageId })).commit()
       counts.sent++

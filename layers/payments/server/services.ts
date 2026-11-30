@@ -1,7 +1,7 @@
 // What other modules may import as #modules/payments (Box office specification, part 4). Writes
 // take the caller's unit of work and never commit, except recording an answer, which commits its own
 // unit so that an owner's refusal can be turned into the unfulfilled batch.
-export { createIntent, collect, cancelIntent, intentStatus } from './intents'
+export { createIntent, collect, cancelIntent, intentStatus, openIntentOf } from './intents'
 export type { IntentInput, PartInput, IntentStatus, CollectInput } from './intents'
 export { checkoutOffers, extrasSummary, extraLines } from './checkout-extras'
 export type { ExtraInput } from './checkout-extras'
