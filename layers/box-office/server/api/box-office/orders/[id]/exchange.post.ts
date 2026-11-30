@@ -28,5 +28,7 @@ export default defineRoute({
   if (quote.paid && quote.differenceMinor < 0) await requireAbility(actor, 'box-office.order.refund', ['box-office.order', record!.id!])
   // The message links to the booking, where the new tickets are.
   await fromRequest(event)
-  return exchangeLines(unit.view(), record!.id!, { ...change, by: actor.accountId! })
+  // The new link went to the buyer; staff open the booking by its id.
+  const { token: _, ...made } = await exchangeLines(unit.view(), record!.id!, { ...change, by: actor.accountId! })
+  return made
 })
