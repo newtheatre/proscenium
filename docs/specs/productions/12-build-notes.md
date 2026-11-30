@@ -268,10 +268,16 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
 - `productions.risk-assessment.sign-off` is privileged, as part 6 says. The `technical-manager` preset holds it with `position.manage`, `template.manage` and `report.view`; the key is shared with Spaces' and Festival's presets of the same name.
 - The listener `follow-documents` closes tasks carrying `document:<kind>` when Governance announces `governance.document.signed-off` for a document on the production, and reopens only what it closed on `governance.document.lapsed`. Governance is a soft dependency (`uses`), so with it off a `document:` task shows as not available and never closes.
 
+## Tasks closing from Rehearsals (PD-18)
+
+- The listener `follow-calls` closes tasks carrying `call:<kind slug>` when Rehearsals announces `rehearsals.call.published` for the production, with the call as the rule's source.
+- `rehearsals.call.cancelled` now says `kindRemains`: whether another call of that kind for the production still stands (published or done), worked out by Rehearsals, which owns the calls. Only when none stands does the listener reopen what the rule closed. A task someone reopened by hand waits for the next published call.
+- Rehearsals is a soft dependency (`uses`): with it off a `call:` task shows as not available and never closes.
+- **Tests.** `layers/productions/tests/integration/tasks.test.ts` and Rehearsals' `gate.test.ts`.
+
 ## Not built yet
 
 - The preset roles `production-lead` and `committee-member` of part 6.
-- PD-18's closing from Rehearsals.
 - Reminders for returns and materials due back, and
   overdue materials on the health check (PD-25). The `productions.licensing-return` report (PD-26)
   waits on Reports' `reports.report` point.

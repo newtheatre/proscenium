@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { all, can, first, newId, nowMs, refuse, requireAbility, useSetting } from '#kit'
 import type { Actor, UnitOfWork, UnitView } from '#kit'
 import { ENTRY_KINDS, ENTRY_LIMITS, ENTRY_SHAPES } from '../shared/plans'
-import type { EntryKind, EntryState, PlanState } from '../shared/plans'
+import type { EntryKind, EntryShape, EntryState, PlanState } from '../shared/plans'
 
 export interface Season { id: string, slug: string, name: string, startsOn: string, endsOn: string, state: string }
 export interface Plan { id: string, seasonId: string, state: PlanState, boardFrom: string, boardTo: string, dayStarts: string, dayEnds: string, publishProductions: boolean, publishedAt: number | null, version: number }
@@ -17,6 +17,7 @@ export interface Entry {
   productionId: string | null
   categoryTermId: string | null
   minutes: number | null
+  shape: EntryShape
   getInMinutes: number
   getOutMinutes: number
   performancesWanted: number
@@ -80,7 +81,7 @@ const PLACED = `(SELECT count(*) FROM programme_planning_placements pl JOIN core
 /** Rule W9: an accepted or candidate entry with fewer placements than it wants stays in the tray, accepted first. */
 export async function entriesOf(planId: string): Promise<Entry[]> {
   const rows = await all<Omit<Entry, 'inTray'>>(`SELECT e.id, coalesce(p.title, e.title) AS title, e.kind, e.state, e.source, e.production_id AS productionId,
-      coalesce(p.category_term_id, e.category_term_id) AS categoryTermId, coalesce(p.running_minutes, e.minutes) AS minutes,
+      coalesce(p.category_term_id, e.category_term_id) AS categoryTermId, coalesce(p.running_minutes, e.minutes) AS minutes, e.shape,
       e.get_in_minutes AS getInMinutes, e.get_out_minutes AS getOutMinutes, e.performances_wanted AS performancesWanted, ${PLACED} AS placed
     FROM programme_planning_entries e LEFT JOIN core_productions p ON p.id = e.production_id
     WHERE e.plan_id = ?

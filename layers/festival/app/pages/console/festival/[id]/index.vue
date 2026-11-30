@@ -1,5 +1,5 @@
 <!-- A festival (C2): its life cycle as the primary action, then its days, timetable columns, opening,
-     words and visitor information, each section saved on its own. A previewer reads it unchanged. -->
+     words, visitor information and map, each section saved on its own. A previewer reads it unchanged. -->
 <script setup lang="ts">
 import type { FestivalView } from '../../../../../shared/festival'
 
@@ -98,6 +98,16 @@ useSeoMeta({ title: () => data.value?.season.name ?? t('festival.navigation.fest
             <FestivalDetailsForm
               :festival="data"
               :part="part"
+              :disabled="readOnly"
+              @saved="refresh()"
+            />
+          </PageSection>
+          <PageSection
+            :title="t('festival.map.title')"
+            :description="t('festival.map.description')"
+          >
+            <FestivalMapForm
+              :festival="data"
               :disabled="readOnly"
               @saved="refresh()"
             />

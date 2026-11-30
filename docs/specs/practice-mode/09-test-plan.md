@@ -66,7 +66,7 @@ workerd:
 | 1 | The whole bundle applies through the kit's own runner; the store's tables, indexes, triggers and FTS5 tables match D1's exactly (680 objects, about 175 ms locally) |
 | 2 | A 20-statement unit whose last guard fails leaves no row, audit entry or event; the same unit with every guard holding commits whole; `meta.changes` counts as D1's does |
 | 3 | An update or delete of `core_audit` is refused by its append-only trigger |
-| 6 | 50 stores made at once all succeed and each sees only its own rows; the real database gains nothing |
+| 6 | 50 stores made at once all succeed and each sees only its own rows; the real database gains nothing. Each store takes one small table rather than the bundle (30 November 2026): workerd runs every store on one thread, so fifty bundles queued for over a minute on CI and grew with every migration, and run 1 already proves the bundle |
 
 Still owed before the gate closes, on a deployed Worker: run 4 (needs the first-release sample sets)
 and run 5 (needs the desk sale's requests), and runs 1 and 6 timed there. The `PRACTICE` binding is
