@@ -578,5 +578,9 @@
   "productions.abilities.risk-assessment.sign-off.label": "Sign off a production's risk assessment",
   "productions.document-kinds.risk-assessment": "Risk assessment",
   "productions.document-kinds.licence-agreement": "Licence agreement",
-  "productions.schedule.kinds.meeting": "Meeting"
+  "productions.schedule.kinds.meeting": "Meeting",
+  "productions.returns.today": "today",
+  "productions.returns.on": "on {date}",
+  "productions.materials.line": "- {description} (x{quantity}, {production}), due back {date}",
+  "productions.materials.overdue-line": "- {description} (x{quantity}, {production}), overdue since {date}"
 }
