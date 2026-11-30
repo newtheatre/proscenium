@@ -130,6 +130,7 @@ describe('running and sending', () => {
     expect(await sent('reports.scheduled-sent', owner.accountId!)).toBe(1)
     expect(await sent('reports.scheduled-sent', leaver.accountId!)).toBe(0)
     expect(await sent('reports.recipient-skipped', owner.accountId!)).toBe(1)
+    expect(await sent('reports.run-ready', owner.accountId!)).toBe(0)
     const [note] = await rows<{ payload: string }>('SELECT payload FROM core_notifications WHERE type_key = ? AND account_id = ?', 'reports.scheduled-sent', owner.accountId)
     const payload = JSON.parse(note!.payload)
     expect(JSON.stringify(payload)).toContain('Capacity: 40')

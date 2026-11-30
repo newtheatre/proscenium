@@ -24,7 +24,7 @@ describe('online lessons (TR-39, TR-40; O1, O2, O5)', () => {
     const saved = await req(manager, 'PUT', `/api/training/courses/${courseId}/steps/${stepIds[0]}/sections`, {
       sections: [
         { kind: 'content', title: 'Exits', body: 'Know your exits.' },
-        { kind: 'content', title: 'Extinguishers', body: 'Which is which.', videoUrl: 'https://videos.example/fire' },
+        { kind: 'content', title: 'Extinguishers', body: 'Which is which.', videoUrl: 'https://videos.example/fire', videoCaptionNote: 'Captions are in English.' },
         { kind: 'practice', title: 'Try it', scenarioId: 'fire-drill' },
       ],
     })
