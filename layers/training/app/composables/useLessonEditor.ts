@@ -1,6 +1,7 @@
 // K10's drafts (TR-39, O5): a lesson's sections kept here, in order, until "Save" sends them all.
 // A section copied from an earlier version can be marked as changed, so people reach it again.
 import type { LessonDraftView, Section } from '../../server/lessons'
+import type { LessonImages } from '../../server/lesson-images'
 
 export interface SectionDraft {
   key: string
@@ -50,6 +51,10 @@ export function useLessonEditor(courseId: MaybeRefOrGetter<string>, stepId: Mayb
   const editing = ref<SectionDraft | null>(null)
   const previewing = ref<string | null>(null)
   const preview = computed(() => drafts.value.find(d => d.key === previewing.value) ?? drafts.value[0])
+  // Images added since the lesson was read, so the preview shows them before "Save".
+  const added = ref<LessonImages>({})
+  const images = computed<LessonImages>(() => ({ ...lesson.data.value?.images, ...added.value }))
+  const imageAdded = (image: { fileId: string, alt: string }) => { added.value = { ...added.value, [image.fileId]: { url: `/files/${image.fileId}`, alt: image.alt } } }
 
   async function save(): Promise<boolean> {
     refusal.value = null
@@ -69,5 +74,5 @@ export function useLessonEditor(courseId: MaybeRefOrGetter<string>, stepId: Mayb
     }
   }
 
-  return { lesson, drafts, refusal, saving, editing, previewing, preview, put, move, remove, menu, save }
+  return { lesson, drafts, refusal, saving, editing, previewing, preview, images, imageAdded, put, move, remove, menu, save }
 }
