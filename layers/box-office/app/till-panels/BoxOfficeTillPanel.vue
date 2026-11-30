@@ -68,6 +68,9 @@ const performanceId = ref<string | undefined>(performances.value[0]?.performance
 const performance = computed(() => performances.value.find(p => p.performanceId === performanceId.value))
 const choices = computed(() => performances.value.map(p => ({ value: p.performanceId, label: `${p.title}, ${dateTime(p.startsAt)}` })))
 const quantities = ref<Record<string, number>>({})
+// Selling from a staff hold (BO-36): its places count as free in its part of the house.
+const { hold, loadHold, dropHold, heldIn } = useTillHold()
+const holdHere = computed(() => !!hold.value && hold.value.performanceId === performanceId.value)
 const keyOf = (row: { bandId: string, ticketTypeId: string }) => `${row.bandId} ${row.ticketTypeId}`
 // The counter (till proposal): a tile for each kind of ticket in each part of the house, adding
 // one a press; the receipt's steppers take them off again.
@@ -76,7 +79,7 @@ const bands = computed(() => {
   for (const row of performance.value?.rows ?? []) {
     const band = out.find(b => b.bandId === row.bandId)
     if (band) band.rows.push(row)
-    else out.push({ bandId: row.bandId, band: row.band, free: row.free, rows: [row] })
+    else out.push({ bandId: row.bandId, band: row.band, free: row.free + (holdHere.value ? heldIn(row.bandId) : 0), rows: [row] })
   }
   return out
 })
@@ -85,7 +88,7 @@ const takenIn = (bandId: string) => (performance.value?.rows ?? []).filter(r => 
 const naming = computed(() => (performance.value?.rows ?? []).filter(r => r.holder && (quantities.value[keyOf(r)] ?? 0) > 0))
 const lastAdded = ref<string | null>(null)
 function addOne(row: PerformanceRow) {
-  if (takenIn(row.bandId) >= row.free) return
+  if (takenIn(row.bandId) >= row.free + (holdHere.value ? heldIn(row.bandId) : 0)) return
   setQuantity(row, (quantities.value[keyOf(row)] ?? 0) + 1)
   lastAdded.value = keyOf(row)
 }
@@ -159,7 +162,11 @@ function unnamed(row: PerformanceRow): number {
   const quantity = quantities.value[keyOf(row)] ?? 0
   return Array.from({ length: quantity }, (_, n) => !holders.value[keyOf(row)]?.[n] && !references.value[keyOf(row)]?.[n]?.trim()).filter(Boolean).length
 }
+watch(hold, (h) => {
+  if (h && performances.value.some(p => p.performanceId === h.performanceId)) performanceId.value = h.performanceId
+})
 watch(performanceId, () => {
+  if (hold.value && hold.value.performanceId !== performanceId.value) dropHold()
   quantities.value = {}
   references.value = {}
   holders.value = {}
@@ -392,7 +399,7 @@ function say() {
       const named = Array.from({ length: quantity }, (_, n) => (typed[n] ? '' : holders.value[keyOf(r)]?.[n]?.accountId ?? ''))
       return { bandId: r.bandId, ticketTypeId: r.ticketTypeId, quantity, ...(typed.some(Boolean) ? { references: typed } : {}), ...(named.some(Boolean) ? { holders: named } : {}) }
     })
-    tell((lines.length || hasPasses.value) && performance.value ? { performanceId: performance.value.performanceId, lines, admit: admit.value, ...passBody() } : null)
+    tell((lines.length || hasPasses.value) && performance.value ? { performanceId: performance.value.performanceId, lines, admit: admit.value, ...passBody(), ...(holdHere.value ? { fromHold: hold.value!.holdId } : {}) } : null)
     sendReceipt((performance.value?.rows ?? []).filter(r => (quantities.value[keyOf(r)] ?? 0) > 0 && !unnamed(r)))
   }
   else {
@@ -400,7 +407,7 @@ function say() {
     tell(order.value?.state === 'reserved' && order.value.totalMinor > 0 ? { orderId: order.value.orderId, expectedTotalMinor: order.value.totalMinor, admit: admit.value } : null)
   }
 }
-watch([mode, admit, quantities, references, holders, order, exchange, lastAdded, passEntries, passBuys, passCollect], say, { deep: true })
+watch([mode, admit, quantities, references, holders, order, exchange, lastAdded, passEntries, passBuys, passCollect, hold], say, { deep: true })
 // A booking found, or several to pick from, is what the panel shows; with none, it sells walk-up tickets.
 watch([order, matches], () => {
   mode.value = order.value || matches.value.length ? 'collect' : 'sell'
@@ -422,8 +429,9 @@ onMounted(() => {
 let lastSaid = 'null'
 // The till hands back what a sale was for when it picks a payment up after a reload: the
 // performance and how many of each ticket are shown again, as they were.
-async function restore(value: { performanceId?: unknown, lines?: unknown, admit?: unknown, email?: unknown, passes?: unknown, buy?: unknown, collect?: unknown }) {
+async function restore(value: { performanceId?: unknown, lines?: unknown, admit?: unknown, email?: unknown, passes?: unknown, buy?: unknown, collect?: unknown, fromHold?: unknown }) {
   if (typeof value.performanceId !== 'string' || !Array.isArray(value.lines)) return
+  if (typeof value.fromHold === 'string') await loadHold(value.fromHold)
   order.value = null
   matches.value = []
   mode.value = 'sell'
@@ -500,6 +508,8 @@ watch(() => props.settled, (intent) => {
   sold.value = []
   soldRefusal.value = null
   if (intent) void loadSold(intent)
+  // A sale from a hold leaves it fewer places, or none.
+  if (intent && hold.value) void loadHold(hold.value.holdId)
 }, { immediate: true })
 const waitingIn = (o: Sold) => o.lines.filter(l => !l.admitted).length
 async function soldAction(o: Sold, fn: () => Promise<unknown>) {
@@ -1156,8 +1166,15 @@ function clear() {
       >
         {{ t('box-office.screens.panel.no-performances') }}
       </p>
+      <BoxOfficeTillHold
+        v-if="hold"
+        :hold="hold"
+        :here="holdHere"
+        :locked="locked"
+        @stop="dropHold"
+      />
       <section
-        v-else-if="performance"
+        v-if="performances.length && performance"
         class="space-y-4"
         :aria-labelledby="`walk-up-${performance.performanceId}`"
       >

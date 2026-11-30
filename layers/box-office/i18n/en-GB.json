@@ -65,6 +65,7 @@
   "box-office.abilities.ticket-type.override-requirement.label": "Sell tickets for people who qualify, having checked by hand",
   "box-office.abilities.order.view.label": "See an order and its tickets",
   "box-office.abilities.order.sell.label": "Sell tickets at the desk",
+  "box-office.abilities.hold.manage.label": "Hold seats back from sale, and sell from or release a hold",
   "box-office.abilities.order.take-payment.label": "Take payment for a reservation, and change it first",
   "box-office.desk.label": "Tickets",
   "box-office.abilities.order.cancel.label": "Cancel tickets on an order, without refunding them",

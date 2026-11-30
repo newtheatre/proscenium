@@ -418,6 +418,11 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
             @changed="refresh()"
           />
 
+          <BoxOfficeStaffHolds
+            :performance-id="d.performance.id"
+            @changed="refresh()"
+          />
+
           <PageSection
             id="own"
             :title="t('box-office.setup.own.title')"
