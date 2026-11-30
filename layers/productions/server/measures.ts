@@ -4,7 +4,7 @@ import { sql, type SQL } from 'drizzle-orm'
 import { nowMs, today, useDb, useSetting, type Breakdown, type MeasureQuery, type MeasureRow } from '#kit'
 import { isPerformanceBreakdown, keyColumn, measuredPerformances } from '#modules/core'
 
-export const PERFORMANCE_KEYS: Breakdown[] = ['performance', 'production', 'season', 'venue', 'space', 'day', 'month']
+export const PERFORMANCE_KEYS: Breakdown[] = ['performance', 'production', 'season', 'collection', 'venue', 'space', 'day', 'month']
 export const ABILITY = 'productions.report.view'
 const NONE = 'none'
 type Answer = Promise<{ rows: MeasureRow[] } | 'unsupported'>
