@@ -307,8 +307,6 @@
   "festival.works.moved.withdrawn": "{title} is withdrawn.",
   "festival.works.deleted": "{title} is deleted.",
   "festival.works.image-used": "The image is on {title}.",
-  "festival.works.image-refused": "The image could not be used. Try a PNG, JPEG or WebP file.",
-  "festival.works.image-slow": "The image is taking a while to check. Try again in a minute.",
   "festival.works.image-removed": "The image is removed from {title}.",
   "festival.works.state.draft": "Draft",
   "festival.works.state.shown": "Shown",
@@ -415,5 +413,8 @@
   "festival.map.used": "The map is up.",
   "festival.map.removed": "The map is taken down.",
   "festival.map.open-full": "Open the map full size",
-  "festival.site.venue-mark": "In {festival}"
+  "festival.site.venue-mark": "In {festival}",
+  "festival.site.shape-note.theatre": "The public will see the theatre's own front page.",
+  "festival.site.shape-note.festival": "The public will see {festival}'s home as the front page.",
+  "festival.site.shape-note.none": "No festival has days to show yet, so the public will see the theatre's own front page until one does."
 }

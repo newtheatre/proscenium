@@ -1,12 +1,15 @@
 // The console's works list and every change to it, with Nuxt's auto-imports stood in for.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { stubApp } from '../../../../tests/unit/app-stubs'
+import { useDescribedUpload } from '../../../core/app/composables/useDescribedUpload'
 import type { ExhibitionSettings, Work, WorkFields, WorksView } from '../../shared/works'
 import { useFestivalWorks } from '../../app/composables/useFestivalWorks'
-import { useImageUpload } from '../../../core/app/composables/useImageUpload'
 import { usePrintedWorks } from '../../app/composables/usePrintedWorks'
 
-beforeEach(() => vi.stubGlobal('useImageUpload', useImageUpload))
+// The kit's composable, auto-imported in the app.
+beforeEach(() => {
+  vi.stubGlobal('useDescribedUpload', useDescribedUpload)
+})
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.useRealTimers()
@@ -73,12 +76,12 @@ describe('useFestivalWorks', () => {
     vi.stubGlobal('useRefusal', () => ({ toRefusal: (e: unknown) => ({ reason: (e as Error).message }) }))
     const w = await useFestivalWorks('prd_1')
     expect(await w.image(work('a'), new File(['x'], 'a'), '')).toBe(false)
-    expect(app.toasts.at(-1)?.title).toBe('festival.works.image-refused')
+    expect(app.toasts.at(-1)?.title).toBe('core.files.image-refused')
     state = 'pending'
     const slow = w.image(work('a'), new File(['x'], 'a'), '')
     await vi.advanceTimersByTimeAsync(1500 * 20)
     expect(await slow).toBe(false)
-    expect(app.toasts.at(-1)?.title).toBe('festival.works.image-slow')
+    expect(app.toasts.at(-1)?.title).toBe('core.files.image-slow')
   })
 })
 

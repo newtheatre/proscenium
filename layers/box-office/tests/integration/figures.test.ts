@@ -95,6 +95,33 @@ describe('Box office\'s ticket figures', () => {
   })
 })
 
+/** A collection holding these productions, made straight in the database. */
+async function collection(...productionIds: string[]): Promise<string> {
+  const id = newId('cln')
+  await env.DB.prepare("INSERT INTO core_collections (id, slug, name, colour, created_at) VALUES (?, ?, ?, '#336699', 0)").bind(id, id, `Figures ${id}`).run()
+  for (const productionId of productionIds) await env.DB.prepare('INSERT INTO core_collection_productions (collection_id, production_id) VALUES (?, ?)').bind(id, productionId).run()
+  return id
+}
+
+describe('Box office\'s figures by collection', () => {
+  it('breaks tickets, money and capacity down by each collection a production is in, and narrows to one', async () => {
+    const [first, second, empty] = [await collection(h.productionId), await collection(h.productionId), await collection()]
+    const byCollection = (answer: unknown) => (answer as { rows: { keys: { collection?: string } }[] }).rows.filter(r => [first, second].includes(r.keys.collection!))
+    expect(byCollection(await read('tickets-issued', { by: ['collection'] }))).toEqual(expect.arrayContaining([{ keys: { collection: first }, value: 3 }, { keys: { collection: second }, value: 3 }]))
+    expect(byCollection(await read('net', { by: ['collection'] }))).toEqual(expect.arrayContaining([{ keys: { collection: first }, value: 3600, currency: 'GBP' }, { keys: { collection: second }, value: 3600, currency: 'GBP' }]))
+    expect(byCollection(await read('capacity', { by: ['collection', 'performance'] }))).toHaveLength(2)
+    expect(await read('tickets-issued', { scope: { collection: first } })).toEqual({ state: 'ok', rows: [{ keys: {}, value: 3 }] })
+    expect(await read('net', { scope: { collection: empty } })).toEqual({ state: 'ok', rows: [] })
+  })
+
+  it('puts a production in no collection under none', async () => {
+    expect(await read('tickets-issued', { by: ['collection'], scope: { performance: h.performanceId } })).toMatchObject({ state: 'ok' })
+    const other = await house(5, { startsAt: Date.UTC(2026, 10, 21, 19, 30) })
+    await paid(other, 1)
+    expect(await read('tickets-issued', { by: ['collection'], scope: { production: other.productionId } })).toEqual({ state: 'ok', rows: [{ keys: { collection: 'none' }, value: 1 }] })
+  })
+})
+
 describe('Box office\'s money figures', () => {
   it('reads gross, refunds, net and net of VAT from its own accounts', async () => {
     expect(await read('gross')).toEqual({ state: 'ok', rows: [{ keys: {}, value: 4800, currency: 'GBP' }] })

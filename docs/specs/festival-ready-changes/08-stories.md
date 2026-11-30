@@ -79,8 +79,13 @@ while a draft (`core.performance.shape-fixed`). A drop-in is stored with no door
 is refused `core.performance.drop-in-one-day` unless it opens and closes in one operating day. The
 public production page reads "Open 10:00 to 17:00"; what's on already keeps a performance listed
 until it ends (DI6). The console's performance window gains Timed or Drop-in, with "Open from" and
-"Open until". Owed elsewhere: booking emails' wording (Box office, DI4), the calendar feed (C-70,
-DI5) and runs of drop-ins.
+"Open until". Owed elsewhere then: booking emails' wording (Box office, DI4, since built), the
+calendar feed (C-70, DI5) and runs of drop-ins.
+
+DI4 in booking messages (30 November 2026): every Box office message that names a performance
+(confirmation, reservation, release, cancellation, exchange) says a drop-in's time as "Saturday 14
+March 2027, come any time between 10:00 and 17:00" in place of its start, and a confirmation's doors
+line reads its opening time. Tested in `layers/box-office/tests/integration/checkout.test.ts`.
 
 
 C-61 (24 November 2026): `core_performance_line_ups` (migration `performance-line-ups`) holds each
@@ -114,9 +119,11 @@ picker on a production's Details tab, chips on the public production page, and
 `/collections/<slug>`. `/collections`, `/seasons` and `/venues` are now reserved prefixes.
 Differences from the spec: the colour check is that white or near-black text reads on it at 4.5:1
 (chips and timetable blocks carry text), not a check against the brand's surfaces; the ability is
-in the Producer role template, as there is no communications-officer template. Owed: uploading the
-collection's image in the console (the slot `core.collection-image` is declared and the public page
-reads it).
+in the Producer role template, as there is no communications-officer template. The collection's image
+is uploaded on its record page's Details tab (30 November 2026): chosen, described, checked, then put
+to use with `POST /api/core/collections/<id>/image` (a new one sets the old aside, restorable while
+core keeps it) and taken off with `DELETE`; the record's GET answers `image`. The upload helper
+`useDescribedUpload` moved from Festival into the kit for it.
 
 BO-74, the first half (29 November 2026): Box office contributes `festival.headcount` (box-office.door,
 wrapping `headcountFor`), `festival.told-elsewhere` (box-office.ticket-holders: of the planners asked,

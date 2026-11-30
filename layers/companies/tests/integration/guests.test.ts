@@ -1,13 +1,16 @@
 // CO-04, CO-27, CO-28 and BO-75 (part 8, last-guest-place-once): two contacts naming the last guest place
 // at once leave one guest issued complimentary tickets; withdrawing one cancels them and frees the place.
+// CO-26 and CO-29: unnamed places are held in Box office until the deadline, then released or kept.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { newId, setAccessProvider, setClock } from '#kit'
+import { changeSetting, createUnit, newId, setAccessProvider, setClock } from '#kit'
 import type { Actor } from '#kit'
-import { call, person, rows, server, setModule, testAccess } from '../../../../tests/integration/helpers'
+import { call, inContext, person, rows, server, setModule, testAccess } from '../../../../tests/integration/helpers'
 import { house, NOV_16, ready, type House } from '../../../box-office/tests/integration/stage'
 import guestsPost from '../../server/api/companies/allocations/[id]/guests.post'
 import guestsGet from '../../server/api/companies/engagements/[id]/guests.get'
 import withdrawPost from '../../server/api/companies/guests/[id]/withdraw.post'
+import { guestIssuer } from '../../server/guests'
+import guestDeadlines from '../../server/tasks/guest-deadlines'
 
 const app = server({
   'POST /api/companies/allocations/:id/guests': guestsPost,
@@ -16,6 +19,12 @@ const app = server({
 })
 
 let h: House
+
+const setting = (key: string, value: unknown) => inContext(async () => {
+  const unit = createUnit()
+  await changeSetting(unit.view(), key as never, value as never, { reason: 'test' })
+  await unit.commit()
+})
 
 async function req<T = any>(actor: Actor, path: string, body?: unknown): Promise<{ status: number, body: T }> {
   const response = await call(app, body === undefined ? 'GET' : 'POST', path, { actor, body, headers: { 'idempotency-key': newId('req') } })
@@ -109,5 +118,73 @@ describe('withdrawing a guest (CO-28, L4)', () => {
     expect((await req(person([]), `/api/companies/guests/${guestId}/withdraw`, {})).status).toBe(403)
     expect((await req(person(['companies.allocation.manage']), `/api/companies/guests/${guestId}/withdraw`, {})).status).toBe(200)
     setClock(NOV_16)
+  })
+})
+
+const held = (holdRef: string) => rows<{ n: number }>('SELECT count(*) AS n FROM box_office_claims WHERE hold_id = ? AND state = \'held\'', holdRef).then(r => r[0]!.n)
+const claimed = () => rows<{ claimed: number }>('SELECT sum(claimed) AS claimed FROM box_office_pools WHERE performance_id = ?', h.performanceId).then(r => r[0]!.claimed)
+
+/** An allocation whose places are held in Box office, as accepting an agreement makes it (CO-26). */
+async function withHold(places: number, contacts: Actor[], namesDueAt?: number): Promise<{ id: string, engagementId: string, holdRef: string }> {
+  const made = await allocation(places, contacts, namesDueAt)
+  const issuer = await inContext(() => guestIssuer())
+  const holdRef = await inContext(async () => {
+    const unit = createUnit()
+    const { holdRef } = await issuer!.hold(unit.view(), { performanceId: h.performanceId, places, label: 'Guests of Held Company' })
+    unit.add({ sql: 'UPDATE companies_allocations SET hold_ref = ? WHERE id = ?', params: [holdRef, made.id] })
+    await unit.commit()
+    return holdRef
+  })
+  return { ...made, holdRef }
+}
+
+const deadlines = () => inContext(async () => {
+  const unit = createUnit()
+  await guestDeadlines(unit.view(), { dueAt: Date.now() })
+  await unit.commit()
+})
+
+describe('places held until named (CO-26, L1)', () => {
+  it('holds them off sale, moves a named guest\'s places from the hold, and puts a withdrawn one back', async () => {
+    const ada = await account()
+    const { id, holdRef } = await withHold(2, [ada])
+    expect(await held(holdRef)).toBe(2)
+    expect(await claimed()).toBe(2)
+    expect(await rows('SELECT kind, label, order_id FROM box_office_holds WHERE id = ?', holdRef)).toEqual([{ kind: 'staff', label: 'Guests of Held Company', order_id: null }])
+
+    const guestId = (await req(ada, `/api/companies/allocations/${id}/guests`, { name: 'Guest Held', email: 'guest.held@example.org' })).body.guestId
+    expect([await held(holdRef), await claimed()]).toEqual([1, 2])
+    expect((await req(ada, `/api/companies/guests/${guestId}/withdraw`, {})).status).toBe(200)
+    expect([await held(holdRef), await claimed()]).toEqual([2, 2])
+  })
+})
+
+describe('the names deadline (CO-29, L1, L5)', () => {
+  it('reminds the contacts who receive guest places once, then puts unnamed places back on sale at the deadline', async () => {
+    const ada = await account()
+    const { id, holdRef } = await withHold(2, [ada], NOV_16 + 3_600_000)
+    await rows('UPDATE companies_contacts SET receives = \'["guests"]\' WHERE account_id = ?', ada.accountId)
+    await deadlines()
+    await deadlines()
+    expect(await rows('SELECT count(*) AS n FROM core_notifications WHERE type_key = \'companies.guests-due\' AND account_id = ?', ada.accountId)).toEqual([{ n: 1 }])
+
+    setClock(NOV_16 + 3_600_001)
+    await deadlines()
+    expect(await rows('SELECT state FROM companies_allocations WHERE id = ?', id)).toEqual([{ state: 'released' }])
+    expect([await held(holdRef), await claimed()]).toEqual([0, 0])
+    setClock(NOV_16)
+  })
+
+  it('keeps unnamed places held for the box office while keep-unnamed is on', async () => {
+    const { id, holdRef } = await withHold(2, [], NOV_16 - 1)
+    await setting('companies.guests.keep-unnamed', true)
+    try {
+      await deadlines()
+      expect(await rows('SELECT state FROM companies_allocations WHERE id = ?', id)).toEqual([{ state: 'closed' }])
+      expect(await held(holdRef)).toBe(2)
+    }
+    finally {
+      await setting('companies.guests.keep-unnamed', false)
+    }
   })
 })

@@ -21,6 +21,7 @@ export default defineModule({
     // What the Exports screen opens on.
     'exports.default-profile': setting.reference({ record: 'invoicing.export-profile', change, audience: 'staff' }),
     // The profile made when the module is first switched on: the students' union preset makes the union's.
+    'exports.keep-files-for': setting.duration({ default: '400d', min: '30d', max: '3653d', change, audience: 'staff' }),
     'exports.starter': setting.choice({ default: 'journal', options: ['journal', 'union'], change, audience: 'staff' }),
     // Days from issue to due, where the party has none of its own.
     'terms.days': setting.integer({ default: 30, min: 0, max: 120, change, audience: 'staff' }),
@@ -52,6 +53,7 @@ export default defineModule({
 
   records: defineRecords('invoicing', {
     'export-profile': { table: 'invoicing_export_profiles' },
+    'export-schedule': { table: 'invoicing_export_schedules' },
     'invoice': { table: 'invoicing_invoices' },
     'party': { table: 'invoicing_parties' },
     'series': { table: 'invoicing_series' },
@@ -114,6 +116,8 @@ export default defineModule({
   tasks: {
     // Each open invoice's reminders before and after it falls due, once the day's sending time passes (I-31).
     'invoicing.send-reminders': task({ every: '1h' }),
+    // Each scheduled export whose slot has come, once its range may go (IE-30, E-12).
+    'invoicing.send-export-schedules': task({ every: '1h' }),
   },
 
   contributes: {
@@ -139,6 +143,8 @@ export default defineModule({
     'core.record-resolver': [{ id: 'invoicing.export-profile', file: 'export-profile' }, { id: 'invoicing.invoice', file: 'invoice' }, { id: 'invoicing.series', file: 'series' }],
     // Money received against an invoice: the receivable is credited and the payment allocated (I-20, I-21).
     'payments.settlement': [{ id: 'invoicing' }],
+    // FIN-07: invoices and bills count by their own tax point, not their postings' dates (I-46).
+    'finance.vat-figures': [{ id: 'invoicing' }],
     // Money paid out for a bill: Creditors debited and the payment allocated (IE-22, IE-23).
     'payments.disbursement': [{ id: 'invoicing' }],
     // The PDF of an issued invoice, made by the server and read by whoever may see the invoice.
@@ -146,8 +152,10 @@ export default defineModule({
       { id: 'invoicing.invoice-pdf', owner: 'invoicing.invoice', ability: 'invoicing.invoice.view', accepts: ['pdf' as const], limit: 'core.files.document-limit', access: 'record' as const, textClass: 'personal' as const, clean: false, source: 'server' as const },
       // The supplier's own invoice, uploaded with the bill and required before it is submitted (I-11).
       { id: 'invoicing.bill-file', owner: 'invoicing.invoice', ability: 'invoicing.bill.log', accepts: ['pdf' as const, 'png' as const, 'jpeg' as const], limit: 'core.files.document-limit', access: 'record' as const, textClass: 'personal' as const, clean: true, source: 'upload' as const },
+      // A scheduled export's kept file, which its email links to; read only by whoever may take exports (E-13).
+      { id: 'invoicing.export-file', owner: 'invoicing.export-profile', ability: 'invoicing.export.take', accepts: ['csv' as const], limit: 'core.files.document-limit', access: 'record' as const, textClass: 'internal' as const, clean: false, source: 'server' as const },
     ],
-    'core.file-access': [{ id: 'invoicing.invoice', file: 'invoice' }],
+    'core.file-access': [{ id: 'invoicing.invoice', file: 'invoice' }, { id: 'invoicing.export-profile', file: 'export-profile' }],
     'core.notification-type': [{
       id: 'invoicing.invoice',
       category: 'transactional' as const,
@@ -171,6 +179,19 @@ export default defineModule({
         'en-GB': {
           subject: 'Reminder: invoice {{ number }} from {{ theatre }}',
           body: 'This is a reminder that **{{ amount }}** is still to pay on invoice **{{ number }}** from {{ theatre }}, due by {{ due }}.\n\n[See the invoice and how to pay]({{ link }})\n\nIf you have paid in the last few days, thank you, and please ignore this message.',
+        },
+      },
+    }, {
+      // A scheduled export taken, to the office it goes to: a link to the kept file, never the file (E-13).
+      id: 'invoicing.export-scheduled',
+      category: 'transactional' as const,
+      side: 'members' as const,
+      channels: ['email' as const],
+      variables: { profile: 'text' as const, from: 'text' as const, to: 'text' as const, link: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: '{{ profile }} export from {{ theatre }}, {{ from }} to {{ to }}',
+          body: 'The **{{ profile }}** export from {{ theatre }} for {{ from }} to {{ to }} is ready.\n\n[Download the file]({{ link }})\n\nThe link asks you to sign in, and only someone who may take exports can download it.',
         },
       },
     }, {

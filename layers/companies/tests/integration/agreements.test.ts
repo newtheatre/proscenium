@@ -94,6 +94,9 @@ describe('answering (CO-19, A3, A4)', () => {
     const [starts] = await rows<{ starts_at: number }>('SELECT starts_at FROM core_performances WHERE id = ?', s.h.performanceId)
     expect(await rows('SELECT performance_id, places, names_due_at, state FROM companies_allocations WHERE engagement_id = ?', s.engagementId))
       .toEqual([{ performance_id: s.h.performanceId, places: 2, names_due_at: starts!.starts_at - 86_400_000, state: 'open' }])
+    const [{ hold_ref: holdRef }] = await rows<{ hold_ref: string }>('SELECT hold_ref FROM companies_allocations WHERE engagement_id = ?', s.engagementId) as [{ hold_ref: string }]
+    expect(await rows('SELECT h.kind, h.label, count(c.id) AS held FROM box_office_holds h JOIN box_office_claims c ON c.hold_id = h.id AND c.state = \'held\' WHERE h.id = ? GROUP BY h.id', holdRef))
+      .toEqual([{ kind: 'staff', label: 'Guests of Yes Please', held: 2 }])
   })
 
   it('refuses someone who is not a contact, and moves a decline back to enquiry', async () => {
@@ -135,6 +138,7 @@ describe('paper answers and new versions (CO-21, CO-22, A5, A6)', () => {
     await req(s.contact, 'POST', `${s.base}/${v2}/answer`, { answer: 'accepted' })
     expect(await states()).toEqual([{ version: 1, state: 'superseded' }, { version: 2, state: 'accepted' }])
     expect(await rows('SELECT places, named FROM companies_allocations WHERE engagement_id = ?', s.engagementId)).toEqual([{ places: 2, named: 2 }])
+    expect(await rows('SELECT count(*) AS n FROM box_office_claims WHERE state = \'held\' AND hold_id = (SELECT hold_ref FROM companies_allocations WHERE engagement_id = ?)', s.engagementId)).toEqual([{ n: 0 }])
   })
 
   it('withdraws a sent version until it is answered, back to enquiry', async () => {

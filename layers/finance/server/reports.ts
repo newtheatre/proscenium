@@ -135,11 +135,11 @@ export async function exportRows(range: { startsAt: number, endsAt: number }): P
   }))
 }
 
-/** CSV with the quoting spreadsheets expect, and a guard against formulas in a cell. */
+/** CSV with the quoting spreadsheets expect, and a guard against formulas in a cell; a plain negative number is no formula. */
 export function toCsv(rows: readonly Record<string, unknown>[], columns: readonly { key: string, label: string }[]): string {
   const cell = (value: unknown): string => {
     let text = value === null || value === undefined ? '' : String(value)
-    if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`
+    if (/^[=+\-@\t\r]/.test(text) && !/^-\d+(\.\d+)?$/.test(text)) text = `'${text}`
     return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
   }
   const lines = [columns.map(c => cell(c.label)).join(',')]
