@@ -373,7 +373,8 @@ with `choices(limit)`. A pinned mapping whose record has gone grants nothing and
 A fact's `defaults` name its own module's or core's abilities. A module may also offer its own
 abilities to another module's fact with `factOffers: { '<fact>': ['<own ability>'] }` (R3-28), such
 as Rehearsals giving `productions.team-lead` its `rehearsals.schedule.manage`. The fact must belong
-to core or a module listed under `requires`, and the abilities must be the module's own and of risk
+to core or a module listed under `requires` or `uses` (an offer to an absent `uses` module is ignored),
+and the abilities must be the module's own and of risk
 normal; the registry refuses anything else. An offer is additive and made once, when both modules
 are first on, whichever comes last; it is recorded in `core_module_defaults` (kind `offer`, key
 `<module>:<fact>`) and audited, so a mapping the theatre removes is never made again. A `core.navigation` entry

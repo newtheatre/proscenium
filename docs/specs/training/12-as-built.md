@@ -206,3 +206,11 @@ Training contributes `core.calendar-feed` as `training.sessions` (`server/contri
 - **Deviation.** The location is the space's name: spaces have no separate public name.
 
 `tests/integration/calendar-feed.test.ts` covers places, trainers, the waiting list, the window and both kinds of cancelling.
+
+## Default access for members and rostered volunteers (part 6, TR-53), 30 November 2026
+
+Training offers `training.course.view` and `training.place.book` to core's fact `core.member` and to Front of house's `front-of-house.rostered` through `factOffers`, so on a fresh install members, and anyone on a rota who is not a member, can take courses and book places. The rostered offer is made once both modules are on. The kit now lets a module offer abilities to a fact of a module it only `uses`.
+
+- **Deviation.** The rows of part 6 for the roles `technical-manager` and `administrator` are not offered: the kit leaves alone a role whose key already exists, and other modules offer `technical-manager` first. Until roles can be extended, an Owner grants Training's managing abilities.
+
+`tests/integration/defaults.test.ts` checks the three default mappings.
