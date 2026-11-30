@@ -1,15 +1,17 @@
 // REP-18: the Numbers tab on a production, for a person who may read reports there. A grant on one
 // production shows it on that production alone, and its figures read there and nowhere else.
 import { beforeAll, describe, expect, it } from 'vitest'
-import { setClock } from '#kit'
+import { createUnit, setClock } from '#kit'
 import { resetRateLimits } from '#kit/ratelimit'
 import recordTabs from '../../../core/server/api/core/record-tabs.get'
 import oneReport from '../../server/api/reports/definitions/[id]/index.get'
 import readFigure from '../../server/api/reports/figures.get'
-import { call, person, server, setModule } from '../../../../tests/integration/helpers'
+import { createSeason } from '../../../core/server/programme/service'
+import listReports from '../../server/api/reports/definitions/index.get'
+import { call, env, inContext, person, server, setModule } from '../../../../tests/integration/helpers'
 import { house, NOV_16, ready, type House } from '../../../box-office/tests/integration/stage'
 
-const handle = server({ 'GET /api/core/record-tabs': recordTabs, 'GET /api/reports/definitions/:id': oneReport, 'GET /api/reports/figures': readFigure })
+const handle = server({ 'GET /api/reports/definitions': listReports, 'GET /api/core/record-tabs': recordTabs, 'GET /api/reports/definitions/:id': oneReport, 'GET /api/reports/figures': readFigure })
 const SALES = 'box-office.sales-and-attendance'
 let mine: House
 let theirs: House
@@ -47,5 +49,37 @@ describe('the Numbers tab (REP-18)', () => {
     expect(seen.status, JSON.stringify(seen.body)).toBe(200)
     expect(seen.body.columns.map((f: { id: string, readable: boolean }) => [f.id, f.readable])).toContainEqual(['box-office.gross', true])
     expect((await get(`/api/reports/definitions/${SALES}?scope=production:${theirs.productionId}`)).status).toBe(403)
+  })
+})
+
+describe('a season\'s Numbers and the committee\'s reports (REP-18, REP-25)', () => {
+  const reader = person(['reports.report.view', 'box-office.report.view', 'core.production.view'])
+  let seasonId = ''
+  beforeAll(async () => {
+    seasonId = await inContext(async () => {
+      const unit = createUnit()
+      const id = await createSeason(unit.view(), { name: 'Numbers season', startsOn: '2026-09-01', endsOn: '2027-07-31' })
+      await unit.commit()
+      return id
+    }, reader)
+    await env.DB.prepare('UPDATE core_productions SET season_id = ? WHERE id = ?').bind(seasonId, mine.productionId).run()
+  })
+
+  it('shows Numbers on a season to someone who may read reports', async () => {
+    expect((await get(`/api/core/record-tabs?record=core.season&id=${seasonId}`, reader)).body.tabs.map((t: { id: string }) => t.id)).toContain('reports.season')
+    expect((await get(`/api/core/record-tabs?record=core.season&id=${seasonId}`, person(['box-office.report.view']))).body.tabs.map((t: { id: string }) => t.id)).not.toContain('reports.season')
+  })
+  it('reads Season at a glance by production, with Box office\'s figures joining and the Bar\'s left out while it is off', async () => {
+    const seen = await get(`/api/reports/definitions/reports.season?scope=season:${seasonId}`, reader)
+    expect(seen.status, JSON.stringify(seen.body)).toBe(200)
+    expect(seen.body.period).toEqual({ rule: 'scope', from: '2026-09-01', to: '2027-07-31' })
+    const ids = seen.body.columns.map((c: { id: string }) => c.id)
+    expect(ids).toEqual(expect.arrayContaining(['core.performances-count', 'core.capacity-scheduled', 'box-office.tickets-sold', 'box-office.net']))
+    expect(ids).not.toContain('bar.takings')
+    expect(seen.body.breakdowns).toContain('production')
+  })
+  it('lists both committee reports under the year', async () => {
+    const listed = (await get('/api/reports/definitions', reader)).body.reports.filter((r: { area: string }) => r.area === 'year').map((r: { id: string }) => r.id)
+    expect(listed).toEqual(['reports.season', 'reports.year'])
   })
 })

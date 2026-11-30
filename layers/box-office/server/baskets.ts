@@ -20,6 +20,7 @@ import { judgePasses, letGoBaskets, passEntryTypeId, redeemPasses, type JudgedPa
 import { WHEELCHAIR_TYPE } from './prices'
 import { offSaleAt } from './sales-close'
 import { extrasOn, type ExtraLine } from './extras'
+import { extensionOffered } from './basket-extension'
 
 /**
  * `references`, one for each ticket in turn, are typed in place of signing in, such as student IDs
@@ -291,12 +292,14 @@ export interface BasketView {
   passSales: { name: string, priceName: string, amountMinor: number, fresh: boolean, reserveUnpaid: boolean }[]
   /** What rides in its payment beside the tickets, once checkout has begun, such as a gift. */
   extras: ExtraLine[]
+  /** Seconds the one extension would add in the basket's last minute (BO-24), or null when none is on offer. */
+  extendBy: number | null
 }
 
 /** A basket, for whoever holds its token. A lapsed basket holds nothing and says so. */
 export async function basketByToken(orderId: string, token: string): Promise<BasketView | null> {
-  const order = await first<{ id: string, reference: string, state: string, expires_at: number | null, currency: string, total_minor: number, intent_id: string | null }>(
-    'SELECT id, reference, state, expires_at, currency, total_minor, intent_id FROM box_office_orders WHERE id = ? AND basket_token_hash = ?', orderId, await hashOf(token))
+  const order = await first<{ id: string, reference: string, state: string, expires_at: number | null, currency: string, total_minor: number, intent_id: string | null, extended_at: number | null }>(
+    'SELECT id, reference, state, expires_at, currency, total_minor, intent_id, extended_at FROM box_office_orders WHERE id = ? AND basket_token_hash = ?', orderId, await hashOf(token))
   if (!order) return null
   const lapsed = order.state === 'basket' && order.expires_at !== null && order.expires_at <= nowMs()
   const lines = lapsed
@@ -321,6 +324,7 @@ export async function basketByToken(orderId: string, token: string): Promise<Bas
     promo: code && saving > 0 ? { code, savingMinor: saving } : null,
     passSales: lapsed ? [] : (await passSalesOn(order.id)).map(s => ({ name: s.name, priceName: s.priceName, amountMinor: s.amountMinor, fresh: s.fresh, reserveUnpaid: s.reserveUnpaid })),
     extras: await extrasOn(order.intent_id),
+    extendBy: lapsed ? null : await extensionOffered(order),
   }
 }
 
