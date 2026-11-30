@@ -98,8 +98,8 @@ announces `core.line-up.changed`. LU1, LU2 and LU4 are predicates on the stateme
 updating a performance shifts its acts' set times in the same unit. `addCredit` takes `performanceId`
 or `lineUpId`; `listCredits(productionId)` and the public production-wide credits now leave out
 per-performance credits, which `listCredits(productionId, { performanceId })` and each public date's
-`credits` carry. There is no performance page yet, so the console reaches a date's line-up and
-credits from "Line-up and credits" in its menu on the production's Dates tab. The public page lists
+`credits` carry. The console reaches a date's line-up and credits from "Line-up and credits" in its
+menu on the production's Dates tab, and from the performance's own record page (30 November 2026). The public page lists
 announced acts under each date, that date's credits, and "Also appearing in" on an act's own page.
 Removing an act removes its credits; LU5 and LU6 needed no new code (the foreign keys cascade from a
 deleted draft, and `core.production-team` reads every credit).
@@ -132,8 +132,7 @@ booking for the performance), the measures `box-office.headcount-in` (people cou
 undone) and `box-office.walk-ups` (the same at timed performances only), and the Tonight hub figure
 `box-office.inside` for drop-in performances, in attention from `box-office.door.full-warning`. A
 `core.tonight-figure` read may now answer null, which leaves the figure off that performance. The
-measures break down by performance, production, season, venue, space, day and month: core's
-performance breakdowns do not yet include collection, so that key waits for them. Out is now offered
+measures break down by performance, production, season, collection, venue, space, day and month. Out is now offered
 on every drop-in performance (HC3), not only once `box-office.door.count-out` is on. The door's
 `festival.sheet-section` comes with Festival's sheets.
 

@@ -43,6 +43,12 @@ export const noticeTypes = [
   },
   {
     ...base,
+    id: 'elections.voting-extended',
+    variables: { id: text, title: text, closes: text, reason: text },
+    wording: words('Voting in {{ title }} now closes on {{ closes }}', 'The returning officer has extended voting in **{{ title }}**. It now closes on {{ closes }}.\n\n{{ reason }}'),
+  },
+  {
+    ...base,
     id: 'elections.cast',
     variables: { id: text, title: text },
     wording: words('You have voted in {{ title }}', 'Your vote in **{{ title }}** is recorded. Nobody, the returning officer included, can see how you voted.'),

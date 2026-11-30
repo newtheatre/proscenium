@@ -42,7 +42,19 @@ The module `elections` is switchable and requires nothing; it uses Membership, G
 - **`election.run` is of normal risk.** A fact's default abilities may not be privileged, and authority to run an election comes only from the returning officer's fact. Appointing one needs `election.manage`, which is privileged.
 - **Abilities land with their stories.** `register.export`, `ballot.export`, `nomination.view` and `nomination.redact` are declared by the slices that use them, since the conformance check refuses an ability nothing requires.
 - **A draft's contest is deleted, not withdrawn,** while it has no nominations; once the notice is out a contest is withdrawn until voting opens.
-- **Editing after the notice.** A scheduled election's details can change (logged as `changed`) until nominations open; an election further on refuses with `elections.election.started`. Extending voting (E7) comes with EL-23.
+- **Editing after the notice.** A scheduled election's details can change (logged as `changed`) until nominations open; an election further on refuses with `elections.election.started`. Extending voting (E7) is its own route, below.
+
+## Extending voting (EL-23)
+
+`POST /api/elections/:id/extend` takes `votingClosesAt` and a `reason`, for `elections.election.run` on the election. It refuses with `elections.voting.not-open` unless the election is in voting and its close has not passed (the clock may not have moved it yet), and with `elections.voting.not-later` unless the new close is later than the current one (E7: never shorter). The update is guarded on the close it read, so two extensions at once cannot both land. The log records `voting-extended` with `from` and `to`, the two closing times, by the returning officer; the audit entry carries the new time. A notice, `elections.voting-extended`, goes in the same unit to everyone entitled now, with the new close in the theatre's time zone and the reason. The clock reads the close each run, so nothing needs rescheduling.
+
+Screen 14 shows **Extend voting** to the returning officer while voting is open, as a dialogue with the new close (it starts at the current one) and the reason. The log tab shows the two times as dates.
+
+### Where this differs
+
+- **"Past the meeting" means any extension where there is a meeting.** E2 puts the meeting inside the voting window, so the close is already at or after it; voting there closes at the meeting with paper in the room (tab 9), and an extension of an election with a meeting is refused with `elections.voting.past-meeting`. The action is not offered on such an election.
+- **The reason is in the notice only.** The log holds numbers and ids only (0011), and part 2 gives the reason no column, so the log keeps the two times and the reason reaches people in the notice.
+- **Part 5's notification types.** `elections.voting-extended` was the first; the rest came with EL-22 (below), and all are declared in `server/notice-types.ts`.
 
 ## Nominations (EL-05, EL-06)
 
@@ -173,7 +185,7 @@ The gate's screens use the kit's page types, and every refusal a voter or candid
 | --- | --- | --- | --- |
 | 12 | Elections | `/console/elections` | Title, state, voting window and turnout; New election for managers |
 | 13 | New election | `/console/elections/new`, and `/console/elections/[id]/edit` | One form (`PageForm`): title, notice, the four timetable times in the theatre's zone, and the quorum. A share is typed as a percentage. It saves a draft and opens it |
-| 14 | Election overview | `/console/elections/[id]` | `PageRecord`: the timetable as a timeline beside the tabs with what happens next, Publish the notice for the returning officer, Change details and Cancel the election (with a reason) for managers |
+| 14 | Election overview | `/console/elections/[id]` | `PageRecord`: the timetable as a timeline beside the tabs with what happens next, Publish the notice and Extend voting for the returning officer, Change details and Cancel the election (with a reason) for managers |
 | 14a | Contests tab | as 14 | Add, change and withdraw (a draft's are deleted) a seat contest or a motion |
 | 14b | Nominations tab | as 14 | Grouped by seat contest; Valid, and Reject with the reason inline |
 | 14d | Count tab | as 14 | Run the count or Recount per contest, the stage table, the tie panel (Draw lots in the app, Record a lot drawn in the room), and Declare once every contest that needs a count has one. Unopposed contests and shows of hands are said to need none |
@@ -214,6 +226,7 @@ Elections declares its notices as `core.notification-type` contributions (`serve
 | Reminder | `elections.voting-reminder` | `elections.reminders.before-close` before voting closes | Those entitled now who have not voted |
 | Voted | `elections.cast` | A paper is cast online | The voter; no choices and no receipt code |
 | Results | `elections.results-declared` | Results are declared | Those entitled now and every nominee whose nomination was decided |
+| Voting extended | `elections.voting-extended` | The returning officer extends voting, with the reason | Those entitled to vote now, in the same unit |
 | Cancelled | `elections.cancelled` | An election whose notice was published is cancelled, with the reason | As results |
 
 A notice to many people goes through the job `elections.send-notices` (bulk lane), one page of 100 at a time, with the list worked out when each page runs, so nobody sees who has not voted. Each notice carries a dedupe key of the notice and the election, so a retried page tells nobody twice. A page whose election has moved past the stage the notice is about sends nothing. The reminder is queued as voting opens to run when it is due, waits again when voting has been extended, and is not sent when it would fall before voting opens or the setting is 0.
