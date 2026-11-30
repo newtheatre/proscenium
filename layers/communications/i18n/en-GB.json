@@ -10,6 +10,8 @@
   "communications.settings.consent.double-opt-in.help": "Someone who signs up without signing in gets an email and joins only once they follow its link. A list can say otherwise.",
   "communications.settings.consent.confirm-window.label": "Time to confirm",
   "communications.settings.consent.confirm-window.help": "How long the link in a confirmation email works. After that the sign-up is forgotten.",
+  "communications.settings.consent.record-retention.label": "Keep consent records for",
+  "communications.settings.consent.record-retention.help": "Counted from when someone leaves a list. After this, the record of what they agreed to and when is deleted, and cannot be got back.",
   "communications.settings.campaigns.recipient-retention.label": "Keep who was sent each message for",
   "communications.settings.campaigns.recipient-retention.help": "After this, the record of who a message went to is deleted. The message and its totals stay.",
   "communications.settings.engine.tranche-size.label": "Messages handed over at a time",
