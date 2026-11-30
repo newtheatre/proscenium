@@ -452,6 +452,8 @@ export const tabs = defineTable('bar_tabs', {
   openedBy: col.account('opened_by', { role: 'actor', onMerge: 'alias' }),
   closedBy: col.account('closed_by', { role: 'actor', onMerge: 'alias', nullable: true }),
   joinedTo: col.ref('bar_tabs', { nullable: true }),
+  // The account merge that joined this tab, so undoing that merge finds it again.
+  joinedByMerge: col.internal(text('joined_by_merge')),
   writeOffReasonTerm: col.ref('core_terms', { nullable: true }),
   openedAt: col.timestamp('opened_at').notNull(),
   closedAt: col.timestamp('closed_at'),
@@ -476,7 +478,7 @@ export const tabs = defineTable('bar_tabs', {
     check('bar_tabs_name', sql`${t.holderName} IS NULL OR length(${t.holderName}) BETWEEN 1 AND 80`),
     check('bar_tabs_limit', sql`${t.limitMinor} IS NULL OR ${t.limitMinor} > 0`),
     check('bar_tabs_total', sql`${t.totalMinor} >= 0`),
-    check('bar_tabs_joined', sql`(${t.state} = 'joined') = (${t.joinedTo} IS NOT NULL)`),
+    check('bar_tabs_joined', sql`(${t.state} = 'joined') = (${t.joinedTo} IS NOT NULL) AND (${t.joinedByMerge} IS NULL OR ${t.state} = 'joined')`),
     check('bar_tabs_written_off', sql`${t.state} <> 'written_off' OR (${t.writeOffReasonTerm} IS NOT NULL AND ${t.closedBy} IS NOT NULL AND ${t.closedBy} <> ${t.openedBy} AND ${t.closedBy} IS NOT ${t.holderAccount})`),
   ],
 })
