@@ -1,0 +1,60 @@
+// A performance and a season have record pages of their own (UI-12): a performance's date, place and
+// line-up, a season's productions, reached from the production's page.
+import { test, expect, type Page } from '@playwright/test'
+import AxeBuilder from '@axe-core/playwright'
+
+const grant = (ability: string) => ({ ability, via: 'test' })
+const as = (actor: object) => ({ extraHTTPHeaders: { 'x-test-actor': JSON.stringify(actor) } })
+const manager = { kind: 'person', accountId: 'acc_recordpages', name: 'Rae Records', assurance: 'strong', reassertedAt: Date.now(), grants: ['core.production.view', 'core.production.create', 'core.production.edit', 'core.performance.schedule', 'core.venue.manage', 'core.season.manage'].map(grant) }
+const RUN = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+let productionId = ''
+let performanceId = ''
+let seasonId = ''
+
+test.beforeAll(async ({ playwright }) => {
+  const owner = { kind: 'person', accountId: 'acc_recordpagesowner', name: 'Record Owner', assurance: 'strong', reassertedAt: Date.now(), grants: [grant('core.settings.manage')] }
+  const settings = await playwright.request.newContext({ baseURL: 'http://localhost:8788', ...as(owner) })
+  expect((await settings.put('/api/core/settings', { data: { changes: [{ key: 'core.locale.time-zone', value: 'Europe/London' }], confirm: true } })).ok()).toBe(true)
+  await settings.dispose()
+  const api = await playwright.request.newContext({ baseURL: 'http://localhost:8788', ...as(manager) })
+  seasonId = (await (await api.post('/api/core/seasons', { data: { name: `Paged Season ${RUN}`, startsOn: '2032-03-01', endsOn: '2032-03-31' } })).json()).id
+  productionId = (await (await api.post('/api/core/productions', { data: { title: `Paged Play ${RUN}`, kind: 'own', seasonId } })).json()).id
+  const venue = await (await api.post('/api/core/venues', { data: { name: `Paged Hall ${RUN}` } })).json()
+  const added = await api.post(`/api/core/productions/${productionId}/performances`, { data: { venueId: venue.venueId, spaceId: venue.spaceId, startsAt: Date.parse('2032-03-12T19:30:00Z'), endsAt: Date.parse('2032-03-12T21:30:00Z') } })
+  expect(added.ok(), await added.text()).toBe(true)
+  performanceId = ((await added.json()) as { id: string }).id
+  await api.dispose()
+})
+test.use(as(manager))
+
+async function visit(page: Page, url: string) {
+  await page.goto(url)
+  await page.waitForFunction(() => (window as unknown as { useNuxtApp?: () => { isHydrating: boolean } }).useNuxtApp?.().isHydrating === false)
+}
+async function noViolations(page: Page) {
+  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
+  expect(results.violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(' | ')}`)).toEqual([])
+}
+
+test('a performance opens from its production\'s Dates tab as a page of its own, with its line-up', async ({ page }) => {
+  await visit(page, `/console/programme/productions/${productionId}?tab=dates`)
+  await page.getByRole('button', { name: /^Actions for / }).first().click()
+  await page.getByRole('menuitem', { name: 'Open' }).click()
+  await expect(page).toHaveURL(new RegExp(`/console/programme/performances/${performanceId}`))
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(`Paged Play ${RUN}`)
+  await expect(page.getByText(`Paged Hall ${RUN}`).first()).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Change on Dates' })).toHaveAttribute('href', `/console/programme/productions/${productionId}?tab=dates`)
+  await noViolations(page)
+  await page.getByRole('tab', { name: 'Line-up and credits' }).click()
+  await expect(page).toHaveURL(/tab=line-up/)
+  await noViolations(page)
+})
+
+test('a season opens from its production\'s facts and lists its productions', async ({ page }) => {
+  await visit(page, `/console/programme/productions/${productionId}`)
+  await page.getByRole('link', { name: `Paged Season ${RUN}` }).click()
+  await expect(page).toHaveURL(new RegExp(`/console/programme/seasons/${seasonId}`))
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(`Paged Season ${RUN}`)
+  await expect(page.getByRole('link', { name: new RegExp(`Paged Play ${RUN}`) })).toHaveAttribute('href', `/console/programme/productions/${productionId}`)
+  await noViolations(page)
+})

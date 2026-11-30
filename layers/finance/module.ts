@@ -13,6 +13,7 @@ export default defineModule({
   manifest: 1,
   since: '0.1.0',
   stability: 'experimental',
+  uses: ['reports'],
 
   settings: defineSettings('finance', {
     'periods.length': setting.choice({ default: 'month', options: ['month', 'quarter'], change, audience: 'staff', onChange: 'confirm' }),
@@ -78,6 +79,21 @@ export default defineModule({
   },
 
   contributes: {
+    // Figures for Reports (REP-20): income and deferred income from sealed postings, by account.
+    'core.measure': [{ id: 'finance.income', file: 'income' }, { id: 'finance.deferred-income', file: 'deferred-income' }],
+    'reports.key': [{ id: 'finance.account-kind', file: 'account-kind' }],
+    'reports.report': [{
+      id: 'finance.per-show',
+      label: 'finance.ready-made.per-show',
+      description: 'finance.ready-made.per-show.description',
+      area: 'money',
+      scope: 'production',
+      period: 'scope',
+      breakdown: 'finance.account-kind',
+      figures: ['finance.income', 'finance.deferred-income'],
+      ability: 'finance.ledger.view',
+      order: 10,
+    }],
     // VAT a module charged or paid, whichever module it was: one balance for the theatre (F-A2).
     'finance.system-account': [
       { id: 'vat-output', name: 'VAT on sales', kind: 'liability' },

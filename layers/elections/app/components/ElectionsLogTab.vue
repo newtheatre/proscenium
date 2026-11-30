@@ -9,8 +9,11 @@ const { t, te } = useT()
 const { dateTime } = useDates()
 const { data, status, error, refresh } = await useAPI<{ log: LogEntry[] }>(`/api/elections/${encodeURIComponent(props.electionId)}/log`, { key: `elections:log:${props.electionId}` })
 
+const TIMES = new Set(['from', 'to'])
 function figure(key: string, value: number | string | null): string {
-  const shown = key === 'role' ? t(`elections.roles.${value}`) : key === 'contest' ? props.contests.find(c => c.id === value)?.title ?? String(value) : String(value)
+  const shown = key === 'role'
+    ? t(`elections.roles.${value}`)
+    : key === 'contest' ? props.contests.find(c => c.id === value)?.title ?? String(value) : TIMES.has(key) ? dateTime(Number(value)) : String(value)
   return te(`elections.log.figures.${key}`) ? t(`elections.log.figures.${key}`, { value: shown }) : `${key}: ${shown}`
 }
 const items = computed(() => (data.value?.log ?? []).map(entry => ({

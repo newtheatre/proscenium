@@ -1,4 +1,4 @@
-<!-- A draft invoice (IE-08, wireframe S2): who it is to, a person with an account or a one-off name
+<!-- A draft invoice (IE-08, wireframe S2): who it is to, a person, a company or a one-off name
      and address, then its lines, each with what it is, how many, the price, the income account and,
      while VAT-registered, the rate. The totals are worked out as the server will, to the penny. -->
 <script setup lang="ts">
@@ -18,11 +18,6 @@ const { form, worked, totals, load, addLine, removeLine, body, missing } = useIn
 watch(() => props.saved, (now) => { if (now) load(now.invoice, now.lines) }, { immediate: true })
 const formEl = useFormRef('formEl')
 const { t, refusal, save, accountItems, taxItems, money, facts } = useDraftEditor(props, totals, body, formEl)
-
-const partyItems = computed(() => [
-  { value: 'one-off', label: t('invoicing.screens.draft.party-one-off') },
-  { value: 'account', label: t('invoicing.screens.draft.party-account') },
-])
 </script>
 
 <template>
@@ -39,35 +34,16 @@ const partyItems = computed(() => [
       :title="t('invoicing.screens.draft.to')"
       first
     >
-      <UFormField
-        name="partyKind"
+      <InvoicingPartyField
+        v-model:kind="form.partyKind"
+        v-model:account-id="form.accountId"
+        v-model:company-id="form.companyId"
+        v-model:name="form.billToName"
         :label="t('invoicing.screens.draft.party')"
-      >
-        <URadioGroup
-          v-model="form.partyKind"
-          :items="partyItems"
-          orientation="horizontal"
-        />
-      </UFormField>
-      <UFormField
-        v-if="form.partyKind === 'account'"
-        name="accountId"
-        :label="t('invoicing.screens.draft.person')"
-        required
-      >
-        <PersonPicker v-model="form.accountId" />
-      </UFormField>
-      <UFormField
-        name="billToName"
-        :label="t('invoicing.screens.draft.name')"
-        :help="form.partyKind === 'account' ? t('invoicing.screens.draft.name-help') : undefined"
-        :required="form.partyKind === 'one-off'"
-      >
-        <UInput
-          v-model="form.billToName"
-          maxlength="120"
-        />
-      </UFormField>
+        :companies="!!choices.companies"
+        :name-label="t('invoicing.screens.draft.name')"
+        :name-help="t('invoicing.screens.draft.name-help')"
+      />
       <UFormField
         name="billToAddress"
         :label="t('invoicing.screens.draft.address')"

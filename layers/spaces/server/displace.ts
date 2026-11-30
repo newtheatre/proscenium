@@ -89,7 +89,7 @@ export async function displace(unit: UnitView, d: Displacement): Promise<{ chang
     const type = to === 'declined' ? 'spaces.request-declined' : to === 'bumped' ? 'spaces.booking-bumped' : 'spaces.booking-cancelled'
     const contact = (await useSetting('spaces.bumping.contact') as string | null) || say('spaces.displace.contact')
     await notify(unit, type, {
-      to: these.map(r => ({ accountId: r.booked_for, variables: { ...words.get(r.id)!, note, ...(to === 'bumped' ? { contact } : {}) }, dedupeKey: `displaced:${r.id}` })),
+      to: these.map(r => ({ accountId: r.booked_for, variables: { ...words.get(r.id)!, note, ...(to === 'bumped' ? { contact, booking: r.id } : {}) }, dedupeKey: `displaced:${r.id}` })),
     })
   }
   return { changed: rows.length, more }
