@@ -89,6 +89,8 @@ export default defineModule({
   tasks: {
     // E4 (CO-17): engagements whose last date has ended complete, with a draft settlement.
     'companies.complete-engagements': task({ dailyAt: '04:30' }),
+    // L1, L5 (CO-29): the reminder about unnamed guest places, and closing them at the deadline.
+    'companies.guest-deadlines': task({ every: '15m' }),
   },
 
   events: {
@@ -186,6 +188,20 @@ export default defineModule({
         'en-GB': {
           subject: 'The settlement for {{ title }} is ready to check',
           body: '{{ theatre }} has worked out the settlement for **{{ title }}**: {{ balance }} owed {{ owed }}.\n\nCheck the figures under Your companies, then agree them or ask a question. Nothing is paid until you answer.\n\n[Open Your companies]({{ link }})',
+        },
+      },
+    }, {
+      // L1 (CO-29): once, remind-before ahead of the deadline, for the contacts who receive guest places.
+      id: 'companies.guests-due',
+      category: 'transactional' as const,
+      side: 'audience' as const,
+      channels: ['email' as const, 'inbox' as const],
+      variables: { title: 'text' as const, count: 'text' as const, when: 'text' as const },
+      link: '/account/companies',
+      wording: {
+        'en-GB': {
+          subject: 'Name your guests for {{ title }} by {{ when }}',
+          body: '{{ theatre }} is keeping guest places for **{{ title }}**, and {{ count }} are not named yet.\n\nName your guests under Your companies by {{ when }}. Their tickets are emailed to them at once. Places still unnamed then go back to the box office.\n\n[Open Your companies]({{ link }})',
         },
       },
     }, {
