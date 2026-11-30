@@ -169,7 +169,7 @@ Where the build departs from, or is narrower than, this specification and the se
 - **Editing** follows the step editor: the sections are drafts in a sortable list (drag by the handle, or the menu's up and down), each added or changed in a dialogue with its kind (text or practice), title, text in Markdown, a video address with where its captions are, or the practice scenario chosen from those practice mode offers. A copied section offers "This section has changed", so people part-way through reach it again (O5). A video address must be a full `https://` address. "Save" sends them all; there can be at most 30.
 - **The preview** shows the chosen section (the one last kept, or picked with "Preview") as M10 draws it, in a frame the width of a phone.
 - **A published version's** lesson is listed with a preview but no handles, menu or Save, under "This version is published, so its lesson cannot change."
-- **Not yet:** images in a section, uploads to Stream and their states (TR-55 to TR-57), and refusing to publish a video without its caption note.
+- **Not yet:** uploads to Stream and their states (TR-55 to TR-57), and refusing to publish a video without its caption note. Images came on 30 November (below).
 
 ## Training's home cards, 28 November 2026
 
@@ -243,3 +243,13 @@ Training offers `training.course.view` and `training.place.book` to core's fact 
 - **Deviation.** The rows of part 6 for the roles `technical-manager` and `administrator` are not offered: the kit leaves alone a role whose key already exists, and other modules offer `technical-manager` first. Until roles can be extended, an Owner grants Training's managing abilities.
 
 `tests/integration/defaults.test.ts` checks the three default mappings.
+
+## Lesson images (K10, TR-39), 30 November 2026
+
+- **In a section's text.** A line `::image <file id>` is an image; the text around it is Markdown as before. K10's section dialogue has "Add an image": a PNG, JPEG or WebP picture and its description, both required, through the kit's `ImageLineDialog`. The line goes at the end of the text, and moving it moves the picture.
+- **Where it is kept.** The picture is a file in core's slot `training.lesson-media`, owned by the course (`training.course`) and attached by `POST /api/training/courses/<id>/images` (`training.course.manage`), so a section carried into the next version keeps its images. Its access is `record`: Training's `core.file-access` contribution for `training.course` lets anyone who may view the course, or manage it, read it.
+- **Checks.** Saving the sections refuses an image line that names anything but one of the course's own ready, described images (`training.section.image`).
+- **How it is drawn.** The lesson read (M10) and the editor's read (K10) carry `images`, each named image's address and description. `TrainingLessonSection` draws the text between image lines as Markdown and each image full width with its description as alt text. The editor's preview shows an image added since the last save before Save.
+- **Shared with Communications.** Communications' image dialogue became the kit's `ImageLineDialog`; its words that were not about email moved to core (`core.image-line.*`).
+
+Integration tests: `layers/training/tests/integration/lesson-images.test.ts`. Unit tests: `layers/training/tests/unit/lesson-images.test.ts`.

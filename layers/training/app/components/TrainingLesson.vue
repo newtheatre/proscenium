@@ -77,7 +77,10 @@ function open(at: number) {
           <h2 class="text-xl font-semibold text-highlighted">
             {{ current.title }}
           </h2>
-          <TrainingLessonSection :section="current" />
+          <TrainingLessonSection
+            :section="current"
+            :images="lesson.data.value?.images ?? {}"
+          />
           <RefusalNotice :refusal="refusal" />
         </article>
         <template

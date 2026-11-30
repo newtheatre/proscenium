@@ -11,7 +11,7 @@ const route = useRoute()
 const id = computed(() => String(route.params.id))
 const stepId = computed(() => String(route.params.step))
 const coursePath = computed(() => `/console/training/courses/${encodeURIComponent(id.value)}`)
-const { lesson, drafts, refusal, saving, editing, previewing, preview, put, move, menu, save } = useLessonEditor(id, stepId)
+const { lesson, drafts, refusal, saving, editing, previewing, preview, images, imageAdded, put, move, menu, save } = useLessonEditor(id, stepId)
 const { data, status, error, refresh } = lesson
 await lesson
 const MAX_SECTIONS = 30 // not-policy: the schema's limit (part 2)
@@ -127,12 +127,17 @@ const describe = (d: SectionDraft) => [t(`training.section-kinds.${d.kind}`), d.
               <h2 class="mb-4 text-xl font-semibold text-highlighted">
                 {{ preview.title }}
               </h2>
-              <TrainingLessonSection :section="previewOf(preview)" />
+              <TrainingLessonSection
+                :section="previewOf(preview)"
+                :images="images"
+              />
             </div>
           </PageSection>
         </div>
         <TrainingSectionDialog
           :section="editing"
+          :course-id="id"
+          @image="imageAdded"
           @done="done"
           @close="editing = null"
         />
