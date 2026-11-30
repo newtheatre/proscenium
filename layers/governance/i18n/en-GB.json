@@ -606,5 +606,7 @@
   "governance.document-form.policy-page": "Follows a policy page",
   "governance.document-form.policy-page-help": "Its versions are the page's own: a change of wording becomes a new version waiting for sign-off.",
   "governance.document-form.policy-page-none": "No page: upload files instead",
-  "governance.document-record.policy-version": "Policy page version {number}"
+  "governance.document-record.policy-version": "Policy page version {number}",
+  "governance.audiences.body-members": "Everyone on a committee",
+  "governance.audiences.post-holders": "Whoever holds a post"
 }
