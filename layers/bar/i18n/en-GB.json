@@ -122,5 +122,6 @@
   "bar.settings.tabs.self-service-restricted.help": "A staff tab holder could then take alcohol on their own word, with nobody checking their age.",
   "bar.settings.retention.tab-names.label": "Keep the names on closed bar tabs for",
   "bar.settings.retention.tab-names.help": "After this, the name and any address on a closed tab are erased. The amounts stay.",
-  "bar.abilities.tab.open.label": "Open bar tabs and add to them at the till"
+  "bar.abilities.tab.open.label": "Open bar tabs and add to them at the till",
+  "bar.abilities.sale.void-any.label": "Void anyone's unpaid bar sale, or take a sale off a tab"
 }

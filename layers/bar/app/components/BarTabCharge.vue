@@ -1,6 +1,7 @@
-<!-- Bar tabs in the till's bar panel (BAR-24): the tabs open at this outlet, each with what it owes,
-     and "Add to tab" instead of taking payment. A tab is opened under a name; with something in the
-     basket it is charged at once. Shown only while tabs are on and the seller may open them. -->
+<!-- Bar tabs in the till's bar panel (BAR-24, BAR-25): the tabs open at this outlet, each with what it
+     owes. With drinks in the sale, "Add to tab" instead of taking payment, and a tab can be opened under
+     a name and charged at once; with none, "Settle", which puts the tab on the till's receipt to pay
+     whole. Shown while tabs are on, to anyone who may sell here; adding and opening need bar.tab.open. -->
 <script setup lang="ts">
 import { openTabInput } from '../../server/input'
 
@@ -13,6 +14,8 @@ const emit = defineEmits<{
   charged: []
   /** The basket needs its age check answered before it can go on a tab. */
   askAge: []
+  /** Pay this tab: the panel puts it on the till's receipt instead of a basket. */
+  settle: [{ id: string, name: string | null, totalMinor: number }]
 }>()
 
 const { t } = useT()
@@ -42,7 +45,7 @@ watch(open, (v) => {
   if (v) void load()
 })
 
-const shown = computed(() => !!data.value?.enabled && data.value.mayOpen)
+const shown = computed(() => !!data.value?.enabled && (data.value.mayOpen || data.value.tabs.length > 0))
 const adding = computed(() => !!props.basket && props.totalMinor > 0)
 const owes = (tab: Tab) => tab.limitMinor ? t('bar.tabs.owes', { total: money(tab.totalMinor), limit: money(tab.limitMinor) }) : money(tab.totalMinor)
 const full = (tab: Tab) => tab.state !== 'open' || (tab.limitMinor !== null && tab.totalMinor + props.totalMinor > tab.limitMinor)
@@ -74,6 +77,10 @@ async function run(work: () => Promise<void>) {
 }
 
 const chargeTo = (tab: Tab) => run(() => charge(tab))
+function settle(tab: Tab) {
+  open.value = false
+  emit('settle', { id: tab.id, name: tab.name, totalMinor: tab.totalMinor })
+}
 const openTab = () => run(async () => {
   const typed = name.value.trim()
   const made = await $api<{ id: string }>('/api/bar/tabs', { method: 'POST', body: { outletId: props.outletId, name: typed } })
@@ -127,15 +134,25 @@ const openTab = () => run(async () => {
               </p>
             </div>
             <UButton
-              v-if="adding"
+              v-if="adding && data.mayOpen"
               :label="t('bar.tabs.add-to', { total: money(totalMinor) })"
               :size="large ? 'xl' : 'md'"
               :disabled="busy || full(tab)"
               @click="chargeTo(tab)"
             />
+            <UButton
+              v-else-if="!adding"
+              color="neutral"
+              variant="outline"
+              :label="tab.state === 'open' ? t('bar.tabs.settle', { total: money(tab.totalMinor) }) : t('bar.tabs.being-paid')"
+              :size="large ? 'xl' : 'md'"
+              :disabled="tab.state !== 'open' || tab.totalMinor === 0"
+              @click="settle(tab)"
+            />
           </li>
         </ul>
         <UForm
+          v-if="data?.mayOpen"
           novalidate
           :state="{ name }"
           :validate="() => bodyErrors(openTabInput, { outletId, name })"

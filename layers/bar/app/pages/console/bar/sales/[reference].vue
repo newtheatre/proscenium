@@ -17,14 +17,30 @@ const { money } = await useMoney()
 const { dateTime, day } = useDates()
 const { toRefusal } = useRefusal()
 const toast = useToast()
+const { confirm } = useConfirm()
 const reference = computed(() => String(route.params.reference))
-const { data, status, error, refresh } = await useAPI<{ sale: Sale, ageChecks: AgeCheck[], canRefund: boolean }>(() => `/api/bar/sales/${reference.value}`, { key: `bar:sale:${reference.value}` })
+const { data, status, error, refresh } = await useAPI<{ sale: Sale, ageChecks: AgeCheck[], canRefund: boolean, canTakeOff?: boolean }>(() => `/api/bar/sales/${reference.value}`, { key: `bar:sale:${reference.value}` })
 const { data: reasons } = await useAPI<{ terms: { id: string, label: string }[] }>('/api/core/vocabularies/bar.refund-reason/terms', { key: 'bar:refund-reasons', default: () => ({ terms: [] }) })
 
 const trail = computed(() => [{ label: t('bar.navigation.sales.label'), to: '/console/bar/sales' }])
 const stateTone = (s: State) => s === 'paid' ? 'success' as const : s === 'void' ? 'neutral' as const : 'warning' as const
 const left = (l: Line) => l.amountMinor - l.reversedMinor
 const refundable = computed(() => data.value?.sale.state === 'paid' && data.value.sale.lines.some(l => left(l) > 0))
+
+// A sale on a tab that should not be there comes off it: void, with what it took back in stock (BAR-25).
+async function takeOff() {
+  const sale = data.value!.sale
+  const ok = await confirm({ verb: t('bar.screens.sale.take-off.verb'), thing: t('bar.screens.sale.take-off.thing', { reference: sale.reference }), consequence: t('bar.screens.sale.take-off.consequence', { amount: money(sale.totalMinor) }), button: t('bar.screens.sale.take-off.button') })
+  if (!ok) return
+  try {
+    await $api(`/api/bar/sales/${sale.reference}/take-off` as string, { method: 'POST', body: {} })
+    toast.add({ title: t('bar.screens.sale.take-off.done', { amount: money(sale.totalMinor) }), color: 'success' })
+    await refresh()
+  }
+  catch (e) {
+    toast.add({ title: toRefusal(e).reason, color: 'error' })
+  }
+}
 
 // The refund panel: per line a quantity, or with "goodwill" an amount; then the reason and the goods.
 const form = ref<{ lines: Record<string, { quantity: number, goodwill: boolean, goodwillMinor: number | null }>, reasonTermId: string | undefined, stockOutcome: 'returned' | 'wasted' | 'none' } | null>(null)
@@ -109,6 +125,14 @@ const reversalText = (r: Reversal) => t(`bar.screens.sale.reversal.${r.state}`, 
         icon="i-lucide-undo-2"
         :label="t('bar.screens.sale.refund')"
         @click="startRefund()"
+      />
+      <UButton
+        v-if="data?.canTakeOff"
+        color="neutral"
+        variant="outline"
+        icon="i-lucide-list-x"
+        :label="t('bar.screens.sale.take-off.button')"
+        @click="takeOff()"
       />
     </template>
     <DataBoundary

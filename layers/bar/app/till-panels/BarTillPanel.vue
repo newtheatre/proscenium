@@ -175,6 +175,22 @@ function undoLast() {
   last.value = null
   if (entry) set(entry, entry.quantity - 1)
 }
+// A bar tab being settled (BAR-25) stands in the panel instead of a basket: the till shows its lines
+// from the server's summary and takes one payment for its whole total.
+const settling = ref<{ id: string, name: string | null, totalMinor: number } | null>(null)
+function settleTab(tab: { id: string, name: string | null, totalMinor: number }) {
+  if (!menu.value) return
+  clear()
+  settling.value = tab
+  const value = { outletId: menu.value.outletId, tabId: tab.id, expectedTotalMinor: tab.totalMinor }
+  lastSaid = JSON.stringify(value)
+  emit('receipt', { lines: [], note: { text: t('bar.tabs.settling', { name: tab.name ?? '' }), icon: 'i-lucide-notebook-pen', action: { label: t('bar.tabs.stop-settling'), run: stopSettling } }, added: null })
+  emit('update:modelValue', value)
+}
+function stopSettling() {
+  settling.value = null
+  send()
+}
 function send() {
   const said = restricted.value && answer.value
   const lastEntry = last.value ? basket.value.get(last.value) : undefined
@@ -223,7 +239,7 @@ const ageUnanswered = computed(() => !!menu.value?.ageCheck.enabled && restricte
 interface Said { outletId: string, clientKey: string, lines: { variantId: string, quantity: number, choices?: Choice[] }[], ageCheck?: typeof answer.value, idType?: string }
 /** Takes up a sale made on a linked device (linked tills): its lines, its key and its age check. */
 function adopt(value: Said) {
-  if (!menu.value || value.outletId !== menu.value.outletId) return
+  if (!menu.value || value.outletId !== menu.value.outletId || !Array.isArray(value.lines)) return
   const items = new Map(cats.value.flatMap(c => c.items.map(i => [i.variantId, i] as const)))
   const next = new Map<string, Entry>()
   for (const l of value.lines) {
@@ -359,6 +375,10 @@ function set(entry: Entry, quantity: number) {
   send()
 }
 function add(i: Item, picks: Choice[] = []) {
+  if (settling.value) {
+    toast.add({ title: t('bar.tabs.settling-first', { name: settling.value.name ?? '' }), color: 'warning' })
+    return
+  }
   const key = keyOf(i, picks)
   const entry = basket.value.get(key) ?? { key, item: i, picks, quantity: 0, unitMinor: unitOf(i, picks), restricted: needsAge(i, picks) }
   set(entry, entry.quantity + 1)
@@ -380,6 +400,8 @@ watch(() => [props.modelValue, props.locked] as const, ([value], [, wasLocked]) 
     return
   }
   if (value === undefined) return
+  // The till emptied the panel: a tab that was being settled is no longer in the sale.
+  settling.value = null
   if (wasLocked) refused.value = null
   if (basket.value.size) {
     clientKey.value = crypto.randomUUID()
@@ -705,6 +727,7 @@ watch([avoid, refused], keep, { deep: true })
           :large="large"
           @charged="newCustomer"
           @ask-age="ask(null, 0)"
+          @settle="settleTab"
         />
         <UButton
           v-if="menu?.ageCheck.enabled"

@@ -134,7 +134,12 @@ export async function refundSale(unit: UnitView, reference: string, input: Refun
   const sale = await saleByReference(reference)
   if (!sale) refuse('core.not-found', 'There is no such bar sale.', { status: 404 })
   if (sale!.state !== 'paid') refuse('bar.refund.not-paid', 'Only a paid bar sale can be refunded.', { status: 409 })
-  const part = await first<{ part_id: string | null }>('SELECT part_id FROM bar_sales WHERE id = ?', sale!.id)
+  // A sale paid through a bar tab is refunded against the tab's part, or the part of the tab it was joined to.
+  const part = await first<{ part_id: string | null }>(
+    `SELECT coalesce(s.part_id, t.part_id, (SELECT j.part_id FROM bar_tabs j WHERE j.id = t.joined_to)) AS part_id
+       FROM bar_sales s LEFT JOIN bar_tabs t ON t.id = s.tab_id WHERE s.id = ?`,
+    sale!.id,
+  )
   if (!part?.part_id) refuse('bar.refund.not-paid', 'Only a paid bar sale can be refunded.', { status: 409 })
 
   const byId = new Map(sale!.lines.map(l => [l.id, l]))
