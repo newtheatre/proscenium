@@ -1,7 +1,7 @@
 // My availability (S1): the days in view, painting strokes as entries or into the pattern, and the
 // person's entries and requests. Asks once per visit whether painting a pattern day means just that day.
 import { today as todayIn } from '@internationalized/date'
-import { addDays, clockOf, DAY_MINUTES, mondayOf, type Commitment, type Day } from '../../shared/grid'
+import { addDays, clockOf, DAY_MINUTES, mondayOf, type Commitment, type Day, type ImportedBlock } from '../../shared/grid'
 import type { Level, Unmarked } from '../../shared/levels'
 
 export type Tool = Level | 'clear'
@@ -67,13 +67,13 @@ export async function useMyAvailability(options: { home?: Ref<string | null> } =
     toast.add({ title: phrase(refusal.reason) ?? t('availability.mine.failed'), description: phrase(refusal.remedy), color: 'error' })
   }
 
-  async function send(s: Stroke, to: Target) {
+  async function send(s: Stroke, to: Target, level: Tool = tool.value) {
     saving.value = true
     try {
       const whole = s.start === 0 && s.end === DAY_MINUTES
       await $api('/api/availability/paint', {
         method: 'POST',
-        body: { date: s.date, from: whole ? null : clockOf(s.start), until: whole ? null : clockOf(s.end), level: tool.value, target: to },
+        body: { date: s.date, from: whole ? null : clockOf(s.start), until: whole ? null : clockOf(s.end), level, target: to },
       })
       await refresh()
     }
@@ -90,6 +90,14 @@ export async function useMyAvailability(options: { home?: Ref<string | null> } =
     if (!patternOn(s.date)) return send(s, 'days')
     if (target.value) return send(s, target.value)
     pending.value = s
+  }
+
+  /** S1: a block from the person's calendar, marked free for its day alone (A4: an entry beats it). */
+  const imported = ref<ImportedBlock | null>(null)
+  async function markFree() {
+    const b = imported.value
+    imported.value = null
+    if (b) await send(b, 'days', 'free')
   }
 
   function choose(to: Target) {
@@ -121,5 +129,5 @@ export async function useMyAvailability(options: { home?: Ref<string | null> } =
     }
   }
 
-  return { data, status, error, refresh, query, heading, go, move, patternOn, patternLabels, tool, target, pending, saving, paint, choose, removeEntry, answer }
+  return { data, status, error, refresh, query, heading, go, move, patternOn, patternLabels, tool, target, pending, saving, paint, choose, removeEntry, answer, imported, markFree }
 }

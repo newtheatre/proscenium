@@ -22,7 +22,7 @@ export function useNoticeEditor(campaign: Ref<CampaignView | null>, saved: () =>
   const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 
   async function redraw() {
-    try { preview.value = await $api<NoticePreview>('/api/communications/campaigns/preview', { method: 'POST', body: words.value }) }
+    try { preview.value = await $api<NoticePreview>('/api/communications/campaigns/preview', { method: 'POST', body: { ...words.value, campaignId: campaign.value?.id ?? null } }) }
     catch { /* the last preview stays; saving will say what is wrong */ }
   }
   watchDebounced(words, redraw, { debounce: PREVIEW_AFTER_MS, deep: true })
@@ -62,5 +62,10 @@ export function useNoticeEditor(campaign: Ref<CampaignView | null>, saved: () =>
     }
   }
 
-  return { words, dirty, preview, saving, testing, refusal, save, sendTest }
+  /** An image block goes at the end of the message, a paragraph of its own; the writer can move the line. */
+  function addImage(line: string) {
+    const body = words.value.body.trimEnd()
+    words.value = { ...words.value, body: body ? `${body}\n\n${line}\n` : `${line}\n` }
+  }
+  return { words, dirty, preview, saving, testing, refusal, save, sendTest, addImage }
 }

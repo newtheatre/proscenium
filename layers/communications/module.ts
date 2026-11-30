@@ -91,6 +91,8 @@ export default defineModule({
     // Notices scheduled or going out, on the console home of whoever may read them.
     'core.home-card': [{ id: 'communications.going-out', home: 'console', ability: 'communications.campaign.read', component: 'CommunicationsGoingOutCard', urgency: 'info', count: 'communications.going-out' }],
     'core.count': [{ id: 'communications.going-out', file: 'going-out' }],
+    // The image block (part 3): public, since a mail client fetches it without signing in, and always described.
+    'core.file-slot': [{ id: 'communications.campaign-image', owner: 'communications.campaign', ability: 'communications.notice.send', many: true, accepts: ['png' as const, 'jpeg' as const, 'webp' as const], limit: 'core.files.image-limit', access: 'public' as const, textClass: 'public' as const, clean: true }],
     // COM-23: notices that stopped moving, lists that cannot work as set up, confirmations not arriving.
     'core.health-check': [
       { id: 'communications.campaigns-stuck', file: 'campaigns-stuck' },

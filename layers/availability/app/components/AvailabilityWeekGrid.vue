@@ -1,9 +1,10 @@
 <!-- The week grid (spec part 5, "How the grid reads"): a column per day, a row per grid step, each
      cell coloured and named by its level. Drag down a day with a mouse, or tap where a stretch starts
      and then where it ends (also Enter on the keyboard); a day's heading paints the whole day.
-     Commitments (A5) lie on top, outlined and locked: painting changes what is stated beneath them. -->
+     Commitments (A5) lie on top, outlined and locked: painting changes what is stated beneath them.
+     A stroke starting on time from the person's own calendar says which block it is (`imported`). -->
 <script setup lang="ts">
-import { clockOf, DAY_MINUTES, pieceAt, rowStarts, type Commitment, type Day } from '../../shared/grid'
+import { clockOf, DAY_MINUTES, importedAt, pieceAt, rowStarts, type Commitment, type Day, type ImportedBlock } from '../../shared/grid'
 import type { ShownLevel } from '../../shared/levels'
 
 const props = defineProps<{
@@ -22,7 +23,7 @@ const props = defineProps<{
   /** What holds the person elsewhere, by date (A5). */
   commitments?: Record<string, Commitment[]>
 }>()
-const emit = defineEmits<{ paint: [stroke: { date: string, start: number, end: number }] }>()
+const emit = defineEmits<{ paint: [stroke: { date: string, start: number, end: number }], imported: [block: ImportedBlock | null] }>()
 const { t } = useT()
 const dates = useDates()
 
@@ -86,11 +87,13 @@ function commit() {
   const [a, b] = [Math.min(s.from, s.to), Math.max(s.from, s.to)]
   emit('paint', { date: props.days[s.day]!.date, start: rows.value[a]!, end: Math.min(rows.value[b]! + props.step, DAY_MINUTES) })
 }
+const noteImported = (day: number, row: number) => emit('imported', importedAt(props.days[day]!, rows.value[row]!))
 function down(event: PointerEvent, day: number, row: number) {
   if (event.pointerType === 'touch' || event.button !== 0 || !columns.value[day]!.open) return
   event.preventDefault()
   dragged.value = true
   stroke.value = { day, from: row, to: row, mode: 'drag' }
+  noteImported(day, row)
   window.addEventListener('pointerup', commit, { once: true })
 }
 function enter(day: number, row: number) {
@@ -109,6 +112,7 @@ function tap(day: number, row: number) {
   }
   else {
     stroke.value = { day, from: row, to: row, mode: 'tap' }
+    noteImported(day, row)
   }
 }
 

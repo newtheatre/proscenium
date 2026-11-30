@@ -12,6 +12,7 @@ const { isDropTarget } = useDroppable({ id: () => dropKey(props.spaceId), elemen
   <section
     ref="el"
     :aria-label="label"
+    :data-drop-target="isDropTarget || undefined"
     class="relative border-s border-default"
     :class="isDropTarget && 'bg-primary/5 ring-2 ring-inset ring-primary/50'"
   >
