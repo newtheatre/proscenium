@@ -143,18 +143,12 @@ async function place(from: number, to: number) {
   const ok = await run(() => $api(`/api/core/collections/${id.value}/productions` as string, { method: 'PUT', body: { productionIds: list.map(x => x.id) } }))
   if (ok) moved.value = t('core.collections.moved', { title: m!.title, place: to + 1, count: list.length })
 }
-async function onHandleKey(event: KeyboardEvent, index: number) {
-  const by = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0
+function onHandleKey(event: KeyboardEvent, index: number): Promise<void> | undefined {
+  const by = handleKeyMove(event)
   if (!by) return
   event.preventDefault()
   const key = members.value[index]!.id
-  const keepFocus = () => document.querySelector<HTMLElement>(`[data-drag-handle="${key}"]`)?.focus()
-  const saving = place(index, index + by)
-  await nextTick()
-  keepFocus()
-  await saving
-  await nextTick()
-  keepFocus()
+  return moveKeepingFocus(key, () => place(index, index + by))
 }
 const memberActions = (m: Member, i: number): DropdownMenuItem[][] => [
   [{ label: t('core.collections.open-production'), icon: 'i-lucide-drama', to: `/console/programme/productions/${m.id}` }],

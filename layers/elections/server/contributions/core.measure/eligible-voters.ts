@@ -6,7 +6,7 @@ export default defineMeasure({
   label: 'elections.measures.eligible-voters',
   unit: 'count',
   combine: 'sum',
-  by: ['elections.election', 'month'],
+  by: ['elections.election', 'month', 'committee-year'],
   ability: 'elections.election.view',
   read: eligibleVoters,
 })
