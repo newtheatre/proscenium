@@ -3,7 +3,7 @@
 // docs/specs/training). Whether a person is trained is worked out from rows and dates when asked.
 // This file grows with the build; it declares what the code so far uses.
 import { z } from 'zod'
-import { ability, defineAbilities, defineFacts, defineModule, defineRecords, defineSettingRules, defineSettings, event, factDecl, job, point, setting, task } from '#kit'
+import { ability, credentialDecl, defineAbilities, defineFacts, defineModule, defineRecords, defineSettingRules, defineSettings, event, factDecl, job, point, setting, task } from '#kit'
 import { tables } from './server/db/schema'
 import { SIGN_OFF_KINDS } from './shared/states'
 
@@ -65,7 +65,22 @@ export default defineModule({
     'retention.records': setting.duration({ default: '1095d', min: '0d', max: '3650d', change, audience: 'staff', onChange: 'confirm' }),
     'retention.evidence': setting.duration({ default: '90d', min: '0d', max: '1095d', change, audience: 'staff', onChange: 'confirm' }),
     'retention.attendance': setting.duration({ default: '730d', min: '30d', max: '3650d', change, audience: 'staff', onChange: 'confirm' }),
+    // Uploaded lesson videos (VD1 to VD9). Saving the account switches Stream on in core.video.player-hosts.
+    'videos.stream-account': setting.text({ unset: true, minLength: 32, maxLength: 32, change, audience: 'staff' }),
+    'videos.max-duration': setting.duration({ default: '30m', min: '1m', max: '6h', change, audience: 'staff' }),
+    'videos.playback-for': setting.duration({ default: '2h', min: '10m', max: '24h', change, audience: 'staff' }),
+    'videos.delete-after': setting.duration({ default: '90d', min: '7d', max: '730d', change, audience: 'staff' }),
   }),
+  // The Videos tab draws them beside the Stream token and the minutes stored (VD9).
+  settingGroups: {
+    videos: { screen: '/admin/modules/training/videos' },
+  },
+  credentials: {
+    // A Cloudflare API token with Stream edit on that account; never a Worker secret (part 6).
+    TRAINING_STREAM_TOKEN: credentialDecl({ needed: 'when-used', manage: 'training.settings.manage', confirm: true }),
+    // Made through Stream's API on the first upload and never shown; playback tokens are signed with it (VD4).
+    TRAINING_STREAM_SIGNING_KEY: credentialDecl({ needed: 'when-used' }),
+  },
   settingRules: defineSettingRules('training', [
     { id: 'warn-inside-validity', check: s => (s['records.warn-before'] as number) < (s['records.default-valid-for'] as number) },
     { id: 'renew-inside-validity', check: s => (s['records.renew-window'] as number) <= (s['records.default-valid-for'] as number) },
@@ -326,6 +341,7 @@ export default defineModule({
       { id: 'training.people', menu: 'console', group: 'training', section: 'everyday', to: '/console/training/people', match: '/console/training/matrix', icon: 'i-lucide-users', ability: 'training.record.view', order: 30 },
       { id: 'training.evidence', menu: 'console', group: 'training', section: 'everyday', to: '/console/training/evidence', match: '/console/training/evidence', icon: 'i-lucide-file-check', ability: 'training.evidence.verify', order: 40, count: 'training.evidence-waiting' },
       { id: 'training.competencies', menu: 'console', group: 'training', section: 'setup', to: '/console/training/competencies', match: '/console/training/competencies', icon: 'i-lucide-badge-check', ability: 'training.competency.manage', order: 50 },
+      { id: 'training.videos', menu: 'admin', group: 'modules', to: '/admin/modules/training/videos', icon: 'i-lucide-clapperboard', ability: 'training.settings.manage', order: 20 },
     ],
     'core.record-resolver': [
       { id: 'training.course', file: 'course' },
@@ -366,6 +382,8 @@ export default defineModule({
     // Each step source's confirming event, read again for that person (H2).
     listens: {
       'front-of-house.shadow.confirmed': 'step-source-confirmed',
+      // Saving the Stream account lets Stream's player frame lesson pages (part 5).
+      'core.setting.changed': 'stream-host',
     },
   },
 

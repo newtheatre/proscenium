@@ -11,7 +11,8 @@ const route = useRoute()
 const id = computed(() => String(route.params.id))
 const stepId = computed(() => String(route.params.step))
 const coursePath = computed(() => `/console/training/courses/${encodeURIComponent(id.value)}`)
-const { lesson, drafts, refusal, saving, editing, previewing, preview, images, imageAdded, put, move, menu, save } = useLessonEditor(id, stepId)
+const { lesson, drafts, refusal, saving, editing, previewing, preview, images, imageAdded, videos, upload, put, move, menu, save } = useLessonEditor(id, stepId)
+useVideoFrames(['stream'])
 const { data, status, error, refresh } = lesson
 await lesson
 const MAX_SECTIONS = 30 // not-policy: the schema's limit (part 2)
@@ -30,7 +31,8 @@ const rowActions = (d: SectionDraft, i: number) => menu(i, [
   { label: t('training.lesson-editor.edit'), icon: 'i-lucide-pencil', onSelect: () => { editing.value = d } },
   { label: t('training.lesson-editor.preview'), icon: 'i-lucide-smartphone', onSelect: () => { previewing.value = d.key } },
 ])
-const describe = (d: SectionDraft) => [t(`training.section-kinds.${d.kind}`), d.videoUrl.trim() ? t('training.lesson-editor.has-video') : null, d.changed ? t('training.lesson-editor.marked-changed') : null].filter(Boolean).join(' · ')
+const videoNote = (d: SectionDraft) => d.videoId ? t(`training.lesson-editor.video-upload.row.${videos.value[d.videoId]?.status ?? 'processing'}`) : d.videoUrl.trim() ? t('training.lesson-editor.has-video') : null
+const describe = (d: SectionDraft) => [t(`training.section-kinds.${d.kind}`), videoNote(d), d.changed ? t('training.lesson-editor.marked-changed') : null].filter(Boolean).join(' · ')
 </script>
 
 <template>
@@ -130,6 +132,7 @@ const describe = (d: SectionDraft) => [t(`training.section-kinds.${d.kind}`), d.
               <TrainingLessonSection
                 :section="previewOf(preview)"
                 :images="images"
+                :videos="videos"
               />
             </div>
           </PageSection>
@@ -137,6 +140,9 @@ const describe = (d: SectionDraft) => [t(`training.section-kinds.${d.kind}`), d.
         <TrainingSectionDialog
           :section="editing"
           :course-id="id"
+          :uploads="d.uploads"
+          :videos="videos"
+          :send="upload"
           @image="imageAdded"
           @done="done"
           @close="editing = null"

@@ -10,6 +10,8 @@ export interface SectionDraft {
   title: string
   body: string
   videoUrl: string
+  /** An uploaded video (VD1), in place of videoUrl. */
+  videoId: string | null
   videoCaptionNote: string
   scenarioId: string | undefined
   carried: boolean
@@ -17,23 +19,23 @@ export interface SectionDraft {
 }
 
 let made = 0
-export const newSection = (): SectionDraft => ({ key: `new-${++made}`, kind: 'content', title: '', body: '', videoUrl: '', videoCaptionNote: '', scenarioId: undefined, carried: false, changed: false })
+export const newSection = (): SectionDraft => ({ key: `new-${++made}`, kind: 'content', title: '', body: '', videoUrl: '', videoId: null, videoCaptionNote: '', scenarioId: undefined, carried: false, changed: false })
 
 const draftOf = (x: LessonDraftView['sections'][number]): SectionDraft => ({
-  key: x.id, id: x.id, kind: x.kind, title: x.title, body: x.body ?? '', videoUrl: x.videoUrl ?? '', videoCaptionNote: x.videoCaptionNote ?? '',
+  key: x.id, id: x.id, kind: x.kind, title: x.title, body: x.body ?? '', videoUrl: x.videoUrl ?? '', videoId: x.videoId, videoCaptionNote: x.videoCaptionNote ?? '',
   scenarioId: x.scenarioId ?? undefined, carried: x.carried, changed: false,
 })
 
 const text = (v: string) => v.trim() || null
 /** What the sections route is sent for one draft. */
 export const sectionBody = (d: SectionDraft) => ({
-  id: d.id, kind: d.kind, title: d.title.trim(), body: text(d.body), videoUrl: text(d.videoUrl), videoCaptionNote: text(d.videoCaptionNote),
+  id: d.id, kind: d.kind, title: d.title.trim(), body: text(d.body), videoUrl: d.videoId ? null : text(d.videoUrl), videoId: d.videoId, videoCaptionNote: text(d.videoCaptionNote),
   scenarioId: d.kind === 'practice' ? d.scenarioId : null, changed: d.changed || undefined,
 })
 
 /** The shape a section's preview takes, from a draft that has not been saved. */
 export const previewOf = (d: SectionDraft): Section => ({
-  id: d.key, stepId: '', position: 0, kind: d.kind, title: d.title, body: text(d.body), videoUrl: text(d.videoUrl), videoCaptionNote: text(d.videoCaptionNote),
+  id: d.key, stepId: '', position: 0, kind: d.kind, title: d.title, body: text(d.body), videoUrl: d.videoId ? null : text(d.videoUrl), videoId: d.videoId, videoCaptionNote: text(d.videoCaptionNote),
   scenarioId: d.kind === 'practice' ? d.scenarioId ?? null : null, carriesSectionId: null,
 })
 
@@ -55,6 +57,7 @@ export function useLessonEditor(courseId: MaybeRefOrGetter<string>, stepId: Mayb
   const added = ref<LessonImages>({})
   const images = computed<LessonImages>(() => ({ ...lesson.data.value?.images, ...added.value }))
   const imageAdded = (image: { fileId: string, alt: string }) => { added.value = { ...added.value, [image.fileId]: { url: `/files/${image.fileId}`, alt: image.alt } } }
+  const { videos, upload } = useLessonVideos(courseId, () => drafts.value.map(d => d.videoId), () => lesson.data.value?.videos)
 
   async function save(): Promise<boolean> {
     refusal.value = null
@@ -74,5 +77,5 @@ export function useLessonEditor(courseId: MaybeRefOrGetter<string>, stepId: Mayb
     }
   }
 
-  return { lesson, drafts, refusal, saving, editing, previewing, preview, images, imageAdded, put, move, remove, menu, save }
+  return { lesson, drafts, refusal, saving, editing, previewing, preview, images, imageAdded, videos, upload, put, move, remove, menu, save }
 }

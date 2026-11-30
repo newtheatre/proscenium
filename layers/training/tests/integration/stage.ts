@@ -82,6 +82,9 @@ import exportRecords from '../../server/api/training/console/records/export.get'
 import consoleMatrix from '../../server/api/training/console/matrix/index.get'
 import exportMatrix from '../../server/api/training/console/matrix/export.get'
 import lessonImagesPost from '../../server/api/training/courses/[id]/images.post'
+import startUpload from '../../server/api/training/courses/[id]/videos/index.post'
+import checkVideo from '../../server/api/training/courses/[id]/videos/[video]/check.post'
+import videoUsage from '../../server/api/training/videos/usage.get'
 import personTraining from '../../server/api/training/people/[id]/training.get'
 
 export const training = server({
@@ -164,6 +167,9 @@ export const training = server({
   'GET /api/training/console/matrix/export': exportMatrix,
   'GET /api/training/people/:id/training': personTraining,
   'POST /api/training/courses/:id/images': lessonImagesPost,
+  'POST /api/training/courses/:id/videos': startUpload,
+  'POST /api/training/courses/:id/videos/:video/check': checkVideo,
+  'GET /api/training/videos/usage': videoUsage,
 })
 
 /** 24 November 2026, 10:00 in London. */
