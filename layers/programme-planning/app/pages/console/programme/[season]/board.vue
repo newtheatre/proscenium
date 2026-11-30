@@ -80,6 +80,7 @@ function decisions(e: Entry): DropdownMenuItem[] {
   }
   return [
     { label: t('programme-planning.pencil.add'), icon: 'i-lucide-pencil', onSelect: () => open({ kind: 'pencil', entryId: e.id, title: e.title }) },
+    ...(slots.value.length ? [{ label: t('programme-planning.slot.pencil-in'), icon: 'i-lucide-calendar-range', onSelect: () => toSlot(e) }] : []),
     { label: t('programme-planning.line-up.pencil-open'), icon: 'i-lucide-list-plus', onSelect: () => { joining.value = { id: e.id, title: e.title, pencil: true } } },
     { label: t('programme-planning.decide.accept'), icon: 'i-lucide-circle-check', onSelect: () => decide(e, 'accept') },
     { label: t('programme-planning.decide.decline'), icon: 'i-lucide-circle-x', onSelect: () => decide(e, 'decline') },
