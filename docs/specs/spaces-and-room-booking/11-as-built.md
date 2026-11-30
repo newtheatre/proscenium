@@ -133,3 +133,11 @@ Integration tests: `layers/rehearsals/tests/integration/gate.test.ts` (Rehearsal
 
 Integration tests: `layers/spaces/tests/integration/setup.test.ts` (requirements), `layers/spaces/tests/integration/bumping.test.ts` (the booking on the message).
 
+## Room use for Reports (REP-24), 30 November 2026
+
+- **`roomUse({ spaceIds, from, to, by })`** from `#modules/spaces`, for core's `core.room-use` figure and the Room use report. It returns one row per space asked for, in the order asked. With `by: 'day'` or `'month'` there is one row per operating day (`YYYY-MM-DD`, the day starting at `core.locale.day-start`) or month (`YYYY-MM`) of the window, each clipped to it. The window may be of any length; at most 30 spaces per call.
+- **Hours open** (`openSeconds`) are the room bookable's weekly opening hours laid over the window's dates in the theatre's zone, less every core closure that reaches the space (the theatre's, its venue's or its own). An always-open room counts every hour. A space with no room bookable answers null, so the report says "not bookable" rather than nought.
+- **Hours booked** (`bookedSeconds`) are Confirmed and Completed bookings of that bookable, clipped to the window, so a no-show still counts. Requested, cancelled and other closed bookings are left out. Performances are core's own figure; rule C1 keeps a booking off a performance, so the two add up without counting twice.
+- **No actor and no labels.** It is figures only; the reading ability is the figure's (`spaces.report.view`). `listBookings` as the spec names it is not built; this read is what Reports needed from it.
+
+Integration tests: `layers/spaces/tests/integration/room-use.test.ts`.
