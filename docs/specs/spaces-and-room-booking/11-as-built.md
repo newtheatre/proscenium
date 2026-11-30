@@ -119,3 +119,8 @@ Integration tests: `layers/inventory/tests/integration/bookable-kit.test.ts`.
 - **Moving by staff.** A request that replaces a booking with an origin keeps the origin, so the owner can follow it.
 
 Integration tests: `layers/rehearsals/tests/integration/gate.test.ts` (Rehearsals' gate, G-1 to G-6, is Spaces' I-24 and I-25 from the caller's side).
+
+## Hire bookings for Companies (Companies' CO-14), 30 November 2026
+
+- **The contribution.** Spaces contributes `companies.hire-source` (it now `uses` Companies), so a hire engagement can be linked to the room bookings it is for. Companies keeps the link; Spaces keeps the booking and is not changed by it, so it is still edited and cancelled here.
+- **What it offers.** A booking can be linked while it is requested or confirmed and still to end, by someone who may manage it (`spaces.booking.manage`). Its place is the space's name from core, or the resource's own name.
