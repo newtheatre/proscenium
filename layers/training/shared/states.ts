@@ -20,7 +20,7 @@ export const SHOW_ANSWERS = ['never', 'after-pass', 'after-each'] as const
 /** Ways to learn, derived from the live version's step kinds (rule W1). */
 export const WAYS = ['in-person', 'on-shift', 'online', 'from-outside'] as const
 export type Way = typeof WAYS[number]
-const WAY_OF: Record<StepKind, Way> = {
+export const WAY_OF: Record<StepKind, Way> = {
   session: 'in-person',
   practical: 'in-person',
   activity: 'on-shift',

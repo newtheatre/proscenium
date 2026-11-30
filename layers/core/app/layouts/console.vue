@@ -42,7 +42,8 @@ const items = computed(() => sidebarGroups(navigation.value?.groups ?? [], { t, 
 </script>
 
 <template>
-  <UDashboardGroup>
+  <UDashboardGroup class="print:static print:overflow-visible">
+    <!-- Printed, a console page is its content alone, at full length rather than the panel's height. -->
     <SkipLink />
     <UDashboardSidebar
       id="console"
@@ -52,6 +53,7 @@ const items = computed(() => sidebarGroups(navigation.value?.groups ?? [], { t, 
       :default-size="18"
       :min-size="14"
       :max-size="28"
+      class="print:hidden"
     >
       <template #header="{ collapsed }">
         <NuxtLink
