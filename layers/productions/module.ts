@@ -140,6 +140,8 @@ export default defineModule({
     'productions.schedule-entry': [{ id: 'performances', file: 'performances' }, { id: 'materials', file: 'materials' }],
     'core.public-lines': [{ id: 'productions.billing', file: 'billing' }],
     'core.change-guard': [{ id: 'rights' }],
+    // Part 5 and PD-25: what is late going back to a rights holder.
+    'core.health-check': [{ id: 'productions.returns-overdue', file: 'returns-overdue' }, { id: 'productions.materials-overdue', file: 'materials-overdue' }],
     'core.practice-scenario': [{
       id: 'productions.show-report',
       version: 1,
@@ -208,6 +210,34 @@ export default defineModule({
           subject: 'Production tasks due soon',
           body: 'These production tasks are yours and due soon:\n\n{{ list }}\n\nTick each one off in the production\'s workspace when it is done.',
           action: 'See my productions',
+        },
+      },
+    }, {
+      id: 'productions.licence.return-due',
+      category: 'transactional' as const,
+      side: 'members' as const,
+      channels: ['email' as const, 'inbox' as const],
+      link: '/console/programme/licences',
+      variables: { production: 'text' as const, when: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: 'Royalty return due: {{ production }}',
+          body: 'The royalty return for {{ production }} is due {{ when }}. Send it to the rights holder, then mark it sent on the production\'s licence.',
+          action: 'Open licences',
+        },
+      },
+    }, {
+      id: 'productions.materials.due-back',
+      category: 'transactional' as const,
+      side: 'members' as const,
+      channels: ['email' as const, 'inbox' as const],
+      link: '/console/programme/licences',
+      variables: { list: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: 'Hired materials due back',
+          body: 'These hired scripts, scores and materials are due back soon:\n\n{{ list }}\n\nRecord each return on the production\'s licence once it is sent.',
+          action: 'Open licences',
         },
       },
     }, {
