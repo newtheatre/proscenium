@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "f49dfd07-447a-420c-ab3b-8dc752288b8e",
+  "id": "3aa34126-10cd-48af-8a52-41875a6c4383",
   "prevIds": [
-    "f7b01c0c-37f8-4a07-8306-88775a22d220"
+    "146c9a0b-f37a-4a34-98d0-c41d03c3e976"
   ],
   "ddl": [
     {
@@ -20448,16 +20448,6 @@
     },
     {
       "table": "elections_contests",
-      "name": "tie_waiting_at",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "elections_contests",
       "name": "created_at",
       "type": "integer",
       "notNull": true,
@@ -32483,6 +32473,16 @@
       "notNull": false,
       "autoincrement": false,
       "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "inventory_loans",
+      "name": "hire_fee_minor",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
       "generated": null,
       "entityType": "columns"
     },
@@ -54814,6 +54814,24 @@
     },
     {
       "table": "training_lesson_progress",
+      "name": "training_lesson_progress_once",
+      "columns": [
+        {
+          "value": "account_id",
+          "isExpression": false
+        },
+        {
+          "value": "section_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": "account_id <> 'acc_anonymous'",
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "training_lesson_progress",
       "name": "training_lesson_progress_step",
       "columns": [
         {
@@ -54958,7 +54976,7 @@
     },
     {
       "table": "training_session_places",
-      "name": "training_session_places_once",
+      "name": "training_session_places_once_person",
       "columns": [
         {
           "value": "session_id",
@@ -54970,7 +54988,7 @@
         }
       ],
       "isUnique": true,
-      "where": "state != 'cancelled'",
+      "where": "state != 'cancelled' AND account_id <> 'acc_anonymous'",
       "origin": "manual",
       "entityType": "indexes"
     },
@@ -55007,6 +55025,24 @@
       ],
       "isUnique": false,
       "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "training_session_trainers",
+      "name": "training_session_trainers_once",
+      "columns": [
+        {
+          "value": "session_id",
+          "isExpression": false
+        },
+        {
+          "value": "account_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": "account_id <> 'acc_anonymous'",
       "origin": "manual",
       "entityType": "indexes"
     },
@@ -63697,31 +63733,11 @@
       "entityType": "pks"
     },
     {
-      "table": "training_lesson_progress",
-      "name": "training_lesson_progress_pk",
-      "columns": [
-        "account_id",
-        "section_id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
       "table": "training_route_items",
       "name": "training_route_items_pk",
       "columns": [
         "route_id",
         "position"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "table": "training_session_trainers",
-      "name": "training_session_trainers_pk",
-      "columns": [
-        "session_id",
-        "account_id"
       ],
       "nameExplicit": false,
       "entityType": "pks"

@@ -203,8 +203,9 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
   said once and dropped, so one refusal never holds the rest back. Submit waits until nothing is queued.
 - Practice: scenario `productions.show-report` with sample set `productions.show-report` (curtain up
   from front of house and two notes, one an action) and checks for the act times and the submit.
-- The offline replay test of part 8 is an end-to-end test and waits for the gallery build to carry
-  Productions.
+- The offline replay test of part 8 is `tests/e2e/productions-show-report-offline.spec.ts`: three
+  taps and a note made offline, then reconnecting, write each once and in order, and a reload sends
+  nothing again.
 
 ## The team's extras (PD-07 to PD-10)
 

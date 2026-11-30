@@ -11,6 +11,13 @@ const { methodLabel } = useElectionWords()
 const count = useElectionCount(() => props.detail, () => emit('changed'))
 const closed = computed(() => props.detail.election.state === 'closed')
 const mayRun = computed(() => props.detail.mayRun && closed.value)
+const paperOpen = computed(() => mayRun.value && props.detail.election.paperEntryDoneAt === null && props.detail.election.meetingAt !== null)
+const { confirm } = useConfirm()
+const { send, refusal } = useElectionsAct()
+async function finishPaperEntry() {
+  if (!await confirm({ verb: t('elections.count.finish-paper'), thing: props.detail.election.title, consequence: t('elections.count.finish-paper-consequence'), tone: 'primary' })) return
+  if (await send(`/api/elections/${encodeURIComponent(props.detail.election.id)}/paper-entry`)) emit('changed')
+}
 function describe(c: ContestView): string {
   if (c.voting !== 'ballot') return t('elections.count.show-of-hands')
   if (count.unopposed(c)) return t('elections.count.unopposed')
@@ -21,7 +28,20 @@ function describe(c: ContestView): string {
 
 <template>
   <div class="space-y-4">
-    <RefusalNotice :refusal="count.refusal.value" />
+    <RefusalNotice :refusal="count.refusal.value ?? refusal" />
+    <PageSection
+      v-if="paperOpen"
+      :title="t('elections.count.paper-entry')"
+      :description="t('elections.count.paper-entry-help')"
+    >
+      <template #actions>
+        <UButton
+          icon="i-lucide-check"
+          :label="t('elections.count.finish-paper')"
+          @click="finishPaperEntry"
+        />
+      </template>
+    </PageSection>
     <DataBoundary
       :data="count.data.value"
       :status="count.status.value"

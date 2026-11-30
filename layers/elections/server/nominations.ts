@@ -44,8 +44,8 @@ export async function nominationsOf(electionId: string): Promise<NominationRow[]
 }
 
 /** The account's own nominations in any election, newest first (screen 11). */
-export async function nominationsFor(accountId: string): Promise<(NominationRow & { contest: string, election: string })[]> {
-  return all(`SELECT ${COLUMNS}, c.title AS contest, e.title AS election ${FROM} JOIN elections_elections e ON e.id = c.election_id
+export async function nominationsFor(accountId: string): Promise<(NominationRow & { contest: string, election: string, proposersNeeded: number, secondersNeeded: number })[]> {
+  return all(`SELECT ${COLUMNS}, c.title AS contest, e.title AS election, c.proposers_needed AS proposersNeeded, c.seconders_needed AS secondersNeeded ${FROM} JOIN elections_elections e ON e.id = c.election_id
     WHERE n.account_id IN (${accountScopeSql('?1')}) ORDER BY n.created_at DESC, n.id DESC`, accountId)
 }
 
@@ -78,7 +78,7 @@ async function checkManifesto(manifesto: string | null | undefined): Promise<str
 }
 
 /** N2: no other live nomination of the account in this contest, nor in the election when one-contest is on. */
-function noOtherSql(oneContest: boolean): string {
+export function noOtherSql(oneContest: boolean): string {
   return `NOT EXISTS (SELECT 1 FROM elections_nominations o JOIN elections_contests oc ON oc.id = o.contest_id
     WHERE o.state IN (${LIVE}) AND o.account_id IN (${accountScopeSql('?3')}) AND ${oneContest ? 'oc.election_id = ?2' : 'o.contest_id = ?1'})`
 }

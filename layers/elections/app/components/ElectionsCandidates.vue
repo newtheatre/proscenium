@@ -1,5 +1,5 @@
 <!-- A contest's candidates on the election's page (screen 2): ballot names in the order the server
-     gives, each manifesto folded under its name so the list stays short to scan. -->
+     gives, with a photo where there is one, each manifesto folded under its name so the list stays short. -->
 <script setup lang="ts">
 import type { Candidate } from '../../shared/views'
 
@@ -17,9 +17,17 @@ const { t } = useT()
       v-for="c in candidates"
       :key="c.id"
     >
-      <p class="font-medium">
-        {{ c.ballotName }}
-      </p>
+      <div class="flex items-center gap-3">
+        <UAvatar
+          v-if="c.photo"
+          :src="c.photo"
+          :alt="t('elections.photo.alt', { name: c.ballotName })"
+          size="xl"
+        />
+        <p class="font-medium">
+          {{ c.ballotName }}
+        </p>
+      </div>
       <details
         v-if="c.manifesto"
         class="mt-1"

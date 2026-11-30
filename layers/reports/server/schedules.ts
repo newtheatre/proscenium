@@ -157,6 +157,7 @@ export async function actOnSchedule(unit: UnitView, actor: Actor, id: string, ac
   if (row.state === 'ended') refuse('reports.schedule.ended', 'This schedule has ended.', { status: 409 })
   if (action === 'pause') {
     unit.add({ sql: "UPDATE reports_schedules SET state = 'paused', paused_reason = 'by-person', next_due_at = NULL, updated_at = ? WHERE id = ? AND state = 'active'", params: [at, id] }).expect(1, { code: 'reports.schedule.not-active', reason: 'This schedule is not running.' })
+    unit.announce('reports.schedule.paused', { scheduleId: id, reason: 'by-person' }, { record: [RECORD, id] })
   }
   else if (action === 'resume') {
     await resumable(row)
@@ -171,6 +172,25 @@ export async function actOnSchedule(unit: UnitView, actor: Actor, id: string, ac
     unit.add({ sql: "UPDATE reports_schedules SET state = 'ended', paused_reason = NULL, next_due_at = NULL, updated_at = ? WHERE id = ? AND state <> 'ended'", params: [at, id] }).expect(1)
   }
   unit.audit({ action: 'state', record: [RECORD, id], detail: { action } })
+}
+
+/** Undoing an archive resumes the schedules it paused (REP-13); one that could not resume stays paused. */
+export async function resumeArchived(unit: UnitView, definitionId: string, ids: readonly string[]): Promise<void> {
+  const at = nowMs()
+  const dates = await calendar()
+  for (const id of new Set(ids)) {
+    const row = await scheduleById(id)
+    if (row?.definition_id !== definitionId || row.state !== 'paused' || row.paused_reason !== 'report-archived') continue
+    try {
+      await resumable(row)
+    }
+    catch (error) {
+      if (isRefusal(error)) continue
+      throw error
+    }
+    unit.add({ sql: "UPDATE reports_schedules SET state = 'active', paused_reason = NULL, next_due_at = ?, updated_at = ? WHERE id = ? AND state = 'paused' AND paused_reason = 'report-archived'", params: [nextSlot(slotOf(row), at, dates), at, id] })
+    unit.audit({ action: 'state', record: [RECORD, id], detail: { action: 'resume' } })
+  }
 }
 
 /** A schedule resumes only while its owner may still read it and is under the limit. */
@@ -242,6 +262,7 @@ async function pause(row: ScheduleRow, reason: PauseReason): Promise<void> {
   const unit = createUnit()
   unit.add({ sql: "UPDATE reports_schedules SET state = 'paused', paused_reason = ?, next_due_at = NULL, updated_at = ? WHERE id = ? AND state = 'active'", params: [reason, nowMs(), row.id] }).expect(1)
   unit.audit({ action: 'state', record: [RECORD, row.id], detail: { to: 'paused', reason } })
+  unit.announce('reports.schedule.paused', { scheduleId: row.id, reason }, { record: [RECORD, row.id] })
   const told = reason === 'owner-lost-ability' ? [row.owner_id, ...(await holdersOf(MANAGE))] : [row.owner_id]
   await notify(unit.view(), 'reports.schedule-paused', { to: [...new Set(told)], variables: { report: await reportName(row), reason: siteWords()(`reports.schedules.paused-because.${reason}`) }, dedupeKey: `paused:${row.id}:${nowMs()}`, subject: { type: RECORD, id: row.id } })
   try {
@@ -305,15 +326,19 @@ async function send(row: ScheduleRow, runId: string, question: RunQuestion, head
 
 /** Up to six headline figures as lines of the email (S8): a name and a value, never the table. */
 async function figureLines(question: RunQuestion, headline: Headline[]): Promise<string> {
+  return (await headlineRows(question, headline)).map(r => `- ${r.label}: ${r.value}`).join('\n')
+}
+
+/** Each headline figure's label and value in words, as an email or a handover pack shows them. */
+export async function headlineRows(question: RunQuestion, headline: Headline[]): Promise<{ label: string, value: string }[]> {
   const say = siteWords()
   const language = (await useSetting('core.locale.language') as string | null) ?? 'en-GB'
   const currency = (await useSetting('core.locale.currency') as string | null) ?? 'GBP'
   const columns = new Map(question.columns.filter(c => c.kind === 'figure').map(c => [c.id, c]))
   return headline.map((h) => {
     const c = columns.get(h.measure)
-    const label = c && c.kind === 'figure' ? say(c.label) : h.measure
-    return `- ${label}: ${valueText(c?.unit ?? 'count', h, language, h.currency ?? currency)}`
-  }).join('\n')
+    return { label: c && c.kind === 'figure' ? say(c.label) : h.measure, value: valueText(c?.unit ?? 'count', h, language, h.currency ?? currency) }
+  })
 }
 
 function valueText(unit: string, h: Headline, language: string, currency: string): string {

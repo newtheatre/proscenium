@@ -1,6 +1,7 @@
 // The figures point's contract (core.measure; Reports spec part 2, R3-21, R3-27): a figure a module
 // answers about its own records, as aggregates only, so Reports and any other reader line figures
 // up without reading another module's tables. One file per figure; its id is `<module>.<file name>`.
+import { sql, type SQL } from 'drizzle-orm'
 import { DeclarationError } from './refusal'
 
 /** Breakdowns any module can answer, and the only ones two modules' figures line up on. */
@@ -8,6 +9,20 @@ export const SHARED_BREAKDOWNS = ['performance', 'production', 'season', 'collec
 export type SharedBreakdown = typeof SHARED_BREAKDOWNS[number]
 /** A shared key, or a module's own `<module>.<noun>`. */
 export type Breakdown = SharedBreakdown | `${string}.${string}`
+
+const yearOf = (date: string) => Number(date.slice(0, 4)) // not-policy: the year in YYYY-MM-DD
+const nextDay = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10) // not-policy: a day in ms, and YYYY-MM-DD
+
+/** The `committee-year` key of a date: the first day of the committee year ending on `yearEnd` (MM-DD). */
+export function committeeYearKey(day: string, yearEnd: string): string {
+  const endYear = day.slice(5) > yearEnd ? yearOf(day) : yearOf(day) - 1
+  return nextDay(`${String(endYear).padStart(4, '0')}-${yearEnd}`)
+}
+
+/** The same key in SQL, for a column or expression holding a YYYY-MM-DD date. */
+export function committeeYearKeySql(day: SQL, yearEnd: string): SQL {
+  return sql`date(printf('%04d', CAST(substr(${day}, 1, 4) AS INTEGER) - (substr(${day}, 6) <= ${yearEnd})) || '-' || ${yearEnd}, '+1 day')`
+}
 
 export type MeasureScope = { season: string } | { collection: string } | { production: string } | { performance: string } | { venue: string } | { space: string }
 

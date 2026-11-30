@@ -2,7 +2,7 @@
 // saved by someone here, both drawn as a question (scope, dates, breakdown) and its columns.
 import type { Unit } from './formula'
 
-export const AREAS = ['box-office', 'front-of-house', 'bar', 'training', 'money', 'membership', 'year'] as const
+export const AREAS = ['box-office', 'front-of-house', 'bar', 'training', 'money', 'membership', 'spaces', 'year'] as const
 export type Area = typeof AREAS[number]
 
 export const SCOPE_KINDS = ['none', 'season', 'production', 'venue'] as const
@@ -30,6 +30,8 @@ export interface ReadyMade {
   period: PeriodRule
   breakdown?: string
   figures: string[]
+  /** Figures shown when their module is on and the reader may see them, blank on rows they do not break down by (K4). */
+  extraFigures?: string[]
   chart?: 'bar' | 'line'
   ability: string
   order?: number
@@ -47,6 +49,8 @@ export interface FigureColumn {
   readable: boolean
   /** No module offers it any longer (D3): the page says so and offers to remove it. */
   gone?: boolean
+  /** A ready-made report's extra figure (K4): it never narrows the breakdowns. */
+  extra?: boolean
 }
 
 /** A column worked out from earlier ones (B3 to B5); its label is the maker's own words. */
@@ -86,6 +90,8 @@ export interface ReportView {
   saved: { editable: boolean, basedOn: string | null, shareRole: string | null, archived: boolean } | null
   /** Whether the reader may save reports of their own, so the page offers Save a copy. */
   mayCreate: boolean
+  /** Whether the reader may pin this report to a committee post (REP-26). */
+  mayPin?: boolean
 }
 
 export type FigureAnswer

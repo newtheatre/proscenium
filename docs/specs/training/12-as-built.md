@@ -71,7 +71,7 @@ Where the build departs from, or is narrower than, this specification and the se
 - **Declarations** need a statement; the step's questions, if any, are sent to Forms' `addResponse` against the pinned version in the same unit (E5). A declaration's own end date, if given, brings the record forward as a certificate's does (E9).
 - **The queue** (`GET /api/training/evidence`) lists waiting evidence oldest first on the courses where the person may verify, filterable by kind and course, and marks what has waited past `training.evidence.chase-after` as overdue (E8). The console home card is "Training's home cards" below; the weekly digest is TR-26, later.
 - **Notifications.** `training.evidence-submitted` goes to the holders of `training.evidence.verify` at the course (optional, topic `training.records`); `training.evidence-decided` tells the person the outcome and cannot be switched off.
-- **Not yet:** deleting evidence files on erasure, and adding them to a person's download. The retention sweep deletes them (Retention, below).
+- **Erasure and the download.** See "Evidence files and the person's data (TR-15)" below. The retention sweep deletes them too (Retention, below).
 
 ## Expiry warnings, lapses and cut short (L3, V6), 24 November 2026
 
@@ -90,7 +90,7 @@ Where the build departs from, or is narrower than, this specification and the se
 - **Evidence turned down or withdrawn** that earned no sign-off is deleted, with its file, once `training.retention.evidence` has passed since it was decided or withdrawn. The spec counts evidence's time from the end of the record it earned; this evidence earned none, so it counts from its last change.
 - **Audit.** Each record and piece of evidence the sweep changes gets an entry (`update` or `delete`, detail `retention`). Anonymised evidence also moves to the anonymous account.
 - **Deviations.** Evidence earned by a sign-off is anonymised rather than deleted, as above. The console lists of records (K5, K7) are not yet taught to leave the anonymous account out.
-- **Not yet:** places, session trainers, lesson progress and quiz attempts are not swept after `training.retention.attendance` (the registry has no ordinary sweep yet, and sign-offs point to places and attempts); evidence still waiting, or verified on a course not yet complete, is kept until it earns a record.
+- **Not yet:** evidence still waiting, or verified on a course not yet complete, is kept until it earns a record. Places, session trainers, lesson progress and quiz attempts are swept as of 30 November 2026 (below).
 
 ## The members' area: learning (M1 to M6, M12), 24 November 2026
 
@@ -150,7 +150,7 @@ Where the build departs from, or is narrower than, this specification and the se
 
 - **The address.** A lesson or quiz opens at `/members/training/courses/<slug>/steps/<step id>`, from the step's button on M3 ("Start the lesson", "Carry on", "Take the quiz") or M3's main action when it is the next step. Any other kind of step at that address says there is no such lesson or quiz.
 - **M10 A lesson** shows one section at a time, opening on the first not yet reached, with "2 of 3" above its title and the section list in a drawer from "Sections" (reached, open or locked; an open one can be opened). Back is free. "Next" reaches the section (`POST …/sections/<id>/reached`) and moves on, "I've tried it" does the same on a practice section, and "Done" on the last signs the lesson off and returns to the course with "Lesson done".
-- **Video.** A section's video is a "Watch the video" link to its address, with the caption note under it. Core has no video player yet, so nothing is embedded; Stream uploads (TR-55 to TR-57) are still to come.
+- **Video.** A section's video is a "Watch the video" link to its address, with the caption note under it. An uploaded video plays in core's player (30 November, below).
 - **Practice.** A practice section offers "Try it in practice" into `/practice/<scenario>` and back, when practice mode is on and the scenario is open to the person; otherwise it says "This practice isn't available at the moment. You can carry on."
 - **M11 A quiz** fills the pinned form with the forms engine and sends it with "Send answers". The result shows the score, passed or not, and each question by its label with feedback where the step's `show_answers` allows; the quiz result now carries each question's `label`, and the quiz read carries `today` for the form's context. After a fail, "Try again" opens a fresh form while the limit allows; once the tries are used the screen says "You've used your 3 tries. You can try again from <when>, or ask a trainer for <course>." A quiz already passed says so.
 - **Not yet:** M1's cards for a lesson in progress and a quiz that opens again later, and a declaration with its own questions on M12.
@@ -169,7 +169,7 @@ Where the build departs from, or is narrower than, this specification and the se
 - **Editing** follows the step editor: the sections are drafts in a sortable list (drag by the handle, or the menu's up and down), each added or changed in a dialogue with its kind (text or practice), title, text in Markdown, a video address with where its captions are, or the practice scenario chosen from those practice mode offers. A copied section offers "This section has changed", so people part-way through reach it again (O5). A video address must be a full `https://` address. "Save" sends them all; there can be at most 30.
 - **The preview** shows the chosen section (the one last kept, or picked with "Preview") as M10 draws it, in a frame the width of a phone.
 - **A published version's** lesson is listed with a preview but no handles, menu or Save, under "This version is published, so its lesson cannot change."
-- **Not yet:** images in a section, uploads to Stream and their states (TR-55 to TR-57), and refusing to publish a video without its caption note.
+- **Not yet:** nothing here. Images, uploads to Stream and the caption note check came on 30 November (below).
 
 ## Training's home cards, 28 November 2026
 
@@ -207,6 +207,12 @@ Training contributes `core.calendar-feed` as `training.sessions` (`server/contri
 
 `tests/integration/calendar-feed.test.ts` covers places, trainers, the waiting list, the window and both kinds of cancelling.
 
+## Quiz notices (TR-44, TR-45), 30 November 2026
+
+- **`training.quiz-locked`** (topic `training.records`, can be switched off) goes once, with the failed attempt that uses the last try, and says when the next try opens: the oldest failure counted plus `retry_after`, in the theatre's time zone.
+- **`training.quiz-allowance`** (cannot be switched off) goes when a trainer allows another try.
+- The quiz's state now also carries `oldestFailAt`, the time of the oldest failure still counted.
+
 ## Figures for Reports (TR-51, REP-23), 30 November 2026
 
 Training contributes the seven figures of part 5 to `core.measure`, all needing `training.record.view`, counted from its own tables with no names or accounts (`server/measures.ts`, `server/contributions/core.measure/`). A scope is answered `unsupported`: training belongs to no production, season or venue.
@@ -243,3 +249,70 @@ Training offers `training.course.view` and `training.place.book` to core's fact 
 - **Deviation.** The rows of part 6 for the roles `technical-manager` and `administrator` are not offered: the kit leaves alone a role whose key already exists, and other modules offer `technical-manager` first. Until roles can be extended, an Owner grants Training's managing abilities.
 
 `tests/integration/defaults.test.ts` checks the three default mappings.
+
+## Old attendance and quiz attempts (retention), 30 November 2026
+
+Matt chose to detach these too, as with records, so session and quiz figures still add up.
+
+- **The sweep.** The same daily task now also takes up to 200 of each, past `training.retention.attendance` (two years by default):
+  - places on sessions that ended that long ago;
+  - quiz attempts and allowances made that long ago.
+- **What happens to them.** Each moves to the one anonymous account, and its note becomes "[removed]". The place's state is untouched, so a session's places taken and attendance stay true.
+- **What stays.** A place or attempt that a sign-off still with its person points to stays with that person, until the sign-off itself is detached with its record.
+- **Trainers and lesson progress.** Session trainers and lesson progress past the same period are detached to the anonymous account too, so a session still shows how many ran it and a lesson how many reached each step.
+- **The index changes.** The one-place-per-person index is now `training_session_places_once_person`, and it leaves the anonymous account out. Trainers and lesson progress lose their composite primary keys for unique indexes `training_session_trainers_once` and `training_lesson_progress_once`, which leave the anonymous account out in the same way, so many people's old rows can share it. Migration `training-attendance-detached`.
+- **Audit.** One `update` entry per session for its places and one for its trainers, one per course for its attempts, and one for lesson progress. Each carries the count and `retention`, and never a person.
+
+## Evidence files and the person's data (TR-15), 30 November 2026
+
+- **The download.** The `core.export-contributor` contribution `training.evidence-files` adds each evidence file the person sent that is still held, as `evidence/<evidence id>.<pdf, png, jpg or webp>` in Training's folder, titled with the course. The data-class registry already exports the evidence rows.
+- **Erasure.** The `core.erasure-handler` contribution `training.evidence-files` deletes the person's evidence files at once, with no restore period: those of their evidence, and any they uploaded for evidence they never sent. Core's next files sweep removes the bytes. The registry clears the evidence's own details as before.
+
+`tests/integration/evidence-files.test.ts` covers both.
+
+## Lesson images (K10, TR-39), 30 November 2026
+
+- **In a section's text.** A line `::image <file id>` is an image; the text around it is Markdown as before. K10's section dialogue has "Add an image": a PNG, JPEG or WebP picture and its description, both required, through the kit's `ImageLineDialog`. The line goes at the end of the text, and moving it moves the picture.
+- **Where it is kept.** The picture is a file in core's slot `training.lesson-media`, owned by the course (`training.course`) and attached by `POST /api/training/courses/<id>/images` (`training.course.manage`), so a section carried into the next version keeps its images. Its access is `record`: Training's `core.file-access` contribution for `training.course` lets anyone who may view the course, or manage it, read it.
+- **Checks.** Saving the sections refuses an image line that names anything but one of the course's own ready, described images (`training.section.image`).
+- **How it is drawn.** The lesson read (M10) and the editor's read (K10) carry `images`, each named image's address and description. `TrainingLessonSection` draws the text between image lines as Markdown and each image full width with its description as alt text. The editor's preview shows an image added since the last save before Save.
+- **Shared with Communications.** Communications' image dialogue became the kit's `ImageLineDialog`; its words that were not about email moved to core (`core.image-line.*`).
+
+Integration tests: `layers/training/tests/integration/lesson-images.test.ts`. Unit tests: `layers/training/tests/unit/lesson-images.test.ts`.
+
+## Uploaded lesson videos: upload, states and playback (TR-55, TR-56; VD1 to VD6, VD9), 30 November 2026
+
+- **Settings and the token.** The four settings are in group `videos`: `training.videos.stream-account` (unset; exactly 32 characters, the account id), `max-duration` (30 minutes), `playback-for` (2 hours) and `delete-after` (90 days). They live on Training's **Videos** tab (`/admin/modules/training/videos`, `training.settings.manage`), with the Stream token in the shared keys form and the minutes stored. The token is the credential `TRAINING_STREAM_TOKEN` (part 6's `training.stream-token`), kept in core's credentials, never a Worker secret, and replacing or removing it asks first. The signing key is `TRAINING_STREAM_SIGNING_KEY`, made on the first upload and never shown.
+- **The Stream calls** are in `server/stream.ts`, against `api.cloudflare.com` with the token: a direct upload address, a video's state, a signing key and the minutes stored. Errors carry Cloudflare's status and codes only. The transport is `server/calls/stream/transport.ts`, which tests swap with `setStreamFetch()`.
+- **Uploading (VD1).** In K10's section dialogue, a section with no video address offers "Or upload a video" while the account and token are both set; otherwise a line points to the Videos tab (VD5). `POST /api/training/courses/<id>/videos` (`training.course.manage`, a version in preparation) asks Stream for a one-time address with `maxDurationSeconds` from the setting, `requireSignedURLs` and a one-hour expiry, writes a `training_videos` row in `uploading` and audits `training.video.uploaded`. The browser then sends the file straight to that address, showing how much has gone. The section keeps the video's id (`videoId`) in place of an address; a section may not have both (`training.section.two-videos`) or name another course's video (`training.section.video`). K10 asks people not to upload footage of anyone who can be recognised without their agreement (VD8).
+- **States (VD2).** `POST /api/training/courses/<id>/videos/<video>/check` reads Stream for a video that has not settled and writes the new state: `pendingupload` is uploading (failed once its address has expired), `downloading`, `queued` and `inprogress` are processing, `ready` with `readyToStream` is ready, and `error` is failed with Stream's reason. K10 asks every five seconds for each unsettled video its sections name, and once on opening. The section's row and dialogue show the state.
+- **Publishing (VD3, TR-03).** Publishing refuses a version with a video section, uploaded or embedded, that has no caption note (`training.video.caption-note`), and one whose uploaded video is not ready after reading Stream again (`training.video.not-ready`), each naming the section. K10's dialogue asks for the caption note whenever a section has a video.
+- **Playback (VD4, VD5).** The lesson read (M10) and the editor's read (K10) carry `videos`: each named video's state and, when it is ready, a token for this viewer. The token is signed in the Worker (RS256, the key's id as `kid`, the video's uid as `sub`, expiring after `playback-for`), so no call to Stream is made per view. It goes to core's `VideoPlayer` as `{ host: 'stream', signedToken }`, and the lesson and editor pages call `useVideoFrames(['stream'])`. Without the account, the token or the signing key, or with Stream switched off in `core.video.player-hosts`, there is no token and the section says "This video can't be played at the moment. You can carry on." A removed video says "This video has been removed."
+- **Carrying (VD6).** A carried section keeps its video; marking it changed and uploading another gives the new version its own.
+- **The player hosts.** Saving the account switches Stream on in `core.video.player-hosts` (the listener `stream-host`). Clearing it leaves the list alone.
+- **Minutes stored (VD9).** `GET /api/training/videos/usage` reads Stream's storage use for the Videos tab: the minutes and videos stored, or that it is not set up or did not answer.
+- **Deviations.** `playback-for` is `staff`, not `internal`: the kit has no internal audience. The signing key is not cleared with the token; it is kept with the account it was made for, unused while the token is unset, and a new one is made on the next upload when the account changes. Uploads use Stream's basic form upload, which takes files up to 200 MB; resumable uploads for larger files are not built. Embedded videos are still a "Watch the video" link, not core's player.
+- **Not yet:** nothing here; deleting videos (TR-57) came the same day (below).
+
+Integration tests: `layers/training/tests/integration/stream-videos.test.ts` (video-upload-direct, video-not-ready, video-playback-gated, video-unavailable, video-carry). Unit tests: `layers/training/tests/unit/video-playback.test.ts` (video.token, video.states).
+
+## Deleting uploaded videos (TR-57; VD7, VD8), 30 November 2026
+
+- **The daily sweep** (`training.sweep-videos`, 03:45, `server/video-sweep.ts`) first reads Stream again for videos still uploading or processing, so an upload whose address expired becomes failed. It then deletes from Stream, and marks `deleted`, the videos no version needs: none of the versions whose lessons name it is in preparation, live, or the version a current training record was awarded under. A video a published version once used goes once `training.videos.delete-after` has passed since the last of those uses ended, that is since the version was replaced or the last record awarded under it ended. A video no published version ever used goes at the next run, but not before it is a day old, so an upload not yet saved into a section is not taken from its author overnight. Each run takes a share of 50, the rows are marked set-wise, and each deletion is audited `training.video.deleted` with why (`unused`).
+- **Deleting at once** (VD8). In K10, a section with an uploaded video has "Delete the video now" in its menu, on a published version's lesson too. The confirmation names the published versions that use it (`GET /api/training/courses/<id>/videos/<video>`) and says everyone taking them will see "This video has been removed". `POST …/videos/<video>/delete` (`training.course.manage`) refuses without `confirm` where a published version uses it (`training.video.confirm-needed`), deletes from Stream, marks the row and audits it (why `asked`). The section then shows "This video has been removed", and a version in preparation that still names it cannot be published until it is replaced.
+- **Stream first.** Each video is deleted from Stream before its row is marked in the run's unit; Stream answering that it has no such video counts as deleted, so a run that fails to commit is put right by the next.
+- **Erasure** (VD8). `uploaded_by` is an actor column: erasing the person leaves the video, and the column names the erased, nameless account, as every actor column does.
+
+Integration tests: `layers/training/tests/integration/stream-videos.test.ts` (video-delete-unreferenced, video-delete-now, erasure-walk).
+
+## Rows of the anonymous account in the console, 30 November 2026
+
+Retention moves ended records, sign-offs and, from #1095, old places and session trainers to the one anonymous account. The console now shows those rows as what they are.
+
+- **K5 People** lists each anonymised record as its own row, named "Former member (anonymised)" with no link. They are not folded into one "latest record per person", since each was a different person's. The person search never finds them, and the export names them the same way.
+- **K2's People tab** names and links rows the same way (an anonymised record is never current, so it rarely appears there).
+- **K7 Matrix** lists people only, so the anonymous account is left out, as before.
+- **K4 A session** names anonymised places and trainers "Former member (anonymised)".
+- The name and the rule live in core (`useAccountName()`, `core.people.former-member`), so other modules use the same words.
+
+Integration tests: `layers/training/tests/integration/console-people.test.ts` ("records retention has detached").

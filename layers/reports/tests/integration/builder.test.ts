@@ -104,11 +104,19 @@ describe('who sees a saved report (D4, REP-13)', () => {
     expect((await send('PUT', `/api/reports/definitions/${body.id}`, colleague, report({ name: 'Taken over' }))).status).toBe(403)
   })
 
-  it('archives with an undo, and its maker can change it', async () => {
+  it('archives naming the schedules it pauses, undoes resuming them, and its maker can change it', async () => {
     const { body } = await send('POST', '/api/reports/definitions', maker, report({ name: 'To archive' }))
-    expect((await send('POST', `/api/reports/definitions/${body.id}/archive`, maker, { archived: true })).status).toBe(200)
+    const weekly = newId('rpsh')
+    await env.DB.prepare("INSERT INTO reports_schedules (id, definition_id, scope_id, cadence, on_day, send_at, period_rule, next_due_at, owner_id, state, failures, created_at, updated_at) VALUES (?, ?, ?, 'weekly', 1, '07:00', 'scope', 1, ?, 'active', 0, 0, 0)")
+      .bind(weekly, body.id, `production:${h.productionId}`, maker.accountId).run()
+    const schedule = async () => (await rows<{ state: string, paused_reason: string | null, next_due_at: number | null }>('SELECT state, paused_reason, next_due_at FROM reports_schedules WHERE id = ?', weekly))[0]!
+    const archived = await send('POST', `/api/reports/definitions/${body.id}/archive`, maker, { archived: true })
+    expect(archived.body).toEqual({ ok: true, paused: [{ id: weekly, cadence: 'weekly', owner: expect.any(String), mine: true }], pinned: [] })
+    expect(await schedule()).toMatchObject({ state: 'paused', paused_reason: 'report-archived', next_due_at: null })
     expect((await send('GET', '/api/reports/definitions', maker)).body.saved).toContainEqual(expect.objectContaining({ id: body.id, archived: true }))
-    expect((await send('POST', `/api/reports/definitions/${body.id}/archive`, maker, { archived: false })).status).toBe(200)
+    expect((await send('POST', `/api/reports/definitions/${body.id}/archive`, maker, { archived: false, resume: [weekly] })).body).toEqual({ ok: true, paused: [], pinned: [] })
+    expect(await schedule()).toMatchObject({ state: 'active', paused_reason: null, next_due_at: expect.any(Number) })
+    expect((await schedule()).next_due_at).toBeGreaterThan(NOV_16)
     expect((await send('PUT', `/api/reports/definitions/${body.id}`, maker, report({ name: 'Renamed', acrossBy: null, chart: 'bar' }))).status).toBe(200)
     expect((await send('GET', `/api/reports/definitions/${body.id}/form`, maker)).body).toMatchObject({ name: 'Renamed', acrossBy: null, chart: 'bar', columns: [{ measure: 'box-office.tickets-issued' }, { measure: 'box-office.capacity' }, { formula: 'C1 ÷ C2', label: 'Filled' }, { formula: 'C2 × 2', label: 'Double' }] })
   })

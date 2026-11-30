@@ -12,7 +12,6 @@ export async function useLiveShowReport(performanceId: MaybeRefOrGetter<string>)
   const { toRefusal } = useRefusal()
   const toast = useToast()
   const base = computed(() => `/api/productions/performances/${encodeURIComponent(toValue(performanceId))}/show-report`)
-  const { data, status, error, refresh } = await useAPI<ShowReportView>(base, { key: computed(() => `productions:live-report:${toValue(performanceId)}`) })
 
   async function sendOne(item: LiveWrite) {
     const { id, type, at, ...rest } = item
@@ -26,9 +25,13 @@ export async function useLiveShowReport(performanceId: MaybeRefOrGetter<string>)
       toast.add({ title: r.reason, description: r.remedy, color: 'error' })
     }
   }
+  // The queue reads the route and state, so it is made before the first await loses Nuxt's context.
+  let reload = async () => {}
   const queue = useLiveQueue<LiveWrite>(`productions.show-report:${toValue(performanceId)}`, async (items) => {
     for (const item of items) await sendOne(item)
-  }, { onSent: () => void refresh() })
+  }, { onSent: () => void reload() })
+  const { data, status, error, refresh } = await useAPI<ShowReportView>(base, { key: computed(() => `productions:live-report:${toValue(performanceId)}`) })
+  reload = refresh
 
   const pendingTimings = computed(() => queue.pending.value.filter((p): p is Extract<LiveWrite, { type: 'timing' }> => p.type === 'timing'))
   /** Server times and those still waiting, in order, so the next tap reads both. */

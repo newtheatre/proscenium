@@ -11,7 +11,8 @@ const route = useRoute()
 const id = computed(() => String(route.params.id))
 const stepId = computed(() => String(route.params.step))
 const coursePath = computed(() => `/console/training/courses/${encodeURIComponent(id.value)}`)
-const { lesson, drafts, refusal, saving, editing, previewing, preview, put, move, menu, save } = useLessonEditor(id, stepId)
+const { lesson, drafts, refusal, saving, editing, previewing, preview, images, imageAdded, videos, upload, removeNow, put, move, menu, save } = useLessonEditor(id, stepId)
+useVideoFrames(['stream'])
 const { data, status, error, refresh } = lesson
 await lesson
 const MAX_SECTIONS = 30 // not-policy: the schema's limit (part 2)
@@ -26,11 +27,18 @@ function done(section: SectionDraft) {
   previewing.value = section.key
   editing.value = null
 }
+// VD8: an uploaded video can be deleted at once, from a published version's lesson too.
+const deleting = (d: SectionDraft) => d.videoId && videos.value[d.videoId]?.status !== 'deleted'
+  ? [{ label: t('training.video-delete.action'), icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => removeNow(d.videoId!, d.title) }]
+  : []
+const previewItem = (d: SectionDraft) => ({ label: t('training.lesson-editor.preview'), icon: 'i-lucide-smartphone', onSelect: () => { previewing.value = d.key } })
 const rowActions = (d: SectionDraft, i: number) => menu(i, [
   { label: t('training.lesson-editor.edit'), icon: 'i-lucide-pencil', onSelect: () => { editing.value = d } },
-  { label: t('training.lesson-editor.preview'), icon: 'i-lucide-smartphone', onSelect: () => { previewing.value = d.key } },
+  previewItem(d),
+  ...deleting(d),
 ])
-const describe = (d: SectionDraft) => [t(`training.section-kinds.${d.kind}`), d.videoUrl.trim() ? t('training.lesson-editor.has-video') : null, d.changed ? t('training.lesson-editor.marked-changed') : null].filter(Boolean).join(' · ')
+const videoNote = (d: SectionDraft) => d.videoId ? t(`training.lesson-editor.video-upload.row.${videos.value[d.videoId]?.status ?? 'processing'}`) : d.videoUrl.trim() ? t('training.lesson-editor.has-video') : null
+const describe = (d: SectionDraft) => [t(`training.section-kinds.${d.kind}`), videoNote(d), d.changed ? t('training.lesson-editor.marked-changed') : null].filter(Boolean).join(' · ')
 </script>
 
 <template>
@@ -95,6 +103,11 @@ const describe = (d: SectionDraft) => [t(`training.section-kinds.${d.kind}`), d.
                   :label="t('training.lesson-editor.actions', { title: s.title })"
                   :items="rowActions(s, i)"
                 />
+                <RowActions
+                  v-else-if="deleting(s).length"
+                  :label="t('training.lesson-editor.actions', { title: s.title })"
+                  :items="[previewItem(s), ...deleting(s)]"
+                />
                 <IconButton
                   v-else
                   icon="i-lucide-smartphone"
@@ -127,12 +140,21 @@ const describe = (d: SectionDraft) => [t(`training.section-kinds.${d.kind}`), d.
               <h2 class="mb-4 text-xl font-semibold text-highlighted">
                 {{ preview.title }}
               </h2>
-              <TrainingLessonSection :section="previewOf(preview)" />
+              <TrainingLessonSection
+                :section="previewOf(preview)"
+                :images="images"
+                :videos="videos"
+              />
             </div>
           </PageSection>
         </div>
         <TrainingSectionDialog
           :section="editing"
+          :course-id="id"
+          :uploads="d.uploads"
+          :videos="videos"
+          :send="upload"
+          @image="imageAdded"
           @done="done"
           @close="editing = null"
         />
