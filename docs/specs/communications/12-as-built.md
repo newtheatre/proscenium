@@ -107,8 +107,13 @@ Integration tests: `layers/communications/tests/integration/mine.test.ts` (autom
 
 Integration tests: `layers/communications/tests/integration/campaigns.test.ts` (the image block). Unit tests: `layers/communications/tests/unit/content.test.ts`, `layers/core/tests/unit/domain.test.ts` (the renderer).
 
+## Switching the module off (COM-24), 30 November 2026
+
+- **Proved, nothing new built.** With Communications off its routes answer "not found", its tasks are not queued (so a scheduled notice does not start) and its rows stay. Switched back on, the notice is there, still scheduled, and the next run of `communications.start-due` picks it up. The kit does all of this for every module; the test pins it for this one.
+
+Integration test: `layers/communications/tests/integration/campaigns.test.ts` (COM-24).
+
 ## Retention (part 4), 30 November 2026
 
 - **Consent records.** New setting `communications.consent.record-retention` (6 years, 1 to 10, confirmed on change). The daily `communications.purge-expired` deletes a subject's records on a list once the newest of them (the withdrawal or expiry) is older than the setting and no subscription of theirs on that list is pending or subscribed; at most 80 subjects a run, in one statement. The table stays append-only (0010): migration `20261130094213_communications-consent-retention` changes only the delete trigger, through the kit's `sweptAfter` on `created_at` with a floor of 365 days, so nothing younger than the shortest retention can be deleted whatever asks. No table rebuild. Erasure is unchanged (0011).
 - **Recipient rows.** `communications.campaigns.recipient-retention` (13 months) was declared but never swept. The same task now deletes the recipients of up to 20 sent or cancelled campaigns a run whose `finished_at` is older than the setting and whose `result` is kept, so the campaign and its totals stay.
-

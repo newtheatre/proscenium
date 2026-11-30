@@ -7,6 +7,9 @@ import { clockMinutes, startingPurposes, type StartingList } from '../shared/set
 import type { BookableDetails, HoursInput, NewBookable, PurposeInput } from './inputs'
 import { describeOrigin, originRef } from './origins'
 
+/** Rule P13's picker: anything a module can judge about a person, except the access scheme, which is about seats. */
+export const offeredForRooms = (source: string): boolean => source !== 'core.access-scheme'
+
 const NOT_FOUND = { code: 'spaces.not-bookable', reason: 'There is no such room or resource to book.' }
 const CHANGED = { code: 'spaces.bookable.changed', reason: 'This room changed just now, so nothing was saved.', remedy: 'Reload it and try again.' }
 

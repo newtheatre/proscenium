@@ -4,26 +4,27 @@
 import { CERTIFICATE } from '../../shared/states'
 import type { Kind } from '../../shared/setup'
 
-const props = defineProps<{ kind: Kind | null }>()
+const props = defineProps<{ kind: Kind | null, requirementChoices: RequirementChoices | null }>()
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ saved: [] }>()
 
 const { t } = useT()
 const { refusal, save } = useInventorySetup('/api/inventory/inspection-kinds', () => emit('saved'))
-const blank = () => ({ name: '', description: '', intervalDays: null as number | null, certificate: 'optional' as Kind['certificate'], contractorAllowed: true, blocksWhenOverdue: true })
+const blank = () => ({ name: '', description: '', intervalDays: null as number | null, certificate: 'optional' as Kind['certificate'], contractorAllowed: true, blocksWhenOverdue: true, inspectorRequirements: [] as string[] })
 const form = ref(blank())
 const kindForm = useFormRef('kindForm')
+const { requirementItems } = useRequirementChoices()
 const certificateItems = computed(() => CERTIFICATE.map(v => ({ value: v, label: t(`inventory.kinds.certificate.${v}`) })))
 
 watch(open, (now) => {
   if (!now) return
   refusal.value = null
   const k = props.kind
-  form.value = k ? { name: k.name, description: k.description ?? '', intervalDays: k.intervalDays, certificate: k.certificate, contractorAllowed: k.contractorAllowed, blocksWhenOverdue: k.blocksWhenOverdue } : blank()
+  form.value = k ? { name: k.name, description: k.description ?? '', intervalDays: k.intervalDays, certificate: k.certificate, contractorAllowed: k.contractorAllowed, blocksWhenOverdue: k.blocksWhenOverdue, inspectorRequirements: [...k.inspectorRequirements] } : blank()
 }, { immediate: true })
 
 async function submit() {
-  const body = { ...form.value, name: form.value.name.trim(), inspectorRequirements: props.kind?.inspectorRequirements ?? [] }
+  const body = { ...form.value, name: form.value.name.trim() }
   const done = t(props.kind ? 'inventory.setup.saved' : 'inventory.kinds.added', { name: body.name })
   if (await save(props.kind?.id ?? null, body, done)) open.value = false
 }
@@ -95,6 +96,17 @@ async function submit() {
           :label="t('inventory.kinds.blocks')"
           :description="t('inventory.kinds.blocks-help')"
         />
+        <UFormField
+          v-if="requirementChoices && (requirementChoices.options.length || form.inspectorRequirements.length)"
+          name="requirements"
+          :label="t('inventory.requirements.inspector-label')"
+          :help="t('inventory.requirements.kind-help')"
+        >
+          <FieldRequirements
+            v-model="form.inspectorRequirements"
+            :choices="requirementItems(requirementChoices, form.inspectorRequirements)"
+          />
+        </UFormField>
       </UForm>
     </template>
     <template #footer>
