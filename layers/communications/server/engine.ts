@@ -57,6 +57,7 @@ export async function prepareCampaign(unit: UnitView, payload: { campaignId: str
              json_extract(value, '$.s'), json_extract(value, '$.r'), json_extract(value, '$.t'), ${now}, ${now}
         FROM json_each(${JSON.stringify(rows)}) WHERE true ON CONFLICT DO NOTHING`)
   }
+  unit.audit({ action: 'update', record: ['communications.campaign', row.id], detail: { recipients: rows.length } })
   const seen = payload.seen + rows.length
   if (page.next !== null) {
     unit.enqueue('communications.prepare-campaign', { campaignId: row.id, cursor: page.next, seen }, { dedupeKey: `prepare:${row.id}:${seen}` })
@@ -76,6 +77,7 @@ function snapshotDone(unit: UnitView, row: CampaignRow, total: number): void {
       recipients_total = (SELECT count(*) FROM communications_campaign_recipients WHERE campaign_id = ${row.id}),
       excluded_count = (SELECT count(*) FROM communications_campaign_recipients WHERE campaign_id = ${row.id} AND state = 'excluded')
     WHERE id = ${row.id} AND state = 'preparing'`).expect(1)
+  unit.audit({ action: 'state', record: ['communications.campaign', row.id], detail: { to: 'sending' } })
   unit.announce('communications.campaign.started', { campaignId: row.id, kind: row.kind, recipientsTotal: total }, { record: ['communications.campaign', row.id] })
   unit.enqueue('communications.hand-over', { campaignId: row.id, tranche: 0 }, { dedupeKey: `hand:${row.id}:0` })
 }
@@ -99,6 +101,7 @@ export async function handOver(unit: UnitView, payload: { campaignId: string, tr
     unit.add(sql`UPDATE communications_campaign_recipients SET state = 'handed', handed_at = ${now}, updated_at = ${now} WHERE id IN (SELECT value FROM json_each(${JSON.stringify(pending.map(r => r.id))})) AND state = 'pending'`)
     unit.add(sql`UPDATE communications_campaigns SET updated_at = ${now}, handed_count = (SELECT count(*) FROM communications_campaign_recipients WHERE campaign_id = ${row.id} AND state = 'handed') WHERE id = ${row.id}`)
   }
+  unit.audit({ action: 'update', record, detail: { tranche: payload.tranche, handed: pending.length } })
   const next = await first<{ t: number | null }>('SELECT min(tranche_no) AS t FROM communications_campaign_recipients WHERE campaign_id = ? AND state = \'pending\' AND tranche_no > ?', row.id, payload.tranche)
   if (next?.t !== null && next?.t !== undefined) unit.enqueue('communications.hand-over', { campaignId: row.id, tranche: next.t }, { dedupeKey: `hand:${row.id}:${next.t}` })
   else await finish(unit, row, pending.length)
@@ -110,6 +113,7 @@ async function finish(unit: UnitView, row: CampaignRow, justHanded = 0): Promise
   const now = nowMs()
   unit.add(sql`UPDATE communications_campaigns SET state = 'sent', finished_at = ${now}, updated_at = ${now}
     WHERE id = ${row.id} AND state = 'sending' AND NOT EXISTS (SELECT 1 FROM communications_campaign_recipients WHERE campaign_id = ${row.id} AND state = 'pending')`).expect(1)
+  unit.audit({ action: 'state', record: ['communications.campaign', row.id], detail: { to: 'sent' } })
   unit.announce('communications.campaign.sent', { campaignId: row.id, kind: row.kind, handed }, { record: ['communications.campaign', row.id] })
   if (row.sent_by)
     await notify(unit, 'communications.campaign.finished', { to: row.sent_by, variables: { name: row.name, count: String(handed), campaign: row.id }, dedupeKey: `finished:${row.id}` })
@@ -129,8 +133,9 @@ export async function sweepCampaigns(unit: UnitView): Promise<void> {
   for (const { id, finished_at } of done) {
     const results = await liveResults(await campaignById(id))
     const settled = Object.entries(results.deliveries).every(([state]) => (ENDED as readonly string[]).includes(state))
-    if (settled || finished_at + resultsAfter * 1000 < nowMs()) // not-policy: seconds to milliseconds
-      unit.add(sql`UPDATE communications_campaigns SET result = ${JSON.stringify(results)} WHERE id = ${id} AND result IS NULL`)
+    if (!settled && finished_at + resultsAfter * 1000 >= nowMs()) continue // not-policy: seconds to milliseconds
+    unit.add(sql`UPDATE communications_campaigns SET result = ${JSON.stringify(results)} WHERE id = ${id} AND result IS NULL`)
+    unit.audit({ action: 'update', record: ['communications.campaign', id], detail: { result: 'kept' } })
   }
 }
 
