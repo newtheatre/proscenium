@@ -33,7 +33,7 @@ const { toRefusal } = useRefusal()
 const toast = useToast()
 const undo = useUndo()
 const id = computed(() => String(route.params.id))
-const { data, status, error, refresh } = await useAPI<{ bookable: Bookable, hours: Hours[], purposes: PurposeHere[], venues: { id: string, name: string }[], maxLengthMinutes: number, weekStarts: 'monday' | 'sunday' }>(() => `/api/spaces/bookables/${id.value}`, { key: `spaces:bookable:${id.value}` })
+const { data, status, error, refresh } = await useAPI<{ bookable: Bookable, hours: Hours[], purposes: PurposeHere[], venues: { id: string, name: string }[], maxLengthMinutes: number, weekStarts: 'monday' | 'sunday', requirementChoices: { options: { value: string, label: string }[], labels: Record<string, string> } }>(() => `/api/spaces/bookables/${id.value}`, { key: `spaces:bookable:${id.value}` })
 const trail = computed(() => [{ label: t('spaces.navigation.bookables.label'), to: '/admin/modules/spaces/bookables' }])
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 
@@ -47,10 +47,10 @@ const tabs = computed(() => [
 
 // ---- Details
 
-const details = ref({ name: '', homeVenueId: null as string | null, control: 'own' as 'own' | 'external', approval: 'by-purpose' as 'by-purpose' | 'always', approvalNote: '', externalContact: '', guidance: '', colour: null as Bookable['colour'], maxLengthMinutes: null as number | null })
+const details = ref({ name: '', homeVenueId: null as string | null, control: 'own' as 'own' | 'external', approval: 'by-purpose' as 'by-purpose' | 'always', approvalNote: '', externalContact: '', guidance: '', colour: null as Bookable['colour'], maxLengthMinutes: null as number | null, requirements: [] as string[] })
 watch(() => data.value?.bookable, (b) => {
   if (!b) return
-  details.value = { name: b.name, homeVenueId: b.venueId, control: b.control, approval: b.approval, approvalNote: b.approvalNote ?? '', externalContact: b.externalContact ?? '', guidance: b.guidance ?? '', colour: b.colour, maxLengthMinutes: b.maxLengthMinutes }
+  details.value = { name: b.name, homeVenueId: b.venueId, control: b.control, approval: b.approval, approvalNote: b.approvalNote ?? '', externalContact: b.externalContact ?? '', guidance: b.guidance ?? '', colour: b.colour, maxLengthMinutes: b.maxLengthMinutes, requirements: [...b.requirements] }
 }, { immediate: true })
 const external = computed(() => details.value.control === 'external')
 const controlItems = computed(() => [{ value: 'own', label: t('spaces.bookables.control.own') }, { value: 'external', label: t('spaces.bookables.control.external') }])
@@ -60,6 +60,7 @@ const NONE = 'none'
 const colourItems = computed(() => [{ value: NONE, label: t('spaces.bookable.colour-none') }, ...COLOURS.map(c => ({ value: c, label: t(`spaces.colours.${c}`) }))])
 const venueItems = computed(() => [{ value: NONE, label: t('spaces.bookables.no-home-venue') }, ...(data.value?.venues ?? []).map(v => ({ value: v.id, label: v.name }))])
 const detailsForm = useFormRef('detailsForm')
+const { requirementItems } = useRequirementChoices()
 
 async function saveDetails() {
   refusal.value = null
@@ -76,7 +77,7 @@ async function saveDetails() {
         guidance: v.guidance.trim() || null,
         colour: v.colour,
         maxLengthMinutes: v.maxLengthMinutes,
-        requirements: b.requirements,
+        requirements: v.requirements,
       },
     })
     toast.add({ title: t('spaces.bookable.saved', { name: b.kind === 'resource' ? v.name.trim() : b.name }), color: 'success' })
@@ -297,6 +298,17 @@ const summary = computed(() => {
                 v-model="details.guidance"
                 maxlength="1000"
                 :rows="3"
+              />
+            </UFormField>
+            <UFormField
+              v-if="data?.requirementChoices.options.length || details.requirements.length"
+              name="requirements"
+              :label="t('spaces.requirements.label')"
+              :help="t('spaces.requirements.bookable-help')"
+            >
+              <FieldRequirements
+                v-model="details.requirements"
+                :choices="requirementItems(data!.requirementChoices, details.requirements)"
               />
             </UFormField>
             <div class="grid gap-4 sm:grid-cols-2">

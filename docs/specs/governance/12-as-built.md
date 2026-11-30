@@ -565,3 +565,16 @@ Governance now also `uses: ['availability']` and contributes, without importing 
 - **`availability.group` `governance.body`** (`server/contributions/availability.group/body.ts`): each live body is a group of its post holders today, planned for by those holders.
 - **`availability.target` `governance.meeting`** (`server/contributions/availability.target/meeting.ts`): a time found for one body becomes a draft meeting of it (`createMeeting`, kind ordinary) for those who may run its meetings, and it replaces Availability's own arranged meeting for body groups (Availability's F9). The agenda's list comes from the body's holders when it is sent, as for any meeting. Busy time is written by Governance's own `core.person-busy` contribution, as before.
 
+
+## Committee audiences (GV-19), 30 November 2026
+
+Governance contributes two sources to Communications' `communications.audience-source`, and lists Communications under `uses`:
+
+- `governance.body-members` ("Everyone on a committee"), with a `body` parameter: everyone holding a term of any post of the body in office today.
+- `governance.post-holders` ("Whoever holds a post"), with a `post` parameter: that post's holders in office today.
+
+Both are on the members' side, send no notices of their own, and need `governance.term.view` on the body (for a post, through its body). Holders are read from the terms as the facts read them, merged accounts counted once; `includes` asks the terms for one account directly.
+
+- **Deviation.** A committee is small, so holders are paged from a list held in memory, in id order, rather than read by a subquery per page. Communications is a soft dependency, so the source's contract is typed in `server/audiences.ts`.
+
+`tests/integration/audiences.test.ts` covers both sources and a term that has ended.

@@ -107,3 +107,9 @@ Integration tests: `layers/communications/tests/integration/mine.test.ts` (autom
 
 Integration tests: `layers/communications/tests/integration/campaigns.test.ts` (the image block). Unit tests: `layers/communications/tests/unit/content.test.ts`, `layers/core/tests/unit/domain.test.ts` (the renderer).
 
+## Switching the module off (COM-24), 30 November 2026
+
+- **Proved, nothing new built.** With Communications off its routes answer "not found", its tasks are not queued (so a scheduled notice does not start) and its rows stay. Switched back on, the notice is there, still scheduled, and the next run of `communications.start-due` picks it up. The kit does all of this for every module; the test pins it for this one.
+
+Integration test: `layers/communications/tests/integration/campaigns.test.ts` (COM-24).
+

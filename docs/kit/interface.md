@@ -434,6 +434,9 @@ One language and one time zone, set once: `UApp` takes its `locale` from `core.l
   both itself.
 - `FieldNumber`: a count or whole number. It is `UInputNumber` at a width for a few digits (`w-32`),
   where the theme's own default fills the row; `class="w-24"` or `class="w-full"` gives another.
+- `FieldRequirements`: the requirements a person must meet (rule P13 and its kin), a multiple choice
+  over `choices`, which the page's own route answers from the kit's `requirements.choices(stored,
+  offer)` with the labels of those already stored. Labels may be i18n keys; it translates them.
 - `DefaultedNumber` and `DefaultedMinutes`: a count, or a length in minutes, that takes the
   theatre's value until it is given its own. Left alone it shows that value with a "Theatre default"
   badge and Change; changed, it is an ordinary box with "Use theatre default".
