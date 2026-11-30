@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "bcdfb23e-986d-4064-8fe2-2d4ebffe64b4",
+  "id": "85672324-f4a6-492f-a9bc-4735bc2a6868",
   "prevIds": [
     "ab1bc696-eacf-477f-88f9-6dcc7e58af86"
   ],
@@ -6163,6 +6163,16 @@
     {
       "table": "bar_tabs",
       "name": "joined_to",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "bar_tabs",
+      "name": "joined_by_merge",
       "type": "text",
       "notNull": false,
       "autoincrement": false,
@@ -67705,7 +67715,7 @@
     {
       "table": "bar_tabs",
       "name": "bar_tabs_joined",
-      "value": "(\"state\" = 'joined') = (\"joined_to\" IS NOT NULL)",
+      "value": "(\"state\" = 'joined') = (\"joined_to\" IS NOT NULL) AND (\"joined_by_merge\" IS NULL OR \"state\" = 'joined')",
       "entityType": "checks"
     },
     {
