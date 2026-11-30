@@ -461,5 +461,6 @@
   "companies.sheet.company": "Company",
   "companies.sheet.call": "Call",
   "companies.sheet.contact": "Contact on the day",
-  "companies.sheet.phone": "Phone"
+  "companies.sheet.phone": "Phone",
+  "companies.production.name-follows": "Kept in step with {company}, the company this production is engaged through: renaming the company changes this name again."
 }

@@ -687,6 +687,7 @@ under the module's `server/contributions/<point>/`, typed by the contract in the
 | `public-site.menu` | `{ order?, entries(), footer(), appliesWhen() }` | Menu and footer entries `{ labelKey, to, order? }`, placed before the theatre's own. |
 | `public-site.production-address` | `{ base, appliesWhen() }` | Show pages live at `/<base>/<slug>`; `/whats-on` and `/shows` redirect there (302). |
 | `core.public-lines` | `{ read(productionId) }` returning `{ text, placement, order? }[]` | Plain billing lines under the title, in the credits or at the foot of a show's page, cut to 200 characters. |
+| `core.field-note` | `{ record, field, note(id) }` returning `{ key, params? }` or null | A note under a field on one of core's record pages, shown as the field's help; the production GET gives them as `fieldNotes`. Companies uses it for a linked production's company name. |
 
 A section's component lives in the module's `app/public-sections/` folder, which is registered
 globally; it receives `productionId` or `venueId` and fetches its own public data. The front page's

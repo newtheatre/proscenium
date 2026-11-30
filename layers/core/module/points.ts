@@ -171,6 +171,8 @@ export const points = {
   'core.upcoming': point({ kind: 'code', contract: 'upcoming' }),
   // Short billing lines on a production's public page, such as "By arrangement with" (C-75). Public data only.
   'core.public-lines': point({ kind: 'code', contract: 'public-lines' }),
+  // A short note under a field on one of core's records, such as a company name another module keeps in step.
+  'core.field-note': point({ kind: 'code', contract: 'field-note' }),
   'core.setup-step': point({
     kind: 'data',
     schema: z.object({ id: z.string(), required: z.boolean(), to: z.string().startsWith('/'), order: z.number().int().optional() }).strict(),
