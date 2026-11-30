@@ -7,6 +7,7 @@ import { setProductionCompanyName } from '#modules/core'
 import { ENGAGEMENT_KINDS, LIMITS, MOVES } from '../shared/companies'
 import type { EngagementKind, EngagementState, Move } from '../shared/companies'
 import type { Company } from './companies'
+import { hireBookings, hireSource } from './hires'
 
 export interface Engagement {
   id: string
@@ -103,12 +104,21 @@ function cancelEffects(unit: UnitOfWork, engagementId: string, at: number): void
   unit.add({ sql: 'UPDATE companies_agreements SET state = \'withdrawn\' WHERE engagement_id = ? AND state = \'sent\'', params: [engagementId] })
 }
 
+/** E3 for a hire: a confirmed room booking linked, or calls in a space while no module offers bookings. */
+async function hireCondition(engagement: Engagement): Promise<string> {
+  const source = await hireSource()
+  if (!source) return 'EXISTS (SELECT 1 FROM companies_calls WHERE engagement_id = e.id AND space_id IS NOT NULL)'
+  if (!(await hireBookings(engagement.id, source)).some(b => b.state === 'confirmed'))
+    refuse('companies.engagement.needs-booking', 'Link a confirmed room booking before confirming.', { status: 422, remedy: 'Open the schedule and link the hire\'s booking.' })
+  return 'EXISTS (SELECT 1 FROM companies_hire_bookings WHERE engagement_id = e.id)'
+}
+
 /** Rule E3: what confirming needs beyond the agreed state, as conditions on the guarded update. */
 async function confirmConditions(engagement: Engagement): Promise<string> {
   if (engagement.kind !== 'hire' && !engagement.productionId)
     refuse('companies.engagement.needs-production', 'Link a production before confirming.', { status: 422, remedy: 'Open the engagement and link its production.' })
   const conditions: string[] = []
-  if (engagement.kind === 'hire') conditions.push('EXISTS (SELECT 1 FROM companies_calls WHERE engagement_id = e.id AND space_id IS NOT NULL)')
+  if (engagement.kind === 'hire') conditions.push(await hireCondition(engagement))
   if (engagement.kind !== 'act' && await useSetting('companies.agreements.required'))
     conditions.push('EXISTS (SELECT 1 FROM companies_agreements a WHERE a.engagement_id = e.id AND a.state = \'accepted\')')
   return conditions.map(c => ` AND ${c}`).join('')

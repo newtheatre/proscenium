@@ -58,9 +58,18 @@ What the build has settled that the parts above leave open, slice by slice.
 ## Hire enquiries and completing
 
 - **CO-15.** Companies contributes `companies.hire-enquiry` to `forms.outcome-action` (Companies now `uses` Forms). A form's designer maps the person's name and email (required), their organisation and what the hire is for. The action finds the organisation by exact name among unarchived companies or makes it; with no organisation it makes a private hirer (`individual`, personal data class, the person's account). The person becomes a contact by their address and gets the usual contact email, and a `hire` engagement opens in `enquiry` with the response as its `source_ref`, so a repeat returns the first.
-- **CO-14.** Confirming a hire needs a call in a space while Spaces bookings are not linked (E3); the `companies.hire-source` point for Spaces is not built yet.
+- **CO-14.** Confirming a hire needs a call in a space while no module contributes `companies.hire-source` (E3); with Spaces on, see "Hire bookings" below.
 - **CO-17.** The daily task `companies.complete-engagements` (04:30) completes each confirmed engagement once its production's last performance and all its calls have ended. An accepted deal of `none` is settled at once; otherwise a draft settlement is worked out with no preparer, so anyone with `settlement.approve` may approve it. An engagement with no accepted agreement is completed without one. Hire bookings join the check with `companies.hire-source`.
 - **CO-13.** Companies listens for `programme-planning.entry.accepted` (it now `uses` Programme planning). An entry with a company id uses that company while it is unarchived; otherwise an entry with an applicant finds an unarchived company by the applicant's name, case ignored, or makes one with it. The engagement opens in `confirmed` for the entry's new production, keyed by `source_ref` `programme-planning:entry:<id>`, so a second delivery changes nothing; it is an `act` when the season has a festival (Festival on) and `visiting` otherwise. The applicant becomes the primary contact, receiving everything, and gets the usual contact email. An entry with neither a company nor an applicant is the theatre's own and opens nothing.
+
+## Hire bookings (CO-14)
+
+- **The link.** `companies_hire_bookings` says which hire a Spaces booking is for, one hire per booking; Spaces keeps the booking, and its times, place and state are read through `companies.hire-source` each time, so a change in Spaces shows on the hire at once. Spaces contributes the point (it now `uses` Companies).
+- **The point.** `bookings(ids)` answers bookings by id; `linkable(text, actor)` offers up to twenty still to end, requested or confirmed, that the person may manage (`spaces.booking.manage`), by title or room; `mayLink(id, actor)` says the same of one.
+- **Linking.** On a hire's Schedule tab, "Room bookings" lists them with Unlink, and "Link a booking" searches. `POST /api/companies/engagements/<id>/bookings` refuses an engagement that is not a hire (`companies.hire.not-hire`), a booking that has ended, been called off or is not the person's to manage (`companies.hire.booking`) and one already linked to a hire (`companies.hire.linked`); `DELETE .../bookings/<booking>` takes the link off and leaves the booking. Both need `engagement.manage`, and neither works once the hire is cancelled or settled.
+- **E3.** With Spaces on, confirming a hire needs a confirmed linked booking (`companies.engagement.needs-booking`); with it off, calls in a space suffice as before.
+- **E4.** The daily task also waits for every requested, confirmed or done booking linked to the hire to end, so a hire with bookings and no calls completes too. While Spaces is off a hire with bookings linked is left for when it is back on.
+- **Per-hour fee.** The hours are the confirmed and done bookings' when the hire has any, else its calls'.
 
 ## Merging companies
 

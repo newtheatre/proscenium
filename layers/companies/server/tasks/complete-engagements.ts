@@ -4,17 +4,21 @@
 import { all, defineTask, first, newId, nowMs } from '#kit'
 import type { Actor } from '#kit'
 import { requireEngagement } from '../engagements'
+import { bookingsEnded, hireSource } from '../hires'
 import { prepareSettlement } from '../settlement-draft'
 
 const SYSTEM: Actor = { kind: 'system' }
 const ENDED = `coalesce((SELECT p.last_ends_at FROM core_productions p WHERE p.id = e.production_id), 0) < ?1
   AND NOT EXISTS (SELECT 1 FROM companies_calls c WHERE c.engagement_id = e.id AND c.ends_at >= ?1)
-  AND (e.production_id IS NOT NULL OR EXISTS (SELECT 1 FROM companies_calls c WHERE c.engagement_id = e.id))`
+  AND (e.production_id IS NOT NULL OR EXISTS (SELECT 1 FROM companies_calls c WHERE c.engagement_id = e.id)
+    OR EXISTS (SELECT 1 FROM companies_hire_bookings h WHERE h.engagement_id = e.id))`
 
 export default defineTask(async (unit) => {
   const at = nowMs()
   const due = await all<{ id: string }>(`SELECT e.id FROM companies_engagements e WHERE e.state = 'confirmed' AND ${ENDED}`, at)
+  const source = await hireSource()
   for (const { id } of due) {
+    if (!await bookingsEnded(id, source, at)) continue
     const engagement = await requireEngagement(id)
     const deal = await first<{ dealType: string }>('SELECT deal_type AS dealType FROM companies_agreements WHERE engagement_id = ? AND state = \'accepted\' ORDER BY version DESC LIMIT 1', id)
     const to = deal?.dealType === 'none' ? 'settled' : 'completed'
