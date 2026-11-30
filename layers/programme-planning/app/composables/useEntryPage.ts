@@ -1,5 +1,6 @@
-// Screen 6: one entry read, and its windows and needs replaced as whole sets, each saying so.
+// Screen 6: one entry read, and its windows, needs and people replaced as whole sets, each saying so.
 import type { EntryDetail, NeedLevel, WindowKind } from '../../shared/entry'
+import type { PersonRole } from '../../shared/plans'
 
 export async function useEntryPage(id: () => string) {
   const { t } = useT()
@@ -28,5 +29,7 @@ export async function useEntryPage(id: () => string) {
   const removeWindow = (windowId: string) => put('windows', { windows: windowsNow().filter((_, i) => answer.data.value!.windows[i]!.id !== windowId) }, t('programme-planning.entry-page.window-removed'))
   const saveNeeds = (needs: { termId: string, level: NeedLevel }[]) => put('needs', { needs }, t('programme-planning.entry-page.needs-saved'))
 
-  return { ...answer, base, addWindow, removeWindow, saveNeeds }
+  const savePeople = (people: { accountId: string, role: PersonRole, told: boolean }[], done: string) => put('people', { people }, done)
+
+  return { ...answer, base, addWindow, removeWindow, saveNeeds, savePeople }
 }

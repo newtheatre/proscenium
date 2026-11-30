@@ -139,14 +139,15 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - **W8, tech needs.** Each required need the space does not offer warns, naming it; a preferred one is a note. **W10.** A placement more than five minutes off the running time is a note.
 - **Severity.** Every warning now says `hard`, `note` and its `key`. Hard warnings label the block "Will not publish"; a soft one still asking for attention labels it "Needs a look"; notes are said in the day's list and ask for nothing. The publish review lists only soft warnings still asking for attention.
 - **W11, acknowledging (PP-16).** `POST /api/programme-planning/plans/<id>/acknowledgements` with `key` and an optional `note`, or `withdraw: true`, under `placement.manage`. Rows are appended; the latest for a key stands. A hard warning or a note refuses with `programme-planning.warning.hard`. The key is the kind, the placement and core's `shortHash` of every fact the warning rests on (both shows' times, the changeover, the windows, the need), so moving either show, or changing a window, makes a new warning that asks again. In the day's list, each soft warning is acknowledged from the placement's menu, with a note, or the acknowledgement withdrawn.
-- **W7 (in two places)** waits for the entry's people (PP-09); warnings on pencils and the board's side panel of warnings come later.
+- **W7 (in two places)** is built with the entry's people (see below); warnings on pencils and the board's side panel of warnings come later.
 
 ## As built: the entries list, screen 5 (29 November 2026)
 
 - **`/console/programme/<season>/entries`**, "Entries", reached from the plan's "All entries". It lists the plan's entries with title (the production's once accepted), state, kind, where each came from and placed against wanted, from `GET /api/programme-planning/plans/<id>/entries/list` (`entry.view` on the plan), declared as the list `programme-planning.entries` (`shared/lists.ts`, `server/lists/entries.ts`).
 - **Views:** On the board (candidates and accepted, the default), To decide, and All. **Filters:** state, kind, where it came from, and whether it still wants placing (fewer live placements than wanted, W9). Sorted by title or when added.
 - A row opens the entry page; its menu, or a right-click, offers Open and, to holders of `entry.manage`, Accept, Decline and Withdraw through the same decision route as the board, with the plan's version.
-- **Not yet:** search by title (it needs a search index, so it comes with the next migration). The "has warnings" and collection filters followed on 29 November (below).
+
+- **Later:** the "has warnings" and collection filters followed on 29 November, and search by title with the entry people migration (both below).
 
 ## As built: the call, PP-08 to PP-11 (29 November 2026)
 
@@ -164,7 +165,7 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - **Slots** show only once the act has been told of them (a placement with `told_fingerprint`) and while the performance is scheduled, as start, end, space and venue (`GET /api/programme-planning/mine`). Until then the entry says what happens next.
 - Nothing a reviewer or programmer wrote is read: no staff note, scores or warnings. Entries are found through the account scope, so a merged account sees its other half's.
 - **Who.** The route is open to anyone signed in and answers only their own entries, which is what `entry.view-own` (part 6) describes; no separate ability is declared.
-- **Not yet:** entries a person is a contact on (they come with `entry_people`), and the told slots fill once telling acts (PP-20, PP-21) is built.
+- **Not yet:** the told slots fill once telling acts (PP-20, PP-21) is built. Entries a person is a contact on followed with `entry_people` (below).
 
 ## As built: telling acts, PP-20 and PP-21 (29 November 2026)
 
@@ -220,3 +221,21 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - **Has warnings.** Yes lists the entries with a draft placement that will not publish or asks for a look (a hard warning, or a soft one not acknowledged), worked out as the publish review does from the board's occupancy; No lists the rest. The warnings are only read when the filter is on, since they are not stored.
 - **Collection.** An entry is in a collection when its own collections name it or its production is in it. The choices are the collections of the plan's season and those of no season, not archived (`GET /api/programme-planning/plans/<id>/collections`).
 - **Not yet:** setting an entry's own collections from its page; until then they come from its production.
+
+## As built: an entry's people, title search and company merges (30 November 2026)
+
+- **People (N2, part 2).** `programme_planning_entry_people` holds an entry's contacts and members, one row per person. On the entry page, "People" lists them; a programmer adds someone with the person picker (searched under `entry.manage` at `GET .../entries/<id>/people?q=`), stops or starts telling a contact, or takes them off. The set is replaced as a whole (`PUT .../entries/<id>/people`).
+- **Who is told (N2).** A slot notice goes to the applicant and to every contact still told, each once, while their account stands. A member is never told. `programme-planning.entry-contacts` (Companies) is not built yet.
+- **My entries.** A contact sees the entry on My entries as an applicant does.
+- **Merging two accounts.** `programme-planning.settle-people` keeps one row where both accounts were on one entry: a contact over a member, then one told over one not, then the older. The other row is set aside, so undo needs nothing more. Erasing a person deletes their rows.
+- **Company merges (Companies' G5).** Programme planning listens for `companies.company.merged` and moves the entries naming the merged company to the one kept, recording each in `programme_planning_company_moves`, so the undo moves back exactly those.
+- **Search.** The entries list searches the entry's own title through its search index; a production retitled after acceptance is found by the entry's title.
+- **Retention.** The sweep deletes an unsuccessful entry's people and company moves with it.
+- **Not yet:** people from a call's answers. W7 is built below.
+
+## As built: in two places, W7 and P2 (30 November 2026)
+
+- **Who counts.** A placement's people are its entry's people (contacts and members) and, once the entry is accepted, the accounts credited on that performance. Line-up acts are not read yet.
+- **Busy elsewhere.** One read per board or review asks `person-busy` (now in this module's `requires`, so it comes on with it) about every placement's people over the window, widened by the largest get-in and get-out, at most 400 days at a time. Each of a person's other placements on the plan, widened by its own get-in and get-out, and each commitment from `core.person-busy` that overlaps the widened placement, is one warning of kind `two-places`: soft, acknowledgeable, its key resting on the person, the other commitment and its times. Touching times do not clash (U-04). The placement's own performance and its entry's own pencils are left out.
+- **Names.** The warning names the person and what holds them ("Sam would be in two places: Rehearsal call") only to readers holding `entry.view`; anyone else reads "Someone would be in two places".
+- **Pencils hold people (P2).** The module contributes `core.person-busy` for the people of a candidate entry with pencils, never firm, so Rehearsals' planner and Availability see them too.

@@ -9,9 +9,10 @@ const H = 3_600_000
 const M = 60_000
 const item = (id: string, kind: string, from: number, to: number, over: Partial<OccupancyItem> = {}): OccupancyItem =>
   ({ kind, module: 'core', from: from * H, to: to * H, day: '2027-01-12', lastDay: '2027-01-12', yields: false, record: { type: kind.startsWith('performance') ? 'core.performance' : 'core.closure', id }, label: id, ...over })
-const facts = (over: Partial<PlacedFacts> = {}): PlacedFacts => ({ entryId: 'ent', getInMs: 0, getOutMs: 0, minutesMs: null, windows: [], needs: [], ...over })
+const facts = (over: Partial<PlacedFacts> = {}): PlacedFacts => ({ entryId: 'ent', from: 0, to: 0, people: [], getInMs: 0, getOutMs: 0, minutesMs: null, windows: [], needs: [], ...over })
+const nobodyBusy = { busy: new Map(), names: new Map(), pencils: new Map() }
 const context = (over: Partial<SpaceContext> = {}): SpaceContext => ({
-  exclusive: true, turnaroundMs: 0, changeoverMs: 0, features: new Set(), placed: new Map([['mine', facts()]]), acknowledged: new Map(), ...over,
+  exclusive: true, turnaroundMs: 0, changeoverMs: 0, features: new Set(), placed: new Map([['mine', facts()]]), acknowledged: new Map(), elsewhere: nobodyBusy, ...over,
 })
 const kinds = (list: { kind: string, with: { id: string }, hard: boolean }[] | undefined) => (list ?? []).map(w => [w.with.id, w.kind, w.hard])
 
@@ -79,5 +80,18 @@ describe('warningsIn', () => {
     expect(warningsIn(moved, context({ changeoverMs: 60 * M })).get('mine')![0]!.key).not.toBe(first.key)
     const found = warningsIn(items, context({ changeoverMs: 60 * M, acknowledged: new Map([[first.key, { note: 'Agreed with both companies' }]]) })).get('mine')!
     expect(found).toEqual([expect.objectContaining({ kind: 'changeover', key: first.key, acknowledged: { note: 'Agreed with both companies' } })])
+  })
+
+  it('warns once for each other commitment of a person on the entry, never for touching times or the entry\'s own pencil (W7, U-04)', () => {
+    const items = [item('mine', 'performance-draft', 19, 21)]
+    const mine = facts({ from: 19 * H, to: 21 * H, people: ['acc_sam'], getInMs: 30 * M })
+    const placed = new Map([['mine', mine], ['away', facts({ entryId: 'two', from: 17 * H, to: 18.75 * H, people: ['acc_sam'] })], ['after', facts({ entryId: 'three', from: 21 * H, to: 22 * H, people: ['acc_sam'] })]])
+    const row = (id: string, type: string, from: number, to: number, labelKey: string) => ({ accountId: 'acc_sam', kind: 'k', from: from * H, to: to * H, firm: true, labelKey, record: { type, id }, source: 'x' })
+    const busy = new Map([['acc_sam', [row('call', 'rehearsals.call', 20, 22, 'rehearsals.person-busy.call'), row('own', 'programme-planning.pencil', 19, 21, 'p'), row('mine', 'core.performance', 19, 21, 'core.person-busy.performance')]]])
+    const found = warningsIn(items, context({ placed, elsewhere: { busy, names: new Map([['acc_sam', 'Sam']]), pencils: new Map([['own', 'ent']]) } })).get('mine')!
+    expect(found.map(w => [w.kind, w.with.label, w.elsewhere?.labelKey, w.hard])).toEqual([
+      ['two-places', 'Sam', 'programme-planning.person-busy.placement', false],
+      ['two-places', 'Sam', 'rehearsals.person-busy.call', false],
+    ])
   })
 })
