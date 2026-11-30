@@ -15,7 +15,7 @@ export default defineModule({
   switchable: true,
   requires: ['payments', 'finance'],
   // A sponsorship is invoiced through Invoices when it is on (FR-32); without it its payment is banked.
-  uses: ['invoicing', 'public-site', 'companies'],
+  uses: ['invoicing', 'public-site', 'companies', 'communications'],
 
   settings: defineSettings('fundraising', {
     // The amount buttons on the Give page, in minor units.
@@ -389,6 +389,8 @@ export default defineModule({
       { id: 'fundraising.mine', target: 'account' as const, side: 'audience' as const, ability: 'signed-in', component: 'FundraisingMine', order: 40, to: '/account/giving', icon: 'i-lucide-hand-heart', count: 'fundraising.mine', hideEmpty: true },
     ],
     'core.count': [{ id: 'fundraising.mine', file: 'mine' }],
+    // FR-35: past donors, for an appeal; nothing until Communications is on.
+    'communications.audience-source': [{ id: 'fundraising.donors', file: 'donors' }],
     'core.health-check': [{ id: 'fundraising.claim-deadline', file: 'claim-deadline' }, { id: 'fundraising.collections-held', file: 'collections-held' }, { id: 'fundraising.grant-reports', file: 'grant-reports' }],
     // E2: declarations HMRC may check are kept past erasure; the rest are anonymised in it.
     'core.erasure-handler': [{ id: 'fundraising.gift-aid', file: 'gift-aid' }],
