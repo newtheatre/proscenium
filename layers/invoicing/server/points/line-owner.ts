@@ -5,11 +5,11 @@ import type { EntryInput } from '#modules/finance'
 
 export interface OwnedLine { key: string, description: string, quantityMilli: number, unitMinor: number, productionId?: string | null, taxCode?: string | null }
 export interface OwnedInvoice { counterparty: { module: string, id: string }, direction: 'out' | 'in', reference?: string | null, lines: OwnedLine[] }
-export interface OwnedPosting { sourceType: string, sourceId: string, key: string, netMinor: number, action: 'issue' | 'credit' }
+export interface OwnedPosting { sourceType: string, sourceId: string, key: string, netMinor: number, amountMinor: number, action: 'issue' | 'approve' | 'credit' }
 
 export interface LineOwner {
   /** What to invoice for the record, or null when there is nothing to. */
   lines: (sourceType: string, sourceId: string) => Promise<OwnedInvoice | null>
-  /** Entries on the owner's own accounts totalling minus the net on issue, plus it on credit; never commits. */
+  /** Entries on the owner's own accounts totalling `amountMinor`: minus the net on issue, plus it on a bill's approval, reversed on credit; never commits. */
   entries: (unit: UnitView, posting: OwnedPosting) => Promise<EntryInput[]>
 }

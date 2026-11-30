@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { createUnit, first, newId, nowMs, refuse, today, type UnitView } from '#kit'
 import { cancelIntent, openIntentOf, recordReceived, type Part } from '#modules/payments'
 import { formatMoney } from './money'
+import { allocateGiveBack } from './give-back'
 import { getInvoice, type Invoice } from './invoices'
 
 const RECEIVABLE = { key: 'invoicing.receivable' }
@@ -61,10 +62,19 @@ export async function settlePart(unit: UnitView, part: Part) {
   return [{ account: ledgerOf(invoice!), amountMinor: -part.amountMinor }]
 }
 
+/** A refund that fits on a credit note against the invoice gives that back (IE-16), leaving the invoice settled. */
+async function givenBackOnCredit(unit: UnitView, invoiceId: string, refund: { amountMinor: number, intentId: string }): Promise<boolean> {
+  const note = await first<{ id: string }>("SELECT id FROM invoicing_invoices WHERE credits_id = ? AND kind = 'credit_note' AND state = 'open' AND total_minor - allocated_minor >= ? ORDER BY created_at LIMIT 1", invoiceId, refund.amountMinor)
+  if (!note) return false
+  await allocateGiveBack(unit, note.id, refund, { code: 'invoicing.give-back.over', reason: 'More would be given back than is left on the credit note.' })
+  return true
+}
+
 /** Payments gave money back or corrected a payment: a reversal row reopens the invoice (I-25). */
 export async function reversePart(unit: UnitView, part: Part, refund: { id: string, amountMinor: number }) {
-  const paid = await first<{ id: string, invoiceId: string, direction: 'out' | 'in' }>("SELECT a.id, a.invoice_id AS invoiceId, i.direction FROM invoicing_allocations a JOIN invoicing_invoices i ON i.id = a.invoice_id WHERE a.intent_id = ? AND a.kind = 'payment'", part.intentId)
+  const paid = await first<{ id: string, invoiceId: string, direction: 'out' | 'in' }>("SELECT a.id, a.invoice_id AS invoiceId, i.direction FROM invoicing_allocations a JOIN invoicing_invoices i ON i.id = a.invoice_id WHERE a.intent_id = ? AND a.invoice_id = ? AND a.kind = 'payment'", part.intentId, part.record)
   if (!paid) throw new Error(`No payment allocation for intent ${part.intentId}`)
+  if (paid.direction === 'out' && await givenBackOnCredit(unit, paid.invoiceId, { amountMinor: refund.amountMinor, intentId: part.intentId })) return [{ account: RECEIVABLE, amountMinor: refund.amountMinor }]
   const at = nowMs()
   unit.add({
     sql: "UPDATE invoicing_invoices SET allocated_minor = allocated_minor - ?, state = 'open', updated_at = ? WHERE id = ? AND allocated_minor >= ?",

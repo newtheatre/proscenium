@@ -3,6 +3,7 @@
 export { notifyAddress, notifyAddresses } from './notifications/send'
 export { emailReachability, deliveryCounts } from './notifications/reach'
 export { canSendEmail } from './notifications/send'
+export { previewMessage } from './notifications/preview'
 export type { Unreachable } from './notifications/reach'
 export type { NotificationContent, ResolvedWording } from './points/notification-content'
 export { notify } from './notifications/notify'

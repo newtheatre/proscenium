@@ -182,7 +182,7 @@ Credit notes out and writing off a debt. Where the build differs from the parts 
   notes together within the original's total.
 - The posting is the reverse of issue with purpose `credit_note`. What is allocated is the least of
   the credit and what is outstanding; a credit note with money left over stays `open`, shown "To give
-  back". Giving it back (IE-16) waits for Payments' refund and disbursement routes. Its PDF is made
+  back", and is given back as IE-16's section below says. Its PDF is made
   by the after-issue job, titled "Credit note" with the invoice it is against; it is not emailed.
 - Line owners' credit handlers wait until another module raises invoices with owned lines.
 - A write-off records its reason as a term of `invoicing.write-off-reason` on the allocation
@@ -303,6 +303,26 @@ the parts above:
 - The counterparty is a name, an address and an email; the spec's address lines, postcode and country
   wait for Companies' answer.
 
+## As built: settlements from Companies (IE-25; I-19, I-36 to I-39)
+
+- **Raised.** `companies.settlement.approved` drafts a document from Companies' `invoicing.line-owner`: a
+  bill when the company is owed (the balance is positive), an invoice when it owes. A raised bill has no
+  series and no reminders, is dated the day it is raised, and takes the settlement's reference
+  ("Medea, settlement 1") as its supplier's number.
+- **Lines.** One line per settlement line that posts, less a deposit kept (Companies M2). A line is never
+  negative, so a settlement with lines both ways (a share less a bar tab) is one line for the net, whose
+  description lists each line; Companies splits its entries back by line, in proportion on a part credit.
+- **Locked.** Neither the invoice nor the bill can be edited (`invoicing.invoice.owned`), and a supplier's
+  credit note cannot be logged against a raised bill (`invoicing.credit.owned`). A raised bill needs no
+  supplier's file or number to submit; whoever submits it stands as its logger, so someone else approves it.
+- **Posting.** Approving a raised bill posts the owner's entries for its lines, totalling plus the net
+  (I-36), with Creditors credited the gross. `OwnedPosting` gains `amountMinor`, the total the owner's
+  entries must reach, and the action `approve`.
+- **Events.** A bill paid in full announces `invoicing.invoice.paid` with its source, as an invoice does.
+  `invoicing.invoice.credited` gains `inFull`, true when nothing is left to credit.
+- **Deferred.** `companies.settlement.withdrawn` (Companies part 5) is not built: Companies cannot yet
+  supersede an approved settlement, so there is no draft to withdraw.
+
 ## As built: paying by card from the invoice (IE-12, 30 November 2026)
 
 - **Offered.** `invoicing.pay.online` (off by default) on, an online provider set up, and the invoice open: the public page shows "Pay £x by card" for what is owed. The setting's key follows the module's `pay.` group rather than the `pay-online` the story names.
@@ -310,3 +330,21 @@ the parts above:
 - **Late money (I-22).** Recording a bank transfer or cheque gives up a card payment still open on the invoice first (Payments' `cancelIntent`); if the card is taken after all, Payments holds it and refunds it in full. A card payment that lands once the invoice has closed some other way, such as a credit note, is refused by the settle handler, and Payments holds it as unfulfilled and gives it back.
 - **Payments.** A new read service, `openIntentOf(owner)`, finds the open intent for an owner's record.
 
+## As built: giving back on a credit note (IE-16, I-29)
+
+Where the build differs from the parts above:
+
+- What is left to give back is the credit note's total less what it has allocated, less refunds asked
+  for on the invoice's payments and not yet done, so one refund cannot be asked for twice.
+- **To the card.** While the credited invoice was paid by card online with something left to refund,
+  "Refund to the card" asks Payments for a refund of that payment (`payments` `requestRefund`, route
+  `invoices/[id]/refund`, ability `invoicing.payment.record`). It follows Payments' own approval: above
+  `payments.refunds.self-approve-up-to` it waits on the Refunds screen. When it succeeds, this module's
+  settlement handler gives it back on the credit note instead of reopening the invoice, which stays paid;
+  a refund too large for any open credit note against the invoice reopens it as before (I-25).
+- **Paid back another way.** "Record money given back" records a Payments disbursement against the credit
+  note (route `invoices/[id]/give-back`, ability `payments.disbursement.record`), with the methods and
+  payee details a bill's payment offers. The disbursement handler tells a credit note from a bill.
+- Either way the credit note gains a `payment` allocation and Debtors is debited; it closes when nothing
+  is left. Under cash accounting the VAT report takes each such payment's share of the credit note's
+  VAT off, as a payment on an invoice adds its share.

@@ -132,7 +132,7 @@ export interface CampaignView {
   preheader: string | null
   body: string | null
   source: { key: string, label: string | null, params: Record<string, string | number | undefined> }
-  about: { type: string, id: string } | null
+  about: { type: string, id: string, title: string | null } | null
   scheduledFor: number | null
   startedAt: number | null
   finishedAt: number | null
@@ -140,4 +140,19 @@ export interface CampaignView {
   handedCount: number
   excludedCount: number
   problems: string[]
+  canSend: boolean
 }
+
+/** S4: one notice in the list. */
+export interface NoticeLine {
+  id: string
+  name: string
+  state: CampaignStateCode
+  reason: string | null
+  aboutTitle: string | null
+  when: number
+  handed: number
+}
+
+/** S2's preview: what core would send, and the checks the words fail now. */
+export interface NoticePreview { subject: string, html: string, text: string, inbox: string, problems: string[] }

@@ -76,6 +76,10 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
   template's items reorder by drag or with the handle and the arrow keys. A production's Tasks tab
   (record tab and workspace) has the Open, Mine, Milestones and Done views, a search, a square box to
   tick with Undo, and a menu (also on right click) for not needed, reopen and edit.
+- **Filters (PD-14).** Beside the search, Filters narrows any view by department (the production
+  departments), owner (each position or person owning a task) and due: overdue, in the next seven
+  days (the page sends today and the last day it reaches, so the screen does no date arithmetic), or
+  no date. The view tabs' counts stay unfiltered.
 
 ## Reminders and the digest (PD-19)
 

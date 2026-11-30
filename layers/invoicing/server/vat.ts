@@ -44,12 +44,15 @@ async function ownBySupply(direction: 'out' | 'in', from: string, to: string) {
      GROUP BY l.tax_code`, direction, from, to)
 }
 
+// Money given back on a credit note takes its share off, as money paid on an invoice adds it (IE-16).
+const SIGN = "(CASE i.kind WHEN 'credit_note' THEN -1 ELSE 1 END)"
+
 /** Under cash accounting: each payment's share of its invoice's lines, on the day it was allocated (I-30). */
 async function ownByPayment(direction: 'out' | 'in', from: string, to: string) {
   return all<{ code: string, net: number, tax: number }>(
-    `SELECT l.tax_code AS code, round(sum(l.net_minor * CAST(a.amount_minor AS REAL) / i.total_minor)) AS net, round(sum(l.tax_minor * CAST(a.amount_minor AS REAL) / i.total_minor)) AS tax
+    `SELECT l.tax_code AS code, round(sum(${SIGN} * l.net_minor * CAST(a.amount_minor AS REAL) / i.total_minor)) AS net, round(sum(${SIGN} * l.tax_minor * CAST(a.amount_minor AS REAL) / i.total_minor)) AS tax
      FROM invoicing_allocations a JOIN invoicing_invoices i ON i.id = a.invoice_id JOIN invoicing_lines l ON l.invoice_id = i.id
-     WHERE i.direction = ? AND i.kind = 'invoice' AND a.kind IN ('payment', 'reversal') AND l.tax_code <> 'none' AND i.total_minor > 0 AND a.on_date BETWEEN ? AND ?
+     WHERE i.direction = ? AND a.kind IN ('payment', 'reversal') AND l.tax_code <> 'none' AND i.total_minor > 0 AND a.on_date BETWEEN ? AND ?
      GROUP BY l.tax_code`, direction, from, to)
 }
 

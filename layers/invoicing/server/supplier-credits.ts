@@ -23,6 +23,7 @@ export const supplierCreditFields = z.object({
 export async function logSupplierCredit(unit: UnitView, actor: Actor, bill: Invoice, input: z.infer<typeof supplierCreditFields>): Promise<{ creditNoteId: string, number: string }> {
   if (bill.direction !== 'in' || bill.kind !== 'invoice' || (bill.state !== 'open' && bill.state !== 'closed'))
     refuse('invoicing.credit.not-approved', 'Only an approved bill can be credited.', { status: 409 })
+  if (bill.sourceModule) refuse('invoicing.credit.owned', `This bill was raised by ${bill.sourceModule}, which keeps its lines (I-04).`, { status: 409, remedy: `Correct the record in ${bill.sourceModule}.` })
   if (input.issueOn > await today()) refuse('invoicing.credit.future', 'A credit note is logged once it has arrived, so its date cannot be after today.', { status: 422, fields: { issueOn: 'invoicing.credit.future' } })
   const twice = await first<{ id: string }>("SELECT id FROM invoicing_invoices WHERE direction = 'in' AND kind = 'credit_note' AND credits_id = ? AND number = ?", bill.id, input.number)
   if (twice) refuse('invoicing.credit.duplicate', `The supplier's credit note ${input.number} is already logged against this bill.`, { status: 409, fields: { number: 'invoicing.credit.duplicate' } })

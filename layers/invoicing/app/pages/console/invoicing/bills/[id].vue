@@ -43,13 +43,13 @@ async function approveBill() {
 }
 
 const actions = computed(() => [
-  ...(data.value?.canEdit ? [{ label: t('invoicing.screens.bill.submit'), icon: 'i-lucide-send', onSelect: submit }] : []),
+  ...(data.value?.canSubmit ? [{ label: t('invoicing.screens.bill.submit'), icon: 'i-lucide-send', onSelect: submit }] : []),
   ...(data.value?.canApprove ? [{ label: t('invoicing.screens.bill.approve'), icon: 'i-lucide-check', onSelect: approveBill }] : []),
   ...(data.value?.pay ? [{ label: t('invoicing.screens.bill.pay'), icon: 'i-lucide-banknote', onSelect: () => { paying.value = true } }] : []),
   ...(data.value?.canReceive ? [{ label: t('invoicing.screens.supplier-credit.receive'), icon: 'i-lucide-banknote', onSelect: () => { receiving.value = true } }] : []),
 ])
 const menu = computed(() => [
-  ...(data.value?.canEdit ? [{ label: t('invoicing.screens.draft.delete'), icon: 'i-lucide-trash-2', onSelect: deleteBill }] : []),
+  ...(data.value?.canSubmit ? [{ label: t('invoicing.screens.draft.delete'), icon: 'i-lucide-trash-2', onSelect: deleteBill }] : []),
   ...(data.value?.canDiscard ? [{ label: t('invoicing.screens.supplier-credit.discard'), icon: 'i-lucide-trash-2', onSelect: discardNote }] : []),
   ...(data.value?.canCredit ? [{ label: t('invoicing.screens.supplier-credit.log'), icon: 'i-lucide-receipt', onSelect: () => { crediting.value = true } }] : []),
   ...(data.value?.canApprove ? [{ label: t('invoicing.screens.bill.return'), icon: 'i-lucide-undo-2', onSelect: () => { returning.value = true } }] : []),
@@ -114,7 +114,16 @@ const lineDescription = (l: BillView['lines'][number]) => [
         >
           {{ t('invoicing.screens.bill.waiting-other') }}
         </p>
+        <UAlert
+          v-if="data.bill.sourceModule"
+          color="neutral"
+          variant="subtle"
+          icon="i-lucide-lock"
+          :title="t('invoicing.screens.bill.raised-title')"
+          :description="t('invoicing.screens.bill.raised-help')"
+        />
         <InvoicingBillFile
+          v-else
           :url="data.fileUrl"
           :can-change="data.canEdit"
           :attach="attach"
@@ -187,8 +196,8 @@ const lineDescription = (l: BillView['lines'][number]) => [
     <InvoicingBillPaymentDialog
       v-if="data?.pay"
       v-model:open="paying"
-      :bill-id="data.bill.id"
-      :name="data.bill.billToName"
+      :path="`/api/invoicing/bills/${data.bill.id}/pay`"
+      :help="t('invoicing.screens.bill-payment.help', { name: data.bill.billToName, amount: text.money(data.bill.totalMinor - data.bill.allocatedMinor, data.bill.currency) })"
       :owed-minor="data.bill.totalMinor - data.bill.allocatedMinor"
       :currency="data.bill.currency"
       :methods="data.pay.methods"
