@@ -1,7 +1,7 @@
-// PP-18 and rule P5: an accepted entry added to another performance's line-up, against the board's version (P8).
+// PP-18 and rule P5: an accepted entry added to another performance's line-up, or a candidate pencilled into it (P8).
 import { getRouterParam } from 'h3'
 import { defineRoute } from '#kit'
-import { addToLineUp, lineUpInput } from '../../../../line-ups'
+import { joinLineUp, lineUpInput } from '../../../../line-ups'
 import { requirePlan } from '../../../../plans'
 
 export default defineRoute({
@@ -10,4 +10,4 @@ export default defineRoute({
   rateLimit: 'write',
   idempotent: true,
   input: lineUpInput,
-}, async (_event, { input, record, unit }) => ({ itemId: await addToLineUp(unit, await requirePlan(record!.id), input) }))
+}, async (_event, { input, record, unit }) => joinLineUp(unit, await requirePlan(record!.id), input))

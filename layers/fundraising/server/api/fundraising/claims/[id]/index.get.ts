@@ -4,6 +4,7 @@ import { can, defineRoute, useSetting } from '#kit'
 import { outsideAccounts } from '#modules/payments'
 import { requireClaim } from '../../../../claims'
 import { scheduleOf } from '../../../../schedule'
+import { buildingChoices } from '../../../../small-donations'
 
 export default defineRoute({ ability: 'fundraising.claim.prepare', record: event => ['fundraising.claim', getRouterParam(event, 'id')], rateLimit: 'default' }, async (_event, { actor, record }) => {
   const claim = await requireClaim(record!.id)
@@ -15,5 +16,6 @@ export default defineRoute({ ability: 'fundraising.claim.prepare', record: event
     canSubmit,
     secondPersonNeeded: !!claim.readyBy && claim.readyBy === actor.accountId,
     accounts: canSubmit && claim.state === 'submitted' ? await outsideAccounts() : [],
+    buildings: claim.smallDonations.buildings.length ? await buildingChoices() : [],
   }
 })

@@ -35,7 +35,7 @@ export function usePlacedToday(board: () => BoardAnswer | null | undefined, day:
   const words = (p: Placed) => [
     `${time(p.item.from)}–${time(p.item.to)}`, p.space, state(p),
     ...(p.item.placement?.preferMet ? [t('programme-planning.warnings.prefer-met')] : []),
-    ...(p.item.lineUp.length ? [t('programme-planning.line-up.with', { acts: p.item.lineUp.map(a => a.title).join(', ') })] : []),
+    ...(p.item.lineUp.length ? [t('programme-planning.line-up.with', { acts: p.item.lineUp.map(a => a.pencil ? t('programme-planning.line-up.pencilled-act', { title: a.title }) : a.title).join(', ') })] : []),
     ...[...new Set((p.item.placement?.warnings ?? []).map(warningWord))],
   ].join(' · ')
 
