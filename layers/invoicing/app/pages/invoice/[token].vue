@@ -1,6 +1,7 @@
 <!-- The public invoice (S12, rule I-18): the page the link in an invoice's email opens, with no sign-in.
      It shows the invoice as issued, what is still owed and the theatre's bank details, with the PDF to
-     download. Nothing else about the customer is shown, since anyone holding the link sees this page. -->
+     download. Nothing else about the customer is shown, since anyone holding the link sees this page.
+     While the treasurer has card payment on, what is owed may be paid by card here (IE-12). -->
 <script setup lang="ts">
 interface PublicInvoice {
   theatre: string
@@ -20,6 +21,7 @@ interface PublicInvoice {
   bankDetails: string | null
   notes: string
   pdfReady: boolean
+  payOnline: boolean
 }
 
 definePageMeta({ key: 'invoicing-public-invoice' })
@@ -29,7 +31,9 @@ const text = useInvoiceText()
 const route = useRoute()
 const token = computed(() => String(route.params.token))
 useSeoMeta({ title: () => t('invoicing.screens.public.title'), robots: 'noindex' })
-const { data, error } = await useAPI<PublicInvoice>(() => `/api/invoicing/pay/${token.value}`, { key: `invoicing:public:${token.value}` })
+const { data, error, refresh } = await useAPI<PublicInvoice>(() => `/api/invoicing/pay/${token.value}`, { key: `invoicing:public:${token.value}` })
+const pay = useInvoiceCard(token, refresh)
+const { card, starting, refusal, returnUrl } = pay
 const money = (minor: number) => text.money(minor, data.value?.currency ?? 'GBP')
 const MILLI = 1000 // not-policy: quantities are held in thousandths
 const PERCENT = 100 // not-policy: basis points to a percentage
@@ -73,6 +77,28 @@ const lineDescription = (l: PublicInvoice['lines'][number]) => [
         :facts="facts"
         framed
       />
+      <PageSection
+        v-if="data.owedMinor && data.payOnline"
+        :title="t('invoicing.screens.public.pay-card-heading')"
+      >
+        <RefusalNotice :refusal="refusal" />
+        <PaymentsCardForm
+          v-if="card"
+          :next="card"
+          :label="t('invoicing.screens.public.pay-card', { amount: money(data.owedMinor) })"
+          :return-url="returnUrl"
+          cancellable
+          @submitted="pay.submitted()"
+          @cancelled="pay.cancel()"
+        />
+        <UButton
+          v-else
+          icon="i-lucide-credit-card"
+          :loading="starting"
+          :label="t('invoicing.screens.public.pay-card', { amount: money(data.owedMinor) })"
+          @click="pay.start()"
+        />
+      </PageSection>
       <PageSection
         v-if="data.owedMinor && data.bankDetails"
         :title="t('invoicing.screens.public.how-to-pay')"

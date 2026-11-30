@@ -586,5 +586,15 @@
   "productions.materials.line": "- {description} (x{quantity}, {production}), due back {date}",
   "productions.materials.overdue-line": "- {description} (x{quantity}, {production}), overdue since {date}",
   "productions.ready-made.licensing-return": "Licensing return",
-  "productions.ready-made.licensing-return.description": "Tickets sold, the licensed figure and the royalty for each performance of a production: what the rights holder is sent."
+  "productions.ready-made.licensing-return.description": "Tickets sold, the licensed figure and the royalty for each performance of a production: what the rights holder is sent.",
+  "productions.engagement.title": "The production",
+  "productions.engagement.tasks": "Tasks",
+  "productions.engagement.due": "Due {date}",
+  "productions.engagement.no-date": "No date",
+  "productions.engagement.done": "Done",
+  "productions.engagement.overdue": "Overdue",
+  "productions.engagement.reports": "Show reports",
+  "productions.engagement.no-reports": "No show reports yet",
+  "productions.engagement.no-reports-description": "Each performance's report appears here once the stage manager submits it.",
+  "productions.engagement.no-summary": "No summary given."
 }

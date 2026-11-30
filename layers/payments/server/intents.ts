@@ -119,6 +119,11 @@ export async function cancelIntent(unit: UnitView, intentId: string): Promise<{ 
   return { waiting: waiting.map(w => w.id) }
 }
 
+/** The open payment for an owner's record, if one is being taken: at most one, by the unique index on open parts. */
+export async function openIntentOf(owner: { module: string, record: string }): Promise<string | null> {
+  return (await first<{ id: string }>('SELECT intent_id AS id FROM payments_intent_parts WHERE open = 1 AND owner_module = ? AND owner_record = ?', owner.module, owner.record))?.id ?? null
+}
+
 export interface IntentStatus {
   id: string
   state: string

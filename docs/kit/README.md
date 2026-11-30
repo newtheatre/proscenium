@@ -198,6 +198,21 @@ Any module may import core's services without listing core: `import { notifyAddr
   `core.sweep-notifications` frees deliveries stuck in Sending, re-queues lost ones, clears a
   notification's payload once every delivery is finished and any sealed variables left after seven
   days.
+- `notifyAddresses(unit, typeKey, { to, variables?, record?, senderKey? })` is the set form of
+  `notifyAddress`: `to` is a set of `{ address, variables?, dedupeKey?, locale? }`, written
+  set-wise, an address on the suppression list skipped, and a repeated dedupe key answered with the
+  earlier notification (`{ sent: false, notificationId }`).
+- **Words a person wrote (N1).** A type whose subject and body are written in the site, such as a
+  notice, declares `content: '<id>'` in place of `wording`, and its module contributes that id to
+  `core.notification-content`: `resolve({ typeKey, payload, accountId, locale })` answers
+  `{ subject, body, preheader?, values? }` in the same small Markdown, or null to skip the message.
+  Core calls it when each email is sent and when an inbox item is written, so the payload carries
+  ids only. A throw is a failed attempt, retried like the mailer's, and the values it adds are plain
+  text. The Markdown also draws a paragraph of `---` as a rule and a lone link as a button.
+- `emailReachability(accountIds, side)` answers, for each account, null when an email on that
+  side would go, or `'no-address'` or `'suppressed'`. `deliveryCounts(record, channel = 'email')`
+  counts the deliveries of every notification whose subject is that record, by state.
+  `canSendEmail()` says whether the sending domain is set and verified.
 - `operatingDayOf(instant)` and `dayBounds(day)`: the theatre's operating day, which rolls over at
   `core.locale.day-start`. A table that stores one contributes to `core.operating-day`, so
   it is recalculated when the time zone or the rollover changes.

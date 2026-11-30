@@ -71,7 +71,7 @@ What the build has settled that the parts above leave open, slice by slice.
 
 ## Panels from other modules
 
-- **Part 4.** `companies.engagement-panel`: `{ label, component, order?, appliesTo(engagement), read(engagement) }`, where the engagement is `{ id, kind, productionId, seasonId }` and the season is the production's when it has one. `GET /api/companies/engagements/<id>/panels` answers staff with `engagement.view` and the company's live contacts alike, then gives each applying panel with what its `read` returned; a contributor that fails is left out. The component lives in the contributing layer's `app/engagement-panels/` folder, registered globally, and receives `data`. Your engagement shows the panels at its end, the staff engagement page on its Overview. Festival's information (FE-26) is the first contributor; Productions' tasks and show reports are not built yet.
+- **Part 4.** `companies.engagement-panel`: `{ label, component, order?, appliesTo(engagement), read(engagement) }`, where the engagement is `{ id, kind, productionId, seasonId }` and the season is the production's when it has one. `GET /api/companies/engagements/<id>/panels` answers staff with `engagement.view` and the company's live contacts alike, then gives each applying panel with what its `read` returned; a contributor that fails is left out. The component lives in the contributing layer's `app/engagement-panels/` folder, registered globally, and receives `data`. Your engagement shows the panels at its end, the staff engagement page on its Overview. Festival's information (FE-26) was the first contributor; Productions' tasks and show reports (PD-35) the second.
 
 ## Calls on festival sheets
 

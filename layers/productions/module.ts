@@ -16,8 +16,9 @@ export default defineModule({
   stability: 'experimental',
   switchable: true,
   // Its team are groups Availability can plan for, when Availability is on (part 4); the licensing
-  // return is a ready-made report when Reports is on (PD-26).
-  uses: ['box-office', 'front-of-house', 'availability', 'governance', 'rehearsals', 'reports'],
+  // return is a ready-made report when Reports is on (PD-26); a company's engagement shows the
+  // production's tasks and show reports when Companies is on (PD-35).
+  uses: ['box-office', 'front-of-house', 'availability', 'governance', 'rehearsals', 'reports', 'companies'],
 
   // Part 6. Every number is a proposed default for the workshops.
   settings: defineSettings('productions', {
@@ -184,6 +185,7 @@ export default defineModule({
       { id: 'productions.tonight-report', home: 'tonight', ability: 'productions.report.write', component: 'ProductionsTonightReportCard', urgency: 'today', count: 'productions.tonight-reports' },
     ],
     'core.quick-action': [{ id: 'productions.show-report', to: '/live/show-report', icon: 'i-lucide-clipboard-pen', ability: 'productions.report.write', keywords: 'productions.quick-actions.show-report.keywords', order: 30 }],
+    'companies.engagement-panel': [{ id: 'productions.work', file: 'work' }],
     'core.measure': ['show-reports-submitted', 'show-reports-late', 'tasks-overdue', 'licences', 'royalty-due', 'licensed-figure'].map(file => ({ id: `productions.${file}`, file })),
     'reports.report': [{
       id: 'productions.licensing-return',
