@@ -73,7 +73,7 @@ A way of choosing people that another module understands. This is the only route
 | --- | --- |
 | key | The contribution's id, named with the contributor's module id: `box-office.ticket-holders-of-performance` |
 | label | The i18n key of its name |
-| side | `audience` or `members`. A source serves one side |
+| side, sideOf | `audience` or `members`. A source serves one side; one whose side is its record's, such as a list's subscribers, also gives `sideOf(params)`, and is offered on both sides until its record is chosen |
 | parameters | A schema, each parameter a record picker, a number or a code: a performance, a production, a number of months, an ability's name |
 | notices | true if being in this source is itself a reason to be told something. Only such a source can receive a notice. Box office calls this purpose 'service' |
 | ability, abilityOn | The ability a person needs to use the source, checked on the record named by the parameter `abilityOn` where there is one |
