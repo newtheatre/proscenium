@@ -208,3 +208,7 @@ export interface SettlementPage {
 
 /** What merging one company into another would move (G5). */
 export interface MergePreview { engagements: number, contacts: number, ended: number }
+
+/** CO-14: the room bookings a hire is for, as their owner has them now; `inUse` is false while no module offers bookings. */
+export interface HireBookingRow { bookingId: string, place: string, title: string, startsAt: number, endsAt: number, state: string }
+export interface HireBookings { inUse: boolean, bookings: HireBookingRow[], canManage: boolean }

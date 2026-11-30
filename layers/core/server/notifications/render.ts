@@ -1,6 +1,6 @@
 // Turns a notification type's wording and the caller's variables into a subject, a plain-text body
 // and an HTML body. The wording is a small part of Markdown: paragraphs, line breaks, **bold**,
-// [links](...) and `{{ qr name }}`. Every value is escaped; a url variable is the only thing that can become a link.
+// [links](...), a --- rule and `{{ qr name }}`. Every value is escaped; a url variable is the only thing that can become a link.
 import { encode } from 'uqr'
 import { refuse } from '#kit'
 
@@ -104,6 +104,8 @@ export interface RenderOptions {
    * absolute. Left out when the wording already has a link of its own.
    */
   action?: { label: string, url: string } | null
+  /** The line a mail client shows after the subject, hidden in the message itself. */
+  preheader?: string
 }
 
 // [label](target): the target is a variable or a literal https address.
@@ -115,6 +117,9 @@ export function linkPath(template: string | undefined, values: Record<string, st
   const path = template.replace(VARIABLE, (_, name: string) => encodeURIComponent(values[name] ?? ''))
   return path.startsWith('/') && !path.startsWith('//') ? path : null
 }
+
+/** A paragraph of only three or more dashes is a dividing rule. */
+const DIVIDER = /^\s*-{3,}\s*$/ // not-policy: Markdown's thematic break
 
 /** A paragraph that is nothing but one link becomes a button. */
 const LONE_LINK = /^\s*\[([^\]]+)\]\(([^)]+)\)\s*$/
@@ -141,27 +146,10 @@ export function render(wording: { subject: string, body: string, action?: string
   const plain = (s: string) => s.replace(VARIABLE, (_, name: string) => values[name] ?? '')
   const subject = plain(wording.subject).replace(/[\r\n]+/g, ' ').trim()
 
-  const paragraphs = wording.body.trim().split(/\n\s*\n/)
-  const textParts: string[] = []
-  const inboxParts: string[] = []
-  const htmlParts: string[] = []
-  for (const paragraph of paragraphs) {
-    const drawn = paragraph.match(QR_PARAGRAPH)
-    if (drawn) {
-      htmlParts.push(qrBlock(values[drawn[1]!] ?? ''))
-      continue
-    }
-    textParts.push(inlineText(paragraph, values))
-    inboxParts.push(inlineText(paragraph, values, false))
-    const lone = paragraph.match(LONE_LINK)
-    const target = lone ? linkTarget(lone[2]!, values) : undefined
-    const items = listItems(paragraph, values)
-    htmlParts.push(lone && target
-      ? button(fragment(lone[1]!, values, options), target, options.accent)
-      : items
-        ? `<ul style="margin:0 0 16px;padding-left:24px">${items.map(item => `<li style="margin:0 0 4px">${escapeHtml(item)}</li>`).join('')}</ul>`
-        : `<p style="margin:0 0 16px">${inlineHtml(paragraph, values, options)}</p>`)
-  }
+  const paragraphs = wording.body.trim().split(/\n\s*\n/).map(p => drawParagraph(p, values, options))
+  const textParts = paragraphs.flatMap(p => (p.text === undefined ? [] : [p.text]))
+  const inboxParts = paragraphs.flatMap(p => (p.inbox === undefined ? [] : [p.inbox]))
+  const htmlParts = paragraphs.map(p => p.html)
   if (options.action && isSafeUrl(options.action.url)) {
     const label = plain(options.action.label).trim()
     textParts.push(`${label}: ${options.action.url}`)
@@ -176,11 +164,27 @@ export function render(wording: { subject: string, body: string, action?: string
     `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">`,
     `<meta name="color-scheme" content="${options.dark ? 'light dark' : 'light'}"><meta name="supported-color-schemes" content="${options.dark ? 'light dark' : 'light'}"><title>${escapeHtml(subject)}</title>${darkStyle(options)}</head>`,
     '<body class="body" style="margin:0;padding:24px;background:#ffffff;color:#1c1917;font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif">',
+    options.preheader ? `<div style="display:none;max-height:0;overflow:hidden">${escapeHtml(plain(options.preheader))}</div>` : '',
     `<div role="article" aria-roledescription="email" aria-label="${escapeHtml(subject)}" lang="${lang}" style="max-width:560px;margin:0 auto"><p style="margin:0 0 24px;padding-bottom:12px;border-bottom:3px solid ${options.accent};font-weight:600">${escapeHtml(options.theatre)}</p>`,
     ...htmlParts,
     '</div></body></html>',
   ].join('')
   return { subject, text: `${textParts.join('\n\n')}\n`, html, inbox: inboxParts.join('\n\n') }
+}
+
+/** One paragraph in each form; a QR code has no text form and a rule none in the inbox. */
+function drawParagraph(paragraph: string, values: Record<string, string>, options: RenderOptions): { text?: string, inbox?: string, html: string } {
+  const drawn = paragraph.match(QR_PARAGRAPH)
+  if (drawn) return { html: qrBlock(values[drawn[1]!] ?? '') }
+  if (DIVIDER.test(paragraph)) return { text: '----', html: '<hr style="margin:24px 0;border:0;border-top:1px solid #d6d3d1">' }
+  const text = inlineText(paragraph, values)
+  const inbox = inlineText(paragraph, values, false)
+  const lone = paragraph.match(LONE_LINK)
+  const target = lone ? linkTarget(lone[2]!, values) : undefined
+  if (lone && target) return { text, inbox, html: button(fragment(lone[1]!, values, options), target, options.accent) }
+  const items = listItems(paragraph, values)
+  if (items) return { text, inbox, html: `<ul style="margin:0 0 16px;padding-left:24px">${items.map(item => `<li style="margin:0 0 4px">${escapeHtml(item)}</li>`).join('')}</ul>` }
+  return { text, inbox, html: `<p style="margin:0 0 16px">${inlineHtml(paragraph, values, options)}</p>` }
 }
 
 // A paragraph that is one variable whose every line starts with a bullet is drawn as a list.

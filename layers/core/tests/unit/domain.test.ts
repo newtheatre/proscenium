@@ -247,6 +247,15 @@ describe('the operating day (C-37)', () => {
 })
 
 describe('email wording (C-27)', () => {
+  it('draws a --- paragraph as a rule, and hides a preheader at the top of the HTML only (N1)', () => {
+    const out = render({ subject: 'Hi', body: 'Above.\n\n---\n\nBelow.' }, { values: {}, kinds: {}, accent: '#000000', theatre: 'T', preheader: 'Read me first' })
+    expect(out.html).toContain('<hr')
+    expect(out.text).toBe('Above.\n\n----\n\nBelow.\n')
+    expect(out.inbox).toBe('Above.\n\nBelow.')
+    expect(out.html).toMatch(/display:none[^>]*>Read me first</)
+    expect(out.text).not.toContain('Read me first')
+  })
+
   it('lists the variables a wording uses', () => {
     expect(variablesIn('Hello {{ name }}, see {{link}} at {{ theatre }}').sort()).toEqual(['link', 'name', 'theatre'])
   })

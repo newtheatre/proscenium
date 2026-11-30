@@ -110,3 +110,34 @@ export interface SubscriberRow {
   source: string
   since: number
 }
+
+/** COM-17: what happened to a campaign's recipients. Delivery states are core's. */
+export interface CampaignResults {
+  handed: number
+  excluded: Record<string, number>
+  deliveries: Record<string, number>
+}
+
+export type CampaignStateCode = 'draft' | 'in-review' | 'scheduled' | 'preparing' | 'sending' | 'paused' | 'sent' | 'cancelled'
+
+/** S2: one campaign as its page shows it. The audience is named in words; counts only, never people. */
+export interface CampaignView {
+  id: string
+  kind: 'mailing' | 'notice'
+  side: Side
+  name: string
+  state: CampaignStateCode
+  reason: string | null
+  subject: string | null
+  preheader: string | null
+  body: string | null
+  source: { key: string, label: string | null, params: Record<string, string | number | undefined> }
+  about: { type: string, id: string } | null
+  scheduledFor: number | null
+  startedAt: number | null
+  finishedAt: number | null
+  recipientsTotal: number
+  handedCount: number
+  excludedCount: number
+  problems: string[]
+}

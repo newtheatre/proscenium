@@ -182,5 +182,9 @@
   "communications.subscribers.source.staff": "Added by staff",
   "communications.subscribers.source.checkout": "Checkout",
   "communications.subscribers.source.form": "A form",
-  "communications.subscribers.source.import": "Import"
+  "communications.subscribers.source.import": "Import",
+  "communications.abilities.campaign.read.label": "See notices and how they went",
+  "communications.abilities.notice.send.label": "Write and send a notice",
+  "communications.notification-topics.campaign-results.label": "Notices you sent",
+  "communications.notification-topics.campaign-results.description": "A message when a notice you sent has gone out. Off, you check its page instead."
 }

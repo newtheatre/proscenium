@@ -1,0 +1,184 @@
+// COM-12, COM-13, COM-15, COM-17 and COM-20 (part 3): a notice drafted to a production's team, its
+// content checks, the moves a person makes, the snapshot and hand-over in tranches, once each.
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { createUnit, newId } from '#kit'
+import { resetRateLimits } from '#kit/ratelimit'
+import { setAccessProvider } from '#kit/access'
+import { identityAccess } from '../../../core/server/identity/access'
+import { setMailer, type OutgoingEmail } from '../../../core/server/notifications/mailer'
+import createProduction from '../../../core/server/api/core/productions/index.post'
+import addCredit from '../../../core/server/api/core/productions/[id]/credits/index.post'
+import { listTerms } from '../../../core/server/vocabularies/service'
+import { setSetting } from '../../../core/tests/integration/identity/helpers'
+import { call, deliver, inContext, owner, rows, sent, server, setModule, testAccess } from '../../../../tests/integration/helpers'
+import campaignsPost from '../../server/api/communications/campaigns/index.post'
+import campaignGet from '../../server/api/communications/campaigns/[id].get'
+import campaignPatch from '../../server/api/communications/campaigns/[id].patch'
+import campaignDelete from '../../server/api/communications/campaigns/[id].delete'
+import schedulePost from '../../server/api/communications/campaigns/[id]/schedule.post'
+import unschedulePost from '../../server/api/communications/campaigns/[id]/unschedule.post'
+import cancelPost from '../../server/api/communications/campaigns/[id]/cancel.post'
+import testPost from '../../server/api/communications/campaigns/[id]/test.post'
+import resultsGet from '../../server/api/communications/campaigns/[id]/results.get'
+import { handOver, prepareCampaign, startCampaign } from '../../server/engine'
+
+const handle = server({
+  'POST /api/core/productions': createProduction,
+  'POST /api/core/productions/:id/credits': addCredit,
+  'POST /api/communications/campaigns': campaignsPost,
+  'GET /api/communications/campaigns/:id': campaignGet,
+  'PATCH /api/communications/campaigns/:id': campaignPatch,
+  'DELETE /api/communications/campaigns/:id': campaignDelete,
+  'POST /api/communications/campaigns/:id/schedule': schedulePost,
+  'POST /api/communications/campaigns/:id/unschedule': unschedulePost,
+  'POST /api/communications/campaigns/:id/cancel': cancelPost,
+  'POST /api/communications/campaigns/:id/test': testPost,
+  'GET /api/communications/campaigns/:id/results': resultsGet,
+})
+const mails: OutgoingEmail[] = []
+const AT = Date.now()
+let n = 0
+let sender: string
+let staff: ReturnType<typeof owner>
+
+async function account(name: string, address: string | null): Promise<string> {
+  const id = newId('acc')
+  await rows('INSERT INTO core_accounts (id, name, origin, created_at, first_signed_in_at) VALUES (?, ?, \'self\', ?, ?)', id, name, AT, AT)
+  if (address) {
+    const email = newId('aem')
+    await rows('INSERT INTO core_account_emails (id, account_id, address, verified_at, added_by, created_at) VALUES (?, ?, ?, ?, \'self\', ?)', email, id, address, AT, AT)
+    await rows('UPDATE core_accounts SET audience_email_id = ? WHERE id = ?', email, id)
+  }
+  return id
+}
+async function req(method: string, path: string, body?: unknown, actor = staff) {
+  const r = await call(handle, method, path, { actor, body, headers: { 'idempotency-key': newId('idk') } })
+  return { status: r.status, body: await r.json() as Record<string, any> }
+}
+/** A production whose team is these accounts. */
+async function team(...accountIds: string[]): Promise<string> {
+  const production = (await req('POST', '/api/core/productions', { title: `Notice test ${++n}`, kind: 'own' })).body.id as string
+  const cast = (await inContext(() => listTerms('core.credit-section'))).find(t => t.slug === 'cast')!.id
+  for (const accountId of accountIds) {
+    const r = await req('POST', `/api/core/productions/${production}/credits`, { creditedName: 'Someone', role: `Part ${++n}`, sectionTermId: cast, accountId })
+    expect(r.status, JSON.stringify(r.body)).toBe(200)
+  }
+  return production
+}
+async function draft(production: string): Promise<string> {
+  const r = await req('POST', '/api/communications/campaigns', { name: `Call change ${++n}`, source: 'communications.production-team', params: { production }, reason: 'schedule' })
+  expect(r.status, JSON.stringify(r.body)).toBe(200)
+  return r.body.campaignId as string
+}
+const words = { subject: 'Rehearsal moved, {{ first_name | everyone }}', body: 'Hello {{ first_name | there }},\n\nTonight starts at **8pm** at {{ theatre }}.\n\n---\n\n[See the call](https://theatre.example.org/call)' }
+/** The queued jobs, run as the queue would, with the identity provider so a production's team can be read. */
+async function runJobs(): Promise<void> {
+  setAccessProvider(identityAccess)
+  try { await deliver() }
+  finally { setAccessProvider(testAccess) }
+}
+const inJob = (fn: (unit: ReturnType<typeof createUnit>) => Promise<void>) => inContext(async () => {
+  setAccessProvider(identityAccess)
+  try {
+    const unit = createUnit()
+    await fn(unit)
+    await unit.commit()
+  }
+  finally { setAccessProvider(testAccess) }
+}, { kind: 'job' })
+
+beforeAll(async () => {
+  resetRateLimits()
+  await setModule('communications', true)
+  for (const [key, value] of Object.entries({ 'core.notifications.sending-domain': 'mail.example.org', 'core.notifications.verified-domain': 'mail.example.org', 'core.site.name': 'The Test Theatre', 'core.site.origin': 'https://theatre.example.org', 'core.locale.time-zone': 'Europe/London' }))
+    await setSetting(key, value)
+  sender = await account('Sam Sender', `sam${AT}@example.org`)
+  staff = owner(['communications.notice.send', 'communications.campaign.read', 'core.production.create', 'core.production.edit', 'core.production.view'], { accountId: sender })
+})
+beforeEach(() => {
+  mails.length = 0
+  sent.length = 0
+  resetRateLimits()
+  setMailer(async (email) => {
+    mails.push(email)
+    return { messageId: `<${newId('msg')}@mail.example.org>` }
+  })
+})
+afterEach(() => setMailer())
+afterAll(() => setAccessProvider(testAccess))
+
+describe('a notice to a production\'s team (COM-20, COM-15)', () => {
+  it('is checked before it leaves draft, then reaches each person once, in their own name, even when a job repeats', async () => {
+    const ada = await account('Ada Lovelace', `ada${AT}@example.org`)
+    const ben = await account('Ben', null)
+    const campaign = await draft(await team(ada, ben))
+    const refused = await req('POST', `/api/communications/campaigns/${campaign}/schedule`, { confirmed: true })
+    expect(refused.body).toMatchObject({ code: 'communications.campaign.not-ready', detail: { problems: 'subject body' } })
+
+    expect((await req('PATCH', `/api/communications/campaigns/${campaign}`, words)).status).toBe(200)
+    expect((await req('GET', `/api/communications/campaigns/${campaign}`)).body).toMatchObject({ state: 'draft', kind: 'notice', side: 'members', reason: 'schedule', problems: [] })
+    expect((await req('POST', `/api/communications/campaigns/${campaign}/schedule`, { confirmed: true })).status).toBe(200)
+    await runJobs()
+
+    expect((await req('GET', `/api/communications/campaigns/${campaign}`)).body).toMatchObject({ state: 'sent', recipientsTotal: 2, handedCount: 2, excludedCount: 0 })
+    const toAda = mails.filter(m => m.to === `ada${AT}@example.org` && m.subject.includes('Rehearsal'))
+    expect(toAda).toHaveLength(1)
+    expect(toAda[0]!.subject).toBe('Rehearsal moved, Ada')
+    expect(toAda[0]!.text).toContain('Hello Ada,')
+    expect(toAda[0]!.html).toContain('<hr')
+    expect(toAda[0]!.html).toContain('<strong>8pm</strong> at The Test Theatre')
+    // Ben has no address: the inbox still reaches him.
+    expect(await rows<{ title: string }>('SELECT title FROM core_inbox_items WHERE account_id = ? AND title LIKE \'Rehearsal%\'', ben)).toEqual([{ title: 'Rehearsal moved, Ben' }])
+
+    await inJob(unit => handOver(unit.view(), { campaignId: campaign, tranche: 0 }))
+    expect(await rows('SELECT id FROM core_notifications WHERE subject_type = \'communications.campaign\' AND subject_id = ?', campaign)).toHaveLength(2)
+
+    const results = (await req('GET', `/api/communications/campaigns/${campaign}/results`)).body
+    expect(results).toMatchObject({ handed: 2, excluded: {}, deliveries: { sent: 1, skipped: 1 }, final: false })
+    expect(await rows<{ title: string }>('SELECT title FROM core_inbox_items WHERE account_id = ?', sender)).toEqual([expect.objectContaining({ title: expect.stringContaining('has gone') })])
+  })
+
+  it('refuses a source that is not for notices, and a sender who may not use the source', async () => {
+    expect((await req('POST', '/api/communications/campaigns', { name: 'Everyone', source: 'communications.members', params: {}, reason: 'other' })).body.code).toBe('communications.notice.source')
+    const production = await team(await account('Cal', null))
+    const outsider = owner(['communications.notice.send'], { accountId: sender })
+    expect((await req('POST', '/api/communications/campaigns', { name: 'Not mine', source: 'communications.production-team', params: { production }, reason: 'other' }, outsider)).status).toBe(403)
+  })
+})
+
+describe('the moves a person makes (part 3)', () => {
+  it('freezes once scheduled, unschedules, deletes only a draft never scheduled, and cancels what is pending', async () => {
+    const production = await team(await account('Dee', `dee${AT}@example.org`), await account('Eve', `eve${AT}@example.org`))
+    const never = await draft(production)
+    expect((await req('DELETE', `/api/communications/campaigns/${never}`, {})).status).toBe(200)
+
+    const campaign = await draft(production)
+    await req('PATCH', `/api/communications/campaigns/${campaign}`, words)
+    expect((await req('POST', `/api/communications/campaigns/${campaign}/schedule`, { at: Date.now() + 3_600_000, confirmed: true })).status).toBe(200)
+    expect((await req('PATCH', `/api/communications/campaigns/${campaign}`, { subject: 'Changed' })).body.code).toBe('communications.campaign.frozen')
+    expect((await req('POST', `/api/communications/campaigns/${campaign}/cancel`, {})).body.code).toBe('communications.campaign.not-in-progress')
+    expect((await req('POST', `/api/communications/campaigns/${campaign}/unschedule`, {})).status).toBe(200)
+    expect((await req('DELETE', `/api/communications/campaigns/${campaign}`, {})).body.code).toBe('communications.campaign.not-deletable')
+
+    expect((await req('POST', `/api/communications/campaigns/${campaign}/schedule`, { confirmed: true })).status).toBe(200)
+    sent.length = 0
+    await inJob(unit => startCampaign(unit.view(), campaign))
+    await inJob(unit => prepareCampaign(unit.view(), { campaignId: campaign, cursor: null, seen: 0 }))
+    expect((await req('POST', `/api/communications/campaigns/${campaign}/cancel`, {})).status).toBe(200)
+    expect(await rows('SELECT state, reason FROM communications_campaign_recipients WHERE campaign_id = ?', campaign)).toEqual([{ state: 'excluded', reason: 'cancelled' }, { state: 'excluded', reason: 'cancelled' }])
+    await runJobs()
+    expect(mails.filter(m => m.subject.includes('Rehearsal'))).toHaveLength(0)
+    expect((await req('GET', `/api/communications/campaigns/${campaign}`)).body).toMatchObject({ state: 'cancelled', excludedCount: 2 })
+  })
+})
+
+describe('a test send (COM-13)', () => {
+  it('goes to the person pressing the button only, marked as a test, and never counts in the results', async () => {
+    const campaign = await draft(await team(await account('Fay', `fay${AT}@example.org`)))
+    await req('PATCH', `/api/communications/campaigns/${campaign}`, words)
+    expect((await req('POST', `/api/communications/campaigns/${campaign}/test`, {})).status).toBe(200)
+    await runJobs()
+    expect(mails.filter(m => m.subject.includes('Rehearsal')).map(m => [m.to, m.subject])).toEqual([[`sam${AT}@example.org`, 'Test: Rehearsal moved, Sam']])
+    expect((await req('GET', `/api/communications/campaigns/${campaign}/results`)).body.deliveries).toEqual({})
+  })
+})
