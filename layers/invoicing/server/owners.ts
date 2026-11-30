@@ -1,22 +1,20 @@
 // Invoices raised by other modules (I-19, I-36 to I-38): a draft made from the owner's lines, never
 // issued unattended; on issue or credit each owned line posts the owner's entries, checked to the penny.
-import { first, newId, nowMs, refuse, today, usePoint, useSetting, type UnitView } from '#kit'
+import { first, newId, nowMs, refuse, today, useSetting, type UnitView } from '#kit'
 import { listTaxCodes, type EntryInput } from '#modules/finance'
 import { lineNet, lineTax } from '../shared/invoices'
 import { lines as lineTable } from './db/schema'
 import type { Invoice, Line } from './invoices'
 import type { Counterparty } from './points/counterparty'
 import type { LineOwner, OwnedInvoice, OwnedPosting } from './points/line-owner'
+import { contributed } from './contributed'
+import { partyTerms } from './parties'
 import { defaultSeries } from './series'
 
-async function contributed<V>(point: string, module: string): Promise<V | null> {
-  return (await usePoint<V>(point)).find(c => c.module === module)?.value ?? null
-}
-
-async function ownedLines(answer: OwnedInvoice) {
+async function ownedLines(answer: OwnedInvoice, partyTaxCode: string | null) {
   const registered = await useSetting('finance.tax.registered') === true
   const rates = new Map((await listTaxCodes({ activeOnly: true })).map(c => [c.code, c.rateBasisPoints]))
-  const fallback = registered ? await useSetting('finance.tax.default-code') as string : 'none'
+  const fallback = registered ? partyTaxCode ?? await useSetting('finance.tax.default-code') as string : 'none'
   return answer.lines.map((l, position) => {
     const taxCode = registered && l.taxCode && rates.has(l.taxCode) ? l.taxCode : fallback
     const netMinor = lineNet(l.quantityMilli, l.unitMinor)
@@ -41,19 +39,21 @@ export async function raiseFrom(unit: UnitView, module: string, sourceType: stri
   const found = await ownerAnswer(module, sourceType, sourceId)
   if (!found) return null
   const { answer, series, party } = found
-  const lines = await ownedLines(answer)
+  const terms = await partyTerms(answer.counterparty.module, answer.counterparty.id)
+  const lines = await ownedLines(answer, terms.defaultTaxCode)
   const net = lines.reduce((n, l) => n + l.netMinor, 0)
   const tax = lines.reduce((n, l) => n + l.taxMinor, 0)
   const id = newId('ivc')
   const at = nowMs()
   // A bill takes no series or reminders, and is dated the day it is raised; its supplier's number is the owner's reference.
   const bill = answer.direction === 'in'
+  const reference = (bill ? '' : terms.standingReference) || answer.reference || ''
   unit.add({
     sql: `INSERT INTO invoicing_invoices (id, direction, kind, series_id, party_module, party_id, bill_to_name, bill_to_address, bill_to_email, tax_number, reference, number, issue_on,
       currency, net_minor, tax_minor, total_minor, state, reminders_on, source_module, source_type, source_id, owner_module, created_at, updated_at)
       VALUES (?, ?, 'invoice', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?)`,
-    params: [id, answer.direction, series?.id ?? null, answer.counterparty.module, answer.counterparty.id, party.name, party.address, party.email, party.taxNumber ?? '', answer.reference ?? '',
-      bill ? answer.reference || null : null, bill ? await today() : null, await useSetting('core.locale.currency'), net, tax, net + tax, bill ? 0 : 1, module, sourceType, sourceId, module, at, at],
+    params: [id, answer.direction, series?.id ?? null, answer.counterparty.module, answer.counterparty.id, party.name, party.address, party.email, party.taxNumber ?? '', reference,
+      bill ? answer.reference || null : null, bill ? await today() : null, await useSetting('core.locale.currency'), net, tax, net + tax, !bill && terms.sendReminders ? 1 : 0, module, sourceType, sourceId, module, at, at],
   })
   unit.insertSet(lineTable, lines.map(l => ({ invoiceId: id, ...l, accountId: null, performanceId: null, budgetLineId: null, budgetRequestId: null })))
   unit.audit({ action: 'create', record: ['invoicing.invoice', id], detail: { raisedBy: module, sourceType, direction: answer.direction, totalMinor: net + tax } })

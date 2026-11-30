@@ -260,6 +260,18 @@ describe('email wording (C-27)', () => {
     expect(variablesIn('Hello {{ name }}, see {{link}} at {{ theatre }}').sort()).toEqual(['link', 'name', 'theatre'])
   })
 
+  it('draws a lone {{ image name }} the caller gave, described, and nothing for one missing, undescribed or not https', () => {
+    const body = 'Above.\n\n{{ image hero }}\n\n{{ image gone }}\n\nBelow.'
+    const images = { hero: { url: 'https://theatre.example/files/fil_1', alt: 'The cast "on stage"' } }
+    const out = render({ subject: 'Hi', body }, { values: {}, kinds: {}, accent: '#000000', theatre: 'T', images })
+    expect(out.html).toContain('<img src="https://theatre.example/files/fil_1" alt="The cast &quot;on stage&quot;" width="560"')
+    expect(out.html.match(/<img /g)).toHaveLength(1)
+    expect(out.text).toBe('Above.\n\n[The cast "on stage"]\n\nBelow.\n')
+    expect(out.inbox).toBe('Above.\n\n[The cast "on stage"]\n\nBelow.')
+    for (const bad of [{ url: 'http://theatre.example/x.png', alt: 'A' }, { url: 'https://theatre.example/x.png', alt: ' ' }])
+      expect(render({ subject: 'Hi', body }, { values: {}, kinds: {}, accent: '#000000', theatre: 'T', images: { hero: bad } }).html).not.toContain('<img')
+  })
+
   it('draws a lone {{ qr name }} as a QR code of table cells in HTML, and leaves it out of the text', () => {
     expect(variablesIn('Code **{{ code }}**\n\n{{ qr code }}')).toEqual(['code'])
     const out = render({ subject: 'Hi', body: 'Your code is **{{ code }}**\n\n{{ qr code }}\n\nSee you soon.' }, { values: { code: 'PASS-7KD2-M4QX' }, kinds: { code: 'sealed' }, accent: '#000000', theatre: 'T' })

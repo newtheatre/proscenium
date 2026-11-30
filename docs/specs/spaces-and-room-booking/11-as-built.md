@@ -124,6 +124,7 @@ Integration tests: `layers/rehearsals/tests/integration/gate.test.ts` (Rehearsal
 
 - **The contribution.** Spaces contributes `companies.hire-source` (it now `uses` Companies), so a hire engagement can be linked to the room bookings it is for. Companies keeps the link; Spaces keeps the booking and is not changed by it, so it is still edited and cancelled here.
 - **What it offers.** A booking can be linked while it is requested or confirmed and still to end, by someone who may manage it (`spaces.booking.manage`). Its place is the space's name from core, or the resource's own name.
+- **The way back (`spaces.booking-link`).** Spaces declares a point for what another module holds a booking for. The booking's page (`GET /api/spaces/bookings/<id>` now answers `booking.links`) shows each in a line; one already agreed, such as a confirmed hire, is a warning, and the move and cancel dialogs repeat it. On core's change confirmation, a performance rescheduled or moved over agreed bookings, or a space no longer run, names up to three and counts the rest, from the first 200 bookings it would move aside. The booker reads their own wording ("Moving or cancelling it changes what was agreed"), since for a hire they are often its contact. The type is `shared/booking-link.ts`, used by the point and the screens. Nothing is refused. The staff cancel dialog is now its own component, `SpacesCancelBooking`.
 
 ## Requirements on screen and Book again (rules P13 and B4), 30 November 2026
 

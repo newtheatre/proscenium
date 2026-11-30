@@ -65,13 +65,16 @@ export async function vatReport(from: string, to: string): Promise<VatReport> {
   const sales: Sums = new Map()
   const purchases: Sums = new Map()
   const own = await usePoint<VatFigures>('finance.vat-figures')
+  const ownFigures = own.map(c => c.module)
+  const other = fromLedger(await taxTotals(await rangeOf(from, to), { exceptModules: ownFigures }), sales, purchases)
   for (const { value } of own) {
     const figures = await value.figures({ from, to, scheme })
     for (const r of figures.sales) add(sales, r.code, r.netMinor, r.taxMinor)
     for (const r of figures.purchases) add(purchases, r.code, r.netMinor, r.taxMinor)
+    other.otherOutputMinor += figures.otherOutputMinor ?? 0
+    other.otherInputMinor += figures.otherInputMinor ?? 0
   }
-  const ownFigures = own.map(c => c.module)
-  const { otherOutputMinor, otherInputMinor } = fromLedger(await taxTotals(await rangeOf(from, to), { exceptModules: ownFigures }), sales, purchases)
+  const { otherOutputMinor, otherInputMinor } = other
   const labels = new Map((await listTaxCodes()).map(c => [c.code, c.label]))
   const rowsOf = (sums: Sums) => [...sums].filter(([code]) => code !== 'none').map(([code, s]) => ({ code, label: labels.get(code) ?? code, ...s })).sort((a, b) => a.code.localeCompare(b.code))
   const outputMinor = taxOf(sales) + otherOutputMinor

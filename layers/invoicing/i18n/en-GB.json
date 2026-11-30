@@ -64,5 +64,7 @@
   "invoicing.measures.overdue.help": "The part of what is owed on invoices past their due day.",
   "invoicing.measures.invoiced": "Invoiced",
   "invoicing.measures.invoiced.help": "Invoices and bills issued in the period, less credit notes, net of VAT.",
-  "invoicing.records.invoice": "Invoices and bills"
+  "invoicing.records.invoice": "Invoices and bills",
+  "invoicing.record-tabs.company.label": "Invoicing",
+  "invoicing.record-tabs.account.label": "Invoicing"
 }

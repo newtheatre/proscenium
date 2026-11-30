@@ -1,5 +1,5 @@
-<!-- Bad debt relief (IE-41, wireframe S15): written-off VAT invoices six months on, each marked once
-     its claim is made. The VAT figures themselves are Finance's VAT return (FIN-07), linked from here. -->
+<!-- Bad debt relief (IE-41, wireframe S15): written-off VAT invoices six months on, each claimed here,
+     which posts its VAT back. The VAT figures themselves are Finance's VAT return (FIN-07), linked from here. -->
 <script setup lang="ts">
 interface Relief { invoiceId: string, number: string, name: string, writtenOffMinor: number, vatMinor: number, claimableOn: string }
 interface Report { registered: boolean, scheme: 'standard' | 'cash', relief: Relief[] }
@@ -17,7 +17,7 @@ const money = (minor: number) => text.money(minor, 'GBP')
 
 async function claim(r: Relief) {
   try {
-    await $api(`/api/invoicing/vat/relief/${r.invoiceId}`, { method: 'POST' })
+    await $api(`/api/invoicing/vat/relief/${r.invoiceId}`, { method: 'POST', body: { expectedVatMinor: r.vatMinor } })
     toast.add({ title: t('invoicing.screens.vat.claim-recorded', { number: r.number }), color: 'success' })
     await refresh()
   }

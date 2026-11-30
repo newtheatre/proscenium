@@ -85,5 +85,7 @@ describe('attendance (FE-23)', () => {
     const seasonId = (await rows<{ season_id: string }>('SELECT season_id FROM festival_festivals WHERE id = ?', f.id))[0]!.season_id
     const read = await inContext(() => stars.read!({ from: '2028-06-12', to: '2028-06-13', scope: { season: seasonId }, by: ['day'] }))
     expect(read).toEqual({ rows: expect.arrayContaining([{ keys: { day: '2028-06-12' }, value: 3 }]) })
+    const byCollection = await inContext(() => stars.read!({ from: '2028-06-12', to: '2028-06-13', scope: { season: seasonId }, by: ['collection'] }))
+    expect(byCollection).toEqual({ rows: [{ keys: { collection: f.collection }, value: 3 }] })
   })
 })
