@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "4598edfe-8e7b-49b4-9044-eceb7dce8e51",
+  "id": "b3c6eeb4-1d5a-46f5-a563-3d53743ec0f2",
   "prevIds": [
-    "0712109a-5fa8-4580-a385-11d6338dab4a"
+    "1ef9b544-e37c-4617-8214-1e7b59f42f1a"
   ],
   "ddl": [
     {
@@ -20831,6 +20831,16 @@
     {
       "table": "elections_contests",
       "name": "withdrawn_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "elections_contests",
+      "name": "tie_waiting_at",
       "type": "integer",
       "notNull": false,
       "autoincrement": false,
