@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "85672324-f4a6-492f-a9bc-4735bc2a6868",
+  "id": "4e945e1f-4b00-42f4-9530-e75e580713f6",
   "prevIds": [
     "ab1bc696-eacf-477f-88f9-6dcc7e58af86"
   ],
@@ -156,6 +156,10 @@
     },
     {
       "name": "bar_sales",
+      "entityType": "tables"
+    },
+    {
+      "name": "bar_sell_overrides",
       "entityType": "tables"
     },
     {
@@ -4212,6 +4216,16 @@
     },
     {
       "table": "bar_outlets",
+      "name": "sell_requirement",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "bar_outlets",
       "name": "active",
       "type": "integer",
       "notNull": true,
@@ -5283,6 +5297,56 @@
     {
       "table": "bar_sales",
       "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "bar_sell_overrides",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "bar_sell_overrides",
+      "name": "opening_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "bar_sell_overrides",
+      "name": "account_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "bar_sell_overrides",
+      "name": "allowed_by",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "bar_sell_overrides",
+      "name": "created_at",
       "type": "integer",
       "notNull": true,
       "autoincrement": false,
@@ -45899,6 +45963,24 @@
       "entityType": "indexes"
     },
     {
+      "table": "bar_sell_overrides",
+      "name": "bar_sell_overrides_one",
+      "columns": [
+        {
+          "value": "opening_id",
+          "isExpression": false
+        },
+        {
+          "value": "account_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "bar_stock_item_allergen_checks",
       "name": "bar_stock_item_allergen_checks_item",
       "columns": [
@@ -56363,6 +56445,21 @@
       "entityType": "fks"
     },
     {
+      "table": "bar_sell_overrides",
+      "name": "fk_bar_sell_overrides_opening_id_bar_openings_id_fk",
+      "columns": [
+        "opening_id"
+      ],
+      "tableTo": "bar_openings",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "bar_stock_item_allergen_checks",
       "name": "fk_bar_stock_item_allergen_checks_stock_item_id_bar_stock_items_id_fk",
       "columns": [
@@ -64491,6 +64588,15 @@
       "entityType": "pks"
     },
     {
+      "table": "bar_sell_overrides",
+      "name": "bar_sell_overrides_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
       "table": "bar_stock_item_allergen_checks",
       "name": "bar_stock_item_allergen_checks_pk",
       "columns": [
@@ -67590,6 +67696,12 @@
       "table": "bar_sales",
       "name": "bar_sales_paid",
       "value": "\"state\" <> 'paid' OR \"paid_at\" IS NOT NULL",
+      "entityType": "checks"
+    },
+    {
+      "table": "bar_sell_overrides",
+      "name": "bar_sell_overrides_not_self",
+      "value": "\"allowed_by\" <> \"account_id\"",
       "entityType": "checks"
     },
     {
