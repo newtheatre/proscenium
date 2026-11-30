@@ -94,11 +94,15 @@ export async function boardWindow(plan: Plan, ask: { day?: string, from?: string
   return { days: await boardDays(plan, chunk.from, chunk.to), before: chunk.before, after: chunk.after }
 }
 
-/** PP-18: this plan's acts in each host performance's line-up, in the line-up's order. */
+/** PP-18: this plan's acts in each host performance's line-up, in the line-up's order, then the candidates pencilled into it. */
 async function lineUpActs(planId: string): Promise<Map<string, BoardItem['lineUp']>> {
-  const rows = await all<{ host: string, itemId: string, entryId: string, title: string }>(`SELECT pl.performance_id AS host, pl.line_up_item_id AS itemId, e.id AS entryId, coalesce(p.title, e.title) AS title
+  const rows = (await all<{ host: string, itemId: string, entryId: string, title: string, pencil: number }>(`SELECT pl.performance_id AS host, pl.line_up_item_id AS itemId, e.id AS entryId,
+      coalesce(p.title, e.title) AS title, 0 AS pencil, l.sort AS sort, l.id AS tie
     FROM programme_planning_placements pl JOIN programme_planning_entries e ON e.id = pl.entry_id LEFT JOIN core_productions p ON p.id = e.production_id
-    JOIN core_performance_line_ups l ON l.id = pl.line_up_item_id WHERE e.plan_id = ? ORDER BY l.sort, l.id`, planId)
+    JOIN core_performance_line_ups l ON l.id = pl.line_up_item_id WHERE e.plan_id = ?
+    UNION ALL SELECT c.line_up_of, c.id, e.id, e.title, 1, c.created_at, c.id FROM programme_planning_pencils c JOIN programme_planning_entries e ON e.id = c.entry_id
+    WHERE e.plan_id = ? AND c.line_up_of IS NOT NULL
+    ORDER BY pencil, sort, tie`, planId, planId)).map(r => ({ host: r.host, itemId: r.itemId, entryId: r.entryId, title: r.title, pencil: r.pencil === 1 }))
   const out = new Map<string, BoardItem['lineUp']>()
   for (const { host, ...act } of rows) out.set(host, [...out.get(host) ?? [], act])
   return out

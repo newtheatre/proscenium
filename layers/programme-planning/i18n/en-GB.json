@@ -241,6 +241,7 @@
   "programme-planning.entry-page.none-placed": "Not on the board yet",
   "programme-planning.entry-page.open-board": "Open the board",
   "programme-planning.entry-page.pencil": "Pencilled, option {option}",
+  "programme-planning.entry-page.pencil-line-up": "Pencilled into a line-up",
   "programme-planning.entry-page.performance.draft": "Draft",
   "programme-planning.entry-page.performance.scheduled": "Scheduled",
   "programme-planning.entry-page.performance.completed": "Performed",
@@ -383,5 +384,12 @@
   "programme-planning.line-up.remove": "Take {title} out of the line-up",
   "programme-planning.line-up.with": "With {acts}",
   "programme-planning.line-up.block.one": "{title} (and {count} act)",
-  "programme-planning.line-up.block.other": "{title} (and {count} acts)"
+  "programme-planning.line-up.block.other": "{title} (and {count} acts)",
+  "programme-planning.line-up.pencil-open": "Pencil into a line-up",
+  "programme-planning.line-up.pencil-title": "Pencil {title} into a line-up",
+  "programme-planning.line-up.pencil-description": "It holds a place in that performance's line-up and tells nobody. Accepting it makes it an act there.",
+  "programme-planning.line-up.pencil-add": "Pencil it in",
+  "programme-planning.line-up.pencilled": "{title} pencilled into the line-up of {host}.",
+  "programme-planning.line-up.pencilled-act": "{title} (pencilled)",
+  "programme-planning.line-up.rub-out": "Rub {title} out of the line-up"
 }
