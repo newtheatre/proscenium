@@ -35,13 +35,15 @@ describe('ready-made reports (K1)', () => {
     const seen = await get('/api/reports/definitions')
     expect(seen.status, JSON.stringify(seen.body)).toBe(200)
     expect(seen.body.reports).toContainEqual(expect.objectContaining({ id: SALES, area: 'box-office', scope: 'production', module: 'box-office' }))
-    expect((await get('/api/reports/definitions', person(['reports.report.view']))).body.reports).toEqual([])
+    // Reports' own year reports read core's figures only, so reading reports is enough for them.
+    const others = (reports: { module: string }[]) => reports.filter(r => r.module !== 'reports')
+    expect(others((await get('/api/reports/definitions', person(['reports.report.view']))).body.reports)).toEqual([])
     expect((await get('/api/reports/definitions', person(['box-office.report.view']))).status).toBe(403)
   })
   it('lists nothing from a module that is off', async () => {
     await setModule('box-office', false)
     try {
-      expect((await get('/api/reports/definitions')).body.reports).toEqual([])
+      expect((await get('/api/reports/definitions')).body.reports.filter((r: { module: string }) => r.module !== 'reports')).toEqual([])
     }
     finally {
       await setModule('box-office', true)
