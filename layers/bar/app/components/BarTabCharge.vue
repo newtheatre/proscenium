@@ -4,9 +4,9 @@
      whole. Shown while tabs are on, to anyone who may sell here; adding and opening need bar.tab.open. -->
 <script setup lang="ts">
 import { openTabInput } from '../../server/input'
+import type { TillTab as Tab } from './BarTabRow.vue'
 
-interface Tab { id: string, name: string | null, state: string, totalMinor: number, limitMinor: number | null, sales: number }
-interface Tabs { enabled: boolean, mayOpen: boolean, tabs: Tab[] }
+interface Tabs { enabled: boolean, mayOpen: boolean, mayPick: boolean, tabs: Tab[] }
 
 const props = defineProps<{ outletId: string, basket: Record<string, unknown> | null, totalMinor: number, locked: boolean, needsAge: boolean, large?: boolean }>()
 const emit = defineEmits<{
@@ -45,10 +45,8 @@ watch(open, (v) => {
   if (v) void load()
 })
 
-const shown = computed(() => !!data.value?.enabled && (data.value.mayOpen || data.value.tabs.length > 0))
+const shown = computed(() => !!data.value?.enabled)
 const adding = computed(() => !!props.basket && props.totalMinor > 0)
-const owes = (tab: Tab) => tab.limitMinor ? t('bar.tabs.owes', { total: money(tab.totalMinor), limit: money(tab.limitMinor) }) : money(tab.totalMinor)
-const full = (tab: Tab) => tab.state !== 'open' || (tab.limitMinor !== null && tab.totalMinor + props.totalMinor > tab.limitMinor)
 
 async function charge(tab: { id: string, name: string | null }) {
   if (props.needsAge) {
@@ -77,6 +75,10 @@ async function run(work: () => Promise<void>) {
 }
 
 const chargeTo = (tab: Tab) => run(() => charge(tab))
+const startFor = (person: { accountId: string, name: string }) => run(async () => {
+  const made = await $api<{ id: string }>('/api/bar/tabs/staff', { method: 'POST', body: { accountId: person.accountId } })
+  await charge({ id: made.id, name: person.name })
+})
 function settle(tab: Tab) {
   open.value = false
   emit('settle', { id: tab.id, name: tab.name, totalMinor: tab.totalMinor })
@@ -120,36 +122,18 @@ const openTab = () => run(async () => {
           v-else
           class="divide-y divide-default"
         >
-          <li
+          <BarTabRow
             v-for="tab in data.tabs"
             :key="tab.id"
-            class="flex items-center gap-3 py-2"
-          >
-            <div class="min-w-0 flex-1">
-              <p class="truncate font-medium">
-                {{ tab.name }}
-              </p>
-              <p class="text-sm text-muted tabular-nums">
-                {{ owes(tab) }}
-              </p>
-            </div>
-            <UButton
-              v-if="adding && data.mayOpen"
-              :label="t('bar.tabs.add-to', { total: money(totalMinor) })"
-              :size="large ? 'xl' : 'md'"
-              :disabled="busy || full(tab)"
-              @click="chargeTo(tab)"
-            />
-            <UButton
-              v-else-if="!adding"
-              color="neutral"
-              variant="outline"
-              :label="tab.state === 'open' ? t('bar.tabs.settle', { total: money(tab.totalMinor) }) : t('bar.tabs.being-paid')"
-              :size="large ? 'xl' : 'md'"
-              :disabled="tab.state !== 'open' || tab.totalMinor === 0"
-              @click="settle(tab)"
-            />
-          </li>
+            :tab="tab"
+            :total-minor="totalMinor"
+            :adding="adding"
+            :may-add="data.mayOpen"
+            :busy="busy"
+            :large="large"
+            @add="chargeTo"
+            @settle="settle"
+          />
         </ul>
         <UForm
           v-if="data?.mayOpen"
@@ -178,6 +162,18 @@ const openTab = () => run(async () => {
             :label="adding ? t('bar.tabs.new.open-and-add', { total: money(totalMinor) }) : t('bar.tabs.new.open')"
           />
         </UForm>
+        <BarStaffTabs
+          v-if="data"
+          :total-minor="totalMinor"
+          :adding="adding"
+          :may-add="data.mayOpen"
+          :may-pick="data.mayPick"
+          :busy="busy"
+          :large="large"
+          @add="chargeTo"
+          @settle="settle"
+          @start="startFor"
+        />
       </div>
     </template>
   </UModal>

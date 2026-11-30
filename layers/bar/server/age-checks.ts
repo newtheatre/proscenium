@@ -27,7 +27,7 @@ export async function ageCheckSettings(): Promise<{ enabled: boolean, minimumAge
 }
 
 /** Logs the seller's answer for a sale, in the batch that starts its payment, unless it is already logged. */
-export function recordSaleCheck(unit: UnitView, saleId: string, outcome: 'not_needed' | 'id_checked', variantId: string, by: string | null, at: number, idType: string | null = null): void {
+export function recordSaleCheck(unit: UnitView, saleId: string, outcome: 'not_needed' | 'id_checked' | 'self_attested', variantId: string, by: string | null, at: number, idType: string | null = null): void {
   unit.add({
     sql: `INSERT INTO bar_age_checks (id, opening_id, sale_id, outcome, refusal_term, variant_id, id_type, description, by, at, created_at)
           SELECT ?, s.opening_id, s.id, ?, NULL, ?, ?, NULL, ?, ?, ? FROM bar_sales s

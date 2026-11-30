@@ -11,7 +11,9 @@ export default defineRoute({
 }, async (_event, { input, actor }) => {
   // Tabs are kept at a bar till, never at the box office desk.
   const desk = await first('SELECT 1 FROM bar_outlets WHERE id = ? AND kind = \'desk\'', input.outlet)
-  if (desk || !await useSetting('bar.tabs.enabled')) return { enabled: false, mayOpen: false, tabs: [] }
+  if (desk || !await useSetting('bar.tabs.enabled')) return { enabled: false, mayOpen: false, mayPick: false, tabs: [] }
   const mayOpen = (await can(actor, 'bar.tab.open', ['bar.outlet', input.outlet])).allowed
-  return { enabled: true, mayOpen, tabs: await tabsAt(input.outlet) }
+  // Starting a holder's staff tab picks the person with the core's picker, which needs its own ability.
+  const mayPick = mayOpen && (await can(actor, 'core.account.search')).allowed
+  return { enabled: true, mayOpen, mayPick, tabs: await tabsAt(input.outlet) }
 })

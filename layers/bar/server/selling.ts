@@ -145,7 +145,7 @@ export interface WrittenBasket {
   outletId: string
   totalMinor: number
   /** The first line that needs the age check, when the check is asked and answered. */
-  checked: { variantId: string, outcome: 'not_needed' | 'id_checked', idType: string | null } | null
+  checked: { variantId: string, outcome: 'not_needed' | 'id_checked' | 'self_attested', idType: string | null } | null
   lines: SoldLine[]
   picks: SoldPick[]
 }
@@ -155,10 +155,14 @@ export interface WrittenBasket {
  * trading, then the sale (or the same sale again, after a payment that did not complete). Checks the
  * seller, the list, the total the seller saw and the age answer. The caller moves it on.
  */
-export async function writeBasket(unit: UnitView, value: unknown, how: { priced?: PricedSale, channel: 'desk' | 'till' }): Promise<WrittenBasket> {
+export async function writeBasket(unit: UnitView, value: unknown, how: { priced?: PricedSale, channel: 'desk' | 'till' | 'self', attested?: boolean }): Promise<WrittenBasket> {
   const input = parse(value)
   const { actor } = useContext()
-  await requireAbility(actor, 'bar.sale.sell', ['bar.outlet', input.outletId])
+  // A staff tab's holder serving themselves (BAR-27) is a customer, not a seller, and answers for their own age.
+  const self = how.channel === 'self'
+  if (self) await requireAbility(actor, 'bar.tab.hold')
+  else await requireAbility(actor, 'bar.sale.sell', ['bar.outlet', input.outletId])
+  const answer = self ? (how.attested ? 'self_attested' as const : undefined) : input.ageCheck
   const { outlet, priceListId, lines, totalMinor: listMinor } = await priced(input)
   // A restricted list (committee prices) is sold from only by someone allowed to.
   const list = (await priceLists()).find(l => l.id === priceListId)
@@ -171,7 +175,7 @@ export async function writeBasket(unit: UnitView, value: unknown, how: { priced?
   if (totalMinor <= 0) refuse('bar.sale.zero', 'There is nothing to pay for in the bar basket.', { status: 422 })
   const restricted = lines.find(l => l.ageRestricted)
   const checks = await ageCheckSettings()
-  if (restricted && checks.enabled && !input.ageCheck)
+  if (restricted && checks.enabled && !answer)
     refuse('bar.age-check.unanswered', `${restricted.label} needs an age check.`, { status: 409, remedy: 'Answer the age check, or refuse the sale.' })
   // A customer refused from this basket is not served age-restricted drinks from it afterwards.
   if (restricted && await first('SELECT 1 FROM bar_age_checks WHERE basket_key = ? AND outcome = \'refused\'', input.clientKey))
@@ -208,7 +212,7 @@ export async function writeBasket(unit: UnitView, value: unknown, how: { priced?
   if (picks.length) unit.insertSet(saleLineChoices, picks)
   return {
     saleId, outletId: outlet.id, totalMinor,
-    checked: restricted && checks.enabled ? { variantId: restricted.variantId, outcome: input.ageCheck!, idType: input.ageCheck === 'id_checked' ? input.idType ?? null : null } : null,
+    checked: restricted && checks.enabled ? { variantId: restricted.variantId, outcome: answer!, idType: answer === 'id_checked' ? input.idType ?? null : null } : null,
     lines: lines.map((l, i) => ({ id: lineIds[i]!, variant_id: l.variantId, quantity: l.quantity })),
     picks: picks.map(p => ({ id: p.id, sale_line_id: p.saleLineId, group_id: p.groupId, option_id: p.optionId, mixer_variant_id: p.mixerVariantId })),
   }

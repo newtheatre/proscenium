@@ -75,10 +75,10 @@ beforeAll(async () => {
 
 describe('floating bar tabs', () => {
   it('are offered only once switched on, and only to someone who may open them', async () => {
-    expect((await send('GET', `/api/bar/tabs?outlet=${s.outlet}`)).body).toEqual({ enabled: false, mayOpen: false, tabs: [] })
+    expect((await send('GET', `/api/bar/tabs?outlet=${s.outlet}`)).body).toEqual({ enabled: false, mayOpen: false, mayPick: false, tabs: [] })
     expect((await open('Priya')).body.code).toBe('bar.tabs.off')
     await commit(unit => changeSetting(unit.view(), 'bar.tabs.enabled', true, { reason: 'test' }))
-    expect((await send('GET', `/api/bar/tabs?outlet=${s.outlet}`, undefined, plain)).body).toEqual({ enabled: true, mayOpen: false, tabs: [] })
+    expect((await send('GET', `/api/bar/tabs?outlet=${s.outlet}`, undefined, plain)).body).toEqual({ enabled: true, mayOpen: false, mayPick: false, tabs: [] })
     expect((await open('Priya', s.outlet, plain)).status).toBe(403)
   })
 
