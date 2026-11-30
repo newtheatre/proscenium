@@ -220,10 +220,19 @@ otherwise, with the cadence in words, recipients, owner, state and next send; a 
 pauses, resumes, takes over (managers) or ends it. Deviations: a merge leaves the two accounts' rows
 on the schedule (`onMerge: 'move'`) and a send reads recipients distinct, rather than a merge
 handler dropping the duplicate; a schedule whose recipients were all erased pauses with `by-person`
-at its next send rather than in the erasure step; the scope is stored as `<kind>:<id>`; the
-`reports.schedule.paused` event, the `reports.schedules` health check and the schedule record
-resolver are not built yet. See `layers/reports/tests/integration/schedules.test.ts`,
+at its next send rather than in the erasure step; the scope is stored as `<kind>:<id>`. See `layers/reports/tests/integration/schedules.test.ts`,
 `layers/reports/tests/unit/cadence.test.ts` and `tests/e2e/reports-schedules.spec.ts`.
+
+REP-29 is built in Reports (30 November 2026). The health check `reports.schedules` warns, naming the
+counts, while any schedule is paused after three failed runs or any copy has been queued for over an
+hour, and says how to resume one. Reports announces its two internal events: `reports.run.finished`
+(`runId`, `state` done or failed, `scheduleId`) when a copy is made or fails, and
+`reports.schedule.paused` (`scheduleId`, `reason`) whenever a schedule pauses, by a person, by its
+owner losing the report, after three failures or with its report archived. Copies, saved reports and
+schedules resolve to their pages through `core.record-resolver` (a schedule to the schedules list, as
+it has no page of its own). Deviation: `reports.run-ready` is not sent, because the copy's own page
+already says when it is ready and an email for every kept copy would be noise. See the REP-29 and
+record tests in `layers/reports/tests/integration/schedules.test.ts`.
 
 REP-17 is built in Reports. `/console/reports/figures` ("Figures" in the Reports menu) reads
 `GET /api/reports/catalogue` and lists every figure the reader may read, figures per person
