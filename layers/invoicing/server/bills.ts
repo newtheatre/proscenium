@@ -10,6 +10,7 @@ import { billFields, type BillInput } from '../shared/invoices'
 import { COLUMNS, dueFrom, lineRules, linesOf, partyOf, workedOf, workLine, writeLines, type Invoice, type Worked } from './invoices'
 import { checkCoding, fulfilRequests } from './cost-coding'
 import { formatMoney } from './money'
+import { ownerEntries, refuseWithdrawn } from './owners'
 
 export const BILL_FILE_SLOT = 'invoicing.bill-file'
 const changed = { code: 'invoicing.bill.changed', reason: 'Someone else changed this bill a moment ago.', remedy: 'Reload it and try again.' }
@@ -78,6 +79,7 @@ export async function createBill(unit: UnitView, actor: Actor, raw: BillInput): 
 /** Rewrites a draft bill whole. */
 export async function updateBill(unit: UnitView, bill: Invoice, raw: BillInput & { version: number }): Promise<void> {
   if (bill.state !== 'draft') refuse('invoicing.bill.submitted', 'A submitted bill cannot be changed; ask the approver to send it back.', { status: 409 })
+  if (bill.sourceModule) refuse('invoicing.invoice.owned', `This bill was raised by ${bill.sourceModule}, which keeps its lines (I-04).`, { status: 409, remedy: `Change the record in ${bill.sourceModule}, then delete this draft for it to be raised again.` })
   const { version, ...rest } = raw
   const input = billFields.parse(rest)
   const party = await partyOf(partyInput(input))
@@ -118,10 +120,11 @@ async function refuseDuplicate(party: { module: string | null, id: string | null
   if (earlier) refuse('invoicing.bill.duplicate', `This supplier's invoice ${number} is already logged.`, { status: 409, fields: { supplierNumber: 'invoicing.bill.duplicate' }, remedy: `See bill ${earlier.id}.` })
 }
 
-/** Sends a draft bill to the approvers: it needs the supplier's file, number, dates and lines (I-11). */
-export async function submitBill(unit: UnitView, bill: Invoice, version: number): Promise<void> {
+/** Sends a draft bill to the approvers: it needs the supplier's file, number, dates and lines (I-11); one raised by another module has no supplier's file. */
+export async function submitBill(unit: UnitView, actor: Actor, bill: Invoice, version: number): Promise<void> {
   if (bill.state !== 'draft') refuse('invoicing.bill.submitted', 'This bill has already been submitted.', { status: 409 })
-  const file = await first<{ id: string }>("SELECT f.id FROM invoicing_invoices i JOIN core_files f ON f.id = i.pdf_file_id WHERE i.id = ? AND f.state = 'ready'", bill.id)
+  if (bill.sourceModule) await refuseWithdrawn(bill)
+  const file = bill.sourceModule ? { id: '' } : await first<{ id: string }>("SELECT f.id FROM invoicing_invoices i JOIN core_files f ON f.id = i.pdf_file_id WHERE i.id = ? AND f.state = 'ready'", bill.id)
   if (!file) refuse('invoicing.bill.no-file', 'Attach the supplier\'s invoice before submitting the bill.', { status: 422, fields: { file: 'invoicing.bill.no-file' } })
   const missing = { ...(!bill.number ? { supplierNumber: 'core.form.invalid.required' } : {}), ...(!bill.issueOn ? { issueOn: 'core.form.invalid.required' } : {}) }
   if (Object.keys(missing).length) refuse('invoicing.bill.incomplete', 'A bill needs the supplier\'s invoice number and date.', { status: 422, fields: missing })
@@ -129,8 +132,9 @@ export async function submitBill(unit: UnitView, bill: Invoice, version: number)
   await refuseDuplicate({ module: bill.partyModule, id: bill.partyId, name: bill.billToName }, bill.number, bill.id)
   const dueOn = bill.dueOn ?? await dueFrom(bill, bill.issueOn!)
   unit.add({
-    sql: "UPDATE invoicing_invoices SET state = 'submitted', due_on = ?, returned_note = '', version = version + 1, updated_at = ? WHERE id = ? AND direction = 'in' AND state = 'draft' AND version = ?",
-    params: [dueOn < bill.issueOn! ? bill.issueOn : dueOn, nowMs(), bill.id, version],
+    // A raised bill was logged by nobody, so whoever submits it stands as its logger for four eyes (I-10).
+    sql: "UPDATE invoicing_invoices SET state = 'submitted', due_on = ?, returned_note = '', created_by = coalesce(created_by, ?), version = version + 1, updated_at = ? WHERE id = ? AND direction = 'in' AND state = 'draft' AND version = ?",
+    params: [dueOn < bill.issueOn! ? bill.issueOn : dueOn, actor.accountId ?? null, nowMs(), bill.id, version],
   }).expect(1, changed)
   unit.audit({ action: 'state', record: ['invoicing.invoice', bill.id], detail: { from: 'draft', to: 'submitted' } })
   await tellApprovers(unit, bill, version + 1)
@@ -157,10 +161,11 @@ export async function approveBill(unit: UnitView, actor: Actor, bill: Invoice, i
   await requireSecondPerson(actor, bill)
   if (input.expectedTotalMinor !== bill.totalMinor)
     refuse('invoicing.bill.total-differs', `The total shown was ${await formatMoney(input.expectedTotalMinor, bill.currency)} but the bill comes to ${await formatMoney(bill.totalMinor, bill.currency)}.`, { status: 409, remedy: 'Reload it and check the total.' })
+  await refuseWithdrawn(bill)
   const lines = await linesOf(bill.id)
-  const entries: EntryInput[] = []
+  const entries: EntryInput[] = await ownerEntries(unit, bill, lines, 'approve')
   for (const line of lines) {
-    if (line.netMinor || line.taxMinor) entries.push({ account: line.accountId!, amountMinor: line.netMinor, taxCode: line.taxCode, taxMinor: line.taxMinor, productionId: line.productionId, budgetLineId: line.budgetLineId })
+    if (!line.ownerKey && (line.netMinor || line.taxMinor)) entries.push({ account: line.accountId!, amountMinor: line.netMinor, taxCode: line.taxCode, taxMinor: line.taxMinor, productionId: line.productionId, budgetLineId: line.budgetLineId })
   }
   if (bill.taxMinor) entries.push({ account: { key: 'finance.vat-input' }, amountMinor: bill.taxMinor, forModule: 'finance' })
   entries.push({ account: { key: 'invoicing.payable' }, amountMinor: -bill.totalMinor })
@@ -214,7 +219,8 @@ export async function billPowers(actor: Actor, bill: Invoice) {
   const mine = !!bill.createdBy && !!actor.accountId && !!(await first(`SELECT 1 AS same WHERE ? IN (${accountScopeSql('?2')})`, bill.createdBy, actor.accountId))
   return {
     mine,
-    canEdit: bill.state === 'draft' && (await can(actor, 'invoicing.bill.log')).allowed,
+    canSubmit: bill.state === 'draft' && (await can(actor, 'invoicing.bill.log')).allowed,
+    canEdit: bill.state === 'draft' && !bill.sourceModule && (await can(actor, 'invoicing.bill.log')).allowed,
     canApprove: bill.state === 'submitted' && !mine && (await can(actor, 'invoicing.bill.approve', on)).allowed,
   }
 }

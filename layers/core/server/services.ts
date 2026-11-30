@@ -1,10 +1,15 @@
 // The core domain's services, for other modules: import notifyAddress from the core's services alias.
 // Foundations' services are the kit (#kit); identity adds its own here beside these.
-export { notifyAddress } from './notifications/send'
+export { notifyAddress, notifyAddresses } from './notifications/send'
+export { emailReachability, deliveryCounts } from './notifications/reach'
+export { canSendEmail } from './notifications/send'
+export { previewMessage } from './notifications/preview'
+export type { Unreachable } from './notifications/reach'
+export type { NotificationContent, ResolvedWording } from './points/notification-content'
 export { notify } from './notifications/notify'
 export { setTopic } from './notifications/preferences'
 export type { NotifyOptions, NotifyRecipient } from './notifications/notify'
-export type { NotifyAddressOptions, NotificationType } from './notifications/send'
+export type { AddressRecipient, NotifyAddressOptions, NotifyAddressesOptions, NotificationType } from './notifications/send'
 export { getBrand } from './brand/theme'
 export { toCsv } from '../shared/list'
 export { contrast } from '../shared/colour'

@@ -303,6 +303,26 @@ the parts above:
 - The counterparty is a name, an address and an email; the spec's address lines, postcode and country
   wait for Companies' answer.
 
+## As built: settlements from Companies (IE-25; I-19, I-36 to I-39)
+
+- **Raised.** `companies.settlement.approved` drafts a document from Companies' `invoicing.line-owner`: a
+  bill when the company is owed (the balance is positive), an invoice when it owes. A raised bill has no
+  series and no reminders, is dated the day it is raised, and takes the settlement's reference
+  ("Medea, settlement 1") as its supplier's number.
+- **Lines.** One line per settlement line that posts, less a deposit kept (Companies M2). A line is never
+  negative, so a settlement with lines both ways (a share less a bar tab) is one line for the net, whose
+  description lists each line; Companies splits its entries back by line, in proportion on a part credit.
+- **Locked.** Neither the invoice nor the bill can be edited (`invoicing.invoice.owned`), and a supplier's
+  credit note cannot be logged against a raised bill (`invoicing.credit.owned`). A raised bill needs no
+  supplier's file or number to submit; whoever submits it stands as its logger, so someone else approves it.
+- **Posting.** Approving a raised bill posts the owner's entries for its lines, totalling plus the net
+  (I-36), with Creditors credited the gross. `OwnedPosting` gains `amountMinor`, the total the owner's
+  entries must reach, and the action `approve`.
+- **Events.** A bill paid in full announces `invoicing.invoice.paid` with its source, as an invoice does.
+  `invoicing.invoice.credited` gains `inFull`, true when nothing is left to credit.
+- **Deferred.** `companies.settlement.withdrawn` (Companies part 5) is not built: Companies cannot yet
+  supersede an approved settlement, so there is no draft to withdraw.
+
 ## As built: paying by card from the invoice (IE-12, 30 November 2026)
 
 - **Offered.** `invoicing.pay.online` (off by default) on, an online provider set up, and the invoice open: the public page shows "Pay £x by card" for what is owed. The setting's key follows the module's `pay.` group rather than the `pay-online` the story names.

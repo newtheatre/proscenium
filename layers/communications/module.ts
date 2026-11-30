@@ -1,7 +1,9 @@
 // Communications (module `communications`): mailing lists, consent and notices (docs/specs/communications).
 // This file grows with the build; it declares what the code so far uses.
-import { ability, defineAbilities, defineModule, defineRecords, defineSettings, point, setting, task } from '#kit'
+import { z } from 'zod'
+import { ability, defineAbilities, defineModule, defineRecords, defineSettings, event, job, point, setting, task } from '#kit'
 import { tables } from './server/db/schema'
+import { CAMPAIGN_KINDS } from './shared/codes'
 
 const change = 'communications.settings.manage'
 
@@ -33,6 +35,9 @@ export default defineModule({
     'subscriber.read': ability({ on: 'communications.list', audit: 'read', implies: ['list.read', 'core.account.find'] }),
     'subscriber.manage': ability({ on: 'communications.list', implies: ['subscriber.read'] }),
     'subscriber.export': ability({ on: 'communications.list', risk: 'privileged', fresh: true, audit: 'read', implies: ['subscriber.read'] }),
+    'campaign.read': ability({ on: 'communications.campaign', audit: false }),
+    // Part 6, "Scope": checked together with the audience source's own ability on its record.
+    'notice.send': ability({ on: 'communications.campaign', implies: ['campaign.read'] }),
     'settings.manage': ability({}),
   }),
 
@@ -44,6 +49,24 @@ export default defineModule({
   tasks: {
     // Sign-ups never confirmed within communications.consent.confirm-window are forgotten (part 3).
     'communications.purge-expired': task({ dailyAt: '03:00' }),
+    // Part 3: the five-minute task starts what is due; the sweep finishes, re-queues and copies results.
+    'communications.start-due': task({ every: '5m' }),
+    'communications.sweep-campaigns': task({ every: '5m' }),
+  },
+
+  jobs: {
+    'communications.start-campaign': job({ payload: z.object({ campaignId: z.string() }), retries: 3 }),
+    'communications.prepare-campaign': job({ payload: z.object({ campaignId: z.string(), cursor: z.string().nullable(), seen: z.number().int() }), retries: 5 }),
+    'communications.hand-over': job({ payload: z.object({ campaignId: z.string(), tranche: z.number().int() }), retries: 5 }),
+  },
+
+  events: {
+    announces: {
+      'communications.campaign.scheduled': event({ version: 1, payload: z.object({ campaignId: z.string(), kind: z.enum(CAMPAIGN_KINDS), at: z.number() }), internal: false }),
+      'communications.campaign.started': event({ version: 1, payload: z.object({ campaignId: z.string(), kind: z.enum(CAMPAIGN_KINDS), recipientsTotal: z.number() }), internal: false }),
+      'communications.campaign.sent': event({ version: 1, payload: z.object({ campaignId: z.string(), kind: z.enum(CAMPAIGN_KINDS), handed: z.number() }), internal: false }),
+      'communications.campaign.cancelled': event({ version: 1, payload: z.object({ campaignId: z.string(), kind: z.enum(CAMPAIGN_KINDS), handed: z.number() }), internal: false }),
+    },
   },
 
   points: {
@@ -54,6 +77,7 @@ export default defineModule({
   contributes: {
     'core.navigation': [
       { id: 'communications.mine', menu: 'account', group: 'account', to: '/account/mailing-lists', icon: 'i-lucide-mail', ability: 'signed-in', order: 41 },
+      { id: 'communications.notices', menu: 'console', group: 'communications', section: 'everyday', to: '/console/communications/notices', match: '/console/communications/notices', icon: 'i-lucide-megaphone', ability: 'communications.campaign.read', order: 10 },
       { id: 'communications.lists', menu: 'console', group: 'communications', section: 'everyday', to: '/console/communications/lists', match: '/console/communications/lists', icon: 'i-lucide-mail', ability: 'communications.list.read', order: 20 },
     ],
     // S12: the person's own lists, a card on My account's overview.
@@ -73,54 +97,75 @@ export default defineModule({
     // Email-subject rows for every address verified on the account (part 2, "When a person is erased").
     'core.erasure-handler': [{ id: 'communications', file: 'addresses' }],
     'core.record-resolver': [{ id: 'communications.list', file: 'list' }, { id: 'communications.campaign', file: 'campaign' }],
+    // N1: a campaign's words are read when core sends each message.
+    'core.notification-content': [{ id: 'campaign', file: 'campaign' }],
     // The master switch for each side (part 3): off, no mailing on that side reaches the person.
     'core.notification-topic': [
       { id: 'communications.audience-mailings', side: 'audience' as const, order: 90 },
       { id: 'communications.member-mailings', side: 'members' as const, order: 90 },
+      // Core has no staff topic yet, so the sender's "your notice has gone" has one of its own.
+      { id: 'communications.campaign-results', side: 'members' as const, order: 91 },
     ],
     // Part 4, "Notification types": the messages about a subscription itself, so none can be switched off.
-    'core.notification-type': [{
-      id: 'communications.subscription.confirm',
-      category: 'transactional' as const,
-      side: 'audience' as const,
-      channels: ['email' as const],
-      lane: 'prompt' as const,
-      // Either link acts for whoever holds it, so both are sealed.
-      variables: { list: 'text' as const, link: 'sealed' as const, manage: 'sealed' as const },
-      wording: {
-        'en-GB': {
-          subject: 'Please confirm: {{ list }} from {{ theatre }}',
-          body: 'Someone, we hope you, asked for **{{ list }}** from {{ theatre }} to be sent to this address.\n\n[Yes, send it to me]({{ link }})\n\nIf it was not you, ignore this email and nothing more will be sent.\n\n[Manage what you get]({{ manage }})',
-        },
+    'core.notification-type': [
+      // COM-20: a notice. Transactional, so nothing mutes it; its words are the campaign's (N1).
+      { id: 'communications.notice.audience', category: 'transactional' as const, side: 'audience' as const, channels: ['email' as const], lane: 'prompt' as const, variables: { campaign: 'text' as const }, content: 'campaign' },
+      { id: 'communications.notice.member', category: 'transactional' as const, side: 'members' as const, channels: ['email' as const, 'inbox' as const], lane: 'prompt' as const, variables: { campaign: 'text' as const }, content: 'campaign' },
+      // COM-13: to the person pressing the button only.
+      { id: 'communications.campaign.test', category: 'transactional' as const, side: 'members' as const, channels: ['email' as const], lane: 'prompt' as const, variables: { campaign: 'text' as const }, content: 'campaign' },
+      {
+        id: 'communications.campaign.finished',
+        category: 'optional' as const,
+        side: 'members' as const,
+        topic: 'communications.campaign-results',
+        channels: ['inbox' as const, 'email' as const],
+        lane: 'prompt' as const,
+        link: '/console/communications/notices/{{ campaign }}',
+        variables: { name: 'text' as const, count: 'text' as const, campaign: 'text' as const },
+        wording: { 'en-GB': { subject: '{{ name }} has gone', body: 'Your notice **{{ name }}** has been handed over for {{ count }} people.', action: 'See how it went' } },
       },
-    }, {
+      {
+        id: 'communications.subscription.confirm',
+        category: 'transactional' as const,
+        side: 'audience' as const,
+        channels: ['email' as const],
+        lane: 'prompt' as const,
+        // Either link acts for whoever holds it, so both are sealed.
+        variables: { list: 'text' as const, link: 'sealed' as const, manage: 'sealed' as const },
+        wording: {
+          'en-GB': {
+            subject: 'Please confirm: {{ list }} from {{ theatre }}',
+            body: 'Someone, we hope you, asked for **{{ list }}** from {{ theatre }} to be sent to this address.\n\n[Yes, send it to me]({{ link }})\n\nIf it was not you, ignore this email and nothing more will be sent.\n\n[Manage what you get]({{ manage }})',
+          },
+        },
+      }, {
       // A sign-up for a list the address is already on: told so, so the sign-up box answers the same either way.
-      id: 'communications.subscription.already',
-      category: 'transactional' as const,
-      side: 'audience' as const,
-      channels: ['email' as const],
-      lane: 'prompt' as const,
-      variables: { list: 'text' as const, manage: 'sealed' as const },
-      wording: {
-        'en-GB': {
-          subject: 'You are already on {{ list }}',
-          body: 'Someone asked for **{{ list }}** from {{ theatre }} to be sent to this address. It already is, so nothing has changed.\n\n[Manage what you get]({{ manage }})',
+        id: 'communications.subscription.already',
+        category: 'transactional' as const,
+        side: 'audience' as const,
+        channels: ['email' as const],
+        lane: 'prompt' as const,
+        variables: { list: 'text' as const, manage: 'sealed' as const },
+        wording: {
+          'en-GB': {
+            subject: 'You are already on {{ list }}',
+            body: 'Someone asked for **{{ list }}** from {{ theatre }} to be sent to this address. It already is, so nothing has changed.\n\n[Manage what you get]({{ manage }})',
+          },
         },
-      },
-    }, {
+      }, {
       // "Email me a link to my lists" from the manage page: works once, for 24 hours.
-      id: 'communications.subscription.preferences',
-      category: 'transactional' as const,
-      side: 'audience' as const,
-      channels: ['email' as const],
-      lane: 'prompt' as const,
-      variables: { link: 'sealed' as const },
-      wording: {
-        'en-GB': {
-          subject: 'Your mailing lists at {{ theatre }}',
-          body: 'Here is the link you asked for. It shows the lists this address is on, and lets you join, leave or rejoin them.\n\n[See my lists]({{ link }})\n\nIt works once, for 24 hours. If you did not ask for it, you can ignore this email.',
+        id: 'communications.subscription.preferences',
+        category: 'transactional' as const,
+        side: 'audience' as const,
+        channels: ['email' as const],
+        lane: 'prompt' as const,
+        variables: { link: 'sealed' as const },
+        wording: {
+          'en-GB': {
+            subject: 'Your mailing lists at {{ theatre }}',
+            body: 'Here is the link you asked for. It shows the lists this address is on, and lets you join, leave or rejoin them.\n\n[See my lists]({{ link }})\n\nIt works once, for 24 hours. If you did not ask for it, you can ignore this email.',
+          },
         },
-      },
-    }],
+      }],
   },
 })

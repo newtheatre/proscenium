@@ -60,12 +60,19 @@ export interface Campaign extends CampaignLine {
   createdBy: string
 }
 
-// K1: received gifts less refunds, plus what was raised elsewhere. Gift Aid counts with its slice.
-export const RAISED = `(c.offset_minor + coalesce((SELECT sum(d.amount_minor - d.refunded_minor) FROM fundraising_donations d
-  WHERE d.campaign_id = c.id AND d.state IN ('received', 'refunded')), 0))`
-const LINE = `c.id, c.slug, c.title, c.state, c.target_minor AS targetMinor, ${RAISED} AS raisedMinor, c.currency,
+// K1: received gifts less refunds, plus what was raised elsewhere, plus Gift Aid on the gifts (eligible or
+// claimed) where the campaign counts it. The rate is a whole number from 1 to 100, so it is written in.
+const PERCENT = 100 // not-policy: the whole of a percentage
+export const raisedSql = (rate: number) => `(c.offset_minor + coalesce((SELECT sum(d.amount_minor - d.refunded_minor
+  + CASE WHEN c.count_gift_aid = 1 AND d.gift_aid IN ('eligible', 'claimed', 'adjusted') THEN (d.amount_minor - d.refunded_minor) * ${Math.trunc(rate)} / ${PERCENT} ELSE 0 END)
+  FROM fundraising_donations d WHERE d.campaign_id = c.id AND d.state IN ('received', 'refunded')), 0))`
+
+/** The Gift Aid rate K1 adds at, from the setting. */
+export const giftAidRate = async () => await useSetting('fundraising.gift-aid.rate-percent') as number
+
+const line = (rate: number) => `c.id, c.slug, c.title, c.state, c.target_minor AS targetMinor, ${raisedSql(rate)} AS raisedMinor, c.currency,
   c.opens_at AS opensAt, c.closes_at AS closesAt, c.published_at AS publishedAt, f.name AS fund`
-const FULL = `${LINE}, c.summary, c.body, c.fund_id AS fundId, c.production_id AS productionId, c.offset_minor AS offsetMinor,
+const full = (rate: number) => `${line(rate)}, c.summary, c.body, c.fund_id AS fundId, c.production_id AS productionId, c.offset_minor AS offsetMinor,
   c.offset_note AS offsetNote, c.show_total AS showTotal, c.count_gift_aid AS countGiftAid, c.list_names AS listNames,
   c.list_amounts AS listAmounts, c.target_reached_at AS targetReachedAt, c.created_by AS createdBy,
   EXISTS (SELECT 1 FROM fundraising_donations d WHERE d.campaign_id = c.id AND d.state IN ('received', 'refunded')) AS received`
@@ -78,20 +85,20 @@ const shape = (row: Record<string, unknown>): Campaign => {
 }
 
 export async function listCampaigns(): Promise<CampaignLine[]> {
-  return all<CampaignLine>(`SELECT ${LINE} ${FROM}
+  return all<CampaignLine>(`SELECT ${line(await giftAidRate())} ${FROM}
     ORDER BY CASE c.state WHEN 'open' THEN 0 WHEN 'draft' THEN 1 WHEN 'closed' THEN 2 ELSE 3 END, c.opens_at DESC`) // not-policy: list order
 }
 
 /** T3: a production's campaigns, open first. */
 export async function campaignsFor(productionId: string): Promise<CampaignLine[]> {
-  return all<CampaignLine>(`SELECT ${LINE} ${FROM} WHERE c.production_id = ?
+  return all<CampaignLine>(`SELECT ${line(await giftAidRate())} ${FROM} WHERE c.production_id = ?
     ORDER BY CASE c.state WHEN 'open' THEN 0 WHEN 'draft' THEN 1 WHEN 'closed' THEN 2 ELSE 3 END, c.opens_at DESC`, productionId) // not-policy: list order
 }
 
 export async function getCampaign(where: { id: string } | { slug: string }): Promise<Campaign | null> {
   const row = 'id' in where
-    ? await first<Record<string, unknown>>(`SELECT ${FULL} ${FROM} WHERE c.id = ?`, where.id)
-    : await first<Record<string, unknown>>(`SELECT ${FULL} ${FROM} WHERE c.slug = ?`, where.slug)
+    ? await first<Record<string, unknown>>(`SELECT ${full(await giftAidRate())} ${FROM} WHERE c.id = ?`, where.id)
+    : await first<Record<string, unknown>>(`SELECT ${full(await giftAidRate())} ${FROM} WHERE c.slug = ?`, where.slug)
   return row ? shape(row) : null
 }
 
@@ -212,7 +219,7 @@ export async function openAndCloseDue(unit: UnitView): Promise<void> {
 /** K2: the first gift that takes raised to the target marks it once and tells the campaign's people. */
 export async function markTargetReached(unit: UnitView, campaignId: string): Promise<void> {
   const c = await first<{ title: string, target: number | null, raised: number, reached: number | null, createdBy: string, currency: string }>(
-    `SELECT c.title, c.target_minor AS target, ${RAISED} AS raised, c.target_reached_at AS reached, c.created_by AS createdBy, c.currency
+    `SELECT c.title, c.target_minor AS target, ${raisedSql(await giftAidRate())} AS raised, c.target_reached_at AS reached, c.created_by AS createdBy, c.currency
       FROM fundraising_campaigns c WHERE c.id = ?`, campaignId)
   if (!c || c.target === null || c.reached !== null || c.raised < c.target) return
   unit.add({ sql: 'UPDATE fundraising_campaigns SET target_reached_at = ? WHERE id = ? AND target_reached_at IS NULL', params: [nowMs(), campaignId] })

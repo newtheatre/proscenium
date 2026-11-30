@@ -15,7 +15,7 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **Figures (BC-10).** Read, never stored. Spent is Finance's new `budgetLineTotals(lineIds)`: sealed entries tagged with the line, debits positive. Committed is, for now, only budgets funded from the line (BC-12): their approved expense total once approved or closed. Pending is 0 until claims and bills exist. An income line's actual is what its source accounts took for the budget's production (by `production_id`), or, for other budgets, over the season's dates or the finance year, plus any income entry tagged with the line.
 - **Revising below spent plus committed** is refused `budgets.line.below-spent` with the floor in `detail.floorMinor`; sending `confirm` sets it anyway.
 - **Closing (BC-13).** Close has nothing to wait for yet; requests, claims and awards will each add their guard. The `budgets.close.after` offer comes with the production tab. Reopening is refused `budgets.budget.taken` when another open budget has taken the same production, season or department and year.
-- **Not yet built from this release:** claims (BC-19 on) and BC-18. Awards came on 29 November.
+- **Not yet built from this release:** claims (BC-19 on). Awards came on 29 November; BC-18 on 30 November.
 
 ## Holders, the production's Budget tab and the offer to close: BC-11, BC-14, BC-13 (24 November 2026)
 
@@ -35,7 +35,7 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **Withdrawing.** By the requester, a holder, or the treasurer, while nothing has fulfilled it.
 - **The daily task (BC-17).** `budgets.sweep-requests` at 04:50 lapses approved requests past `lapses_on` and, after `budgets.retention.requests` (2 years) from a request's last event, clears its requester, description and note.
 - **Closing.** Refused `budgets.budget.open-requests` while a request on the budget is waiting or approved.
-- **Not built: BC-18.** The licence-fee listener waits for the Productions module, which does not exist yet; the `source_*` columns and their unique index are in place for it. `fulfilRequest` comes with claims and bills.
+- **BC-18.** Built on 30 November 2026; see "Licence fees as commitments" below. `fulfilRequest` comes with claims and bills.
 
 ## Claims: BC-19 to BC-25, BC-27 and BC-28 (24 November 2026)
 
@@ -119,6 +119,13 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 
 - **Setting.** `awards.remind-before` (3 days, 1 day to 30 days, staff). The spec names the reminder (`budgets.award-offered`, "reminder before `respond_by`") but gives no figure, so 3 days is this build's choice, to be confirmed.
 - **Sending.** The daily `budgets.sweep-requests` task sends `budgets.award-offered` again to the company's live contacts for each award still offered whose day to answer by is today or within that time. It goes once per award (the notification's dedupe key), so no column is needed.
+
+## Licence fees as commitments: BC-18 (30 November 2026)
+
+- **The request.** `productions.licence.fee-due` makes one approved spending request with no requester on the first live expense line in category `rights` of the production's approved budget in the fee's currency, keyed on the fee (`source_module` productions, `source_type` licence-fee, `source_id` the fee id). It counts as committed and never lapses. Its description says the kind of fee and whether it is an estimate.
+- **Again and withdrawn.** The same fee announced again replaces the amount, due date and description of its request while it is approved, never below what has been spent against it; the same event twice leaves one request. `productions.licence.fee-withdrawn` withdraws it. A deposit and a balance are two fees, so two requests.
+- **Waiting.** With no approved budget holding a Rights line, the listener queues `budgets.licence-fee`, which defers until there is one. An announcement with a later one about the same fee (in `core_events`) is left to that later one, so a fee withdrawn while it waits is never made.
+- **Deviation.** A production with an approved budget but no Rights line waits as if it had no budget, rather than putting the fee on another line.
 
 ## VAT on claim items: BC-45 (30 November 2026)
 

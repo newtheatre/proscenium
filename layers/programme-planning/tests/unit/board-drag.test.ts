@@ -78,6 +78,19 @@ describe('useBoardDrag', () => {
     expect(reload).toHaveBeenCalledTimes(3)
   })
 
+  it('places an accepted entry dropped on a slot and pencils a candidate there (P4, P1)', async () => {
+    const app = stubApp({})
+    const { onDragEnd } = useBoardDrag(() => day, targetOf, usePlanBoard(() => 'ppp_1', () => 2, vi.fn(async () => {})), () => {})
+    await onDragEnd(drop(dragKey({ kind: 'entry', id: 'ppe_1' }), slotDropKey('ppsl_1')))
+    await onDragEnd(drop(dragKey({ kind: 'candidate', id: 'ppe_2' }), slotDropKey('ppsl_1')))
+    expect(onDragEnd(drop(dragKey({ kind: 'pencil', id: 'pppc_1' }), slotDropKey('ppsl_1')))).toBeUndefined()
+    expect(app.calls.map(c => [c.path, c.options.body])).toEqual([
+      ['/api/programme-planning/plans/ppp_1/slots/ppsl_1/place', { entryId: 'ppe_1', version: 2 }],
+      ['/api/programme-planning/plans/ppp_1/slots/ppsl_1/pencil', { entryId: 'ppe_2', version: 2 }],
+    ])
+    expect(app.toasts.map(x => x.title)).toEqual(['programme-planning.slot.placed {"title":"Title ppe_1"}', 'programme-planning.pencil.pencilled {"title":"Title ppe_2"}'])
+  })
+
   it('offers an accepted entry dropped on a show its line-up, writing nothing until confirmed, and ignores anything else dropped there (PP-18)', () => {
     const app = stubApp({})
     const join = vi.fn()
