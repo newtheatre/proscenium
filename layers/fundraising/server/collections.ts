@@ -11,6 +11,7 @@ export const collectionFields = z.object({
   beneficiaryName: z.string().trim().min(1).max(120).nullable(), // not-policy: the column's bound
   collectedOn: z.iso.date(),
   performanceId: z.string().nullable(),
+  spaceId: z.string().min(1).nullable().default(null),
   totalMinor: z.number().int().min(1),
   overLimitMinor: z.number().int().min(0).default(0),
 }).strict().refine(c => (c.fundId === null) !== (c.beneficiaryName === null), { message: 'A collection is for a fund or for another charity.' })
@@ -72,6 +73,8 @@ async function checkFields(input: CollectionFields): Promise<void> {
   if (input.collectedOn > await today()) field('collectedOn', 'fundraising.collection.future', 'A collection cannot be recorded before the day it was collected.')
   if (input.performanceId && !await first('SELECT 1 FROM core_performances WHERE id = ?', input.performanceId))
     field('performanceId', 'core.not-found', 'There is no performance with that reference.', 404) // not-policy: HTTP status
+  if (input.spaceId && !await first('SELECT 1 FROM core_spaces WHERE id = ?', input.spaceId))
+    field('spaceId', 'core.not-found', 'There is no such space.', 404) // not-policy: HTTP status
   if (input.fundId && !await first("SELECT 1 FROM fundraising_funds WHERE id = ? AND state = 'active'", input.fundId))
     field('fundId', 'core.not-found', 'There is no such fund.', 404) // not-policy: HTTP status
   if (input.overLimitMinor > input.totalMinor || (input.beneficiaryName && input.overLimitMinor))
@@ -84,9 +87,10 @@ export async function recordCollection(unit: UnitView, actor: Actor, input: Coll
   await checkFields(input)
   const id = newId('gco')
   unit.add({
-    sql: `INSERT INTO fundraising_collections (id, collected_on, performance_id, fund_id, total_minor, over_limit_minor, currency, counted_by_id, beneficiary_name, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    params: [id, input.collectedOn, input.performanceId, input.fundId, input.totalMinor, input.overLimitMinor, await useSetting('core.locale.currency') as string, actor.accountId, input.beneficiaryName, nowMs()],
+    // SD5: where it was collected, or else where its performance was.
+    sql: `INSERT INTO fundraising_collections (id, collected_on, performance_id, space_id, fund_id, total_minor, over_limit_minor, currency, counted_by_id, beneficiary_name, created_at)
+      VALUES (?1, ?2, ?3, coalesce(?4, (SELECT space_id FROM core_performances WHERE id = ?3)), ?5, ?6, ?7, ?8, ?9, ?10, ?11)`,
+    params: [id, input.collectedOn, input.performanceId, input.spaceId, input.fundId, input.totalMinor, input.overLimitMinor, await useSetting('core.locale.currency') as string, actor.accountId, input.beneficiaryName, nowMs()],
   })
   unit.audit({ action: 'create', record: ['fundraising.collection', id], detail: { totalMinor: input.totalMinor } })
   return id
