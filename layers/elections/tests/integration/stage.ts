@@ -23,6 +23,10 @@ import decidePost from '../../server/api/elections/nominations/[id]/decide.post'
 import answerPost from '../../server/api/elections/nominations/[id]/answer.post'
 import withdrawPost from '../../server/api/elections/nominations/[id]/withdraw.post'
 import nominatePost from '../../server/api/elections/contests/[id]/nominate.post'
+import supportersPost from '../../server/api/elections/nominations/[id]/supporters.post'
+import mineGet from '../../server/api/elections/nominations/mine.get'
+import requestGet from '../../server/api/elections/supporters/[id].get'
+import requestAnswer from '../../server/api/elections/supporters/[id]/answer.post'
 import advance from '../../server/tasks/advance-elections'
 
 const handle = server({
@@ -45,6 +49,10 @@ const handle = server({
   'POST /api/elections/nominations/:id/answer': answerPost,
   'POST /api/elections/nominations/:id/withdraw': withdrawPost,
   'POST /api/elections/contests/:id/nominate': nominatePost,
+  'POST /api/elections/nominations/:id/supporters': supportersPost,
+  'GET /api/elections/nominations/mine': mineGet,
+  'GET /api/elections/supporters/:id': requestGet,
+  'POST /api/elections/supporters/:id/answer': requestAnswer,
 })
 export const NOW = Date.parse('2026-12-01T10:00:00Z')
 export const DAY = 86_400_000

@@ -1,0 +1,69 @@
+<!-- Your nominations (screen 11): each with its state, the reason for a rejection, who was asked to
+     support it, and the nominee's own acts: accept or decline, ask for support, withdraw. -->
+<script setup lang="ts">
+import type { MyNomination } from '../../shared/views'
+
+defineProps<{ nominations: MyNomination[] }>()
+const emit = defineEmits<{ changed: [] }>()
+
+const { t } = useT()
+const { nominationStatus, supportersLine } = useElectionWords()
+const { accept, decline, withdraw, mayWithdraw, refusal } = useMyNominations(async () => emit('changed'))
+const asking = ref<MyNomination | null>(null)
+const askOpen = computed({ get: () => !!asking.value, set: (v) => {
+  if (!v) asking.value = null
+} })
+const describe = (n: MyNomination) => [n.contest, n.ballotName, n.rejectionReason ? t('elections.nominations.reason', { reason: n.rejectionReason }) : null, supportersLine(n.supporters)].filter(Boolean).join(' · ')
+const href = (n: MyNomination) => `/elections/${encodeURIComponent(n.electionId)}`
+</script>
+
+<template>
+  <div class="space-y-2">
+    <RefusalNotice :refusal="refusal" />
+    <RecordList :label="t('elections.mine.nominations')">
+      <RecordListItem
+        v-for="n in nominations"
+        :key="n.id"
+        :to="href(n)"
+        :name="n.election"
+        :description="describe(n)"
+      >
+        <StatusBadge v-bind="nominationStatus(n.state)" />
+        <template v-if="n.state === 'awaiting-acceptance'">
+          <UButton
+            :label="t('elections.mine.accept')"
+            size="sm"
+            @click="accept(n)"
+          />
+          <UButton
+            :label="t('elections.mine.decline')"
+            color="neutral"
+            variant="outline"
+            size="sm"
+            @click="decline(n)"
+          />
+        </template>
+        <UButton
+          v-if="n.state === 'awaiting-support'"
+          :label="t('elections.support.ask')"
+          size="sm"
+          @click="asking = n"
+        />
+        <UButton
+          v-if="mayWithdraw(n)"
+          :label="t('elections.mine.withdraw')"
+          color="neutral"
+          variant="outline"
+          size="sm"
+          @click="withdraw(n)"
+        />
+      </RecordListItem>
+    </RecordList>
+    <ElectionsAskSupportDialog
+      v-if="asking"
+      v-model:open="askOpen"
+      :nomination="asking"
+      @asked="emit('changed')"
+    />
+  </div>
+</template>

@@ -44,8 +44,8 @@ export async function nominationsOf(electionId: string): Promise<NominationRow[]
 }
 
 /** The account's own nominations in any election, newest first (screen 11). */
-export async function nominationsFor(accountId: string): Promise<(NominationRow & { contest: string, election: string })[]> {
-  return all(`SELECT ${COLUMNS}, c.title AS contest, e.title AS election ${FROM} JOIN elections_elections e ON e.id = c.election_id
+export async function nominationsFor(accountId: string): Promise<(NominationRow & { contest: string, election: string, proposersNeeded: number, secondersNeeded: number })[]> {
+  return all(`SELECT ${COLUMNS}, c.title AS contest, e.title AS election, c.proposers_needed AS proposersNeeded, c.seconders_needed AS secondersNeeded ${FROM} JOIN elections_elections e ON e.id = c.election_id
     WHERE n.account_id IN (${accountScopeSql('?1')}) ORDER BY n.created_at DESC, n.id DESC`, accountId)
 }
 

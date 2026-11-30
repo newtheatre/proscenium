@@ -79,7 +79,6 @@ Screen 14 shows **Extend voting** to the returning officer while voting is open,
 
 ### Where this differs
 
-- **Supporters wait for EL-13.** A contest that needs proposers or seconders leaves its nominations awaiting support, and nothing yet asks or confirms supporters, so those nominations lapse at close. Contests in the first release should need none until EL-13 lands.
 
 ## Nominating someone else and withdrawing (EL-12, EL-14)
 
@@ -93,9 +92,25 @@ Screen 14 shows **Extend voting** to the returning officer while voting is open,
 
 **Nominating (N3).** Only while nominations are open, for a seat contest not withdrawn, and only by someone the electorate includes now. The nominee is found by a verified email address, never by a search, so nominating does not turn members into a directory of each other; an unknown address is refused on the field. Nobody nominates themselves (that is Stand for election), and a returning officer cannot be nominated in their own election. The nomination is written awaiting acceptance, with `nominated_by`, under the same one-live-nomination guard as standing (N2), and the nominee is sent `elections.nomination-request` naming who nominated them. Whether the nominee may stand is not judged here, since telling the nominator would say something about the nominee's membership; it is judged when they accept.
 
-**Answering.** Only the nominee, only while it awaits acceptance and nominations are open. Accepting checks who may stand (N1, with the source's reason) and moves it on exactly as standing would: submitted, or awaiting support when the contest needs proposers or seconders. Declining withdraws it, and the nominee can be nominated again. The nominee answers, and withdraws, from Your elections; screen 5 (a page per request) is left for supporters with EL-13.
+**Answering.** Only the nominee, only while it awaits acceptance and nominations are open. Accepting checks who may stand (N1, with the source's reason) and moves it on exactly as standing would: submitted, or awaiting support when the contest needs proposers or seconders. Declining withdraws it, and the nominee can be nominated again. The nominee answers, and withdraws, from Your elections.
 
 **Withdrawing (N7).** The nominee withdraws any live nomination while the election is in nominations, candidates or voting and voting has not closed; after that it is refused (`elections.nomination.too-late`). Before voting opens the name leaves the paper. After, the paper keeps it marked "(withdrawn)", a vote for it stays valid, and the count excludes it before stage 1 so its votes pass on. Such a withdrawal also still counts toward whether a contest was returned unopposed (E6), so a contest never drops off the paper part way through voting. The audit entry records whether the withdrawal came after voting opened; the log has no code for it.
+
+## Proposers and seconders (EL-13)
+
+**Routes.**
+
+| Route | Who | Story |
+| --- | --- | --- |
+| `POST /api/elections/nominations/:id/supporters` | The nominee | EL-13: ask someone, by their address, to be a `proposer` or `seconder` |
+| `GET /api/elections/supporters/:id` | The person asked | Screen 5: who stands, for what, the manifesto, and whether it can still be answered |
+| `POST /api/elections/supporters/:id/answer` | The person asked | EL-13: `answer: 'accept'` or `'decline'` |
+
+**Asking (N4).** Only for a nomination awaiting support, while nominations are open, and only for a kind the contest needs. As with nominating, the person is found by a verified address, never by a search. Nobody supports their own nomination; one person is asked once per nomination until they decline; and a nomination may have at most `LIMITS.supporters` requests not declined. The person asked gets `elections.support-request`, which links to screen 5.
+
+**Answering (N4, N5).** Only the person asked, once, while the nomination awaits support and nominations are open. Confirming checks that the electorate includes them now (with the source's reason), that they are not the nominee or the returning officer, and that they support fewer nominations in this contest than `elections.nominations.supports-per-person` (nought is no limit). The confirmation that gives the contest its proposers and seconders submits the nomination in the same unit, guarded on the counts. A nomination still awaiting support at close lapses to withdrawn, as before (N6).
+
+**Screens.** Screen 5 is `/elections/requests/[id]`. Your elections lists the requests waiting for the person, and against each nomination awaiting support an Ask for support dialog and a line of who was asked and how each answered. The officials' Nominations tab shows the same line. The nominee answers their own nomination request on Your elections, not on screen 5.
 
 ## Voting (EL-07, EL-08, EL-18, EL-21)
 
@@ -231,6 +246,7 @@ The gate's screens use the kit's page types, and every refusal a voter or candid
 | 2 | An election | `/elections/[id]` | Notice, timetable, contests, and candidates with manifestos from the close of nominations; Vote, Stand and Results as the state allows |
 | 3 | Stand for election | `/elections/[id]/stand` | Contest, ballot name, and a manifesto with a live count against `elections.nominations.manifesto-length`, hidden when it is 0 |
 | 4 | Nominate someone | `/elections/[id]/nominate` | Contest, the nominee's email address and the name for the ballot paper; linked from the election page beside Stand for election |
+| 5 | Answer a request | `/elections/requests/[id]` | Who stands, for which contest, the manifesto, and Propose them (or Second them) or Decline while it can be answered |
 | 6 | Ballot paper | `/elections/[id]/vote` | One contest per step below 1024 pixels and all on one page above, with a side panel; then the review ("Cast my vote"). STV takes an order (`SortableList`, with arrow keys on the handle and Move up and Move down in the row's menu); plurality and approval take ticks; a motion takes yes, no or abstain. Every contest can be left blank |
 | 7 | Voted | as 6 | The receipt code, once, with Copy |
 | 8 | Check a receipt | `/elections/receipt` | A code in, the election's and contests' titles out |
@@ -247,7 +263,7 @@ The gate's screens use the kit's page types, and every refusal a voter or candid
 
 ### Still to come
 
-The four-step wizard for screen 13 (electorate and register mode, contests and officials as steps), the register tab (14c), challenges, making final and voiding on the results tab, the elections index (screen 1), answering a request (screen 5, for supporters), the count stages page (screen 10), the meeting desk (screen 15), reordering contests by drag and drop, and notices (EL-22) with the first-release stories.
+The four-step wizard for screen 13 (electorate and register mode, contests and officials as steps), the register tab (14c), challenges, making final and voiding on the results tab, the elections index (screen 1), the count stages page (screen 10), the meeting desk (screen 15), reordering contests by drag and drop, and notices (EL-22) with the first-release stories.
 
 ## Notices at each stage (EL-22)
 
@@ -258,6 +274,7 @@ Elections declares its notices as `core.notification-type` contributions (`serve
 | Notice of election | `elections.notice` | The notice is published | Those entitled to vote now |
 | Nominations open | `elections.nominations-open` | Nominations open | Those entitled to vote now |
 | Nomination request | `elections.nomination-request` | Someone nominates a member (EL-12) | The nominee |
+| Support request | `elections.support-request` | A nominee asks someone to propose or second them (EL-13) | The person asked |
 | Nomination valid | `elections.nomination-valid` | The returning officer accepts a nomination | The nominee |
 | Nomination not accepted | `elections.nomination-rejected` | The returning officer rejects one, with the reason | The nominee |
 | Voting open | `elections.voting-open` | Voting opens | Those entitled to vote now |

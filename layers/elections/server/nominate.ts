@@ -11,7 +11,7 @@ import { LIVE, mayStand, noOtherSql } from './nominations'
 import type { NominationRow } from './nominations'
 import { holdsRole } from './officials'
 
-async function accountByAddress(address: string): Promise<string> {
+export async function accountByAddress(address: string): Promise<string> {
   const row = await first<{ accountId: string }>('SELECT account_id AS accountId FROM core_account_emails WHERE address = ? AND verified_at IS NOT NULL', address)
   if (!row) refuse('elections.nomination.no-such-person', 'Nobody has an account with this address.', { status: 422, fields: { email: 'Check the address, or ask them to sign in once first.' } })
   return canonicalAccount(row!.accountId)

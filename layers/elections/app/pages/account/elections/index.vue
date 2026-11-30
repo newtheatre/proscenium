@@ -1,22 +1,19 @@
 <!-- Your elections (screen 11, EL-34): what is open to the person now, where they have voted (never how),
-     and their nominations with their states, the returning officer's reason for a rejection, and their answers. -->
+     requests to support someone, and their nominations with their states and the nominee's own acts. -->
 <script setup lang="ts">
-import type { MyElections, MyNomination } from '../../../../shared/views'
+import type { MyElections, MyNomination, SupportRequest } from '../../../../shared/views'
 
 const { t } = useT()
 const { dateTime } = useDates()
-const { nominationStatus } = useElectionWords()
 const { $api } = useNuxtApp()
 const { data, status, error, refresh } = await useAsyncData('elections:mine', async () => {
   const [me, mine] = await Promise.all([
     $api<MyElections>('/api/elections/me'),
-    $api<{ nominations: MyNomination[] }>('/api/elections/nominations/mine'),
+    $api<{ nominations: MyNomination[], requests: SupportRequest[] }>('/api/elections/nominations/mine'),
   ])
-  return { ...me, nominations: mine.nominations }
+  return { ...me, nominations: mine.nominations, requests: mine.requests }
 })
-const { accept, decline, withdraw, mayWithdraw, refusal } = useMyNominations(refresh)
-const empty = computed(() => !!data.value && !data.value.open.length && !data.value.voted.length && !data.value.nominations.length)
-const describe = (n: MyNomination) => [n.contest, n.ballotName, n.rejectionReason ? t('elections.nominations.reason', { reason: n.rejectionReason }) : null].filter(Boolean).join(' · ')
+const empty = computed(() => !!data.value && !data.value.open.length && !data.value.voted.length && !data.value.nominations.length && !data.value.requests.length)
 function openLine(e: MyElections['open'][number]): string {
   if (e.voted) return t('elections.mine.open-voted', { when: dateTime(e.closesAt) })
   return t(e.state === 'voting' ? 'elections.mine.open-voting' : 'elections.mine.open-nominations', { when: dateTime(e.closesAt) })
@@ -87,43 +84,30 @@ const href = (id: string, page = '') => `/elections/${encodeURIComponent(id)}${p
             :description="t(e.channel === 'in-person' ? 'elections.mine.voted-in-person' : 'elections.mine.voted-online')"
           />
         </RecordList>
-        <RefusalNotice :refusal="refusal" />
         <RecordList
-          v-if="data.nominations.length"
-          :label="t('elections.mine.nominations')"
+          v-if="data.requests.length"
+          :label="t('elections.mine.requests')"
         >
           <RecordListItem
-            v-for="n in data.nominations"
-            :key="n.id"
-            :to="href(n.electionId)"
-            :name="n.election"
-            :description="describe(n)"
+            v-for="r in data.requests"
+            :key="r.id"
+            :to="`/elections/requests/${encodeURIComponent(r.id)}`"
+            :name="t(`elections.support.asks-${r.kind}`, { name: r.ballotName, contest: r.contest, election: r.election })"
           >
-            <StatusBadge v-bind="nominationStatus(n.state)" />
-            <template v-if="n.state === 'awaiting-acceptance'">
-              <UButton
-                :label="t('elections.mine.accept')"
-                size="sm"
-                @click="accept(n)"
-              />
-              <UButton
-                :label="t('elections.mine.decline')"
-                color="neutral"
-                variant="outline"
-                size="sm"
-                @click="decline(n)"
-              />
-            </template>
             <UButton
-              v-else-if="mayWithdraw(n)"
-              :label="t('elections.mine.withdraw')"
+              :to="`/elections/requests/${encodeURIComponent(r.id)}`"
+              :label="t('elections.support.answer')"
               color="neutral"
               variant="outline"
               size="sm"
-              @click="withdraw(n)"
             />
           </RecordListItem>
         </RecordList>
+        <ElectionsMyNominations
+          v-if="data.nominations.length"
+          :nominations="data.nominations"
+          @changed="refresh()"
+        />
       </div>
     </DataBoundary>
   </PageFrame>
