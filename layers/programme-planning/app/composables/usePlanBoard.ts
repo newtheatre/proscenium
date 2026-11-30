@@ -29,5 +29,7 @@ export function usePlanBoard(planId: () => string | undefined, version: () => nu
   const remove = (placement: Named) => send(`/placements/${placement.id}`, 'DELETE', {}, t('programme-planning.placement.removed', { title: placement.title }))
   const rubOut = (pencil: Named) => send(`/pencils/${pencil.id}`, 'DELETE', {}, t('programme-planning.pencil.removed', { title: pencil.title }))
 
-  return { send, decide, remove, rubOut }
+  const leave = (act: { itemId: string, title: string }) => send(`/line-ups/${act.itemId}`, 'DELETE', {}, t('programme-planning.line-up.removed', { title: act.title }))
+
+  return { send, decide, remove, rubOut, leave }
 }

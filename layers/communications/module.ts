@@ -40,6 +40,9 @@ export default defineModule({
   },
 
   contributes: {
+    'core.navigation': [
+      { id: 'communications.lists', menu: 'console', group: 'communications', section: 'everyday', to: '/console/communications/lists', match: '/console/communications/lists', icon: 'i-lucide-mail', ability: 'communications.list.read', order: 20 },
+    ],
     // The sources this module declares itself that rest on its own tables, core and identity (part 4).
     'communications.audience-source': [
       { id: 'communications.list-subscribers', file: 'list-subscribers' },

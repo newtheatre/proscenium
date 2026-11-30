@@ -189,6 +189,21 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - **The editor (screen 8)** is a dialogue rather than a side panel, as the module's other editors are. A new slot starts as the plan's first week with the theatre's usual run preset, and says how many performances its days and times give as they change.
 - **Not yet:** dropping an entry on a slot (P4, with the Season view), and proposers choosing slots in the call.
 
+## As built: drop-ins, PP-19 (29 November 2026)
+
+- **The shape.** An entry runs "At set times" (`timed`, the default) or as a "Drop-in across opening hours" (`drop-in`), chosen when it is added and changed on its details. A drop-in needs no running time, so the dialogs hide that field for it, and the tray lets it be dragged without one.
+- **Placing and pencilling (P3).** Dropped on the board, a drop-in's performance or pencil runs from the plan's opening to its closing on the board day that contains the drop, whatever time it landed on, and its core performance has shape `drop-in`. Moved, it snaps to the new day's opening hours. It counts as using the space for that whole time, so other placements clash with it as usual.
+- **Not yet:** placing a drop-in in an offered slot, which comes with the slots work.
+
+## As built: line-ups, PP-18 (29 November 2026)
+
+- **Adding an act (P5).** "Add to a line-up" on an accepted entry in the tray asks which of the day's performances it joins ("Line-up of"), then adds it at the end of that performance's line-up through core's `addLineUpItem`, linked to the entry's production. The entry gets a placement row on the host with `line_up_item_id` set, which counts toward the performances it wants (`POST /api/programme-planning/plans/<id>/line-ups`, with the board's version).
+- **Refusals.** A candidate is refused (`programme-planning.placement.not-accepted`); a host outside the plan's season or cancelled is not found (`programme-planning.line-up.host`); a show cannot join its own performance's line-up (`programme-planning.line-up.own`); core refuses a production already in the line-up.
+- **On the board.** A host's block says how many of the plan's acts it holds, and its row in "Placed on this day" names them, each with "Take <act> out of the line-up" (`DELETE .../line-ups/<item>`), which removes the core item and the placement together (I-12).
+- **Going with the host.** Removing a draft host removes its acts' placement rows, and core's items go with the performance. Withdrawing an act takes it out of every line-up it was in, even a scheduled host's.
+- **Kept apart.** Line-up rows are left out of everything read one row per performance: moving and removing placements, publishing's drafts, warnings and the board's own blocks.
+- **Not yet:** dropping an entry on a block to add it (after the Season view work lands, it shares the drag code); the notice naming the host and the act's place (N7), so line-up placements are not told yet; pencilling a candidate into a line-up (`line_up_of`).
+
 ## As built: the Season view and placing in a slot, PP-17 and P4 (29 November 2026)
 
 - **The Season view (screen 4)** is the board's second view, `?view=season`, chosen by the Day and Season tabs above it. Spaces on the board are rows and every day of the plan a column. Each day shows how many performances that are not cancelled are on in the space, and a bar of how much of the board's day (`board.day-starts` to `board.day-ends`) they fill, from `GET /api/programme-planning/plans/<id>/season` (`plan.view`), one grouped read scoped to the board's spaces by subquery. Each space's offered slots sit below it as bands across their days, with how many they take and hold.

@@ -108,12 +108,21 @@ export async function wordingsOf(listId: string): Promise<WordingRow[]> {
 
 export interface ListOut { id: string, key: string, name: string, description: string | null, side: Side, joinMode: JoinMode, basis: Basis, state: 'active' | 'archived', counts: { pending: number, subscribed: number, unsubscribed: number } }
 
-/** S-lists: every list with its counts by state; set-aside rows count for nobody. */
-export async function listsWithCounts(): Promise<ListOut[]> {
-  const rows = await useDb().all<ListRow & { pending: number, subscribed: number, unsubscribed: number }>(sql`SELECT l.*,
-      (SELECT count(*) FROM communications_subscriptions s WHERE s.list_id = l.id AND s.state = 'pending' AND s.set_aside_merge_id IS NULL) AS pending,
+const COUNTS = sql`(SELECT count(*) FROM communications_subscriptions s WHERE s.list_id = l.id AND s.state = 'pending' AND s.set_aside_merge_id IS NULL) AS pending,
       (SELECT count(*) FROM communications_subscriptions s WHERE s.list_id = l.id AND s.state = 'subscribed' AND s.set_aside_merge_id IS NULL) AS subscribed,
-      (SELECT count(*) FROM communications_subscriptions s WHERE s.list_id = l.id AND s.state = 'unsubscribed' AND s.set_aside_merge_id IS NULL) AS unsubscribed
-    FROM communications_lists l ORDER BY l.state, l.name`)
-  return rows.map(r => ({ id: r.id, key: r.key, name: r.name, description: r.description, side: r.side, joinMode: r.join_mode, basis: r.basis, state: r.state, counts: { pending: r.pending, subscribed: r.subscribed, unsubscribed: r.unsubscribed } }))
+      (SELECT count(*) FROM communications_subscriptions s WHERE s.list_id = l.id AND s.state = 'unsubscribed' AND s.set_aside_merge_id IS NULL) AS unsubscribed`
+
+type Counted = ListRow & { pending: number, subscribed: number, unsubscribed: number }
+const out = (r: Counted): ListOut => ({ id: r.id, key: r.key, name: r.name, description: r.description, side: r.side, joinMode: r.join_mode, basis: r.basis, state: r.state, counts: { pending: r.pending, subscribed: r.subscribed, unsubscribed: r.unsubscribed } })
+
+/** S6: every list with its counts by state; set-aside rows count for nobody. */
+export async function listsWithCounts(): Promise<ListOut[]> {
+  return (await useDb().all<Counted>(sql`SELECT l.*, ${COUNTS} FROM communications_lists l ORDER BY l.state, l.name`)).map(out)
+}
+
+/** S7: one list with its counts. */
+export async function listWithCounts(id: string): Promise<ListOut & { sourceKey: string | null, doubleOptIn: boolean | null, offerAtSignup: boolean }> {
+  const row = (await useDb().all<Counted>(sql`SELECT l.*, ${COUNTS} FROM communications_lists l WHERE l.id = ${id}`))[0]
+  if (!row) refuse('core.not-found', 'There is no such list.', { status: 404 })
+  return { ...out(row), sourceKey: row.source_key, doubleOptIn: row.double_opt_in === null ? null : row.double_opt_in === 1, offerAtSignup: row.offer_at_signup === 1 }
 }
