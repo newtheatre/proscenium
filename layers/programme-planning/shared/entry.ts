@@ -1,5 +1,5 @@
 // Screen 6's read of one entry.
-import type { EntryKind, EntryState, NEED_LEVELS, PersonRole, RIGHTS, WINDOW_KINDS } from './plans'
+import type { EntryKind, EntryShape, EntryState, NEED_LEVELS, PersonRole, RIGHTS, WINDOW_KINDS } from './plans'
 
 export type WindowKind = typeof WINDOW_KINDS[number]
 export type NeedLevel = typeof NEED_LEVELS[number]
@@ -12,6 +12,7 @@ export interface EntryDetail {
     seasonName: string
     title: string
     kind: EntryKind
+    shape: EntryShape
     state: EntryState
     source: string
     productionId: string | null

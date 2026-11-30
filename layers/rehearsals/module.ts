@@ -64,7 +64,8 @@ export default defineModule({
       'rehearsals.report.sent': event({ version: 1, payload: z.object({ reportId: z.string(), ...call }), internal: true }),
       'rehearsals.call.published': event({ version: 1, payload: z.object({ ...call, ...times, kindSlug: code(), sheetId: z.string().nullable() }), internal: true }),
       'rehearsals.call.changed': event({ version: 1, payload: z.object({ ...call, ...times, kindSlug: code(), version: z.number().int(), oldStartsAt: z.number().int(), oldEndsAt: z.number().int() }), internal: true }),
-      'rehearsals.call.cancelled': event({ version: 1, payload: z.object({ ...call, kindSlug: code() }), internal: true }),
+      // kindRemains: another call of this kind for the production still stands (published or done).
+      'rehearsals.call.cancelled': event({ version: 1, payload: z.object({ ...call, kindSlug: code(), kindRemains: z.boolean() }), internal: true }),
       'rehearsals.call.room-lost': event({ version: 1, payload: z.object({ ...call, reason: z.enum(ROOM_LOST_REASONS) }), internal: true }),
     },
     // B4: every move of a room booking, kept only for those whose origin is a call.

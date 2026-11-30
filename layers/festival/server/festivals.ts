@@ -3,6 +3,7 @@
 import { all, can, first, newId, nowMs, refuse, requireAbility, today, useSetting } from '#kit'
 import type { Actor, UnitView } from '#kit'
 import { contrast } from '#modules/core'
+import { mapOf } from './map'
 import { timing } from '../shared/festival'
 import type { FestivalColumn, FestivalDay, FestivalDetails, FestivalListItem, FestivalSeason, FestivalState, FestivalView, Opens } from '../shared/festival'
 
@@ -138,9 +139,9 @@ export async function wordDefaults(): Promise<FestivalView['defaults']> {
 }
 
 export async function viewFestival(actor: Actor, row: FestivalRow): Promise<FestivalView> {
-  const [season, days, columns, on, defaults, manage, sheets, attendance] = await Promise.all([
+  const [season, days, columns, on, defaults, manage, sheets, attendance, map] = await Promise.all([
     seasonById(row.seasonId), daysOf(row.id), columnsOf(row.id, row.seasonId), today(), wordDefaults(), allowed(actor, 'festival.festival.manage', row.seasonId),
-    can(actor, 'festival.sheet.view').then(d => d.allowed), can(actor, 'festival.attendance.view').then(d => d.allowed),
+    can(actor, 'festival.sheet.view').then(d => d.allowed), can(actor, 'festival.attendance.view').then(d => d.allowed), mapOf(row.id),
   ])
-  return { ...row, season, days, columns, ...timing(days, on), defaults, may: { manage, sheets, attendance } }
+  return { ...row, map, season, days, columns, ...timing(days, on), defaults, may: { manage, sheets, attendance } }
 }

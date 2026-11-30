@@ -1,6 +1,6 @@
 // Telling acts (PP-20, PP-21, N1 to N6): the first notice lists every slot, a later one only what
 // changed or was cancelled, each sent once; changes gather before the job sends them, sending by hand
-// stops the job, and an entry with nobody to tell stays owed.
+// stops the job, and an entry with nobody to tell stays owed. An act in a line-up is told its host and place (N7).
 import { describe, expect, it } from 'vitest'
 import { createUnit, newId } from '#kit'
 import type { Actor } from '#kit'
@@ -101,5 +101,31 @@ describe('telling acts', () => {
     await hear()
     expect(await rows('SELECT count(*) AS n FROM core_jobs WHERE name = ? AND dedupe_key = ? AND state = \'queued\'', 'programme-planning.send-slot-notices', planId)).toEqual([{ n: 1 }])
     expect((await rows<{ updated_at: number }>('SELECT updated_at FROM programme_planning_placements WHERE performance_id = ?', performanceId))[0]!.updated_at).toBeGreaterThan(0)
+  })
+
+  it('tells an act in a line-up the host and its place, and tells it again when its place changes', async () => {
+    const act = person([], { name: 'Lin Line-up' })
+    await rows('INSERT OR IGNORE INTO core_accounts (id, name, origin, created_at) VALUES (?, ?, \'self\', 0)', act.accountId, act.name)
+    const { planId, performanceId: host } = await published(null)
+    const s = (await rows<{ season_id: string }>('SELECT season_id FROM programme_planning_plans WHERE id = ?', planId))[0]!.season_id
+    const entryId = (await req(programmer, 'POST', `/api/programme-planning/plans/${planId}/entries`, { title: 'Tap Trio', kind: 'visiting' })).body.entryId as string
+    const prod = await production(s, { title: 'Tap Trio' })
+    await rows('UPDATE programme_planning_entries SET state = \'accepted\', production_id = ?, applicant_account_id = ? WHERE id = ?', prod, act.accountId, entryId)
+    const itemId = newId('lup')
+    await rows('INSERT INTO core_performance_line_ups (id, performance_id, production_id, name, announced, sort, created_at, updated_at) VALUES (?, ?, ?, \'Tap Trio\', 1, 0, 0, 0)', itemId, host, prod)
+    await rows('INSERT INTO programme_planning_placements (performance_id, entry_id, line_up_item_id, created_at, updated_at) VALUES (?, ?, ?, 0, 0)', host, entryId, itemId)
+
+    const first = (await ask(programmer, 'GET', `/api/programme-planning/plans/${planId}/notices`)).body.notices.find((n: any) => n.entryId === entryId)
+    expect(first).toMatchObject({ kind: 'slots', recipients: ['Lin Line-up'] })
+    expect(first.lines[0].now).toMatch(/^Number 1 in the line-up of Told Act: .*Notice Hall/)
+    await runJob({ planId, published: true })
+    expect(await told(act.accountId!)).toEqual([{ type_key: 'programme-planning.slots' }])
+
+    await rows('UPDATE core_performance_line_ups SET sort = 1 WHERE id = ?', itemId)
+    await rows('INSERT INTO core_performance_line_ups (id, performance_id, name, announced, sort, created_at, updated_at) VALUES (?, ?, \'Opening act\', 1, 0, 0, 0)', newId('lup'), host)
+    const again = (await ask(programmer, 'GET', `/api/programme-planning/plans/${planId}/notices`)).body.notices.find((n: any) => n.entryId === entryId)
+    expect(again.kind).toBe('changed')
+    expect(again.lines[0].now).toMatch(/^Number 2 in the line-up/)
+    expect(again.lines[0].was).toMatch(/^Number 1 in the line-up/)
   })
 })

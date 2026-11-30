@@ -89,7 +89,7 @@ Payloads carry ids and times, never names or free text. All carry `callId` and `
 | --- | --- | --- |
 | `rehearsals.call.published` | A call moves to Published, alone or in a sheet | `kindSlug`, `startsAt`, `endsAt`, `sheetId` if any |
 | `rehearsals.call.changed` | A published call changes (rule N1) | `kindSlug`, `version`, old and new `startsAt`, `endsAt` |
-| `rehearsals.call.cancelled` | The move happens | `kindSlug` |
+| `rehearsals.call.cancelled` | The move happens | `kindSlug`, `kindRemains` (another call of that kind for the production still stands, so Productions knows whether to reopen `call:<kind>` tasks) |
 | `rehearsals.call.done` | The sweep marks it | `kindSlug` |
 | `rehearsals.call.room-lost` | `room_state` becomes `lost` | The reason |
 | `rehearsals.sheet.issued` | A call sheet is issued | `sheetId`, `coversFrom`, `coversTo`, no `callId` |

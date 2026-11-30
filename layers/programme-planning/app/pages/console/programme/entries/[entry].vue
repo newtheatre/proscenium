@@ -17,7 +17,7 @@ const summary = computed(() => {
   if (!e) return []
   return [
     { label: t('programme-planning.entry.kind.label'), value: t(`programme-planning.entry.kind.${e.kind}`) },
-    { label: t('programme-planning.entry.minutes'), value: e.minutes ? t('programme-planning.entry.length', { count: e.minutes }) : t('programme-planning.entry.no-length') },
+    { label: t('programme-planning.entry.minutes'), value: e.shape === 'drop-in' ? t('programme-planning.entry.shape.drop-in') : e.minutes ? t('programme-planning.entry.length', { count: e.minutes }) : t('programme-planning.entry.no-length') },
     { label: t('programme-planning.entry-page.get-in-out'), value: t('programme-planning.entry-page.get-in-out-value', { in: e.getInMinutes, out: e.getOutMinutes }) },
     { label: t('programme-planning.entry.wanted'), value: String(e.performancesWanted) },
     { label: t('programme-planning.entry-page.rights.label'), value: t(`programme-planning.entry-page.rights.${e.rightsStatus}`) },

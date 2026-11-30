@@ -43,11 +43,12 @@ const go = (to: string | null) => { if (to) router.push({ query: { ...route.quer
 
 const reload = () => Promise.all([refresh(), refreshEntries()])
 const writes = usePlanBoard(() => planId.value, () => board.value?.plan.version, reload)
-const { decide, remove, rubOut } = writes
-const { placed: placedToday, words: placedWords, targetOf } = usePlacedToday(() => board.value, () => day.value, () => tray.value)
+const { decide, remove, rubOut, leave } = writes
+const { placed: placedToday, words: placedWords, targetOf, hostsFor } = usePlacedToday(() => board.value, () => day.value, () => tray.value)
 const { onDragEnd } = useBoardDrag(() => day.value, targetOf, writes)
 const sensors = [PointerSensor]
-const draggable = (e: Entry) => !!page.value?.may.manage && !!e.minutes
+// A drop-in needs no running time: it takes the day's opening hours (PP-19).
+const draggable = (e: Entry) => !!page.value?.may.manage && (!!e.minutes || e.shape === 'drop-in')
 const placing = ref(false)
 const publishing = ref(false)
 const target = ref<PlaceTarget | null>(null)
@@ -56,13 +57,21 @@ function open(to: PlaceTarget) {
   target.value = to
   placing.value = true
 }
+const joining = ref<{ id: string, title: string } | null>(null)
+const joiningOpen = computed({ get: () => !!joining.value, set: (v) => { if (!v) joining.value = null } })
 function entryActions(e: Entry): DropdownMenuItem[] {
   const opening = { label: t('programme-planning.entry-page.open'), icon: 'i-lucide-file-text', to: `/console/programme/entries/${e.id}` }
   return page.value?.may.manageEntries ? [opening, ...decisions(e)] : [opening]
 }
 function decisions(e: Entry): DropdownMenuItem[] {
   const withdraw = { label: t('programme-planning.decide.withdraw'), icon: 'i-lucide-undo-2', onSelect: () => decide(e, 'withdraw') }
-  if (e.state === 'accepted') return [{ label: t('programme-planning.placement.place'), icon: 'i-lucide-calendar-plus', onSelect: () => open({ kind: 'place', entryId: e.id, title: e.title }) }, withdraw]
+  if (e.state === 'accepted') {
+    return [
+      { label: t('programme-planning.placement.place'), icon: 'i-lucide-calendar-plus', onSelect: () => open({ kind: 'place', entryId: e.id, title: e.title }) },
+      { label: t('programme-planning.line-up.open'), icon: 'i-lucide-list-ordered', onSelect: () => { joining.value = { id: e.id, title: e.title } } },
+      withdraw,
+    ]
+  }
   return [
     { label: t('programme-planning.pencil.add'), icon: 'i-lucide-pencil', onSelect: () => open({ kind: 'pencil', entryId: e.id, title: e.title }) },
     { label: t('programme-planning.decide.accept'), icon: 'i-lucide-circle-check', onSelect: () => decide(e, 'accept') },
@@ -73,7 +82,8 @@ function decisions(e: Entry): DropdownMenuItem[] {
 
 function placedActions(p: Placed): DropdownMenuItem[] {
   if (!page.value?.may.manage) return []
-  return [...(p.movable ? moves(p) : []), ...acknowledging(p)]
+  const acts = p.item.lineUp.map(a => ({ label: t('programme-planning.line-up.remove', { title: a.title }), icon: 'i-lucide-list-x', onSelect: () => leave(a) }))
+  return [...(p.movable ? moves(p) : []), ...acts, ...acknowledging(p)]
 }
 function moves(p: Placed): DropdownMenuItem[] {
   const at = { title: p.title, spaceId: p.spaceId, startsAt: p.item.from }
@@ -101,7 +111,7 @@ const acknowledgingOpen = computed({ get: () => !!weighing.value, set: (v) => { 
 
 const describe = (e: Entry) => [
   t(`programme-planning.entry.state.${e.state}`),
-  e.minutes ? t('programme-planning.entry.length', { count: e.minutes }) : t('programme-planning.entry.no-length'),
+  e.shape === 'drop-in' ? t('programme-planning.entry.shape.drop-in') : e.minutes ? t('programme-planning.entry.length', { count: e.minutes }) : t('programme-planning.entry.no-length'),
   t('programme-planning.plans.placed', { placed: e.placed, wanted: e.performancesWanted }),
 ].join(' · ')
 
@@ -242,6 +252,15 @@ useSeoMeta({ title: () => t('programme-planning.board.title-for', { season: page
       :spaces="board.spaces"
       :target="target"
       :starts-at="startOf"
+      @saved="reload()"
+    />
+    <ProgrammePlanningLineUpDialog
+      v-if="planId && board"
+      v-model:open="joiningOpen"
+      :plan-id="planId"
+      :version="board.plan.version"
+      :entry="joining"
+      :hosts="joining ? hostsFor(joining.id) : []"
       @saved="reload()"
     />
     <ProgrammePlanningAcknowledgeDialog

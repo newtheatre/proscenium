@@ -401,5 +401,18 @@
   "festival.information.cancelled": "Cancelled",
   "festival.information.no-slots": "No slots yet",
   "festival.information.no-slots-description": "Your slots appear here once the festival team puts you on the timetable.",
-  "festival.information.timetable": "See the timetable"
+  "festival.information.timetable": "See the timetable",
+  "festival.map.title": "Map",
+  "festival.map.description": "A map of the festival site, shown on the festival's home page and to its acts.",
+  "festival.map.none": "No map yet.",
+  "festival.map.choose": "Map image",
+  "festival.map.replace": "Replace the map",
+  "festival.map.alt": "Map description",
+  "festival.map.alt-help": "What the map shows, for people who cannot see it: where the venues, entrances and facilities are.",
+  "festival.map.describe": "Describe the map before it is used.",
+  "festival.map.use": "Use this map",
+  "festival.map.remove": "Take the map down",
+  "festival.map.used": "The map is up.",
+  "festival.map.removed": "The map is taken down.",
+  "festival.map.open-full": "Open the map full size"
 }
