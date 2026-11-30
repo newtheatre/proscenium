@@ -1,5 +1,5 @@
 // CO-03 (part 8, settlement-posts-once and its Invoicing case): approval retried posts one sealed
-// posting keyed by the settlement; with Invoices on, approval posts nothing; never by the preparer.
+// posting keyed by the settlement; with Invoices on, only a deposit kept; never by the preparer.
 import { beforeAll, describe, expect, it } from 'vitest'
 import { changeSetting, createUnit, newId } from '#kit'
 import type { Actor } from '#kit'
@@ -71,13 +71,16 @@ describe('a settlement posts once (CO-03)', () => {
     expect(await rows('SELECT name FROM core_events WHERE name = \'companies.settlement.approved\' AND record_id = ?', id)).toHaveLength(1)
   })
 
-  it('posts nothing at approval while Invoices is on, since Invoicing posts when it issues', async () => {
+  it('posts only the deposit kept at approval while Invoices is on, since Invoicing posts the rest when it issues (M2)', async () => {
     await setModule('invoicing', true)
     try {
       const id = await settlement({ state: 'agreed' })
       const approved = await req(approver, `/api/companies/settlements/${id}/approve`)
-      expect(approved.body).toEqual({ postingId: null })
-      expect(await postings(id)).toHaveLength(0)
+      const [posting] = await postings(id)
+      expect(approved.body).toEqual({ postingId: posting!.id })
+      const entries = await rows<{ system_key: string, amount_minor: number }>(`SELECT a.system_key, e.amount_minor FROM finance_entries e JOIN finance_accounts a ON a.id = e.account_id
+        WHERE e.posting_id = ? ORDER BY a.system_key`, posting!.id)
+      expect(entries).toEqual([{ system_key: 'companies.deposits-held', amount_minor: 20 }, { system_key: 'companies.other-income', amount_minor: -20 }])
       expect(await rows('SELECT name FROM core_events WHERE name = \'companies.settlement.approved\' AND record_id = ?', id)).toHaveLength(1)
     }
     finally {

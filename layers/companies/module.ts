@@ -16,7 +16,7 @@ export default defineModule({
   stability: 'experimental',
   switchable: true,
   requires: ['finance', 'payments'],
-  uses: ['forms', 'budgets', 'festival', 'programme-planning'],
+  uses: ['forms', 'budgets', 'festival', 'programme-planning', 'invoicing'],
 
   // Part 6. Every number is a proposed default for the workshops (part 9, Q6).
   settings: defineSettings('companies', {
@@ -78,6 +78,8 @@ export default defineModule({
   points: {
     // BO-75: the selling module that issues a company's guests their tickets (part 4).
     'companies.guest-issuer': point({ kind: 'code', contract: 'guest-issuer' }),
+    // CO-14: the room bookings a hire is for. Spaces contributes it; with none, a hire stands on its calls (E3).
+    'companies.hire-source': point({ kind: 'code', contract: 'hire-source' }),
     // BC-41: notes on a settlement from modules that fund a company, such as Budgets' awards.
     'companies.settlement-note': point({ kind: 'code', contract: 'settlement-note' }),
     // A block of another module's own on an engagement's page, such as Festival's information (FE-26).
@@ -100,10 +102,15 @@ export default defineModule({
     // CO-13, rule E2: an entry accepted on the programme board opens its engagement.
     listens: {
       'programme-planning.entry.accepted': 'entry-accepted',
+      // S9, S10 (IE-25): what Invoices did with a settlement's invoice or bill.
+      'invoicing.invoice.issued': 'settlement-invoice', 'invoicing.invoice.paid': 'settlement-invoice', 'invoicing.invoice.credited': 'settlement-invoice',
     },
   },
 
   contributes: {
+    // IE-25: an approved settlement drafted as a bill or invoice, and a company as who it is made out to.
+    'invoicing.line-owner': [{ id: 'companies' }],
+    'invoicing.counterparty': [{ id: 'companies' }],
     // G7: erasing a private hirer anonymises the company standing for them.
     'core.erasure-handler': [{ id: 'companies.private-hirers', file: 'private-hirers' }],
     // G3: a linked production's company name says the company's renames overwrite it.

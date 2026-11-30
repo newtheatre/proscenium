@@ -1,6 +1,6 @@
 # 9. Questions for Matt
 
-All nine are decided. Matt chose the recommended answer to questions 1 to 6, 8 and 9 on 24 November 2026; question 7 was settled by Integration's ruling R3-17 (four-eyes approval binds owners too). The spec already follows every answer, so nothing else changes. The options below are kept as the record of what was weighed.
+Nine are decided and question 10 is open. Matt chose the recommended answer to questions 1 to 6, 8 and 9 on 24 November 2026; question 7 was settled by Integration's ruling R3-17 (four-eyes approval binds owners too). The spec already follows every answer, so nothing else changes. The options below are kept as the record of what was weighed.
 
 | # | Question | Decided | Changes |
 | --- | --- | --- | --- |
@@ -13,6 +13,7 @@ All nine are decided. Matt chose the recommended answer to questions 1 to 6, 8 a
 | 7 | May an owner approve a settlement they prepared? | No, even an owner | S7 |
 | 8 | How should NNT take hire deposits and fees? | Card reader or bank transfer, no online payment | M2, presets |
 | 9 | Is a private person hiring a room a company? | Yes, with a "private person" switch | G7, part 2 |
+| 10 | Who may link a room booking to a hire? | Open (asked 30 November 2026). As built: holders of Spaces' `booking.manage` on the booking | CO-14 |
 
 ## 1. Is Companies on for NNT?
 
@@ -66,3 +67,10 @@ Your ruling of 23 November exempts owners from the "not your own record" rule.
 
 - **Yes, with a "private person" switch (recommended).** One hire flow; the switch makes the name and address personal data that follow the person on erasure.
 - **A separate hirer record.** Cleaner words, but a second list, a second settlement path and a second set of screens.
+
+## 10. Who may link a room booking to a hire?
+
+Asked 30 November 2026, while building CO-14. As built, only someone who may manage the booking in Spaces (`spaces.booking.manage`, the room manager's preset) can link it, so a person who booked a room for themselves cannot link their own booking to a hire.
+
+- **Booking managers only (as built, recommended).** The hire's basis is a booking someone responsible for rooms stands behind.
+- **Also whoever the booking is for.** Suits theatres where hires are run by people without the room manager's role; the hire's staff would still confirm it.

@@ -376,6 +376,8 @@
   "invoicing.screens.bill.file-replace": "Replace",
   "invoicing.screens.bill.file-attached": "Supplier's invoice attached",
   "invoicing.screens.bill.submit": "Submit for approval",
+  "invoicing.screens.bill.raised-title": "Raised from a settlement",
+  "invoicing.screens.bill.raised-help": "Companies keeps these lines, so this bill needs no supplier's file and its lines cannot be changed here.",
   "invoicing.screens.bill.submitted": "Submitted for approval",
   "invoicing.screens.bill.approve": "Approve",
   "invoicing.screens.bill.approve-consequence": "It is posted to the ledger as {amount} owed to the supplier.",

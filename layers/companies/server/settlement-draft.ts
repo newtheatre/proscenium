@@ -9,6 +9,7 @@ import type { Taking } from '#modules/finance'
 import { LIMITS } from '../shared/companies'
 import { settlementLines, settlements } from './db/schema'
 import type { Engagement } from './engagements'
+import { bookedHoursMs } from './hires'
 
 const TICKETS = ['box-office.deferred-ticket-income', 'box-office.ticket-income']
 const FEES = ['box-office.booking-fee-income']
@@ -39,7 +40,7 @@ async function hireUnits(engagement: Engagement, basis: string | null): Promise<
   if (basis === 'per-performance')
     return (await first<{ n: number }>('SELECT count(*) AS n FROM core_performances WHERE production_id = ? AND state <> \'cancelled\'', engagement.productionId))!.n
   if (basis === 'per-hour')
-    return ((await first<{ ms: number | null }>('SELECT sum(ends_at - starts_at) AS ms FROM companies_calls WHERE engagement_id = ?', engagement.id))!.ms ?? 0) / HOUR_MS
+    return (await bookedHoursMs(engagement.id) ?? (await first<{ ms: number | null }>('SELECT sum(ends_at - starts_at) AS ms FROM companies_calls WHERE engagement_id = ?', engagement.id))!.ms ?? 0) / HOUR_MS
   return 1
 }
 

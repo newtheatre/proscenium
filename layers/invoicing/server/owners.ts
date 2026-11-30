@@ -1,12 +1,12 @@
 // Invoices raised by other modules (I-19, I-36 to I-38): a draft made from the owner's lines, never
 // issued unattended; on issue or credit each owned line posts the owner's entries, checked to the penny.
-import { first, newId, nowMs, refuse, usePoint, useSetting, type UnitView } from '#kit'
+import { first, newId, nowMs, refuse, today, usePoint, useSetting, type UnitView } from '#kit'
 import { listTaxCodes, type EntryInput } from '#modules/finance'
 import { lineNet, lineTax } from '../shared/invoices'
 import { lines as lineTable } from './db/schema'
 import type { Invoice, Line } from './invoices'
 import type { Counterparty } from './points/counterparty'
-import type { LineOwner, OwnedInvoice } from './points/line-owner'
+import type { LineOwner, OwnedInvoice, OwnedPosting } from './points/line-owner'
 import { defaultSeries } from './series'
 
 async function contributed<V>(point: string, module: string): Promise<V | null> {
@@ -25,44 +25,58 @@ async function ownedLines(answer: OwnedInvoice) {
   })
 }
 
-/** I-19: a draft invoice for the owner's record, once; nothing when the owner has nothing to invoice. */
-export async function raiseFrom(unit: UnitView, module: string, sourceType: string, sourceId: string): Promise<string | null> {
+/** What the owner answers for its record, with the party and, for an invoice, the series; null when there is nothing to raise. */
+async function ownerAnswer(module: string, sourceType: string, sourceId: string) {
   if (await first("SELECT 1 FROM invoicing_invoices WHERE kind = 'invoice' AND source_module = ? AND source_type = ? AND source_id = ?", module, sourceType, sourceId)) return null
   const answer = await (await contributed<LineOwner>('invoicing.line-owner', module))?.lines(sourceType, sourceId) ?? null
-  const series = await defaultSeries('invoice')
-  if (!answer?.lines.length || answer.direction !== 'out' || !series) return null
+  if (!answer?.lines.length) return null
+  const series = answer.direction === 'out' ? await defaultSeries('invoice') : null
+  if (answer.direction === 'out' && !series) return null
   const party = await (await contributed<Counterparty>('invoicing.counterparty', answer.counterparty.module))?.details(answer.counterparty.id) ?? null
-  if (!party) return null
+  return party ? { answer, series, party } : null
+}
+
+/** I-19: a draft invoice, or bill, for the owner's record, once; nothing when the owner has nothing to invoice. */
+export async function raiseFrom(unit: UnitView, module: string, sourceType: string, sourceId: string): Promise<string | null> {
+  const found = await ownerAnswer(module, sourceType, sourceId)
+  if (!found) return null
+  const { answer, series, party } = found
   const lines = await ownedLines(answer)
   const net = lines.reduce((n, l) => n + l.netMinor, 0)
   const tax = lines.reduce((n, l) => n + l.taxMinor, 0)
   const id = newId('ivc')
   const at = nowMs()
+  // A bill takes no series or reminders, and is dated the day it is raised; its supplier's number is the owner's reference.
+  const bill = answer.direction === 'in'
   unit.add({
-    sql: `INSERT INTO invoicing_invoices (id, direction, kind, series_id, party_module, party_id, bill_to_name, bill_to_address, bill_to_email, tax_number, reference, currency,
-      net_minor, tax_minor, total_minor, state, source_module, source_type, source_id, owner_module, created_at, updated_at)
-      VALUES (?, 'out', 'invoice', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?)`,
-    params: [id, series.id, answer.counterparty.module, answer.counterparty.id, party.name, party.address, party.email, party.taxNumber ?? '', answer.reference ?? '',
-      await useSetting('core.locale.currency'), net, tax, net + tax, module, sourceType, sourceId, module, at, at],
+    sql: `INSERT INTO invoicing_invoices (id, direction, kind, series_id, party_module, party_id, bill_to_name, bill_to_address, bill_to_email, tax_number, reference, number, issue_on,
+      currency, net_minor, tax_minor, total_minor, state, reminders_on, source_module, source_type, source_id, owner_module, created_at, updated_at)
+      VALUES (?, ?, 'invoice', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?)`,
+    params: [id, answer.direction, series?.id ?? null, answer.counterparty.module, answer.counterparty.id, party.name, party.address, party.email, party.taxNumber ?? '', answer.reference ?? '',
+      bill ? answer.reference || null : null, bill ? await today() : null, await useSetting('core.locale.currency'), net, tax, net + tax, bill ? 0 : 1, module, sourceType, sourceId, module, at, at],
   })
   unit.insertSet(lineTable, lines.map(l => ({ invoiceId: id, ...l, accountId: null, performanceId: null, budgetLineId: null, budgetRequestId: null })))
-  unit.audit({ action: 'create', record: ['invoicing.invoice', id], detail: { raisedBy: module, sourceType, totalMinor: net + tax } })
+  unit.audit({ action: 'create', record: ['invoicing.invoice', id], detail: { raisedBy: module, sourceType, direction: answer.direction, totalMinor: net + tax } })
   return id
 }
 
 type Owned = Pick<Line, 'ownerKey' | 'netMinor' | 'taxCode' | 'taxMinor'>
 
+/** I-36: what an owner's entries for a line total: minus its net on issuing an invoice, plus it on approving a bill, reversed on credit. */
+const SIGNS = { out: { issue: -1, approve: -1, credit: 1 }, in: { issue: 1, approve: 1, credit: -1 } } as const
+
 /** I-36 to I-38: the owner's entries for each owned line, carrying the line's VAT, signed for the action. */
-export async function ownerEntries(unit: UnitView, invoice: Pick<Invoice, 'sourceModule' | 'sourceType' | 'sourceId'>, lines: Owned[], action: 'issue' | 'credit'): Promise<EntryInput[]> {
+export async function ownerEntries(unit: UnitView, invoice: Pick<Invoice, 'direction' | 'sourceModule' | 'sourceType' | 'sourceId'>, lines: Owned[], action: OwnedPosting['action']): Promise<EntryInput[]> {
   const owned = lines.filter(l => l.ownerKey && l.netMinor)
   if (!owned.length) return []
   const owner = await contributed<LineOwner>('invoicing.line-owner', invoice.sourceModule ?? '')
   if (!owner) refuse('invoicing.owner.off', `These lines belong to ${invoice.sourceModule}, which is switched off.`, { status: 409, remedy: `Switch ${invoice.sourceModule} back on first.` })
-  const sign = action === 'issue' ? -1 : 1
+  const sign = SIGNS[invoice.direction][action]
   const out: EntryInput[] = []
   for (const l of owned) {
-    const entries = await owner!.entries(unit, { sourceType: invoice.sourceType!, sourceId: invoice.sourceId!, key: l.ownerKey!, netMinor: l.netMinor, action })
-    if (!entries.length || entries.reduce((n, e) => n + e.amountMinor, 0) !== sign * l.netMinor) throw new Error(`Line owner ${invoice.sourceModule} answered entries that do not total the line's net`)
+    const amountMinor = sign * l.netMinor
+    const entries = await owner!.entries(unit, { sourceType: invoice.sourceType!, sourceId: invoice.sourceId!, key: l.ownerKey!, netMinor: l.netMinor, amountMinor, action })
+    if (!entries.length || entries.reduce((n, e) => n + e.amountMinor, 0) !== amountMinor) throw new Error(`Line owner ${invoice.sourceModule} answered entries that do not total the line's net`)
     const own = entries.map(e => ({ ...e, forModule: invoice.sourceModule! }))
     out.push({ ...own[0]!, taxCode: l.taxCode, taxMinor: sign * l.taxMinor }, ...own.slice(1))
   }
