@@ -68,10 +68,13 @@ function effectWords(p: Pick<Promotion, 'effect' | 'value' | 'buyQuantity' | 'fr
 }
 // The codes and the count of uses are drawn apart from this line: codes as badges, uses where the row ends.
 function describe(p: Promotion) {
-  const on = p.targets.filter(x => x.role === 'applies').map(x => x.words ?? t(kindOf(x.kind)?.label ?? x.kind)).join('; ')
+  const said = (x: Target) => x.words ?? t(kindOf(x.kind)?.label ?? x.kind)
+  const on = p.targets.filter(x => x.role === 'applies').map(said).join('; ')
+  const needs = p.targets.filter(x => x.role === 'requires').map(x => (x.quantity > 1 ? t('promotions.words.times', { count: x.quantity, what: said(x) }) : said(x))).join('; ')
   return [
     effectWords(p),
     on ? t('promotions.words.on', { what: on }) : null,
+    needs ? t('promotions.words.with', { what: needs }) : null,
     p.trigger === 'code' ? null : t(`promotions.words.${p.trigger}`),
     p.needsReason ? t('promotions.words.needs-reason') : null,
     p.channel !== 'all' ? t(`promotions.channel.${p.channel}`) : null,

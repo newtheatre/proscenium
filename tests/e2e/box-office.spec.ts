@@ -474,6 +474,23 @@ test.describe('the box office console', () => {
     await expect(page.getByText(`Spring ${stamp}`, { exact: true })).toBeVisible()
     await noViolations(page)
   })
+
+  test('a promotion that needs something else in the sale keeps it when it is changed', async ({ page }) => {
+    await visit(page, '/console/promotions/new')
+    await page.getByLabel('Name', { exact: true }).fill(`Bundle ${stamp}`)
+    await page.getByRole('textbox', { name: 'Code', exact: true }).fill(`PAIR${stamp}`)
+    await page.getByRole('button', { name: 'Add something it needs' }).click()
+    await page.getByRole('spinbutton', { name: 'How many' }).fill('2')
+    await noViolations(page)
+    await page.getByRole('button', { name: 'Save promotion' }).click()
+    const row = page.getByRole('listitem').filter({ has: page.getByRole('button', { name: `Actions for Bundle ${stamp}` }) })
+    await expect(row.getByText('10% off · on Tickets · only with 2 × Tickets', { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: `Actions for Bundle ${stamp}` }).click()
+    await page.getByRole('menuitem', { name: 'Edit' }).click()
+    await expect(page.getByRole('spinbutton', { name: 'How many' })).toHaveValue('2')
+    await page.getByRole('button', { name: 'Save promotion' }).click()
+    await expect(row.getByText('10% off · on Tickets · only with 2 × Tickets', { exact: true })).toBeVisible()
+  })
 })
 
 test.describe('cancelling from the order page', () => {
