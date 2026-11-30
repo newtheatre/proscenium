@@ -1,5 +1,5 @@
 <!-- Your nominations (screen 11): each with its state, the reason for a rejection, who was asked to
-     support it, and the nominee's own acts: accept or decline, ask for support, withdraw. -->
+     support it, and the nominee's own acts: accept or decline, a photo, ask for support, withdraw. -->
 <script setup lang="ts">
 import type { MyNomination } from '../../shared/views'
 
@@ -29,6 +29,11 @@ const href = (n: MyNomination) => `/elections/${encodeURIComponent(n.electionId)
         :description="describe(n)"
       >
         <StatusBadge v-bind="nominationStatus(n.state)" />
+        <ElectionsNominationPhoto
+          v-if="mayWithdraw(n) || n.state === 'awaiting-acceptance'"
+          :nomination="n"
+          @changed="emit('changed')"
+        />
         <template v-if="n.state === 'awaiting-acceptance'">
           <UButton
             :label="t('elections.mine.accept')"

@@ -529,5 +529,13 @@
   "elections.refusals.support.not-needed": "This contest does not need these.",
   "elections.refusals.support.self": "You cannot support your own nomination.",
   "elections.refusals.support.already": "They have already been asked, or this nomination has asked as many as it may.",
-  "elections.refusals.support.answered": "You have already answered this request."
+  "elections.refusals.support.answered": "You have already answered this request.",
+  "elections.photo.add": "Add a photo",
+  "elections.photo.change": "Change photo",
+  "elections.photo.remove": "Remove photo",
+  "elections.photo.alt": "Photo of {name}",
+  "elections.photo.added": "Photo uploaded",
+  "elections.photo.checking": "It shows here once it has been checked. Voters see it from the close of nominations.",
+  "elections.photo.removed": "Photo removed",
+  "elections.photo.not-added": "{name} was not added: {reason}"
 }

@@ -112,6 +112,24 @@ Screen 14 shows **Extend voting** to the returning officer while voting is open,
 
 **Screens.** Screen 5 is `/elections/requests/[id]`. Your elections lists the requests waiting for the person, and against each nomination awaiting support an Ask for support dialog and a line of who was asked and how each answered. The officials' Nominations tab shows the same line. The nominee answers their own nomination request on Your elections, not on screen 5.
 
+## Candidate photos (EL-15)
+
+**Routes.**
+
+| Route | Who | Story |
+| --- | --- | --- |
+| `POST /api/elections/nominations/:id/photo?name=` | The nominee | EL-15: the body is the image's bytes |
+| `DELETE /api/elections/nominations/:id/photo` | The nominee | EL-15: remove it |
+
+**Storing.** One photo per nomination in slot `elections.candidate-photo` (PNG, JPEG or WebP, up to `core.files.image-limit`), owned by the nomination. The nominee adds, changes or removes it while nominations are open and the nomination is live; a new photo sets aside the old. The upload is staged through core's `stageUpload`, so core's job checks the kind from the bytes and strips the metadata before it is served at `/files/<id>`.
+
+**Who sees it (N8).** The `core.file-access` contribution `elections.nomination` serves it to the nominee, to whoever holds `elections.election.view` on the election, and to anyone signed in once the nomination is valid and the election has passed nominations. The candidates list (screen 2) carries each candidate's `photo` path for a signed-in viewer and `null` otherwise; Your elections shows the nominee's own with Add, Change and Remove.
+
+### Where this differs
+
+- **Signed in, not public.** The spec has the photo served publicly once valid and nominations have closed. Core serves a file with `record` access only to a signed-in person, and a slot's access is fixed, so a candidate photo is never shown to someone not signed in. The electorate is always signed in to vote, so only visitors miss it.
+- **No photo on the stand form.** Screen 3 takes the nomination first; the photo is added afterwards from Your elections, since an upload belongs to a nomination that exists.
+
 ## Voting (EL-07, EL-08, EL-18, EL-21)
 
 **Routes.**
@@ -212,13 +230,14 @@ A seat contest may name what it fills, its **subject**, as `subject_ref` (`<kind
 **Erasure.** The data-class registry does the work part 2 describes: account columns keep their account, which erasure anonymises, so register, official, nominee and supporter rows stay and counts, turnout and results stay true; a nominee's ballot name becomes the placeholder and the manifesto and any rejection reason are blanked. Elections adds:
 
 - **A hold, `elections.on-register`** (`core.erasure-hold`), while the person has a register row in an election in voting, closed or declared, so turnout cannot change under a count. The erasure runs once the election is final or cancelled.
+- **Photos go at once,** through the erasure handler `elections.photos`: a candidate photo is the person's likeness, so it is deleted with no restore period, whatever the nomination's state.
 - **"Former candidate".** A result's elected entry carries `former: true` when the nominee's account has been erased, and screen 9 shows "Former candidate" in place of the placeholder.
 
 **The prune.** The task `elections.prune-elections` runs daily at 04:20. For each final election, counted from the latest `final_at` of its results:
 
 - after `elections.retention.ballots`, its ballots are deleted, logged as `ballots-pruned` with how many;
 - after `elections.retention.register`, each register row's account is replaced by a random id that names no account, and `added_by` is cleared, so the rows still count but no longer say who voted;
-- after `elections.retention.manifestos`, the manifestos of nominees not elected in a final result are cleared.
+- after `elections.retention.manifestos`, the manifestos and photos of nominees not elected in a final result are cleared (a photo is deleted, its bytes removed by core's next files sweep).
 
 Each election is pruned in a unit of its own with an audit entry naming what went; a part already done is not done again.
 
@@ -226,7 +245,6 @@ Each election is pruned in a unit of its own with an audit entry naming what wen
 
 - **Only the ballots are logged.** The log's codes are fixed by its check constraint, and part 2 names `ballots-pruned` only; unlinking the register and clearing manifestos are in core's audit.
 - **Unlinking, not anonymising, the register.** The register is unique on election and account, so its rows cannot all move to the one anonymous account; each gets an id of its own that no account has.
-- **No photos yet.** The candidate photo slot (`elections.candidate-photo`) is not built, so the prune clears manifestos only.
 
 ## Screens (the gate)
 

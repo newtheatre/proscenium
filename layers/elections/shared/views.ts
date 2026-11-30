@@ -70,7 +70,7 @@ export interface NominationView {
 
 export type SupporterKind = 'proposer' | 'seconder'
 export interface SupporterLine { id: string, kind: SupporterKind, state: 'requested' | 'confirmed' | 'declined', name: string }
-export interface MyNomination extends Omit<NominationView, 'name'> { electionId: string, contest: string, election: string, proposersNeeded: number, secondersNeeded: number }
+export interface MyNomination extends Omit<NominationView, 'name'> { electionId: string, contest: string, election: string, proposersNeeded: number, secondersNeeded: number, photo: string | null }
 /** Screen 5: a request to propose or second, as the person asked sees it. */
 export interface SupportRequest {
   id: string
@@ -84,7 +84,7 @@ export interface SupportRequest {
   open: boolean
 }
 
-export interface Candidate { id: string, ballotName: string, manifesto: string | null }
+export interface Candidate { id: string, ballotName: string, manifesto: string | null, photo: string | null }
 
 export interface ElectionPage {
   election: Pick<ElectionView, 'id' | 'title' | 'notice' | 'state' | 'nominationsOpenAt' | 'nominationsCloseAt' | 'votingOpensAt' | 'votingClosesAt'>
