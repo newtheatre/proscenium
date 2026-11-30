@@ -43,6 +43,8 @@ export default defineModule({
     // An opening older than this, with no sale for an hour, is closed by the task (BAR-21).
     'openings.close-after': setting.duration({ default: '12h', min: '2h', max: '72h', units: ['hour'], change, audience: 'staff' }),
     // Bar tabs (tab 3, "Bar tabs"): off until switched on; the limits are copied onto a tab when it opens, 0 for none.
+    // The largest share of a line a seller may take off it, with a reason (BAR-17); 0 switches line discounts off.
+    'sales.max-discount-percent': setting.integer({ default: 100, min: 0, max: 100, change, audience: 'staff' }),
     'tabs.enabled': setting.boolean({ default: false, change, audience: 'staff' }),
     'tabs.limit': setting.money({ default: 5000, min: 0, max: 100000, change, audience: 'staff' }),
     'tabs.staff-limit': setting.money({ default: 3000, min: 0, max: 100000, change, audience: 'staff' }),
@@ -93,6 +95,8 @@ export default defineModule({
     'stocktake.approve': ability({ implies: ['stock.count'] }),
     // Use the bar's panel in the till, at an outlet.
     'sale.sell': ability({ on: 'bar.outlet' }),
+    // Take some off a line at the till, with a reason, up to bar.sales.max-discount-percent.
+    'sale.discount': ability({ on: 'bar.outlet' }),
     // Sell from an outlet whose price list is restricted, such as committee prices.
     'sale.use-restricted-price-list': ability({ on: 'bar.outlet' }),
     // Close an outlet's opening; the person who opened it may close it.
@@ -228,6 +232,27 @@ export default defineModule({
         { slug: 'changed-mind', label: 'Customer changed their mind' },
         { slug: 'goodwill', label: 'Goodwill' },
         { slug: 'other', label: 'Other' },
+      ],
+    }, {
+      id: 'bar.discount-reason',
+      label: 'Reasons for discounting a bar sale',
+      terms: [
+        { slug: 'damaged', label: 'Damaged or poor serve' },
+        { slug: 'long-wait', label: 'Long wait' },
+        { slug: 'complaint', label: 'Complaint' },
+        { slug: 'end-of-stock', label: 'End of stock' },
+        { slug: 'other', label: 'Other' },
+      ],
+    }, {
+      id: 'bar.park-label',
+      label: 'Names for a parked bar sale',
+      description: 'Where a sale set aside at the till is waiting, such as a table. A sale may be numbered instead.',
+      terms: [
+        { slug: 'coming-back', label: 'Coming back' },
+        { slug: 'table-1', label: 'Table 1' },
+        { slug: 'table-2', label: 'Table 2' },
+        { slug: 'table-3', label: 'Table 3' },
+        { slug: 'table-4', label: 'Table 4' },
       ],
     }, {
       id: 'bar.write-off-reason',

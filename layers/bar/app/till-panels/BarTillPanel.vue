@@ -28,13 +28,14 @@ interface Option { key: string, label: string, deltaMinor: number, ageRestricted
 interface Group { id: string, name: string, source: 'options' | 'mixers', required: boolean, maxPicks: number, defaultKey: string | null, options: Option[] }
 interface Choice { groupId: string, key: string }
 /** One line of the basket: a size, what was picked on it, and how many. */
-interface Entry { key: string, item: Item, picks: Choice[], quantity: number, unitMinor: number, restricted: boolean }
+interface Discount { amountMinor: number, reasonTermId: string }
+interface Entry { key: string, item: Item, picks: Choice[], quantity: number, unitMinor: number, restricted: boolean, discount?: Discount }
 interface Category { id: string, name: string, colour: string | null, parentId?: string | null, items: Item[] }
 // `idTypes` and `refusalScope` arrive with the server's support for them; without them the prompt
 // asks only whether ID was checked, and a refusal says nothing of its scope.
 // `priceListStandard`, `priceListRestricted` and `priceListAllowed` say which list the till sells from
 // and whether this seller may; `ageCheck.minimumAge` is the legal age, where the server sends it.
-interface Menu { outletId: string, outlet: string, priceListId: string, priceList: string, priceListStandard?: boolean, priceListRestricted?: boolean, priceListAllowed?: boolean, tillLayout?: 'chips' | 'folders' | 'rail', favourites?: string[], allergenStatement?: string | null, categories: Category[], groups?: Group[], ageCheck: { enabled: boolean, challengeAge: number, minimumAge?: number, description: boolean, idTypes?: string[], refusalScope?: boolean }, seller?: SellerVerdict }
+interface Menu { outletId: string, outlet: string, priceListId: string, priceList: string, priceListStandard?: boolean, priceListRestricted?: boolean, priceListAllowed?: boolean, tillLayout?: 'chips' | 'folders' | 'rail', favourites?: string[], allergenStatement?: string | null, categories: Category[], groups?: Group[], ageCheck: { enabled: boolean, challengeAge: number, minimumAge?: number, description: boolean, idTypes?: string[], refusalScope?: boolean }, seller?: SellerVerdict, discount?: { allowed: boolean, maxPercent: number } }
 /** A product as one tile: its sizes, cheapest first as the server lists them. */
 interface Tile { key: string, productId: string, name: string, items: Item[], ageRestricted: boolean, fromMinor: number, choices: boolean, colour: string | null }
 interface Outlet { id: string, name: string, kind: string }
@@ -115,7 +116,18 @@ const needsAge = (i: Item, picks: Choice[]) => i.ageRestricted || picked(picks).
 const label = (i: Item) => i.variant === 'Each' ? i.product : `${i.product}, ${i.variant}`
 const detailOf = (e: Pick<Entry, 'item' | 'picks'>) => [e.item.variant === 'Each' ? null : e.item.variant, ...picked(e.picks).map(o => o.label)].filter(Boolean).join(' · ')
 const lines = computed(() => [...basket.value.values()])
-const total = computed(() => lines.value.reduce((s, l) => s + l.unitMinor * l.quantity, 0))
+// A line's amount less a seller's discount on it (BAR-17); promotions are the till's.
+const netOf = (l: Entry) => l.unitMinor * l.quantity - (l.discount?.amountMinor ?? 0)
+const total = computed(() => lines.value.reduce((s, l) => s + netOf(l), 0))
+const { data: discountReasons } = await useAPI<{ terms: { id: string, label: string }[] }>('/api/core/vocabularies/bar.discount-reason/terms', { key: 'bar:discount-reasons', default: () => ({ terms: [] }) })
+const reasonOf = (id: string) => discountReasons.value.terms.find(r => r.id === id)?.label ?? ''
+const mayDiscount = computed(() => !!menu.value?.discount?.allowed && menu.value.discount.maxPercent > 0)
+function applyDiscount(key: string, discount: Discount | null) {
+  const entry = basket.value.get(key)
+  if (!entry || props.locked) return
+  basket.value = new Map(basket.value).set(key, { ...entry, discount: discount ?? undefined })
+  send()
+}
 
 // The seller's answer to the age prompt, asked once for the basket.
 const answer = ref<'not_needed' | 'id_checked' | null>(null)
@@ -130,11 +142,11 @@ const last = ref<string | null>(null)
 // shows the sale's lines again, and paying carries on with the same bar sale.
 const KEPT = 'bar.till.basket'
 const KEEP_FOR = 2 * 60 * 60 * 1000 // not-policy: how long a basket left by a reload is brought back
-interface Kept { at: number, outletId: string, clientKey: string, lines: { variantId: string, picks: Choice[], quantity: number }[], answer: typeof answer.value, idType: string | null, refused: { at: number, reason: string } | null, avoid: string[] }
+interface Kept { at: number, outletId: string, clientKey: string, lines: { variantId: string, picks: Choice[], quantity: number, discount?: Discount }[], answer: typeof answer.value, idType: string | null, refused: { at: number, reason: string } | null, avoid: string[] }
 let restored = false
 function keep() {
   if (!menu.value) return
-  const kept: Kept = { at: Date.now(), outletId: menu.value.outletId, clientKey: clientKey.value, lines: lines.value.map(l => ({ variantId: l.item.variantId, picks: l.picks, quantity: l.quantity })), answer: answer.value, idType: idType.value, refused: refused.value, avoid: avoid.value }
+  const kept: Kept = { at: Date.now(), outletId: menu.value.outletId, clientKey: clientKey.value, lines: lines.value.map(l => ({ variantId: l.item.variantId, picks: l.picks, quantity: l.quantity, discount: l.discount })), answer: answer.value, idType: idType.value, refused: refused.value, avoid: avoid.value }
   try {
     sessionStorage.setItem(KEPT, JSON.stringify(kept))
   }
@@ -160,7 +172,7 @@ function restore(): boolean {
     const item = items.get(l.variantId)
     if (!item) continue
     const key = keyOf(item, l.picks)
-    next.set(key, { key, item, picks: l.picks, quantity: l.quantity, unitMinor: unitOf(item, l.picks), restricted: needsAge(item, l.picks) })
+    next.set(key, { key, item, picks: l.picks, quantity: l.quantity, unitMinor: unitOf(item, l.picks), restricted: needsAge(item, l.picks), discount: l.discount })
   }
   basket.value = next
   clientKey.value = kept.clientKey
@@ -218,9 +230,9 @@ function send() {
       key: l.key,
       label: l.item.product,
       // Two or more of a line say what one costs.
-      detail: [detailOf(l), l.quantity > 1 ? t('bar.desk.each', { count: l.quantity, amount: money(l.unitMinor) }) : ''].filter(Boolean).join(' · ') || undefined,
+      detail: [detailOf(l), l.quantity > 1 ? t('bar.desk.each', { count: l.quantity, amount: money(l.unitMinor) }) : '', l.discount ? t('bar.desk.discount.shown', { amount: money(l.discount.amountMinor), reason: reasonOf(l.discount.reasonTermId) }) : ''].filter(Boolean).join(' · ') || undefined,
       quantity: l.quantity,
-      amountMinor: l.unitMinor * l.quantity,
+      amountMinor: netOf(l),
       more: () => set(l, l.quantity + 1),
       fewer: () => set(l, l.quantity - 1),
     })),
@@ -251,7 +263,7 @@ function basketValue() {
   return {
     outletId: menu.value.outletId,
     clientKey: clientKey.value,
-    lines: lines.value.map(l => ({ variantId: l.item.variantId, quantity: l.quantity, ...(l.picks.length ? { choices: l.picks } : {}) })),
+    lines: lines.value.map(l => ({ variantId: l.item.variantId, quantity: l.quantity, ...(l.picks.length ? { choices: l.picks } : {}), ...(l.discount ? { discount: l.discount } : {}) })),
     expectedTotalMinor: total.value,
     ...(restricted.value && answer.value ? { ageCheck: answer.value, ...id } : {}),
   }
@@ -259,7 +271,7 @@ function basketValue() {
 // The basket as last sent, for "Add to tab" (BarTabCharge), which charges it instead of paying.
 const sentBasket = ref<Record<string, unknown> | null>(null)
 const ageUnanswered = computed(() => !!menu.value?.ageCheck.enabled && restricted.value && !answer.value)
-interface Said { outletId: string, clientKey: string, lines: { variantId: string, quantity: number, choices?: Choice[] }[], ageCheck?: typeof answer.value, idType?: string }
+interface Said { outletId: string, clientKey: string, lines: { variantId: string, quantity: number, choices?: Choice[], discount?: Discount }[], ageCheck?: typeof answer.value, idType?: string }
 /** Takes up a sale made on a linked device (linked tills): its lines, its key and its age check. */
 function adopt(value: Said) {
   if (!menu.value || value.outletId !== menu.value.outletId || !Array.isArray(value.lines)) return
@@ -270,7 +282,7 @@ function adopt(value: Said) {
     if (!item) continue
     const picks = l.choices ?? []
     const key = keyOf(item, picks)
-    next.set(key, { key, item, picks, quantity: l.quantity, unitMinor: unitOf(item, picks), restricted: needsAge(item, picks) })
+    next.set(key, { key, item, picks, quantity: l.quantity, unitMinor: unitOf(item, picks), restricted: needsAge(item, picks), discount: l.discount })
   }
   basket.value = next
   clientKey.value = value.clientKey
@@ -387,7 +399,12 @@ function set(entry: Entry, quantity: number) {
   if (!had && needsPrompt(entry, quantity)) return
   const next = new Map(basket.value)
   if (quantity <= 0) next.delete(entry.key)
-  else next.set(entry.key, { ...entry, quantity: Math.min(quantity, 99) }) // not-policy: one line's quantity, as the server caps it
+  else {
+    const capped = Math.min(quantity, 99) // not-policy: one line's quantity, as the server caps it
+    // Fewer of a discounted line never leaves more off it than it costs.
+    const discount = entry.discount && { ...entry.discount, amountMinor: Math.min(entry.discount.amountMinor, entry.unitMinor * capped) }
+    next.set(entry.key, { ...entry, quantity: capped, discount })
+  }
   basket.value = next
   if (quantity > had) last.value = entry.key
   else if (last.value === entry.key) last.value = null
@@ -434,6 +451,11 @@ watch(() => [props.modelValue, props.locked] as const, ([value], [, wasLocked]) 
 /** The seller says the refused customer has gone: the refusal stops standing and a new basket starts. */
 function newCustomer() {
   refused.value = null
+  clientKey.value = crypto.randomUUID()
+  clear()
+}
+/** A new basket with a new key, for the same customer: any refusal still stands. */
+function newSale() {
   clientKey.value = crypto.randomUUID()
   clear()
 }
@@ -743,6 +765,22 @@ watch([avoid, refused], keep, { deep: true })
           :ui="{ label: 'max-sm:sr-only' }"
           :label="avoid.length ? t('bar.desk.allergens.button-avoiding', { count: avoid.length }) : t('bar.desk.allergens.button')"
           @click="allergensOpen = true"
+        />
+        <BarTillDiscount
+          v-if="menu && mayDiscount"
+          :lines="lines.map(l => ({ key: l.key, label: label(l.item), lineMinor: l.unitMinor * l.quantity, discount: l.discount }))"
+          :max-percent="menu.discount!.maxPercent"
+          :reasons="discountReasons.terms"
+          :locked="locked || !!settling"
+          @apply="applyDiscount"
+        />
+        <BarTillPark
+          v-if="menu"
+          :outlet-id="menu.outletId"
+          :basket="settling ? null : sentBasket"
+          :locked="locked"
+          @parked="newSale"
+          @recall="adopt"
         />
         <BarTabCharge
           v-if="menu"
