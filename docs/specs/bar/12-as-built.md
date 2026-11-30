@@ -93,3 +93,8 @@ Where the build departs from, or is narrower than, parts 1 to 10. The build is t
 - **On the server.** The panel's line carries `discount: { amountMinor, reasonTermId }`. Every route that writes a basket checks it: the ability (`bar.discount.self` for a tab holder serving themselves), a current reason (`bar.discount.reason-unknown`), and the cap, rounded down to the penny (`bar.discount.over-limit`, `bar.discount.off`). The line stores `discount_minor` as the seller's discount plus any promotion's, `discount_reason_term`, and `amount_minor` net, so income is posted net. A discount already on a recalled or retried sale is not checked again, so whoever recalls a parked sale may pay it.
 - **Promotions.** The till prices promotions on the line's full unit price and caps what they take at what is left of the line.
 - A fully discounted basket totals zero and is completed with nothing to pay (BAR-20).
+
+## Bar tabs in the night report and in practice (30 November 2026)
+
+- **Night report.** The Bar section adds "Floating tabs written off" with what they owed, per currency, when any floating tab of the performance's openings was written off (`writtenOffTabs` in `takings.ts`). Staff tabs belong to no opening and are not counted.
+- **Practice.** The bar till's tab task (`tab-drink`) is now "Open a tab under a name, add a drink to it and settle it": it passes once a tab with a paid sale on it is settled.

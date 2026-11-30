@@ -143,7 +143,7 @@ describe('practising the bar till (bar.till)', () => {
     expect(await rows('SELECT count(*) AS n FROM bar_age_checks')).toEqual([{ n: 0 }])
   })
 
-  it('with tabs on, ticks a drink added to a tab, and not a tab left empty', async () => {
+  it('with tabs on, ticks a tab with a drink on it once it is settled, and not before', async () => {
     await inContext(async () => {
       const unit = createUnit()
       await changeSetting(unit.view(), 'bar.tabs.enabled', true, { reason: 'test' })
@@ -158,6 +158,11 @@ describe('practising the bar till (bar.till)', () => {
     const crisps = [...bar.items.values()].find(i => !i.ageRestricted)!
     const charged = await marked(me, 'POST', `/api/bar/tabs/${opened.body.id}/charge`, { outletId: bar.outletId, clientKey: newId('bkt'), lines: [{ variantId: crisps.variantId, quantity: 1 }], expectedTotalMinor: crisps.amountMinor })
     expect(charged.status, JSON.stringify(charged.body)).toBe(200)
+    expect(await passed(me)).toEqual([])
+    const settled = await marked(me, 'POST', '/api/payments/till/sale', { panels: [{ basket: 'bar', input: { outletId: bar.outletId, tabId: opened.body.id, expectedTotalMinor: crisps.amountMinor } }] })
+    expect(settled.status, JSON.stringify(settled.body)).toBe(200)
+    const cash = bar.offer('cash')
+    expect((await marked(me, 'POST', `/api/payments/intents/${settled.body.intentId}/attest`, { providerAccountId: cash.providerAccountId, method: 'cash', tenderedMinor: crisps.amountMinor })).status).toBe(200)
     expect(await passed(me)).toEqual(['tab-drink'])
     expect(await rows('SELECT count(*) AS n FROM bar_tabs')).toEqual([{ n: 0 }])
   })

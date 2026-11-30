@@ -18,6 +18,7 @@ import closePost from '../../server/api/bar/openings/[id]/close.post'
 import standardListener from '../../server/listeners/standard-price-list'
 import { addCategory, addOutlet, addProduct } from '../../server/catalogue'
 import { sweepTabNames } from '../../server/tab-records'
+import { writtenOffTabs } from '../../server/takings'
 import owed from '../../server/contributions/core.measure/tabs-owed'
 
 const DAY = 86_400_000 // not-policy: a test's day
@@ -129,6 +130,8 @@ describe('raising a limit and writing off (BAR-26)', () => {
     expect(await entries()).toBe(before)
     expect((await send('GET', '/api/bar/tabs/list?state=written_off', undefined, viewer)).body.rows).toMatchObject([{ id: s.tab, totalMinor: 300 }])
     expect((await send('GET', `/api/bar/tabs/${s.tab}`)).body.tab).toMatchObject({ state: 'written_off', reason: 'Left without paying' })
+    // The night report's line for the opening's performance (front-of-house.report-section/bar.ts).
+    expect(await inContext(() => writtenOffTabs({ opening }))).toEqual([{ currency: 'GBP', tabs: 1, amountMinor: 300 }])
     expect((await send('POST', `/api/bar/openings/${opening}/close`, {})).status).toBe(200)
     // No event carries the name.
     expect(await rows("SELECT count(*) AS n FROM core_events WHERE payload LIKE '%Priya%'")).toEqual([{ n: 0 }])

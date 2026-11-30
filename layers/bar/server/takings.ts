@@ -92,6 +92,14 @@ export async function openingsOf(performanceId: string): Promise<PerformanceOpen
        FROM bar_openings o JOIN bar_outlets t ON t.id = o.outlet_id WHERE o.performance_id = ? ORDER BY o.opened_at, o.id`, performanceId)
 }
 
+/** Floating tabs written off (BAR-26), with what they owed, by currency. A staff tab belongs to no opening. */
+export async function writtenOffTabs(scope: Scope): Promise<{ currency: string, tabs: number, amountMinor: number }[]> {
+  const w = where(scope)
+  return await all(
+    `SELECT t.currency, count(*) AS tabs, sum(t.total_minor) AS amountMinor FROM bar_tabs t JOIN bar_openings o ON o.id = t.opening_id
+      WHERE ${w.clause} AND t.kind = 'floating' AND t.state = 'written_off' GROUP BY t.currency ORDER BY t.currency`, w.id)
+}
+
 /** How many sales were refused. */
 export async function refusals(scope: Scope): Promise<number> {
   const w = where(scope)
