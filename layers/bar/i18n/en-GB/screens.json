@@ -860,5 +860,8 @@
   "bar.tabs.being-paid": "Being paid",
   "bar.tabs.settling": "Settling the tab for {name}, all of it in one payment.",
   "bar.tabs.stop-settling": "Not now",
-  "bar.tabs.settling-first": "Take payment for the tab for {name} first, or choose Not now."
+  "bar.tabs.settling-first": "Take payment for the tab for {name} first, or choose Not now.",
+  "bar.screens.openings-card.held.one": "{count} outlet has been open too long and cannot close itself: a payment is in hand or a floating tab is open",
+  "bar.screens.openings-card.held.other": "{count} outlets have been open too long and cannot close themselves: a payment is in hand or a floating tab is open",
+  "bar.screens.openings-card.action": "See the openings"
 }
