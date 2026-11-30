@@ -106,6 +106,8 @@ The panel has no bar tabs: a bar tab is charged and settled at the till only.
 
 **Record.** Summary strip: on hand, reorder level, pack, last cost, last counted. Tabs: Movements (a List: time, kind, quantity, location, source link, by), Sold as (the variants whose recipes use it), History.
 
+**As built (BAR-43).** S14's four stock reports are one page, the Reports tab of Stock (`/console/bar/stock/reports`, for `bar.stock.view` like the levels): for a range of days in the address (this month until one is chosen) and one location or all. Held now is today's levels valued at each item's last pack cost, whatever the days; an item with no cost shows "No cost recorded" and counts as nothing in the total. Movement runs each item from its level at the start of the first day to its level at the end of the last, by kind (delivered, sold less refunds that returned stock, written off, counted or corrected, moved between locations), so a range that ends today closes on the level table. Written off is by reason and item, and Counts approved lists each count approved in the range with how many items differed and the variance it recorded; the variance by item is on the count itself. CSV export of these reports is not built yet.
+
 ## S9. Deliveries
 
 A Form page: location, supplier (from the list), delivery note number, then lines: search a stock item, packs, loose units, pack cost (optional). A draft saves as it goes. The save bar reads "Receive 14 lines into Cellar". After receipt the delivery is a read-only record with links to its movements.
