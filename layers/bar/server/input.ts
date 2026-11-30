@@ -110,8 +110,11 @@ export const setupInput = z.object({
 }).strict().superRefine((v, ctx) => uniqueSizes(v.sizes, ctx))
 export type SetupInput = z.infer<typeof setupInput>
 
-/** Opening a floating bar tab under a name at an outlet (BAR-24). */
-export const openTabInput = z.object({ outletId: id, name }).strict()
+/** Where a floating tab's receipt goes (BAR-28): typed by staff, never taken as a verified address. */
+export const receiptEmail = z.string().trim().max(254).pipe(z.email()) // not-policy: the longest address mail allows
+
+/** Opening a floating bar tab under a name at an outlet (BAR-24), with an address for its receipt. */
+export const openTabInput = z.object({ outletId: id, name, email: receiptEmail.optional() }).strict()
 
 /** A staff tab for a person picked with the core's person picker, opened if they have none. */
 export const staffTabInput = z.object({ accountId: id }).strict()

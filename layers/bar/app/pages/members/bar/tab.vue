@@ -1,9 +1,11 @@
 <!-- My bar tab (S18, BAR-27), for bar.tab.hold on the holder's own phone: what I owe against my limit and
      for how long, adding to it at a self-service outlet, and what is on it, newest first. The address
-     may name the outlet (?outlet=), which survives sign-in. It is paid at the bar. -->
+     may name the outlet (?outlet=), which survives sign-in. It is paid at the bar. Beneath, floating tabs
+     whose receipt went to one of my verified addresses (BAR-28). -->
 <script setup lang="ts">
 interface Sale { reference: string, at: number, totalMinor: number, state: string, selfServed: number, items: string | null }
-interface Mine { enabled: boolean, tab: { id: string, state: string, totalMinor: number, limitMinor: number | null, openedAt: number } | null, sales: Sale[], outlets: { id: string, name: string }[] }
+interface Past { id: string, outlet: string | null, state: string, totalMinor: number, openedAt: number, closedAt: number | null }
+interface Mine { enabled: boolean, tab: { id: string, state: string, totalMinor: number, limitMinor: number | null, openedAt: number } | null, sales: Sale[], outlets: { id: string, name: string }[], history: Past[] }
 
 const { t } = useT()
 const route = useRoute()
@@ -94,6 +96,24 @@ async function added(owes: number) {
                 :description="[dateTime(s.at), s.selfServed ? t('bar.screens.tab.self-served') : t('bar.my-tab.served')].join(' · ')"
               >
                 <span class="text-sm font-medium tabular-nums">{{ money(s.totalMinor) }}</span>
+              </RecordListItem>
+            </RecordList>
+          </PageSection>
+          <PageSection
+            v-if="d.history.length"
+            :title="t('bar.my-tab.history')"
+          >
+            <RecordList
+              flush
+              :label="t('bar.my-tab.history')"
+            >
+              <RecordListItem
+                v-for="h in d.history"
+                :key="h.id"
+                :name="h.outlet ?? t('bar.navigation.my-tab.label')"
+                :description="[dateTime(h.closedAt ?? h.openedAt), t(`bar.screens.tabs.states.${h.state}`)].join(' · ')"
+              >
+                <span class="text-sm font-medium tabular-nums">{{ money(h.totalMinor) }}</span>
               </RecordListItem>
             </RecordList>
           </PageSection>

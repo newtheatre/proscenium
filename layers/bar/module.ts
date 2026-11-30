@@ -150,9 +150,19 @@ export default defineModule({
   },
 
   contributes: {
-    // A staff tab's holder, reminded of an old unpaid tab (BAR-27); the person who started an opening
-    // the task closed (BAR-21), in their inbox only.
+    // A floating tab's receipt to the address typed for it (BAR-28); a staff tab's holder, reminded of an
+    // old unpaid tab (BAR-27); the person who started an opening the task closed (BAR-21), inbox only.
     'core.notification-type': [{
+      id: 'bar.tab-receipt',
+      category: 'transactional' as const,
+      side: 'audience' as const,
+      channels: ['email' as const],
+      variables: { outlet: 'text' as const, day: 'text' as const, items: 'text' as const, total: 'text' as const },
+      wording: { 'en-GB': {
+        subject: 'Your receipt from {{ outlet }}',
+        body: 'Thank you for paying your tab at **{{ outlet }}** on {{ day }}.\n\n{{ items }}\n\n**Total paid: {{ total }}**',
+      } },
+    }, {
       id: 'bar.staff-tab-reminder',
       category: 'transactional' as const,
       side: 'members' as const,
@@ -178,9 +188,13 @@ export default defineModule({
       } },
     }],
     'core.merge-handler': [{ id: 'bar.staff-tabs', file: 'staff-tabs' }],
+    // Floating tabs found by the digest of one of the person's verified addresses (BAR-28): no account
+    // column names them, so the bar finds them for the download and the erasure itself.
+    'core.export-contributor': [{ id: 'bar.tabs', file: 'tabs' }],
+    'core.erasure-handler': [{ id: 'bar.tabs', file: 'tabs' }],
     // The bar's line of the privacy notice's "what we hold" table (/policies/privacy).
     'core.privacy-record': [
-      { id: 'bar.tabs', holds: 'The name a bar tab is kept under, and who holds a staff tab', why: 'To know whose tab it is and who owes it', basis: 'Our legitimate interests in being paid for what we sell', keptFor: 'bar.retention.tab-names', order: 310 },
+      { id: 'bar.tabs', holds: 'The name a bar tab is kept under, who holds a staff tab, and the address a tab\'s receipt goes to until it is sent', why: 'To know whose tab it is and who owes it', basis: 'Our legitimate interests in being paid for what we sell', keptFor: 'bar.retention.tab-names', order: 310 },
       { id: 'bar.age-checks', holds: 'That a sale at the bar was refused because of age', why: 'Licensing good practice expects a record of refusals', basis: 'Our legitimate interests in selling alcohol responsibly', keptFor: 'bar.retention.age-checks', order: 300 },
     ],
     'core.vocabulary': [{

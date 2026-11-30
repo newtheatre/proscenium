@@ -6,6 +6,7 @@ import { all, can, first, refuse, requireAbility, useContext, useSetting, type A
 import { accountScopeSql } from '#kit/accounts'
 import { menu, priceLists, type Menu } from './catalogue'
 import { writeBasket } from './selling'
+import { receiptHistory } from './tab-history'
 import { putOnTab, refuseFull, requireTabs, staffTabOf, type TabState } from './tabs'
 
 const id = z.string().min(1).max(64) // not-policy: an id's length
@@ -23,7 +24,7 @@ async function selfOutlet(outletId: string): Promise<void> {
   if (!(await selfOutlets()).some(o => o.id === outletId)) refuse(NOT_SELF.code, NOT_SELF.reason, { status: 409, remedy: NOT_SELF.remedy })
 }
 
-/** The holder's live staff tab, what is on it, and where they may serve themselves. */
+/** The holder's live staff tab, what is on it, where they may serve themselves, and tabs paid with a receipt. */
 export async function myTab(actor: Actor) {
   const tab = await first<{ id: string, state: string, totalMinor: number, limitMinor: number | null, openedAt: number }>(
     `SELECT id, state, total_minor AS totalMinor, limit_minor AS limitMinor, opened_at AS openedAt FROM bar_tabs
@@ -40,7 +41,7 @@ export async function myTab(actor: Actor) {
         tab.id,
       )
     : []
-  return { enabled: !!await useSetting('bar.tabs.enabled'), tab, sales, outlets: await selfOutlets() }
+  return { enabled: !!await useSetting('bar.tabs.enabled'), tab, sales, outlets: await selfOutlets(), history: await receiptHistory(actor.accountId!) }
 }
 
 /** What a self-service outlet offers the holder, at a list they may use; restricted drinks only if the setting allows. */

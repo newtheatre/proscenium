@@ -13,7 +13,8 @@
      on, and the register ties the refusal to it) or the whole sale. A refusal can also be recorded
      with nothing in the sale. -->
 <script setup lang="ts">
-import { createReusableTemplate } from '@vueuse/core'
+import { createReusableTemplate, watchDebounced } from '@vueuse/core'
+import { receiptEmail } from '../../server/input'
 import { answerVerdict, itemVerdict, type AllergenFacts, type Verdict } from '../../shared/allergen-verdict'
 import { matrixAnswer } from '../../shared/allergen-matrix'
 
@@ -177,12 +178,27 @@ function undoLast() {
 }
 // A bar tab being settled (BAR-25) stands in the panel instead of a basket: the till shows its lines
 // from the server's summary and takes one payment for its whole total.
-const settling = ref<{ id: string, name: string | null, totalMinor: number } | null>(null)
-function settleTab(tab: { id: string, name: string | null, totalMinor: number }) {
+const settling = ref<{ id: string, kind: 'staff' | 'floating', name: string | null, totalMinor: number } | null>(null)
+// A floating tab's receipt address (BAR-28) goes with the settle once it is a valid one.
+const receiptTo = ref('')
+function settleValue() {
+  const tab = settling.value!
+  const typed = receiptTo.value.trim()
+  const email = tab.kind === 'floating' && receiptEmail.safeParse(typed).success ? typed : undefined
+  return { outletId: menu.value!.outletId, tabId: tab.id, expectedTotalMinor: tab.totalMinor, ...(email ? { email } : {}) }
+}
+watchDebounced(receiptTo, () => {
+  if (!settling.value || !menu.value || props.locked) return
+  const value = settleValue()
+  lastSaid = JSON.stringify(value)
+  emit('update:modelValue', value)
+}, { debounce: 300 })
+function settleTab(tab: { id: string, kind: 'staff' | 'floating', name: string | null, totalMinor: number }) {
   if (!menu.value) return
   clear()
   settling.value = tab
-  const value = { outletId: menu.value.outletId, tabId: tab.id, expectedTotalMinor: tab.totalMinor }
+  receiptTo.value = ''
+  const value = settleValue()
   lastSaid = JSON.stringify(value)
   emit('receipt', { lines: [], note: { text: t('bar.tabs.settling', { name: tab.name ?? '' }), icon: 'i-lucide-notebook-pen', action: { label: t('bar.tabs.stop-settling'), run: stopSettling } }, added: null })
   emit('update:modelValue', value)
@@ -761,6 +777,10 @@ watch([avoid, refused], keep, { deep: true })
       role="status"
     />
 
+    <BarTabReceiptEmail
+      v-if="settling?.kind === 'floating'"
+      v-model="receiptTo"
+    />
     <template v-if="menu">
       <DefineTile v-slot="{ tile }">
         <div class="relative h-full">

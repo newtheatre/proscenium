@@ -943,5 +943,10 @@
   "bar.my-tab.being-paid": "Your tab is being paid at the bar. You can add to it again once that is done.",
   "bar.my-tab.on-it": "On my tab",
   "bar.my-tab.nothing": "Nothing is on your tab.",
-  "bar.my-tab.served": "Served at the bar"
+  "bar.my-tab.served": "Served at the bar",
+  "bar.tabs.receipt.label": "Email for a receipt (optional)",
+  "bar.tabs.receipt.placeholder": "name@example.com",
+  "bar.tabs.receipt.help": "The receipt is emailed when the tab is paid, then the address is deleted.",
+  "bar.tabs.receipt.wrong": "That is not an email address.",
+  "bar.my-tab.history": "Tabs you paid with a receipt"
 }
