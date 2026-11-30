@@ -9,4 +9,5 @@ export default defineRoute({ ability: 'bar.sale.view', rateLimit: 'default', inp
   rows: await listSales(input),
   outlets: (await outlets()).map(o => ({ id: o.id, name: o.name })),
   openings: (await can(actor, 'bar.opening.manage')).allowed ? await listOpenings() : [],
+  canExport: (await can(actor, 'bar.report.export')).allowed,
 }))

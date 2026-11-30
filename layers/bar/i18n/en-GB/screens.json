@@ -850,5 +850,9 @@
   "bar.tabs.new.open": "Open tab",
   "bar.tabs.new.open-and-add": "Open and add {total}",
   "bar.tabs.added": "Added to the tab for {name}. It now owes {total}.",
-  "bar.tabs.opened": "Tab opened for {name}."
+  "bar.tabs.opened": "Tab opened for {name}.",
+  "bar.screens.sales.export": "Export",
+  "bar.screens.age-checks.export": "Licensing export",
+  "bar.screens.age-checks.export-help": "A CSV file for the days you choose: when each outlet opened and closed, every refusal with the product and reason, the register's checks, and how many age-restricted products were sold each day. It names no one.",
+  "bar.screens.age-checks.export-download": "Download"
 }

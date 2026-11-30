@@ -1,11 +1,12 @@
 <!-- The refusals register (S15): every age check and every refusal, newest first, filtered by day,
      outlet and outcome, with the managers' signatures above. Rows are read only, except that someone
-     who signs the register may erase a description of a person refused. -->
+     who signs the register may erase a description of a person refused. The licensing export takes a
+     range of days to a CSV file (BAR-44). -->
 <script setup lang="ts">
 type Outcome = 'not_needed' | 'id_checked' | 'self_attested' | 'refused'
 interface Row { id: string, at: number, outlet: string, outcome: Outcome, reason: string | null, product: string | null, scope: 'restricted' | 'all' | null, idType: string | null, by: string, sale: string | null, description: string | null }
 interface Review { id: string, outlet: string | null, fromDay: string, toDay: string, refusals: number, by: string, at: number }
-interface Register { rows: Row[], reviews: Review[], nextReview: { fromDay: string, toDay: string }, outlets: { id: string, name: string }[], canReview: boolean, describing: boolean, ages: { minimum: number, challenge: number } }
+interface Register { rows: Row[], reviews: Review[], nextReview: { fromDay: string, toDay: string }, outlets: { id: string, name: string }[], canReview: boolean, canExport: boolean, describing: boolean, ages: { minimum: number, challenge: number } }
 
 const { t } = useT()
 const route = useRoute()
@@ -118,6 +119,8 @@ async function sign() {
   }
 }
 const days = (r: Review) => dayRange(r.fromDay, r.toDay)
+// The licensing export's days: the register's filter when one is set, else the days a check would cover next.
+const exportDays = computed(() => range.value.start ? range.value : { start: data.value?.nextReview.fromDay ?? '', end: data.value?.nextReview.toDay ?? '' })
 </script>
 
 <template>
@@ -126,6 +129,10 @@ const days = (r: Review) => dayRange(r.fromDay, r.toDay)
     :description="t('bar.screens.age-checks.description-page')"
   >
     <template #primary>
+      <BarLicensingExport
+        v-if="data?.canExport"
+        :days="exportDays"
+      />
       <UButton
         v-if="data?.canReview"
         icon="i-lucide-signature"

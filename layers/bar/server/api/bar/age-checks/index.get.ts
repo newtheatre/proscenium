@@ -10,6 +10,7 @@ export default defineRoute({ ability: 'bar.age-check.view', rateLimit: 'default'
   nextReview: await nextReviewDays(),
   outlets: (await outlets()).map(o => ({ id: o.id, name: o.name })),
   canReview: (await can(actor, 'bar.age-check.review')).allowed,
+  canExport: (await can(actor, 'bar.report.export')).allowed,
   describing: await useSetting('bar.age-check.description') as boolean,
   // The legal age and the age ID is asked from, for the line under the filters.
   ages: await ageCheckSettings().then(a => ({ minimum: a.minimumAge, challenge: a.challengeAge })),

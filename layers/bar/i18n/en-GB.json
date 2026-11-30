@@ -124,6 +124,7 @@
   "bar.settings.retention.tab-names.help": "After this, the name and any address on a closed tab are erased. The amounts stay.",
   "bar.abilities.tab.open.label": "Open bar tabs and add to them at the till",
   "bar.abilities.report.view.label": "See bar takings in Reports",
+  "bar.abilities.report.export.label": "Download bar sales and the licensing file",
   "bar.measures.takings": "Bar takings",
   "bar.measures.takings.help": "What paid bar sales brought in, less refunds, on the night of the bar's opening.",
   "bar.measures.items-sold": "Bar items sold",

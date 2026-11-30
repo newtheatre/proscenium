@@ -99,7 +99,7 @@ export interface SaleRow { reference: string, at: number, outlet: string, items:
 const PAGE = 100 // not-policy: one screen of sales
 
 /** Bar sales, newest first. */
-export async function listSales(filters: z.infer<typeof salesFilters>): Promise<SaleRow[]> {
+export async function listSales(filters: z.infer<typeof salesFilters>, limit = PAGE): Promise<SaleRow[]> {
   const q = filters.q ? `%${filters.q.toUpperCase()}%` : null
   return await all<SaleRow>(
     `SELECT s.reference, s.created_at AS at, t.name AS outlet, s.total_minor AS totalMinor, ${STATE} AS state,
@@ -109,7 +109,7 @@ export async function listSales(filters: z.infer<typeof salesFilters>): Promise<
       WHERE (? IS NULL OR s.reference LIKE ?) AND (? IS NULL OR o.outlet_id = ?) AND (? IS NULL OR ${STATE} = ?) AND (? IS NULL OR s.opening_id = ?)
         AND (? IS NULL OR EXISTS (SELECT 1 FROM bar_sale_reversals r JOIN bar_sale_lines l ON l.id = r.sale_line_id WHERE l.sale_id = s.id AND r.state <> 'failed'))
       ORDER BY s.created_at DESC, s.id DESC LIMIT ?`,
-    q, q, filters.outlet ?? null, filters.outlet ?? null, filters.state ?? null, filters.state ?? null, filters.opening ?? null, filters.opening ?? null, filters.refunded ?? null, PAGE,
+    q, q, filters.outlet ?? null, filters.outlet ?? null, filters.state ?? null, filters.state ?? null, filters.opening ?? null, filters.opening ?? null, filters.refunded ?? null, limit,
   )
 }
 
