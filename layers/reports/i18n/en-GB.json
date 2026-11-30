@@ -293,5 +293,6 @@
   "reports.record-tabs.production.label": "Numbers",
   "reports.numbers.open": "Open in Reports",
   "reports.numbers.none": "No numbers for this production",
-  "reports.numbers.none-description": "Ticket sales and attendance show here when Box office is on."
+  "reports.numbers.none-description": "Ticket sales and attendance show here when Box office is on.",
+  "reports.unavailable.not-broken-down": "This figure is not broken down this way; its total is in the Total row."
 }

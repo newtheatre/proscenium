@@ -77,6 +77,8 @@ export default defineModule({
         period: z.enum(PERIOD_RULES),
         breakdown: z.string().optional(),
         figures: z.array(z.string().regex(KEY)).min(1).max(12), // not-policy: a ready-made report's width
+        // Another module's figures that join only where that module is on (K4), such as Budgets' on Per-show finance.
+        extraFigures: z.array(z.string().regex(KEY)).max(6).optional(), // not-policy: a ready-made report's width
         chart: z.enum(['bar', 'line']).optional(),
         ability: z.string(),
         order: z.number().int().optional(),
