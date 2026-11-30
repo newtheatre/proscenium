@@ -97,8 +97,7 @@ if (moved || prefix !== props.prefix) await navigateTo(`/${prefix}/${moved ?? pr
 const production = computed(() => (data.value && !('moved' in data.value) ? data.value : null))
 const { word } = usePublicWords(() => production.value?.wording)
 // VL5: a page with a player lets frames come only from those players' origins; other pages add nothing.
-const frames = [...new Set((production.value?.performances ?? []).flatMap(p => p.video?.playable ? [p.video.origin] : []))]
-if (import.meta.server && frames.length) useResponseHeader('content-security-policy').value = `frame-src 'self' ${frames.join(' ')}`
+useVideoFrames((production.value?.performances ?? []).flatMap(p => p.video?.playable ? [p.video.host] : []))
 const creditLines = computed(() => production.value?.lines?.some(l => l.placement === 'credits') ?? false)
 const priceLine = computed(() => production.value?.price ? priceSummary(production.value.price, t) : '')
 

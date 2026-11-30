@@ -212,3 +212,12 @@ Training contributes `core.calendar-feed` as `training.sessions` (`server/contri
 - **`training.quiz-locked`** (topic `training.records`, can be switched off) goes once, with the failed attempt that uses the last try, and says when the next try opens: the oldest failure counted plus `retry_after`, in the theatre's time zone.
 - **`training.quiz-allowance`** (cannot be switched off) goes when a trainer allows another try.
 - The quiz's state now also carries `oldestFailAt`, the time of the oldest failure still counted.
+
+## Practice mode opens through a course (TR-58), 30 November 2026
+
+Training declares the fact `training.practice-open` on Practice's record type `core.practice-scenario` (`server/facts/practice-open.ts`), and maps it to `core.practice.use` by default, so learners who follow a lesson's practice link are let in.
+
+- **Who holds it for scenario X.** Whoever may view courses (`training.course.view`) while a live course's live version has a lesson with a practice section naming X; a trainer of such a course; or someone with a current training record, awarded under a version that named X, of a course still live. A course in preparation or retired opens nothing, and a newer version that drops X stops opening it except through records awarded under a version that named it.
+- **Deviation.** The fact has no holders list: nothing asks who may practise a scenario.
+
+`tests/integration/practice-open.test.ts` covers viewers, courses in preparation and retired, trainers, records and a version that drops the scenario.

@@ -16,7 +16,7 @@ export default defineModule({
   since: '0.1.0',
   stability: 'experimental',
   requires: ['finance'],
-  uses: ['front-of-house'],
+  uses: ['front-of-house', 'reports'],
 
   settings: defineSettings('payments', {
     'attempts.answer-within': setting.duration({ default: '3m', min: '1m', max: '30m', change, audience: 'staff' }),
@@ -145,6 +145,9 @@ export default defineModule({
   signing: [{ purpose: 'payments.handoff', rotateEvery: '90d', keepFor: '2d' }],
 
   contributes: {
+    // Figures for Reports (REP-20): money taken and refunded, by how it was paid and the till.
+    'core.measure': [{ id: 'payments.takings', file: 'takings' }, { id: 'payments.refunds-paid', file: 'refunds-paid' }],
+    'reports.key': [{ id: 'payments.method-account', file: 'method-account' }, { id: 'payments.till', file: 'till' }],
     'finance.system-account': [
       { id: 'cash', name: 'Cash in tills', kind: 'asset' },
       { id: 'card-clearing', name: 'Card clearing', kind: 'asset', scoped: true },
