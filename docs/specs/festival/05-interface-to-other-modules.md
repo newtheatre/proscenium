@@ -58,7 +58,7 @@ Exported from `layers/festival/server/services.ts` for any module that lists `fe
 | `core.erasure-handler` | core | Delete plan entries; clear `artist_account_id`; anonymise `author_name` on notes |
 | `core.record-resolver` | core | Names and links for `festival.festival` and `festival.work` |
 | `core.health-check` | core | `festival.days-outside-season` (FS-6); `festival.no-columns` (an announced festival with no column shown) |
-| `core.measure` | core (Reports' contract) | `festival.planners` (distinct people with a plan, by festival or day); `festival.stars` (sum, by performance, production, collection, space, day) |
+| `core.measure` | core (Reports' contract) | `festival.planners` (distinct people with a plan, by festival, collection or day); `festival.stars` (sum, by performance, production, season, collection, venue, space, day) |
 | `reports.report` | Reports | `festival.attendance-return`: scope season, rows day by space, columns `box-office.headcount-in`, `box-office.walk-ups`, `festival.stars`; the figure a festival gives its funder |
 | `companies.engagement-panel` | Companies (*agreed*) | `festival.information`: festival days, the act's slots on the timetable, map, visitor information; applies when the engagement's season is a festival |
 | `programme-planning.board-days` | Programme planning (*agreed*) | Reader: season id to festival days and labels, or nothing |

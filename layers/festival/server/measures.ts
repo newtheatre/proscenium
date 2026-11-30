@@ -4,8 +4,8 @@ import { sql, type SQL } from 'drizzle-orm'
 import { useDb, type Breakdown, type MeasureQuery, type MeasureRow } from '#kit'
 import { keyColumn, measuredPerformances, type PerformanceBreakdown } from '#modules/core'
 
-export const STAR_KEYS: Breakdown[] = ['performance', 'production', 'season', 'venue', 'space', 'day']
-export const PLANNER_KEYS: Breakdown[] = ['season', 'day']
+export const STAR_KEYS: Breakdown[] = ['performance', 'production', 'season', 'collection', 'venue', 'space', 'day']
+export const PLANNER_KEYS: Breakdown[] = ['season', 'collection', 'day']
 export const ABILITY = 'festival.attendance.view'
 const NONE = 'none'
 

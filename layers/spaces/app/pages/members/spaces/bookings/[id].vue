@@ -4,6 +4,7 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
 import type { BookingState } from '../../../../../shared/states'
+import type { BookingLink } from '../../../../../shared/booking-link'
 
 interface Brief { id: string, bookableName: string, startsAt: number, endsAt: number }
 interface Booking {
@@ -30,6 +31,7 @@ interface Booking {
   change: Brief | null
   replaces: Brief | null
   history: { kind: string, at: number, note: string | null, byBooker: boolean }[]
+  links: BookingLink[]
 }
 
 const { t } = useT()
@@ -69,28 +71,28 @@ async function saveDetails() {
 }
 
 const cancelling = ref(false)
-const cancelState = reactive({ note: '' })
 const detailsEl = useFormRef('detailsEl')
-const cancelEl = useFormRef('cancelEl')
 const byStaff = computed(() => !data.value?.own)
+// A booking held for something already agreed, such as a confirmed hire, says so before it goes.
+const agreed = computed(() => (b.value?.links ?? []).filter(l => l.agreed).map(l => t('spaces.booking-page.linked-agreed-own', { what: l.what })))
 async function cancel() {
   refusal.value = null
-  if (!byStaff.value) {
-    const ok = await confirm({ verb: t('spaces.booking-page.cancel'), thing: b.value!.title, consequence: t('spaces.booking-page.cancel-consequence'), button: t('spaces.booking-page.cancel-button') })
-    if (!ok) return
-    return send()
+  if (byStaff.value) {
+    cancelling.value = true
+    return
   }
-  cancelState.note = ''
-  cancelling.value = true
-}
-async function send() {
+  const consequence = [...agreed.value, t('spaces.booking-page.cancel-consequence')].join(' ')
+  const ok = await confirm({ verb: t('spaces.booking-page.cancel'), thing: b.value!.title, consequence, button: t('spaces.booking-page.cancel-button') })
+  if (!ok) return
   try {
-    const { late } = await $api<{ late: boolean }>(`/api/spaces/bookings/${id.value}/cancel`, { method: 'POST', body: { note: cancelState.note.trim() || null } })
-    cancelling.value = false
-    toast.add({ title: t(late ? 'spaces.booking-page.cancelled-late' : 'spaces.booking-page.cancelled'), color: 'success' })
-    await refresh()
+    const { late } = await $api<{ late: boolean }>(`/api/spaces/bookings/${id.value}/cancel`, { method: 'POST', body: { note: null } })
+    await cancelled(late)
   }
   catch (e) { refusal.value = toRefusal(e) }
+}
+async function cancelled(late: boolean) {
+  toast.add({ title: t(late ? 'spaces.booking-page.cancelled-late' : 'spaces.booking-page.cancelled'), color: 'success' })
+  await refresh()
 }
 async function withdraw() {
   refusal.value = null
@@ -207,6 +209,10 @@ const HISTORY_KINDS = ['requested', 'confirmed', 'declined', 'withdrawn', 'expir
               icon="i-lucide-link"
               :title="t('spaces.booking-page.elsewhere')"
             />
+            <SpacesBookingLinks
+              :links="b.links"
+              :own="data?.own"
+            />
             <UAlert
               v-if="b.change"
               color="warning"
@@ -272,6 +278,7 @@ const HISTORY_KINDS = ['requested', 'confirmed', 'declined', 'withdrawn', 'expir
       v-if="b"
       v-model:open="moving"
       :booking="b"
+      :own="data?.own"
       @moved="moved"
     />
 
@@ -332,50 +339,11 @@ const HISTORY_KINDS = ['requested', 'confirmed', 'declined', 'withdrawn', 'expir
       </template>
     </UModal>
 
-    <UModal
+    <SpacesCancelBooking
+      v-if="b"
       v-model:open="cancelling"
-      :title="t('spaces.booking-page.cancel-for', { name: b?.bookedForName ?? '' })"
-    >
-      <template #body>
-        <UForm
-          id="spaces-booking-cancel"
-          ref="cancelEl"
-          :state="cancelState"
-          :validate="() => needs({ note: cancelState.note })"
-          class="space-y-4"
-          novalidate
-          @submit="send"
-        >
-          <UFormField
-            :label="t('spaces.booking-page.cancel-note')"
-            name="note"
-            :help="t('spaces.booking-page.cancel-note-help')"
-            required
-          >
-            <UTextarea
-              v-model="cancelState.note"
-              :rows="3"
-              :maxlength="500"
-            />
-          </UFormField>
-          <RefusalNotice :refusal="refusal" />
-        </UForm>
-      </template>
-      <template #footer>
-        <UButton
-          type="submit"
-          form="spaces-booking-cancel"
-          color="error"
-          :loading="cancelEl?.loading"
-          :label="t('spaces.booking-page.cancel-button')"
-        />
-        <UButton
-          color="neutral"
-          variant="ghost"
-          :label="t('spaces.booking-page.keep')"
-          @click="cancelling = false"
-        />
-      </template>
-    </UModal>
+      :booking="b"
+      @cancelled="cancelled"
+    />
   </div>
 </template>

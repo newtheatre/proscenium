@@ -94,6 +94,16 @@ Integration tests: `layers/communications/tests/integration/health.test.ts`.
 - **The question a source answers about one account.** The audience-source contract gains an optional `includes(params, accountId)`. Sources built with `accountsSource` (members, role holders, ability holders, a production's team) answer it from the same list they page; a list's subscribers and Box office's two ticket-holder sources answer it with one query. A source without it, such as Fundraising's donors today, is walked page by page, at most 40 pages (20,000 people); past that the list is not shown.
 - **What My account shows.** Each active automatic list on a side the person has, whose source is on and chooses them, appears among their lists with "You are on this list because of who you are, not because you joined. Turn it off to stop receiving it." and a switch. A list whose source is gone, or that does not choose them, is not shown.
 - **Opting out and back in.** Off writes the unsubscribed row and a withdrawn record, as before. On, for an automatic list, removes that row and writes a granted record from the account, so the source alone decides again. Joining an automatic list any other way is still refused.
-- **Still to come.** The image block.
+- **Still to come.** The image block (the next section).
 
 Integration tests: `layers/communications/tests/integration/mine.test.ts` (automatic lists, the walk), `layers/box-office/tests/integration/ticket-holders.test.ts` (`includes`).
+
+## The image block (part 3, "Content"), 30 November 2026
+
+- **In the body.** A line `::image <file id>` is the image block. "Add an image" under the message opens a window: a PNG, JPEG or WebP picture and its description, both required. The picture is uploaded to the notice's public slot `communications.campaign-image` (core's image limit, cleaned and checked like any upload), put to use by `POST /api/communications/campaigns/:id/images` while the notice is a draft, and the line is added at the end of the message for the writer to move.
+- **Checks.** A `::image` line that names no file, or a file that is not one of this notice's own images, ready and described, fails the content checks (`image`), in the editor, before a test and on leaving draft. Any other `::` line is still an unknown block.
+- **How it is drawn.** Core's renderer gained `{{ image name }}`: a paragraph of its own, drawn as a full-width image at the site's public address with its description as alt text, and as `[description]` in plain text and the inbox. Communications turns each image line into one when the notice is previewed or sent, so the preview and the email agree. An image whose address is not https, or that has no description, draws nothing.
+- **Still to come.** Nothing from this slice's list. Production card, performance list and before-you-come come with mailings.
+
+Integration tests: `layers/communications/tests/integration/campaigns.test.ts` (the image block). Unit tests: `layers/communications/tests/unit/content.test.ts`, `layers/core/tests/unit/domain.test.ts` (the renderer).
+

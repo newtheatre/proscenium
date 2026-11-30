@@ -8,6 +8,7 @@ import { accountLabel } from '#modules/core'
 import { accountsOf, listTaxCodes } from '#modules/finance'
 import { draftFields, lineNet, lineTax, type DraftInput } from '../shared/invoices'
 import { lines as lineTable } from './db/schema'
+import { partyTerms } from './parties'
 import { defaultSeries } from './series'
 
 export type InvoiceState = 'draft' | 'submitted' | 'open' | 'closed'
@@ -168,15 +169,16 @@ export async function createDraft(unit: UnitView, actor: Actor, raw: DraftInput)
   const series = await defaultSeries('invoice')
   if (!series) refuse('invoicing.series.none', 'There is no invoice series to number it from.', { status: 409, remedy: 'Make one under Admin, Modules, Invoices.' })
   const party = await partyOf(input)
+  const terms = await partyTerms(party.module, party.id)
   const worked = await work(input, party.taxCode)
   const id = newId('ivc')
   const at = nowMs()
   unit.add({
     sql: `INSERT INTO invoicing_invoices (id, direction, kind, series_id, party_module, party_id, party_account_id, bill_to_name, bill_to_address, bill_to_email,
-      tax_number, reference, supplied_on, currency, net_minor, tax_minor, total_minor, state, notes, internal_note, created_by, created_at, updated_at)
-      VALUES (?, 'out', 'invoice', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?)`,
-    params: [id, series!.id, party.module, party.id, party.accountId, party.name, party.address, party.email, input.taxNumber, input.reference, input.suppliedOn ?? null,
-      await useSetting('core.locale.currency'), worked.netMinor, worked.taxMinor, worked.netMinor + worked.taxMinor, input.notes, input.internalNote, actor.accountId ?? null, at, at],
+      tax_number, reference, supplied_on, currency, net_minor, tax_minor, total_minor, state, notes, internal_note, reminders_on, created_by, created_at, updated_at)
+      VALUES (?, 'out', 'invoice', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?)`,
+    params: [id, series!.id, party.module, party.id, party.accountId, party.name, party.address, party.email, input.taxNumber, input.reference || terms.standingReference, input.suppliedOn ?? null,
+      await useSetting('core.locale.currency'), worked.netMinor, worked.taxMinor, worked.netMinor + worked.taxMinor, input.notes, input.internalNote, terms.sendReminders ? 1 : 0, actor.accountId ?? null, at, at],
   })
   writeLines(unit, id, worked)
   unit.audit({ action: 'create', record: ['invoicing.invoice', id], detail: { totalMinor: worked.netMinor + worked.taxMinor } })

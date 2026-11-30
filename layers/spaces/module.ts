@@ -69,6 +69,8 @@ export default defineModule({
   points: {
     // SP-50: another module's records bookable as resources.
     'spaces.resource-origin': point({ kind: 'code', contract: 'resource-origin' }),
+    // What another module holds a booking for, such as a company's hire: shown on the booking, warned before it changes.
+    'spaces.booking-link': point({ kind: 'code', contract: 'booking-link' }),
   },
 
   tables,

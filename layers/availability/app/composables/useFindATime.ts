@@ -21,7 +21,7 @@ export interface Found {
   best: Slot[]
   under18: Under18
 }
-export interface Choices { groupIds: string[], period: { start: string, end: string }, hoursFrom: string, hoursTo: string, length: number, spaceIds: string[], roomOptional: boolean, must: string[] }
+export interface Choices { groupIds: string[], accountIds: string[], period: { start: string, end: string }, hoursFrom: string, hoursTo: string, length: number, spaceIds: string[], roomOptional: boolean, must: string[] }
 
 const PHONE_DAYS = 3 // not-policy: spec part 5, a phone shows few days
 const WEEK_DAYS = 7 // not-policy: a week
@@ -33,6 +33,7 @@ export async function useFindATime() {
   const o = options.data
   const choices = reactive<Choices>({
     groupIds: [],
+    accountIds: [],
     period: { start: o.value?.today ?? '', end: o.value ? addDays(o.value.today, WEEK_DAYS - 1) : '' },
     hoursFrom: o.value?.grid.dayStarts ?? '09:00',
     hoursTo: o.value?.grid.dayEnds === '23:59' ? '23:30' : o.value?.grid.dayEnds ?? '23:00',
@@ -51,7 +52,7 @@ export async function useFindATime() {
     try {
       found.value = await $api<Found>('/api/availability/find', {
         method: 'POST',
-        body: { groupIds: choices.groupIds, accountIds: [], must: choices.must, from: choices.period.start, to: choices.period.end, hoursFrom: choices.hoursFrom, hoursTo: choices.hoursTo, length: choices.length, spaceIds: choices.spaceIds, roomOptional: choices.roomOptional },
+        body: { groupIds: choices.groupIds, accountIds: choices.accountIds, must: choices.must, from: choices.period.start, to: choices.period.end, hoursFrom: choices.hoursFrom, hoursTo: choices.hoursTo, length: choices.length, spaceIds: choices.spaceIds, roomOptional: choices.roomOptional },
       })
       first.value = 0
     }
