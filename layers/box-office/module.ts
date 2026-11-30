@@ -22,15 +22,20 @@ export default defineModule({
   settings: defineSettings('box-office', {
     'baskets.hold-for': setting.duration({ default: '10m', min: '2m', max: '60m', change, audience: 'public', quotable: true }),
     'baskets.pay-within': setting.duration({ default: '15m', min: '5m', max: '60m', change, audience: 'public' }),
+    // The one extension a buyer may take by button in the basket's last minute (BO-24); nought offers none.
+    'baskets.extend-by': setting.duration({ default: '5m', min: '0m', max: '30m', change, audience: 'public', quotable: true }),
     'orders.desk-seat-cap': setting.integer({ default: 30, min: 1, max: 500, change, audience: 'staff' }),
     'orders.seat-cap': setting.integer({ default: 8, min: 1, max: 50, change, audience: 'public', quotable: true }),
     // What the tickets and booking terms say (/policies/tickets): the youngest a buyer may be, whether
     // tickets may be given away, whether the box office swaps tickets and until when, and how soon a
-    // refund is paid when the theatre cancels. The terms quote them; none is checked by the system.
+    // refund is paid when the theatre cancels. The terms quote them; a buyer's own swap is held to the swap cut-off.
     'orders.buyer-minimum-age': setting.integer({ default: 18, min: 13, max: 21, change, audience: 'public', quotable: true, onChange: 'confirm' }),
     'tickets.transferable': setting.boolean({ default: true, change, audience: 'public', onChange: 'confirm' }),
     'exchanges.offered': setting.boolean({ default: false, change, audience: 'public', onChange: 'confirm' }),
     'exchanges.until-before': setting.duration({ default: '24h', min: '0m', max: '30d', change, audience: 'public', quotable: true }),
+    // Buyers swapping their own tickets from the booking link, until exchanges.until-before (BO-55; shipped off, question 6).
+    'exchanges.by-buyer': setting.boolean({ default: false, change, audience: 'public', quotable: true, onChange: 'confirm' }),
+    'exchanges.fee': setting.money({ default: 0, min: 0, max: 5000, change, audience: 'public', quotable: true, onChange: 'confirm' }),
     'refunds.pay-within': setting.duration({ default: '14d', min: '1d', max: '30d', change, audience: 'public', quotable: true, onChange: 'confirm' }),
     // How long after curtain the desk may still sell, for latecomers.
     'sales.desk-until-after': setting.duration({ default: '30m', min: '0m', max: '4h', change, audience: 'staff' }),

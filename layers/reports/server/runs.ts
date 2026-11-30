@@ -186,7 +186,7 @@ function unavailableOf(table: ReportTable): Unavailable[] {
 }
 
 /** The totals row's figures, for the list of copies and a schedule's email: never a person (M2). */
-function headlineOf(table: ReportTable): Headline[] {
+export function headlineOf(table: ReportTable): Headline[] {
   const out: Headline[] = []
   table.columns.forEach((c, i) => {
     const total = table.totals[cellKey(i, null)]
