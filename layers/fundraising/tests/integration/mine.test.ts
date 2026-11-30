@@ -13,6 +13,7 @@ import payPost from '../../server/api/fundraising/give/[token]/pay.post'
 import mineGet from '../../server/api/fundraising/mine/index.get'
 import cancelPost from '../../server/api/fundraising/mine/declarations/[id]/cancel.post'
 import hidePost from '../../server/api/fundraising/mine/gifts/[id]/hide-amount.post'
+import givingGet from '../../server/api/fundraising/accounts/[id]/giving.get'
 
 const NOV_24 = Date.UTC(2026, 10, 24, 12) // not-policy: a test's moment
 const handle = server({
@@ -21,6 +22,7 @@ const handle = server({
   'GET /api/fundraising/mine': mineGet,
   'POST /api/fundraising/mine/declarations/:id/cancel': cancelPost,
   'POST /api/fundraising/mine/gifts/:id/hide-amount': hidePost,
+  'GET /api/fundraising/accounts/:id/giving': givingGet,
 })
 const donor = person([])
 const stranger = person([])
@@ -76,6 +78,20 @@ describe('your giving (A1)', () => {
     expect((await req('GET', '/api/fundraising/mine', undefined, stranger)).body.gifts).toEqual([])
     expect(await inContext(() => countMine.value(donor))).toBe(2)
     expect(await inContext(() => countMine.value(stranger))).toBe(0)
+  })
+})
+
+describe('the Giving tab on a person\'s account (FR-17)', () => {
+  it('shows staff the person\'s gifts, and their declarations only to those who may see declarations', async () => {
+    const path = `/api/fundraising/accounts/${donor.accountId}/giving`
+    const both = await req('GET', path, undefined, person(['fundraising.donation.view', 'fundraising.declaration.view']))
+    expect(both.status, JSON.stringify(both.body)).toBe(200)
+    expect(both.body.gifts).toEqual([expect.objectContaining({ id: first, amountMinor: 1500, giftAid: 'eligible' })])
+    expect(both.body.declarations).toEqual([expect.objectContaining({ firstName: 'Ada', kind: 'enduring' })])
+    const giftsOnly = await req('GET', path, undefined, person(['fundraising.donation.view']))
+    expect(giftsOnly.body).toMatchObject({ gifts: [{ id: first }], declarations: null })
+    expect((await req('GET', `/api/fundraising/accounts/${stranger.accountId}/giving`, undefined, person(['fundraising.donation.view']))).body.gifts).toEqual([])
+    expect((await req('GET', path, undefined, stranger)).status).toBe(403)
   })
 })
 
