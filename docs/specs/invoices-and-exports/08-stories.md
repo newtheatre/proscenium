@@ -80,7 +80,7 @@ The VAT stories are not in the cut order: VAT is in the first release by decisio
 
 Built in layer `layers/invoicing`. Where the build differs from the parts above:
 
-- The gate made only the three export tables (profiles, codes, runs); schedules and `invoicing.exports.keep-files-for` arrive with IE-30. Runs carry `file_id` for kept copies, still unused.
+- The gate made only the three export tables (profiles, codes, runs). The table `invoicing_export_schedules` and `invoicing_export_runs.schedule_id` came on 30 November 2026, in Budgets' BC-45 migration, ahead of IE-30, which brings `invoicing.exports.keep-files-for` and the screens. The schedule's `send_to` is an office's address, not a person's, so it is internal rather than personal; `schedule_id` is a plain id, as runs are append-only. Runs carry `file_id` for kept copies, still unused.
 - Switching on makes the five ledger accounts and one profile. Presets are not applied at run time yet, so the `student-society` preset works through the setting `invoicing.exports.starter`; S10 can also make the union profile at any time.
 - Formats `journal` and `custom` only; the package formats are IE-21.
 - `signs` gains `credit` (one amount, credits positive), so the union return keeps sales positive and refunds negative while the ledger is double entry. The total line is always money in positive.

@@ -8,6 +8,7 @@ import { financeYearOf } from '#modules/finance'
 import { requireLine, theatreCurrency } from './budgets'
 import { formatMoney } from './money'
 import { lockedTo, withinAward } from './award-limits'
+import { itemTax } from './claim-vat'
 
 export type ClaimState = 'draft' | 'submitted' | 'returned' | 'approved' | 'declined' | 'withdrawn' | 'voided' | 'paid'
 
@@ -59,6 +60,8 @@ export interface Item {
   noReceiptReason: string | null
   approvedMinor: number | null
   partReason: string | null
+  taxCode: string
+  taxMinor: number
   receipts: Receipt[]
 }
 
@@ -82,7 +85,7 @@ export async function itemsOf(claimId: string): Promise<Item[]> {
   const rows = await all<Omit<Item, 'receipts'>>(
     `SELECT i.id, i.spent_on AS spentOn, i.description, i.supplier, i.amount_minor AS amountMinor, i.line_id AS lineId, l.name AS lineName,
         b.id AS budgetId, b.name AS budgetName, b.state AS budgetState, b.production_id AS productionId, i.category_id AS categoryId, k.name AS categoryName,
-        i.no_receipt_reason AS noReceiptReason, i.approved_minor AS approvedMinor, i.part_reason AS partReason
+        i.no_receipt_reason AS noReceiptReason, i.approved_minor AS approvedMinor, i.part_reason AS partReason, i.tax_code AS taxCode, i.tax_minor AS taxMinor
       FROM budgets_claim_items i LEFT JOIN budgets_lines l ON l.id = i.line_id LEFT JOIN budgets_budgets b ON b.id = l.budget_id
       LEFT JOIN budgets_categories k ON k.id = i.category_id WHERE i.claim_id = ? ORDER BY i.sort_order, i.id`, claimId)
   const receipts = await all<Receipt & { ownerId: string }>(
@@ -179,6 +182,8 @@ export interface ItemInput {
   lineId?: string | null
   categoryId?: string | null
   noReceiptReason?: string | null
+  taxCode?: string | null
+  taxMinor?: number | null
 }
 
 /** A line an item may name: a live spending line of an approved budget. Its category is the item's default. */
@@ -190,12 +195,12 @@ async function checkLine(lineId: string | null | undefined): Promise<string | nu
   return (await first<{ categoryId: string | null }>('SELECT category_id AS categoryId FROM budgets_lines WHERE id = ?', lineId))?.categoryId ?? null
 }
 
-async function checkItem(input: ItemInput): Promise<string | null> {
+async function checkItem(input: ItemInput): Promise<{ categoryId: string | null, taxCode: string, taxMinor: number }> {
   if (input.spentOn > await today()) refuse('budgets.claim.future', 'The date spent cannot be in the future.', { status: 422, fields: { spentOn: 'budgets.claim.future' } })
   const lineCategory = await checkLine(input.lineId)
   if (input.categoryId && !(await first('SELECT 1 FROM budgets_categories WHERE id = ? AND archived_at IS NULL', input.categoryId)))
     refuse('budgets.claim.category', 'Choose a spending category.', { status: 422, fields: { categoryId: 'budgets.claim.category' } })
-  return input.categoryId ?? lineCategory
+  return { categoryId: input.categoryId ?? lineCategory, ...await itemTax(input) }
 }
 
 /** The claim's total is kept in the same batch as each change to its items. */
@@ -211,12 +216,12 @@ const whileEditable = "claim_id IN (SELECT id FROM budgets_claims WHERE id = ? A
 export async function addItem(unit: UnitView, actor: Actor, claim: Claim, sent: ItemInput): Promise<string> {
   await requireOwnEditable(actor, claim)
   const input = await lockedTo(claim, sent)
-  const categoryId = await checkItem(input)
+  const { categoryId, taxCode, taxMinor } = await checkItem(input)
   const id = newId('eci')
   unit.add({
-    sql: `INSERT INTO budgets_claim_items (id, claim_id, spent_on, description, supplier, amount_minor, line_id, category_id, no_receipt_reason, sort_order, created_at, updated_at)
-          SELECT ?, id, ?, ?, ?, ?, ?, ?, ?, (SELECT coalesce(max(sort_order), 0) + 1 FROM budgets_claim_items WHERE claim_id = ?), ?, ? FROM budgets_claims WHERE id = ? AND state IN ('draft', 'returned')`,
-    params: [id, input.spentOn, input.description, input.supplier ?? null, input.amountMinor, input.lineId ?? null, categoryId, input.noReceiptReason ?? null, claim.id, nowMs(), nowMs(), claim.id],
+    sql: `INSERT INTO budgets_claim_items (id, claim_id, spent_on, description, supplier, amount_minor, line_id, category_id, no_receipt_reason, tax_code, tax_minor, sort_order, created_at, updated_at)
+          SELECT ?, id, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT coalesce(max(sort_order), 0) + 1 FROM budgets_claim_items WHERE claim_id = ?), ?, ? FROM budgets_claims WHERE id = ? AND state IN ('draft', 'returned')`,
+    params: [id, input.spentOn, input.description, input.supplier ?? null, input.amountMinor, input.lineId ?? null, categoryId, input.noReceiptReason ?? null, taxCode, taxMinor, claim.id, nowMs(), nowMs(), claim.id],
   }).expect(1, changed())
   retotal(unit, claim.id)
   unit.audit({ action: 'update', record: ['budgets.claim', claim.id], detail: { itemAdded: id, amountMinor: input.amountMinor } })
@@ -233,11 +238,11 @@ export async function updateItem(unit: UnitView, actor: Actor, on: { claim: Clai
   const { claim, item } = on
   await requireOwnEditable(actor, claim)
   const input = await lockedTo(claim, sent)
-  const categoryId = await checkItem(input)
+  const { categoryId, taxCode, taxMinor } = await checkItem(input)
   unit.add({
-    sql: `UPDATE budgets_claim_items SET spent_on = ?, description = ?, supplier = ?, amount_minor = ?, line_id = ?, category_id = ?, no_receipt_reason = ?, updated_at = ?
+    sql: `UPDATE budgets_claim_items SET spent_on = ?, description = ?, supplier = ?, amount_minor = ?, line_id = ?, category_id = ?, no_receipt_reason = ?, tax_code = ?, tax_minor = ?, updated_at = ?
           WHERE id = ? AND ${whileEditable}`,
-    params: [input.spentOn, input.description, input.supplier ?? null, input.amountMinor, input.lineId ?? null, categoryId, input.noReceiptReason ?? null, nowMs(), item.id, claim.id],
+    params: [input.spentOn, input.description, input.supplier ?? null, input.amountMinor, input.lineId ?? null, categoryId, input.noReceiptReason ?? null, taxCode, taxMinor, nowMs(), item.id, claim.id],
   }).expect(1, changed())
   retotal(unit, claim.id)
   unit.audit({ action: 'update', record: ['budgets.claim', claim.id], detail: { itemChanged: item.id, amountMinor: input.amountMinor } })

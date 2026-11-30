@@ -29,6 +29,10 @@ export default defineModule({
   abilities: defineAbilities('communications', {
     'list.read': ability({ on: 'communications.list', audit: false }),
     'list.manage': ability({ on: 'communications.list', implies: ['list.read'] }),
+    // S8: each load writes a read audit entry; finding a person by name goes through identity's findAccounts.
+    'subscriber.read': ability({ on: 'communications.list', audit: 'read', implies: ['list.read', 'core.account.find'] }),
+    'subscriber.manage': ability({ on: 'communications.list', implies: ['subscriber.read'] }),
+    'subscriber.export': ability({ on: 'communications.list', risk: 'privileged', fresh: true, audit: 'read', implies: ['subscriber.read'] }),
     'settings.manage': ability({}),
   }),
 
@@ -49,7 +53,12 @@ export default defineModule({
 
   contributes: {
     'core.navigation': [
+      { id: 'communications.mine', menu: 'account', group: 'account', to: '/account/mailing-lists', icon: 'i-lucide-mail', ability: 'signed-in', order: 41 },
       { id: 'communications.lists', menu: 'console', group: 'communications', section: 'everyday', to: '/console/communications/lists', match: '/console/communications/lists', icon: 'i-lucide-mail', ability: 'communications.list.read', order: 20 },
+    ],
+    // S12: the person's own lists, a card on My account's overview.
+    'core.account-section': [
+      { id: 'communications.mine', target: 'account' as const, side: 'audience' as const, ability: 'signed-in', component: 'CommunicationsMyLists', order: 70, to: '/account/mailing-lists', icon: 'i-lucide-mail' },
     ],
     // The sources this module declares itself that rest on its own tables, core and identity (part 4).
     'communications.audience-source': [

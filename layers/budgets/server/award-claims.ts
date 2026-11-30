@@ -12,7 +12,7 @@ export async function lumpSumClaim(unit: UnitView, actor: Actor, award: Award): 
   const id = newId('ecl')
   const at = nowMs()
   const category = await first<{ categoryId: string | null }>('SELECT category_id AS categoryId FROM budgets_lines WHERE id = ?', award.lineId)
-  const item = { categoryId: category?.categoryId ?? null, approvedMinor: award.amountMinor, lineId: award.lineId }
+  const item = { categoryId: category?.categoryId ?? null, amountMinor: award.amountMinor, taxCode: 'none', taxMinor: 0, approvedMinor: award.amountMinor, lineId: award.lineId }
   const postingId = await postExpense(unit, { id, currency: award.currency }, [item], at)
   const number = await takeNumber(unit)
   unit.add({

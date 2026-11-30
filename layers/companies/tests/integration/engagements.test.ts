@@ -12,6 +12,7 @@ import engagementsGet from '../../server/api/companies/engagements/index.get'
 import staffGet from '../../server/api/companies/engagements/[id]/staff.get'
 import productionPost from '../../server/api/companies/engagements/[id]/production.post'
 import movePost from '../../server/api/companies/engagements/[id]/[move].post'
+import productionGet from '../../../core/server/api/core/productions/[id]/index.get'
 
 const app = server({
   'POST /api/companies': companiesPost,
@@ -21,6 +22,7 @@ const app = server({
   'GET /api/companies/engagements/:id/staff': staffGet,
   'POST /api/companies/engagements/:id/production': productionPost,
   'POST /api/companies/engagements/:id/:move': movePost,
+  'GET /api/core/productions/:id': productionGet,
 })
 
 const admin = person(['companies.company.manage', 'companies.engagement.manage'])
@@ -53,6 +55,10 @@ describe('linking a production (CO-12, E6, G3)', () => {
 
     await req(admin, 'PATCH', `/api/companies/${companyId}`, { publicName: 'Kneehigh Theatre' })
     expect(await companyName(prd)).toBe('Kneehigh Theatre')
+    const viewer = person(['core.production.view'])
+    const notes = async (id: string) => (await req(viewer, 'GET', `/api/core/productions/${id}`)).body.fieldNotes
+    expect(await notes(prd)).toEqual({ companyName: [{ key: 'companies.production.name-follows', params: { company: 'Kneehigh Theatre' } }] })
+    expect(await notes(await production('Unlinked'))).toEqual({})
 
     const other = (await req(admin, 'POST', '/api/companies', { name: 'Interlopers' })).body.companyId
     expect((await req(admin, 'POST', `/api/companies/${other}/engagements`, { kind: 'visiting', productionId: prd })).body.code).toBe('companies.engagement.production-taken')
