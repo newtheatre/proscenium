@@ -1,7 +1,7 @@
 // PP-04 and PP-12 by pointer: reading what was dragged and where, the start a drop snaps to, and the write it makes.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { stubApp } from '../../../../tests/unit/app-stubs'
-import { HOUR_PX, dragKey, dropKey, dropStart, readDragKey, readDropKey, writeFor, type Dragged } from '../../app/utils/boardDrop'
+import { HOUR_PX, dragKey, dropKey, dropStart, readDragKey, readDropKey, readSlotKey, slotDropKey, writeFor, type Dragged } from '../../app/utils/boardDrop'
 import { useBoardDrag, type DragEnd } from '../../app/composables/useBoardDrag'
 import { usePlanBoard } from '../../app/composables/usePlanBoard'
 
@@ -19,6 +19,10 @@ describe('the drop helpers', () => {
     expect(readDragKey(7)).toBeNull()
     expect(readDropKey(dropKey('spc_1'))).toBe('spc_1')
     expect(readDropKey('entry:x')).toBeNull()
+    // P4: a slot's band is its own drop target, never read as a space.
+    expect(readSlotKey(slotDropKey('ppsl_1'))).toBe('ppsl_1')
+    expect(readDropKey(slotDropKey('ppsl_1'))).toBeNull()
+    expect(readSlotKey(dropKey('spc_1'))).toBeNull()
   })
 
   it('snaps a drop to the quarter hour and keeps it inside the day', () => {
