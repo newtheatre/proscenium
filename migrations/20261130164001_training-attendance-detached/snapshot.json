@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "9a90fad5-b6fa-402a-bfbc-ce941d76426d",
+  "id": "3aa34126-10cd-48af-8a52-41875a6c4383",
   "prevIds": [
-    "f7b01c0c-37f8-4a07-8306-88775a22d220"
+    "146c9a0b-f37a-4a34-98d0-c41d03c3e976"
   ],
   "ddl": [
     {
@@ -32473,6 +32473,16 @@
       "notNull": false,
       "autoincrement": false,
       "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "inventory_loans",
+      "name": "hire_fee_minor",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
       "generated": null,
       "entityType": "columns"
     },
