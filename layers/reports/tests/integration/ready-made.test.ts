@@ -96,3 +96,14 @@ describe('reading a figure', () => {
     expect(await rows<{ n: number }>('SELECT count(*) AS n FROM core_audit')).toEqual(before)
   })
 })
+
+describe('a ready-made report\'s extra figures (K4)', () => {
+  it('adds the ones offered and readable, without narrowing the breakdowns, and leaves the rest out silently', async () => {
+    await setModule('seats', true)
+    const doorman = person(['reports.report.view', 'seats.figures.view'])
+    const seen = await get('/api/reports/definitions/seats.door?from=2026-11-01&to=2026-11-30', doorman)
+    expect(seen.status, JSON.stringify(seen.body)).toBe(200)
+    expect(seen.body.columns.map((c: { id: string, extra?: boolean }) => [c.id, !!c.extra])).toEqual([['seats.sold', false], ['seats.capacity', false], ['seats.takings', true]])
+    expect(seen.body.breakdowns).toEqual(['performance', 'day'])
+  })
+})
