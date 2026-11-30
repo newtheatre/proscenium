@@ -82,9 +82,9 @@ What the build settled that the parts above leave open, and where it differs fro
 - **Undo (HC5).** An undo is a row of kind `undo` naming the press it reverses; a unique index keeps a press from being undone twice. The device undoes its own newest press while `box-office.door.undo-within` lasts, measured by the device's clocks, so an undo made offline is judged when it was pressed. After the window, `POST .../headcount/correct` takes a reason from the new vocabulary `box-office.headcount-correction` and needs `box-office.headcount.correct` (which implies `ticket.admit`; added to the Front of house manager role template). The reason is kept on the row as `reason_term_id`, a column the data model above does not list, and the correction is audited with the reason's slug and no free text.
 - **Figures.** `headcountFor(performanceIds)` answers as a set: `{ admitted, walkUps, in, out, inside, peak, capacity }`. `admitted` is tickets scanned and is never added to the counter's figures. `walkUps` is everyone counted in. `peak` is the most inside at once by the devices' clocks. `inside` never goes below nought.
 - **Full.** The counter warns from `box-office.door.full-warning` per cent of capacity and reads "Full: n of capacity" at capacity, never refusing (HC4). `box-office.headcount.full` is announced once, the first time inside reaches capacity.
-- **Out (HC3).** Out is offered while `box-office.door.count-out` is on. Drop-in performances (C-62) are not on `next` yet; when they land, `countsOut` in `headcount.ts` also answers true for them, and the counter's heading reads Inside for them.
+- **Out (HC3).** Out is offered while `box-office.door.count-out` is on. `countsOut` in `headcount.ts` also answers true for a drop-in performance (C-62), and the counter's heading reads Inside for it.
 - **Night report.** Box office's attendance section adds "Walk-ups counted in", "Counted out" (when any) and "Most inside at once" when the counter was used.
-- **Left for BO-74.** The `festival.*` contributions wait for Festival's points, and `core.measure` for Reports'; the Tonight hub's "Inside now" figure waits for drop-in performances.
+- **BO-74.** Box office contributes `festival.headcount` and `festival.sheet-section` (the door) and `festival.told-elsewhere` (ticket holders), and the Tonight hub's "Inside now" figure for a drop-in performance (`core.tonight-figure`, `box-office.inside`).
 
 ## FH-51: shadowed shifts for Training
 
@@ -110,7 +110,7 @@ What the build settled that the parts above leave open, and where it differs fro
 - Front of house contributes `core.person-busy`: each asked person's live places on draft or
   published shifts, call to end, kind `shift`, firm once confirmed (a request is not), with the shift
   as the record. Shadows count, since they are there all the same. Merged accounts are read through
-  the account scope. The `festival.sheet-section` half waits for Festival.
+  the account scope. Front of house also contributes `festival.sheet-section` (`front-of-house.crew`).
 
 ## FH-53 (with Productions' show reports)
 

@@ -2,7 +2,7 @@
 // its module's resolver answers at send time (N1). Values the resolver adds are always plain text.
 import { usePoint } from '#kit'
 import type { NotificationContent } from '../points/notification-content'
-import type { VariableKind } from './render'
+import type { MessageImage, VariableKind } from './render'
 
 /** The parts of a notification type its words come from. */
 interface WordedType {
@@ -18,6 +18,7 @@ export interface MessageWords {
   values: Record<string, string>
   kinds: Record<string, VariableKind>
   locale: string
+  images?: Record<string, MessageImage>
 }
 
 /** The locale a type is written in for this person: their own, else the theatre's, else en-GB. A resolved type takes any. */
@@ -43,5 +44,6 @@ export async function wordsFor(type: WordedType, module: string, input: { payloa
     values: { ...input.payload, ...added },
     kinds: { ...type.variables, ...Object.fromEntries(Object.keys(added).map(k => [k, 'text' as const])) },
     locale: input.locale,
+    images: resolved.images,
   }
 }

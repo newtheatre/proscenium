@@ -30,8 +30,9 @@ T-PM-06, T-PM-09 to T-PM-12, T-PM-17, T-PM-20 to T-PM-23) and `tests/unit/practi
   (`record({ point })`), a third kind of record type beside those with a table or fixed ids.
 - **M4** is a route option, `practice: 'refuse'`, rather than a list kept by the kit. There is no
   update card route yet; F-28 adds it with the option.
-- **The fact `training.practice-open`** is Training's to declare (lane D). Until it is, only
-  administrators (`core.practice.manage`) can practise.
+- **The fact `training.practice-open`** is declared by Training (TR-58) and mapped to
+  `core.practice.use` by default. While Training is off, only administrators (`core.practice.manage`)
+  can practise.
 - **"No answer"** on the card reader records `unknown` and settles nothing, so the till takes its
   timeout path.
 
@@ -56,7 +57,7 @@ The screens PM-S1 to PM-S9 in core's app, with the browser test `tests/e2e/pract
 - **The card reader sheet** does not show the amount: an external call's attempt keeps no amount,
   and the till behind the sheet shows it.
 - **PM-S1** lists scenarios in one list, not grouped under the live screen each opens, and names no
-  course until Training declares `training.practice-open`.
+  course: it does not yet ask Training which course opens each one.
 - **PM-S9** is a generated settings page: the scenarios switched off are the `core.practice.scenarios-off`
   list, not a switch on each scenario.
 - **Printing** carries "Practice: not valid" at the head of the first page. Signing practice codes

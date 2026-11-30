@@ -201,7 +201,7 @@ export async function notify(unit: UnitView, typeKey: string, options: NotifyOpt
       const keepFor = await useSetting('core.delivery.inbox-retention') as number
       const worded = await Promise.all(delivered.map(async d => ({ ...d, words: await wordsFor(type, module, { payload: d.r.values, accountId: d.r.accountId, locale: localeOf(d.r.accountId) }) })))
       unit.insertSet(inboxItems, worded.filter(d => d.words).map(({ r, i, words }) => {
-        const message = render(words!.wording, { values: words!.values, kinds: words!.kinds, accent: brand.light.link, theatre })
+        const message = render(words!.wording, { values: words!.values, kinds: words!.kinds, accent: brand.light.link, theatre, images: words!.images })
         return {
           accountId: r.accountId,
           deliveryId: made[i]!,

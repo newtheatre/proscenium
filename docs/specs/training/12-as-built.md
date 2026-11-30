@@ -207,6 +207,15 @@ Training contributes `core.calendar-feed` as `training.sessions` (`server/contri
 
 `tests/integration/calendar-feed.test.ts` covers places, trainers, the waiting list, the window and both kinds of cancelling.
 
+## Practice mode opens through a course (TR-58), 30 November 2026
+
+Training declares the fact `training.practice-open` on Practice's record type `core.practice-scenario` (`server/facts/practice-open.ts`), and maps it to `core.practice.use` by default, so learners who follow a lesson's practice link are let in.
+
+- **Who holds it for scenario X.** Whoever may view courses (`training.course.view`) while a live course's live version has a lesson with a practice section naming X; a trainer of such a course; or someone with a current training record, awarded under a version that named X, of a course still live. A course in preparation or retired opens nothing, and a newer version that drops X stops opening it except through records awarded under a version that named it.
+- **Deviation.** The fact has no holders list: nothing asks who may practise a scenario.
+
+`tests/integration/practice-open.test.ts` covers viewers, courses in preparation and retired, trainers, records and a version that drops the scenario.
+
 ## Default access for members and rostered volunteers (part 6, TR-53), 30 November 2026
 
 Training offers `training.course.view` and `training.place.book` to core's fact `core.member` and to Front of house's `front-of-house.rostered` through `factOffers`, so on a fresh install members, and anyone on a rota who is not a member, can take courses and book places. The rostered offer is made once both modules are on. The kit now lets a module offer abilities to a fact of a module it only `uses`.
