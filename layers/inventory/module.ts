@@ -158,7 +158,8 @@ export default defineModule({
       'inventory.disposal.done': event({ version: 1, payload: item.extend({ disposalId: z.string(), method: z.enum(DISPOSAL_METHODS) }) }),
       'inventory.fault.closed': event({ version: 1, payload: item.extend({ faultId: z.string(), outcome: z.enum(['repaired', 'written-off']) }) }),
     },
-    // Messages about a loan go once its change has committed; production loans follow the production (L9).
+    // Messages about a loan go once its change has committed; production loans follow the production (L9),
+    // and due instants follow a change to the day (L8).
     listens: {
       'inventory.loan.requested': 'tell-department',
       'inventory.loan.approved': 'tell-borrower',
@@ -168,6 +169,7 @@ export default defineModule({
       'core.performance.moved': 'follow-production',
       'core.performance.cancelled': 'follow-production',
       'core.production.cancelled': 'cancel-production-loans',
+      'core.setting.changed': 'follow-day-rule',
       'inventory.fault.reported': 'tell-fault',
     },
   },

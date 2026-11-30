@@ -58,6 +58,7 @@ beforeAll(async () => {
   await gift({ account: 'acc_bea', state: 'refunded', on: '2026-06-01' })
   await gift({ account: 'acc_old', on: '2026-10-01' })
   await gift({ account: 'acc_new', on: '2026-10-02' })
+  await gift({ account: 'acc_old', on: '2026-10-01', campaign: 'gcp_gala' })
   await gift({ email: 'Cy@Example.org', on: '2025-03-01', fundId: building })
   await gift({ email: 'cy@example.org', on: '2026-02-01' })
   await gift({ email: 'dee@example.org', state: 'abandoned' })
@@ -88,6 +89,18 @@ describe('fundraising.donors: past donors for an appeal', () => {
     expect(await all({ months: 6 })).toEqual([{ accountId: 'acc_ada' }, { accountId: 'acc_bea' }, { accountId: 'acc_new' }])
     expect(await all({ fund: building, months: 24 })).toEqual([{ email: 'cy@example.org' }])
     expect(await inContext(() => source.count({ months: 1 }))).toBe(1)
+  })
+
+  it('answers whether one account is among them, a merged account\'s gifts counting for its survivor (COM-29)', async () => {
+    const includes = (params: Record<string, unknown>, accountId: string) => inContext(() => source.includes(params, accountId))
+    expect(await includes({}, 'acc_ada')).toBe(true)
+    expect(await includes({}, 'acc_bea')).toBe(true)
+    expect(await includes({ campaign: 'gcp_gala' }, 'acc_new')).toBe(true)
+    expect(await includes({ campaign: 'gcp_gala' }, 'acc_ada')).toBe(false)
+    expect(await includes({ fund: building, months: 24 }, 'acc_ada')).toBe(false)
+    expect(await includes({ fund: building }, 'acc_ada')).toBe(true)
+    expect(await includes({}, 'acc_nobody')).toBe(false)
+    await expect(includes({ months: 0 }, 'acc_ada')).rejects.toThrow()
   })
 
   it('refuses parameters it does not understand', async () => {

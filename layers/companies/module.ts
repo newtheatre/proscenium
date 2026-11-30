@@ -16,7 +16,7 @@ export default defineModule({
   stability: 'experimental',
   switchable: true,
   requires: ['finance', 'payments'],
-  uses: ['forms', 'budgets', 'festival', 'programme-planning', 'invoicing'],
+  uses: ['forms', 'budgets', 'festival', 'programme-planning', 'invoicing', 'spaces'],
 
   // Part 6. Every number is a proposed default for the workshops (part 9, Q6).
   settings: defineSettings('companies', {
@@ -117,6 +117,8 @@ export default defineModule({
     'core.erasure-handler': [{ id: 'companies.private-hirers', file: 'private-hirers' }],
     // G3: a linked production's company name says the company's renames overwrite it.
     'core.field-note': [{ id: 'companies.company-name', file: 'company-name' }],
+    // CO-14: a room booking linked to a hire says so in Spaces, and warns before a confirmed one changes.
+    'spaces.booking-link': [{ id: 'companies.hires', file: 'hires' }],
     // A space's calls on a festival venue-day sheet (Festival part 4).
     'festival.sheet-section': [{ id: 'companies.calls', file: 'calls' }],
     'core.navigation': [

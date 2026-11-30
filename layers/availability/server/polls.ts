@@ -65,7 +65,7 @@ export async function sendPoll(unit: UnitView, viewer: Actor, input: PollInput):
   const starts = input.slots.map(s => instantOfLocal(s.date, clockOf(s.start), zone))
   if (starts.some(at => at <= now)) refuse('availability.poll.past', 'Every time offered must be in the future.', { status: 422 })
   const { ids } = await peopleOf(viewer, input)
-  if (!ids.length) refuse('availability.request.nobody', 'Nobody would be asked.', { status: 422, remedy: 'Choose a group with people in it.' })
+  if (!ids.length) refuse('availability.request.nobody', 'Nobody would be asked.', { status: 422, remedy: 'Choose a group with people in it, or name people.' })
 
   const id = newId('avfd')
   const answersBy = instantOfLocal(addDays(input.answersBy, 1), '00:00', zone)
