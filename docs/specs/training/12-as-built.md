@@ -213,6 +213,26 @@ Training contributes `core.calendar-feed` as `training.sessions` (`server/contri
 - **`training.quiz-allowance`** (cannot be switched off) goes when a trainer allows another try.
 - The quiz's state now also carries `oldestFailAt`, the time of the oldest failure still counted.
 
+## Figures for Reports (TR-51, REP-23), 30 November 2026
+
+Training contributes the seven figures of part 5 to `core.measure`, all needing `training.record.view`, counted from its own tables with no names or accounts (`server/measures.ts`, `server/contributions/core.measure/`). A scope is answered `unsupported`: training belongs to no production, season or venue.
+
+| Figure | Counts | By |
+| --- | --- | --- |
+| `training.holders` | People holding each active competency today (a level, answered only for a period reaching today) | competency |
+| `training.lapsing` | Records still awarded whose date falls in the period | course, month |
+| `training.completions` | Records awarded in the period | course, route kind, month |
+| `training.session-attendance` | Places booked, attended or absent on sessions starting in the period | place outcome, course, month |
+| `training.quiz-first-attempts` | Each account's first attempt at each quiz step | quiz step, month |
+| `training.quiz-first-passes` | Those first attempts that passed | quiz step, month |
+| `training.quiz-pass-rate` | First passes over first attempts | quiz step, month |
+
+Months are calendar months of operating days. Its own breakdowns are labelled through `reports.key`: competency, course, quiz step (named with its course and version), route kind and place outcome. Two ready-made reports sit under Training on the Reports page: "Training this year" (completions, lapsing and places by course over the committee year) and "Who holds each competency".
+
+- **Deviations.** A record's route kind is the way to learn of the step of the sign-off that completed it (the latest), or `direct` for a direct award, so each record counts once. A first attempt is per account, so a person with two merged accounts may count twice.
+
+`tests/integration/measures.test.ts` covers each figure.
+
 ## Practice mode opens through a course (TR-58), 30 November 2026
 
 Training declares the fact `training.practice-open` on Practice's record type `core.practice-scenario` (`server/facts/practice-open.ts`), and maps it to `core.practice.use` by default, so learners who follow a lesson's practice link are let in.
@@ -221,3 +241,11 @@ Training declares the fact `training.practice-open` on Practice's record type `c
 - **Deviation.** The fact has no holders list: nothing asks who may practise a scenario.
 
 `tests/integration/practice-open.test.ts` covers viewers, courses in preparation and retired, trainers, records and a version that drops the scenario.
+
+## Default access for members and rostered volunteers (part 6, TR-53), 30 November 2026
+
+Training offers `training.course.view` and `training.place.book` to core's fact `core.member` and to Front of house's `front-of-house.rostered` through `factOffers`, so on a fresh install members, and anyone on a rota who is not a member, can take courses and book places. The rostered offer is made once both modules are on. The kit now lets a module offer abilities to a fact of a module it only `uses`.
+
+- **Deviation.** The rows of part 6 for the roles `technical-manager` and `administrator` are not offered: the kit leaves alone a role whose key already exists, and other modules offer `technical-manager` first. Until roles can be extended, an Owner grants Training's managing abilities.
+
+`tests/integration/defaults.test.ts` checks the three default mappings.

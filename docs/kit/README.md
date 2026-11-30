@@ -373,13 +373,19 @@ with `choices(limit)`. A pinned mapping whose record has gone grants nothing and
 A fact's `defaults` name its own module's or core's abilities. A module may also offer its own
 abilities to another module's fact with `factOffers: { '<fact>': ['<own ability>'] }` (R3-28), such
 as Rehearsals giving `productions.team-lead` its `rehearsals.schedule.manage`. The fact must belong
-to core or a module listed under `requires`, and the abilities must be the module's own and of risk
+to core or a module listed under `requires` or `uses` (an offer to an absent `uses` module is ignored),
+and the abilities must be the module's own and of risk
 normal; the registry refuses anything else. An offer is additive and made once, when both modules
 are first on, whichever comes last; it is recorded in `core_module_defaults` (kind `offer`, key
 `<module>:<fact>`) and audited, so a mapping the theatre removes is never made again. A `core.navigation` entry
 names a `menu` (account, members, console or live) and may set `hideEmpty` beside `count`; only an
 account entry may use the ability `'signed-in'`. A theatre's page may not sit under a reserved
 address prefix (`RESERVED_PREFIXES` in `scripts/checks/routes.ts`) or start with an underscore.
+
+A `core.role-preset` contribution offers a role by key, made once when its module is first on. When
+another module's preset has already made a role with that key (Spaces and Productions both offer
+`technical-manager`), the role gains this module's abilities too, also once; a role the theatre made
+itself with that key is left alone. See `layers/core/tests/integration/identity/role-presets.test.ts`.
 
 An ability's `implies` names the module's own abilities by short name (`order.view`) and another
 module's by full id (`core.account.find`). Another module's ability may come with one only when it
