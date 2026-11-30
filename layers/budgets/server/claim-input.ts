@@ -17,6 +17,9 @@ export const itemFields = z.object({
   lineId: id.nullable().optional(),
   categoryId: id.nullable().optional(),
   noReceiptReason: z.string().trim().min(1).max(300).nullable().optional(), // not-policy: the column's bound
+  // BC-45: a code from Finance and the VAT within the amount, while the theatre is registered.
+  taxCode: z.string().max(20).nullable().optional(), // not-policy: a code's length
+  taxMinor: z.number().int().min(0).max(100_000_000).nullable().optional(), // not-policy: a sanity bound
 }).strict()
 
 export const decisionNote = z.object({

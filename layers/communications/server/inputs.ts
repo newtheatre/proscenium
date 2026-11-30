@@ -48,3 +48,9 @@ export const signupInput = z.object({
 export type SignupInput = z.infer<typeof signupInput>
 
 export const preferencesInput = z.object({ changes: z.array(z.object({ listId: z.string().min(1).max(ID_MAX), on: z.boolean() })).max(PREFERENCE_CHANGES_MAX) }).strict()
+
+export const mineInput = z.object({ on: z.boolean(), locale: z.string().min(2).max(LOCALE_MAX).default('en-GB') }).strict()
+
+const STATEMENT_MAX = 500 // not-policy: as the consent record's CHECK
+
+export const subscriberInput = z.object({ accountId: z.string().min(1).max(ID_MAX), statement: z.string().trim().max(STATEMENT_MAX).nullable().default(null) }).strict()

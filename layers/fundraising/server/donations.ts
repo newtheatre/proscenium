@@ -3,6 +3,7 @@
 // not gifts. Reading them is audited by the ability.
 import { z } from 'zod'
 import { all, first, refuse } from '#kit'
+import { accountScopeSql } from '#kit/accounts'
 import { DONATION_STATES } from './db/schema'
 
 export const donationQuery = z.object({
@@ -44,6 +45,12 @@ export async function listDonations(query: z.infer<typeof donationQuery>): Promi
       ORDER BY coalesce(d.received_on, '') DESC, d.created_at DESC LIMIT ${PAGE}`,
     like, like, like, query.fundId ?? null, query.fundId ?? null, query.campaignId ?? null, query.campaignId ?? null, query.state ?? null, query.state ?? null,
   )
+}
+
+/** A person's gifts received or refunded, merged accounts included, for the Giving tab on their account. */
+export async function donationsOf(accountId: string): Promise<DonationLine[]> {
+  return all<DonationLine>(`SELECT ${LINE} ${FROM} WHERE d.state IN ('received', 'refunded') AND d.account_id IN (${accountScopeSql('?1')})
+    ORDER BY coalesce(d.received_on, '') DESC, d.created_at DESC LIMIT ${PAGE}`, accountId)
 }
 
 export async function getDonation(id: string): Promise<Donation> {
