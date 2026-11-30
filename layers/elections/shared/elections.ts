@@ -39,6 +39,7 @@ export const LIMITS = {
   notice: 5000,
   motionText: 5000,
   reason: 500,
+  challenge: 2000,
   ballotName: 80,
   seats: 50,
   supporters: 10,
@@ -47,4 +48,6 @@ export const LIMITS = {
   contests: 30,
   ref: 120,
   share: 10000,
+  papers: 400,
+  hands: 100000,
 } as const // not-policy: lengths of the stored columns (part 2)

@@ -62,6 +62,13 @@ export const noticeTypes = [
   },
   {
     ...base,
+    id: 'elections.challenged',
+    link: '/console/elections/{{ id }}?tab=results',
+    variables: { id: text, title: text, contest: text, from: text, text },
+    wording: words('{{ from }} challenges the result of {{ contest }}', '{{ from }} challenges the result of **{{ contest }}** in {{ title }}:\n\n{{ text }}\n\nThe result stays provisional until you dismiss the challenge, recount or set the result aside.', 'Answer the challenge'),
+  },
+  {
+    ...base,
     id: 'elections.cancelled',
     variables: { id: text, title: text, reason: text },
     wording: words('{{ title }} is cancelled', 'The election **{{ title }}** has been cancelled.\n\n{{ reason }}'),

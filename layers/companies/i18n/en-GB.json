@@ -530,5 +530,14 @@
   "companies.deposit.kept-done": "Deposit kept",
   "companies.settlements.keep-deposit": "Keep from the deposit",
   "companies.settlements.keep-deposit-help": "{held} is held. What you keep comes off the deposit, not the balance, and the rest goes back.",
-  "companies.settlements.lines.deposit-kept-help": "Kept from the deposit held, so not in the balance"
+  "companies.settlements.lines.deposit-kept-help": "Kept from the deposit held, so not in the balance",
+  "companies.settlements.correct": "Correct it",
+  "companies.settlements.correct-title": "Correct version {version}",
+  "companies.settlements.correct-description": "A new version replaces the approved one. Once it is approved, the old posting is reversed and the new one posted. Payments already made count towards it.",
+  "companies.settlements.correct-reason": "Why it is being corrected",
+  "companies.settlements.correct-reason-help": "Kept in the engagement's history.",
+  "companies.settlements.corrects": "Corrects version {version}",
+  "companies.settlement.keep-too-much": "More than the deposit held.",
+  "companies.settlement.keep-fixed": "Part of the deposit has gone back, so keep what the version it corrects kept.",
+  "companies.settlement.reason-needed": "Say why it is being corrected."
 }

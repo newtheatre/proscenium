@@ -84,6 +84,8 @@ async function reopen(unit: UnitView, settlement: { id: string, engagementId: st
   const at = nowMs()
   const posted = await first<{ postingId: string | null }>('SELECT posting_id AS postingId FROM companies_settlements WHERE id = ?', settlement.id)
   if (posted?.postingId) await reversePosting(unit, posted.postingId, { occurredAt: at })
+  // M3: the deposit it kept is held again, for the next version to keep or give back.
+  if (posted?.postingId) unit.add({ sql: 'UPDATE companies_engagements SET deposit_state = \'held\', updated_at = ? WHERE id = ? AND deposit_state = \'kept\'', params: [at, settlement.engagementId] })
   unit.add({ sql: 'UPDATE companies_settlements SET state = \'void\', updated_at = ? WHERE id = ? AND state = ?', params: [at, settlement.id, settlement.state] }).expect(1)
   unit.add({
     sql: `INSERT INTO companies_engagement_events (id, engagement_id, kind, from_state, to_state, detail, at, created_at)
