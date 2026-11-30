@@ -144,16 +144,24 @@ async function keepWhole(unit: UnitView, actor: Actor, deposit: Deposit): Promis
   return { refundId: null }
 }
 
-/** S8 and M3: approving a settlement that keeps all of the deposit closes it. */
+/** S8 and M3: approving a settlement keeps the deposit when it keeps all of it, and holds it again when a correction keeps less (S10). */
 export function keptBySettlement(unit: UnitView, engagementId: string, keptMinor: number): void {
-  if (keptMinor <= 0) return
-  unit.add({ sql: 'UPDATE companies_engagements SET deposit_state = \'kept\', updated_at = ? WHERE id = ? AND deposit_state = \'held\' AND deposit_minor = ?', params: [nowMs(), engagementId, keptMinor] })
+  unit.add({
+    sql: `UPDATE companies_engagements SET deposit_state = CASE WHEN ?1 = deposit_minor THEN 'kept' ELSE 'held' END, updated_at = ?2
+      WHERE id = ?3 AND deposit_state IN ('held', 'kept') AND deposit_minor > 0`, // not-policy: numbered parameters
+    params: [keptMinor, nowMs(), engagementId],
+  })
 }
 
-/** What may be kept from the deposit on a new settlement version: none unless it is held (M3). */
-export async function keepable(engagementId: string): Promise<number> {
+/**
+ * What a new settlement version may keep from the deposit (M3, S10): up to all of it while nothing of it
+ * has gone back, else exactly what the version it corrects kept.
+ */
+export async function keepRule(engagementId: string, before: number | null): Promise<{ upTo: number, only: number | null }> {
   const deposit = await depositOf(engagementId)
-  return deposit?.depositState === 'held' ? deposit.amountMinor : 0
+  const refunds = deposit ? (await paymentsOf('companies', [deposit.id])).refunds.filter(r => !['declined', 'failed'].includes(r.state)) : []
+  if (deposit && ['held', 'kept'].includes(deposit.depositState) && !refunds.length) return { upTo: deposit.amountMinor, only: null }
+  return before === null ? { upTo: 0, only: null } : { upTo: before, only: before }
 }
 
 /** The deposit section of the Settlement tab, with the steps open to this person. */

@@ -19,7 +19,7 @@ export default defineModule({
   since: '0.1.0',
   stability: 'experimental',
   requires: ['forms'],
-  uses: ['communications', 'box-office', 'front-of-house'],
+  uses: ['communications', 'box-office', 'front-of-house', 'reports'],
 
   settings: defineSettings('membership', {
     'applications.expire-after': setting.duration({ default: '14d', min: '1d', max: '90d', change, whenModule: 'membership-fees', audience: 'public', quotable: true }),
@@ -132,6 +132,22 @@ export default defineModule({
   },
 
   contributes: {
+    // REP-22 (absorbing MEM-50): holders, joiners, renewals and lapses, and the year's Membership report.
+    'core.measure': ['holders', 'joiners', 'renewals', 'lapsed'].map(file => ({ id: `membership.${file}`, file })),
+    'reports.key': [{ id: 'membership.scheme', file: 'scheme' }],
+    'reports.report': [{
+      id: 'membership.year',
+      label: 'membership.ready-made.year',
+      description: 'membership.ready-made.year.description',
+      area: 'membership',
+      scope: 'none',
+      period: 'committee-year',
+      breakdown: 'month',
+      figures: ['membership.joiners', 'membership.renewals', 'membership.lapsed', 'membership.holders'],
+      chart: 'bar',
+      ability: 'membership.membership.view',
+      order: 10,
+    }],
     // The application form a scheme asks applicants to answer (MEM-03, MEM-12); a decision stage on it is approval (AP1).
     'forms.slot': [
       { id: 'membership.application', subject: 'membership.scheme', attach: 'membership.scheme.manage', label: 'membership.forms.application.label', limit: 1 },

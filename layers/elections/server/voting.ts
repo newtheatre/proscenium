@@ -30,7 +30,7 @@ export interface PaperEntry extends PaperContest {
   candidates: { id: string, ballotName: string }[]
 }
 
-function shuffled<T>(items: T[]): T[] {
+export function shuffled<T>(items: T[]): T[] {
   const out = [...items]
   const draws = crypto.getRandomValues(new Uint32Array(out.length))
   for (let i = out.length - 1; i > 0; i--) {
@@ -41,7 +41,7 @@ function shuffled<T>(items: T[]): T[] {
 }
 
 /** EL-18: every contest decided by ballot and not returned unopposed (E6), its candidates (valid nominees) and the choices it takes. */
-async function paperOf(election: ElectionRow): Promise<PaperEntry[]> {
+export async function paperOf(election: ElectionRow): Promise<PaperEntry[]> {
   const [contests, nominees, shuffle] = await Promise.all([
     contestsOf(election.id),
     all<{ id: string, contestId: string, ballotName: string }>(`SELECT n.id, n.contest_id AS contestId, n.ballot_name AS ballotName FROM elections_nominations n
@@ -57,13 +57,13 @@ async function paperOf(election: ElectionRow): Promise<PaperEntry[]> {
   })
 }
 
-function requireOpen(election: ElectionRow): void {
+export function requireOpen(election: ElectionRow): void {
   const now = nowMs()
   if (election.state !== 'voting' || now < election.votingOpensAt || now >= election.votingClosesAt)
     refuse('elections.voting.closed', 'Voting is not open.', { status: 409 })
 }
 
-async function hasVoted(accountId: string, electionId: string): Promise<boolean> {
+export async function hasVoted(accountId: string, electionId: string): Promise<boolean> {
   return !!await first(`SELECT 1 AS x FROM elections_register WHERE election_id = ?2 AND voted = 1 AND account_id IN (${accountScopeSql('?1')}) LIMIT 1`, accountId, electionId)
 }
 

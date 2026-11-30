@@ -445,6 +445,7 @@
   "productions.report.mail.no-notes": "No notes.",
   "productions.navigation.show-reports.label": "Show reports",
   "productions.record-tabs.show-reports.label": "Show reports",
+  "productions.record-tabs.show-report.label": "Show report",
   "productions.workspace.show-reports": "Show reports",
   "productions.report.title": "Show report",
   "productions.report.about-the-show": "About the show, not a person. Anything about someone's welfare or behaviour goes in front of house's incident log instead.",
