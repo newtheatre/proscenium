@@ -22,10 +22,13 @@ beforeAll(async () => {
 })
 
 describe('searching companies', () => {
-  it('finds them by name or legal name, archived last and merged ones never, for someone who may see them', async () => {
+  it('finds them by name or legal name from two letters, wildcards taken literally, archived last and merged ones never, for someone who may see them', async () => {
     expect((await search('quill search')).body).toEqual({ ids: [live, archived] })
     expect((await search('search ltd')).body).toEqual({ ids: [live] })
     expect((await search('')).body).toEqual({ ids: [] })
+    expect((await search('q')).body).toEqual({ ids: [] })
+    expect((await search('%%')).body).toEqual({ ids: [] })
+    expect((await search('__')).body).toEqual({ ids: [] })
     expect((await search('quill', person([]))).status).toBe(403)
   })
 })
