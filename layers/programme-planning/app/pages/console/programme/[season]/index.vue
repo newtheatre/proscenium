@@ -60,6 +60,9 @@ const actions = computed(() => {
   ]
 })
 
+// Screen 7 sits in the ellipsis menu, so the bar keeps room for the season's name.
+const menu = computed(() => plan.value && data.value?.may.manage ? [{ label: t('programme-planning.call-page.open'), icon: 'i-lucide-megaphone', to: `/console/programme/${data.value.season.slug}/call` }] : [])
+
 function describe(e: Entry): string {
   return [
     t(`programme-planning.entry.state.${e.state}`),
@@ -107,7 +110,10 @@ useSeoMeta({ title: () => data.value?.season.name ?? t('programme-planning.navig
       v-if="actions.length"
       #primary
     >
-      <PageActions :actions="actions" />
+      <PageActions
+        :actions="actions"
+        :menu="menu"
+      />
     </template>
     <DataBoundary
       :data="data"
