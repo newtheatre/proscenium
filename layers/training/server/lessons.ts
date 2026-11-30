@@ -6,6 +6,7 @@ import { accountScopeSql } from '#kit/accounts'
 import { canonicalAccount } from '#modules/core'
 import { courseOrRefuse, getStep, preparing } from './courses'
 import { theatreDay } from './days'
+import { checkLessonImages, lessonImages, type LessonImages } from './lesson-images'
 import { addSignOff, evaluateAward, neededSteps } from './progress'
 
 const SECOND = 1000 // not-policy: settings are whole seconds
@@ -36,7 +37,7 @@ async function lessonStepOrRefuse(courseId: string, stepId: string) {
   return step
 }
 
-export interface LessonDraftView { course: { id: string, title: string }, step: { id: string, title: string }, editable: boolean, sections: (Section & { carried: boolean })[] }
+export interface LessonDraftView { course: { id: string, title: string }, step: { id: string, title: string }, editable: boolean, sections: (Section & { carried: boolean })[], images: LessonImages }
 
 /** A lesson as its author edits it (K10): its sections, which carry from an earlier version, and whether it can change. */
 export async function lessonForEditing(courseId: string, stepId: string): Promise<LessonDraftView> {
@@ -44,7 +45,13 @@ export async function lessonForEditing(courseId: string, stepId: string): Promis
   const version = await preparing(courseId)
   const sections = await sectionsOf(stepId)
   const course = await courseOrRefuse(courseId)
-  return { course: { id: course.id, title: course.title }, step: { id: step.id, title: step.title }, editable: version?.id === step.versionId, sections: sections.map(x => ({ ...x, carried: !!x.carriesSectionId })) }
+  return {
+    course: { id: course.id, title: course.title },
+    step: { id: step.id, title: step.title },
+    editable: version?.id === step.versionId,
+    sections: sections.map(x => ({ ...x, carried: !!x.carriesSectionId })),
+    images: await lessonImages(courseId, sections.map(x => x.body)),
+  }
 }
 
 /** Saves a lesson's sections in order, on the version in preparation (TR-39, O5). */
@@ -52,6 +59,7 @@ export async function saveSections(unit: UnitView, courseId: string, stepId: str
   const step = await lessonStepOrRefuse(courseId, stepId)
   const version = await preparing(courseId)
   if (!version || version.id !== step.versionId) refuse('training.version-published', 'This version is published, so its lesson cannot be changed.', { status: 409, remedy: 'Start a new version to change the lesson.' })
+  await checkLessonImages(courseId, input.map(x => x.body ?? null))
   const before = new Map((await sectionsOf(stepId)).map(x => [x.id, x]))
   const at = nowMs()
   const rows = input.map((x, i) => {
@@ -109,7 +117,7 @@ async function windowStart(courseId: string, accountId: string): Promise<number>
   return Math.max(window, since ?? 0)
 }
 
-export interface LessonView { step: { id: string, title: string }, sections: (Section & { reached: boolean, open: boolean })[], done: boolean }
+export interface LessonView { step: { id: string, title: string }, sections: (Section & { reached: boolean, open: boolean })[], done: boolean, images: LessonImages }
 
 /** A live lesson as the person sees it: each section, whether they reached it, and whether it is open to them (O1). */
 export async function lessonFor(actor: Actor, courseId: string, stepId: string): Promise<LessonView> {
@@ -118,7 +126,7 @@ export async function lessonFor(actor: Actor, courseId: string, stepId: string):
   const sections = await sectionsOf(stepId)
   const reached = actor.accountId ? await reachedIn(actor.accountId, sections, await windowStart(courseId, actor.accountId)) : new Set<string>()
   const view = sections.map((x, i) => ({ ...x, reached: reached.has(x.id), open: i === 0 || reached.has(x.id) || reached.has(sections[i - 1]!.id) }))
-  return { step: { id: step.id, title: step.title }, sections: view, done: view.every(x => x.reached) }
+  return { step: { id: step.id, title: step.title }, sections: view, done: view.every(x => x.reached), images: await lessonImages(courseId, sections.map(x => x.body)) }
 }
 
 /**

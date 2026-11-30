@@ -2,8 +2,8 @@
 // core.measure, and figures per person through core.person-measure, which only it may read. It keeps
 // no figures of its own; a page reads each one live, and a copy keeps its answer as files.
 import { z } from 'zod'
-import { ability, defineAbilities, defineModule, defineRecords, defineSettings, job, point, setting, task } from '#kit'
-import { tables } from './server/db/schema'
+import { ability, defineAbilities, defineModule, defineRecords, defineSettings, event, job, point, setting, task } from '#kit'
+import { PAUSE_REASONS, tables } from './server/db/schema'
 import { AREAS, PERIOD_RULES, SCOPE_KINDS } from './shared/reports'
 
 const change = 'reports.settings.manage'
@@ -62,6 +62,14 @@ export default defineModule({
     'reports.run-schedules': task({ every: '15m' }),
   },
 
+  // Internal: ids only, never a figure or a person (part 4).
+  events: {
+    announces: {
+      'reports.run.finished': event({ version: 1, payload: z.object({ runId: z.string(), state: z.enum(['done', 'failed']), scheduleId: z.string().nullable() }), internal: true }),
+      'reports.schedule.paused': event({ version: 1, payload: z.object({ scheduleId: z.string(), reason: z.enum(PAUSE_REASONS) }), internal: true }),
+    },
+  },
+
   points: {
     // A module's own breakdown key (B6): its name and its values, so a page can label rows and offer a filter.
     'reports.key': point({ kind: 'code', contract: 'report-key' }),
@@ -77,6 +85,8 @@ export default defineModule({
         period: z.enum(PERIOD_RULES),
         breakdown: z.string().optional(),
         figures: z.array(z.string().regex(KEY)).min(1).max(12), // not-policy: a ready-made report's width
+        // Another module's figures that join only where that module is on (K4), such as Budgets' on Per-show finance.
+        extraFigures: z.array(z.string().regex(KEY)).max(6).optional(), // not-policy: a ready-made report's width
         chart: z.enum(['bar', 'line']).optional(),
         ability: z.string(),
         order: z.number().int().optional(),
@@ -149,5 +159,7 @@ export default defineModule({
     'core.record-tab': [{ id: 'reports.production', record: 'core.production', ability: 'reports.report.view', onRecord: true, component: 'ReportsProductionNumbers', order: 70 }],
     // A merge moves a copy's rows to the survivor and marks the copy stale (rule P7).
     'core.merge-handler': [{ id: 'reports.person-rows', file: 'person-rows' }],
+    'core.health-check': [{ id: 'reports.schedules', file: 'schedules' }],
+    'core.record-resolver': [{ id: 'reports.run', file: 'run' }, { id: 'reports.definition', file: 'definition' }, { id: 'reports.schedule', file: 'schedule' }],
   },
 })

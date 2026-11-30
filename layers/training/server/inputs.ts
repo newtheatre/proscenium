@@ -156,6 +156,8 @@ export const sectionsInput = z.object({
   })).min(1).max(30), // not-policy: the schema's limit (part 2)
 })
 
+export const lessonImageInput = z.object({ fileId: z.string().min(1).max(64) }).strict() // not-policy: an id's length
+
 export const quizInput = z.object({ answers: z.record(z.string(), z.unknown()) })
 export const allowanceInput = z.object({ accountId: z.string().min(1), note: optionalText(300) }) // not-policy: the schema's limit (part 2)
 

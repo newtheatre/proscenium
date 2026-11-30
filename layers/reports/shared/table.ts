@@ -44,6 +44,8 @@ export function toShown(answer: FigureAnswer | null | undefined): Shown {
   return answer
 }
 
+const NOT_BY: Shown = { state: 'unavailable', reason: 'not-broken-down' }
+
 /** One cell from an answer: the rows whose keys match, nought where the figure answered nothing there. */
 function pick(answer: FigureAnswer | null, unit: ReportColumn['unit'], match: Record<string, string>): Shown {
   if (!answer || answer.state !== 'ok') return toShown(answer)
@@ -119,8 +121,9 @@ function rowCellFor(columns: ReportColumn[], answers: Answers, how: LayOut, key:
   return (i, group) => {
     const c = columns[i]!
     const a = answersOf(c, answers)
-    if (group === null) return pick(how.acrossBy ? a.rowTotals : a.rows, c.unit, { [how.rowsBy!]: key })
-    return pick(a.rows, c.unit, { [how.rowsBy!]: key, [how.acrossBy!]: group })
+    const answer = group === null && how.acrossBy ? a.rowTotals : a.rows
+    if (!answer) return NOT_BY
+    return pick(answer, c.unit, group === null ? { [how.rowsBy!]: key } : { [how.rowsBy!]: key, [how.acrossBy!]: group })
   }
 }
 
@@ -128,7 +131,8 @@ function totalCellFor(columns: ReportColumn[], answers: Answers, how: LayOut): C
   return (i, group) => {
     const c = columns[i]!
     const a = answersOf(c, answers)
-    return group === null ? toShown(a.total) : pick(a.groupTotals, c.unit, { [how.acrossBy!]: group })
+    if (group === null) return toShown(a.total)
+    return a.groupTotals ? pick(a.groupTotals, c.unit, { [how.acrossBy!]: group }) : NOT_BY
   }
 }
 
