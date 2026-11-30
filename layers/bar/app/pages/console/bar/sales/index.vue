@@ -19,11 +19,8 @@ const { toRefusal } = useRefusal()
 const { confirm } = useConfirm()
 const toast = useToast()
 
-const ALL = 'all'
-const param = (key: string) => computed({
-  get: () => (route.query[key] as string | undefined) ?? ALL,
-  set: (v: string) => void router.replace({ query: { ...route.query, [key]: v === ALL ? undefined : v } }),
-})
+const ALL = ALL_VALUES
+const param = useAddressFilter()
 const outlet = param('outlet')
 const state = param('state')
 const refunded = param('refunded')

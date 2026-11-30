@@ -47,6 +47,13 @@ export async function openFloatingTab(unit: UnitView, input: z.infer<typeof open
   return id
 }
 
+/** Settling pays every sale on a tab in one set, so a tab takes no more sales than one set may hold (part 3). */
+async function refuseFull(tabId: string): Promise<void> {
+  const cap = await useSetting('core.units.set-rows-limit') as number
+  const held = await first<{ n: number }>("SELECT count(*) AS n FROM bar_sales WHERE tab_id = ? AND state <> 'void'", tabId)
+  if ((held?.n ?? 0) >= cap) refuse('bar.tab.full', `This tab already has ${cap} sales, as many as one payment can settle.`, { status: 409, remedy: 'Settle this tab and open a new one.' })
+}
+
 interface TabState { id: string, kind: 'staff' | 'floating', state: string, outlet_id: string | null, total_minor: number, limit_minor: number | null, currency: string }
 
 const TAB_CLOSED = { code: 'bar.tab.not-open', reason: 'This tab is being paid, or has closed.', remedy: 'Choose another tab, or open a new one.' }
@@ -60,6 +67,7 @@ export async function chargeToTab(unit: UnitView, tabId: string, value: unknown)
   const tab = await first<TabState>('SELECT id, kind, state, outlet_id, total_minor, limit_minor, currency FROM bar_tabs WHERE id = ?', tabId)
   if (!tab) refuse('core.not-found', 'There is no such tab.', { status: 404 })
   if (tab!.state !== 'open') refuse(TAB_CLOSED.code, TAB_CLOSED.reason, { status: 409, remedy: TAB_CLOSED.remedy })
+  await refuseFull(tabId)
   const { actor } = useContext()
   const basket = await writeBasket(unit, value, { channel: 'till' })
   await requireAbility(actor, 'bar.tab.open', ['bar.outlet', basket.outletId])
