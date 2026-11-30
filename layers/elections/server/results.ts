@@ -8,6 +8,7 @@ import type { ContestRow } from './contests'
 import { carriedBy } from './counting/motion'
 import type { ElectionRow } from './elections'
 import { logEntry } from './log'
+import { queueNotice } from './notice-kinds'
 import { RON } from './methods'
 import { applyResult, describeSubject, resultsToFinalise, tryApply } from './subjects'
 import type { CountOutcome } from './points/method'
@@ -82,6 +83,7 @@ export async function declare(unit: UnitView, actor: Actor, election: ElectionRo
     .expect(1, { code: 'elections.declare.not-closed', reason: 'Results are declared once voting has closed.' })
   logEntry(unit, election.id, 'declared', { figures: { contests: contests.length, quorate: isQuorate ? 1 : 0, turnout }, role: 'returning-officer' })
   unit.announce('elections.election.declared', { electionId: election.id }, { record: ['elections.election', election.id] })
+  queueNotice(unit, election.id, 'results-declared')
   unit.audit({ action: 'update', record: ['elections.election', election.id], detail: { state: 'declared', by: actor.accountId ? 'person' : 'system' } })
 }
 

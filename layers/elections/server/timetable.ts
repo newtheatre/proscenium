@@ -8,6 +8,8 @@ import { checkTimes, ELECTION_COLUMNS, electionRow } from './elections'
 import type { ElectionRow } from './elections'
 import { entitledAccounts } from './entitled'
 import { logEntry } from './log'
+import { queueNotice } from './notice-kinds'
+import { queueReminder } from './notices'
 import { recheckAtClose } from './nominations'
 import { makeFinal, windowPassed } from './results'
 import { roleHolders, takesPart } from './officials'
@@ -52,6 +54,7 @@ export async function publishNotice(unit: UnitView, actor: Actor, election: Elec
   }).expect(1, { code: 'elections.election.published', reason: 'The notice is already published.' })
   logEntry(unit, election.id, 'notice-published', { figures: { contests: contests.length }, role: 'returning-officer' })
   unit.announce('elections.election.scheduled', { electionId: election.id }, { record: ['elections.election', election.id] })
+  queueNotice(unit, election.id, 'notice')
   unit.audit({ action: 'update', record: ['elections.election', election.id], detail: { state: 'scheduled', by: actor.accountId ? 'person' : 'system' } })
 }
 
@@ -106,7 +109,10 @@ async function moveTo(unit: UnitView, election: ElectionRow, step: Step): Promis
   unit.add({ sql: 'UPDATE elections_elections SET state = ?3, updated_at = ?4 WHERE id = ?1 AND state = ?2', params: [election.id, step.from, step.to, nowMs()] })
     .expect(1, { code: 'elections.election.moved', reason: 'Another run moved this election first.' })
   unit.audit({ action: 'update', record: ['elections.election', election.id], detail: { state: step.to } })
-  if (step.to === 'nominations') logEntry(unit, election.id, 'nominations-opened', { role: 'system' })
+  if (step.to === 'nominations') {
+    logEntry(unit, election.id, 'nominations-opened', { role: 'system' })
+    queueNotice(unit, election.id, 'nominations-open')
+  }
   if (step.from === 'nominations') {
     lapseUnsubmitted(unit, election.id)
     await recheckAtClose(unit, election.id, await contestsOf(election.id))
@@ -115,6 +121,8 @@ async function moveTo(unit: UnitView, election: ElectionRow, step: Step): Promis
   if (step.to === 'voting') {
     logEntry(unit, election.id, 'voting-opened', { role: 'system' })
     unit.announce('elections.election.voting-opened', { electionId: election.id, entitledNow: (await entitledAccounts(election)).size }, { record: ['elections.election', election.id] })
+    queueNotice(unit, election.id, 'voting-open')
+    await queueReminder(unit, election)
   }
   if (step.to === 'closed') {
     const voted = await first<{ n: number }>('SELECT count(*) AS n FROM elections_register WHERE election_id = ? AND voted = 1', election.id)

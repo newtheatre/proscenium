@@ -2,8 +2,10 @@
 // secret ballot. The gate (EL-01 to EL-11) runs one online committee election end to end; the
 // first release adds what a general meeting needs.
 import { z } from 'zod'
-import { ability, defineAbilities, defineFacts, defineModule, defineRecords, defineSettings, event, factDecl, point, setting, task } from '#kit'
+import { ability, defineAbilities, defineFacts, defineModule, defineRecords, defineSettings, event, factDecl, job, point, setting, task } from '#kit'
 import { tables } from './server/db/schema'
+import { BULK_NOTICES } from './server/notice-kinds'
+import { noticeTypes } from './server/notice-types'
 import { AUDIENCES, LIMITS, SEAT_METHODS } from './shared/elections'
 
 const change = 'elections.settings.manage'
@@ -93,12 +95,18 @@ export default defineModule({
     'elections.advance-elections': task({ every: '5m' }),
   },
 
+  jobs: {
+    // EL-22: a notice to an electorate, a page at a time, worked out when it runs.
+    'elections.send-notices': job({ payload: z.object({ electionId: z.string(), kind: z.enum(BULK_NOTICES), after: z.string().nullable() }), retries: 5, lane: 'bulk' }),
+  },
+
   contributes: {
     'core.health-check': [{ id: 'elections.electorate', file: 'electorate' }],
     'core.merge-handler': [{ id: 'elections.voters', file: 'voters' }],
     'elections.method': ['stv', 'plurality', 'approval', 'motion'].map(file => ({ id: `elections.${file}`, file })),
     'core.record-resolver': ['election', 'contest', 'nomination', 'result'].map(file => ({ id: `elections.${file}`, file })),
     'core.count': [{ id: 'elections.mine', file: 'mine' }],
+    'core.notification-type': noticeTypes,
     'core.navigation': [
       { id: 'elections.elections', menu: 'console', group: 'people', section: 'everyday', to: '/console/elections', match: '/console/elections', icon: 'i-lucide-vote', ability: 'elections.election.view', order: 50 },
       { id: 'elections.mine', menu: 'account', group: 'theatre', to: '/account/elections', icon: 'i-lucide-vote', ability: 'signed-in', order: 41, count: 'elections.mine', hideEmpty: true },

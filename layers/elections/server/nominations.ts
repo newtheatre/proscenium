@@ -11,6 +11,7 @@ import { requireElection } from './elections'
 import type { ElectionRow } from './elections'
 import type { decideInput, StandInput } from './input'
 import { logEntry } from './log'
+import { noticeDecided } from './notices'
 import { holdsRole } from './officials'
 
 export const LIVE = '\'draft\', \'awaiting-acceptance\', \'awaiting-support\', \'submitted\', \'valid\'' // not-policy: the states of a live nomination
@@ -136,6 +137,7 @@ export async function decide(unit: UnitView, actor: Actor, nomination: Nominatio
   }).expect(1, { code: 'elections.nomination.not-submitted', reason: 'This nomination changed meanwhile.' })
   logEntry(unit, election.id, 'nomination-decided', { figures: { [input.decision]: 1 }, role: 'returning-officer' })
   unit.audit({ action: 'update', record: ['elections.nomination', nomination.id], detail: { state: input.decision } })
+  await noticeDecided(unit, election, nomination, input.decision === 'rejected' ? input.reason ?? '' : null)
 }
 
 /** N1 at close: a submitted or valid nominee who no longer meets who may stand is rejected with the source's reason. */

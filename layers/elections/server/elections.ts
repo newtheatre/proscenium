@@ -5,6 +5,7 @@ import type { Actor, UnitView } from '#kit'
 import type { ElectionState } from '../shared/elections'
 import type { ElectionInput } from './input'
 import { logEntry } from './log'
+import { queueNotice } from './notice-kinds'
 
 const SECOND = 1000 // not-policy: milliseconds in a second
 
@@ -137,5 +138,6 @@ export function cancelElection(unit: UnitView, election: ElectionRow, reason: st
   unit.add({ sql: 'DELETE FROM elections_ballots WHERE election_id = ?', params: [election.id] })
   logEntry(unit, election.id, 'cancelled', { role: 'returning-officer' })
   unit.announce('elections.election.cancelled', { electionId: election.id }, { record: ['elections.election', election.id] })
+  if (election.noticeAt !== null) queueNotice(unit, election.id, 'cancelled')
   unit.audit({ action: 'update', record: ['elections.election', election.id], detail: { state: 'cancelled' } })
 }

@@ -13,6 +13,7 @@ import { sha256Hex } from './hash'
 import { ANSWERS, invalidChoices, RON } from './methods'
 import type { PaperContest } from './methods'
 import { unopposed } from './results'
+import { noticeCast } from './notices'
 
 export const castInput = z.object({
   ballots: z.array(z.object({
@@ -137,6 +138,7 @@ export async function cast(unit: UnitView, actor: Actor, election: ElectionRow, 
     })
   }
   unit.audit({ action: 'update', record: ['elections.election', election.id], detail: { voted: true } })
+  await noticeCast(unit, election, accountId)
   return { receipt }
 }
 

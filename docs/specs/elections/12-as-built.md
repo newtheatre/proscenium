@@ -199,3 +199,27 @@ The gate's screens use the kit's page types, and every refusal a voter or candid
 ### Still to come
 
 The four-step wizard for screen 13 (electorate and register mode, contests and officials as steps), the register tab (14c), challenges, making final and voiding on the results tab, the elections index (screen 1), nominating someone else and answering a request (screens 4 and 5), the count stages page (screen 10), the meeting desk (screen 15), reordering contests by drag and drop, and notices (EL-22) with the first-release stories.
+
+## Notices at each stage (EL-22)
+
+Elections declares its notices as `core.notification-type` contributions (`server/notice-types.ts`), all transactional, to members by email and inbox, linking to the election (the results notice to its results page).
+
+| Notice | Type | Sent when | To |
+| --- | --- | --- | --- |
+| Notice of election | `elections.notice` | The notice is published | Those entitled to vote now |
+| Nominations open | `elections.nominations-open` | Nominations open | Those entitled to vote now |
+| Nomination valid | `elections.nomination-valid` | The returning officer accepts a nomination | The nominee |
+| Nomination not accepted | `elections.nomination-rejected` | The returning officer rejects one, with the reason | The nominee |
+| Voting open | `elections.voting-open` | Voting opens | Those entitled to vote now |
+| Reminder | `elections.voting-reminder` | `elections.reminders.before-close` before voting closes | Those entitled now who have not voted |
+| Voted | `elections.cast` | A paper is cast online | The voter; no choices and no receipt code |
+| Results | `elections.results-declared` | Results are declared | Those entitled now and every nominee whose nomination was decided |
+| Cancelled | `elections.cancelled` | An election whose notice was published is cancelled, with the reason | As results |
+
+A notice to many people goes through the job `elections.send-notices` (bulk lane), one page of 100 at a time, with the list worked out when each page runs, so nobody sees who has not voted. Each notice carries a dedupe key of the notice and the election, so a retried page tells nobody twice. A page whose election has moved past the stage the notice is about sends nothing. The reminder is queued as voting opens to run when it is due, waits again when voting has been extended, and is not sent when it would fall before voting opens or the setting is 0.
+
+### Where this differs
+
+- **A decision is two types.** Notice wording has no conditions, so the spec's `elections.nomination-decided` is `elections.nomination-valid` and `elections.nomination-rejected`.
+- **Support and acceptance requests are not here yet.** `elections.support-requested` and `elections.nomination-accept` land with nominating someone else and supporters (EL-12, EL-13).
+- **A paper handed over at a meeting sends no confirmation.** The person is in the room; only an online paper does.
