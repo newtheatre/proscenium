@@ -3,7 +3,7 @@
 // so the screen draws them in front and everything else grey behind.
 import { all, refuse, usePoint } from '#kit'
 import type { Actor } from '#kit'
-import { instantOfLocal, previousDate } from '#kit/clock'
+import { instantOfLocal, localDateOf, previousDate } from '#kit/clock'
 import { dayRule } from '#modules/core'
 import { occupancy } from '#modules/occupancy'
 import { BOARD_MAX_DAYS } from '../shared/board'
@@ -39,6 +39,19 @@ function boardDay(plan: Plan, day: string, timeZone: string): BoardDay {
   const start = instantOfLocal(day, plan.dayStarts, timeZone)
   const end = plan.dayEnds === '00:00' ? instantOfLocal(previousDate(day, -1), '00:00', timeZone) : instantOfLocal(day, plan.dayEnds, timeZone)
   return { day, start, end }
+}
+
+/** PP-19: a drop-in's opening hours, the board's day hours of the day an instant falls in (the day before, past midnight). */
+export async function openingAround(plan: Plan, at: number): Promise<{ start: number, end: number }> {
+  const timeZone = await timeZoneOf()
+  const day = localDateOf(at, timeZone)
+  const before = boardDay(plan, previousDate(day), timeZone)
+  return at < before.end ? before : boardDay(plan, day, timeZone)
+}
+
+/** PP-19: a drop-in's opening hours on a given day. */
+export async function openingOn(plan: Plan, day: string): Promise<{ start: number, end: number }> {
+  return boardDay(plan, day, await timeZoneOf())
 }
 
 const timeZoneOf = async () => (await dayRule() ?? refuse('core.locale.time-zone-unset', 'The theatre\'s time zone has not been set yet.', { status: 409 })).timeZone
@@ -81,6 +94,16 @@ export async function boardWindow(plan: Plan, ask: { day?: string, from?: string
   return { days: await boardDays(plan, chunk.from, chunk.to), before: chunk.before, after: chunk.after }
 }
 
+/** PP-18: this plan's acts in each host performance's line-up, in the line-up's order. */
+async function lineUpActs(planId: string): Promise<Map<string, BoardItem['lineUp']>> {
+  const rows = await all<{ host: string, itemId: string, entryId: string, title: string }>(`SELECT pl.performance_id AS host, pl.line_up_item_id AS itemId, e.id AS entryId, coalesce(p.title, e.title) AS title
+    FROM programme_planning_placements pl JOIN programme_planning_entries e ON e.id = pl.entry_id LEFT JOIN core_productions p ON p.id = e.production_id
+    JOIN core_performance_line_ups l ON l.id = pl.line_up_item_id WHERE e.plan_id = ? ORDER BY l.sort, l.id`, planId)
+  const out = new Map<string, BoardItem['lineUp']>()
+  for (const { host, ...act } of rows) out.set(host, [...out.get(host) ?? [], act])
+  return out
+}
+
 /** What occupies each board space over the days, this plan's placements and pencils marked with their entry. */
 export async function boardItems(plan: Plan, spaces: BoardSpace[], days: BoardDay[], actor: Actor): Promise<{ spaceId: string, items: BoardItem[] }[]> {
   if (!spaces.length || !days.length) return spaces.map(s => ({ spaceId: s.id, items: [] }))
@@ -89,8 +112,9 @@ export async function boardItems(plan: Plan, spaces: BoardSpace[], days: BoardDa
   const taken = await occupancy({ spaceIds: spaces.map(s => s.id), from, to }, actor)
   const placed = await all<{ performance_id: string, entry_id: string, title: string }>(`SELECT pl.performance_id, e.id AS entry_id, coalesce(p.title, e.title) AS title
     FROM programme_planning_placements pl JOIN programme_planning_entries e ON e.id = pl.entry_id LEFT JOIN core_productions p ON p.id = e.production_id
-    WHERE e.plan_id = ?`, plan.id)
+    WHERE e.plan_id = ? AND pl.line_up_item_id IS NULL`, plan.id)
   const mine = new Map(placed.map(p => [p.performance_id, { entryId: p.entry_id, title: p.title }]))
+  const acts = await lineUpActs(plan.id)
   const pencilled = new Map((await all<{ id: string, entry_id: string, title: string, option: number }>(`SELECT c.id, c.entry_id, e.title, c.option
     FROM programme_planning_pencils c JOIN programme_planning_entries e ON e.id = c.entry_id WHERE e.plan_id = ?`, plan.id)).map(p => [p.id, { entryId: p.entry_id, title: p.title, option: p.option }]))
   const contexts = await contextsFor(plan.id, spaces)
@@ -104,6 +128,7 @@ export async function boardItems(plan: Plan, spaces: BoardSpace[], days: BoardDa
     return { spaceId: s.spaceId, items: s.items.map(i => ({
       ...i,
       placement: i.record.type === 'core.performance' ? placement(i) : null,
+      lineUp: i.record.type === 'core.performance' ? acts.get(i.record.id) ?? [] : [],
       pencil: i.record.type === 'programme-planning.pencil' ? pencilled.get(i.record.id) ?? null : null,
     })) }
   })

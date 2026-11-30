@@ -22,6 +22,7 @@ export const LIMITS = {
   workMedium: 120, // not-policy: the data model's bound on a work's medium and image credit
   workDimensions: 60, // not-policy: the data model's bound on a work's dimensions
   workDescription: 1000, // not-policy: the data model's bound on a work's description
+  altText: 300, // not-policy: core's bound on a file's description
   workLocation: 40, // not-policy: the data model's bound on a work's location
   works: 500, // not-policy: a sane bound on the works one exhibition may order at once
   yearFrom: 1000, // not-policy: the data model's earliest year for a work
@@ -46,8 +47,12 @@ export interface FestivalDetails {
   travelMinutes: number | null
 }
 
+/** The festival map: one described image (part 3). */
+export interface FestivalMap { id: string, url: string, altText: string | null }
+
 export interface FestivalView extends FestivalDetails {
   id: string
+  map: FestivalMap | null
   state: FestivalState
   announcedAt: number | null
   season: FestivalSeason

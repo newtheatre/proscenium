@@ -1,6 +1,6 @@
 // The public timetable (part 3, TT-1 to TT-8): what a festival's pages read, and the rules for what
 // is on now and next, shared by the server and the pages.
-import type { FestivalDay, FestivalState } from './festival'
+import type { FestivalDay, FestivalMap, FestivalState } from './festival'
 
 /** TT-7: how to get in, from the booking answer for the performance. */
 export const GET_IN = ['turn-up', 'free', 'tickets', 'full', 'elsewhere'] as const
@@ -38,6 +38,7 @@ export interface TimetableEntry {
 
 export interface FestivalHome {
   id: string
+  map: FestivalMap | null
   slug: string
   name: string
   startsOn: string
