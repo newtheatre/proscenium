@@ -80,3 +80,10 @@ export type CampaignChangeInput = z.infer<typeof campaignChangeInput>
 
 /** Send now, or at a time; a notice's sender ticks that it promotes nothing (S5). */
 export const scheduleInput = z.object({ at: z.number().int().positive().nullable().default(null), confirmed: z.literal(true) }).strict()
+
+/** The words as typed in the editor, for the preview. */
+export const previewInput = z.object({
+  subject: z.string().max(SUBJECT_MAX).default(''),
+  preheader: z.string().max(SUBJECT_MAX).default(''),
+  body: z.string().max(BODY_MAX).default(''),
+}).strict()

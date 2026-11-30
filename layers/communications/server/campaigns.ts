@@ -2,11 +2,12 @@
 // that allows notices, edited, then sent now or at a time; it can be unscheduled before it starts
 // and cancelled after. Sent and cancelled are final.
 import { sql } from 'drizzle-orm'
-import { newId, nowMs, refuse, requireAbility, useDb, type Actor, type UnitView } from '#kit'
-import { canSendEmail, notify } from '#modules/core'
-import { contentProblems, type ContentProblem } from '../shared/content'
+import { all, can, newId, nowMs, refuse, requireAbility, useDb, usePoint, type Actor, type UnitView } from '#kit'
+import { canSendEmail, notify, previewMessage } from '#modules/core'
+import type { RecordResolver } from '#modules/core'
+import { contentProblems, withFields, type ContentProblem } from '../shared/content'
 import type { Side } from '../shared/codes'
-import type { CampaignView } from '../shared/views'
+import type { CampaignView, NoticeLine, NoticePreview } from '../shared/views'
 import type { CampaignChangeInput, NoticeInput } from './inputs'
 import { audienceSource, audienceSources, checkParams, sideOfSource } from './sources'
 import type { AudienceParams } from './points/audience-source'
@@ -147,8 +148,15 @@ export async function cancelCampaign(unit: UnitView, id: string): Promise<void> 
   unit.announce('communications.campaign.cancelled', { campaignId: id, kind: row.kind, handed: row.handed_count }, { record: ['communications.campaign', id] })
 }
 
-/** S2: the campaign for its page, with the checks it fails now. */
-export async function campaignView(id: string): Promise<CampaignView> {
+/** A record's title through its type's resolver, or null when there is none or it has gone. */
+async function recordTitle(type: string | null, id: string | null): Promise<string | null> {
+  if (!type || !id) return null
+  const resolver = (await usePoint<RecordResolver>('core.record-resolver')).find(c => c.id === type)
+  return (await resolver?.value.resolve(id))?.title ?? null
+}
+
+/** S2: the campaign for its page, with the checks it fails now and whether the viewer may act on it. */
+export async function campaignView(id: string, actor: Actor): Promise<CampaignView> {
   const row = await campaignById(id)
   const [include] = audienceOf(row).include
   const source = (await audienceSources()).find(s => s.key === include?.source)
@@ -163,7 +171,7 @@ export async function campaignView(id: string): Promise<CampaignView> {
     preheader: row.preheader,
     body: row.body,
     source: { key: include?.source ?? '', label: source?.label ?? null, params: include?.params ?? {} },
-    about: row.about_type && row.about_id ? { type: row.about_type, id: row.about_id } : null,
+    about: row.about_type && row.about_id ? { type: row.about_type, id: row.about_id, title: await recordTitle(row.about_type, row.about_id) } : null,
     scheduledFor: row.scheduled_for,
     startedAt: row.started_at,
     finishedAt: row.finished_at,
@@ -171,7 +179,40 @@ export async function campaignView(id: string): Promise<CampaignView> {
     handedCount: row.handed_count,
     excludedCount: row.excluded_count,
     problems: row.state === 'draft' ? await campaignProblems(row) : [],
+    canSend: (await can(actor, 'communications.notice.send', ['communications.campaign', row.id])).allowed,
   }
+}
+
+const NOTICES_SHOWN = 200 // not-policy: a page of notices, newest first
+
+/** S4: notices with what each is about and why, newest first. */
+export async function listNotices(): Promise<NoticeLine[]> {
+  const rows = await all<CampaignRow & { updated_at: number }>('SELECT * FROM communications_campaigns WHERE kind = \'notice\' ORDER BY updated_at DESC LIMIT ?', NOTICES_SHOWN)
+  return Promise.all(rows.map(async r => ({
+    id: r.id,
+    name: r.name,
+    state: r.state,
+    reason: r.reason,
+    aboutTitle: await recordTitle(r.about_type, r.about_id),
+    when: r.finished_at ?? r.scheduled_for ?? r.updated_at,
+    handed: r.handed_count,
+  })))
+}
+
+/** S2's live preview: the words as typed, through core's own renderer, in the viewer's name. */
+export async function previewNotice(actor: Actor, words: { subject: string, preheader: string, body: string }): Promise<NoticePreview> {
+  const name = actor.name ?? null
+  const subject = withFields(words.subject, name, 'subjectName')
+  const preheader = withFields(words.preheader, name, 'preheaderName')
+  const body = withFields(words.body, name)
+  const rendered = await previewMessage({ subject: subject.text, preheader: preheader.text || undefined, body: body.text || ' ' }, { ...subject.values, ...preheader.values, ...body.values })
+  return { subject: rendered.subject, html: rendered.html, text: rendered.text, inbox: rendered.inbox, problems: contentProblems(words.subject, words.body) }
+}
+
+/** S5's confirm step: how many the source chooses now. The snapshot may differ by the time it is taken. */
+export async function audienceCount(id: string): Promise<number> {
+  const [include] = audienceOf(await campaignById(id)).include
+  return include ? await (await audienceSource(include.source)).count(include.params) : 0
 }
 
 /** COM-13: the campaign as it stands, to the person pressing the button only, marked as a test. */
