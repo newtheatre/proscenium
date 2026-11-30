@@ -497,5 +497,14 @@
   "spaces.origin.made": "{name} is now bookable",
   "spaces.requirements.label": "Who may book",
   "spaces.requirements.bookable-help": "Only people who meet every one of these can book it, for any purpose. Leave it empty for anyone the purpose allows.",
-  "spaces.requirements.purpose-help": "Only people who meet every one of these can book for this purpose, in any room."
+  "spaces.requirements.purpose-help": "Only people who meet every one of these can book for this purpose, in any room.",
+  "spaces.abilities.report.view.label": "See how much the rooms are used",
+  "spaces.measures.time-open": "Time open",
+  "spaces.measures.time-open.help": "How long each bookable room was open in the period, from its opening hours, less closures. A room nobody books is left out.",
+  "spaces.measures.time-booked": "Time booked",
+  "spaces.measures.time-booked.help": "How long Confirmed and completed room bookings held each room in the period.",
+  "spaces.measures.room-use": "Room use",
+  "spaces.measures.room-use.help": "Time booked as a share of time open.",
+  "spaces.ready-made.room-use": "Room use",
+  "spaces.ready-made.room-use.description": "Each room's time open, time booked and time performing last month, and how much of its open time was booked."
 }

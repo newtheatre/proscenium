@@ -15,7 +15,7 @@ export default defineModule({
   manifest: 1,
   since: '0.5.0',
   stability: 'experimental',
-  uses: ['forms', 'inventory', 'companies'],
+  uses: ['forms', 'inventory', 'companies', 'reports'],
   requires: ['occupancy'],
 
   // Part 6. Every setting holds one value for the whole theatre; a value that varies by purpose or
@@ -64,6 +64,7 @@ export default defineModule({
     'bookable.manage': ability({ on: 'spaces.bookable', implies: ['calendar.view'] }),
     'purpose.manage': ability({}),
     'settings.manage': ability({ risk: 'privileged' }),
+    'report.view': ability({ audit: false }),
   }),
 
   points: {
@@ -84,6 +85,21 @@ export default defineModule({
   },
 
   contributes: {
+    // REP-24: time open, time booked and room use for Reports, and its ready-made Room use report.
+    'core.measure': ['time-open', 'time-booked', 'room-use'].map(file => ({ id: `spaces.${file}`, file })),
+    'reports.report': [{
+      id: 'spaces.room-use',
+      label: 'spaces.ready-made.room-use',
+      description: 'spaces.ready-made.room-use.description',
+      area: 'spaces',
+      scope: 'none',
+      period: 'last-month',
+      breakdown: 'space',
+      figures: ['spaces.time-open', 'spaces.time-booked', 'core.minutes-performing', 'spaces.room-use'],
+      chart: 'bar',
+      ability: 'spaces.report.view',
+      order: 10,
+    }],
     // CO-14: the room bookings a hire engagement is for.
     'companies.hire-source': [{ id: 'spaces.bookings', file: 'bookings' }],
     // Set-up screens are Admin tabs of the module, reached from the console through the cog.
