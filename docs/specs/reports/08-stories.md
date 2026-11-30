@@ -31,7 +31,7 @@ Forty-five stories, REP-01 to REP-45 (a new prefix, REP, unused elsewhere): 5 ga
 | REP-17 | A new committee member learns what each figure means | The Figures catalogue lists every figure I may read with help text, unit, combine, breakdowns and owner module; every figure has help text or the build fails |
 | REP-18 | A producer sees their own show's numbers on the production | "Numbers" tab on a production and on a season, for a person with a grant there |
 | REP-19 | Front of house's volunteers and incidents are reported | FoH contributes its figures; ready-made Volunteers and Incidents reports; meets FH-45 |
-| REP-20 | The treasurer sees each show's money in one place | Finance and Payments contribute; ready-made Per-show finance; with Budgets and Companies on, their figures join the same report. As built (ledger spec part 13): Budgets' and Companies' figures are set beside it in a built report, since they share no account rows |
+| REP-20 | The treasurer sees each show's money in one place | Finance and Payments contribute; ready-made Per-show finance; with Budgets and Companies on, their figures join the same report. As built (ledger spec part 13): Budgets' figures join it as extra figures (K4); Companies' are later (CO-42) |
 | REP-21 | The bar manager sees bar takings beside ticket sales | Bar contributes; `bar.report` is withdrawn from the Bar spec; Bar's own screen is unchanged |
 | REP-22 | The secretary sees joiners, renewals and lapses by year | Membership contributes; ready-made Membership report; meets MEM-50 |
 | REP-23 | The technical manager sees training held and lapsing | Training contributes; ready-made Training report by competency and route |
@@ -78,9 +78,18 @@ REP-24 is built in part in core: figures `core.performances-count`, `core.capaci
 `core.minutes-performing` under `core.production.view`, from performances scheduled or done (never a
 draft or a cancelled one), by every shared key a performance answers and narrowed by venue, space or
 season. Seats are each performance's capacity, else its production's, else its space's default.
-Deviation: `core.room-use` and the Room use report wait for Spaces to offer hours open and hours
-booked, because the occupancy read covers a window of weeks, not a period. See
-`layers/core/tests/integration/programme-figures.test.ts`.
+See `layers/core/tests/integration/programme-figures.test.ts`.
+
+REP-24's room use is built in Spaces (30 November 2026) on its `roomUse` read: `spaces.time-open` (minutes
+each bookable room is open, less closures; a space nobody books is left out), `spaces.time-booked`
+(minutes Confirmed and completed bookings hold it) and `spaces.room-use` (booked over open), under the
+new ability `spaces.report.view` (in the technical manager and committee member presets), by space, venue, operating day, month or committee year and narrowed
+by space or venue. Spaces contributes the ready-made Room use report (area Rooms): last month by space,
+with core's `core.minutes-performing` beside them. Deviation: the figures are Spaces' rather than
+`core.room-use`, because core never reads an optional module, and room use is booked time over open
+time, which passes 100% for a room booked outside its opening hours; performing time sits beside it
+rather than inside it. See
+`layers/spaces/tests/integration/room-use-figures.test.ts`.
 
 REP-41 is built in core: the point `core.person-measure`, `definePersonMeasure` in the kit and
 `readPersonMeasure` in core's services (`layers/core/server/measures/people.ts`). A figure per person
@@ -178,8 +187,9 @@ Formulas are parsed and their units checked by `layers/reports/shared/formula.ts
 out by the same module in `layOut` in the browser and in a copy: count over count is a percent,
 money over count stays money, and division by nought or two currencies is a dash. A saved report is
 seen by its maker, by holders of the role it is shared with and by holders of `reports.report.manage`
-(D4); its maker may change or archive it while they hold `reports.report.create`, and archiving
-offers Undo. A figure a saved report names that is no longer offered keeps its place (so C-numbers
+(D4); its maker may change or archive it while they hold `reports.report.create`. Archiving pauses
+its schedules and its toast names each one (how often, and whose); Undo brings the report back and
+resumes those schedules, leaving paused any whose owner may no longer read it. A figure a saved report names that is no longer offered keeps its place (so C-numbers
 hold) and is counted under the table. A pivot whose copy would be wider than
 `reports.builder.max-columns` is refused with `reports.run.too-wide`. Module keys (Box office's
 ticket type and where it was sold) are named and listed through a new point, `reports.key`, which a
@@ -188,8 +198,8 @@ values: which keys a figure honours is still declared once, on the figure's own 
 `core.measure`, which core enforces. A key whose values are account ids or email addresses is refused
 with `reports.key.lists-people`, because figures per person go only through `core.person-measure`
 (R3-27). Deviations: the filter on a shared
-record key (venue, production) takes one record; archiving says nothing of schedules or pins, which
-do not exist yet; the builder has no live preview, as the saved report opens straight after saving.
+record key (venue, production) takes one record; archiving says nothing of pins until REP-26 is
+built; the builder has no live preview, as the saved report opens straight after saving.
 See `layers/reports/tests/integration/builder.test.ts` and `layers/reports/tests/unit/formula.test.ts`.
 
 REP-35, REP-44 and REP-45 are built in Reports. The builder offers "Named people" as the report's kind
@@ -249,9 +259,10 @@ hour, and says how to resume one. Reports announces its two internal events: `re
 `reports.schedule.paused` (`scheduleId`, `reason`) whenever a schedule pauses, by a person, by its
 owner losing the report, after three failures or with its report archived. Copies, saved reports and
 schedules resolve to their pages through `core.record-resolver` (a schedule to the schedules list, as
-it has no page of its own). Deviation: `reports.run-ready` is not sent, because the copy's own page
-already says when it is ready and an email for every kept copy would be noise. See the REP-29 and
-record tests in `layers/reports/tests/integration/schedules.test.ts`.
+it has no page of its own). A person's own copy sends them `reports.run-ready` (optional, topic
+`reports.copies`, inbox and email) when it is made or fails, linking to the copy; a schedule's copy
+sends only its own email. See the REP-29 and record tests in
+`layers/reports/tests/integration/schedules.test.ts`, and `copies.test.ts` for `reports.run-ready`.
 
 REP-27 is built in Reports (30 November 2026). A report's page offers Print (not for a people
 report). Printed, the page is A4 with the theatre's name, the question in words and the day it was

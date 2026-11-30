@@ -55,7 +55,10 @@ describe('the meeting desk (EL-27)', () => {
     const view = (await desk()).body
     expect(view.turnout).toMatchObject({ voted: 3, inPerson: 2 })
     expect(view.contests.map((c: { id: string }) => c.id)).toEqual([election.ballot, election.hands])
-    expect(view.contests[0]).toMatchObject({ voting: 'ballot', papersEntered: 0 })
+    expect(view.contests[0]).toMatchObject({ voting: 'ballot', papersEntered: 0, paper: { contestId: election.ballot, options: ['yes', 'no', 'abstain'] } })
+    expect(view.contests[1]).toMatchObject({ voting: 'show-of-hands', paper: null, tally: null })
+    expect((await req('GET', `/api/elections/${election.id}/voters?q=In%20person`)).status).toBe(403)
+    expect((await req('GET', `/api/elections/${election.id}/voters?q=In%20person`, undefined, teller)).body.people.length).toBeGreaterThan(0)
     expect((await desk('', await member('Nosy'))).status).toBe(403)
     expect((await handOver(await member('Someone'), await member('Not a teller'))).status).toBe(403)
   })

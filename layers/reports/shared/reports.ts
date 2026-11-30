@@ -2,7 +2,7 @@
 // saved by someone here, both drawn as a question (scope, dates, breakdown) and its columns.
 import type { Unit } from './formula'
 
-export const AREAS = ['box-office', 'front-of-house', 'bar', 'training', 'money', 'membership', 'year'] as const
+export const AREAS = ['box-office', 'front-of-house', 'bar', 'training', 'money', 'membership', 'spaces', 'year'] as const
 export type Area = typeof AREAS[number]
 
 export const SCOPE_KINDS = ['none', 'season', 'production', 'venue'] as const

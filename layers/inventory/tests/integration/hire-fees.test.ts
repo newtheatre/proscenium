@@ -14,10 +14,13 @@ beforeAll(async () => {
   await rows('INSERT INTO core_productions (id, slug, title, kind, state, listed, credits_public, interval_count, advisories_confirmed_none, created_at) VALUES (?, ?, \'Kit show\', \'own\', \'draft\', 1, 1, 0, 0, 0)', productionId, `kit-show-${productionId.slice(-8)}`)
 })
 
+let made = 0
+// Each loan starts a minute after the last, so kitHireLines' order (start, then id) is the order made.
 async function loan(departmentId: string, kind: string, state: string, fee = 0): Promise<string> {
   const id = newId('kln')
+  made += 1
   await rows(`INSERT INTO inventory_loans (id, department_id, kind, state, production_id, responsible_account_id, borrower_email, starts_at, due_back_on, due_back_at, hire_fee_minor, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, 'kit@example.org', ?, '2026-11-30', ?, ?, 0, 0)`, id, departmentId, kind, state, kind === 'production' ? productionId : null, kind === 'outside' ? null : 'acc_kit', NOV_24, NOV_24 + 5 * DAY, fee)
+    VALUES (?, ?, ?, ?, ?, ?, 'kit@example.org', ?, '2026-11-30', ?, ?, 0, 0)`, id, departmentId, kind, state, kind === 'production' ? productionId : null, kind === 'outside' ? null : 'acc_kit', NOV_24 + made * 60_000, NOV_24 + 5 * DAY, fee)
   return id
 }
 const fee = (id: string) => attempt(async unit => setHireFee(unit, (await inContext(() => getLoan(id)))!, 4000))

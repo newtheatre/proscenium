@@ -61,6 +61,18 @@ needs a primary key and cannot be searched. Drizzle Kit cannot write the clause,
 it (R3-23). After changing a table run `bun run db:generate -- --name <what>`;
 the conformance check fails while the code and the migrations disagree.
 
+**A migration must work on a database that holds rows.** D1 keeps foreign keys on and cannot switch
+them off (`PRAGMA foreign_keys=OFF` in a migration does nothing, and deferring them only moves the
+failure to the commit), so Drizzle Kit's table rebuild (`__new_<table>`, copy, `DROP`, rename) fails
+as soon as another table has a row that refers to the rebuilt one. Change such a table by adding
+columns, or enforce a new rule with a trigger; if it must be rebuilt, rebuild its children in the
+same migration. `tests/integration/migrations-upgrade.test.ts` proves this for every migration: it
+applies them one at a time to a second local D1, fills every table with rows that pass its CHECKs and
+foreign keys before the next one runs (`tests/integration/seed-tables.ts`), and fails when a
+migration errors, a table loses rows or a reference is left dangling. A table whose insert trigger
+wants a life cycle the seeder cannot walk takes its rows with that trigger lifted; one whose CHECKs
+the seeder cannot satisfy is given values through `pinned`.
+
 Until the first release the migrations were squashed into one baseline per journal on 19 November
 2026 (`migrations/…_baseline`, `tests/fixtures/migrations/…_baseline`). Drizzle Kit wrote the
 tables; the life-cycle and counter triggers it cannot write, and the `none` tax code, follow at the
