@@ -35,7 +35,7 @@ const screenGroups = computed(() => {
 const dependants = computed(() => props.on ? [] : dependantsOf(props.module, props.modules))
 const blocked = computed(() => props.on && blocking.value.length > 0)
 // Off: how many people would be left with nothing that opens the members' area (MEM-46).
-const { data: impact } = await useAPI<{ losesMembersArea: number | null, complete: boolean }>(() => `/api/core/modules/${encodeURIComponent(props.module.id)}/impact`, { key: `core:module-impact:${props.module.id}`, immediate: !props.on })
+const { data: impact } = useAPI<{ losesMembersArea: number | null, complete: boolean }>(() => `/api/core/modules/${encodeURIComponent(props.module.id)}/impact`, { key: `core:module-impact:${props.module.id}`, immediate: !props.on, lazy: true, server: false })
 const losing = computed(() => props.on ? null : impact.value?.losesMembersArea ?? null)
 </script>
 

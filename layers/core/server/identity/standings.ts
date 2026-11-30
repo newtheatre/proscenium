@@ -118,7 +118,7 @@ async function holdersOf(names: readonly string[]): Promise<{ ids: Set<string>, 
 /**
  * How many people would hold no standing once these modules are off (MEM-46): holders of the
  * modules' standing facts that no role and no other module's standing keeps. Null when none of
- * them declares a standing; `complete` is false when a fact's holders cannot be listed.
+ * them declares a standing, or another module's holders cannot be listed (the count would be too high).
  */
 export async function standingLostWith(moduleIds: readonly string[]): Promise<{ count: number, complete: boolean } | null> {
   const going = new Set(moduleIds)
@@ -127,6 +127,8 @@ export async function standingLostWith(moduleIds: readonly string[]): Promise<{ 
   if (!theirs.length) return null
   const losing = await holdersOf(theirs)
   const others = await holdersOf(names.filter(name => !theirs.includes(name)))
+  if (!others.complete) return null
   const kept = new Set([...others.ids, ...await roleHolders()])
-  return { count: [...losing.ids].filter(id => !kept.has(id)).length, complete: losing.complete && others.complete }
+  // `complete` is false when the going modules' own holders cannot all be listed: then it is at least the count.
+  return { count: [...losing.ids].filter(id => !kept.has(id)).length, complete: losing.complete }
 }

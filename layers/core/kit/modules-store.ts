@@ -185,7 +185,6 @@ export async function setModuleEnabled(unit: UnitView, id: string, on: boolean, 
   return [...switching, ...carried]
 }
 
-/** Whether `id` needs `needed`, directly or through support modules it requires. */
 /** The modules that go off when this one is switched off with every module that needs it, support modules included. */
 export async function goingOffWith(id: string): Promise<string[]> {
   const registry = useRegistry()
@@ -205,6 +204,7 @@ export async function goingOffWith(id: string): Promise<string[]> {
   return [...enabled].filter(other => !after.has(other))
 }
 
+/** Whether `id` needs `needed`, directly or through support modules it requires. */
 function keptBy(id: string, needed: string, seen = new Set<string>()): boolean {
   if (seen.has(id)) return false
   seen.add(id)
