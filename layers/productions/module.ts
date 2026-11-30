@@ -15,8 +15,9 @@ export default defineModule({
   since: '0.1.0',
   stability: 'experimental',
   switchable: true,
-  // Its team are groups Availability can plan for, when Availability is on (part 4).
-  uses: ['box-office', 'front-of-house', 'availability', 'governance', 'rehearsals'],
+  // Its team are groups Availability can plan for, when Availability is on (part 4); the licensing
+  // return is a ready-made report when Reports is on (PD-26).
+  uses: ['box-office', 'front-of-house', 'availability', 'governance', 'rehearsals', 'reports'],
 
   // Part 6. Every number is a proposed default for the workshops.
   settings: defineSettings('productions', {
@@ -129,6 +130,9 @@ export default defineModule({
     // Part 6's presets; a theatre's own role of the same key is kept.
     'core.role-preset': [
       { id: 'productions.technical-manager', key: 'technical-manager', name: 'Technical manager', description: 'Keeps the positions and production templates, signs off risk assessments and reads show reports.', abilities: ['productions.position.manage', 'productions.template.manage', 'productions.risk-assessment.sign-off', 'productions.report.view'], opensMembersArea: true },
+      // Granted on one production: who runs it without being on its team.
+      { id: 'productions.production-lead', key: 'production-lead', name: 'Production lead', description: 'Runs a production: its team, tasks and licences, and reads its show reports.', abilities: ['productions.team.manage', 'productions.task.manage', 'productions.licence.manage', 'productions.report.view'], opensMembersArea: true },
+      { id: 'productions.committee-member', key: 'committee-member', name: 'Committee member', description: 'Sees every production\'s team, tasks, licences and show reports.', abilities: ['productions.team.view', 'productions.task.view', 'productions.licence.view', 'productions.report.view'], opensMembersArea: true },
     ],
     'core.navigation': [
       { id: 'productions.mine', menu: 'members', to: '/members/productions', match: '/members/productions', icon: 'i-lucide-drama', ability: 'productions.team.view', order: 35 },
@@ -142,6 +146,8 @@ export default defineModule({
     'productions.schedule-entry': [{ id: 'performances', file: 'performances' }, { id: 'materials', file: 'materials' }],
     'core.public-lines': [{ id: 'productions.billing', file: 'billing' }],
     'core.change-guard': [{ id: 'rights' }],
+    // Part 5 and PD-25: what is late going back to a rights holder.
+    'core.health-check': [{ id: 'productions.returns-overdue', file: 'returns-overdue' }, { id: 'productions.materials-overdue', file: 'materials-overdue' }],
     'core.practice-scenario': [{
       id: 'productions.show-report',
       version: 1,
@@ -178,7 +184,19 @@ export default defineModule({
       { id: 'productions.tonight-report', home: 'tonight', ability: 'productions.report.write', component: 'ProductionsTonightReportCard', urgency: 'today', count: 'productions.tonight-reports' },
     ],
     'core.quick-action': [{ id: 'productions.show-report', to: '/live/show-report', icon: 'i-lucide-clipboard-pen', ability: 'productions.report.write', keywords: 'productions.quick-actions.show-report.keywords', order: 30 }],
-    'core.measure': ['show-reports-submitted', 'show-reports-late', 'tasks-overdue', 'licences', 'royalty-due'].map(file => ({ id: `productions.${file}`, file })),
+    'core.measure': ['show-reports-submitted', 'show-reports-late', 'tasks-overdue', 'licences', 'royalty-due', 'licensed-figure'].map(file => ({ id: `productions.${file}`, file })),
+    'reports.report': [{
+      id: 'productions.licensing-return',
+      label: 'productions.ready-made.licensing-return',
+      description: 'productions.ready-made.licensing-return.description',
+      area: 'money',
+      scope: 'production',
+      period: 'scope',
+      breakdown: 'performance',
+      figures: ['box-office.tickets-sold', 'productions.licensed-figure', 'productions.royalty-due'],
+      ability: 'productions.licence.view',
+      order: 50,
+    }],
     'core.list-column': [
       { id: 'productions.rights', list: 'core.productions', ability: 'productions.licence.view', component: 'ProductionsRightsColumn', order: 10 },
       { id: 'productions.overdue', list: 'core.productions', ability: 'productions.task.view', component: 'ProductionsOverdueColumn', order: 11 },
@@ -210,6 +228,34 @@ export default defineModule({
           subject: 'Production tasks due soon',
           body: 'These production tasks are yours and due soon:\n\n{{ list }}\n\nTick each one off in the production\'s workspace when it is done.',
           action: 'See my productions',
+        },
+      },
+    }, {
+      id: 'productions.licence.return-due',
+      category: 'transactional' as const,
+      side: 'members' as const,
+      channels: ['email' as const, 'inbox' as const],
+      link: '/console/programme/licences',
+      variables: { production: 'text' as const, when: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: 'Royalty return due: {{ production }}',
+          body: 'The royalty return for {{ production }} is due {{ when }}. Send it to the rights holder, then mark it sent on the production\'s licence.',
+          action: 'Open licences',
+        },
+      },
+    }, {
+      id: 'productions.materials.due-back',
+      category: 'transactional' as const,
+      side: 'members' as const,
+      channels: ['email' as const, 'inbox' as const],
+      link: '/console/programme/licences',
+      variables: { list: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: 'Hired materials due back',
+          body: 'These hired scripts, scores and materials are due back soon:\n\n{{ list }}\n\nRecord each return on the production\'s licence once it is sent.',
+          action: 'Open licences',
         },
       },
     }, {

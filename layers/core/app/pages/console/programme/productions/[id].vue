@@ -43,7 +43,7 @@ interface Production {
   effects: { termId: string, detail: string | null }[]
 }
 interface Need { key: string, sentence: string, link: string }
-interface Answer { production: Production, needs: Need[], theatre: { runningMinutes: number, doorsBeforeMinutes: number, intervalMinutes: number, latecomers: string }, sellsHere: boolean, options: { categories: Option[], advisories: { id: string, label: string, description: string | null, groupId: string | null, retired: boolean }[], advisoryGroups: { id: string, label: string }[], effects: { id: string, label: string, description: string | null, icon: string | null, retired: boolean }[], reasons: Option[], seasons: { id: string, name: string }[], spaces: { id: string, label: string }[] } }
+interface Answer { production: Production, needs: Need[], theatre: { runningMinutes: number, doorsBeforeMinutes: number, intervalMinutes: number, latecomers: string }, sellsHere: boolean, fieldNotes: Record<string, { key: string, params?: Record<string, string> }[]>, options: { categories: Option[], advisories: { id: string, label: string, description: string | null, groupId: string | null, retired: boolean }[], advisoryGroups: { id: string, label: string }[], effects: { id: string, label: string, description: string | null, icon: string | null, retired: boolean }[], reasons: Option[], seasons: { id: string, name: string }[], spaces: { id: string, label: string }[] } }
 
 const { t } = useT()
 const { $api } = useNuxtApp()
@@ -100,6 +100,8 @@ const latecomerItems = computed(() => [
 const withLatecomers = (schema: z.ZodType) => z.preprocess(v => ({ ...(v as object), latecomers: (v as { latecomers?: string }).latecomers === NONE ? null : (v as { latecomers?: string }).latecomers }), schema)
 // With nothing here selling tickets, every production is booked elsewhere (Matt, 2026-11-17).
 const sellsHere = computed(() => data.value?.sellsHere ?? true)
+// Other modules' notes on a field, such as Companies keeping the company name in step.
+const noteOn = (field: string) => (data.value?.fieldNotes?.[field] ?? []).map(n => t(n.key, n.params)).join(' ') || undefined
 const elsewhere = computed(() => !sellsHere.value || details.bookedElsewhere)
 // Checked as it will be sent, with the schema the route uses. A production ticked as booked elsewhere
 // needs its link; with nothing here selling tickets a draft saves without one, and only publishing
@@ -456,6 +458,7 @@ const openTab = (tab: string) => navigateTo({ query: { ...route.query, tab } }, 
                     v-if="details.kind !== 'own'"
                     name="companyName"
                     :label="t('core.production.fields.company')"
+                    :help="noteOn('companyName')"
                   >
                     <UInput
                       v-model="details.companyName"

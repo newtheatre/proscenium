@@ -6,7 +6,7 @@ import { CALL_SLOT } from './call'
 
 const q = (id: string, type: string, label: string, more: Record<string, unknown> = {}) => ({ kind: 'question', id, key: id.replace(/-/g, '_'), type, label, dataClass: 'internal', ...more })
 const whole = (min: number, max: number) => ({ validation: [{ rule: 'whole' }, { rule: 'min', value: min }, { rule: 'max', value: max }] })
-const make = { action: 'programme-planning.make-entry', map: { title: 'title', minutes: 'minutes', getIn: 'get-in', getOut: 'get-out', wanted: 'wanted', rights: 'rights', needs: 'needs' } }
+const make = { action: 'programme-planning.make-entry', map: { title: 'title', minutes: 'minutes', getIn: 'get-in', getOut: 'get-out', wanted: 'wanted', rights: 'rights', needs: 'needs', slots: 'slots' } }
 
 interface Wording { key: string, name: string, description: string, what: string, wanted: string, submit: string, thanks: string }
 
@@ -37,6 +37,7 @@ export function callTemplate(w: Wording) {
             q('get-in', 'number', 'How long do you need to set up, in minutes?', whole(0, ENTRY_LIMITS.getInOut)),
             q('get-out', 'number', 'How long do you need to clear away, in minutes?', whole(0, ENTRY_LIMITS.getInOut)),
             q('needs', 'choice.multiple', 'Which of these does it need?', { options: NEEDS_OFFERED.map(label => ({ id: label.toLowerCase().replaceAll(' ', '-'), label })) }),
+            q('slots', 'record', 'Which of our slots would suit it?', { source: 'programme-planning.offered-slot', multiple: true, help: 'Your first choice first. Leave it blank if any time suits.' }),
           ],
         },
       ],
