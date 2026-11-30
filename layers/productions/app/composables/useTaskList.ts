@@ -1,7 +1,11 @@
-// The Tasks tab's state (S2, S16; PD-14, PD-15): the views, the search, and ticking with Undo.
+// The Tasks tab's state (S2, S16; PD-14, PD-15): the views, the search, the Filters, and ticking with Undo.
 import type { TaskPage, TaskRow } from '../../shared/productions'
 
 export type TaskView = 'open' | 'mine' | 'milestones' | 'done'
+export type TaskDue = 'overdue' | 'week' | 'undated'
+
+/** Who a task is owned by, as the owner filter keys it: a position, or a person by name. */
+export const ownerKey = (x: TaskRow) => x.ownerPositionId ? `position:${x.ownerPositionId}` : x.ownerAccountId ? `account:${x.ownerAccountId}` : null
 
 export async function useTaskList(productionId: () => string) {
   const { t } = useT()
@@ -12,6 +16,16 @@ export async function useTaskList(productionId: () => string) {
   const { data, status, error, refresh } = await useAPI<TaskPage>(() => `/api/productions/${encodeURIComponent(productionId())}/tasks`, { key: `productions:tasks:${productionId()}` })
   const view = ref<TaskView>('open')
   const search = ref('')
+  const filters = reactive({ department: undefined as string | undefined, owner: undefined as string | undefined, due: undefined as TaskDue | undefined })
+  const filtersOn = computed(() => Object.values(filters).filter(Boolean).length)
+  const clearFilters = () => Object.assign(filters, { department: undefined, owner: undefined, due: undefined })
+  const DUE: Record<TaskDue, (x: TaskRow) => boolean> = {
+    overdue: x => x.state === 'open' && !!x.dueOn && x.dueOn < (data.value?.today ?? ''),
+    week: x => !!x.dueOn && x.dueOn >= (data.value?.today ?? '') && x.dueOn <= (data.value?.weekEnds ?? ''),
+    undated: x => !x.dueOn,
+  }
+  const filtered = (x: TaskRow) => (!filters.department || x.departmentTermId === filters.department)
+    && (!filters.owner || ownerKey(x) === filters.owner) && (!filters.due || DUE[filters.due](x))
 
   const matches = (x: TaskRow) => {
     const q = search.value.trim().toLowerCase()
@@ -23,7 +37,7 @@ export async function useTaskList(productionId: () => string) {
     milestones: x => x.kind === 'milestone',
     done: x => x.state !== 'open',
   }
-  const tasks = computed(() => (data.value?.tasks ?? []).filter(x => IN_VIEW[view.value](x) && matches(x)))
+  const tasks = computed(() => (data.value?.tasks ?? []).filter(x => IN_VIEW[view.value](x) && matches(x) && filtered(x)))
   const counts = computed(() => Object.fromEntries((Object.keys(IN_VIEW) as TaskView[]).map(v => [v, (data.value?.tasks ?? []).filter(IN_VIEW[v]).length])) as Record<TaskView, number>)
 
   const tick = (x: TaskRow, to: 'done' | 'open') => $api(`/api/productions/${encodeURIComponent(productionId())}/tasks/${x.id}/tick` as string, { method: 'POST', body: { to } })
@@ -47,5 +61,5 @@ export async function useTaskList(productionId: () => string) {
     }
     await refresh()
   }
-  return { data, status, error, refresh, view, search, tasks, counts, toggle }
+  return { data, status, error, refresh, view, search, filters, filtersOn, clearFilters, tasks, counts, toggle }
 }

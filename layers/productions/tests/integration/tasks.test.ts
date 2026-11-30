@@ -144,6 +144,7 @@ describe('production templates (PD-11, PD-12)', () => {
     await listen(followPerformances, 'core.performance.scheduled', { productionId: p })
     const { body } = await req('GET', `/api/productions/${p}/tasks`)
     expect(body.tasks.map((x: any) => [x.title, x.dueOn])).toEqual([['Book the get-in', '2027-02-18'], ['Get-out', '2027-03-06']])
+    expect(body.weekEnds > body.today && Array.isArray(body.departments)).toBe(true)
   })
 
   it('applies the kind\'s default by itself when a production gains its first performance', async () => {
