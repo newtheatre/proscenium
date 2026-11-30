@@ -259,3 +259,7 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **The source.** Fundraising contributes `fundraising.donors` to `communications.audience-source`, labelled "People who gave": side `audience`, never a reason for a notice, usable with `fundraising.donation.view`. Its parameters are a fund, a campaign and a number of months back from today, each optional.
 - **Who it gives.** One subject per donor with a received or refunded gift that matches: `{ accountId }` for a gift on an account, the survivor where that account was merged, and `{ email }` in lower case for a gift with only an address. A gift whose donor details have been cleared gives nobody. Pages are keyed and stable: accounts first, then addresses.
 - **Contract.** The source is declared under `contributes` and does nothing while Communications is off. Communications is a soft dependency (`uses`), and a module may import only from modules it requires, so the contract's types are kept in step in `server/donor-audience.ts` rather than imported. The months parameter runs from 1 to 120. Consent and sending stay with Communications.
+
+## Search (30 November 2026)
+
+- **Sources.** Four `core.search-source` entries, console only, as part 5: gifts by reference or donor (`fundraising.donation.view`), campaigns by title or slug (`fundraising.campaign.manage`), sponsorships by sponsor (`fundraising.sponsorship.view`) and grant applications by title or funder (`fundraising.grant.view`). Each answers up to 20 ids, newest first, for the record resolvers to show.

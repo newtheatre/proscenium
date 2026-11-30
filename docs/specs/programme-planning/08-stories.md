@@ -157,7 +157,7 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - **What make-entry writes.** Title, running time, get-in, get-out and performances wanted, each kept inside the column's bounds; rights `needed` for yes, `none-needed` for no, `unknown` unanswered; tech needs whose chosen names match a current term of `programme-planning.tech-need`, as required. The kind is `own`, for the programmer to change. A resubmission updates a candidate (C5); once the entry is decided the run ends as skipped, saying the entry is the programmer's now.
 - **Accepting (PP-10)** is the action `programme-planning.accept-entry` on the Accept move: it makes the draft production through E4 and links the run to it (`core.production`); run twice, it finds the entry accepted and does nothing more. Forms itself refuses anyone deciding their own response, and the action skips a decider who is the applicant as a second guard.
 - **Declining and withdrawing (PP-11)** are listeners: `forms.response.decided` with `declined`, and `forms.response.withdrawn`, take a candidate off the board (E5, E6; reasons `call` and `applicant`) and rub out its pencils. A decided entry is left as it is. In the templates a proposer can withdraw only while the proposal is back with them, since forms allows withdrawing in a pending or returned stage.
-- **Not yet:** entry windows, slot choices, people and collections from answers (windows and people need repeating answers, which outcome actions are not handed; people come with `entry_people`); the board's own Accept and Decline still work on a call's entry, and do not move its response.
+- **Not yet:** entry windows, people and collections from answers (slot choices came later, below; windows and people need repeating answers, which outcome actions are not handed; people come with `entry_people`); the board's own Accept and Decline still work on a call's entry, and do not move its response.
 
 ## As built: My entries, screen 12 and PP-22 (29 November 2026)
 
@@ -188,7 +188,13 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - **An offered slot** (part 2's `offered_slots`) has a name, a space on the board, a first and last day inside the plan's dates, start times on chosen weekdays as core's run presets hold them, and how many entries it takes (1 to 20). `GET /api/programme-planning/plans/<id>/slots` (`plan.view`) lists them with the count of performances each gives and how many entries are placed in it, the board's spaces, core's run presets (now exported by core's services as `listRunPresets` and `theatreRunPreset`), and whether forms is on. `POST`, `PATCH .../slots/<slot>` and `DELETE` (`plan.manage`) carry the board's version (P8).
 - **Refusals:** a name the plan already has (`programme-planning.slot.label-taken`), days outside the plan (`.dates`), a pattern giving no performances (`.empty`), a space not in use or not performable (`.space`). A slot's space, days and times stay while a show is placed in it (`.in-use`); its name and how many it takes still change, never below what it holds (`.takes`). Deleting is refused while a show is placed in it, and takes the entries' choices of it; a pencil in it keeps its place.
 - **The editor (screen 8)** is a dialogue rather than a side panel, as the module's other editors are. A new slot starts as the plan's first week with the theatre's usual run preset, and says how many performances its days and times give as they change.
-- **Not yet:** dropping an entry on a slot (P4, with the Season view), and proposers choosing slots in the call.
+- **Not yet:** dropping an entry on a slot (P4, with the Season view).
+
+## As built: proposers choosing slots, PP-17 (30 November 2026)
+
+- **The question.** Both call templates ask "Which of our slots would suit it?", a record question on the source `programme-planning.offered-slot`, choosing several, first choice first, and bound to make-entry's new input `slots`. Forms' source has no season to go on, so it offers the slots of every plan that is not closed and whose last day has not passed, each named "<slot> · <space>" with its season beside it.
+- **What make-entry keeps.** The chosen slots in the order given, at most ten, ranked from 1, and only those of the entry's own plan: a slot of another season is dropped. A resubmission while the entry is a candidate replaces them.
+- **Where they show.** The entry's page lists them under "Slots chosen", as "Choice 1 · <space>".
 
 ## As built: drop-ins, PP-19 (29 November 2026)
 

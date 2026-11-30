@@ -58,3 +58,35 @@ export interface PreferencesView {
   side: Side
   lists: PreferenceLine[]
 }
+
+/** One of the person's lists in My account (S12, S13). */
+export interface MyListLine {
+  listId: string
+  name: string
+  description: string | null
+  wording: string | null
+  state: SubscriptionState | null
+  /** False for a staff-only list the person is on: it can be left here, not joined. */
+  canJoin: boolean
+}
+
+/** A list joined signed out with an address now verified on the account. */
+export interface MyAddressLine {
+  subscriptionId: string
+  listId: string
+  name: string
+  address: string
+}
+
+export interface MyListsView {
+  sides: { side: Side, lists: MyListLine[], addresses: MyAddressLine[] }[]
+}
+
+/** One list as the sign-up component shows it. */
+export interface SignupList {
+  key: string
+  name: string
+  description: string | null
+  side: Side
+  wording: string | null
+}
