@@ -1,12 +1,14 @@
 // A draft invoice as its editor holds it: who it is to, its lines, and the figures the server will
 // work out (the shared arithmetic, so the screen and the server agree to the penny).
 import { lineTax } from '../../shared/invoices'
+import type { PartyKind } from '../utils/invoicingParty'
 import type { DraftChoices, LineForm, SavedLineBase } from './useDraftLines'
 
 export type DraftLineForm = LineForm
 export interface DraftForm {
-  partyKind: 'account' | 'one-off'
+  partyKind: PartyKind
   accountId: string | undefined
+  companyId: string | undefined
   billToName: string
   billToAddress: string
   billToEmail: string
@@ -35,13 +37,12 @@ export type DraftBody = ReturnType<ReturnType<typeof useInvoiceDraft>['body']>
 
 export function useInvoiceDraft(choices: Ref<DraftChoices | null | undefined>) {
   const { blank: blankLine, fromSaved, rateOf, netOf, sum, lineBody, lineNeeds } = useDraftLines(choices)
-  const form = reactive<DraftForm>({ partyKind: 'one-off', accountId: undefined, billToName: '', billToAddress: '', billToEmail: '', taxNumber: '', reference: '', suppliedOn: '', notes: '', internalNote: '', lines: [blankLine()] })
+  const form = reactive<DraftForm>({ partyKind: 'one-off', accountId: undefined, companyId: undefined, billToName: '', billToAddress: '', billToEmail: '', taxNumber: '', reference: '', suppliedOn: '', notes: '', internalNote: '', lines: [blankLine()] })
   const { addLine, removeLine, restore } = useLineList(form, blankLine)
 
   function load(saved: SavedDraft, lines: SavedLine[]) {
     Object.assign(form, {
-      partyKind: saved.partyModule === 'core' ? 'account' : 'one-off',
-      accountId: saved.partyModule === 'core' ? saved.partyId ?? undefined : undefined,
+      ...partyFromSaved(saved),
       billToName: saved.billToName ?? '',
       billToAddress: saved.billToAddress,
       billToEmail: saved.billToEmail ?? '',
@@ -60,11 +61,11 @@ export function useInvoiceDraft(choices: Ref<DraftChoices | null | undefined>) {
   }))
   const totals = computed(() => sum(worked.value))
 
-  /** The body the server takes: a one-off party by name, or a person's account. */
+  /** The body the server takes: a one-off party by name, a person's account or a company. */
   function body() {
     const optional = (s: string) => s.trim() || undefined
     return {
-      party: form.partyKind === 'account' ? { kind: 'account' as const, accountId: form.accountId ?? '' } : { kind: 'one-off' as const },
+      party: partyBody(form),
       billToName: optional(form.billToName),
       billToAddress: form.billToAddress.trim(),
       billToEmail: optional(form.billToEmail) ?? null,
@@ -80,7 +81,7 @@ export function useInvoiceDraft(choices: Ref<DraftChoices | null | undefined>) {
   /** Each empty required box, named as UForm names its field. */
   function missing(): { name: string, message: string }[] {
     return [
-      ...(form.partyKind === 'account' ? needs({ accountId: form.accountId }) : needs({ billToName: form.billToName.trim() })),
+      ...partyNeeds(form),
       ...lineNeeds(form.lines),
     ]
   }
