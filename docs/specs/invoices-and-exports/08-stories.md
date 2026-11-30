@@ -208,10 +208,11 @@ tab. Where the build differs from the parts above:
   always equal the accounts' movement.
 - Bad debt relief (I-45) lists a written-off VAT invoice once six months have passed since the later
   of its due date and time of supply, with the written-off share of its VAT, under the standard
-  scheme only. "Mark as claimed" records `relief_claimed_on` and `relief_claimed_by` on the invoice
+  scheme only. "Record the claim" records `relief_claimed_on` and `relief_claimed_by` on the invoice
   (two columns added by ALTER TABLE) under the new ability `invoicing.vat.claim`, which the
-  treasurer's role template gains; the journal itself is the treasurer's in Finance, since Finance
-  has no prefilled journal screen yet.
+  treasurer's role template gains. Since FIN-07 it also posts the claim (Finance has no journal
+  screen): the relief it was shown is sent and checked, then debited to `finance.vat-input` and
+  credited to `invoicing.bad-debts`, and the VAT return counts it as input VAT on that day.
 - The screen and its download need `invoice.view` and `bill.view` together; the download is the same
   figures as a CSV, amounts in pounds as plain numbers. The screen says so when the theatre is not
   registered rather than hiding the menu entry, since navigation cannot follow a setting.
