@@ -1,3 +1,13 @@
+CREATE TABLE `bar_sell_overrides` (
+	`id` text PRIMARY KEY,
+	`opening_id` text NOT NULL,
+	`account_id` text NOT NULL,
+	`allowed_by` text NOT NULL,
+	`created_at` integer NOT NULL,
+	CONSTRAINT `fk_bar_sell_overrides_opening_id_bar_openings_id_fk` FOREIGN KEY (`opening_id`) REFERENCES `bar_openings`(`id`),
+	CONSTRAINT "bar_sell_overrides_not_self" CHECK("allowed_by" <> "account_id")
+);
+--> statement-breakpoint
 CREATE TABLE `bar_tabs` (
 	`id` text PRIMARY KEY,
 	`kind` text NOT NULL,
@@ -41,9 +51,11 @@ CREATE TABLE `bar_tabs` (
 );
 --> statement-breakpoint
 ALTER TABLE `bar_outlets` ADD `self_service` integer DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE `bar_outlets` ADD `sell_requirement` text;--> statement-breakpoint
 ALTER TABLE `bar_sales` ADD `tab_id` text;--> statement-breakpoint
 ALTER TABLE `bar_sales` ADD `self_served` integer DEFAULT false NOT NULL;--> statement-breakpoint
 CREATE INDEX `bar_sales_tab` ON `bar_sales` (`tab_id`);--> statement-breakpoint
+CREATE UNIQUE INDEX `bar_sell_overrides_one` ON `bar_sell_overrides` (`opening_id`,`account_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `bar_tabs_one_staff` ON `bar_tabs` (`holder_account`) WHERE kind = 'staff' AND state IN ('open', 'settling');--> statement-breakpoint
 CREATE UNIQUE INDEX `bar_tabs_one_name` ON `bar_tabs` (`outlet_id`,lower("holder_name")) WHERE kind = 'floating' AND state IN ('open', 'settling');--> statement-breakpoint
 CREATE INDEX `bar_tabs_state` ON `bar_tabs` (`state`,`kind`);--> statement-breakpoint
