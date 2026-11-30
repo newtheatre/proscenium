@@ -130,6 +130,8 @@ export const redemptions = defineTable('promotions_redemptions', {
   id: col.id(),
   promotionId: col.ref('promotions_promotions'),
   codeId: col.ref('promotions_codes', { nullable: true }),
+  // The buyer, where the seller knew them: a limit per person counts their live rows.
+  accountId: col.account('account_id', { role: 'subject', nullable: true }),
   kind: col.internal(text('kind').notNull()),
   saleRef: col.internal(text('sale_ref').notNull()),
   ref: col.internal(text('ref').notNull()),
@@ -144,9 +146,10 @@ export const redemptions = defineTable('promotions_redemptions', {
 }, {
   id: 'prdm',
   realm: 'operational',
-  subject: 'none',
+  subject: { account: 'account_id', unlinked: 'staff' },
   extra: t => [
     index('promotions_redemptions_promotion').on(t.promotionId, t.state),
+    index('promotions_redemptions_account').on(t.promotionId, t.accountId, t.state),
     index('promotions_redemptions_ref').on(t.kind, t.ref),
     index('promotions_redemptions_sale').on(t.saleRef),
     check('promotions_redemptions_state', sql`${t.state} IN ('live', 'released')`),

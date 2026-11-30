@@ -2,7 +2,7 @@
 // its list price, with what a promotion may narrow it by, and comes back with its saving, which the
 // order line keeps. Box office never learns what priced it. A ticket's saving stands while its seat's
 // claim does, so a seat given back gives its use back (contributions/promotions.target/ticket.ts).
-import { all, type UnitView } from '#kit'
+import { all, useContext, type UnitView } from '#kit'
 import { getPerformance } from '#modules/core'
 import { describeSavings, moveSavings, priceSale, pricesWithoutCode, redeemSale, type PricedSale, type PricingItem } from '#modules/payments'
 
@@ -29,7 +29,9 @@ export async function priceTickets(performanceId: string, lines: readonly { band
   const typed = code?.trim()
   // Most sales have no code and nothing that applies on its own: one read says so, and they sell at list prices.
   if (!typed && !await pricesWithoutCode(channel)) return unpriced(lines.length)
-  return pricedTickets(lines, await priceSale({ channel, preview, codes: typed ? [typed] : [], items: await ticketItems(performanceId, lines) }))
+  // Online, the one asking is the buyer; the till does not know who is buying.
+  const buyer = channel === 'online' ? useContext().actor.accountId ?? null : null
+  return pricedTickets(lines, await priceSale({ channel, preview, buyer, codes: typed ? [typed] : [], items: await ticketItems(performanceId, lines) }))
 }
 
 /** One performance's tickets as items to price, one line apiece, keyed by the line's place. Reads only. */
