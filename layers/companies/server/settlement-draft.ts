@@ -10,6 +10,8 @@ import { LIMITS } from '../shared/companies'
 import { settlementLines, settlements } from './db/schema'
 import type { Engagement } from './engagements'
 import { bookedHoursMs } from './hires'
+import { keepable } from './deposits'
+import { moneyWords } from './figures'
 
 const TICKETS = ['box-office.deferred-ticket-income', 'box-office.ticket-income']
 const FEES = ['box-office.booking-fee-income']
@@ -18,6 +20,8 @@ const HOUR_MS = 3_600_000 // not-policy: an hour
 
 export const prepareInput = z.object({
   statementAsOf: z.number().int().optional(),
+  /** M3: what to keep from the deposit held; never more than it. */
+  depositKeptMinor: z.number().int().min(0).default(0),
   adjustments: z.array(z.object({ label: z.string().trim().min(1).max(LIMITS.lineLabel), amountMinor: z.number().int().refine(v => v !== 0, 'An adjustment needs an amount.') })).max(LIMITS.adjustments).default([]),
 })
 
@@ -78,6 +82,14 @@ async function nextVersion(engagementId: string): Promise<number> {
   return ((await first<{ v: number | null }>('SELECT max(version) AS v FROM companies_settlements WHERE engagement_id = ?', engagementId))!.v ?? 0) + 1
 }
 
+/** M3: a deposit kept is its own line, in the theatre's favour, settled from the deposit and never in the balance. */
+async function keptLine(engagement: Engagement, keptMinor: number): Promise<DraftLine[]> {
+  if (!keptMinor) return []
+  const held = await keepable(engagement.id)
+  if (keptMinor > held) refuse('companies.settlement.keep-too-much', held ? `Only ${moneyWords(held, engagement.currency)} is held as a deposit.` : 'No deposit is held for this engagement.', { status: 422, fields: { depositKeptMinor: 'companies.settlement.keep-too-much' } })
+  return [{ kind: 'deposit-kept', label: 'Deposit kept', amountMinor: -keptMinor }]
+}
+
 /** CO-30 and CO-31: a new draft version, read from the ledger as it stood at `statementAsOf`. */
 export async function prepareSettlement(unit: UnitView, actor: Actor, engagement: Engagement, input: z.infer<typeof prepareInput>): Promise<{ settlementId: string, balanceMinor: number }> {
   if (!engagement.productionId) refuse('companies.settlement.no-production', 'This engagement has no production, so there is no statement to settle.', { status: 409, remedy: 'Link the production first.' })
@@ -88,8 +100,8 @@ export async function prepareSettlement(unit: UnitView, actor: Actor, engagement
   if (!opening?.at || opening.at > at) refuse('companies.settlement.too-early', 'A settlement can be prepared once the first performance has started.', { status: 409 })
   const terms = await acceptedTerms(engagement.id)
   const figures = figuresOf(await productionTakings(engagement.productionId!, asOf), engagement.currency, terms.shareBasis === 'net-of-fees')
-  const lines: DraftLine[] = [...await dealLines(engagement, terms, figures.basisMinor), ...input.adjustments.map(a => ({ kind: 'adjustment', label: a.label, amountMinor: a.amountMinor }))]
-  const balanceMinor = lines.reduce((n, l) => n + l.amountMinor, 0)
+  const lines: DraftLine[] = [...await dealLines(engagement, terms, figures.basisMinor), ...input.adjustments.map(a => ({ kind: 'adjustment', label: a.label, amountMinor: a.amountMinor })), ...await keptLine(engagement, input.depositKeptMinor)]
+  const balanceMinor = lines.filter(l => l.kind !== 'deposit-kept').reduce((n, l) => n + l.amountMinor, 0)
   const before = await current(engagement.id)
   if (before && ['approved', 'paid'].includes(before.state))
     refuse('companies.settlement.final', `Version ${before.version} is ${before.state}, so it cannot be replaced here.`, { status: 409, remedy: 'Correct it with Finance.' })

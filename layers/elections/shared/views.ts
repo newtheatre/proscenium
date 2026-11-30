@@ -11,6 +11,7 @@ export interface ElectionView {
   nominationsCloseAt: number | null
   votingOpensAt: number
   votingClosesAt: number
+  meetingAt: number | null
   quorumKind: 'none' | 'count' | 'share'
   quorumValue: number | null
   receipts: boolean
@@ -122,7 +123,7 @@ export interface ContestResult {
   kind: 'seats' | 'motion'
   seats: number
   state: 'provisional' | 'final' | 'void'
-  elected: { id: string, ballotName: string }[]
+  elected: { id: string, ballotName: string, former?: true }[]
   unfilled: number
   carried: boolean | null
   quorate: boolean
