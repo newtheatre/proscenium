@@ -17,6 +17,7 @@ export default defineModule({
   settings: defineSettings('communications', {
     'consent.double-opt-in': setting.boolean({ default: true, change, audience: 'staff', onChange: 'confirm' }),
     'consent.confirm-window': setting.duration({ default: '7d', min: '1d', max: '30d', units: ['day'], change, audience: 'public' }),
+    'consent.record-retention': setting.duration({ default: '6y', min: '1y', max: '10y', units: ['year'], change, audience: 'staff', onChange: 'confirm' }),
     'campaigns.recipient-retention': setting.duration({ default: '13mo', min: '1mo', max: '36mo', units: ['month'], change, audience: 'staff', onChange: 'confirm' }),
     'engine.tranche-size': setting.integer({ default: 50, min: 10, max: 90, change, audience: 'staff' }),
     'engine.stuck-after': setting.duration({ default: '30m', min: '10m', max: '6h', units: ['minute', 'hour'], change, audience: 'staff' }),

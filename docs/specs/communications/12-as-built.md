@@ -19,7 +19,7 @@ What the code does, slice by slice, where it adds to or differs from parts 1 to 
 - **The list-subscribers source.** `communications.list-subscribers` answers the subscribed rows of a list, accounts and addresses, paged by row id, 500 a page. Its side is the list's, so the contract gains an optional `sideOf(params)` (part 4 now says so) and `audienceSources(side)` offers such a source on both sides. Until the subscriber abilities arrive with the subscribers page (slice 3), it asks for `communications.list.read`.
 - **Merge (R-34).** Built as part 2 writes it. `communications.settle-subscriptions` reads the lists both accounts are on, writes the stricter state onto the survivor's row in one set-wise statement, writes one consent record with source `merge` a list, lists the other rows as set-aside merge items (deleted when the undo window closes) and sets them aside with `set_aside_account_id` and `set_aside_merge_id`. A repeat finds no shared list. The undo returns every set-aside row, unsubscribed where the survivor's row is, with the survivor's date and reason; it writes a `merge-undo` record for each row returned and a `withdrawn` one where it changed a state, and answers the number of unsubscribes that stood, with the reason `communications.merge.unsubscribe-stood`.
 - **Erasure.** The registry deletes the person's subscriptions and clears the erasable columns of their consent records and recipients. The handler `addresses` does the same for rows keyed to one of their verified addresses: those subscriptions are deleted, and consent records and recipients lose the address, a statement becoming `[removed]`. A consent record's or recipient's `account_id` stays, pointing at the anonymised account, the platform's tombstone; part 2's erasure table now says so. The row still counts and names nobody.
-- **Owed.** The purge of consent records that counts from the end of a subscription (part 2) and the daily removal of expired pending rows come with the sign-up slice. The subscriber, consent and campaign abilities are declared as the routes that need them arrive.
+- **Owed.** The daily removal of expired pending rows comes with the sign-up slice; the consent-record purge is below, under retention. The subscriber, consent and campaign abilities are declared as the routes that need them arrive.
 
 ## The Lists screens (S6, S7), 29 November 2026
 
@@ -35,7 +35,7 @@ What the code does, slice by slice, where it adds to or differs from parts 1 to 
 - **Preferences.** `/mailing/preferences/<token>` and `GET`/`POST /api/communications/preferences/<token>`: a random token stored as a hash on the row, for 24 hours, cleared when the page is saved. It lists the open lists on the row's side with ticks for those the subject is on or waiting for. Saving joins (as proved, so with no second confirmation, since the link reached the address) and leaves, all in one unit.
 - **Tokens.** Every token route declares `tokens: ['token']`; every token page is `noindex` and sends `no-referrer`.
 - **Topics.** `communications.audience-mailings` and `communications.member-mailings` are declared under `core.notification-topic`; mailings will be sent under them.
-- **The daily purge.** `communications.purge-expired`, daily at 03:00: pending rows past their confirm window are deleted, each leaving an expired consent record, up to 80 a run. Old recipient rows and old consent records join it with mailings.
+- **The daily purge.** `communications.purge-expired`, daily at 03:00: pending rows past their confirm window are deleted, each leaving an expired consent record, up to 80 a run. Old recipient rows and old consent records join it (below).
 
 ## The sign-up component and My account (COM-03, COM-06; S12, S13), 30 November 2026
 
@@ -113,3 +113,7 @@ Integration tests: `layers/communications/tests/integration/campaigns.test.ts` (
 
 Integration test: `layers/communications/tests/integration/campaigns.test.ts` (COM-24).
 
+## Retention (part 4), 30 November 2026
+
+- **Consent records.** New setting `communications.consent.record-retention` (6 years, 1 to 10, confirmed on change). The daily `communications.purge-expired` deletes a subject's records on a list once the newest of them (the withdrawal or expiry) is older than the setting and no subscription of theirs on that list is pending or subscribed; at most 80 subjects a run, in one statement. The table stays append-only (0010): migration `20261130094213_communications-consent-retention` changes only the delete trigger, through the kit's `sweptAfter` on `created_at` with a floor of 365 days, so nothing younger than the shortest retention can be deleted whatever asks. No table rebuild. Erasure is unchanged (0011).
+- **Recipient rows.** `communications.campaigns.recipient-retention` (13 months) was declared but never swept. The same task now deletes the recipients of up to 20 sent or cancelled campaigns a run whose `finished_at` is older than the setting and whose `result` is kept, so the campaign and its totals stay.
