@@ -127,6 +127,9 @@ export default defineModule({
     // Part 6's presets; a theatre's own role of the same key is kept.
     'core.role-preset': [
       { id: 'productions.technical-manager', key: 'technical-manager', name: 'Technical manager', description: 'Keeps the positions and production templates, signs off risk assessments and reads show reports.', abilities: ['productions.position.manage', 'productions.template.manage', 'productions.risk-assessment.sign-off', 'productions.report.view'], opensMembersArea: true },
+      // Granted on one production: who runs it without being on its team.
+      { id: 'productions.production-lead', key: 'production-lead', name: 'Production lead', description: 'Runs a production: its team, tasks and licences, and reads its show reports.', abilities: ['productions.team.manage', 'productions.task.manage', 'productions.licence.manage', 'productions.report.view'], opensMembersArea: true },
+      { id: 'productions.committee-member', key: 'committee-member', name: 'Committee member', description: 'Sees every production\'s team, tasks, licences and show reports.', abilities: ['productions.team.view', 'productions.task.view', 'productions.licence.view', 'productions.report.view'], opensMembersArea: true },
     ],
     'core.navigation': [
       { id: 'productions.mine', menu: 'members', to: '/members/productions', match: '/members/productions', icon: 'i-lucide-drama', ability: 'productions.team.view', order: 35 },
