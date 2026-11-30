@@ -121,7 +121,17 @@ The module `elections` is switchable and requires nothing; it uses Membership, G
 
 - **No push for turnout yet.** Part 5's `elections:<id>:turnout` realtime channel needs a room the election's officials can join, which the kit's rooms (an account's own, or a grant) do not give yet. The desk reads its figures again every ten seconds instead, the same pace the channel would keep.
 - **A batch may be smaller than the minimum group** when fewer papers than that remain for the contest; otherwise a meeting with fewer in-person voters than the group could never be entered. With no time or order on a ballot, a small last batch is not told apart from the rest in the box.
-- **The desk screen comes next.** These routes serve screen 15, which lands with its practice scenario.
+- **The desk's own person search.** `GET /api/elections/:id/voters?q=` answers core's picker shape under `register.check-in`, since a teller has no `core.account.search`.
+
+**Screen 15, the meeting desk** (`/live/elections/[id]`, from the live menu's **Election desk** tile at `/live/elections`, which lists the elections the person helps run in voting, or closed with paper entry open; and from **Open the meeting desk** on screen 14 for whoever holds `register.check-in` on the election, which `GET /api/elections/:id` now answers as `mayCheckIn`). `PageLive`, with the figures in a `FactStrip` read again every ten seconds:
+
+- **Hand over a paper** (`ElectionsDeskFind`): the person picker, then the person's standing as a badge with the reason when they may not vote, and **Mark voted and hand over a paper** while voting is open.
+- **A show of hands** (`ElectionsDeskHands`) for each show-of-hands motion: For, Against and Abstain, with the last tally in the description; recording again corrects it.
+- **Paper ballots**: each contest on the paper with how many are entered of those handed over, and **Enter papers** (`ElectionsPaperBatch`), a dialogue that takes one paper at a time with the ballot paper's own controls, or as spoilt, lists the batch with a way to take one out, and puts it in the box in one go.
+
+The count tab (14d) of an election with a meeting shows **Finish paper entry** to the returning officer once voting has closed and until it is done.
+
+**Practice.** The scenario `elections.meeting` (sample set `elections.meeting`, after `core.people`) opens the desk on a practice general meeting in voting, the trainee its teller, five practice people let in by an official (the fifth already voted online), a motion on the paper and one by show of hands. Its tasks tick on a paper handed over in person, a show of hands recorded and a batch of papers entered. The scenario acts with `register.check-in` and `election.view`.
 
 ## Counting and ties (EL-09, EL-10)
 
@@ -213,6 +223,7 @@ The gate's screens use the kit's page types, and every refusal a voter or candid
 | 7 | Voted | as 6 | The receipt code, once, with Copy |
 | 8 | Check a receipt | `/elections/receipt` | A code in, the election's and contests' titles out |
 | 9 | Results | `/elections/[id]/results` | Per contest: elected, unfilled seats, carried or not, quorate; turnout and those entitled at close |
+| 15 | Meeting desk | `/live/elections/[id]`, and `/live/elections` | As the section on the general meeting says |
 | 11 | Your elections | `/account/elections` | The person's nominations and their states, with any reason for a rejection. The account entry shows only to someone with a nomination (`core.count` `elections.mine`) |
 
 **Route changes.** `GET /api/elections` now also answers `mayManage`, and each election's `turnout` (`{ voted, entitled }`, entitled only once counted at close) for whoever holds `elections.count.view` on it, or `null`. The routes' input schemas moved to `server/input.ts`, which imports no server code, so the forms check with the same schemas; no shape changed.

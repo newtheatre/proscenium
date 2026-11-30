@@ -21,6 +21,7 @@ import decidePost from '../../server/api/elections/nominations/[id]/decide.post'
 import deskGet from '../../server/api/elections/[id]/desk/index.get'
 import deskPersonGet from '../../server/api/elections/[id]/desk/[account].get'
 import handOverPost from '../../server/api/elections/[id]/desk/[account].post'
+import votersGet from '../../server/api/elections/[id]/voters.get'
 import paperEntryPost from '../../server/api/elections/[id]/paper-entry.post'
 import papersPost from '../../server/api/elections/contests/[id]/papers.post'
 import tallyPost from '../../server/api/elections/contests/[id]/tally.post'
@@ -46,6 +47,7 @@ const handle = server({
   'GET /api/elections/:id/desk': deskGet,
   'GET /api/elections/:id/desk/:account': deskPersonGet,
   'POST /api/elections/:id/desk/:account': handOverPost,
+  'GET /api/elections/:id/voters': votersGet,
   'POST /api/elections/:id/paper-entry': paperEntryPost,
   'POST /api/elections/contests/:id/papers': papersPost,
   'POST /api/elections/contests/:id/tally': tallyPost,

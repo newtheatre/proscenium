@@ -11,6 +11,8 @@ export interface ElectionView {
   nominationsCloseAt: number | null
   votingOpensAt: number
   votingClosesAt: number
+  meetingAt: number | null
+  paperEntryDoneAt: number | null
   quorumKind: 'none' | 'count' | 'share'
   quorumValue: number | null
   receipts: boolean
@@ -51,6 +53,7 @@ export interface ElectionConsole {
   officials: OfficialView[]
   mayManage: boolean
   mayRun: boolean
+  mayCheckIn: boolean
   turnout: (Turnout & { at: 'now' | 'close' | null }) | null
 }
 
@@ -136,3 +139,24 @@ export interface ContestResult {
 export interface Results { state: ElectionState, results: ContestResult[], turnout: number | null, eligible: number | null }
 
 export interface LogEntry { id: string, action: LogAction, figures: Record<string, number | string | null>, actorRole: OfficialRole | 'system' | null, at: number }
+
+export interface DeskContest {
+  id: string
+  title: string
+  kind: 'seats' | 'motion'
+  voting: 'ballot' | 'show-of-hands'
+  papersEntered: number
+  tally: { for: number, against: number, abstain: number } | null
+  paper: PaperContest | null
+}
+
+/** Screen 15: the meeting desk's figures and contests (EL-27 to EL-29). */
+export interface DeskView {
+  election: { id: string, title: string, state: ElectionState, votingClosesAt: number, meetingAt: number | null, paperEntryDoneAt: number | null }
+  turnout: { voted: number, inPerson: number, entitled: number | null }
+  contests: DeskContest[]
+}
+
+export type DeskStanding = { accountId: string, name: string } & (
+  { standing: 'may-vote' } | { standing: 'voted', channel: 'online' | 'in-person' } | { standing: 'not-entitled', reason: string }
+)

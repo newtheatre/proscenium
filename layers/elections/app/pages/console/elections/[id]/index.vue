@@ -30,9 +30,13 @@ const tabs = computed(() => [
 const primary = computed(() => e.value?.state === 'draft' && data.value?.mayRun ? { label: t('elections.overview.publish'), icon: 'i-lucide-megaphone' } : undefined)
 const actions = computed(() => {
   const d = data.value
-  if (!d?.mayManage) return []
+  if (!d) return []
   const s = d.election.state
+  const atMeeting = d.mayCheckIn && (s === 'voting' || (s === 'closed' && d.election.paperEntryDoneAt === null))
+  const desk = atMeeting ? [[{ label: t('elections.overview.desk'), icon: 'i-lucide-tablet', to: `/live/elections/${encodeURIComponent(d.election.id)}` }]] : []
+  if (!d.mayManage) return desk
   return [
+    ...desk,
     ...(s === 'draft' || s === 'scheduled' ? [[{ label: t('elections.overview.edit'), icon: 'i-lucide-pencil', to: `/console/elections/${encodeURIComponent(d.election.id)}/edit` }]] : []),
     ...(s !== 'final' && s !== 'cancelled' ? [[{ label: t('elections.overview.cancel'), icon: 'i-lucide-circle-x', color: 'error' as const, onSelect: () => { cancelling.value = true } }]] : []),
   ]

@@ -8,7 +8,7 @@ import { contestsOf } from './contests'
 import type { ElectionRow } from './elections'
 import { meetsElectorate } from './electorate'
 import { entitledAccounts } from './entitled'
-import { requireOpen } from './voting'
+import { paperOf, requireOpen } from './voting'
 
 export type Standing = { standing: 'may-vote' } | { standing: 'voted', channel: 'online' | 'in-person' } | { standing: 'not-entitled', reason: string }
 
@@ -47,9 +47,10 @@ export async function handOver(unit: UnitView, election: ElectionRow, accountId:
 
 /** Screen 15: turnout so far, and each contest with the papers entered or the latest show of hands. */
 export async function deskView(election: ElectionRow) {
-  const [channels, contests, entered, tallies] = await Promise.all([
+  const [channels, contests, paper, entered, tallies] = await Promise.all([
     all<{ channel: string, n: number }>('SELECT channel, count(*) AS n FROM elections_register WHERE election_id = ? AND voted = 1 GROUP BY channel', election.id),
     contestsOf(election.id),
+    paperOf(election),
     all<{ contestId: string, n: number }>('SELECT contest_id AS contestId, count(*) AS n FROM elections_ballots WHERE election_id = ? AND source = \'paper\' GROUP BY contest_id', election.id),
     all<{ contestId: string, for: number, against: number, abstain: number }>(`SELECT t.contest_id AS contestId, t."for", t.against, t.abstain FROM elections_tallies t
       JOIN elections_contests c ON c.id = t.contest_id WHERE c.election_id = ? AND NOT EXISTS (SELECT 1 FROM elections_tallies l WHERE l.contest_id = t.contest_id
@@ -67,6 +68,7 @@ export async function deskView(election: ElectionRow) {
         id: c.id, title: c.title, kind: c.kind, voting: c.voting,
         papersEntered: entered.find(e => e.contestId === c.id)?.n ?? 0,
         tally: tally ? { for: tally.for, against: tally.against, abstain: tally.abstain } : null,
+        paper: paper.find(p => p.contestId === c.id) ?? null,
       }
     }),
   }
