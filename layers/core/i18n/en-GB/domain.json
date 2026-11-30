@@ -328,5 +328,11 @@
   "core.video.removed": "Video removed",
   "core.video.menu": "Video",
   "core.performance.video-host": "Use a YouTube, Vimeo or Cloudflare Stream address.",
-  "core.settings-sections.video": "Video"
+  "core.settings-sections.video": "Video",
+  "core.measures.performances-count": "Performances",
+  "core.measures.performances-count.help": "Performances scheduled or done, never a draft or a cancelled one.",
+  "core.measures.capacity-scheduled": "Seats scheduled",
+  "core.measures.capacity-scheduled.help": "Each performance's capacity added up: its own, else its production's, else its space's.",
+  "core.measures.minutes-performing": "Time performing",
+  "core.measures.minutes-performing.help": "From each performance's start to its end, or a drop-in's opening hours."
 }
