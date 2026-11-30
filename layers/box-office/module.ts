@@ -259,7 +259,7 @@ export default defineModule({
     'core.practice-scenario': [
       {
         id: 'box-office.door-scan',
-        version: 1,
+        version: 2,
         label: 'box-office.practice.door-scan',
         summary: 'box-office.practice.door-scan-summary',
         minutes: 10,
@@ -277,7 +277,7 @@ export default defineModule({
       },
       {
         id: 'box-office.desk-sale',
-        version: 1,
+        version: 2,
         label: 'box-office.practice.desk-sale',
         summary: 'box-office.practice.desk-sale-summary',
         minutes: 10,
@@ -285,10 +285,12 @@ export default defineModule({
         samples: ['core.tonight', 'payments.float', 'box-office.sold-house'],
         start: '/live/till',
         routes: ['/live/till'],
-        abilities: ['box-office.order.sell', 'box-office.order.take-payment', 'payments.session.open', 'payments.session.view', 'payments.attempt.attest'],
+        // membership.card.check lets the till check a practice member's card; it means nothing while Membership is off.
+        abilities: ['box-office.order.sell', 'box-office.order.take-payment', 'payments.session.open', 'payments.session.view', 'payments.attempt.attest', 'membership.card.check'],
         tasks: [
           { id: 'card-two', label: 'box-office.practice.card-two' },
           { id: 'reserve', label: 'box-office.practice.reserve' },
+          { id: 'member-ticket', label: 'box-office.practice.member-ticket', when: 'memberTicket' },
         ],
       },
     ],

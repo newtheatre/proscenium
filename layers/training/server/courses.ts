@@ -9,6 +9,7 @@ import type { ChangeKind, CourseState, NeededFor, StepKind, VersionState } from 
 import type { CourseChange, CourseInput, StepInput } from './inputs'
 import { endOfLocalDay, theatreDay } from './days'
 import { sourceParams } from './sources'
+import { requireLessonVideos } from './videos'
 
 export interface Course {
   id: string
@@ -282,6 +283,7 @@ export async function publish(unit: UnitView, actor: Actor, courseId: string, in
   const steps = await stepsOf(version.id)
   if (!steps.length) refuse('training.version.no-steps', 'A course needs at least one step before it is published.', { status: 422 })
   const pins = await pinQuizzes(courseId, steps)
+  await requireLessonVideos(unit, version.id)
   const first = version.number === 1
   if (!first && !input.changeKind) refuse('training.version.change-kind', 'Say whether people who hold the course must retrain.', { status: 422, fields: { changeKind: 'Choose one.' } })
   const changeKind: ChangeKind = first ? 'records-stand' : input.changeKind!

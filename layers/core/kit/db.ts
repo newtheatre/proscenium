@@ -7,6 +7,7 @@ import { DeclarationError } from './refusal'
 import { ID_PREFIX, newId } from './ids'
 import { nowMs } from './clock'
 import { parseDuration } from './duration'
+import { ANONYMOUS_ACCOUNT, ANONYMOUS_ACCOUNT_NAME, isAnonymousAccount } from '../shared/anonymous-account'
 
 export type DataClass = 'public' | 'internal' | 'personal' | 'freeText' | 'special' | 'perRow'
 export type Erasure = 'keep' | 'anonymise' | 'redact' | 'clear' | 'retain'
@@ -100,9 +101,8 @@ const MERGE_REASON_MAX = 200 // not-policy: one line of prose
 
 export const ERASED = { anonymise: 'Former member', redact: '[removed]' } as const
 
-// The one account that rows detached from their person by retention belong to. It has no row in
-// core_accounts, so every reader names it "Former member"; counts and history still add up.
-export const ANONYMOUS_ACCOUNT = 'acc_anonymous'
+// Rows retention detaches from their person move to the one anonymous account, so counts still add up.
+export { ANONYMOUS_ACCOUNT, ANONYMOUS_ACCOUNT_NAME, isAnonymousAccount }
 
 const ALLOWED: Record<DataClass, Erasure[]> = {
   public: ['keep', 'anonymise'],

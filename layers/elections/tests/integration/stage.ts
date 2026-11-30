@@ -10,6 +10,8 @@ import electionGet from '../../server/api/elections/[id].get'
 import contestsPost from '../../server/api/elections/[id]/contests.post'
 import officialsPost from '../../server/api/elections/[id]/officials.post'
 import publishPost from '../../server/api/elections/[id]/publish.post'
+import extendPost from '../../server/api/elections/[id]/extend.post'
+import logGet from '../../server/api/elections/[id]/log.get'
 import paperGet from '../../server/api/elections/[id]/paper.get'
 import votePost from '../../server/api/elections/[id]/vote.post'
 import receiptGet from '../../server/api/elections/receipt.get'
@@ -18,6 +20,22 @@ import countPost from '../../server/api/elections/contests/[id]/count.post'
 import countGet from '../../server/api/elections/contests/[id]/count.get'
 import tiePost from '../../server/api/elections/contests/[id]/tie.post'
 import decidePost from '../../server/api/elections/nominations/[id]/decide.post'
+import answerPost from '../../server/api/elections/nominations/[id]/answer.post'
+import withdrawPost from '../../server/api/elections/nominations/[id]/withdraw.post'
+import nominatePost from '../../server/api/elections/contests/[id]/nominate.post'
+import supportersPost from '../../server/api/elections/nominations/[id]/supporters.post'
+import mineGet from '../../server/api/elections/nominations/mine.get'
+import requestGet from '../../server/api/elections/supporters/[id].get'
+import requestAnswer from '../../server/api/elections/supporters/[id]/answer.post'
+import deskGet from '../../server/api/elections/[id]/desk/index.get'
+import deskPersonGet from '../../server/api/elections/[id]/desk/[account].get'
+import handOverPost from '../../server/api/elections/[id]/desk/[account].post'
+import votersGet from '../../server/api/elections/[id]/voters.get'
+import paperEntryPost from '../../server/api/elections/[id]/paper-entry.post'
+import papersPost from '../../server/api/elections/contests/[id]/papers.post'
+import tallyPost from '../../server/api/elections/contests/[id]/tally.post'
+import declarePost from '../../server/api/elections/[id]/declare.post'
+import resultsGet from '../../server/api/elections/[id]/results.get'
 import advance from '../../server/tasks/advance-elections'
 
 const handle = server({
@@ -27,6 +45,8 @@ const handle = server({
   'POST /api/elections/:id/contests': contestsPost,
   'POST /api/elections/:id/officials': officialsPost,
   'POST /api/elections/:id/publish': publishPost,
+  'POST /api/elections/:id/extend': extendPost,
+  'GET /api/elections/:id/log': logGet,
   'GET /api/elections/:id/paper': paperGet,
   'POST /api/elections/:id/vote': votePost,
   'GET /api/elections/receipt': receiptGet,
@@ -35,6 +55,22 @@ const handle = server({
   'GET /api/elections/contests/:id/count': countGet,
   'POST /api/elections/contests/:id/tie': tiePost,
   'POST /api/elections/nominations/:id/decide': decidePost,
+  'POST /api/elections/nominations/:id/answer': answerPost,
+  'POST /api/elections/nominations/:id/withdraw': withdrawPost,
+  'POST /api/elections/contests/:id/nominate': nominatePost,
+  'POST /api/elections/nominations/:id/supporters': supportersPost,
+  'GET /api/elections/nominations/mine': mineGet,
+  'GET /api/elections/supporters/:id': requestGet,
+  'POST /api/elections/supporters/:id/answer': requestAnswer,
+  'GET /api/elections/:id/desk': deskGet,
+  'GET /api/elections/:id/desk/:account': deskPersonGet,
+  'POST /api/elections/:id/desk/:account': handOverPost,
+  'GET /api/elections/:id/voters': votersGet,
+  'POST /api/elections/:id/paper-entry': paperEntryPost,
+  'POST /api/elections/contests/:id/papers': papersPost,
+  'POST /api/elections/contests/:id/tally': tallyPost,
+  'POST /api/elections/:id/declare': declarePost,
+  'GET /api/elections/:id/results': resultsGet,
 })
 export const NOW = Date.parse('2026-12-01T10:00:00Z')
 export const DAY = 86_400_000
@@ -64,9 +100,9 @@ export const run = () => inContext(() => advance(createUnit().view(), { dueAt: n
 export const at = (offset: number) => setClock(NOW + offset)
 
 /** An election in voting: each contest as given, with valid candidates by these ballot names. */
-export async function voting(contests: { body: object, candidates?: string[] }[]): Promise<{ id: string, contests: string[], candidates: Record<string, string> }> {
+export async function voting(contests: { body: object, candidates?: string[] }[], extra: object = {}): Promise<{ id: string, contests: string[], candidates: Record<string, string> }> {
   at(0)
-  const id = (await req('POST', '/api/elections', { title: 'Committee', nominationsOpenAt: NOW + 8 * DAY, nominationsCloseAt: NOW + 15 * DAY, votingOpensAt: NOW + 16 * DAY, votingClosesAt: NOW + 18 * DAY })).body.id as string
+  const id = (await req('POST', '/api/elections', { title: 'Committee', nominationsOpenAt: NOW + 8 * DAY, nominationsCloseAt: NOW + 15 * DAY, votingOpensAt: NOW + 16 * DAY, votingClosesAt: NOW + 18 * DAY, ...extra })).body.id as string
   const ids: string[] = []
   for (const contest of contests) ids.push((await req('POST', `/api/elections/${id}/contests`, { candidateRefs: [], ...contest.body })).body.id as string)
   await req('POST', `/api/elections/${id}/officials`, { accountId: cast.officer.accountId, role: 'returning-officer' })
@@ -104,7 +140,7 @@ export function useStage(): void {
   })
   beforeEach(() => {
     resetRateLimits()
-    setAccessProvider({ ...testAccess, factAbilities: async () => ({ 'elections.returning-officer': ['elections.election.run', 'elections.count.view'], 'elections.official': ['elections.election.view'] }) })
+    setAccessProvider({ ...testAccess, factAbilities: async () => ({ 'elections.returning-officer': ['elections.election.run', 'elections.count.view'], 'elections.official': ['elections.election.view'], 'elections.teller': ['elections.register.check-in'] }) })
   })
   afterAll(() => {
     setClock(undefined)

@@ -1,14 +1,16 @@
 // Invoices out (IE-08, IE-09, IE-31): a draft with a party and lines, worked out on the server, then
 // issued in one batch that takes the series' number, freezes the document and posts it (I-12, I-13).
 // Every change to a draft is predicated on state = 'draft' and the draft's version (I-14).
-import { all, can, first, newId, nowMs, refuse, today, useSetting, type Actor, type UnitView } from '#kit'
+import { all, can, first, isEnabled, newId, nowMs, refuse, today, useSetting, type Actor, type UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
 import { previousDate } from '#kit/clock'
 import { accountLabel } from '#modules/core'
 import { accountsOf, listTaxCodes } from '#modules/finance'
 import { draftFields, lineNet, lineTax, type DraftInput } from '../shared/invoices'
+import { contributed } from './contributed'
 import { lines as lineTable } from './db/schema'
 import { partyTerms } from './parties'
+import type { Counterparty } from './points/counterparty'
 import { defaultSeries } from './series'
 
 export type InvoiceState = 'draft' | 'submitted' | 'open' | 'closed'
@@ -109,6 +111,7 @@ export async function draftChoices() {
     taxCodes: registered ? (await listTaxCodes({ activeOnly: true })).filter(c => c.code !== 'none').map(c => ({ code: c.code, label: c.label, rateBp: c.rateBasisPoints })) : [],
     defaultTaxCode: registered ? await useSetting('finance.tax.default-code') as string : 'none',
     taxNumberSet: typeof await useSetting('finance.tax.number') === 'string',
+    companies: await isEnabled('companies'),
   }
 }
 
@@ -143,18 +146,32 @@ async function work(input: DraftInput, partyTaxCode: string | null): Promise<Wor
   return workedOf(input.lines.map((line, position) => workLine(rules, line, position)))
 }
 
-/** The party's columns: a person's account (their name, the party row's address) or a one-off name. */
-export async function partyOf(input: Pick<DraftInput, 'party' | 'billToName' | 'billToAddress' | 'billToEmail'>): Promise<{ module: string | null, id: string | null, accountId: string | null, name: string, address: string, email: string | null, taxCode: string | null }> {
-  if (input.party.kind === 'one-off') {
-    if (!input.billToName) refuse('invoicing.invoice.party', 'Give the name the invoice is made out to.', { status: 422, fields: { billToName: 'invoicing.invoice.party' } })
-    return { module: null, id: null, accountId: null, name: input.billToName!, address: input.billToAddress, email: input.billToEmail ?? null, taxCode: null }
-  }
-  const accountId = input.party.accountId
+type PartyColumns = { module: string | null, id: string | null, accountId: string | null, name: string, address: string, email: string | null, taxCode: string | null }
+type PartyIn = Pick<DraftInput, 'party' | 'billToName' | 'billToAddress' | 'billToEmail'>
+const partyTaxCode = async (module: string, id: string) => (await first<{ code: string | null }>('SELECT default_tax_code AS code FROM invoicing_parties WHERE party_module = ? AND party_id = ?', module, id))?.code ?? null
+
+/** A person's account: their name, the party row's address and their first verified email. */
+async function personParty(input: PartyIn, accountId: string): Promise<PartyColumns> {
   const known = await first<{ id: string }>('SELECT id FROM core_accounts WHERE id = ? AND merged_into_id IS NULL AND anonymised_at IS NULL', accountId)
   if (!known) refuse('invoicing.invoice.party', 'Choose someone who has an account here.', { status: 422, fields: { party: 'invoicing.invoice.party' } })
-  const party = await first<{ address: string, defaultTaxCode: string | null }>("SELECT address, default_tax_code AS defaultTaxCode FROM invoicing_parties WHERE party_module = 'core' AND party_id = ?", accountId)
+  const party = await first<{ address: string }>("SELECT address FROM invoicing_parties WHERE party_module = 'core' AND party_id = ?", accountId)
   const email = input.billToEmail ?? (await first<{ address: string }>(`SELECT address FROM core_account_emails WHERE account_id IN (${accountScopeSql('?1')}) AND verified_at IS NOT NULL ORDER BY created_at`, accountId))?.address ?? null
-  return { module: 'core', id: accountId, accountId, name: input.billToName || await accountLabel(accountId), address: input.billToAddress || party?.address || '', email, taxCode: party?.defaultTaxCode ?? null }
+  return { module: 'core', id: accountId, accountId, name: input.billToName || await accountLabel(accountId), address: input.billToAddress || party?.address || '', email, taxCode: await partyTaxCode('core', accountId) }
+}
+
+/** A company Companies keeps (IE-29): its legal name, address and invoice email, unless typed over. */
+async function companyParty(input: PartyIn, companyId: string): Promise<PartyColumns> {
+  const found = await (await contributed<Counterparty>('invoicing.counterparty', 'companies'))?.details(companyId)
+  if (!found) refuse('invoicing.invoice.party', 'Choose a company the theatre keeps.', { status: 422, fields: { party: 'invoicing.invoice.party' } })
+  return { module: 'companies', id: companyId, accountId: null, name: input.billToName || found!.name, address: input.billToAddress || found!.address, email: input.billToEmail ?? found!.email, taxCode: await partyTaxCode('companies', companyId) }
+}
+
+/** The party's columns: a person's account, a company, or a one-off name. */
+export async function partyOf(input: PartyIn): Promise<PartyColumns> {
+  if (input.party.kind === 'account') return personParty(input, input.party.accountId)
+  if (input.party.kind === 'company') return companyParty(input, input.party.companyId)
+  if (!input.billToName) refuse('invoicing.invoice.party', 'Give the name the invoice is made out to.', { status: 422, fields: { billToName: 'invoicing.invoice.party' } })
+  return { module: null, id: null, accountId: null, name: input.billToName!, address: input.billToAddress, email: input.billToEmail ?? null, taxCode: null }
 }
 
 export function writeLines(unit: UnitView, invoiceId: string, worked: Worked): void {

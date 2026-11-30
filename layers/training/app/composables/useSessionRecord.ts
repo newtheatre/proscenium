@@ -58,12 +58,13 @@ export function useSessionRecord(id: Ref<string>, data: Ref<AttendanceView | und
 function useSessionSummary(data: Ref<AttendanceView | undefined>) {
   const { t } = useT()
   const { dateTime, time } = useDates()
+  const { nameOf } = useAccountName()
   return computed(() => {
     const d = data.value
     if (!d) return []
     const s = d.session
     const waiting = (d.places ?? []).filter(p => p.state === 'waiting').length
-    const trainers = d.trainers.map(x => x.name ?? t('training.teaching.no-name')).join(', ')
+    const trainers = d.trainers.map(x => nameOf(x.accountId, x.name, t('training.teaching.no-name'))).join(', ')
     return [
       { label: t('training.session-record.course'), value: s.courseTitle },
       { label: t('training.session-record.when'), value: t('training.session-record.when-value', { starts: dateTime(s.startsAt), ends: time(s.endsAt) }) },

@@ -52,7 +52,7 @@ export { canSendClaimLink, claimLink, isUnclaimed, sendClaimLink } from './ident
 export type { FindOrCreateInput, FoundAccount, UnclaimedOrigin } from './identity/guests'
 export { canonicalAccount, accountLabel, accountLabels } from './identity/accounts'
 export { auditUnits } from './db/schema'
-export { accessNeedsFor, applyAtDesk, deskAccessForm, applicationInput as accessApplicationInput } from './identity/access-scheme'
+export { accessNeedsFor, acceptedForPractice, applyAtDesk, deskAccessForm, applicationInput as accessApplicationInput } from './identity/access-scheme'
 export type { DeskAccessForm, Application as AccessApplication } from './identity/access-scheme'
 export { findAccounts } from './identity/find'
 export { searchAccounts } from './identity/search'

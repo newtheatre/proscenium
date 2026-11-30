@@ -10,7 +10,7 @@ export function useElectionsAct() {
   const refusal = ref<ElectionsRefusal | null>(null)
 
   /** The route's answer, or null once refused. */
-  async function send<T = { ok: true }>(path: string, body: object = {}, options: { method?: 'POST' | 'PATCH', form?: Fields | null } = {}): Promise<T | null> {
+  async function send<T = { ok: true }>(path: string, body: object = {}, options: { method?: 'POST' | 'PATCH' | 'DELETE', form?: Fields | null } = {}): Promise<T | null> {
     refusal.value = null
     try {
       return await $api<T>(path, { method: options.method ?? 'POST', body })

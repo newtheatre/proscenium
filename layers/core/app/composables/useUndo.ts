@@ -7,9 +7,10 @@ export function useUndo() {
   const toast = useToast()
   const { toRefusal } = useRefusal()
   return {
-    offer(message: string, undo?: () => Promise<unknown> | unknown) {
+    offer(message: string, undo?: () => Promise<unknown> | unknown, description?: string) {
       toast.add({
         title: message,
+        description,
         color: 'success',
         ...(undo
           ? {

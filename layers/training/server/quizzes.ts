@@ -4,11 +4,12 @@
 // pass the limit, and a refused one leaves no response behind either (Q2, Q3).
 import { all, first, newId, nowMs, refuse, type Actor, type UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
-import { canonicalAccount } from '#modules/core'
+import { canonicalAccount, notify } from '#modules/core'
 import { addResponse, slotFormVersion, slotQuiz } from '#modules/forms'
 import { courseOrRefuse, getStep } from './courses'
 import { theatreDay } from './days'
 import { addSignOff, evaluateAward, progressOn, samePerson } from './progress'
+import { whenOf } from './sessions'
 
 const SECOND = 1000 // not-policy: settings are whole seconds
 const SLOT = 'training.quiz'
@@ -25,7 +26,7 @@ const FAILED = (scope: string, step: string, from: string) => `(SELECT count(*) 
   AND a.kind = 'attempt' AND a.passed = 0 AND a.created_at > ${from}
   AND a.created_at > coalesce((SELECT max(created_at) FROM training_quiz_attempts w WHERE w.account_id IN (${accountScopeSql(scope)}) AND w.step_id = ${step} AND w.kind = 'allowance'), 0))`
 
-export interface QuizState { tries: number | null, used: number, nextTryAt: number | null, passed: boolean }
+export interface QuizState { tries: number | null, used: number, nextTryAt: number | null, passed: boolean, oldestFailAt: number | null }
 
 /** Where the person stands on a quiz: how many tries the limit allows, how many are used, and when the next opens. */
 export async function quizState(accountId: string, courseId: string, step: { id: string, maxAttempts: number | null, retryAfter: number | null }): Promise<QuizState> {
@@ -40,7 +41,7 @@ export async function quizState(accountId: string, courseId: string, step: { id:
     accountId, step.id, from,
   )
   const full = step.maxAttempts !== null && rows.length >= step.maxAttempts
-  return { tries: step.maxAttempts, used: rows.length, nextTryAt: full ? rows[0]!.createdAt + (step.retryAfter ?? 0) * SECOND : null, passed }
+  return { tries: step.maxAttempts, used: rows.length, nextTryAt: full ? rows[0]!.createdAt + (step.retryAfter ?? 0) * SECOND : null, passed, oldestFailAt: rows[0]?.createdAt ?? null }
 }
 
 /** The quiz as the person is sent it: the pinned version's questions without the key (Q4), and where they stand. */
@@ -76,6 +77,22 @@ export interface QuizResult {
   recordId: string | null
 }
 
+interface Failed {
+  person: string
+  course: { id: string, title: string }
+  step: { title: string, maxAttempts: number | null, retryAfter: number | null }
+  state: QuizState
+  attemptId: string
+  at: number
+}
+
+/** Tells the person once, with the failure that used their last try, when the next opens (TR-44). */
+async function tellIfLocked(unit: UnitView, { person, course, step, state, attemptId, at }: Failed): Promise<void> {
+  if (step.maxAttempts === null || state.used + 1 < step.maxAttempts) return
+  const when = await whenOf({ startsAt: (state.oldestFailAt ?? at) + (step.retryAfter ?? 0) * SECOND })
+  await notify(unit, 'training.quiz-locked', { to: person, variables: { course: course.title, quiz: step.title, when }, dedupeKey: `quiz-locked:${attemptId}`, subject: ['training.course', course.id] })
+}
+
 /**
  * Takes the person's answers to a quiz (Q2, Q3, Q5): marked by Forms in this unit against the pinned
  * version, the attempt counted against the limit by the statement, and a pass signing the step off.
@@ -103,6 +120,7 @@ export async function submitQuiz(unit: UnitView, actor: Actor, { courseId, stepI
     params: [id, person, courseId, stepId, sent.responseId, step.formVersionId, marking.score, marking.outOf, marking.passed ? 1 : 0, at, step.maxAttempts, from],
   }).expect(1, { code: 'training.quiz.limit', reason: 'You have used the tries this quiz allows for now.', remedy: 'Try again later, or ask a trainer of the course for another try.' })
   unit.announce('training.quiz.attempted', { attemptId: id, accountId: person, courseId, stepId, passed: marking.passed }, { record: ['training.course', courseId] })
+  if (!marking.passed) await tellIfLocked(unit, { person, course, step, state, attemptId: id, at })
   let recordId: string | null = null
   if (marking.passed) {
     const pending = addSignOff(unit, { accountId: person, courseId, stepId, kind: 'quiz', signedBy: null, occurredOn: await theatreDay(at), attemptId: id })
@@ -122,7 +140,7 @@ export async function submitQuiz(unit: UnitView, actor: Actor, { courseId, stepI
 
 /** Allows a person another try now (Q6): by someone who signs off on the course, never for oneself. */
 export async function allowAnotherTry(unit: UnitView, actor: Actor, { courseId, stepId }: StepAt, input: { accountId: string, note?: string | null }): Promise<string> {
-  await quizStepOrRefuse(courseId, stepId)
+  const step = await quizStepOrRefuse(courseId, stepId)
   if (await samePerson(actor.accountId, input.accountId)) refuse('training.own-allowance', 'You cannot allow yourself another try.', { status: 403, remedy: 'Ask another trainer of the course.' })
   const person = await canonicalAccount(input.accountId)
   if (!await first('SELECT 1 FROM core_accounts WHERE id = ?', person)) refuse('core.account.not-found', 'There is no such person.', { status: 404 })
@@ -132,5 +150,7 @@ export async function allowAnotherTry(unit: UnitView, actor: Actor, { courseId, 
     params: [id, person, courseId, stepId, actor.accountId ?? null, input.note ?? null, nowMs()],
   })
   unit.audit({ action: 'create', record: ['training.course', courseId], detail: { allowance: id, account: person, step: stepId } })
+  const course = await courseOrRefuse(courseId)
+  await notify(unit, 'training.quiz-allowance', { to: person, variables: { course: course.title, quiz: step.title }, dedupeKey: `quiz-allowance:${id}`, subject: ['training.course', courseId] })
   return id
 }
