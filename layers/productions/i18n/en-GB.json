@@ -564,7 +564,9 @@
   "productions.measures.licences": "Licences",
   "productions.measures.licences.help": "Licences on productions playing in the period, by their state.",
   "productions.measures.royalty-due": "Royalty due",
-  "productions.measures.royalty-due.help": "Royalty fees on productions playing in the period, estimated until the return is sent.",
+  "productions.measures.royalty-due.help": "Royalty fees on productions playing in the period, estimated until the return is sent. By performance, each performance's royalty as the return works it out.",
+  "productions.measures.licensed-figure": "Licensed figure",
+  "productions.measures.licensed-figure.help": "The box office figure each royalty licence is worked out on (gross, net or net of VAT), for each performance, as the return reads it or as it was sent.",
   "productions.contacts.title": "Contact sheet",
   "productions.contacts.help": "Email and phone for everyone on the team who has chosen to share them. Each person decides for themselves, for this production only.",
   "productions.contacts.share": "Share my contact details with the team",
@@ -578,5 +580,7 @@
   "productions.abilities.risk-assessment.sign-off.label": "Sign off a production's risk assessment",
   "productions.document-kinds.risk-assessment": "Risk assessment",
   "productions.document-kinds.licence-agreement": "Licence agreement",
-  "productions.schedule.kinds.meeting": "Meeting"
+  "productions.schedule.kinds.meeting": "Meeting",
+  "productions.ready-made.licensing-return": "Licensing return",
+  "productions.ready-made.licensing-return.description": "Tickets sold, the licensed figure and the royalty for each performance of a production: what the rights holder is sent."
 }

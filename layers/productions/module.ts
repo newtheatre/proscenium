@@ -15,8 +15,9 @@ export default defineModule({
   since: '0.1.0',
   stability: 'experimental',
   switchable: true,
-  // Its team are groups Availability can plan for, when Availability is on (part 4).
-  uses: ['box-office', 'front-of-house', 'availability', 'governance', 'rehearsals'],
+  // Its team are groups Availability can plan for, when Availability is on (part 4); the licensing
+  // return is a ready-made report when Reports is on (PD-26).
+  uses: ['box-office', 'front-of-house', 'availability', 'governance', 'rehearsals', 'reports'],
 
   // Part 6. Every number is a proposed default for the workshops.
   settings: defineSettings('productions', {
@@ -181,7 +182,19 @@ export default defineModule({
       { id: 'productions.tonight-report', home: 'tonight', ability: 'productions.report.write', component: 'ProductionsTonightReportCard', urgency: 'today', count: 'productions.tonight-reports' },
     ],
     'core.quick-action': [{ id: 'productions.show-report', to: '/live/show-report', icon: 'i-lucide-clipboard-pen', ability: 'productions.report.write', keywords: 'productions.quick-actions.show-report.keywords', order: 30 }],
-    'core.measure': ['show-reports-submitted', 'show-reports-late', 'tasks-overdue', 'licences', 'royalty-due'].map(file => ({ id: `productions.${file}`, file })),
+    'core.measure': ['show-reports-submitted', 'show-reports-late', 'tasks-overdue', 'licences', 'royalty-due', 'licensed-figure'].map(file => ({ id: `productions.${file}`, file })),
+    'reports.report': [{
+      id: 'productions.licensing-return',
+      label: 'productions.ready-made.licensing-return',
+      description: 'productions.ready-made.licensing-return.description',
+      area: 'money',
+      scope: 'production',
+      period: 'scope',
+      breakdown: 'performance',
+      figures: ['box-office.tickets-sold', 'productions.licensed-figure', 'productions.royalty-due'],
+      ability: 'productions.licence.view',
+      order: 50,
+    }],
     'core.list-column': [
       { id: 'productions.rights', list: 'core.productions', ability: 'productions.licence.view', component: 'ProductionsRightsColumn', order: 10 },
       { id: 'productions.overdue', list: 'core.productions', ability: 'productions.task.view', component: 'ProductionsOverdueColumn', order: 11 },
