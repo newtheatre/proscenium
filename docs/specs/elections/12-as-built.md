@@ -54,7 +54,7 @@ Screen 14 shows **Extend voting** to the returning officer while voting is open,
 
 - **"Past the meeting" means any extension where there is a meeting.** E2 puts the meeting inside the voting window, so the close is already at or after it; voting there closes at the meeting with paper in the room (tab 9), and an extension of an election with a meeting is refused with `elections.voting.past-meeting`. The action is not offered on such an election.
 - **The reason is in the notice only.** The log holds numbers and ids only (0011), and part 2 gives the reason no column, so the log keeps the two times and the reason reaches people in the notice.
-- **The first of part 5's notification types.** `elections.voting-extended` is declared here; the others land with their stories.
+- **Part 5's notification types.** `elections.voting-extended` was the first; the rest came with EL-22 (below), and all are declared in `server/notice-types.ts`.
 
 ## Nominations (EL-05, EL-06)
 
@@ -254,11 +254,76 @@ The gate's screens use the kit's page types, and every refusal a voter or candid
 
 - **Voted is not its own address.** The receipt code is shown once, so the voted state is drawn on the ballot paper's page after casting rather than at `/elections/[id]/voted`, where a reload or the browser's history would lose or keep it.
 - **Already voted does not say the channel.** The paper route refuses with `elections.already-voted` and no channel, so the words stop at "You've already voted in this election." until in-person voting (EL-27) adds one.
-- **My elections lists nominations only.** What a person can vote in and has voted in needs a route of its own.
+- **My elections** lists nominations, and since EL-34 (below) what is open to the person and where they have voted.
 
 ### Still to come
 
-The four-step wizard for screen 13 (electorate and register mode, contests and officials as steps), the register tab (14c), challenges, making final and voiding on the results tab, the elections index (screen 1), nominating someone else and answering a request (screens 4 and 5), the count stages page (screen 10), the meeting desk (screen 15), reordering contests by drag and drop, and notices (EL-22) with the first-release stories.
+The four-step wizard for screen 13 (electorate and register mode, contests and officials as steps), the register tab (14c), making a result final by hand on the results tab, the elections index (screen 1), nominating someone else and answering a request (screens 4 and 5), the count stages page (screen 10), the meeting desk (screen 15), and reordering contests by drag and drop. Notices came with EL-22 and challenges with EL-25 (below).
+
+## Notices at each stage (EL-22)
+
+Elections declares its notices as `core.notification-type` contributions (`server/notice-types.ts`), all transactional, to members by email and inbox, linking to the election (the results notice to its results page).
+
+| Notice | Type | Sent when | To |
+| --- | --- | --- | --- |
+| Notice of election | `elections.notice` | The notice is published | Those entitled to vote now |
+| Nominations open | `elections.nominations-open` | Nominations open | Those entitled to vote now |
+| Nomination valid | `elections.nomination-valid` | The returning officer accepts a nomination | The nominee |
+| Nomination not accepted | `elections.nomination-rejected` | The returning officer rejects one, with the reason | The nominee |
+| Voting open | `elections.voting-open` | Voting opens | Those entitled to vote now |
+| Reminder | `elections.voting-reminder` | `elections.reminders.before-close` before voting closes | Those entitled now who have not voted |
+| Voted | `elections.cast` | A paper is cast online | The voter; no choices and no receipt code |
+| Results | `elections.results-declared` | Results are declared | Those entitled now and every nominee whose nomination was decided |
+| Voting extended | `elections.voting-extended` | The returning officer extends voting, with the reason | Those entitled to vote now, in the same unit |
+| Cancelled | `elections.cancelled` | An election whose notice was published is cancelled, with the reason | As results |
+
+A notice to many people goes through the job `elections.send-notices` (bulk lane), one page of 100 at a time, with the list worked out when each page runs, so nobody sees who has not voted. Each notice carries a dedupe key of the notice and the election, so a retried page tells nobody twice. A page whose election has moved past the stage the notice is about sends nothing. The reminder is queued as voting opens to run when it is due, waits again when voting has been extended, and is not sent when it would fall before voting opens or the setting is 0.
+
+### Where this differs
+
+- **A decision is two types.** Notice wording has no conditions, so the spec's `elections.nomination-decided` is `elections.nomination-valid` and `elections.nomination-rejected`.
+- **Support and acceptance requests are not here yet.** `elections.support-requested` and `elections.nomination-accept` land with nominating someone else and supporters (EL-12, EL-13).
+- **A paper handed over at a meeting sends no confirmation.** The person is in the room; only an online paper does.
+
+## My elections and home cards (EL-34)
+
+- **The route.** `GET /api/elections/me` (signed in) answers `open` and `voted`:
+  - `open` holds the elections taking nominations or votes that the person is entitled to vote in, each with its next close and whether they have voted.
+  - `voted` holds the elections they have voted in, newest first, with how their paper came (online or in person).
+  - Neither ever says how they voted. Every read goes through the account's scope.
+- **Screen 11** (`/account/elections`) now shows three lists:
+  - "Open to you", with Vote or Stand;
+  - "Where you have voted";
+  - "Your nominations", as before.
+- **The account entry** shows while the person has stood, voted, or has an election open to them. The count `elections.mine` adds the three.
+- **Home cards.** Each card is absent while its count is nought:
+  - Members' home: `elections.vote` ("You can vote in …", with Vote), on the count `elections.open-for-me` (elections in voting that the person may vote in and has not).
+  - Console: `elections.nominations` ("Nominations to decide"), on `elections.nominations-waiting`. It counts submitted nominations in elections where the person is the returning officer or deputy.
+  - Console: `elections.declare` ("waiting for their results"), on `elections.ready-to-declare`. It counts closed elections where the person is the returning officer or deputy.
+
+### Where this differs
+
+- **No "Ties to resolve" or "Hold a by-election" card yet.**
+  - A tie shows on the Count tab when the count stops at one, and nothing stores a waiting tie to count.
+  - The by-election card needs a listener for `governance.post.vacant`.
+- **The open list is the person's electorate only.** Whether they may stand in a contest is checked on the Stand page, as before.
+
+## Challenges (EL-25)
+
+**Who and when (D3).** While a result is provisional and its window (`challenge_for_seconds` from declaration) is open, someone who voted in the election, or a valid candidate in it, may challenge it: `POST /api/elections/results/:id/challenge` with `text`. The result's `challenges_open` goes up by one, guarded on the window. The returning officers are told by `elections.challenged` (inbox and email), with the challenger's name and words. The log keeps `challenged` with the number open, and the audit entry has the challenger as its subject, never the words. The results route answers `mayChallenge`, and each result its `challengesOpen` and, while provisional, `challengeUntil`. The public results page shows "Challenge this result" while both allow it.
+
+**Answers (D4).** `POST /api/elections/results/:id/answer` with `answer` and a `reason` (needed for a recount or setting aside), for `elections.election.run`. A changed number of open challenges refuses with `elections.challenge.changed`, so the officer sees every challenge they answer.
+- **Dismiss** clears the open challenges and logs `challenge-dismissed`; the task makes the result final once the window has also passed.
+- **Recount** counts the contest again. The count is allowed after declaration only for a challenged result, or one set aside with nothing in its place. If the outcome is the same, the challenges are answered and the result stands. If it differs, the result is set aside with the reason and the new one is declared in the same unit, with a fresh window. A tie the recount meets is drawn as before, then the officer recounts again.
+- **Set aside** makes the result void with the reason, which shows beside it; the log keeps `voided`. A recount of the set-aside result later declares the contest again; otherwise the election goes final without it, and a new election is the remedy.
+
+On the results tab (14e) the officer sees each result's open challenges with "Answer the challenge", and "Recount" on a result set aside with nothing in its place.
+
+### Where this differs
+
+- **One answer covers every open challenge on a result.** There is no table of challenges (the words live only in the officer's inbox), so dismissing answers them all, and the challengers are not told the answer by the app.
+- **Dismissing does not make the result final at once** when the window has passed; the five-minute task does, at its next run.
+- **A result declared again by a recount sends no new notice.** The results notice goes once per election (EL-22).
 
 ## Turnout for Reports (EL-33)
 

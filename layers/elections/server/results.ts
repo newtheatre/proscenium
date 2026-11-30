@@ -8,13 +8,14 @@ import type { ContestRow } from './contests'
 import { carriedBy } from './counting/motion'
 import type { ElectionRow } from './elections'
 import { logEntry } from './log'
+import { queueNotice } from './notice-kinds'
 import { RON } from './methods'
 import { applyResult, describeSubject, resultsToFinalise, tryApply } from './subjects'
 import type { CountOutcome } from './points/method'
 
 const SECOND = 1000 // not-policy: milliseconds in a second
 
-interface Declared { countId: string | null, elected: string[], unfilled: number, carried: boolean | null }
+export interface Declared { countId: string | null, elected: string[], unfilled: number, carried: boolean | null }
 
 /** E6: a seat contest without RON and no more valid candidates than seats is returned unopposed. */
 export async function unopposed(contest: ContestRow): Promise<string[] | null> {
@@ -47,16 +48,20 @@ async function resultOf(contest: ContestRow): Promise<Declared> {
   }
   const count = await latestOutcome(contest.id)
   if (!count) refuse('elections.declare.uncounted', `Count ${contest.title} first.`, { status: 409 })
-  const { outcome } = count!
-  return { countId: count!.id, elected: outcome.elected.filter(id => id !== RON), unfilled: outcome.unfilled, carried: contest.kind === 'motion' ? !!outcome.carried : null }
+  return declaredFrom(contest, count!.id, count!.outcome)
+}
+
+/** What a count declares: RON is never among the elected. */
+export function declaredFrom(contest: ContestRow, countId: string, outcome: CountOutcome): Declared {
+  return { countId, elected: outcome.elected.filter(id => id !== RON), unfilled: outcome.unfilled, carried: contest.kind === 'motion' ? !!outcome.carried : null }
 }
 
 /** C6: an inquorate contest leaves its seats unfilled and its motion not carried. */
-function inquorate(contest: ContestRow, found: Declared): Declared {
+export function inquorate(contest: ContestRow, found: Declared): Declared {
   return { ...found, elected: [], unfilled: contest.kind === 'seats' ? contest.seats : 0, carried: contest.kind === 'motion' ? false : null }
 }
 
-function addResult(unit: UnitView, contest: ContestRow, r: Declared, figures: { quorate: boolean, turnout: number, at: number }): void {
+export function addResult(unit: UnitView, contest: ContestRow, r: Declared, figures: { quorate: boolean, turnout: number, at: number }): void {
   const carried = r.carried === null ? null : r.carried ? 1 : 0
   unit.add({
     sql: `INSERT INTO elections_results (id, contest_id, count_id, state, elected, unfilled, carried, quorate, turnout, declared_at, created_at, updated_at)
@@ -82,6 +87,7 @@ export async function declare(unit: UnitView, actor: Actor, election: ElectionRo
     .expect(1, { code: 'elections.declare.not-closed', reason: 'Results are declared once voting has closed.' })
   logEntry(unit, election.id, 'declared', { figures: { contests: contests.length, quorate: isQuorate ? 1 : 0, turnout }, role: 'returning-officer' })
   unit.announce('elections.election.declared', { electionId: election.id }, { record: ['elections.election', election.id] })
+  queueNotice(unit, election.id, 'results-declared')
   unit.audit({ action: 'update', record: ['elections.election', election.id], detail: { state: 'declared', by: actor.accountId ? 'person' : 'system' } })
 }
 
@@ -125,19 +131,23 @@ export interface PublicResult {
   voidReason: string | null
   applied: boolean
   subject: { label: string, href?: string } | null
+  challengesOpen: number
+  /** EL-25: while provisional, when its challenge window ends. */
+  challengeUntil: number | null
 }
 
 /** Screen 9: each contest's live result, or its void one, with the elected by ballot name. */
 export async function resultsOf(election: ElectionRow): Promise<{ results: PublicResult[], turnout: number | null, eligible: number | null }> {
-  const rows = await all<{ resultId: string, contestId: string, title: string, kind: string, seats: number, state: string, elected: string, unfilled: number, carried: number | null, quorate: number, turnout: number, voidReason: string | null, applied: number, subjectRef: string | null }>(
+  const rows = await all<{ resultId: string, contestId: string, title: string, kind: string, seats: number, state: string, elected: string, unfilled: number, carried: number | null, quorate: number, turnout: number, voidReason: string | null, applied: number, subjectRef: string | null, challengesOpen: number, declaredAt: number | null }>(
     `SELECT r.id AS resultId, r.contest_id AS contestId, c.title, c.kind, c.seats, r.state, r.elected, r.unfilled, r.carried, r.quorate, r.turnout, r.void_reason AS voidReason,
-        r.applied, c.subject_ref AS subjectRef
+        r.applied, c.subject_ref AS subjectRef, r.challenges_open AS challengesOpen, r.declared_at AS declaredAt
        FROM elections_results r JOIN elections_contests c ON c.id = r.contest_id WHERE c.election_id = ? ORDER BY c.sort_order, c.id, r.state = 'void', r.created_at`, election.id)
   const names = new Map((await all<{ id: string, ballotName: string, erased: number }>(`SELECT n.id, n.ballot_name AS ballotName,
       EXISTS (SELECT 1 FROM core_accounts a WHERE a.id = n.account_id AND a.anonymised_at IS NOT NULL) AS erased
     FROM elections_nominations n JOIN elections_contests c ON c.id = n.contest_id WHERE c.election_id = ?`, election.id)).map(n => [n.id, n]))
-  const results = await Promise.all(rows.map(async ({ turnout: _, subjectRef, ...r }) => ({
-    ...r, carried: r.carried === null ? null : !!r.carried, quorate: !!r.quorate, applied: !!r.applied, subject: await describeSubject(subjectRef),
+  const results = await Promise.all(rows.map(async ({ turnout: _, subjectRef, declaredAt, ...r }) => ({
+    ...r,
+    challengeUntil: r.state === 'provisional' && declaredAt !== null ? declaredAt + election.challengeForSeconds * SECOND : null, carried: r.carried === null ? null : !!r.carried, quorate: !!r.quorate, applied: !!r.applied, subject: await describeSubject(subjectRef),
     elected: (JSON.parse(r.elected) as string[]).map(id => ({ id, ballotName: names.get(id)?.ballotName ?? '', ...(names.get(id)?.erased ? { former: true as const } : {}) })),
   })))
   return { results, turnout: rows[0]?.turnout ?? null, eligible: election.eligibleAtClose }

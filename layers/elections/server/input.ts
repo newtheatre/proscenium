@@ -57,6 +57,13 @@ export const decideInput = z.object({
   reason: z.string().trim().min(1).max(LIMITS.reason).nullable().optional(),
 }).refine(d => d.decision === 'valid' || !!d.reason, { path: ['reason'], message: 'Say why, for the nominee.' })
 
+export const challengeInput = z.object({ text: z.string().trim().min(1).max(LIMITS.challenge) })
+export const answerInput = z.object({
+  answer: z.enum(['dismiss', 'recount', 'void']),
+  reason: z.string().trim().min(1).max(LIMITS.reason).nullable().optional(),
+}).refine(a => a.answer === 'dismiss' || !!a.reason, { path: ['reason'], message: 'Say why; it is shown with a result set aside.' })
+export type AnswerInput = z.infer<typeof answerInput>
+
 export const papersInput = z.object({
   papers: z.array(z.object({ choices: z.array(z.string().min(1).max(LIMITS.ref)).max(LIMITS.seats + 1), spoilt: z.boolean().default(false) })).min(1).max(LIMITS.papers),
 })
