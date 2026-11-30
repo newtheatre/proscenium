@@ -383,5 +383,9 @@
   "programme-planning.people.remove": "Take off this entry",
   "programme-planning.people.stop-telling": "Stop telling them about slots",
   "programme-planning.people.start-telling": "Tell them about slots",
-  "programme-planning.people.actions": "Actions for {name}"
+  "programme-planning.people.actions": "Actions for {name}",
+  "programme-planning.warnings.two-places": "Someone would be in two places",
+  "programme-planning.warnings.two-places-named": "{name} would be in two places: {what}",
+  "programme-planning.person-busy.pencil": "Pencilled for a show",
+  "programme-planning.person-busy.placement": "Another show on this plan"
 }

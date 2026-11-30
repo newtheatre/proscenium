@@ -139,7 +139,7 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - **W8, tech needs.** Each required need the space does not offer warns, naming it; a preferred one is a note. **W10.** A placement more than five minutes off the running time is a note.
 - **Severity.** Every warning now says `hard`, `note` and its `key`. Hard warnings label the block "Will not publish"; a soft one still asking for attention labels it "Needs a look"; notes are said in the day's list and ask for nothing. The publish review lists only soft warnings still asking for attention.
 - **W11, acknowledging (PP-16).** `POST /api/programme-planning/plans/<id>/acknowledgements` with `key` and an optional `note`, or `withdraw: true`, under `placement.manage`. Rows are appended; the latest for a key stands. A hard warning or a note refuses with `programme-planning.warning.hard`. The key is the kind, the placement and core's `shortHash` of every fact the warning rests on (both shows' times, the changeover, the windows, the need), so moving either show, or changing a window, makes a new warning that asks again. In the day's list, each soft warning is acknowledged from the placement's menu, with a note, or the acknowledgement withdrawn.
-- **W7 (in two places)** waits for the entry's people (PP-09); warnings on pencils and the board's side panel of warnings come later.
+- **W7 (in two places)** is built with the entry's people (see below); warnings on pencils and the board's side panel of warnings come later.
 
 ## As built: the entries list, screen 5 (29 November 2026)
 
@@ -198,4 +198,11 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - **Company merges (Companies' G5).** Programme planning listens for `companies.company.merged` and moves the entries naming the merged company to the one kept, recording each in `programme_planning_company_moves`, so the undo moves back exactly those.
 - **Search.** The entries list searches the entry's own title through its search index; a production retitled after acceptance is found by the entry's title.
 - **Retention.** The sweep deletes an unsuccessful entry's people and company moves with it.
-- **Not yet:** W7, "in two places", which reads these rows and `core.person-busy`; people from a call's answers.
+- **Not yet:** people from a call's answers. W7 is built below.
+
+## As built: in two places, W7 and P2 (30 November 2026)
+
+- **Who counts.** A placement's people are its entry's people (contacts and members) and, once the entry is accepted, the accounts credited on that performance. Line-up acts are not read yet.
+- **Busy elsewhere.** One read per board or review asks `person-busy` (now in this module's `requires`, so it comes on with it) about every placement's people over the window, widened by the largest get-in and get-out, at most 400 days at a time. Each of a person's other placements on the plan, widened by its own get-in and get-out, and each commitment from `core.person-busy` that overlaps the widened placement, is one warning of kind `two-places`: soft, acknowledgeable, its key resting on the person, the other commitment and its times. Touching times do not clash (U-04). The placement's own performance and its entry's own pencils are left out.
+- **Names.** The warning names the person and what holds them ("Sam would be in two places: Rehearsal call") only to readers holding `entry.view`; anyone else reads "Someone would be in two places".
+- **Pencils hold people (P2).** The module contributes `core.person-busy` for the people of a candidate entry with pencils, never firm, so Rehearsals' planner and Availability see them too.

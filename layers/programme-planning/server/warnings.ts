@@ -2,6 +2,7 @@
 // entry's own facts. W13: the board and the publish review both read this one function.
 import { shortHash } from '#modules/core'
 import type { OccupancyItem } from '#modules/occupancy'
+import type { BusyRow } from '#modules/person-busy'
 import { HARD, NOTES } from '../shared/warnings'
 import type { Warning, WarningKind } from '../shared/warnings'
 import type { PlacedFacts, SpaceRule } from './warning-facts'
@@ -9,15 +10,22 @@ import type { PlacedFacts, SpaceRule } from './warning-facts'
 const PERFORMANCE = new Set(['performance-scheduled', 'performance-draft'])
 const LENGTH_SLACK = 5 * 60_000 // not-policy: W10's five minutes, a rule of the spec
 
+/** W7: the people's commitments by account, their names when the reader may see them, and the plan's pencils' entries. */
+export interface BusyElsewhere {
+  busy: ReadonlyMap<string, BusyRow[]>
+  names: ReadonlyMap<string, string | null>
+  pencils: ReadonlyMap<string, string>
+}
 export interface SpaceContext extends SpaceRule {
   exclusive: boolean
   turnaroundMs: number
-  /** The plan's placements in this space's items, by performance id. */
+  /** Every placement of the plan, by performance id. */
   placed: ReadonlyMap<string, PlacedFacts>
   acknowledged: ReadonlyMap<string, { note: string | null }>
+  elsewhere: BusyElsewhere
 }
 type Span = { from: number, to: number }
-type Found = { kind: WarningKind, with: Warning['with'], facts: string }
+type Found = { kind: WarningKind, with: Warning['with'], elsewhere?: Warning['elsewhere'], facts: string }
 
 const overlaps = (a: Span, b: Span, gap = 0) => a.from < b.to + gap && a.to + gap > b.from
 const within = (a: Span, b: Span) => a.from >= b.from && a.to <= b.to
@@ -56,7 +64,33 @@ function ownFacts(p: OccupancyItem, facts: PlacedFacts, ctx: SpaceContext): Foun
     if (!ctx.features.has(need.termId)) out.push({ kind: need.level === 'required' ? 'need' : 'need-note', with: { type: 'core.term', id: need.termId, label: need.label }, facts: need.termId })
   }
   if (facts.minutesMs && Math.abs((p.to - p.from) - facts.minutesMs) > LENGTH_SLACK) out.push({ kind: 'length', with: entry, facts: String(facts.minutesMs) })
+  out.push(...twoPlaces(p.record.id, widened, facts, ctx))
   return out
+}
+
+/** W7: each of the entry's people busy elsewhere in the widened window, once for each other commitment. */
+function twoPlaces(performanceId: string, widened: Span, facts: PlacedFacts, ctx: SpaceContext): Found[] {
+  const person = (id: string) => ({ type: 'core.account', id, label: ctx.elsewhere.names.get(id) ?? null })
+  return facts.people.flatMap(accountId => [
+    ...otherPlacements(performanceId, widened, accountId, ctx).map(([otherId, other]) =>
+      ({ kind: 'two-places' as const, with: person(accountId), elsewhere: { labelKey: 'programme-planning.person-busy.placement' }, facts: [accountId, otherId, other.from, other.to].join(',') })),
+    ...busyRows(widened, accountId, facts.entryId, ctx).map(row =>
+      ({ kind: 'two-places' as const, with: person(accountId), elsewhere: { labelKey: row.labelKey }, facts: [accountId, row.source, row.record?.id ?? '', row.from, row.to].join(',') })),
+  ])
+}
+
+/** The plan's other placements this person is on, widened by their own get-in and get-out, that overlap. */
+function otherPlacements(performanceId: string, widened: Span, accountId: string, ctx: SpaceContext): [string, PlacedFacts][] {
+  return [...ctx.placed].filter(([id, other]) => id !== performanceId && other.people.includes(accountId)
+    && overlaps(widened, { from: other.from - other.getInMs, to: other.to + other.getOutMs }))
+}
+
+/** What holds the person elsewhere, leaving out the plan's placements (counted above) and the entry's own pencils. */
+function busyRows(widened: Span, accountId: string, entryId: string, ctx: SpaceContext): BusyRow[] {
+  return (ctx.elsewhere.busy.get(accountId) ?? []).filter((row) => {
+    const id = row.record?.id
+    return !(id && (ctx.placed.has(id) || ctx.elsewhere.pencils.get(id) === entryId)) && overlaps(widened, row)
+  })
 }
 
 /** W11: a warning's key, its kind and the placement, then a hash of every fact it rests on, so an acknowledgement lapses when any changes. */

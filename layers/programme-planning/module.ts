@@ -14,8 +14,8 @@ export default defineModule({
   manifest: 1,
   since: '0.1.0',
   stability: 'experimental',
-  // Occupancy is the board's one read of a space's time (OC-01); it comes on with this module.
-  requires: ['occupancy'],
+  // Occupancy is the board's one read of a space's time (OC-01); person-busy its read of people's (W7).
+  requires: ['occupancy', 'person-busy'],
   // The call (PP-08): a form in the season's slot, read through forms' points only. Companies' merges move entries (G5).
   uses: ['forms', 'companies'],
 
@@ -69,6 +69,8 @@ export default defineModule({
   contributes: {
     // P1: pencils take a space tentatively and yield to everything.
     'core.space-busy': [{ id: 'programme-planning.pencils', file: 'pencils' }],
+    // P2: an entry's people are pencilled too, advisory, so Rehearsals and Availability see it.
+    'core.person-busy': [{ id: 'programme-planning.pencils', file: 'pencils' }],
     // W8: what an entry may need and a space may offer; the theatre's own from the first time it is on.
     'core.vocabulary': [{
       id: TECH_NEED,

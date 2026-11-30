@@ -1,14 +1,20 @@
-// What the board's warnings read besides occupancy (W4, W6, W8, W10, W11): each placement's entry,
-// each board space's changeover and features, and the plan's acknowledgements.
+// What the board's warnings read besides occupancy (W4, W6, W7, W8, W10, W11): each placement's entry
+// and people, each board space's changeover and features, and the plan's acknowledgements.
 import { all } from '#kit'
 import { changeoverMinutes } from '../shared/spaces'
 import type { NeedLevel, WindowKind } from '../shared/entry'
+import { inUse } from './people'
 import { changeoverRule } from './spaces'
 
 const MINUTE = 60_000 // not-policy: a minute in milliseconds
 
 export interface PlacedFacts {
   entryId: string
+  /** The performance's own start and end, core's. */
+  from: number
+  to: number
+  /** W7: the entry's people and, once accepted, the accounts credited on this performance. */
+  people: string[]
   getInMs: number
   getOutMs: number
   minutesMs: number | null
@@ -17,12 +23,17 @@ export interface PlacedFacts {
 }
 export interface SpaceRule { changeoverMs: number, features: ReadonlySet<string> }
 
-/** Every placement of the plan, by its performance id, with its entry's get-in, get-out, windows and needs. */
+/** Every placement of the plan, by its performance id, with its entry's get-in, get-out, windows, needs and people. */
 export async function placedFacts(planId: string): Promise<Map<string, PlacedFacts>> {
-  const rows = await all<{ performanceId: string, entryId: string, getIn: number, getOut: number, minutes: number | null }>(`SELECT pl.performance_id AS performanceId, e.id AS entryId,
-      e.get_in_minutes AS getIn, e.get_out_minutes AS getOut, coalesce(p.running_minutes, e.minutes) AS minutes
-    FROM programme_planning_placements pl JOIN programme_planning_entries e ON e.id = pl.entry_id LEFT JOIN core_productions p ON p.id = e.production_id
-    WHERE e.plan_id = ?`, planId)
+  const rows = await all<{ performanceId: string, entryId: string, from: number, to: number, getIn: number, getOut: number, minutes: number | null, people: string }>(`SELECT pl.performance_id AS performanceId, e.id AS entryId,
+      perf.starts_at AS "from", perf.ends_at AS "to", e.get_in_minutes AS getIn, e.get_out_minutes AS getOut, coalesce(p.running_minutes, e.minutes) AS minutes,
+      (SELECT json_group_array(DISTINCT account_id) FROM (
+        SELECT ep.account_id FROM programme_planning_entry_people ep WHERE ep.entry_id = e.id AND ${inUse('ep')}
+        UNION SELECT c.account_id FROM core_production_credits c WHERE c.production_id = e.production_id AND c.account_id IS NOT NULL
+          AND (c.performance_id IS NULL OR c.performance_id = pl.performance_id))) AS people
+    FROM programme_planning_placements pl JOIN programme_planning_entries e ON e.id = pl.entry_id JOIN core_performances perf ON perf.id = pl.performance_id
+      LEFT JOIN core_productions p ON p.id = e.production_id
+    WHERE e.plan_id = ? AND pl.line_up_item_id IS NULL`, planId)
   const inPlan = 'SELECT id FROM programme_planning_entries WHERE plan_id = ?'
   const windows = await all<{ entryId: string, id: string, kind: WindowKind, from: number, to: number }>(`SELECT entry_id AS entryId, id, kind, starts_at AS "from", ends_at AS "to"
     FROM programme_planning_entry_windows WHERE entry_id IN (${inPlan}) ORDER BY starts_at`, planId)
@@ -31,6 +42,9 @@ export async function placedFacts(planId: string): Promise<Map<string, PlacedFac
   const of = <T extends { entryId: string }>(list: T[], entryId: string) => list.filter(x => x.entryId === entryId)
   return new Map(rows.map(r => [r.performanceId, {
     entryId: r.entryId,
+    from: r.from,
+    to: r.to,
+    people: JSON.parse(r.people) as string[],
     getInMs: r.getIn * MINUTE,
     getOutMs: r.getOut * MINUTE,
     minutesMs: r.minutes ? r.minutes * MINUTE : null,
