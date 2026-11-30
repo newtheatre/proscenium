@@ -1,4 +1,4 @@
-// CO-44: the department sets what a production or outside loan's company pays for the kit.
+// CO-44: the department sets what the company pays for a production loan's kit.
 import { getRouterParam } from 'h3'
 import { defineRoute } from '#kit'
 import { hireFeeInput, setHireFee } from '../../../../hire-fees'

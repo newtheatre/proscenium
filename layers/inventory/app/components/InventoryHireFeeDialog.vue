@@ -1,4 +1,4 @@
-<!-- Setting a production or outside loan's hire fee (CO-44). The company is charged it on the settlement
+<!-- Setting a production loan's hire fee (CO-44). The company is charged it on the settlement
      of its engagement for that production, as the fee stands when the settlement is worked out. -->
 <script setup lang="ts">
 const props = defineProps<{ loanId: string, hireFeeMinor: number, currency: string }>()

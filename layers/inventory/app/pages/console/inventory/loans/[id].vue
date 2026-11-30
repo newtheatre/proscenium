@@ -1,7 +1,7 @@
 <!-- One loan (S5; wireframe 2): who has it, its window and its lines, each saying whether its item is
      free then, as approval will ask. Approval promises every listed line or none (L7); a line in the
      way is named and can be taken off. The department moves the due date, or answers an ask for more time (L10),
-     and sets a production or outside loan's hire fee (CO-44). -->
+     and sets a production loan's hire fee (CO-44). -->
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
 import type { LoanDetail, LoanLine } from '../../../../../shared/loans'
@@ -28,7 +28,7 @@ const actions = computed((): DropdownMenuItem[][] => {
   return [
     l.can.approve && l.state === 'requested' ? [{ label: t('inventory.loan.decline'), icon: 'i-lucide-x', onSelect: () => { declining.value = true } }] : [],
     l.can.extend ? [{ label: t('inventory.loan.change-due-back'), icon: 'i-lucide-calendar-clock', onSelect: () => { redating.value = true } }] : [],
-    l.can.approve && l.kind !== 'member' && !['declined', 'cancelled'].includes(l.state) ? [{ label: t('inventory.loan.hire-fee'), icon: 'i-lucide-receipt', onSelect: () => { pricing.value = true } }] : [],
+    l.can.approve && l.kind === 'production' && !['declined', 'cancelled'].includes(l.state) ? [{ label: t('inventory.loan.hire-fee'), icon: 'i-lucide-receipt', onSelect: () => { pricing.value = true } }] : [],
     l.can.cancel && ['draft', 'requested', 'approved'].includes(l.state) ? [{ label: t('inventory.loan.cancel'), icon: 'i-lucide-ban', color: 'error' as const, onSelect: () => { void cancel() } }] : [],
   ].filter(g => g.length)
 })
