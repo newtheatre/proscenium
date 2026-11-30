@@ -5,6 +5,7 @@ export interface EngagementInformation {
   /** Whether the public timetable is out, so the page may link to it. */
   announced: boolean
   info: string | null
+  map: { url: string, altText: string | null } | null
   days: { operatingDay: string, label: string | null }[]
   slots: { id: string, startsAt: number, endsAt: number, space: string, cancelled: boolean }[]
 }

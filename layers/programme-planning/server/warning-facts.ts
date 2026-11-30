@@ -22,7 +22,7 @@ export async function placedFacts(planId: string): Promise<Map<string, PlacedFac
   const rows = await all<{ performanceId: string, entryId: string, getIn: number, getOut: number, minutes: number | null }>(`SELECT pl.performance_id AS performanceId, e.id AS entryId,
       e.get_in_minutes AS getIn, e.get_out_minutes AS getOut, coalesce(p.running_minutes, e.minutes) AS minutes
     FROM programme_planning_placements pl JOIN programme_planning_entries e ON e.id = pl.entry_id LEFT JOIN core_productions p ON p.id = e.production_id
-    WHERE e.plan_id = ?`, planId)
+    WHERE e.plan_id = ? AND pl.line_up_item_id IS NULL`, planId)
   const inPlan = 'SELECT id FROM programme_planning_entries WHERE plan_id = ?'
   const windows = await all<{ entryId: string, id: string, kind: WindowKind, from: number, to: number }>(`SELECT entry_id AS entryId, id, kind, starts_at AS "from", ends_at AS "to"
     FROM programme_planning_entry_windows WHERE entry_id IN (${inPlan}) ORDER BY starts_at`, planId)

@@ -109,7 +109,7 @@ export default defineModule({
     'core.record-resolver': [{ id: 'festival.festival', file: 'festival' }, { id: 'festival.exhibition', file: 'exhibition' }, { id: 'festival.work', file: 'work' }],
     'core.record-tab': [{ id: 'festival.works', record: 'core.production', ability: 'festival.work.manage', component: 'FestivalProductionWorks', order: 70 }],
     // A work's image is a file of its own, never a gallery photo: the image is the work, its rights the artist's.
-    'core.file-slot': [{ id: 'festival.work-image', owner: 'festival.work', ability: 'festival.work.manage', accepts: ['png' as const, 'jpeg' as const, 'webp' as const], limit: 'core.files.image-limit', access: 'public' as const, textClass: 'public' as const, clean: true }],
+    'core.file-slot': [{ id: 'festival.map', owner: 'festival.festival', ability: 'festival.festival.manage', accepts: ['png' as const, 'jpeg' as const, 'webp' as const], limit: 'core.files.image-limit', access: 'public' as const, textClass: 'public' as const, clean: true }, { id: 'festival.work-image', owner: 'festival.work', ability: 'festival.work.manage', accepts: ['png' as const, 'jpeg' as const, 'webp' as const], limit: 'core.files.image-limit', access: 'public' as const, textClass: 'public' as const, clean: true }],
     'public-site.production-section': [{ id: 'festival.works', file: 'works' }],
     'companies.engagement-panel': [{ id: 'festival.information', file: 'information' }],
     // The festival site (TT-10 to TT-13), each only while festival.site.shape is `festival`.

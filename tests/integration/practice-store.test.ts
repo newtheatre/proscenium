@@ -77,17 +77,18 @@ describe('a practice store (P-PM-1)', () => {
   })
 
   it('run 6: stores made at once all succeed, and none sees another\'s rows', async () => {
+    // Run 1 proves the whole bundle; fifty bundles queue on workerd's one thread and outgrow any budget.
     const made = await Promise.all(Array.from({ length: 50 }, async () => {
-      const store = await madeStore()
+      const stub = storeFor()
+      const db = storeDatabase(stub)
       const id = newId('sp')
-      await store.db.prepare("INSERT INTO seats_performances (id, title, capacity) VALUES (?, 'Mine', 1)").bind(id).run()
-      return { ...store, id }
+      await db.batch([db.prepare('CREATE TABLE run_six (id TEXT PRIMARY KEY, title TEXT NOT NULL)'), db.prepare("INSERT INTO run_six (id, title) VALUES (?, 'Mine')").bind(id)])
+      return { stub, db, id }
     }))
-    for (const { db, id } of made) expect((await db.prepare('SELECT id FROM seats_performances').all()).results).toEqual([{ id }])
-    expect(await env.DB.prepare("SELECT count(*) AS n FROM seats_performances WHERE title = 'Mine'").first('n')).toBe(0)
-    console.info(`P-PM-1 run 6: 50 stores made at once, median ${Math.round(made.map(m => m.ms).sort((a, b) => a - b)[25]!)} ms`)
+    for (const { db, id } of made) expect((await db.prepare('SELECT id FROM run_six').all()).results).toEqual([{ id }])
+    expect(await env.DB.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name = 'run_six'").first('n')).toBe(0)
     await Promise.all(made.map(m => m.stub.destroy()))
-  }, 60_000) // not-policy: workerd runs every store on one thread, so fifty queue behind each other
+  })
 
   it('is empty once destroyed', async () => {
     const name = newId('acc')

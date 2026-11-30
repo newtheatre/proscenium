@@ -275,8 +275,14 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
 - **Health check.** Two checks under Admin's health screen: royalty returns overdue, and hired materials overdue for return, each naming the production and date and linking to Licences.
 - **Tests.** `layers/productions/tests/integration/reminders.test.ts`.
 
+## Tasks closing from Rehearsals (PD-18)
+
+- The listener `follow-calls` closes tasks carrying `call:<kind slug>` when Rehearsals announces `rehearsals.call.published` for the production, with the call as the rule's source.
+- `rehearsals.call.cancelled` now says `kindRemains`: whether another call of that kind for the production still stands (published or done), worked out by Rehearsals, which owns the calls. Only when none stands does the listener reopen what the rule closed. A task someone reopened by hand waits for the next published call.
+- Rehearsals is a soft dependency (`uses`): with it off a `call:` task shows as not available and never closes.
+- **Tests.** `layers/productions/tests/integration/tasks.test.ts` and Rehearsals' `gate.test.ts`.
+
 ## Not built yet
 
 - The preset roles `production-lead` and `committee-member` of part 6.
-- PD-18's closing from Rehearsals.
 - The `productions.licensing-return` report (PD-26) waits on Reports' `reports.report` point.

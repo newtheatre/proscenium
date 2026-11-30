@@ -42,6 +42,10 @@ function stateOf(item: BoardItem, edge: keyof typeof EDGE): Block['state'] {
   if (item.pencil && item.pencil.option > 1) return { label: t('programme-planning.pencil.option', { option: item.pencil.option }), edge }
   return { label: kindWord(item.kind), edge, usual: !!item.placement && item.kind === 'performance-draft' }
 }
+function titleOf(item: BoardItem): string {
+  const title = item.placement?.title ?? item.pencil?.title ?? item.label ?? t('programme-planning.board.busy')
+  return item.lineUp.length ? t('programme-planning.line-up.block', { title, count: item.lineUp.length }) : title
+}
 function drawn(item: BoardItem): Drawn {
   const from = Math.max(item.from, props.day.start)
   const to = Math.min(item.to, props.day.end)
@@ -51,7 +55,7 @@ function drawn(item: BoardItem): Drawn {
     key: `${item.record.type}:${item.record.id}`,
     block: {
       id: item.record.id,
-      title: item.placement?.title ?? item.pencil?.title ?? item.label ?? t('programme-planning.board.busy'),
+      title: titleOf(item),
       day: item.day,
       startsAt: item.from,
       endsAt: item.to,

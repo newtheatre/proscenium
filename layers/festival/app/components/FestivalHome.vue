@@ -1,5 +1,5 @@
 <!-- A festival's home (P1, FE-11), drawn at /festival/<slug> and, on a festival site, at / (P8): its
-     name, dates and days, what is on now and next while it runs, and the visitor information. -->
+     name, dates and days, what is on now and next while it runs, the visitor information and the map. -->
 <script setup lang="ts">
 const props = defineProps<{ slug: string, dayLink?: (day: string) => string }>()
 const { t } = useT()
@@ -85,6 +85,12 @@ useSeoMeta({ title: () => home.value.name, description: () => markdownText(home.
           :text="home.info"
           class="max-w-3xl"
         />
+      </PageSection>
+      <PageSection
+        v-if="home.map"
+        :title="t('festival.map.title')"
+      >
+        <FestivalMapImage :map="home.map" />
       </PageSection>
     </div>
   </PageFrame>

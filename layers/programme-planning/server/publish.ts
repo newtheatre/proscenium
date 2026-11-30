@@ -26,7 +26,7 @@ function draftsOf(plan: Plan) {
       p.space_id AS spaceId, s.name AS space, s.exclusive, p.starts_at AS startsAt, p.ends_at AS endsAt
     FROM programme_planning_placements pl JOIN programme_planning_entries e ON e.id = pl.entry_id JOIN core_performances p ON p.id = pl.performance_id
       JOIN core_spaces s ON s.id = p.space_id JOIN core_productions pr ON pr.id = p.production_id
-    WHERE e.plan_id = ? AND p.state = 'draft' ORDER BY p.starts_at, s.name, p.id`, plan.id)
+    WHERE e.plan_id = ? AND p.state = 'draft' AND pl.line_up_item_id IS NULL ORDER BY p.starts_at, s.name, p.id`, plan.id)
 }
 
 /** Each draft's warnings, read a space and a month at a time from the occupancy service. */
