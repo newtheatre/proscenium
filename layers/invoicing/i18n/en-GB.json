@@ -4,6 +4,8 @@
   "invoicing.settings-sections.exports": "Exports",
   "invoicing.settings.exports.default-profile.label": "Export profile the Exports screen opens on",
   "invoicing.settings.exports.default-profile.help": "With none chosen, Exports opens on the first profile by name.",
+  "invoicing.settings.exports.keep-files-for.label": "Keep scheduled export files for",
+  "invoicing.settings.exports.keep-files-for.help": "The copy a scheduled export emails a link to. The record of each export, with its fingerprint, stays for good.",
   "invoicing.settings.exports.starter.label": "First export profile",
   "invoicing.settings.exports.starter.help": "The profile made when the module is first switched on. A students' society starts from its union's return.",
   "invoicing.settings.exports.starter.options.journal": "A journal for any accounting package",

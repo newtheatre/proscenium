@@ -80,7 +80,7 @@ The VAT stories are not in the cut order: VAT is in the first release by decisio
 
 Built in layer `layers/invoicing`. Where the build differs from the parts above:
 
-- The gate made only the three export tables (profiles, codes, runs). The table `invoicing_export_schedules` and `invoicing_export_runs.schedule_id` came on 30 November 2026, in Budgets' BC-45 migration, ahead of IE-30, which brings `invoicing.exports.keep-files-for` and the screens. The schedule's `send_to` is an office's address, not a person's, so it is internal rather than personal; `schedule_id` is a plain id, as runs are append-only. Runs carry `file_id` for kept copies, still unused.
+- The gate made only the three export tables (profiles, codes, runs). The table `invoicing_export_schedules` and `invoicing_export_runs.schedule_id` came on 30 November 2026, in Budgets' BC-45 migration, ahead of IE-30, which brings `invoicing.exports.keep-files-for` and the screens. The schedule's `send_to` is an office's address, not a person's, so it is internal rather than personal; `schedule_id` is a plain id, as runs are append-only. Runs carry `file_id` for kept copies, which IE-30 fills for scheduled runs.
 - Switching on makes the five ledger accounts and one profile. Presets are not applied at run time yet, so the `student-society` preset works through the setting `invoicing.exports.starter`; S10 can also make the union profile at any time.
 - Formats `journal` and `custom` only; the package formats are IE-21.
 - `signs` gains `credit` (one amount, credits positive), so the union return keeps sales positive and refunds negative while the ledger is double entry. The total line is always money in positive.
@@ -302,3 +302,26 @@ the parts above:
 - `invoicing.invoice.issued` and `.credited` gain the source record, as `.paid` already had (I-39).
 - The counterparty is a name, an address and an email; the spec's address lines, postcode and country
   wait for Companies' answer.
+
+## As built: scheduled exports (IE-30, E-12, E-13)
+
+Where the build differs from the parts above:
+
+- The cadence is Reports' own: `nextSlot` moved from Reports into the kit (`#kit/cadence`) with
+  `lastPeriod`, so both modules work out slots and last week or last month alike. Invoices offers
+  weekly or monthly (day 1 to 28), last week or last month.
+- A holder of `invoicing.export.manage` who may also see the ledger makes a schedule; it is taken as
+  them. The hourly task `invoicing.send-export-schedules` sends each schedule whose slot has come. With
+  `only_closed` it leaves the slot due until every day of the range is closed, so the close is picked
+  up within the hour rather than by listening to `finance.period.closed`. The slot is claimed by a
+  conditional write on `next_due_at`, which moves to the slot after the one sent, so a range that
+  waited a month is still sent before the next one.
+- At each send the maker's grants are checked as they stand (`export.take` and `finance.ledger.view`);
+  without them the schedule pauses, and Resume starts again from the next slot after now.
+- The run keeps a copy of the file in the slot `invoicing.export-file`, owned by the profile, expiring
+  after `invoicing.exports.keep-files-for` (400 days, 30 to 3653), when the files sweep removes it. An
+  open range's file is named `-open`.
+- The email (`invoicing.export-scheduled`) carries a link to the kept file, never the file. Opening it
+  needs sign-in, `invoicing.export.take` and `finance.ledger.view`. Past exports mark scheduled runs
+  and offer the kept file while it lasts.
+- A schedule is deleted rather than ended; its runs keep their `schedule_id`.
