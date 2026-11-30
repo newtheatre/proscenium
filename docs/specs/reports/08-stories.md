@@ -260,6 +260,12 @@ off, and the console's panels print at full length rather than their scrolled he
 core's console layout and `PageFrame`, so every printed console page gains it). See the REP-27 test
 in `tests/e2e/reports-numbers.spec.ts`.
 
+The `committee-year` breakdown has a key (30 November 2026): the committee year's first day, worked out from
+`core.organisation.year-end` by `committeeYearKey`, or `committeeYearKeySql` inside a query, both in the kit. A
+report shows it as 2026/27, or 2026 for a year that is the calendar year. No figure offers it yet;
+Elections' turnout is the first. See `tests/unit/committee-year.test.ts` and
+`layers/core/tests/integration/committee-year-key.test.ts`.
+
 REP-17 is built in Reports. `/console/reports/figures` ("Figures" in the Reports menu) reads
 `GET /api/reports/catalogue` and lists every figure the reader may read, figures per person
 included for holders of `reports.people.view`, under the module that owns it: its name, its help
