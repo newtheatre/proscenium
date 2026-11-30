@@ -25,7 +25,7 @@ export interface SubscriptionRow {
   unsubscribe_reason: UnsubscribeReason | null
 }
 
-const subjectColumns = (s: Subject): [string | null, string | null] => 'accountId' in s ? [s.accountId, null] : [null, s.email.toLowerCase()]
+export const subjectColumns = (s: Subject): [string | null, string | null] => 'accountId' in s ? [s.accountId, null] : [null, s.email.toLowerCase()]
 const subjectAccount = (s: Subject): string | null => 'accountId' in s ? s.accountId : null
 const subjectIs = (s: Subject): SQL => 'accountId' in s ? inAccountScope('account_id', s.accountId) : sql`email = ${s.email.toLowerCase()} AND account_id IS NULL`
 
@@ -54,6 +54,8 @@ export interface SubscribeInput {
   statement?: string | null
   /** An import marked "reconfirm" asks the address again; any other import does not. */
   reconfirm?: boolean
+  /** The address was proved by a link sent to it, so it is not asked again. */
+  proved?: boolean
   origin?: { type: string, id: string }
 }
 
@@ -61,6 +63,7 @@ export interface SubscribeResult {
   state: SubscriptionState
   /** Whether anything moved; a repeat of a sign-up already made changes nothing. */
   moved: boolean
+  subscriptionId: string
   /** For a move to pending: the confirm token, to hand straight to the confirmation notice and nowhere else. */
   confirmToken?: string
 }
@@ -75,7 +78,7 @@ function checkWho(list: ListRow, input: SubscribeInput): void {
 }
 
 async function doubleOptIn(list: ListRow, input: SubscribeInput): Promise<boolean> {
-  if (!('email' in input.subject) || !UNPROVED.includes(input.source)) return false
+  if (!('email' in input.subject) || !UNPROVED.includes(input.source) || input.proved) return false
   if (input.source === 'import' && !input.reconfirm) return false
   return list.double_opt_in === null ? !!await useSetting('communications.consent.double-opt-in') : list.double_opt_in === 1
 }
@@ -90,7 +93,7 @@ async function wordingFor(list: ListRow, locale: string): Promise<string | null>
 interface Move { list: ListRow, input: SubscribeInput, existing: SubscriptionRow | undefined, pending: boolean }
 
 /** The row's write: a rejoin of the row there, guarded on its state, or a new row. */
-async function writeMove(unit: UnitView, { list, input, existing, pending }: Move): Promise<string | undefined> {
+async function writeMove(unit: UnitView, { list, input, existing, pending }: Move): Promise<{ id: string, token?: string }> {
   const at = nowMs()
   const token = pending ? await linkTokens.issue() : null
   const expires = token ? at + Number(await useSetting('communications.consent.confirm-window')) * 1000 : null // not-policy: seconds to milliseconds
@@ -100,12 +103,13 @@ async function writeMove(unit: UnitView, { list, input, existing, pending }: Mov
   if (existing) {
     unit.add(sql`UPDATE communications_subscriptions SET state = ${state}, source = ${input.source}, locale = ${input.locale}, confirm_token_hash = ${token?.hash ?? null}, confirm_expires_at = ${expires},
       subscribed_at = ${subscribedAt}, unsubscribed_at = NULL, unsubscribe_reason = NULL, updated_at = ${at} WHERE id = ${existing.id} AND state = ${existing.state}`).expect(1, guard)
-    return token?.token
+    return { id: existing.id, token: token?.token }
   }
+  const id = newId('csub')
   const [accountId, email] = subjectColumns(input.subject)
   unit.add(sql`INSERT INTO communications_subscriptions (id, list_id, account_id, email, locale, side, state, source, confirm_token_hash, confirm_expires_at, subscribed_at, created_at, updated_at)
-    VALUES (${newId('csub')}, ${list.id}, ${accountId}, ${email}, ${input.locale}, ${list.side}, ${state}, ${input.source}, ${token?.hash ?? null}, ${expires}, ${subscribedAt}, ${at}, ${at}) ON CONFLICT DO NOTHING`).expect(1, guard)
-  return token?.token
+    VALUES (${id}, ${list.id}, ${accountId}, ${email}, ${input.locale}, ${list.side}, ${state}, ${input.source}, ${token?.hash ?? null}, ${expires}, ${subscribedAt}, ${at}, ${at}) ON CONFLICT DO NOTHING`).expect(1, guard)
+  return { id, token: token?.token }
 }
 
 /** A new pending or subscribed row, or a rejoin of an unsubscribed one; a subscribed row is left alone. */
@@ -114,15 +118,15 @@ export async function subscribe(unit: UnitView, input: SubscribeInput): Promise<
   checkWho(list, input)
   const wordingId = await wordingFor(list, input.locale)
   const existing = await subscriptionOf(list.id, input.subject)
-  if (existing?.state === 'subscribed') return { state: 'subscribed', moved: false }
+  if (existing?.state === 'subscribed') return { state: 'subscribed', moved: false, subscriptionId: existing.id }
   if (existing?.state === 'unsubscribed' && input.staffId && list.side === 'audience')
     refuse('communications.subscriber.rejoin', 'Only the person can rejoin a list they left.', { status: 409 })
   const pending = await doubleOptIn(list, input)
-  const confirmToken = await writeMove(unit, { list, input, existing, pending })
+  const { id, token: confirmToken } = await writeMove(unit, { list, input, existing, pending })
   const state: SubscriptionState = pending ? 'pending' : 'subscribed'
   recordConsent(unit, { listId: list.id, subject: input.subject, side: list.side, action: pending ? 'requested' : 'granted', source: input.source, wordingId, actorId: input.staffId, statement: input.statement, origin: input.origin })
   unit.audit({ action: 'state', record: ['communications.list', list.id], subject: subjectAccount(input.subject), detail: { state, source: input.source } })
-  return { state, moved: true, confirmToken }
+  return { state, moved: true, subscriptionId: id, confirmToken }
 }
 
 const CONSENT_SOURCE_OF: Record<UnsubscribeReason, ConsentSource> = { 'link': 'link', 'mail-client': 'mail-client', 'account': 'account', 'staff': 'staff', 'topic-off': 'topic-off', 'complaint': 'complaint' }
