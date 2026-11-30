@@ -7,10 +7,11 @@ const props = defineProps<{ contests: PaperContest[], chosen: (contestId: string
 const emit = defineEmits<{ change: [index: number], cast: [] }>()
 
 const { t } = useT()
+const { optionName } = useElectionWords()
 function said(c: PaperContest): string {
   const list = props.chosen(c.contestId)
   if (!list.length) return t('elections.review.blank')
-  const name = (id: string) => id === 'ron' ? t('elections.ballot.ron-short') : ['yes', 'no', 'abstain'].includes(id) ? t(`elections.ballot.answers.${id}`) : c.candidates.find(x => x.id === id)?.ballotName ?? id
+  const name = (id: string) => optionName(c, id)
   return ballotKind(c) === 'ranked' ? list.map((id, i) => `${i + 1}. ${name(id)}`).join(', ') : list.map(name).join(', ')
 }
 </script>

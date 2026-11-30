@@ -35,7 +35,6 @@ rules M1 to M11) apply: aggregates only, money never added across currencies, a 
 Ready-made report `finance.per-show`: scope a production, over its performances' days, rows by account,
 figures `finance.income` and `finance.deferred-income`. It lists only while Finance and Reports are on.
 
-**Deviation.** Reports' spec has Budgets' and Companies' figures join this report when those modules are
-on. A ready-made report lists a fixed set of figures and is refused while any is unknown, and its rows can
-only use a breakdown every figure shares; budgets and settlements have no account to be broken down by.
-They are left out here, and can be set beside Finance's figures in a report built from the catalogue.
+**Budgets' figures** `budgets.budgeted`, `budgets.committed` and `budgets.spent` join it as extra figures
+(Reports rule K4) while Budgets is on and the reader may see them. They have no account to break down by,
+so their cells on the account rows are blank and their totals show. Companies' figures are later (CO-42).

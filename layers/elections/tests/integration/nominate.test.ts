@@ -1,0 +1,104 @@
+// EL-12 and EL-14 (N3, N7): a member nominates someone else, who alone accepts or declines; a candidate
+// withdraws, leaving the paper before voting opens and shown as withdrawn, and excluded, after.
+import { describe, expect, it } from 'vitest'
+import { newId } from '#kit'
+import { env, person, rows } from '../../../../tests/integration/helpers'
+import { at, cast, DAY, member, NOW, req, run, someone, useStage, voting } from './stage'
+import type { Actor } from './stage'
+
+useStage()
+
+async function withAddress(actor: Actor, address: string): Promise<Actor> {
+  await env.DB.prepare('INSERT INTO core_account_emails (id, account_id, address, verified_at, added_by, created_at) VALUES (?, ?, ?, ?, \'self\', ?)')
+    .bind(newId('aem'), actor.accountId, address, NOW, NOW).run()
+  return actor
+}
+/** A published election with one seat contest, with nominations open. */
+async function nominating(): Promise<{ id: string, contest: string }> {
+  at(0)
+  const id = (await req('POST', '/api/elections', { title: 'Committee', nominationsOpenAt: NOW + 8 * DAY, nominationsCloseAt: NOW + 15 * DAY, votingOpensAt: NOW + 16 * DAY, votingClosesAt: NOW + 18 * DAY })).body.id as string
+  const contest = (await req('POST', `/api/elections/${id}/contests`, { candidateRefs: [], kind: 'seats', title: 'Chair', method: 'plurality' })).body.id as string
+  await req('POST', `/api/elections/${id}/officials`, { accountId: cast.officer.accountId, role: 'returning-officer' })
+  await req('POST', `/api/elections/${id}/publish`, {}, cast.officer)
+  at(8 * DAY + 60_000)
+  await run()
+  return { id, contest }
+}
+const nominate = (contest: string, body: object, actor: Actor) => req('POST', `/api/elections/contests/${contest}/nominate`, body, actor)
+const answer = (id: string, body: object, actor: Actor) => req('POST', `/api/elections/nominations/${id}/answer`, body, actor)
+const withdraw = (id: string, actor: Actor) => req('POST', `/api/elections/nominations/${id}/withdraw`, {}, actor)
+const stateOf = async (id: string) => (await rows<{ state: string, nominated_by: string | null, submitted_at: number | null, withdrawn_at: number | null }>(
+  'SELECT state, nominated_by, submitted_at, withdrawn_at FROM elections_nominations WHERE id = ?', id))[0]!
+const nomineeOf = async (id: string) => person([], { accountId: (await rows<{ account_id: string }>('SELECT account_id FROM elections_nominations WHERE id = ?', id))[0]!.account_id })
+
+describe('nominating someone else (EL-12)', () => {
+  it('waits for the nominee, who alone accepts, and tells them who nominated them', async () => {
+    const { id, contest } = await nominating()
+    const proposer = await member('Proposer')
+    const nominee = await withAddress(await member('Nominee'), 'nominee@example.org')
+    const made = await nominate(contest, { email: ' Nominee@Example.org ', ballotName: 'Nina Nominee' }, proposer)
+    expect(made.body).toEqual({ id: expect.any(String), state: 'awaiting-acceptance' })
+    expect(await stateOf(made.body.id)).toMatchObject({ state: 'awaiting-acceptance', nominated_by: proposer.accountId, submitted_at: null })
+    const told = await rows<{ payload: string }>('SELECT payload FROM core_notifications WHERE account_id = ? AND type_key = \'elections.nomination-request\'', nominee.accountId)
+    expect(JSON.parse(told[0]!.payload)).toMatchObject({ id, title: 'Committee', contest: 'Chair', nominator: 'Proposer' })
+    expect((await answer(made.body.id, { answer: 'accept' }, proposer)).status).toBe(404)
+    expect((await answer(made.body.id, { answer: 'accept' }, nominee)).body).toEqual({ state: 'submitted' })
+    expect(await stateOf(made.body.id)).toMatchObject({ state: 'submitted', submitted_at: expect.any(Number) })
+    expect((await answer(made.body.id, { answer: 'decline' }, nominee)).body.code).toBe('elections.nomination.not-awaiting')
+  })
+
+  it('ends a declined nomination, and refuses yourself, an unknown address, a non-member and a second live one', async () => {
+    const { contest } = await nominating()
+    const proposer = await withAddress(await member('Keen proposer'), 'keen@example.org')
+    await withAddress(await member('Reluctant'), 'reluctant@example.org')
+    const first = (await nominate(contest, { email: 'reluctant@example.org', ballotName: 'Reluctant' }, proposer)).body.id as string
+    expect((await nominate(contest, { email: 'reluctant@example.org', ballotName: 'Reluctant' }, proposer)).body.code).toBe('elections.nomination.already-nominated')
+    expect((await answer(first, { answer: 'decline' }, await nomineeOf(first))).body).toEqual({ state: 'withdrawn' })
+    expect(await stateOf(first)).toMatchObject({ state: 'withdrawn', withdrawn_at: expect.any(Number) })
+    expect((await nominate(contest, { email: 'reluctant@example.org', ballotName: 'Reluctant' }, proposer)).status).toBe(200)
+    expect((await nominate(contest, { email: 'keen@example.org', ballotName: 'Me' }, proposer)).body.code).toBe('elections.nomination.self')
+    const unknown = await nominate(contest, { email: 'nobody@example.org', ballotName: 'Nobody' }, proposer)
+    expect(unknown.body).toMatchObject({ code: 'elections.nomination.no-such-person', fields: { email: expect.any(String) } })
+    await withAddress(await member('Wanted'), 'wanted@example.org')
+    expect((await nominate(contest, { email: 'wanted@example.org', ballotName: 'Wanted' }, await someone('Not a member'))).body.code).toBe('elections.not-entitled')
+  })
+})
+
+describe('withdrawing (EL-14)', () => {
+  it('leaves the paper before voting opens', async () => {
+    const { id, contest } = await nominating()
+    const stayer = await member('Stayer')
+    const leaver = await member('Leaver')
+    const stand = async (who: Actor) => (await req('POST', `/api/elections/contests/${contest}/nominations`, { ballotName: who.name }, who)).body.id as string
+    const stays = await stand(stayer)
+    const leaves = await stand(leaver)
+    await req('POST', `/api/elections/contests/${contest}/nominations`, { ballotName: 'Third' }, await member('Third')).then(r => req('POST', `/api/elections/nominations/${r.body.id}/decide`, { decision: 'valid' }, cast.officer))
+    for (const n of [stays, leaves]) await req('POST', `/api/elections/nominations/${n}/decide`, { decision: 'valid' }, cast.officer)
+    expect((await withdraw(leaves, stayer)).status).toBe(404)
+    expect((await withdraw(leaves, leaver)).body).toEqual({ state: 'withdrawn' })
+    expect((await withdraw(leaves, leaver)).body.code).toBe('elections.nomination.not-live')
+    at(16 * DAY + 60_000)
+    await run()
+    const paper = (await req('GET', `/api/elections/${id}/paper`, undefined, await member('Voter'))).body.contests[0]
+    expect(paper.candidates.map((c: { ballotName: string }) => c.ballotName).sort()).toEqual(['Stayer', 'Third'])
+  })
+
+  it('after voting opens, stays on the paper as withdrawn, is excluded from the count, and is refused once voting closes', async () => {
+    const e = await voting([{ body: { kind: 'seats', title: 'Chair', method: 'stv', seats: 1, includeRon: false }, candidates: ['Ann', 'Bob'] }])
+    const [contest] = e.contests
+    const { Ann, Bob } = e.candidates
+    expect((await withdraw(Bob!, await nomineeOf(Bob!))).body).toEqual({ state: 'withdrawn' })
+    const voter = await member('Voter for Bob')
+    const paper = (await req('GET', `/api/elections/${e.id}/paper`, undefined, voter)).body.contests
+    expect(paper).toHaveLength(1)
+    expect(paper[0].candidates).toEqual(expect.arrayContaining([{ id: Bob, ballotName: 'Bob', withdrawn: true }, { id: Ann, ballotName: 'Ann', withdrawn: false }]))
+    expect((await req('POST', `/api/elections/${e.id}/vote`, { ballots: [{ contestId: contest, choices: [Bob, Ann] }] }, voter)).status).toBe(200)
+    await req('POST', `/api/elections/${e.id}/vote`, { ballots: [{ contestId: contest, choices: [Bob] }] }, await member('Only Bob'))
+    at(18 * DAY + 60_000)
+    await run()
+    expect((await withdraw(Ann!, await nomineeOf(Ann!))).body.code).toBe('elections.nomination.too-late')
+    await req('POST', `/api/elections/contests/${contest}/count`, {}, cast.officer)
+    const count = (await req('GET', `/api/elections/contests/${contest}/count`, undefined, cast.officer)).body.count
+    expect(count.outcome.elected).toEqual([Ann])
+  })
+})

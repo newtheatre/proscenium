@@ -196,7 +196,7 @@ describe('deciding nominations (EL-06)', () => {
     expect((await req('GET', `/api/elections/${id}/candidates`, undefined, ANONYMOUS)).body.contests[0].candidates).toEqual([])
     at(15 * DAY + 60_000)
     await run()
-    expect((await req('GET', `/api/elections/${id}/candidates`, undefined, ANONYMOUS)).body.contests[0].candidates).toEqual([{ id: nominationId, ballotName: 'Jo', manifesto: 'Hello.' }])
+    expect((await req('GET', `/api/elections/${id}/candidates`, undefined, ANONYMOUS)).body.contests[0].candidates).toEqual([{ id: nominationId, ballotName: 'Jo', manifesto: 'Hello.', photo: null }])
     const members = await open()
     expect((await req('GET', `/api/elections/${members.id}/candidates`, undefined, ANONYMOUS)).status).toBe(404)
   })

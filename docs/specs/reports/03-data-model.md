@@ -44,6 +44,7 @@ interface MeasureRow { keys: Partial<Record<Breakdown, string>>, value: number, 
 | Field | Rule |
 | --- | --- |
 | Shared breakdowns | `performance`, `production`, `season`, `collection`, `venue`, `space`, `day`, `week`, `month`, `committee-year`. Only these can line up two modules' figures in one report |
+| Time keys | `day` is the operating date `YYYY-MM-DD`; `month` is `YYYY-MM`; `committee-year` is the committee year's first day, `YYYY-MM-DD`, worked out from `core.organisation.year-end` by `committeeYearKey` (or `committeeYearKeySql` in a query) in `#kit/measures`, and shown as `2026/27`, or `2026` when the year is the calendar year. A figure offering `committee-year` answers `unsupported` while the year end is unset |
 | A module's own breakdown | `<module>.<noun>`, its values the module's record ids (labelled through `core.record-resolver`) or fixed codes (labelled by translation key `<module>.breakdowns.<noun>.<code>`) |
 | `combine: 'sum'` | Rows add up across groups and periods: tickets, money, minutes |
 | `combine: 'distinct'` | People or things counted once. Core never adds rows; for a total it asks again with fewer keys |

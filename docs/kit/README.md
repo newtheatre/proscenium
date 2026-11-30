@@ -61,6 +61,18 @@ needs a primary key and cannot be searched. Drizzle Kit cannot write the clause,
 it (R3-23). After changing a table run `bun run db:generate -- --name <what>`;
 the conformance check fails while the code and the migrations disagree.
 
+**A migration must work on a database that holds rows.** D1 keeps foreign keys on and cannot switch
+them off (`PRAGMA foreign_keys=OFF` in a migration does nothing, and deferring them only moves the
+failure to the commit), so Drizzle Kit's table rebuild (`__new_<table>`, copy, `DROP`, rename) fails
+as soon as another table has a row that refers to the rebuilt one. Change such a table by adding
+columns, or enforce a new rule with a trigger; if it must be rebuilt, rebuild its children in the
+same migration. `tests/integration/migrations-upgrade.test.ts` proves this for every migration: it
+applies them one at a time to a second local D1, fills every table with rows that pass its CHECKs and
+foreign keys before the next one runs (`tests/integration/seed-tables.ts`), and fails when a
+migration errors, a table loses rows or a reference is left dangling. A table whose insert trigger
+wants a life cycle the seeder cannot walk takes its rows with that trigger lifted; one whose CHECKs
+the seeder cannot satisfy is given values through `pinned`.
+
 Until the first release the migrations were squashed into one baseline per journal on 19 November
 2026 (`migrations/…_baseline`, `tests/fixtures/migrations/…_baseline`). Drizzle Kit wrote the
 tables; the life-cycle and counter triggers it cannot write, and the `none` tax code, follow at the
@@ -79,8 +91,12 @@ column in an append-only table, are alias.
 `detachable: true` on a subject column of an append-only table lets the table's retention sweep
 move a row to `ANONYMOUS_ACCOUNT` (`#kit/db`), the one account that rows detached from their person
 belong to; the update trigger lets that one value through. The account has no row in
-`core_accounts`, so readers name it "Former member" while counts and history still add up
-(Training's sign-offs).
+`core_accounts`, so counts and history still add up (Training's records, sign-offs and places).
+It is no person: a screen that lists accounts names it with `useAccountName()` ("Former member
+(anonymised)", `core.people.former-member`), gives it no link (`pageOf` answers nothing, and a
+`PageList` row whose `row-to` answers nothing is not a link), and a list that keeps one row per
+person keeps each of its rows apart, since each was someone else's. A person search never finds it.
+The id and `isAnonymousAccount()` live in `layers/core/shared/anonymous-account.ts` for app and server.
 
 Because a merge leaves most columns alone and moves the rest in stages, every read by account,
 and every count or claim condition, goes through the account scope, all from `#kit`:
@@ -373,13 +389,19 @@ with `choices(limit)`. A pinned mapping whose record has gone grants nothing and
 A fact's `defaults` name its own module's or core's abilities. A module may also offer its own
 abilities to another module's fact with `factOffers: { '<fact>': ['<own ability>'] }` (R3-28), such
 as Rehearsals giving `productions.team-lead` its `rehearsals.schedule.manage`. The fact must belong
-to core or a module listed under `requires`, and the abilities must be the module's own and of risk
+to core or a module listed under `requires` or `uses` (an offer to an absent `uses` module is ignored),
+and the abilities must be the module's own and of risk
 normal; the registry refuses anything else. An offer is additive and made once, when both modules
 are first on, whichever comes last; it is recorded in `core_module_defaults` (kind `offer`, key
 `<module>:<fact>`) and audited, so a mapping the theatre removes is never made again. A `core.navigation` entry
 names a `menu` (account, members, console or live) and may set `hideEmpty` beside `count`; only an
 account entry may use the ability `'signed-in'`. A theatre's page may not sit under a reserved
 address prefix (`RESERVED_PREFIXES` in `scripts/checks/routes.ts`) or start with an underscore.
+
+A `core.role-preset` contribution offers a role by key, made once when its module is first on. When
+another module's preset has already made a role with that key (Spaces and Productions both offer
+`technical-manager`), the role gains this module's abilities too, also once; a role the theatre made
+itself with that key is left alone. See `layers/core/tests/integration/identity/role-presets.test.ts`.
 
 An ability's `implies` names the module's own abilities by short name (`order.view`) and another
 module's by full id (`core.account.find`). Another module's ability may come with one only when it

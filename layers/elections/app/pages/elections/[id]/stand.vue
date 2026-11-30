@@ -1,27 +1,32 @@
-<!-- Stand for election (screen 3): choose a seat contest, the name for the ballot paper and, where the
-     theatre takes them, a manifesto with a live count of what is left (N1, N2). -->
+<!-- Stand for election (screen 3): choose a seat contest, the name for the ballot paper, a photo and, where
+     the theatre takes them, a manifesto with a live count of what is left (N1, N2, EL-15). -->
 <script setup lang="ts">
-import type { ElectionPage } from '../../../../shared/views'
 import { standInput } from '../../../../server/input'
 
 const { t } = useT()
-const route = useRoute()
 const { viewer } = useViewer()
 const { data: settings } = usePublicSettings()
 const { send, refusal } = useElectionsAct()
 const standForm = useFormRef('standForm')
-const id = computed(() => String(route.params.id))
-const back = computed(() => `/elections/${encodeURIComponent(id.value)}`)
-const { data, status, error, refresh } = await useAPI<ElectionPage>(() => `/api/elections/${encodeURIComponent(id.value)}/candidates`, { key: `elections:page:${id.value}` })
-const contests = computed(() => (data.value?.contests ?? []).filter(c => c.kind === 'seats').map(c => ({ value: c.id, label: c.title })))
 const longest = computed(() => Number(settings.value?.['elections.nominations.manifesto-length']?.value ?? 0))
 const state = reactive({ contestId: undefined as string | undefined, ballotName: viewer.value.name ?? '', manifesto: '' })
-watchEffect(() => {
-  if (!state.contestId && contests.value.length === 1) state.contestId = contests.value[0]!.value
-})
+const { data, status, error, refresh, back, contests, trail } = await useSeatContests(state)
 const left = computed(() => longest.value - state.manifesto.length)
 const done = ref<'submitted' | 'awaiting-support' | null>(null)
-const trail = computed(() => [{ label: data.value?.election.title ?? t('elections.page.title'), to: back.value }])
+const photo = ref<File | null>(null)
+const { $api } = useNuxtApp()
+const { toRefusal } = useRefusal()
+const photoProblem = ref('')
+
+// The photo goes once the nomination exists; a refused photo leaves the nomination standing.
+async function sendPhoto(nominationId: string, file: File) {
+  try {
+    await $api(`/api/elections/nominations/${encodeURIComponent(nominationId)}/photo`, { method: 'POST', query: { name: file.name }, body: file, headers: { 'content-type': file.type || 'application/octet-stream' } })
+  }
+  catch (e) {
+    photoProblem.value = t('elections.photo.not-added', { name: file.name, reason: toRefusal(e).reason })
+  }
+}
 
 async function stand() {
   if (state.manifesto.length > longest.value) {
@@ -30,7 +35,9 @@ async function stand() {
   }
   const body = { ballotName: state.ballotName, manifesto: longest.value && state.manifesto.trim() ? state.manifesto : null }
   const made = await send<{ id: string, state: 'submitted' | 'awaiting-support' }>(`/api/elections/contests/${encodeURIComponent(state.contestId!)}/nominations`, body, { form: standForm.value })
-  if (made) done.value = made.state
+  if (!made) return
+  if (photo.value) await sendPhoto(made.id, photo.value)
+  done.value = made.state
 }
 </script>
 
@@ -56,6 +63,15 @@ async function stand() {
         :title="t('elections.stand.done-title')"
         :description="t(`elections.stand.done.${done}`)"
       >
+        <UAlert
+          v-if="photoProblem"
+          class="mb-4"
+          color="warning"
+          variant="subtle"
+          icon="i-lucide-image-off"
+          :title="photoProblem"
+          :description="t('elections.stand.photo-later')"
+        />
         <div class="flex flex-wrap gap-2">
           <UButton
             to="/account/elections"
@@ -106,6 +122,17 @@ async function stand() {
           <UInput
             v-model="state.ballotName"
             autocomplete="name"
+          />
+        </UFormField>
+        <UFormField
+          name="photo"
+          :label="t('elections.stand.photo')"
+          :help="t('elections.stand.photo-help')"
+        >
+          <UFileUpload
+            v-model="photo"
+            accept="image/png,image/jpeg,image/webp"
+            :label="t('elections.stand.photo-drop')"
           />
         </UFormField>
         <UFormField
