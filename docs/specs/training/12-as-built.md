@@ -206,3 +206,23 @@ Training contributes `core.calendar-feed` as `training.sessions` (`server/contri
 - **Deviation.** The location is the space's name: spaces have no separate public name.
 
 `tests/integration/calendar-feed.test.ts` covers places, trainers, the waiting list, the window and both kinds of cancelling.
+
+## Figures for Reports (TR-51, REP-23), 30 November 2026
+
+Training contributes the seven figures of part 5 to `core.measure`, all needing `training.record.view`, counted from its own tables with no names or accounts (`server/measures.ts`, `server/contributions/core.measure/`). A scope is answered `unsupported`: training belongs to no production, season or venue.
+
+| Figure | Counts | By |
+| --- | --- | --- |
+| `training.holders` | People holding each active competency today (a level, answered only for a period reaching today) | competency |
+| `training.lapsing` | Records still awarded whose date falls in the period | course, month |
+| `training.completions` | Records awarded in the period | course, route kind, month |
+| `training.session-attendance` | Places booked, attended or absent on sessions starting in the period | place outcome, course, month |
+| `training.quiz-first-attempts` | Each account's first attempt at each quiz step | quiz step, month |
+| `training.quiz-first-passes` | Those first attempts that passed | quiz step, month |
+| `training.quiz-pass-rate` | First passes over first attempts | quiz step, month |
+
+Months are calendar months of operating days. Its own breakdowns are labelled through `reports.key`: competency, course, quiz step (named with its course and version), route kind and place outcome. Two ready-made reports sit under Training on the Reports page: "Training this year" (completions, lapsing and places by course over the committee year) and "Who holds each competency".
+
+- **Deviations.** A record's route kind is the way to learn of the step of the sign-off that completed it (the latest), or `direct` for a direct award, so each record counts once. A first attempt is per account, so a person with two merged accounts may count twice.
+
+`tests/integration/measures.test.ts` covers each figure.
