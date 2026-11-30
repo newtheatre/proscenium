@@ -1,6 +1,6 @@
 // Turns a notification type's wording and the caller's variables into a subject, a plain-text body
 // and an HTML body. The wording is a small part of Markdown: paragraphs, line breaks, **bold**,
-// [links](...), a --- rule and `{{ qr name }}`. Every value is escaped; a url variable is the only thing that can become a link.
+// [links](...), a --- rule, `{{ qr name }}` and `{{ image name }}`. Every value is escaped; a url variable is the only thing that can become a link.
 import { encode } from 'uqr'
 import { refuse } from '#kit'
 
@@ -16,6 +16,8 @@ const VARIABLE = /\{\{\s*([a-z][a-zA-Z0-9]*)\s*\}\}/g // not-policy: the variabl
 
 // A paragraph of only `{{ qr name }}` draws that variable as a QR code in the HTML part, and is left out of the text.
 const QR_PARAGRAPH = /^\s*\{\{\s*qr\s+([a-z][a-zA-Z0-9]*)\s*\}\}\s*$/ // not-policy: the QR syntax
+// A paragraph of only `{{ image name }}` draws the image the caller gave under that name, its description in text.
+const IMAGE_PARAGRAPH = /^\s*\{\{\s*image\s+([a-z][a-zA-Z0-9]*)\s*\}\}\s*$/ // not-policy: the image syntax
 
 /** The variable names a piece of wording uses. */
 export function variablesIn(wording: string): string[] {
@@ -106,6 +108,22 @@ export interface RenderOptions {
   action?: { label: string, url: string } | null
   /** The line a mail client shows after the subject, hidden in the message itself. */
   preheader?: string
+  /** Images a `{{ image name }}` paragraph draws: a public https address and its description. */
+  images?: Record<string, MessageImage>
+}
+
+export interface MessageImage { url: string, alt: string }
+
+const IMAGE_PX = 560 // not-policy: the message column's width, so an image never overflows it
+
+function imageBlock(image: MessageImage | undefined): { text?: string, inbox?: string, html: string } {
+  if (!image || !isSafeUrl(image.url) || !image.alt.trim()) return { html: '' }
+  const alt = escapeHtml(image.alt.trim())
+  return {
+    text: `[${image.alt.trim()}]`,
+    inbox: `[${image.alt.trim()}]`,
+    html: `<img src="${escapeHtml(image.url)}" alt="${alt}" width="${IMAGE_PX}" style="display:block;width:100%;max-width:${IMAGE_PX}px;height:auto;margin:0 0 16px;border:0">`,
+  }
 }
 
 // [label](target): the target is a variable or a literal https address.
@@ -176,6 +194,8 @@ export function render(wording: { subject: string, body: string, action?: string
 function drawParagraph(paragraph: string, values: Record<string, string>, options: RenderOptions): { text?: string, inbox?: string, html: string } {
   const drawn = paragraph.match(QR_PARAGRAPH)
   if (drawn) return { html: qrBlock(values[drawn[1]!] ?? '') }
+  const image = paragraph.match(IMAGE_PARAGRAPH)
+  if (image) return imageBlock(options.images?.[image[1]!])
   if (DIVIDER.test(paragraph)) return { text: '----', html: '<hr style="margin:24px 0;border:0;border-top:1px solid #d6d3d1">' }
   const text = inlineText(paragraph, values)
   const inbox = inlineText(paragraph, values, false)
