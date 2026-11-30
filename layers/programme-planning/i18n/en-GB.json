@@ -317,6 +317,7 @@
   "programme-planning.mine.none.description": "When you put a show or an act forward in a call, it appears here.",
   "programme-planning.navigation.mine.label": "My entries",
   "programme-planning.notice.slot": "{starts} to {ends}, {space}, {venue}",
+  "programme-planning.notice.line-up": "Number {order} in the line-up of {host}: {slot}",
   "programme-planning.notice.moved": "- Now {now} (was {was})",
   "programme-planning.notice.cancelled-line": "- Cancelled: {was}",
   "programme-planning.tell.open": "Tell acts",
