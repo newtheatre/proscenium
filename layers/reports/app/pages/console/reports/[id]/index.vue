@@ -42,20 +42,23 @@ const ready = computed(() => !!view.value && (view.value.scopeKind === 'none' ||
 const { keep, download } = useReportCopy(view, by)
 const { archive } = useReportArchive()
 const scheduling = ref(false)
+const pinning = ref(false)
 const scheduled = computed(() => view.value ? { id: view.value.id, scope: view.value.scope.id ? `${view.value.scope.kind}:${view.value.scope.id}` : null, scoped: view.value.scopeKind !== 'none' } : undefined)
+const copyActions = (v: ReportView) => ready.value || (people.value && (v.scopeKind === 'none' || v.scope.id))
+  ? [
+      { label: t('reports.copy.keep'), icon: 'i-lucide-copy-plus', onSelect: keep },
+      ...(!people.value || v.mayExport ? [{ label: t('reports.copy.download'), icon: 'i-lucide-download', lesser: true, onSelect: download }] : []),
+    ]
+  : []
 const actions = computed(() => {
   const v = view.value
   if (!v) return []
   return [
-    ...(ready.value || (people.value && (v.scopeKind === 'none' || v.scope.id))
-      ? [
-          { label: t('reports.copy.keep'), icon: 'i-lucide-copy-plus', onSelect: keep },
-          ...(!people.value || v.mayExport ? [{ label: t('reports.copy.download'), icon: 'i-lucide-download', lesser: true, onSelect: download }] : []),
-        ]
-      : []),
+    ...copyActions(v),
     ...(v.saved?.editable ? [{ label: t('reports.edit'), icon: 'i-lucide-pencil', lesser: true, to: `/console/reports/${v.id}/edit` }] : []),
     ...(ready.value && !people.value ? [{ label: t('reports.schedules.schedule'), icon: 'i-lucide-calendar-clock', lesser: true, onSelect: () => { scheduling.value = true } }] : []),
     ...(v.source === 'ready-made' && v.mayCreate ? [{ label: t('reports.save-copy'), icon: 'i-lucide-save', lesser: true, to: `/console/reports/new?from=${v.id}` }] : []),
+    ...(v.mayPin && !v.saved?.archived ? [{ label: t('reports.pins.pin'), icon: 'i-lucide-pin', lesser: true, onSelect: () => { pinning.value = true } }] : []),
   ]
 })
 const menu = computed(() => view.value?.saved?.editable && !view.value.saved.archived
@@ -149,6 +152,11 @@ const question = computed(() => {
       v-if="scheduled && !people"
       v-model:open="scheduling"
       :report="scheduled"
+    />
+    <ReportPinDialog
+      v-if="view?.mayPin"
+      v-model:open="pinning"
+      :report="view.id"
     />
   </PageFrame>
 </template>

@@ -104,7 +104,7 @@ The ability and purpose names are proposals for those specs to confirm. Training
 | `POST /api/reports/runs` (idempotent) | `reports.report.view` | export |
 | `GET /api/reports/runs`, `GET /api/reports/runs/<id>` | `reports.run.view` | default |
 | `GET, POST, PATCH /api/reports/schedules...` | `reports.schedule.manage`, or view for a schedule to oneself | write |
-| `POST, DELETE /api/reports/pins` | `reports.report.manage` | write |
+| `GET, POST /api/reports/pins`, `DELETE /api/reports/pins/<id>` | `reports.report.manage` | write |
 
 People reports add three routes: `GET /api/reports/people` (a live read through `readPersonMeasure`, needs `reports.people.view`), `POST /api/reports/people/runs` (keep a copy) and `GET /api/reports/people/runs/:id/csv` (made on the fly, needs `reports.people.export`). Each writes one audit row. The figures route `GET /api/reports/figures` gains an optional `filter` and `across` query, and formulas are worked out from its answer in the browser.
 

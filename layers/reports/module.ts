@@ -16,6 +16,8 @@ export default defineModule({
   manifest: 1,
   since: '0.1.0',
   stability: 'experimental',
+  // Governance holds the committee posts a report is pinned to, and their handover packs (REP-26).
+  uses: ['governance'],
 
   settings: defineSettings('reports', {
     'runs.keep-for': setting.duration({ default: '730d', min: '30d', max: '2555d', units: DAYS, change, audience: 'staff', onChange: 'confirm' }),
@@ -30,6 +32,7 @@ export default defineModule({
     run: { table: 'reports_runs', owner: 'requested_by' },
     definition: { table: 'reports_definitions', owner: 'made_by' },
     schedule: { table: 'reports_schedules', owner: 'owner_id' },
+    pin: { table: 'reports_pins' },
   }),
 
   abilities: defineAbilities('reports', {
@@ -175,5 +178,7 @@ export default defineModule({
     'core.merge-handler': [{ id: 'reports.person-rows', file: 'person-rows' }],
     'core.health-check': [{ id: 'reports.schedules', file: 'schedules' }],
     'core.record-resolver': [{ id: 'reports.run', file: 'run' }, { id: 'reports.definition', file: 'definition' }, { id: 'reports.schedule', file: 'schedule' }],
+    // REP-26: each report pinned to a post, in that post's handover pack for the year it hands over.
+    'governance.handover-section': [{ id: 'reports.pinned', file: 'pinned' }],
   },
 })
