@@ -239,6 +239,8 @@ export const outlets = defineTable('bar_outlets', {
   tillLayout: col.internal(text('till_layout', { enum: TILL_LAYOUTS }).notNull().default('chips')),
   // Staff tab holders may serve themselves here, from "My bar tab" (BAR-27).
   selfService: col.internal(integer('self_service', { mode: 'boolean' }).notNull().default(false)),
+  // What a seller must meet to sell here (BAR-23): a requirement reference the bar never reads inside.
+  sellRequirement: col.internal(text('sell_requirement')),
   active: col.internal(integer('active', { mode: 'boolean' }).notNull().default(true)),
   createdAt: col.createdAt(),
   updatedAt: col.updatedAt(),
@@ -292,6 +294,23 @@ export const openings = defineTable('bar_openings', {
     uniqueIndex('bar_openings_one_open').on(t.outletId).where(sql`state = 'open'`),
     index('bar_openings_day').on(t.operatingDay),
     check('bar_openings_state', sql`${t.state} IN (${inList(OPENING_STATES)})`),
+  ],
+})
+
+/** A seller allowed to sell for one opening without meeting the outlet's requirement (BAR-23); never by themselves. */
+export const sellOverrides = defineTable('bar_sell_overrides', {
+  id: col.id(),
+  openingId: col.ref('bar_openings'),
+  accountId: col.account('account_id', { role: 'actor', onMerge: 'alias' }),
+  allowedBy: col.account('allowed_by', { role: 'actor', onMerge: 'alias' }),
+  createdAt: col.createdAt(),
+}, {
+  id: 'bsov',
+  realm: 'operational',
+  subject: 'none',
+  extra: t => [
+    uniqueIndex('bar_sell_overrides_one').on(t.openingId, t.accountId),
+    check('bar_sell_overrides_not_self', sql`${t.allowedBy} <> ${t.accountId}`),
   ],
 })
 
@@ -872,4 +891,4 @@ export const stocktakeLines = defineTable('bar_stocktake_lines', {
   ],
 })
 
-export const tables = { priceLists, categories, products, variants, choiceGroups, choiceOptions, productChoiceGroups, productPresets, prices, outlets, outletFavourites, openings, sales, saleLines, saleLineChoices, saleReversals, tabs, ageChecks, registerReviews, allergenEntries, allergenChecks, stockItemAllergenChecks, stockItems, stockLocations, recipeLines, stockMovements, stockLevels, deliveries, deliveryLines, stocktakes, stocktakeLines }
+export const tables = { priceLists, categories, products, variants, choiceGroups, choiceOptions, productChoiceGroups, productPresets, prices, outlets, outletFavourites, openings, sellOverrides, sales, saleLines, saleLineChoices, saleReversals, tabs, ageChecks, registerReviews, allergenEntries, allergenChecks, stockItemAllergenChecks, stockItems, stockLocations, recipeLines, stockMovements, stockLevels, deliveries, deliveryLines, stocktakes, stocktakeLines }
