@@ -1,6 +1,6 @@
 <!-- A booking, leading with what it is for: the production, when, where (with the venue's page and
      "Add to calendar"), when latecomers are let in, the tickets and the total, then what to show. A confirmed booking shows each
-     ticket's code to be scanned at the door; a reservation shows the box office code, which finds it
+     ticket's code to be scanned at the door, after one code for the whole booking when it has several; a reservation shows the box office code, which finds it
      at the desk to be paid for. Anything paid for beside the tickets, such as a gift, has its own line
      and counts in the total. Used on Your booking, the confirmation screen and after booking. -->
 <script setup lang="ts">
@@ -177,6 +177,13 @@ function addToCalendar() {
       <p class="text-sm text-muted">
         {{ t('box-office.booking.tickets.help') }}
       </p>
+      <BoxOfficeTicketCode
+        v-if="tickets.length > 1"
+        class="max-w-sm"
+        :value="booking.reference"
+        :title="t('box-office.booking.tickets.everyone')"
+        :number="booking.reference"
+      />
       <ul class="grid gap-4 sm:grid-cols-2">
         <li
           v-for="(ticket, i) in tickets"
