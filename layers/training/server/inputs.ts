@@ -157,6 +157,8 @@ export const sectionsInput = z.object({
   })).min(1).max(30), // not-policy: the schema's limit (part 2)
 })
 
+export const deleteVideoInput = z.object({ confirm: z.boolean().optional() }).strict()
+
 export const lessonImageInput = z.object({ fileId: z.string().min(1).max(64) }).strict() // not-policy: an id's length
 
 export const quizInput = z.object({ answers: z.record(z.string(), z.unknown()) })

@@ -11,13 +11,18 @@ const UPLOAD_WINDOW = 3_600_000 // not-policy: VD1 fixes the upload address's li
 const SIGNING_KEY = 'TRAINING_STREAM_SIGNING_KEY'
 
 export interface VideoRow { id: string, courseId: string, streamUid: string, status: VideoState, failedReason: string | null, durationSeconds: number | null }
-const VIDEO = 'SELECT id, course_id AS courseId, stream_uid AS streamUid, status, failed_reason AS failedReason, duration_seconds AS durationSeconds FROM training_videos'
+export const VIDEO = 'SELECT id, course_id AS courseId, stream_uid AS streamUid, status, failed_reason AS failedReason, duration_seconds AS durationSeconds FROM training_videos'
 
 /** A video as a lesson shows it: its state, and a token to play it when it is ready and Stream is reachable. */
 export interface VideoView { status: VideoState, reason: string | null, durationSeconds: number | null, signedToken: string | null }
 export type LessonVideos = Record<string, VideoView>
 
 const UNAVAILABLE = { status: 409, remedy: 'Set the Stream account and token on Training\'s Videos settings.' } // not-policy: HTTP status
+
+/** The account and token, or a refusal that points to the Videos settings (VD5). */
+export async function streamOrRefuse(): Promise<StreamAccess> {
+  return await streamAccess() ?? refuse('training.video.unavailable', 'Uploading videos is not set up.', UNAVAILABLE)
+}
 
 /** Whether uploads are offered now (VD1): the account and token are both set. */
 export async function uploadsOffered(): Promise<boolean> {
@@ -43,8 +48,7 @@ async function ensureSigningKey(unit: UnitView, actor: Actor, access: StreamAcce
 export async function startUpload(unit: UnitView, actor: Actor, courseId: string): Promise<{ videoId: string, uploadUrl: string }> {
   const version = await first<{ id: string }>('SELECT id FROM training_course_versions WHERE course_id = ? AND status = \'in-preparation\'', courseId)
   if (!version) refuse('training.version-published', 'This version is published, so its lesson cannot be changed.', { status: 409, remedy: 'Start a new version to change the lesson.' })
-  const access = await streamAccess()
-  if (!access) refuse('training.video.unavailable', 'Uploading videos is not set up.', UNAVAILABLE)
+  const access = await streamOrRefuse()
   await ensureSigningKey(unit, actor, access)
   const at = nowMs()
   const maxDurationSeconds = await useSetting('training.videos.max-duration') as number
@@ -74,7 +78,7 @@ function writeState(unit: UnitView, row: VideoRow, read: ReadState, at: number):
   })
 }
 
-async function readFromStream(unit: UnitView, access: StreamAccess, row: VideoRow): Promise<ReadState> {
+export async function readFromStream(unit: UnitView, access: StreamAccess, row: VideoRow): Promise<ReadState> {
   const at = nowMs()
   const read = videoState(await streamVideo(access, row.streamUid), at)
   writeState(unit, row, read, at)

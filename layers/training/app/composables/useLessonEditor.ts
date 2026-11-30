@@ -57,7 +57,7 @@ export function useLessonEditor(courseId: MaybeRefOrGetter<string>, stepId: Mayb
   const added = ref<LessonImages>({})
   const images = computed<LessonImages>(() => ({ ...lesson.data.value?.images, ...added.value }))
   const imageAdded = (image: { fileId: string, alt: string }) => { added.value = { ...added.value, [image.fileId]: { url: `/files/${image.fileId}`, alt: image.alt } } }
-  const { videos, upload } = useLessonVideos(courseId, () => drafts.value.map(d => d.videoId), () => lesson.data.value?.videos)
+  const { videos, upload, removeNow } = useLessonVideos(courseId, () => drafts.value.map(d => d.videoId), () => lesson.data.value?.videos)
 
   async function save(): Promise<boolean> {
     refusal.value = null
@@ -77,5 +77,5 @@ export function useLessonEditor(courseId: MaybeRefOrGetter<string>, stepId: Mayb
     }
   }
 
-  return { lesson, drafts, refusal, saving, editing, previewing, preview, images, imageAdded, videos, upload, put, move, remove, menu, save }
+  return { lesson, drafts, refusal, saving, editing, previewing, preview, images, imageAdded, videos, upload, removeNow, put, move, remove, menu, save }
 }
