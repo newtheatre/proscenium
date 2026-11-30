@@ -482,6 +482,13 @@
   "invoicing.screens.party.note-help": "For staff only; never printed.",
   "invoicing.screens.party.save": "Save",
   "invoicing.screens.party.saved": "Saved",
+  "invoicing.screens.draft.party-company": "A company",
+  "invoicing.screens.draft.company": "Company",
+  "invoicing.screens.bill.supplier-name": "Supplier's name",
+  "invoicing.screens.bill.supplier-name-help": "Leave it empty to use the name the theatre keeps for them.",
+  "invoicing.screens.party.account": "Expense account",
+  "invoicing.screens.party.account-help": "The account a new line on a bill from them starts on.",
+  "invoicing.screens.party.account-none": "None",
   "invoicing.screens.vat.return": "VAT return",
   "invoicing.screens.vat.no-relief": "No relief to claim",
   "invoicing.screens.vat.no-relief-cash": "Under cash accounting VAT is only due once you are paid, so there is no bad debt relief to claim."

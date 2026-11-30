@@ -26,7 +26,7 @@ import intent from '../../../payments/server/api/payments/intents/[id].get'
 import count from '../../../payments/server/api/payments/sessions/[id]/count.post'
 import close from '../../../payments/server/api/payments/sessions/[id]/close.post'
 import { TOMORROW_CODE } from '../../server/contributions/core.practice-sample/sold-house'
-import { call, env, person, rows, server } from '../../../../tests/integration/helpers'
+import { call, env, person, rows, server, setModule } from '../../../../tests/integration/helpers'
 import { ready } from './stage'
 
 const handle = server({
@@ -78,6 +78,12 @@ describe('practising the door (box-office.door-scan)', () => {
       WHERE l.performance_id = ? AND l.kind = 'ticket' AND l.state = 'live' GROUP BY o.state ORDER BY o.state`, tonight)
     expect(lines).toEqual([{ state: 'confirmed', n: 16 }, { state: 'reserved', n: 8 }])
     expect(await many(id, "SELECT count(*) AS n FROM box_office_orders WHERE state = 'reserved'")).toEqual([{ n: 4 }])
+    // Two paid bookers are on the access scheme and share their needs on the night, so Needs tonight has them.
+    expect(await many(id, `SELECT count(DISTINCT o.account_id) AS n FROM box_office_orders o JOIN box_office_order_lines l ON l.order_id = o.id
+      JOIN core_access_profiles p ON p.account_id = o.account_id AND p.status = 'accepted' AND p.payload IS NOT NULL
+      JOIN core_access_shares s ON s.account_id = o.account_id AND s.purpose = 'box-office.on-the-night'
+      WHERE l.performance_id = ? AND o.state = 'confirmed'`, tonight)).toEqual([{ n: 2 }])
+    expect(await many(id, "SELECT count(*) AS n FROM core_notifications WHERE type_key LIKE 'core.access-%'")).toEqual([{ n: 0 }])
     expect(await many(id, 'SELECT count(*) AS n FROM box_office_pass_redemptions')).toEqual([{ n: 1 }])
     expect(await many(id, "SELECT count(*) AS n FROM box_office_orders WHERE desk_code_hash IS NOT NULL AND state = 'confirmed'")).toEqual([{ n: 1 }])
     expect(await rows('SELECT count(*) AS n FROM box_office_orders')).toEqual(before)
@@ -110,13 +116,17 @@ async function atTheTill(me: Actor, scenario: string) {
   const id = me.accountId!
   const [tonight] = await many<{ id: string }>(id, 'SELECT id FROM core_performances ORDER BY starts_at LIMIT 1')
   const [band] = await many<{ id: string }>(id, 'SELECT id FROM box_office_bands LIMIT 1')
-  const [type] = await many<{ ticket_type_id: string }>(id, 'SELECT ticket_type_id FROM box_office_prices WHERE amount_minor > 0 LIMIT 1')
+  const [type] = await many<{ ticket_type_id: string }>(id, 'SELECT ticket_type_id FROM box_office_prices WHERE amount_minor > 0 ORDER BY amount_minor DESC LIMIT 1')
   const session = await marked(me, 'POST', '/api/payments/till/session', {})
   expect(session.status, JSON.stringify(session.body)).toBe(200)
   const methods = (await marked(me, 'GET', '/api/payments/till/methods')).body
-  const tickets = (quantity: number) => ({ performanceId: tonight!.id, lines: [{ bandId: band!.id, ticketTypeId: type!.ticket_type_id, quantity }] })
-  const sell = async (quantity: number) => (await marked(me, 'POST', '/api/payments/till/sale', { panels: [{ basket: 'box-office', input: tickets(quantity) }] })).body.intentId as string
-  return { session: session.body.session, methods, tickets, sell }
+  const tickets = (quantity: number, ticketTypeId = type!.ticket_type_id, holders?: string[]) => ({ performanceId: tonight!.id, lines: [{ bandId: band!.id, ticketTypeId, quantity, ...holders ? { holders } : {} }] })
+  const sell = async (quantity: number, ticketTypeId?: string, holders?: string[]) => {
+    const sold = await marked(me, 'POST', '/api/payments/till/sale', { panels: [{ basket: 'box-office', input: tickets(quantity, ticketTypeId, holders) }] })
+    expect(sold.status, JSON.stringify(sold.body)).toBe(200)
+    return sold.body.intentId as string
+  }
+  return { session: session.body.session, methods, tickets, sell, tonight: tonight!.id }
 }
 
 /** The till's offer for a way of paying. */
@@ -173,5 +183,28 @@ describe('practising a sale at the desk (box-office.desk-sale)', () => {
     const reserved = await marked(me, 'POST', '/api/box-office/desk/reserve', { sale: till.tickets(1), expectedTotalMinor: each, email: 'ash.example@practice.invalid' })
     expect(reserved.status, JSON.stringify(reserved.body)).toBe(200)
     expect(await passed(me)).toEqual(['card-two', 'reserve'])
+  })
+
+  it('with Membership on, sets a member ticket for a practice member, ticked once sold to them and paid for', async () => {
+    await setModule('membership', true)
+    const at = Date.now()
+    await env.DB.prepare(`INSERT INTO membership_schemes (id, key, name, side, state, length_rule, renewal_opens_days, grace_days, holder_may_end, position, created_at, updated_at)
+      VALUES ('msch_practice', 'practice-members', 'Members', 'audience', 'open', 'rolling', 30, 0, 1, 0, ?, ?)`).bind(at, at).run()
+    try {
+      const me = person(['core.practice.manage'])
+      const till = await atTheTill(me, 'box-office.desk-sale')
+      const id = me.accountId!
+      const { results } = (await many<{ results: string }>(id, 'SELECT results FROM core_practice_session'))[0]!
+      const { member, memberTicket } = JSON.parse(results) as Record<string, string>
+      expect(await many(id, "SELECT count(DISTINCT account_id) AS n FROM membership_memberships WHERE state = 'active'")).toEqual([{ n: 3 }])
+      expect(await many(id, "SELECT count(*) AS n FROM core_notifications WHERE type_key = 'membership.welcome'")).toEqual([{ n: 0 }])
+      const sale = await till.sell(1, memberTicket!, [member!])
+      await card(me, sale, offer(till.methods, 'card_reader').providerAccountId, 'approved')
+      expect(await passed(me)).toEqual(['member-ticket'])
+    }
+    finally {
+      await setModule('membership', false)
+      await env.DB.prepare("DELETE FROM membership_schemes WHERE id = 'msch_practice'").run()
+    }
   })
 })

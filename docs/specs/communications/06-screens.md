@@ -142,7 +142,8 @@ Each shows the topic's master switch that core already draws, and under it one r
 | Where | What |
 | --- | --- |
 | An account's console record | Tab "Mailings": subscriptions by list, and the consent history as a timeline with the wording of each entry |
-| A production (and, until a performance has a record page, its performances) | Tab "Messages": notices about it and its performances, and New notice with whom it goes to chosen from there |
+| A production | Tab "Messages": notices about it and its performances, and New notice with whom it goes to chosen from there |
+| A performance | Tab "Messages": notices about that performance, and New notice with whom it goes to chosen from the ways to reach people about it |
 | Console home | A card of scheduled and sending campaigns |
 | Checkout (box office), later | One tick box per list offered at checkout, drawn by box office from the contributed entries |
 | A form (form builder), later | The consent question type |

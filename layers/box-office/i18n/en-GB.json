@@ -152,6 +152,8 @@
   "box-office.practice.desk-sale-summary": "Tonight's show is 60% sold. Sell tickets to people at the desk, take payment on the card reader and reserve a ticket for someone to pay later.",
   "box-office.practice.card-two": "Sell two full-price tickets and take payment by card",
   "box-office.practice.reserve": "Reserve a ticket for someone to pay later",
+  "box-office.practice.member-ticket": "Sell a member ticket to Ash Example, finding their membership first",
+  "box-office.practice.member-price": "Member",
   "box-office.measures.tickets-sold": "Tickets sold",
   "box-office.measures.tickets-sold.help": "Valid tickets that are not complimentary, whatever they cost.",
   "box-office.measures.tickets-comp": "Complimentary tickets",

@@ -438,7 +438,6 @@
   "membership.screens.mine.show-card": "Show card",
   "membership.screens.mine.valid-until": "Valid until",
   "membership.screens.mine.card-code": "Membership card code",
-
   "membership.screens.import.action": "Import members",
   "membership.screens.import.title": "Import members",
   "membership.screens.import.help": "Add last year's members, or members from another system, from a spreadsheet saved as CSV. Each becomes an active member of this scheme.",
@@ -463,7 +462,6 @@
   "membership.screens.import.queued.one": "{count} member is being imported",
   "membership.screens.import.queued.other": "{count} members are being imported",
   "membership.screens.import.queued-help": "They appear in the members list over the next few minutes.",
-
   "membership.record-tabs.account.label": "Membership",
   "membership.screens.account-tab.number": "Member number {number}",
   "membership.screens.account-tab.none": "No memberships",
@@ -480,5 +478,16 @@
   "membership.home-figures.members.detail.other": "{count} joined this month",
   "membership.home-figures.members.series": "Joined",
   "membership.home-figures.members.summary.one": "People who joined in each of the last {months} months: {count} in all.",
-  "membership.home-figures.members.summary.other": "People who joined in each of the last {months} months: {count} in all."
+  "membership.home-figures.members.summary.other": "People who joined in each of the last {months} months: {count} in all.",
+  "membership.measures.holders": "Members",
+  "membership.measures.holders.help": "People holding a membership on the last day of the period, or of each month. Someone holding two counts once.",
+  "membership.measures.joiners": "Joiners",
+  "membership.measures.joiners.help": "Memberships that started in the period and were not a renewal.",
+  "membership.measures.renewals": "Renewals",
+  "membership.measures.renewals.help": "Memberships that started in the period by renewing an earlier one.",
+  "membership.measures.lapsed": "Lapsed",
+  "membership.measures.lapsed.help": "Memberships that ran out in the period without being renewed.",
+  "membership.report-keys.scheme": "Scheme",
+  "membership.ready-made.year": "Membership",
+  "membership.ready-made.year.description": "Joiners, renewals and lapses by month across the committee year, with members at each month's end."
 }

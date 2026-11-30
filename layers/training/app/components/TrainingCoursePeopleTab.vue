@@ -7,6 +7,7 @@ const props = defineProps<{ courseId: string }>()
 interface Row { id: string, personId: string, name: string | null, standing: RowStanding, expiresAt: number | null }
 const { t } = useT()
 const { day } = useDates()
+const { nameOf, pageOf } = useAccountName()
 const { data, status, error, refresh } = await useAPI<{ rows: Row[], total: number }>('/api/training/console/records', { key: `training:course-people:${props.courseId}`, query: { course: props.courseId } })
 const all = computed(() => `/console/training/people?course=${encodeURIComponent(props.courseId)}`)
 const line = (r: Row) => r.expiresAt === null ? t('training.records-list.no-expiry') : t('training.person.until', { date: day(r.expiresAt) })
@@ -35,8 +36,8 @@ const line = (r: Row) => r.expiresAt === null ? t('training.records-list.no-expi
             v-for="r in d.rows"
             :key="r.id"
             icon="i-lucide-user"
-            :to="`/console/people/${encodeURIComponent(r.personId)}?tab=training.account`"
-            :name="r.name ?? t('training.records-list.unnamed')"
+            :to="pageOf(r.personId, id => `/console/people/${encodeURIComponent(id)}?tab=training.account`)"
+            :name="nameOf(r.personId, r.name, t('training.records-list.unnamed'))"
             :description="line(r)"
           >
             <TrainingStatusBadge :status="r.standing" />
