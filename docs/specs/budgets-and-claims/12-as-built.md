@@ -126,6 +126,16 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **Again and withdrawn.** The same fee announced again replaces the amount, due date and description of its request while it is approved, never below what has been spent against it; the same event twice leaves one request. `productions.licence.fee-withdrawn` withdraws it. A deposit and a balance are two fees, so two requests.
 - **Waiting.** With no approved budget holding a Rights line, the listener queues `budgets.licence-fee`, which defers until there is one. An announcement with a later one about the same fee (in `core_events`) is left to that later one, so a fee withdrawn while it waits is never made.
 - **Deviation.** A production with an approved budget but no Rights line waits as if it had no budget, rather than putting the fee on another line.
+
+## VAT on claim items: BC-45 (30 November 2026)
+
+- **Offered.** While `finance.tax.registered` is on (which needs `finance.tax.number`), the claims choices and the members' expenses screen offer Finance's active tax codes, and the item form asks for one and the VAT on the receipt. Unregistered, an item takes no code, and one sent is refused with `budgets.claim.vat-off`.
+- **The figure.** An item keeps `tax_code` (default `none`) and `tax_minor`, the VAT within its amount. Left empty, the VAT is worked out at the code's rate from the amount; typed, it may be at most a penny over that, for the receipt's rounding (`budgets.claim.tax-over`). A code at a nil rate carries no VAT.
+- **Approval.** Each item's net debits its category's account, tagged with its line, carrying its code and VAT; the VAT debits `finance.vat-input`; claims payable is credited with the whole approved amount, which is what the claimant is paid. Part approved, the item's VAT is its share of the part, rounded down. The budget's spent reads the net, and its pending counts submitted items net of their VAT.
+- **Finance.** Budgets joins the modules that post on another's account, for this one entry (part 5, "Asked of Finance", item 4).
+- **The migration** also makes Invoices' `invoicing_export_schedules` table and `invoicing_export_runs.schedule_id` for IE-30, so the two share one migration slot.
+- **Deviation.** The approver does not change an item's code or VAT; to correct one, the claim is sent back.
+
 ## Search (30 November 2026)
 
 - **Sources.** Two `core.search-source` entries, console only, as part 5: claims by number or title, never a draft, for holders of `budgets.claim.view-all`; and budgets by name, under `budgets.budget.view`. Each answers up to 20 ids, newest first.
