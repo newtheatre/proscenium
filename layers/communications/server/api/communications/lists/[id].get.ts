@@ -1,0 +1,19 @@
+// COM-01, COM-02: one list with its counts, its wordings newest first, and whether its side and basis still move.
+import { getRouterParam } from 'h3'
+import { can, defineRoute } from '#kit'
+import { hasAnyone, listWithCounts, wordingsOf } from '../../../lists'
+
+export default defineRoute({
+  ability: 'communications.list.read',
+  record: event => ['communications.list', getRouterParam(event, 'id')],
+  rateLimit: 'default',
+}, async (_event, { record, actor }) => {
+  const list = await listWithCounts(record!.id)
+  const wordings = await wordingsOf(list.id)
+  return {
+    list,
+    locked: await hasAnyone(list.id),
+    canManage: (await can(actor, 'communications.list.manage', ['communications.list', list.id])).allowed,
+    wordings: wordings.map(w => ({ id: w.id, locale: w.locale, version: w.version, text: w.text, createdAt: w.created_at })),
+  }
+})

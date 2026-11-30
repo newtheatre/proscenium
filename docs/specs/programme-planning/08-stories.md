@@ -146,7 +146,7 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - **`/console/programme/<season>/entries`**, "Entries", reached from the plan's "All entries". It lists the plan's entries with title (the production's once accepted), state, kind, where each came from and placed against wanted, from `GET /api/programme-planning/plans/<id>/entries/list` (`entry.view` on the plan), declared as the list `programme-planning.entries` (`shared/lists.ts`, `server/lists/entries.ts`).
 - **Views:** On the board (candidates and accepted, the default), To decide, and All. **Filters:** state, kind, where it came from, and whether it still wants placing (fewer live placements than wanted, W9). Sorted by title or when added.
 - A row opens the entry page; its menu, or a right-click, offers Open and, to holders of `entry.manage`, Accept, Decline and Withdraw through the same decision route as the board, with the plan's version.
-- **Not yet:** search by title (it needs a search index, so it comes with the next migration), the "has warnings" filter, and the collection filter.
+- **Not yet:** search by title (it needs a search index, so it comes with the next migration). The "has warnings" and collection filters followed on 29 November (below).
 
 ## As built: the call, PP-08 to PP-11 (29 November 2026)
 
@@ -168,7 +168,7 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 
 ## As built: telling acts, PP-20 and PP-21 (29 November 2026)
 
-- **What a placement was told.** Each placement keeps what its act was last told in `told_fingerprint`: the space, start and end as `space|start|end` (a hash only if that would pass 64 characters), or `cancelled`. A placement is owed a word when its scheduled performance differs from that, or when it was cancelled after being told. Drafts, pencils (N8) and line-up placements are never told.
+- **What a placement was told.** Each placement keeps what its act was last told in `told_fingerprint`: the space, start and end as `space|start|end` (a hash only if that would pass 64 characters), or `cancelled`. A placement is owed a word when its scheduled performance differs from that, or when it was cancelled after being told. Drafts and pencils (N8) are never told; line-up placements are, naming the host (N7, below).
 - **The notices.** An entry told nothing yet gets "When and where <title> is on", listing every scheduled slot (`programme-planning.slots`). After that it gets "A change to when <title> is on" (`programme-planning.slots-changed`), listing only what changed, the new time beside the old, and any cancellation. Sending writes a notice row and each placement's told facts in the same unit as the message, guarded so that two sends cannot both tell (N6), and announces `programme-planning.slots.told`.
 - **When (N1, N4).** Publishing queues `programme-planning.send-slot-notices`, which tells every act at once. Afterwards, Programme planning listens for core's `performance.rescheduled`, `.moved` and `.cancelled`. It stamps the placement as changed and queues the job after `programme-planning.notices.gather` (one job per plan). The job sends each entry whose last change is older than that, and comes back for the rest.
 - **By hand (N5, screen 10).** With `programme-planning.notices.send` set to manual, the job sends nothing. "Tell acts" on a published plan's overview (`plan.publish`) shows each act owed a word, what they will read and who will be told (`GET /api/programme-planning/plans/<id>/notices`), and sends them all (`POST`, with the count it showed; a different count refuses with `programme-planning.notice.changed`).
@@ -180,3 +180,37 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - **The sweep.** The weekly task `programme-planning.sweep-unsuccessful` (Mondays, 04:20) deletes every declined or withdrawn entry decided longer ago than `programme-planning.retention.unsuccessful`, with its entry windows, needs, slot choices, pencils, placement rows and notice rows, in one unit. Candidates and accepted entries are never touched, and core's performances and productions stay: a withdrawn entry's drafts went when it was withdrawn, and a cancelled performance is core's. The form response is forms' to keep or delete under its own retention.
 - **Shortening.** The setting is `onChange: confirm`, so the settings page asks again before saving, and the next run deletes by the new period.
 - **Not yet:** the confirmation says what will change but not how many entries will go; that needs a way for a setting to state its consequence, which the kit does not have yet.
+
+## As built: the call page and offered slots, screens 7 and 8 (29 November 2026)
+
+- **`/console/programme/<season>/call`**, "Call and slots", reached from the plan's overview by holders of `plan.manage`. Its first section is the call form: forms' own slot control (`FormsSlotForms`, slot `programme-planning.call`, the season as subject), or, while Forms is off, a line saying to turn it on. Its second is the offered slots.
+- **An offered slot** (part 2's `offered_slots`) has a name, a space on the board, a first and last day inside the plan's dates, start times on chosen weekdays as core's run presets hold them, and how many entries it takes (1 to 20). `GET /api/programme-planning/plans/<id>/slots` (`plan.view`) lists them with the count of performances each gives and how many entries are placed in it, the board's spaces, core's run presets (now exported by core's services as `listRunPresets` and `theatreRunPreset`), and whether forms is on. `POST`, `PATCH .../slots/<slot>` and `DELETE` (`plan.manage`) carry the board's version (P8).
+- **Refusals:** a name the plan already has (`programme-planning.slot.label-taken`), days outside the plan (`.dates`), a pattern giving no performances (`.empty`), a space not in use or not performable (`.space`). A slot's space, days and times stay while a show is placed in it (`.in-use`); its name and how many it takes still change, never below what it holds (`.takes`). Deleting is refused while a show is placed in it, and takes the entries' choices of it; a pencil in it keeps its place.
+- **The editor (screen 8)** is a dialogue rather than a side panel, as the module's other editors are. A new slot starts as the plan's first week with the theatre's usual run preset, and says how many performances its days and times give as they change.
+- **Not yet:** dropping an entry on a slot (P4, with the Season view), and proposers choosing slots in the call.
+
+## As built: drop-ins, PP-19 (29 November 2026)
+
+- **The shape.** An entry runs "At set times" (`timed`, the default) or as a "Drop-in across opening hours" (`drop-in`), chosen when it is added and changed on its details. A drop-in needs no running time, so the dialogs hide that field for it, and the tray lets it be dragged without one.
+- **Placing and pencilling (P3).** Dropped on the board, a drop-in's performance or pencil runs from the plan's opening to its closing on the board day that contains the drop, whatever time it landed on, and its core performance has shape `drop-in`. Moved, it snaps to the new day's opening hours. It counts as using the space for that whole time, so other placements clash with it as usual.
+- **Not yet:** placing a drop-in in an offered slot, which comes with the slots work.
+
+## As built: line-ups, PP-18 (29 November 2026)
+
+- **Adding an act (P5).** "Add to a line-up" on an accepted entry in the tray asks which of the day's performances it joins ("Line-up of"), then adds it at the end of that performance's line-up through core's `addLineUpItem`, linked to the entry's production. The entry gets a placement row on the host with `line_up_item_id` set, which counts toward the performances it wants (`POST /api/programme-planning/plans/<id>/line-ups`, with the board's version).
+- **Refusals.** A candidate is refused (`programme-planning.placement.not-accepted`); a host outside the plan's season or cancelled is not found (`programme-planning.line-up.host`); a show cannot join its own performance's line-up (`programme-planning.line-up.own`); core refuses a production already in the line-up.
+- **On the board.** A host's block says how many of the plan's acts it holds, and its row in "Placed on this day" names them, each with "Take <act> out of the line-up" (`DELETE .../line-ups/<item>`), which removes the core item and the placement together (I-12).
+- **Going with the host.** Removing a draft host removes its acts' placement rows, and core's items go with the performance. Withdrawing an act takes it out of every line-up it was in, even a scheduled host's.
+- **Kept apart.** Line-up rows are left out of everything read one row per performance: moving and removing placements, publishing's drafts, warnings and the board's own blocks.
+- **Not yet:** dropping an entry on a block to add it (after the Season view work lands, it shares the drag code); telling an act taken out of a line-up it was told of; pencilling a candidate into a line-up (`line_up_of`).
+
+## As built: telling acts in a line-up, N7 (30 November 2026)
+
+- **What it says.** An act's slot in a line-up reads "Number <place> in the line-up of <host>: <time, space and venue>", the host being the performance's production. Its told facts add the place to the space, start and end, so a new place is a change it is told of, the old place beside the new.
+- **When.** Programme planning also listens for core's `core.line-up.changed`, so a line-up's changes are gathered and sent as a performance's are (N4).
+
+## As built: the entries list's warnings and collection filters, screen 5 (29 November 2026)
+
+- **Has warnings.** Yes lists the entries with a draft placement that will not publish or asks for a look (a hard warning, or a soft one not acknowledged), worked out as the publish review does from the board's occupancy; No lists the rest. The warnings are only read when the filter is on, since they are not stored.
+- **Collection.** An entry is in a collection when its own collections name it or its production is in it. The choices are the collections of the plan's season and those of no season, not archived (`GET /api/programme-planning/plans/<id>/collections`).
+- **Not yet:** setting an entry's own collections from its page; until then they come from its production.

@@ -18,6 +18,8 @@ export interface BoardItem {
   placement: { entryId: string, title: string, warnings: Warning[], preferMet: boolean } | null
   /** Set when the item is one of this plan's pencils (P1); option 2 or 3 is an alternative. */
   pencil: { entryId: string, title: string, option: number } | null
+  /** This plan's acts in the performance's line-up, in order (PP-18). */
+  lineUp: { itemId: string, entryId: string, title: string }[]
 }
 export interface BoardAnswer {
   plan: { id: string, version: number, state: string, boardFrom: string, boardTo: string }
@@ -38,4 +40,4 @@ export type PlaceTarget
     | { kind: 'move-pencil', pencilId: string, title: string, spaceId: string, startsAt: number }
 
 /** An entry as the board's tray lists it (W9). */
-export interface TrayEntry { id: string, title: string, state: 'candidate' | 'accepted' | 'declined' | 'withdrawn', minutes: number | null, performancesWanted: number, placed: number, inTray: boolean }
+export interface TrayEntry { id: string, title: string, state: 'candidate' | 'accepted' | 'declined' | 'withdrawn', minutes: number | null, shape: 'timed' | 'drop-in', performancesWanted: number, placed: number, inTray: boolean }

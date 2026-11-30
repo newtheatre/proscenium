@@ -1,5 +1,5 @@
-// N4: a placed performance rescheduled, moved or cancelled in core. Its placement is stamped as changed,
-// and the plan's notices are gathered from now when its plan is published and sending is automatic.
+// N4, N7: a placed performance rescheduled, moved or cancelled in core, or its line-up changed. Its placements are stamped
+// as changed, and the plan's notices are gathered from now when its plan is published and sending is automatic.
 import { defineListener, first, nowMs, useSetting } from '#kit'
 
 export default defineListener(async (event, unit) => {

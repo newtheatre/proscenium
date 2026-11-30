@@ -20,6 +20,8 @@ export interface AudienceSource {
   /** The i18n key of the source's name, such as `box-office.audience.ticket-holders`. */
   label: string
   side: AudienceSide
+  /** For a source whose side is its record's, such as a list's subscribers: the side those parameters choose. */
+  sideOf?: (params: AudienceParams) => Promise<AudienceSide>
   parameters: Record<string, AudienceParameter>
   /** Being chosen is itself a reason to be told something; only such a source can receive a notice. */
   notices: boolean

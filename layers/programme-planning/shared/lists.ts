@@ -12,6 +12,9 @@ export const entriesList = defineList('programme-planning.entries', {
     source: { kind: 'choices', label: 'Came from', options: options(ENTRY_SOURCES) },
     kind: { kind: 'choices', label: 'Kind', options: options(ENTRY_KINDS) },
     placed: { kind: 'choice', label: 'Placed', options: options(['short', 'full']) },
+    warnings: { kind: 'yes-no', label: 'Has warnings' },
+    // The theatre's own collections: the page supplies them.
+    collection: { kind: 'choices', label: 'Collection' },
   },
   sorts: {
     title: { label: 'Title', type: 'text' },
