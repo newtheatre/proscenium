@@ -80,6 +80,9 @@ export default defineModule({
       { id: 'core.merges', menu: 'console', group: 'people', section: 'everyday', to: '/console/people/merges', match: '/console/people/merge', icon: 'i-lucide-merge', ability: 'core.account.merge', order: 50, unlisted: true },
       { id: 'core.access-scheme-queue', menu: 'console', group: 'people', section: 'everyday', to: '/console/people/access-scheme', icon: 'i-lucide-accessibility', ability: 'core.access-scheme.read', order: 60, count: 'core.access-scheme-waiting' },
       { id: 'core.productions', menu: 'console', group: 'programme', section: 'everyday', to: '/console/programme/productions', icon: 'i-lucide-drama', ability: 'core.production.view', order: 10 },
+      // A performance's and a season's own pages (UI-12), reached from a production; without these the Programme entry would claim them.
+      { id: 'core.performance-page', menu: 'console', group: 'programme', section: 'everyday', to: '/console/programme/productions', match: '/console/programme/performances/', icon: 'i-lucide-calendar', ability: 'core.production.view', unlisted: true },
+      { id: 'core.season-page', menu: 'console', group: 'programme', section: 'everyday', to: '/console/programme/productions', match: '/console/programme/seasons/', icon: 'i-lucide-calendar-range', ability: 'core.production.view', unlisted: true },
       { id: 'core.calendar', menu: 'console', group: 'programme', section: 'everyday', to: '/console/programme/calendar', icon: 'i-lucide-calendar-days', ability: 'core.production.view', order: 15 },
       { id: 'core.collections', menu: 'console', group: 'programme', section: 'everyday', to: '/console/programme/collections', icon: 'i-lucide-library', ability: 'core.production.view', order: 12 },
       { id: 'core.programme-import', menu: 'console', group: 'programme', section: 'setup', to: '/console/programme/import', icon: 'i-lucide-file-up', ability: 'core.programme.import', order: 60 },

@@ -60,6 +60,14 @@ async function seasonRow(id: string): Promise<SeasonRow> {
   return row
 }
 
+/** One season, with how many productions it has. */
+export async function getSeason(id: string): Promise<Season> {
+  const row = await first<SeasonRow>(`SELECT s.*, (SELECT count(*) FROM core_productions p WHERE p.season_id = s.id) AS productions
+    FROM core_seasons s WHERE s.id = ?`, id)
+  if (!row) refuse('core.season.not-found', 'There is no such season.', { status: 404 })
+  return toSeason(row)
+}
+
 export async function listSeasons(): Promise<Season[]> {
   return (await all<SeasonRow>(`SELECT s.*, (SELECT count(*) FROM core_productions p WHERE p.season_id = s.id) AS productions
     FROM core_seasons s ORDER BY s.starts_on DESC, s.sort, lower(s.name)`)).map(toSeason)

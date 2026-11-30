@@ -23,6 +23,7 @@ import resultsGet from '../../server/api/communications/campaigns/[id]/results.g
 import imagesPost from '../../server/api/communications/campaigns/[id]/images.post'
 import previewGet from '../../server/api/communications/campaigns/[id]/preview.get'
 import { handOver, prepareCampaign, startCampaign } from '../../server/engine'
+import { runScheduler } from '#kit/jobs'
 
 const handle = server({
   'POST /api/core/productions': createProduction,
@@ -221,5 +222,25 @@ describe('the image block (part 3, "Content")', () => {
     expect(schedule.status, JSON.stringify(schedule.body)).toBe(200)
     const late = await uploaded(campaign, 'Too late')
     expect((await req('POST', `/api/communications/campaigns/${campaign}/images`, { fileId: late })).body.code).toBe('communications.campaign.frozen')
+  })
+})
+
+describe('switching the module off (COM-24)', () => {
+  it('stops its screens and its scheduled work, keeps a scheduled notice, and picks it up again once on', async () => {
+    const campaign = await draft(await team(await account('Kit', `kit${AT}@example.org`)))
+    await req('PATCH', `/api/communications/campaigns/${campaign}`, words)
+    expect((await req('POST', `/api/communications/campaigns/${campaign}/schedule`, { confirmed: true })).status).toBe(200)
+    await setModule('communications', false)
+    try {
+      expect((await req('GET', `/api/communications/campaigns/${campaign}`)).status).toBe(404)
+      const queued = await inContext(() => runScheduler(Date.now() + 10 * 60_000))
+      expect(queued.filter(task => task.startsWith('communications.'))).toEqual([])
+      expect(await rows('SELECT state FROM communications_campaigns WHERE id = ?', campaign)).toEqual([{ state: 'scheduled' }])
+    }
+    finally {
+      await setModule('communications', true)
+    }
+    expect((await req('GET', `/api/communications/campaigns/${campaign}`)).body).toMatchObject({ id: campaign, state: 'scheduled' })
+    expect(await inContext(() => runScheduler(Date.now() + 20 * 60_000))).toContain('communications.start-due')
   })
 })
