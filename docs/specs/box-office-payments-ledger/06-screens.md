@@ -25,6 +25,7 @@ The wireframes show layout and wording, not visual design; workstream 6 owns the
 | Manage booking | `/book/order/<token>` | View tickets, reissue, cancel a reservation; cancel or exchange paid tickets where the theatre allows | First |
 | Join the waiting list | `/book/<production>/<performance>/waiting-list` | Party size and email | First |
 | Waiting-list offer | `/book/offer/<token>` | "2 seats are held for you until 6:40 pm" and straight to Check and pay | First |
+| Your place on the waiting list | `/book/waiting-list/<token>` | From the joining email: where the place stands, and Leave the waiting list | First |
 | Buy a pass | `/book/passes` | Season tickets and multi-show passes | Later |
 
 Every public address sits under `/book`, which Foundations reserves, so no theatre page can collide with one. A performance's address has two segments, production then performance, as Interface's example has. The words `basket`, `confirm`, `done`, `problem`, `order`, `offer` and `passes` may not be a production's address.

@@ -428,11 +428,14 @@ A ticket someone already held that a pass now covers (part 4, "Using a pass for 
 | `contact_email` | email | not null; stored trimmed and lower-cased; the row's subject | Personal | delete row |
 | `state` | text | `waiting`, `offered`, `accepted`, `lapsed`, `left`, `closed` | Internal | keep |
 | `offer_hold_id` | ref | the hold that keeps the seats while the offer is open | Internal | keep |
-| `offer_token_hash` | text | opens the offer from its email | Internal | clear |
+| `offer_token_hash` | text | opens the offer from its email; kept once the offer is taken or lapses, so its page can say so | Internal | clear |
 | `offer_expires_at` | timestamp |  | Internal | keep |
+| `leave_token_hash` | text | opens the place from the joining email, to see it and leave | Internal | clear |
 | `joined_at` | timestamp | the order of the queue | Internal | keep |
 
-A waiting-list entry is only an address and a party size, so it creates no account. It has no financial meaning, so erasure deletes the row outright. Accepting an offer goes through the ordinary checkout, which is where an account is found or created.
+One place for an address at a performance while it is waiting or offered (a partial unique index). A waiting-list entry is only an address and a party size, so it creates no account. It has no financial meaning, so erasure deletes the row outright. Accepting an offer goes through the ordinary checkout, which is where an account is found or created.
+
+As built (BO-60, BO-61): the hold of kind `waitlist_offer` belongs to an order, as every hold but a staff one must (`box_office_holds_owner`). An offer therefore writes an order of its own in `basket` state with no lines, no account and no basket token, expiring with the offer. The basket sweep leaves such an order to the waiting list. Taking the offer turns that hold into the basket's (kind `basket`) and writes the lines on that order; an offer that lapses, closes or is given up expires the order. `leave_token_hash` is not in the table above as first specified: the joining email needs a link to leave by.
 
 ## Box office: seating plans (designed now, built in the allocated-seating phase)
 

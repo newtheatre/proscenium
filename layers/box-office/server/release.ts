@@ -13,9 +13,10 @@ import { liveLines, ORDER, wordsFor, type OrderRow } from './orders'
 
 const BATCH = 50 // not-policy: orders handled in one run of a task
 
-/** Baskets whose hold has lapsed, oldest first. */
+/** Baskets whose hold has lapsed, oldest first. A waiting-list offer's order is the waiting list's to end (waiting-list.ts). */
 export async function lapsedBaskets(at = nowMs()): Promise<string[]> {
-  return (await all<{ id: string }>(`SELECT id FROM box_office_orders WHERE state = 'basket' AND expires_at <= ? ORDER BY expires_at LIMIT ${BATCH}`, at)).map(r => r.id)
+  return (await all<{ id: string }>(`SELECT id FROM box_office_orders WHERE state = 'basket' AND expires_at <= ?
+    AND id NOT IN (SELECT order_id FROM box_office_holds WHERE kind = 'waitlist_offer') ORDER BY expires_at LIMIT ${BATCH}`, at)).map(r => r.id)
 }
 
 /** Expires one lapsed basket. Its claims may have been released already by a sale that needed the room. */

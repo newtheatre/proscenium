@@ -8,6 +8,7 @@ import type { BookingAction, BookingAnswer, PriceSummary } from '#modules/core'
 import { pricesFor, WHEELCHAIR_TYPE } from '../../prices'
 import { sellableTypes, soldOn } from '../../ticket-types'
 import { seatsLeftRule, seatsLeftSay } from '../../seats-left'
+import { waitingListLink } from '../../waiting-list'
 
 /** Choose tickets and Check and pay, in a drawer over the show's page (BoxOfficeBookingDrawer.global.vue). */
 const DRAWER = 'BoxOfficeBookingDrawer'
@@ -53,9 +54,15 @@ async function actions(subjects: Parameters<BookingAction['actions']>[0]): Promi
     }
     const house = freeOf.get(subject.id)
     const say = seatsLeftSay(rule, house?.free ?? 0, house?.capacity ?? 0)
-    out[subject.id] = say.state === 'sold-out' ? { state: 'sold-out' } : { ...say, link, drawer: DRAWER }
+    out[subject.id] = say.state === 'sold-out' ? await soldOut(subject.id, slug, at) : { ...say, link, drawer: DRAWER }
   }
   return out
+}
+
+/** BO-06: sold out, with the way onto the waiting list while it takes places. */
+async function soldOut(performanceId: string, slug: string, at: number): Promise<BookingAnswer> {
+  const waitingList = await waitingListLink(performanceId, slug, at)
+  return waitingList ? { state: 'sold-out', waitingList } : { state: 'sold-out' }
 }
 
 /** Dates looked at for each production's price: enough to find its range without reading every one. */
