@@ -15,6 +15,7 @@ definePageMeta({ layout: 'console' })
 interface Page { season: { id: string, slug: string, name: string }, plan: { id: string } | null, may: { manage: boolean, publish: boolean, viewEntries: boolean, manageEntries: boolean } }
 
 const { t } = useT()
+const warningWords = useWarningWords()
 const { dayBrief, dayLong } = useDates()
 const route = useRoute()
 const router = useRouter()
@@ -58,7 +59,7 @@ function open(to: PlaceTarget) {
   target.value = to
   placing.value = true
 }
-const joining = ref<{ id: string, title: string } | null>(null)
+const joining = ref<{ id: string, title: string, pencil?: boolean } | null>(null)
 const joiningOpen = computed({ get: () => !!joining.value, set: (v) => { if (!v) joining.value = null } })
 function entryActions(e: Entry): DropdownMenuItem[] {
   const opening = { label: t('programme-planning.entry-page.open'), icon: 'i-lucide-file-text', to: `/console/programme/entries/${e.id}` }
@@ -78,6 +79,7 @@ function decisions(e: Entry): DropdownMenuItem[] {
   return [
     { label: t('programme-planning.pencil.add'), icon: 'i-lucide-pencil', onSelect: () => open({ kind: 'pencil', entryId: e.id, title: e.title }) },
     ...(slots.value.length ? [{ label: t('programme-planning.slot.pencil-in'), icon: 'i-lucide-calendar-range', onSelect: () => toSlot(e) }] : []),
+    { label: t('programme-planning.line-up.pencil-open'), icon: 'i-lucide-list-plus', onSelect: () => { joining.value = { id: e.id, title: e.title, pencil: true } } },
     { label: t('programme-planning.decide.accept'), icon: 'i-lucide-circle-check', onSelect: () => decide(e, 'accept') },
     { label: t('programme-planning.decide.decline'), icon: 'i-lucide-circle-x', onSelect: () => decide(e, 'decline') },
     withdraw,
@@ -86,7 +88,9 @@ function decisions(e: Entry): DropdownMenuItem[] {
 
 function placedActions(p: Placed): DropdownMenuItem[] {
   if (!page.value?.may.manage) return []
-  const acts = p.item.lineUp.map(a => ({ label: t('programme-planning.line-up.remove', { title: a.title }), icon: 'i-lucide-list-x', onSelect: () => leave(a) }))
+  const acts = p.item.lineUp.map(a => a.pencil
+    ? { label: t('programme-planning.line-up.rub-out', { title: a.title }), icon: 'i-lucide-eraser', onSelect: () => rubOut({ id: a.itemId, title: a.title }) }
+    : { label: t('programme-planning.line-up.remove', { title: a.title }), icon: 'i-lucide-list-x', onSelect: () => leave(a) })
   return [...(p.movable ? moves(p) : []), ...acts, ...acknowledging(p)]
 }
 function moves(p: Placed): DropdownMenuItem[] {
@@ -104,7 +108,7 @@ function moves(p: Placed): DropdownMenuItem[] {
 // W11: each soft warning can be acknowledged once weighed, or the acknowledgement withdrawn.
 function acknowledging(p: Placed): DropdownMenuItem[] {
   return (p.item.placement?.warnings ?? []).filter(w => canAcknowledge(w.kind)).map((w) => {
-    const warning = t(`programme-planning.warnings.${w.kind}`)
+    const warning = warningWords(w)
     return w.acknowledged
       ? { label: t('programme-planning.acknowledge.withdraw', { warning }), icon: 'i-lucide-rotate-ccw', onSelect: () => writes.send('/acknowledgements', 'POST', { key: w.key, withdraw: true }, t('programme-planning.acknowledge.withdrawn', { warning, title: p.title })) }
       : { label: t('programme-planning.acknowledge.open', { warning }), icon: 'i-lucide-check-check', onSelect: () => { weighing.value = { key: w.key, warning, title: p.title } } }

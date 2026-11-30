@@ -16,7 +16,7 @@ interface Due { accountId: string, productionId: string, production: string, tit
 
 const days = async (key: 'productions.tasks.remind-before') => Math.round((await useSetting(key) as number) / DAY)
 
-async function dateWords() {
+export async function dateWords() {
   const locale = (await useSetting('core.locale.language') as string | null) ?? 'en-GB'
   const format = new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'long', timeZone: 'UTC' })
   return (date: string) => format.format(Date.parse(`${date}T12:00:00Z`))

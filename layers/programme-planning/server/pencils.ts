@@ -13,12 +13,12 @@ const MINUTE = 60_000 // not-policy: a minute in milliseconds
 
 export const pencilInput = z.object({ entryId: z.string(), spaceId: z.string(), startsAt: z.number().int(), option: z.number().int().min(1).max(3).default(1), version: z.number().int() }) // not-policy: the column's bounds
 
-interface Pencil { id: string, entryId: string, shape: string, startsAt: number, endsAt: number }
+interface Pencil { id: string, entryId: string, shape: string, startsAt: number, endsAt: number, lineUpOf: string | null }
 
 /** One of the plan's pencils, or a 404. */
 export async function requirePencil(plan: Plan, id: string | undefined): Promise<Pencil> {
   const row = id
-    ? await first<Pencil>(`SELECT c.id, c.entry_id AS entryId, e.shape, c.starts_at AS startsAt, c.ends_at AS endsAt FROM programme_planning_pencils c
+    ? await first<Pencil>(`SELECT c.id, c.entry_id AS entryId, e.shape, c.starts_at AS startsAt, c.ends_at AS endsAt, c.line_up_of AS lineUpOf FROM programme_planning_pencils c
         JOIN programme_planning_entries e ON e.id = c.entry_id WHERE c.id = ? AND e.plan_id = ?`, id, plan.id)
     : null
   if (!row) refuse('core.not-found', 'There is no such pencil on this plan.', { status: 404 })
@@ -79,6 +79,7 @@ export async function pencilInSlot(unit: UnitView, plan: Plan, slotId: string | 
 /** P2: a pencil moved to another space or start, keeping its length. */
 export async function movePencil(unit: UnitView, plan: Plan, id: string | undefined, input: { spaceId: string, startsAt: number, version: number }): Promise<void> {
   const pencil = await requirePencil(plan, id)
+  if (pencil.lineUpOf) refuse('programme-planning.pencil.in-line-up', 'A pencil in a line-up keeps its host\'s time.', { status: 409, remedy: 'Rub it out and pencil it somewhere else.' })
   const to = pencil.shape === 'drop-in' ? await openingAround(plan, input.startsAt) : { start: input.startsAt, end: input.startsAt + (pencil.endsAt - pencil.startsAt) }
   touchAt(unit, plan, input.version)
   unit.add({

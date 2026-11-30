@@ -42,6 +42,16 @@ async function lines(licence: LicenceRow, performances: Performance[]): Promise<
   })
 }
 
+/** Each performance's line: as sent, or from the live figures until then (PD-26's report). */
+export async function returnLines(licence: LicenceRow): Promise<ReturnLine[]> {
+  if (!bearsReturn(licence)) return []
+  if (licence.returnSentOn) {
+    const snap = await first<{ snapshot: string }>('SELECT return_snapshot AS snapshot FROM productions_licences WHERE id = ?', licence.id)
+    return (JSON.parse(snap!.snapshot) as { lines: ReturnLine[] }).lines
+  }
+  return lines(licence, await performancesOf(licence.productionId))
+}
+
 /** S4's return panel: shown once the last performance is over, or fixed as it was sent. */
 export async function returnPanel(licence: LicenceRow): Promise<ReturnPanel | null> {
   if (!bearsReturn(licence)) return null

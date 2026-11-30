@@ -59,7 +59,7 @@ describe('line-ups', () => {
     const board = await req(programmer, 'GET', `/api/programme-planning/plans/${planId}/board?day=2027-01-14`)
     const item = board.body.occupancy.find((o: any) => o.spaceId === spaceId).items.find((i: any) => i.record.id === host)
     expect(item.placement.title).toBe('Dance Showcase')
-    expect(item.lineUp).toEqual([{ itemId: joined.body.itemId, entryId: act, title: 'Tap Trio' }])
+    expect(item.lineUp).toEqual([{ itemId: joined.body.itemId, entryId: act, title: 'Tap Trio', pencil: false }])
 
     const out = await req(programmer, 'DELETE', `/api/programme-planning/plans/${planId}/line-ups/${joined.body.itemId}`, { version: await version(planId) })
     expect(out.status, JSON.stringify(out.body)).toBe(200)
@@ -67,10 +67,11 @@ describe('line-ups', () => {
     expect(await lineUpRows(act)).toEqual([])
   })
 
-  it('refuses a candidate, a performance of another season and the act\'s own performance', async () => {
+  it('refuses a declined entry, a performance of another season and the act\'s own performance', async () => {
     const { planId, host } = await staging()
-    const candidate = (await req(programmer, 'POST', `/api/programme-planning/plans/${planId}/entries`, { title: 'Maybe', kind: 'event' })).body.entryId as string
-    expect((await join(planId, candidate, host)).body.code).toBe('programme-planning.placement.not-accepted')
+    const declined = (await req(programmer, 'POST', `/api/programme-planning/plans/${planId}/entries`, { title: 'No thanks', kind: 'event' })).body.entryId as string
+    await rows('UPDATE programme_planning_entries SET state = \'declined\' WHERE id = ?', declined)
+    expect((await join(planId, declined, host)).body.code).toBe('programme-planning.placement.not-accepted')
     const showcase = (await rows<{ entry_id: string }>('SELECT entry_id FROM programme_planning_placements WHERE performance_id = ?', host))[0]!.entry_id
     expect((await join(planId, showcase, host)).body.code).toBe('programme-planning.line-up.own')
     const elsewhere = await season()
@@ -94,5 +95,35 @@ describe('line-ups', () => {
     expect(removed.status, JSON.stringify(removed.body)).toBe(200)
     expect(await lineUpRows(act)).toEqual([])
     expect(await rows('SELECT id FROM core_performance_line_ups WHERE performance_id = ?', host)).toEqual([])
+  })
+
+  it('pencils a candidate into a line-up without taking the space, and accepting it makes the act', async () => {
+    const { planId, spaceId, host } = await staging()
+    const candidate = (await req(programmer, 'POST', `/api/programme-planning/plans/${planId}/entries`, { title: 'Open Mic', kind: 'event' })).body.entryId as string
+    const pencilled = await join(planId, candidate, host)
+    expect(pencilled.status, JSON.stringify(pencilled.body)).toBe(200)
+    const pencilId = pencilled.body.pencilId as string
+    expect(await itemsOf(host)).toEqual([])
+    expect((await join(planId, candidate, host)).body.code).toBe('programme-planning.line-up.pencilled')
+
+    const board = await req(programmer, 'GET', `/api/programme-planning/plans/${planId}/board?day=2027-01-14`)
+    const items = board.body.occupancy.find((o: any) => o.spaceId === spaceId).items
+    expect(items.find((i: any) => i.record.id === host).lineUp).toEqual([{ itemId: pencilId, entryId: candidate, title: 'Open Mic', pencil: true }])
+    expect(items.some((i: any) => i.record.id === pencilId)).toBe(false)
+
+    const accepted = await req(programmer, 'POST', `/api/programme-planning/plans/${planId}/entries/${candidate}/accept`, { version: await version(planId) })
+    expect(accepted.status, JSON.stringify(accepted.body)).toBe(200)
+    expect((await itemsOf(host)).map(i => i.name)).toEqual(['Open Mic'])
+    expect(await lineUpRows(candidate)).toEqual([{ performance_id: host }])
+    expect(await rows('SELECT id FROM programme_planning_pencils WHERE entry_id = ?', candidate)).toEqual([])
+  })
+
+  it('rubs out a line-up pencil when its host is removed', async () => {
+    const { planId, host } = await staging()
+    const candidate = (await req(programmer, 'POST', `/api/programme-planning/plans/${planId}/entries`, { title: 'Poetry Slam', kind: 'event' })).body.entryId as string
+    expect((await join(planId, candidate, host)).status).toBe(200)
+    const removed = await req(programmer, 'DELETE', `/api/programme-planning/plans/${planId}/placements/${host}`, { version: await version(planId) })
+    expect(removed.status, JSON.stringify(removed.body)).toBe(200)
+    expect(await rows('SELECT id FROM programme_planning_pencils WHERE entry_id = ?', candidate)).toEqual([])
   })
 })

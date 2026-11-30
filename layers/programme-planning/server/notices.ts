@@ -1,10 +1,11 @@
-// Telling acts (PP-20, PP-21, rules N1 to N6 and N8): each placement keeps what its act was last told,
-// as space, start and end; a notice lists every slot the first time and only what changed after.
+// Telling acts (PP-20, PP-21, rules N1 to N8): each placement keeps what its act was last told, as space,
+// start and end (and its place in a host's line-up, N7); a notice lists every slot the first time and only what changed after.
 // Pencils are never told, since only placements are read here.
 import { all, first, newId, nowMs, theatreTimeZone, useSetting, wordsFrom } from '#kit'
 import type { UnitView } from '#kit'
 import { notify, shortHash } from '#modules/core'
 import catalogue from '../i18n/en-GB.json'
+import { inUse } from './people'
 import type { NoticeKind } from '../shared/plans'
 
 const say = wordsFrom(catalogue)
@@ -12,12 +13,12 @@ const say = wordsFrom(catalogue)
 export const TOLD_CANCELLED = 'cancelled'
 const TOLD_LIMIT = 64 // not-policy: the column's bound
 
-interface Slot { performanceId: string, entryId: string, spaceId: string, startsAt: number, endsAt: number, state: string, told: string | null }
+interface Slot { performanceId: string, entryId: string, spaceId: string, startsAt: number, endsAt: number, state: string, told: string | null, host: string | null, order: number | null }
 export interface NoticeLine { now: string | null, was: string | null }
 export interface DueNotice { entryId: string, title: string, kind: NoticeKind, lines: NoticeLine[], recipients: { accountId: string, name: string | null }[], changedAt: number, slots: Slot[] }
 
-const factsOf = (s: Pick<Slot, 'spaceId' | 'startsAt' | 'endsAt'>) => {
-  const facts = `${s.spaceId}|${s.startsAt}|${s.endsAt}`
+const factsOf = (s: Pick<Slot, 'spaceId' | 'startsAt' | 'endsAt' | 'order'>) => {
+  const facts = `${s.spaceId}|${s.startsAt}|${s.endsAt}${s.order === null ? '' : `|${s.order}`}`
   return facts.length <= TOLD_LIMIT ? facts : shortHash(facts)
 }
 const owed = (s: Slot) => s.state === 'scheduled' ? s.told !== factsOf(s) : s.told !== null && s.told !== TOLD_CANCELLED
@@ -25,39 +26,45 @@ const owed = (s: Slot) => s.state === 'scheduled' ? s.told !== factsOf(s) : s.to
 /** The told slots of a plan's entries, and the ones owed a word: scheduled and changed, or cancelled once told. */
 async function slotsOf(planId: string): Promise<(Slot & { changedAt: number })[]> {
   return all(`SELECT pl.performance_id AS performanceId, pl.entry_id AS entryId, cp.space_id AS spaceId, cp.starts_at AS startsAt, cp.ends_at AS endsAt,
-      cp.state, pl.told_fingerprint AS told, pl.updated_at AS changedAt
+      cp.state, pl.told_fingerprint AS told, pl.updated_at AS changedAt, CASE WHEN l.id IS NULL THEN NULL ELSE hp.title END AS host, l.sort + 1 AS "order"
     FROM programme_planning_placements pl JOIN core_performances cp ON cp.id = pl.performance_id JOIN programme_planning_entries e ON e.id = pl.entry_id
-    WHERE e.plan_id = ? AND e.state = 'accepted' AND pl.line_up_item_id IS NULL AND (cp.state = 'scheduled' OR (cp.state = 'cancelled' AND pl.told_fingerprint IS NOT NULL))
+      JOIN core_productions hp ON hp.id = cp.production_id LEFT JOIN core_performance_line_ups l ON l.id = pl.line_up_item_id
+    WHERE e.plan_id = ? AND e.state = 'accepted' AND (cp.state = 'scheduled' OR (cp.state = 'cancelled' AND pl.told_fingerprint IS NOT NULL))
     ORDER BY cp.starts_at, pl.performance_id`, planId)
 }
 
-async function placeWords(): Promise<(spaceId: string, startsAt: number, endsAt: number) => Promise<string>> {
+type PlaceWords = (spaceId: string, startsAt: number, endsAt: number, lineUp?: { host: string, order: number }) => string
+
+async function placeWords(): Promise<PlaceWords> {
   const zone = await theatreTimeZone()
   const locale = (await useSetting('core.locale.language') as string | null) ?? 'en-GB'
   const day = new Intl.DateTimeFormat(locale, { dateStyle: 'full', timeStyle: 'short', timeZone: zone })
   const time = new Intl.DateTimeFormat(locale, { timeStyle: 'short', timeZone: zone })
   const places = new Map((await all<{ id: string, space: string, venue: string }>('SELECT s.id, s.name AS space, v.name AS venue FROM core_spaces s JOIN core_venues v ON v.id = s.venue_id')).map(p => [p.id, p]))
-  return async (spaceId, startsAt, endsAt) => {
+  return (spaceId, startsAt, endsAt, lineUp) => {
     const p = places.get(spaceId)
-    return say('programme-planning.notice.slot', { starts: day.format(startsAt), ends: time.format(endsAt), space: p?.space ?? '', venue: p?.venue ?? '' })
+    const slot = say('programme-planning.notice.slot', { starts: day.format(startsAt), ends: time.format(endsAt), space: p?.space ?? '', venue: p?.venue ?? '' })
+    return lineUp ? say('programme-planning.notice.line-up', { order: lineUp.order, host: lineUp.host, slot }) : slot
   }
 }
 
 async function linesFor(slots: Slot[], opening: boolean): Promise<NoticeLine[]> {
   const words = await placeWords()
-  const was = async (told: string | null) => {
-    const [spaceId, startsAt, endsAt] = (told ?? '').split('|')
-    return spaceId && startsAt && endsAt ? words(spaceId, Number(startsAt), Number(endsAt)) : null
+  const inLineUp = (host: string | null, order: number | null) => host && order ? { host, order } : undefined
+  const was = (s: Slot) => {
+    const [spaceId, startsAt, endsAt, order] = (s.told ?? '').split('|')
+    return spaceId && startsAt && endsAt ? words(spaceId, Number(startsAt), Number(endsAt), inLineUp(s.host, order ? Number(order) : null)) : null
   }
   const shown = opening ? slots.filter(s => s.state === 'scheduled') : slots.filter(owed)
-  return Promise.all(shown.map(async s => ({ now: s.state === 'scheduled' ? await words(s.spaceId, s.startsAt, s.endsAt) : null, was: opening ? null : await was(s.told) })))
+  return shown.map(s => ({ now: s.state === 'scheduled' ? words(s.spaceId, s.startsAt, s.endsAt, inLineUp(s.host, s.order)) : null, was: opening ? null : was(s) }))
 }
 
-/** N2 as far as it is built: the applicant, while their account stands. Contacts come with the entry's people. */
+/** N2 as far as it is built: the applicant and the entry's contacts still told, each once, while their account stands. */
 async function recipientsOf(entryId: string): Promise<{ accountId: string, name: string | null }[]> {
-  const row = await first<{ accountId: string, name: string | null }>(`SELECT a.id AS accountId, a.name FROM programme_planning_entries e JOIN core_accounts a ON a.id = e.applicant_account_id
-    WHERE e.id = ? AND a.anonymised_at IS NULL`, entryId)
-  return row ? [row] : []
+  return all<{ accountId: string, name: string | null }>(`SELECT a.id AS accountId, a.name FROM core_accounts a
+    WHERE a.anonymised_at IS NULL AND a.id IN (SELECT applicant_account_id FROM programme_planning_entries WHERE id = ?1
+      UNION SELECT ep.account_id FROM programme_planning_entry_people ep WHERE ep.entry_id = ?1 AND ep.role = 'contact' AND ep.told = 1 AND ${inUse('ep')})
+    ORDER BY lower(a.name), a.id`, entryId)
 }
 
 /** N1, N3: every accepted entry of the plan owed a notice, with what it would say. */

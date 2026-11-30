@@ -14,10 +14,10 @@ export default defineModule({
   manifest: 1,
   since: '0.1.0',
   stability: 'experimental',
-  // Occupancy is the board's one read of a space's time (OC-01); it comes on with this module.
-  requires: ['occupancy'],
-  // The call (PP-08): a form in the season's slot, read through forms' points only.
-  uses: ['forms'],
+  // Occupancy is the board's one read of a space's time (OC-01); person-busy its read of people's (W7).
+  requires: ['occupancy', 'person-busy'],
+  // The call (PP-08): a form in the season's slot, read through forms' points only. Companies' merges move entries (G5).
+  uses: ['forms', 'companies'],
 
   // Part 6. Every number is a proposed default for the workshops.
   settings: defineSettings('programme-planning', {
@@ -69,6 +69,8 @@ export default defineModule({
   contributes: {
     // P1: pencils take a space tentatively and yield to everything.
     'core.space-busy': [{ id: 'programme-planning.pencils', file: 'pencils' }],
+    // P2: an entry's people are pencilled too, advisory, so Rehearsals and Availability see it.
+    'core.person-busy': [{ id: 'programme-planning.pencils', file: 'pencils' }],
     // W8: what an entry may need and a space may offer; the theatre's own from the first time it is on.
     'core.vocabulary': [{
       id: TECH_NEED,
@@ -106,10 +108,13 @@ export default defineModule({
       { id: 'programme-planning.mine', target: 'account' as const, side: 'audience' as const, ability: 'signed-in', component: 'ProgrammePlanningMine', order: 46, to: '/account/entries', icon: 'i-lucide-clapperboard', count: 'programme-planning.mine', hideEmpty: true },
     ],
     'core.count': [{ id: 'programme-planning.mine', file: 'mine' }],
+    'core.merge-handler': [{ id: 'programme-planning.settle-people', file: 'people' }],
     // C1 to C3: one form per season; forms has no payment, so none can be taken.
     'forms.slot': [{ id: 'programme-planning.call', subject: 'core.season', attach: 'programme-planning.plan.manage', label: 'programme-planning.forms.call.label', limit: 1 }],
     'forms.outcome-action': [{ id: 'programme-planning.make-entry', file: 'make-entry' }, { id: 'programme-planning.accept-entry', file: 'accept-entry' }],
     'forms.template': [{ id: 'programme-planning.call', file: 'call' }, { id: 'programme-planning.festival-call', file: 'festival-call' }],
+    // PP-17: a call can ask which offered slots a proposer would like.
+    'forms.source': [{ id: 'programme-planning.offered-slot', file: 'offered-slot' }],
     'core.record-resolver': [
       { id: 'programme-planning.plan', file: 'plan' },
       { id: 'programme-planning.entry', file: 'entry' },
@@ -126,9 +131,13 @@ export default defineModule({
       'core.performance.rescheduled': 'performance-changed',
       'core.performance.moved': 'performance-changed',
       'core.performance.cancelled': 'performance-changed',
+      // N7: an act's place in a host's line-up is part of what it was told.
+      'core.line-up.changed': 'performance-changed',
       // PP-11: a proposal declined in review or withdrawn by its proposer leaves the board.
       'forms.response.decided': 'response-decided',
       'forms.response.withdrawn': 'response-withdrawn',
+      // Companies' G5: entries follow a company merge and its undo.
+      'companies.company.merged': 'company-merged',
     },
     announces: {
       'programme-planning.plan.started': event({ version: 1, payload: z.object({ planId: z.string(), seasonId: z.string() }), internal: true }),

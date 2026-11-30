@@ -1,5 +1,5 @@
 <!-- Screen 6: one entry. Its details, when it can and cannot play, what it needs from a space, and
-     where it is placed or pencilled. The response, people and notices join it with the call (PP-08). -->
+     who is on it, and where it is placed or pencilled. -->
 <script setup lang="ts">
 definePageMeta({ layout: 'console' })
 
@@ -7,7 +7,7 @@ const { t } = useT()
 const { range } = useDates()
 const route = useRoute()
 const id = computed(() => String(route.params.entry))
-const { data, status, error, refresh, addWindow, removeWindow, saveNeeds } = await useEntryPage(() => id.value)
+const { data, status, error, refresh, addWindow, removeWindow, saveNeeds, savePeople } = await useEntryPage(() => id.value)
 const entry = computed(() => data.value?.entry)
 const editing = ref(false)
 
@@ -27,7 +27,10 @@ const tabs = computed(() => [
   { id: 'details', label: t('programme-planning.entry-page.tab-details') },
   { id: 'placed', label: t('programme-planning.entry-page.tab-placed') },
 ])
-const placedName = (p: { kind: string, state: string }) => p.kind === 'pencil' ? t('programme-planning.entry-page.pencil', { option: p.state.replace('option-', '') }) : t(`programme-planning.entry-page.performance.${p.state}`)
+const placedName = (p: { kind: string, state: string }) => {
+  if (p.kind !== 'pencil') return t(`programme-planning.entry-page.performance.${p.state}`)
+  return p.state === 'line-up' ? t('programme-planning.entry-page.pencil-line-up') : t('programme-planning.entry-page.pencil', { option: p.state.replace('option-', '') })
+}
 
 useSeoMeta({ title: () => entry.value?.title ?? t('programme-planning.entry-page.title') })
 </script>
@@ -62,12 +65,35 @@ useSeoMeta({ title: () => entry.value?.title ?? t('programme-planning.entry-page
               {{ entry.staffNote }}
             </p>
           </PageSection>
+          <ProgrammePlanningEntryPeople
+            :entry-id="entry.id"
+            :people="data.people"
+            :manage="data.may.manage"
+            @save="savePeople"
+          />
           <ProgrammePlanningEntryWindows
             :windows="data.windows"
             :manage="data.may.manage"
             @add="addWindow"
             @remove="removeWindow"
           />
+          <PageSection
+            v-if="data.choices.length"
+            :title="t('programme-planning.entry-page.choices')"
+          >
+            <RecordList
+              flush
+              :label="t('programme-planning.entry-page.choices')"
+            >
+              <RecordListItem
+                v-for="(c, i) in data.choices"
+                :key="c.id"
+                :name="c.label"
+                :description="t('programme-planning.entry-page.choice', { rank: i + 1, space: c.space })"
+                icon="i-lucide-calendar-range"
+              />
+            </RecordList>
+          </PageSection>
           <ProgrammePlanningEntryNeeds
             :needs="data.needs"
             :options="data.needOptions"

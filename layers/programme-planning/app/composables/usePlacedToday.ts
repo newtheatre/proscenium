@@ -2,6 +2,7 @@
 // words each row says, what a dragged block or tray entry asks the board to do, and the day's line-up hosts (PP-18).
 import type { BoardAnswer, BoardDay, BoardItem, PlaceTarget, TrayEntry } from '../../shared/board'
 import type { Warning } from '../../shared/warnings'
+import { useWarningWords } from './useWarningWords'
 import type { Dragged } from '../utils/boardDrop'
 
 export interface Placed { item: BoardItem, spaceId: string, space: string, title: string, hard: boolean, pencil: boolean, movable: boolean }
@@ -29,13 +30,12 @@ export function usePlacedToday(board: () => BoardAnswer | null | undefined, day:
   const state = (p: Placed) => p.pencil
     ? t(p.item.pencil!.option > 1 ? 'programme-planning.pencil.option' : 'programme-planning.pencil.word', { option: p.item.pencil!.option })
     : t(p.item.kind === 'performance-draft' ? 'programme-planning.placement.draft' : 'programme-planning.placement.scheduled')
-  const warningWord = (w: Warning) => w.acknowledged
-    ? t('programme-planning.warnings.acknowledged', { warning: t(`programme-planning.warnings.${w.kind}`) })
-    : t(`programme-planning.warnings.${w.kind}`)
+  const said = useWarningWords()
+  const warningWord = (w: Warning) => w.acknowledged ? t('programme-planning.warnings.acknowledged', { warning: said(w) }) : said(w)
   const words = (p: Placed) => [
     `${time(p.item.from)}–${time(p.item.to)}`, p.space, state(p),
     ...(p.item.placement?.preferMet ? [t('programme-planning.warnings.prefer-met')] : []),
-    ...(p.item.lineUp.length ? [t('programme-planning.line-up.with', { acts: p.item.lineUp.map(a => a.title).join(', ') })] : []),
+    ...(p.item.lineUp.length ? [t('programme-planning.line-up.with', { acts: p.item.lineUp.map(a => a.pencil ? t('programme-planning.line-up.pencilled-act', { title: a.title }) : a.title).join(', ') })] : []),
     ...[...new Set((p.item.placement?.warnings ?? []).map(warningWord))],
   ].join(' · ')
 
