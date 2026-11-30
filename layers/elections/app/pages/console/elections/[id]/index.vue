@@ -1,5 +1,5 @@
 <!-- Election overview (screen 14): the timetable with what happens next, the act the state calls for,
-     and tabs for contests, officials, nominations, the count, results and the log. -->
+     and tabs for contests, officials, nominations, the register, the count, results and the log. -->
 <script setup lang="ts">
 import type { ElectionConsole } from '../../../../../shared/views'
 
@@ -24,6 +24,7 @@ const tabs = computed(() => [
   { id: 'contests', label: t('elections.overview.tabs.contests') },
   { id: 'officials', label: t('elections.overview.tabs.officials') },
   ...(data.value?.contests.some(c => c.kind === 'seats') && e.value?.state !== 'draft' ? [{ id: 'nominations', label: t('elections.overview.tabs.nominations') }] : []),
+  ...(e.value && e.value.state !== 'draft' && data.value?.turnout !== null ? [{ id: 'register', label: t('elections.overview.tabs.register') }] : []),
   ...(counted.value ? [{ id: 'count', label: t('elections.overview.tabs.count') }] : []),
   ...(e.value?.state === 'declared' || e.value?.state === 'final' ? [{ id: 'results', label: t('elections.overview.tabs.results') }] : []),
   { id: 'log', label: t('elections.overview.tabs.log') },
@@ -106,6 +107,12 @@ async function publish() {
         </template>
         <template #tab-nominations>
           <ElectionsNominationsTab :detail="d" />
+        </template>
+        <template #tab-register>
+          <ElectionsRegisterTab
+            :detail="d"
+            @changed="refresh()"
+          />
         </template>
         <template #tab-count>
           <ElectionsCountTab

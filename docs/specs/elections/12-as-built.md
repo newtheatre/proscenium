@@ -159,6 +159,21 @@ Screen 14 shows **Extend voting** to the returning officer while voting is open,
 - **The paper lists valid candidates only** until withdrawal after voting opens (EL-14) puts "Withdrawn" names back on it.
 - **In person and paper ballots** (B8, EL-27, EL-28) are in the section on the general meeting below.
 
+## The register (EL-20)
+
+**Routes.**
+
+| Route | Who | Story |
+| --- | --- | --- |
+| `POST /api/elections/:id/register` | `elections.election.run` | EL-20: let one person in (`change: 'add'`) or strike them off (`change: 'strike'`), with a reason code |
+| `GET /api/elections/:id/register` | `elections.count.view` | Screen 14c: how many have been let in and struck off |
+
+**Rules (R3).** The register changes only while the election is open and before voting closes, never for someone who has voted (`elections.register.voted`), and the write is guarded so a paper cast meanwhile wins. Letting in refuses someone the electorate already includes, or who is already let in; striking off refuses someone already struck off. Striking off someone who was let in undoes the letting in, and letting in someone struck off restores them.
+
+**Reasons are codes.** Letting in takes `membership-missed` or `other`; striking off takes `not-entitled`, `duplicate-account` or `other`. The log records `voter-added` or `voter-struck-off` with the official's role and no account; the audit entry names the person and the reason code. No free text is kept, so "other" points to a record kept elsewhere.
+
+**The tab.** Shown once the election leaves draft, to whoever sees the turnout. It shows the entitled (now, or at close), papers cast, and the counts let in and struck off, never a list of who has voted (R4). Officials who run the election get the form while the register can change; the person picker searches the same voters list as the meeting desk.
+
 ## The general meeting (EL-27 to EL-29)
 
 **Routes.**
@@ -322,9 +337,7 @@ The gate's screens use the kit's page types, and every refusal a voter or candid
 
 ### Still to come
 
-The four-step wizard for screen 13 (electorate and register mode, contests and officials as steps), the register tab (14c), challenges, making final and voiding on the results tab, the elections index (screen 1), the count stages page (screen 10), the meeting desk (screen 15), reordering contests by drag and drop, and notices (EL-22) with the first-release stories.
-
-The four-step wizard for screen 13 (electorate and register mode, contests and officials as steps), the register tab (14c), making a result final by hand on the results tab, the elections index (screen 1), nominating someone else and answering a request (screens 4 and 5), the count stages page (screen 10), the meeting desk (screen 15), and reordering contests by drag and drop. Notices came with EL-22 and challenges with EL-25 (below).
+The four-step wizard for screen 13 (electorate and register mode, contests and officials as steps), making a result final by hand on the results tab, the elections index (screen 1), nominating someone else and answering a request (screens 4 and 5), the count stages page (screen 10), and reordering contests by drag and drop. Notices came with EL-22 and challenges with EL-25 (below).
 
 ## Notices at each stage (EL-22)
 
