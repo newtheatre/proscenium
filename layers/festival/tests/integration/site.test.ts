@@ -7,6 +7,7 @@ import currentGet from '../../server/api/festival/public/site/current.get'
 import pastGet from '../../server/api/festival/public/site/past.get'
 import venueGet from '../../server/api/festival/public/site/venues/[id].get'
 import shapeGet from '../../../public-site/server/api/public-site/shape.get'
+import venuesGet from '../../../public-site/server/api/public-site/venues/index.get'
 import { productionBase, sectionsFor } from '../../../public-site/server/shape'
 import { production, setting, showing, space, withDays } from './stage'
 
@@ -15,6 +16,7 @@ const app = server({
   'GET /api/festival/public/site/past': pastGet,
   'GET /api/festival/public/site/venues/:id': venueGet,
   'GET /api/public-site/shape': shapeGet,
+  'GET /api/public-site/venues': venuesGet,
 })
 const DAY = 86_400_000
 const at = (date: string, hour = 12) => Date.parse(`${date}T${String(hour).padStart(2, '0')}:00:00Z`)
@@ -28,19 +30,22 @@ async function get<T = any>(path: string): Promise<T> {
 async function announced(days: string[], startsOn: string, endsOn: string) {
   const f = await withDays(days, { startsOn, endsOn })
   await rows('UPDATE festival_festivals SET state = \'announced\', announced_at = 1 WHERE id = ?', f.id)
-  const [s] = await rows<{ slug: string }>('SELECT slug FROM core_seasons WHERE id = ?', f.seasonId)
-  return { ...f, slug: s!.slug }
+  const [s] = await rows<{ slug: string, name: string }>('SELECT slug, name FROM core_seasons WHERE id = ?', f.seasonId)
+  return { ...f, slug: s!.slug, name: s!.name }
 }
 
 let summer: Awaited<ReturnType<typeof announced>>
 let winter: Awaited<ReturnType<typeof announced>>
 let venue: { venueId: string, spaceId: string }
+let quiet: { venueId: string, spaceId: string }
+const marksOf = async (venueId: string) => (await get('/api/public-site/venues')).venues.find((v: { id: string }) => v.id === venueId)?.marks
 
 beforeAll(async () => {
   await setModule('public-site', true)
   summer = await announced(['2040-06-01', '2040-06-02'], '2040-06-01', '2040-06-02')
   winter = await announced(['2041-01-10'], '2041-01-10', '2041-01-10')
   venue = await space('Site venue')
+  quiet = await space('Quiet venue')
   const act = await production(summer.seasonId, { title: 'Site act' })
   await showing(act.id, venue, { startsAt: at('2040-06-02', 14), endsAt: at('2040-06-02', 15), day: '2040-06-02' })
 })
@@ -70,6 +75,7 @@ describe('the festival site (FE-35 to FE-37)', () => {
     expect(await get('/api/public-site/shape')).toMatchObject({ frontPage: null, productionBase: null })
     expect((await get('/api/festival/public/site/current')).shape).toBe('theatre')
     expect((await get(`/api/festival/public/site/venues/${venue.venueId}`)).festival).toBeNull()
+    expect(await marksOf(venue.venueId)).toEqual([])
 
     await setting('festival.site.shape', 'festival')
     const shape = await get('/api/public-site/shape')
@@ -84,6 +90,8 @@ describe('the festival site (FE-35 to FE-37)', () => {
     const events = await get(`/api/festival/public/site/venues/${venue.venueId}`)
     expect(events.festival.slug).toBe(summer.slug)
     expect(events.days.map((d: { day: string, entries: { title: string }[] }) => [d.day, d.entries.map(e => e.title)])).toEqual([['2040-06-02', ['Site act']]])
+    expect(await marksOf(venue.venueId)).toEqual([{ key: 'festival.site.venue-mark', params: { festival: summer.name } }])
+    expect(await marksOf(quiet.venueId)).toEqual([])
 
     await setting('festival.site.shape', 'theatre')
     expect((await get('/api/public-site/shape')).productionBase).toBeNull()
