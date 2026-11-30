@@ -143,3 +143,10 @@ Integration tests: `layers/inventory/tests/integration/bookable-kit.test.ts` (I-
 
 Integration test: `layers/inventory/tests/integration/setup.test.ts` (requirements).
 
+
+## Kit hire charged to a company (Companies CO-44), 30 November 2026
+
+- **The fee.** `inventory_loans.hire_fee_minor` (integer pence, default 0). On a production or outside loan's page, a holder of `inventory.loan.approve` sets it with "Hire fee" (`POST /api/inventory/loans/<id>/hire-fee`). A member's loan never has one, and a loan declined or cancelled takes none. The loan's summary shows it.
+- **The charge.** Inventory now lists Companies in `uses` and contributes `inventory.kit-hire` to `companies.settlement-charge`: each production loan approved, out or returned with a fee is one charge line, "Kit hire from <department>", on the settlement of the engagement for that production. Companies posts it as hire income and never charges one twice. An outside loan's fee is recorded but not charged, because an outside borrower has no engagement.
+
+Integration tests: `layers/inventory/tests/integration/hire-fees.test.ts`; the charge in `layers/companies/tests/integration/settlements.test.ts`.

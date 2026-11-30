@@ -66,6 +66,9 @@ export interface LoanDetail extends LoanRow {
   declineNote: string | null
   // The later date asked for (L10), until the department answers.
   moreTimeOn: string | null
+  /** CO-44: what the company pays for the kit, charged on its settlement; never on a member's loan. */
+  hireFeeMinor: number
+  currency: string
   lineList: LoanLine[]
   can: { approve: boolean, edit: boolean, cancel: boolean, submit: boolean, extend: boolean, askMoreTime: boolean }
 }
