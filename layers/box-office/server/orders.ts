@@ -40,6 +40,12 @@ export function liveLines(orderId: string): Promise<LineRow[]> {
 }
 
 // What a message says about an order: the show, when, what is booked and what is owed.
+/** DI4: a drop-in's opening and closing times, as its booking messages say them. */
+function openHours(performance: { startsAt: number, endsAt: number }, locale: string, timeZone: string): { opens: string, closes: string } {
+  const time = new Intl.DateTimeFormat(locale, { timeStyle: 'short', timeZone })
+  return { opens: time.format(performance.startsAt), closes: time.format(performance.endsAt) }
+}
+
 export async function wordsFor(order: Pick<OrderRow, 'currency'>, lines: LineRow[], amountMinor: number) {
   const performance = await getPerformance(lines[0]!.performance_id)
   const production = await getProduction(performance.productionId)
@@ -56,7 +62,9 @@ export async function wordsFor(order: Pick<OrderRow, 'currency'>, lines: LineRow
   const said = [...counts].map(([name, count]) => name ? `${count} × ${name}` : count === 1 ? '1 ticket' : `${count} tickets`).join(', ')
   return {
     show: production.title,
-    when: new Intl.DateTimeFormat(locale, { dateStyle: 'full', timeStyle: 'short', timeZone }).format(performance.startsAt),
+    when: performance.shape === 'drop-in'
+      ? say('box-office.visit.drop-in-when', { day: new Intl.DateTimeFormat(locale, { dateStyle: 'full', timeZone }).format(performance.startsAt), ...openHours(performance, locale, timeZone) })
+      : new Intl.DateTimeFormat(locale, { dateStyle: 'full', timeStyle: 'short', timeZone }).format(performance.startsAt),
     tickets: said,
     /** The tickets, with the age every holder must be where the production is age-restricted, for the messages that carry the tickets. */
     ticketsWithAge: said
