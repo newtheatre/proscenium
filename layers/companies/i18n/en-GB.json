@@ -343,6 +343,7 @@
   "companies.guests.description": "Complimentary places for each performance under the agreement. Each guest's tickets are emailed to them as soon as they are named.",
   "companies.guests.count": "{named} of {places} named",
   "companies.guests.due": "Names by {when}",
+  "companies.guests.hold-label": "Guests of {company}",
   "companies.guests.states.closed": "Names closed",
   "companies.guests.states.released": "Places released",
   "companies.guests.no-issuer": "The box office is switched off, so guests are listed here and given their tickets at the box office.",
