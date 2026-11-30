@@ -114,8 +114,9 @@ opening's operating day; an opening at no performance answers `none` for the sho
 down and filter by `bar.outlet`, `bar.category` and `bar.price-list` as well as the performance keys.
 The ready-made report "Bar and tickets" (area bar, scope production) sets takings and items sold beside
 tickets sold and admitted, by performance. Deviations: the ability is granted on a production only, not
-on an outlet, because a figure's scope is a production, season or venue; `wastage-value` and `tabs-owed`
-wait for a stock valuation and for floating tabs. See `layers/bar/tests/integration/figures.test.ts`.
+on an outlet, because a figure's scope is a production, season or venue; `wastage-value` is left out,
+because stock valuation (BAR-55) is Later by Bar's spec; `tabs-owed` comes with floating tabs (BAR-24
+to BAR-28), which lane B is building. See `layers/bar/tests/integration/figures.test.ts`.
 
 REP-04 is built as the `reports` module (`layers/reports/`), with abilities `reports.report.view` and
 `reports.people.view` (privileged, audit `read`, implies the first) and the data point
