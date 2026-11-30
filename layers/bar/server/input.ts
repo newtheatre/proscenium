@@ -109,3 +109,6 @@ export const setupInput = z.object({
   mixer: z.boolean().default(false),
 }).strict().superRefine((v, ctx) => uniqueSizes(v.sizes, ctx))
 export type SetupInput = z.infer<typeof setupInput>
+
+/** Opening a floating bar tab under a name at an outlet (BAR-24). */
+export const openTabInput = z.object({ outletId: id, name }).strict()

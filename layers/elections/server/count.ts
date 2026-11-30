@@ -76,7 +76,10 @@ export async function recountContest(unit: UnitView, actor: Actor, contestId: st
 
 async function runCount(unit: UnitView, actor: Actor, p: Prepared): Promise<Counted> {
   const result = p.method.count(p.ballots, p.shape, p.ties)
-  if (result.tieNeeded) return { tieNeeded: result.tieNeeded }
+  if (result.tieNeeded) {
+    markTie(unit, p.contest.id, result.tieNeeded.stage)
+    return { tieNeeded: result.tieNeeded }
+  }
   const previous = await latestCount(p.contest.id)
   if (previous && previous.ballotDigest === p.digest && previous.methodVersion === p.method.version && previous.outcome !== JSON.stringify(result.outcome))
     throw new Error(`elections: a recount of contest ${p.contest.id} disagrees with count ${previous.id} over the same ballots`)
@@ -89,9 +92,16 @@ async function runCount(unit: UnitView, actor: Actor, p: Prepared): Promise<Coun
     params: [id, p.contest.id, p.method.id, p.method.version, p.digest, p.ballots.length, blank, invalid, result.quota ?? null, JSON.stringify(result.stages),
       JSON.stringify(result.outcome), actor.accountId, previous?.id ?? null, nowMs()],
   })
+  unit.add({ sql: 'UPDATE elections_contests SET tie_waiting_at = NULL WHERE id = ? AND tie_waiting_at IS NOT NULL', params: [p.contest.id] })
   logEntry(unit, p.election.id, 'counted', { figures: { ballots: p.ballots.length, blank, invalid, stages: result.stages.length }, role: 'returning-officer' })
   unit.audit({ action: 'create', record: ['elections.contest', p.contest.id], detail: { count: id } })
   return { countId: id, outcome: result.outcome }
+}
+
+// The first time a count stops at a tie, the contest waits for a lot until a count is stored.
+function markTie(unit: UnitView, contestId: string, stage: number): void {
+  unit.add({ sql: 'UPDATE elections_contests SET tie_waiting_at = ?1, updated_at = ?1 WHERE id = ?2 AND tie_waiting_at IS NULL', params: [nowMs(), contestId] })
+  unit.audit({ action: 'update', record: ['elections.contest', contestId], detail: { tieWaiting: stage } })
 }
 
 function draw(among: string[]): string {

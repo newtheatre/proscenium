@@ -17,7 +17,7 @@ export default defineModule({
   since: '0.1.0',
   stability: 'experimental',
   requires: ['payments', 'finance'],
-  uses: ['promotions', 'reports'],
+  uses: ['front-of-house', 'promotions', 'reports'],
 
   settings: defineSettings('bar', {
     // Starts a bar sale's reference, so it is not mistaken for a booking reference.
@@ -40,6 +40,13 @@ export default defineModule({
     'stocktake.blind': setting.boolean({ default: true, change, audience: 'staff' }),
     'stocktake.self-approve-under': setting.money({ default: 2000, min: 0, max: 100000, change, audience: 'staff', onChange: 'confirm' }),
     'stocktake.reason-over': setting.money({ default: 1000, min: 0, max: 100000, change, audience: 'staff' }),
+    // Bar tabs (tab 3, "Bar tabs"): off until switched on; the limits are copied onto a tab when it opens, 0 for none.
+    'tabs.enabled': setting.boolean({ default: false, change, audience: 'staff' }),
+    'tabs.limit': setting.money({ default: 5000, min: 0, max: 100000, change, audience: 'staff' }),
+    'tabs.staff-limit': setting.money({ default: 3000, min: 0, max: 100000, change, audience: 'staff' }),
+    'tabs.staff-reminder-after': setting.duration({ default: '30d', min: '1d', max: '365d', units: DAYS, change, audience: 'staff' }),
+    'tabs.self-service-restricted': setting.boolean({ default: false, change, audience: 'staff', onChange: 'confirm' }),
+    'retention.tab-names': setting.duration({ default: '400d', min: '30d', max: '3650d', units: DAYS, change, audience: 'public', quotable: true, onChange: 'confirm' }),
   }),
 
   records: defineRecords('bar', {
@@ -54,6 +61,7 @@ export default defineModule({
     'product-preset': { table: 'bar_product_presets' },
     'opening': { table: 'bar_openings', owner: 'opened_by' },
     'sale': { table: 'bar_sales', owner: 'sold_by' },
+    'tab': { table: 'bar_tabs', parent: 'bar.outlet', owner: 'holder_account' },
     'age-check': { table: 'bar_age_checks', owner: 'by' },
     'register-review': { table: 'bar_register_reviews', owner: 'reviewed_by' },
   }),
@@ -87,6 +95,8 @@ export default defineModule({
     // Bar sales: reading them, and asking for a refund of one (approval and sending are Payments').
     'sale.view': ability(),
     'sale.refund': ability({ implies: ['sale.view'] }),
+    // Open a floating bar tab and add sales to tabs at the till.
+    'tab.open': ability({ on: 'bar.outlet' }),
     'age-check.view': ability(),
     'age-check.review': ability({ implies: ['age-check.view'] }),
     // Record and check allergens against labels. Everyone who sells reads them on the till.
@@ -139,6 +149,19 @@ export default defineModule({
       chart: 'bar',
       ability: 'bar.report.view',
       order: 10,
+    }, {
+      // Bar sales by category for a month (BAR-42); any of the bar's keys can be chosen instead.
+      id: 'bar.sales',
+      label: 'bar.ready-made.sales',
+      description: 'bar.ready-made.sales.description',
+      area: 'bar',
+      scope: 'none',
+      period: 'last-month',
+      breakdown: 'bar.category',
+      figures: ['bar.takings', 'bar.items-sold'],
+      chart: 'bar',
+      ability: 'bar.report.view',
+      order: 20,
     }],
     // The bar's line of the privacy notice's "what we hold" table (/policies/privacy).
     'core.privacy-record': [
@@ -200,7 +223,7 @@ export default defineModule({
     'payments.settlement': [{ id: 'bar' }],
     'payments.desk-basket': [{ id: 'bar' }],
     // Practice mode (BAR-59): the till on a stocked bar outlet, with a float and the practice card reader.
-    // Bar tabs are not built yet, so the spec's tab task waits for them.
+    // Settling a tab is not built yet, so the tab task is opening one and adding a drink to it.
     'core.practice-scenario': [{
       id: 'bar.till',
       version: 1,
@@ -211,10 +234,11 @@ export default defineModule({
       samples: ['core.tonight', 'payments.float', 'bar.stocked'],
       start: '/live/till',
       routes: ['/live/till'],
-      abilities: ['payments.session.open', 'payments.session.view', 'payments.attempt.attest', 'bar.sale.sell', 'bar.opening.manage'],
+      abilities: ['payments.session.open', 'payments.session.view', 'payments.attempt.attest', 'bar.sale.sell', 'bar.opening.manage', 'bar.tab.open'],
       tasks: [
         { id: 'recipe-drink', label: 'bar.practice.recipe-drink' },
         { id: 'refuse-age', label: 'bar.practice.refuse-age', when: 'ageCheck' },
+        { id: 'tab-drink', label: 'bar.practice.tab-drink', when: 'tabs' },
       ],
     }],
     'core.practice-sample': [{ id: 'bar.stocked', file: 'stocked' }],
@@ -236,7 +260,20 @@ export default defineModule({
       { id: 'bar.price-list', file: 'price-list' },
       { id: 'bar.choice-group', file: 'choice-group' },
       { id: 'bar.sale', file: 'sale' },
+      { id: 'bar.stock-item', file: 'stock-item' },
+      { id: 'bar.tab', file: 'tab' },
     ],
+    // Where people look (BAR-45): a performance's Bar tab, Front of house's figure and night report
+    // section, the command palette, and four health checks.
+    'core.record-tab': [{ id: 'bar.performance', record: 'core.performance', ability: 'bar.report.view', onRecord: true, component: 'BarPerformanceTab', order: 60 }],
+    'front-of-house.tonight-figure': [{ id: 'bar.takings', file: 'takings' }],
+    'front-of-house.report-section': [{ id: 'bar.bar', file: 'bar' }],
+    'core.search-source': [
+      { id: 'bar.products', record: 'bar.product', ability: 'bar.product.manage', route: '/api/bar/search/products', shells: ['console'] },
+      { id: 'bar.stock-items', record: 'bar.stock-item', ability: 'bar.stock.view', route: '/api/bar/search/stock-items', shells: ['console'] },
+      { id: 'bar.sales', record: 'bar.sale', ability: 'bar.sale.view', route: '/api/bar/search/sales', shells: ['console'] },
+    ],
+    'core.health-check': ['stock-levels', 'payments-waiting', 'openings-left-open', 'unpriced'].map(file => ({ id: `bar.${file}`, file })),
     // The console's Bar group for everyday work; set-up screens are tabs of the bar's page in Admin.
     // Sizes on sale whose labels are not all read, as a card on the console home for whoever records allergens.
     // A refusals register not signed within bar.age-check.review-every, as an overdue card for whoever may sign it.
@@ -257,6 +294,8 @@ export default defineModule({
       // Bar sales also closes an outlet's opening (S5), so whoever may do either finds it.
       { id: 'bar.sales', menu: 'console', group: 'bar', section: 'everyday', to: '/console/bar/sales', match: '/console/bar/sales', icon: 'i-lucide-receipt', ability: ['bar.sale.view', 'bar.opening.manage'], order: 15 },
       // Stock is one screen with tabs: levels, deliveries and counts, each for whoever may open it.
+      // Takings by payment method against the ledger (BAR-42), for whoever reads the bar's reports.
+      { id: 'bar.takings', menu: 'console', group: 'bar', section: 'everyday', to: '/console/bar/takings', icon: 'i-lucide-scale', ability: 'bar.report.view', order: 20 },
       { id: 'bar.stock-levels', menu: 'console', group: 'bar', section: 'everyday', to: '/console/bar/stock', match: '/console/bar/stock', icon: 'i-lucide-package', ability: 'bar.stock.view', order: 25 },
       // Products holds the choices that products share, as a section at its foot.
       { id: 'bar.products', menu: 'admin', group: 'modules', to: '/admin/modules/bar/products', match: '/admin/modules/bar/products', icon: 'i-lucide-wine', ability: 'bar.product.manage', order: 10 },

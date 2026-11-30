@@ -5,7 +5,7 @@
 <script setup lang="ts">
 import { watchDebounced } from '@vueuse/core'
 
-type State = 'open' | 'awaiting_payment' | 'paid' | 'void'
+type State = 'open' | 'awaiting_payment' | 'on_tab' | 'paid' | 'void'
 interface Opening { id: string, outlet: string, operatingDay: string, state: 'open' | 'closed', openedAt: number, closedAt: number | null, paidMinor: number, sales: number, waiting: number, unpaid: number }
 interface Row { reference: string, at: number, outlet: string, items: number, totalMinor: number, refundedMinor: number, state: State }
 
@@ -69,7 +69,7 @@ async function close(o: Opening) {
   }
 }
 
-const states: State[] = ['paid', 'awaiting_payment', 'open', 'void']
+const states: State[] = ['paid', 'awaiting_payment', 'on_tab', 'open', 'void']
 const stateLabel = (s: State) => t(`bar.screens.sales.state.${s}`)
 const tone = (s: State) => s === 'paid' ? 'success' as const : s === 'void' ? 'neutral' as const : 'warning' as const
 const outletItems = computed(() => [{ value: ALL, label: t('bar.screens.sales.every-outlet') }, ...(data.value?.outlets ?? []).map(o => ({ value: o.id, label: o.name }))])
@@ -99,6 +99,7 @@ const columns = computed(() => [
         :name="closerOnly ? openingName(o) : o.outlet"
         :description="describe(o)"
         :muted="o.state === 'closed'"
+        :to="closerOnly ? undefined : `/console/bar/sales/openings/${o.id}`"
       >
         <StatusBadge
           :tone="o.state === 'open' ? 'success' : 'neutral'"
@@ -175,6 +176,13 @@ const columns = computed(() => [
       class="mb-4 text-sm text-muted"
     >
       {{ openingName(chosen) }}: {{ describe(chosen) }}
+      <ULink
+        v-if="!closerOnly"
+        :to="`/console/bar/sales/openings/${chosen.id}`"
+        class="ms-2 text-primary"
+      >
+        {{ t('bar.screens.opening.summary') }}
+      </ULink>
     </p>
     <DataBoundary
       v-if="!closerOnly"
