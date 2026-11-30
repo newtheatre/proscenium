@@ -327,6 +327,11 @@ export default defineModule({
     'companies.guest-issuer': [{ id: 'box-office', file: 'box-office' }],
     // A performance with bookings is not cancelled, rescheduled or moved until someone decides what happens to them.
     'core.change-guard': [{ id: 'box-office' }],
+    // N7: who booked, for a notice from Communications about a performance or a production.
+    'communications.audience-source': [
+      { id: 'box-office.ticket-holders-of-performance', file: 'ticket-holders-of-performance' },
+      { id: 'box-office.ticket-holders-of-production', file: 'ticket-holders-of-production' },
+    ],
     'core.change-impact': [{ id: 'box-office' }],
     // The booking button on the public pages: on sale, a few left, sold out, not yet, or closed.
     'core.booking-action': [{ id: 'box-office' }],

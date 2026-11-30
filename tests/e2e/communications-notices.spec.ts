@@ -1,5 +1,5 @@
-// Communications' notices (S2, S4, S5; COM-12, COM-15, COM-20) in a real browser: the list, the New
-// notice window's inline checks, the editor with core's live preview and its checks, and the send step.
+// Communications' notices (S2, S4, S5; COM-12, COM-15, COM-20, COM-21) in a real browser: the list, the
+// New notice window's checks, the editor with core's live preview, the send step and a production's Messages tab.
 import { test, expect, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
@@ -10,6 +10,7 @@ const as = (actor: object) => ({ extraHTTPHeaders: { 'x-test-actor': JSON.string
 const shots = process.env.SHOTS_DIR
 const name = `Doors late ${RUN}`
 let campaignId = ''
+let productionId = ''
 
 async function visit(page: Page, url: string) {
   await page.goto(url)
@@ -33,6 +34,7 @@ test.beforeAll(async ({ playwright }) => {
   const api = await playwright.request.newContext({ baseURL: 'http://localhost:8788', ...as(owner) })
   expect((await api.put('/api/core/modules/communications', { data: { on: true } })).status()).toBe(200)
   const production = (await (await api.post('/api/core/productions', { data: { title: `The Noticed Play ${RUN}`, kind: 'own' } })).json()).id as string
+  productionId = production
   await api.dispose()
   const staff = await playwright.request.newContext({ baseURL: 'http://localhost:8788', ...as(sender) })
   const made = await staff.post('/api/communications/campaigns', { data: { name, source: 'communications.production-team', params: { production }, reason: 'schedule' }, headers: { 'idempotency-key': crypto.randomUUID() } })
@@ -84,6 +86,18 @@ test.describe('someone sending a notice', () => {
     await expect(dialog.getByRole('button', { name: 'Schedule for 0 people' })).toBeVisible()
     await noViolations(page)
     await shot(page, 'notice-send')
+  })
+
+  test('starts a notice from a production\'s Messages tab', async ({ page }) => {
+    await visit(page, `/console/programme/productions/${productionId}`)
+    await page.getByRole('tab', { name: 'Messages' }).click()
+    await expect(page.getByRole('link', { name: new RegExp(name) })).toBeVisible()
+    await page.getByRole('button', { name: 'New notice' }).click()
+    const dialog = page.getByRole('dialog', { name: 'New notice' })
+    await expect(dialog.getByText('Who it goes to', { exact: true })).toBeVisible()
+    await expect(dialog.getByRole('combobox').first()).toBeVisible()
+    await noViolations(page)
+    await shot(page, 'notice-from-production')
   })
 
   test('fits a phone', async ({ page }) => {

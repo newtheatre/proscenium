@@ -14,9 +14,15 @@ const { data } = await useAPI<{ sources: SourceOption[] }>(props.notices ? '/api
 const sources = computed(() => (data.value?.sources ?? []).filter(s => props.notices || s.side === props.side))
 const items = computed(() => sources.value.map(s => ({ value: s.key, label: t(s.label) })))
 const chosen = computed(() => sources.value.find(s => s.key === sourceKey.value))
-// The menu speaks undefined for nothing chosen; the form keeps null.
-const picked = computed({ get: () => sourceKey.value ?? undefined, set: (v: string | undefined) => { sourceKey.value = v ?? null } })
-watch(sourceKey, () => { params.value = {} })
+// The menu speaks undefined for nothing chosen; the form keeps null. Choosing another source clears
+// the parameters; a key set from outside, with its parameters, keeps them.
+const picked = computed({
+  get: () => sourceKey.value ?? undefined,
+  set: (v: string | undefined) => {
+    if ((v ?? null) !== sourceKey.value) params.value = {}
+    sourceKey.value = v ?? null
+  },
+})
 const setParam = (name: string, value: string | number | null | undefined) => { params.value = { ...params.value, [name]: value ?? '' } }
 const label = (name: string) => te(`communications.sources.parameters.${name}`) ? t(`communications.sources.parameters.${name}`) : name
 </script>

@@ -92,8 +92,8 @@ Every source known on 16 November 2026. Communications declares the first six it
 | Holders of a role | `communications.role-holders` | Communications | members | No | Accounts with a live grant, read from identity's service for the holders of a role |
 | Holders of an ability on a record | `communications.ability-holders` | Communications | members | No | Accounts, read from identity's service for the holders of an ability |
 | Everyone who is a member | `communications.members` | Communications | members | No | Accounts for whom core's fact `core.member` is true |
-| Ticket holders for a performance | `box-office.ticket-holders-of-performance` | Box office | audience | Yes | Accounts. Confirmed or reserved orders; cancelled and expired left out |
-| Ticket holders for a production | `box-office.ticket-holders-of-production` | Box office | audience | Yes | Accounts |
+| Ticket holders for a performance | `box-office.ticket-holders-of-performance` | Box office | audience | Yes | Accounts. Confirmed or reserved orders with a live line; cancelled and expired left out. Needs `box-office.order.sell` on the performance |
+| Ticket holders for a production | `box-office.ticket-holders-of-production` | Box office | audience | Yes | Accounts, the same over all its performances. Needs `box-office.order.sell` on the production |
 | Booked in the last N months | `box-office.booked-recently` | Box office | audience | No | Accounts. N is capped by order retention |
 | Waiting list for a performance | `box-office.waiting-list-of-performance` | Box office | audience | Yes | Email subjects |
 | Current members by type; lapsed members | to come | Membership | members | Yes; No | Expected |
@@ -117,8 +117,8 @@ A content block a body may use: a name, its properties, an email rendering and a
 | core.file-access | Core | Import files: readable with `communications.subscriber.import` on the list |
 | The manifest's `menu` field (a field, not a point) | Foundations | One console group: Notices and Lists in the first release, Mailings and Mailing templates later. Account and members' shells: none of its own (see `core.account-section`) |
 | core.account-section | Interface | "Mailing lists" on the preferences page of each side |
-| core.record-tab | Interface | "Mailings" on an account's console record: subscriptions and consent history. "Messages" on a performance and a production: notices about it |
-| core.home-card | Interface | Scheduled and sending campaigns, for holders of `communications.campaign.read` |
+| core.record-tab | Interface | "Mailings" on an account's console record: subscriptions and consent history. "Messages" on a production: notices about it and its performances (a performance has no record page yet) |
+| core.home-card | Interface | Scheduled and sending campaigns, for holders of `communications.campaign.read`, counted by `core.count` `communications.going-out` |
 | core.quick-action | Interface | "New notice"; later, "New mailing" |
 | core.search-source | Interface | Lists and campaigns by name |
 | core.public-component | Core | `CommunicationsSignup`: a sign-up box for one or more named lists |

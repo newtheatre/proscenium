@@ -156,3 +156,7 @@ export interface NoticeLine {
 
 /** S2's preview: what core would send, and the checks the words fail now. */
 export interface NoticePreview { subject: string, html: string, text: string, inbox: string, problems: string[] }
+
+/** COM-21: one way to start a notice from a production's Messages tab; `startsAt` names a performance. */
+export interface NoticeChoice { sourceKey: string, label: string, params: Record<string, string>, startsAt: number | null }
+export interface ProductionMessages { notices: NoticeLine[], canSend: boolean, choices: NoticeChoice[] }
