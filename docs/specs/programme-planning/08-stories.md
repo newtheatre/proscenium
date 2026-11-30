@@ -181,6 +181,20 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - **Shortening.** The setting is `onChange: confirm`, so the settings page asks again before saving, and the next run deletes by the new period.
 - **Not yet:** the confirmation says what will change but not how many entries will go; that needs a way for a setting to state its consequence, which the kit does not have yet.
 
+## As built: the call page and offered slots, screens 7 and 8 (29 November 2026)
+
+- **`/console/programme/<season>/call`**, "Call and slots", reached from the plan's overview by holders of `plan.manage`. Its first section is the call form: forms' own slot control (`FormsSlotForms`, slot `programme-planning.call`, the season as subject), or, while Forms is off, a line saying to turn it on. Its second is the offered slots.
+- **An offered slot** (part 2's `offered_slots`) has a name, a space on the board, a first and last day inside the plan's dates, start times on chosen weekdays as core's run presets hold them, and how many entries it takes (1 to 20). `GET /api/programme-planning/plans/<id>/slots` (`plan.view`) lists them with the count of performances each gives and how many entries are placed in it, the board's spaces, core's run presets (now exported by core's services as `listRunPresets` and `theatreRunPreset`), and whether forms is on. `POST`, `PATCH .../slots/<slot>` and `DELETE` (`plan.manage`) carry the board's version (P8).
+- **Refusals:** a name the plan already has (`programme-planning.slot.label-taken`), days outside the plan (`.dates`), a pattern giving no performances (`.empty`), a space not in use or not performable (`.space`). A slot's space, days and times stay while a show is placed in it (`.in-use`); its name and how many it takes still change, never below what it holds (`.takes`). Deleting is refused while a show is placed in it, and takes the entries' choices of it; a pencil in it keeps its place.
+- **The editor (screen 8)** is a dialogue rather than a side panel, as the module's other editors are. A new slot starts as the plan's first week with the theatre's usual run preset, and says how many performances its days and times give as they change.
+- **Not yet:** dropping an entry on a slot (P4, with the Season view), and proposers choosing slots in the call.
+
+## As built: drop-ins, PP-19 (29 November 2026)
+
+- **The shape.** An entry runs "At set times" (`timed`, the default) or as a "Drop-in across opening hours" (`drop-in`), chosen when it is added and changed on its details. A drop-in needs no running time, so the dialogs hide that field for it, and the tray lets it be dragged without one.
+- **Placing and pencilling (P3).** Dropped on the board, a drop-in's performance or pencil runs from the plan's opening to its closing on the board day that contains the drop, whatever time it landed on, and its core performance has shape `drop-in`. Moved, it snaps to the new day's opening hours. It counts as using the space for that whole time, so other placements clash with it as usual.
+- **Not yet:** placing a drop-in in an offered slot, which comes with the slots work.
+
 ## As built: the entries list's warnings and collection filters, screen 5 (29 November 2026)
 
 - **Has warnings.** Yes lists the entries with a draft placement that will not publish or asks for a look (a hard warning, or a soft one not acknowledged), worked out as the publish review does from the board's occupancy; No lists the rest. The warnings are only read when the filter is on, since they are not stored.
