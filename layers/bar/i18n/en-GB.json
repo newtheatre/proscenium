@@ -141,5 +141,7 @@
   "bar.report.refusals": "Sales refused at the bar",
   "bar.records.product": "Bar products",
   "bar.records.stock-item": "Stock items",
-  "bar.records.sale": "Bar sales"
+  "bar.records.sale": "Bar sales",
+  "bar.ready-made.sales": "Bar sales",
+  "bar.ready-made.sales.description": "Bar takings and items sold by category for last month; choose any other bar breakdown."
 }
