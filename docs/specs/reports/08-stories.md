@@ -107,6 +107,16 @@ seats add up across its performances; `orders` and `bookers` are in, as the inte
 `layers/box-office/tests/integration/figures.test.ts` proves the money matches `productionStatement`
 to the penny.
 
+REP-21 is built in Bar: figures `bar.takings` (money) and `bar.items-sold` in
+`layers/bar/server/contributions/core.measure/`, ability `bar.report.view` on a production (the
+treasurer's role template holds it). Both read paid sales less refunds that went through, on the
+opening's operating day; an opening at no performance answers `none` for the show's keys. They break
+down and filter by `bar.outlet`, `bar.category` and `bar.price-list` as well as the performance keys.
+The ready-made report "Bar and tickets" (area bar, scope production) sets takings and items sold beside
+tickets sold and admitted, by performance. Deviations: the ability is granted on a production only, not
+on an outlet, because a figure's scope is a production, season or venue; `wastage-value` and `tabs-owed`
+wait for a stock valuation and for floating tabs. See `layers/bar/tests/integration/figures.test.ts`.
+
 REP-04 is built as the `reports` module (`layers/reports/`), with abilities `reports.report.view` and
 `reports.people.view` (privileged, audit `read`, implies the first) and the data point
 `reports.report`. A ready-made report names its area, scope kind (none, season, production or venue),
