@@ -509,6 +509,13 @@
   "elections.practice.motion-text": "That the society adopts the revised constitution circulated with the notice.",
   "elections.practice.hands": "Thanks to the committee",
   "elections.practice.hands-text": "That the meeting thanks the outgoing committee for its work.",
+  "elections.measures.ballots-cast": "Papers cast",
+  "elections.measures.ballots-cast.help": "Papers cast in each election, online and in person, counted in the period its voting closes in.",
+  "elections.measures.eligible-voters": "Entitled to vote",
+  "elections.measures.eligible-voters.help": "Those entitled to vote: now while voting is open, and as counted when it closed after that.",
+  "elections.measures.turnout": "Turnout",
+  "elections.measures.turnout.help": "Papers cast as a share of those entitled to vote.",
+  "elections.report-keys.election": "Election",
   "elections.on-register.staff": "This person is on the register of an election that is not yet final. Their erasure runs once it is final, so turnout cannot change under the count.",
   "elections.on-register.person": "You are on the register of an election that is not yet final. Your account will be erased once its results are final."
 }

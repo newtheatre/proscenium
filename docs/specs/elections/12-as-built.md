@@ -270,3 +270,22 @@ The gate's screens use the kit's page types, and every refusal a voter or candid
 ### Still to come
 
 The four-step wizard for screen 13 (electorate and register mode, contests and officials as steps), the register tab (14c), challenges, making final and voiding on the results tab, the elections index (screen 1), nominating someone else and answering a request (screens 4 and 5), the count stages page (screen 10), the meeting desk (screen 15), reordering contests by drag and drop, and notices (EL-22) with the first-release stories.
+
+## Turnout for Reports (EL-33)
+
+Elections adds three figures to Reports (`core.measure`), each broken down by election (the `elections.election` key) or by month, or as one total:
+
+| Figure | Id | What it counts |
+| --- | --- | --- |
+| Papers cast | `elections.ballots-cast` | Those on the register marked voted, online and in person |
+| Entitled to vote | `elections.eligible-voters` | Those entitled: the count taken at the close once voting has closed, and the live register while it is open |
+| Turnout | `elections.turnout` | Papers cast as a share of those entitled |
+
+An election counts in the period its voting closes in, from voting onwards; drafts, cancelled and voided elections are left out. Only whoever may see elections (`elections.election.view`) can read the figures.
+
+**The minimum group.** If any election in the answer has fewer voters than `elections.secrecy.minimum-group`, the whole answer is unsupported rather than that row alone, because the total and the other rows would give the small group away by subtraction.
+
+### Where this differs
+
+- **No committee-year breakdown.** The spec's tab 4 groups by committee year, but no module yet supplies the values of a `committee-year` key to Reports, so month and election are offered instead. Adding it needs the key from Governance first.
+- **No scope.** The figures are the whole theatre's; a scoped question answers unsupported.

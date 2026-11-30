@@ -1,5 +1,5 @@
-<!-- A party's standing terms (IE-29): days to pay, a reference printed on every invoice, reminders, the VAT
-     rate a new line starts on while registered, and for a person the address invoices print. -->
+<!-- A party's standing terms (IE-29): days to pay, a reference printed on every invoice, reminders, the
+     expense account and VAT rate a new line starts on, and for a person the address invoices print. -->
 <script setup lang="ts">
 const props = defineProps<{ module: 'companies' | 'core', partyId: string }>()
 const { t } = useT()
@@ -11,6 +11,10 @@ const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 const taxItems = computed(() => [
   { value: null, label: t('invoicing.screens.party.tax-default') },
   ...(data.value?.taxCodes ?? []).map(c => ({ value: c.code, label: c.label })),
+])
+const accountItems = computed(() => [
+  { value: null, label: t('invoicing.screens.party.account-none') },
+  ...(data.value?.expenseAccounts ?? []).map(a => ({ value: a.id, label: a.code ? `${a.code} ${a.name}` : a.name })),
 ])
 
 async function submit() {
@@ -63,6 +67,17 @@ async function submit() {
         <UInput
           v-model="form.standingReference"
           :maxlength="60"
+        />
+      </UFormField>
+      <UFormField
+        name="defaultAccountId"
+        :label="t('invoicing.screens.party.account')"
+        :help="t('invoicing.screens.party.account-help')"
+      >
+        <USelectMenu
+          v-model="form.defaultAccountId"
+          :items="accountItems"
+          value-key="value"
         />
       </UFormField>
       <UFormField

@@ -8,6 +8,8 @@ export interface DraftChoices {
   taxCodes: { code: string, label: string, rateBp: number }[]
   defaultTaxCode: string
   taxNumberSet: boolean
+  /** Whether Companies is on, so a company may be the party. */
+  companies?: boolean
 }
 export interface LineForm { key: string, description: string, quantity: number, unitMinor: number | null, accountId: string | undefined, taxCode: string | undefined }
 export interface SavedLineBase { description: string, quantityMilli: number, unitMinor: number, accountId: string | null, taxCode: string }
