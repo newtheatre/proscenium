@@ -5,6 +5,7 @@ import { all, first, newId, nowMs, theatreTimeZone, useSetting, wordsFrom } from
 import type { UnitView } from '#kit'
 import { notify, shortHash } from '#modules/core'
 import catalogue from '../i18n/en-GB.json'
+import { inUse } from './people'
 import type { NoticeKind } from '../shared/plans'
 
 const say = wordsFrom(catalogue)
@@ -53,11 +54,12 @@ async function linesFor(slots: Slot[], opening: boolean): Promise<NoticeLine[]> 
   return Promise.all(shown.map(async s => ({ now: s.state === 'scheduled' ? await words(s.spaceId, s.startsAt, s.endsAt) : null, was: opening ? null : await was(s.told) })))
 }
 
-/** N2 as far as it is built: the applicant, while their account stands. Contacts come with the entry's people. */
+/** N2 as far as it is built: the applicant and the entry's contacts still told, each once, while their account stands. */
 async function recipientsOf(entryId: string): Promise<{ accountId: string, name: string | null }[]> {
-  const row = await first<{ accountId: string, name: string | null }>(`SELECT a.id AS accountId, a.name FROM programme_planning_entries e JOIN core_accounts a ON a.id = e.applicant_account_id
-    WHERE e.id = ? AND a.anonymised_at IS NULL`, entryId)
-  return row ? [row] : []
+  return all<{ accountId: string, name: string | null }>(`SELECT a.id AS accountId, a.name FROM core_accounts a
+    WHERE a.anonymised_at IS NULL AND a.id IN (SELECT applicant_account_id FROM programme_planning_entries WHERE id = ?1
+      UNION SELECT ep.account_id FROM programme_planning_entry_people ep WHERE ep.entry_id = ?1 AND ep.role = 'contact' AND ep.told = 1 AND ${inUse('ep')})
+    ORDER BY lower(a.name), a.id`, entryId)
 }
 
 /** N1, N3: every accepted entry of the plan owed a notice, with what it would say. */

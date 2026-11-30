@@ -7,6 +7,7 @@ import { listTerms } from '#modules/core'
 import { ENTRY_KINDS, ENTRY_LIMITS, NEED_LEVELS, RIGHTS, TECH_NEED, WINDOW_KINDS } from '../shared/plans'
 import type { EntryDetail } from '../shared/entry'
 import { entryWindows } from './db/schema'
+import { peopleOf } from './people'
 
 export const entryPatch = z.object({
   title: z.string().trim().min(1).max(ENTRY_LIMITS.title).optional(),
@@ -55,7 +56,7 @@ export async function entryDetail(actor: Actor, id: string | undefined): Promise
     ORDER BY startsAt`, found.id, found.id)
   const manage = (await can(actor, 'programme-planning.entry.manage', ['programme-planning.entry', found.id])).allowed
   const options = manage ? (await listTerms(TECH_NEED)).map(t => ({ id: t.id, label: t.label })) : []
-  return { entry, windows, needs, placed, may: { manage: manage && (found.state === 'candidate' || found.state === 'accepted') }, needOptions: options }
+  return { entry, windows, needs, people: await peopleOf(found.id), placed, may: { manage: manage && (found.state === 'candidate' || found.state === 'accepted') }, needOptions: options }
 }
 
 function open(found: Found): void {

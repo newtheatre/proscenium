@@ -1,5 +1,5 @@
 // Screen 6's read of one entry.
-import type { EntryKind, EntryState, NEED_LEVELS, RIGHTS, WINDOW_KINDS } from './plans'
+import type { EntryKind, EntryState, NEED_LEVELS, PersonRole, RIGHTS, WINDOW_KINDS } from './plans'
 
 export type WindowKind = typeof WINDOW_KINDS[number]
 export type NeedLevel = typeof NEED_LEVELS[number]
@@ -24,6 +24,8 @@ export interface EntryDetail {
   }
   windows: { id: string, kind: WindowKind, startsAt: number, endsAt: number }[]
   needs: { termId: string, label: string, level: NeedLevel }[]
+  /** Its contacts, told about its slots while `told`, and members (N2, W7). */
+  people: { accountId: string, name: string | null, role: PersonRole, told: boolean }[]
   /** Its placements and pencils, soonest first; a pencil's state is its option, such as `option-2`. */
   placed: { kind: 'placement' | 'pencil', id: string, space: string, startsAt: number, endsAt: number, state: string }[]
   may: { manage: boolean }
