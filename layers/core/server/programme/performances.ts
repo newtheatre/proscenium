@@ -12,6 +12,7 @@ import { checkDropIn, checkTimes, noClash, runGuards, spaceFits, turnaroundMs, w
 import { instantOfLocal } from '#kit/clock'
 import { dayRule, operatingDayOf } from '../calendar'
 import { latecomerRule, type LatecomerRule } from '../../shared/latecomers'
+import type { VideoKind } from '../../shared/video'
 
 export { assertSpaceFree, changeImpact, firstRefusal, isSpaceFree, runGuards, noClash, spaceFits, turnaroundMs, whyNotFree } from './performances-checks'
 
@@ -43,6 +44,9 @@ export interface Performance {
   shape: PerformanceShape
   /** Whether the theatre runs the performance's space (R-36). Core treats both alike. */
   spaceManaged: boolean
+  /** A livestream or recording (C-64), with its kind; see performance-video.ts. */
+  videoUrl: string | null
+  videoKind: VideoKind | null
 }
 
 export interface PerformanceInput {
@@ -88,6 +92,8 @@ export interface PerformanceRow {
   completed_at: number | null
   shape: PerformanceShape
   space_managed: number
+  video_url: string | null
+  video_kind: VideoKind | null
 }
 
 /** The performance's space's managed, beside the performance's own columns. */
@@ -98,7 +104,7 @@ const toPerformance = (r: PerformanceRow): Performance => ({
   id: r.id, productionId: r.production_id, venueId: r.venue_id, spaceId: r.space_id, startsAt: r.starts_at, doorsAt: r.doors_at, endsAt: r.ends_at,
   operatingDay: r.operating_day, intervalCount: r.interval_count, intervalMinutes: r.interval_minutes, capacity: r.capacity, label: r.label, externalBookingUrl: r.external_booking_url,
   state: r.state, cancelledAt: r.cancelled_at, cancelReasonTermId: r.cancel_reason_term_id, cancelNote: r.cancel_note, completedAt: r.completed_at,
-  shape: r.shape,
+  shape: r.shape, videoUrl: r.video_url, videoKind: r.video_kind,
 })
 
 export const record = (id: string): ['core.performance', string] => ['core.performance', id]
