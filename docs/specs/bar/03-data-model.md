@@ -82,6 +82,7 @@ Registered with Foundations in the index in its part 4. All are time-sorted; non
 | bar\_recipe\_lines | `brcp` | bar\_sale\_reversals | `brev` |
 | bar\_age\_checks | `bage` | bar\_tabs | `btab` |
 | bar\_register\_reviews | `brrv` | bar\_stock\_levels | none: keyed by item and location |
+| bar\_sell\_overrides | `bsov` | | |
 
 ## What is sold
 
@@ -187,6 +188,18 @@ Trigger: a list with `percent_off` set may not have rows in `bar_prices`.
 | `opened_at`, `closed_at` | timestamp |  | internal | keep |  |
 
 Partial unique index on `outlet_id` where `state = 'open'`: an outlet has one open opening. Trigger: closed is final.
+
+### bar\_sell\_overrides (plain)
+
+**`bar_sell_overrides`**: realm operational; subject none. A seller allowed to sell for one opening without meeting the outlet's sell requirement (part 3, BAR-23). Added in the bar tabs migration so the bar needed one migration slot, not two.
+
+| Column | Type | Constraints | Class | On erasure | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `opening_id` | ref `bar_openings` | not null | internal | keep | The override lasts for this opening only |
+| `account_id` | account (actor, alias) | not null | internal | keep | The seller allowed |
+| `allowed_by` | account (actor, alias) | not null; never the seller (CHECK on stored ids, and the unit's guard by account scope) | internal | keep | Who allowed it; the audit names both |
+
+Unique on (`opening_id`, `account_id`).
 
 ### bar\_sales (guarded)
 
