@@ -65,11 +65,26 @@ export interface NominationView {
   state: NominationState
   rejectionReason: string | null
   name: string
+  supporters: SupporterLine[]
 }
 
-export interface MyNomination extends Omit<NominationView, 'name'> { electionId: string, contest: string, election: string }
+export type SupporterKind = 'proposer' | 'seconder'
+export interface SupporterLine { id: string, kind: SupporterKind, state: 'requested' | 'confirmed' | 'declined', name: string }
+export interface MyNomination extends Omit<NominationView, 'name'> { electionId: string, contest: string, election: string, proposersNeeded: number, secondersNeeded: number, photo: string | null }
+/** Screen 5: a request to propose or second, as the person asked sees it. */
+export interface SupportRequest {
+  id: string
+  kind: SupporterKind
+  state: SupporterLine['state']
+  ballotName: string
+  manifesto: string | null
+  contest: string
+  election: string
+  electionId: string
+  open: boolean
+}
 
-export interface Candidate { id: string, ballotName: string, manifesto: string | null }
+export interface Candidate { id: string, ballotName: string, manifesto: string | null, photo: string | null }
 
 export interface ElectionPage {
   election: Pick<ElectionView, 'id' | 'title' | 'notice' | 'state' | 'nominationsOpenAt' | 'nominationsCloseAt' | 'votingOpensAt' | 'votingClosesAt'>
@@ -84,7 +99,7 @@ export interface PaperContest {
   method: string
   seats: number
   options: string[]
-  candidates: { id: string, ballotName: string }[]
+  candidates: { id: string, ballotName: string, withdrawn: boolean }[]
 }
 
 export interface Paper { contests: PaperContest[], receipts: boolean }

@@ -1,6 +1,6 @@
 // EL-31 and EL-32: an erasure waits while its person is on the register of an election not yet final,
 // and then leaves counts, turnout and results true; the prune clears ballots, who voted and
-// unsuccessful manifestos once each retention period after final has passed.
+// unsuccessful manifestos and photos once each retention period after final has passed.
 import { describe, expect, it } from 'vitest'
 import { createUnit, newId, nowMs } from '#kit'
 import { eraseAccount, erasureHolds } from '../../../core/server/identity/erasure'
@@ -85,5 +85,19 @@ describe('the prune (EL-32)', () => {
 
     await pruneNow()
     expect(await rows('SELECT count(*) AS n FROM elections_log WHERE election_id = ? AND action = \'ballots-pruned\'', e.id)).toEqual([{ n: 1 }])
+  })
+
+  it('clears an unsuccessful candidate\'s photo with the manifestos, and keeps the winner\'s (EL-15)', async () => {
+    const e = await finalElection()
+    await rows('UPDATE elections_nominations SET manifesto = NULL WHERE id = ?', e.candidates.Lose)
+    const photo = (owner: string) => rows(`INSERT INTO core_files (id, object_key, owner_type, owner_id, slot, text_class, media_type, byte_size, sha256, access, state, created_at)
+      VALUES (?, ?, 'elections.nomination', ?, 'elections.candidate-photo', 'personal', 'image/png', 1, 'x', 'record', 'ready', ?)`, `fil_${owner}`, `files/${owner}`, owner, nowMs())
+    await photo(e.candidates.Win!)
+    await photo(e.candidates.Lose!)
+    await makeFinal(e.id, e.contests[0]!)
+    at(FINAL + YEAR + DAY)
+    await pruneNow()
+    expect(await rows('SELECT owner_id, state FROM core_files WHERE owner_type = \'elections.nomination\' AND owner_id IN (?, ?) ORDER BY owner_id = ?', e.candidates.Win, e.candidates.Lose, e.candidates.Lose))
+      .toEqual([{ owner_id: e.candidates.Win, state: 'ready' }, { owner_id: e.candidates.Lose, state: 'deleted' }])
   })
 })
