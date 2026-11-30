@@ -51,6 +51,8 @@ export default defineModule({
     ],
     // The coming week's performances, on the console home's grid.
     'core.home-figure': [{ id: 'core.performances', file: 'performances' }],
+    // REP-24: the programme's own figures for Reports; room use waits for Spaces' hours open.
+    'core.measure': ['performances-count', 'capacity-scheduled', 'minutes-performing'].map(file => ({ id: `core.${file}`, file })),
     // Practice mode's base sample sets (C-76): the people and tonight's show every scenario starts from.
     'core.practice-sample': [{ id: 'core.people', file: 'people' }, { id: 'core.tonight', file: 'tonight' }, { id: 'core.busy-day', file: 'busy-day' }],
     'core.account-notice': [...identity.identityContributions['core.account-notice']],

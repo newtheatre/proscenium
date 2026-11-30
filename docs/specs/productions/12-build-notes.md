@@ -188,7 +188,8 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
 - **The chase** (daily 10:00) tells a report's writer, or the production's stage management when no one
   has started it, once, on the day it falls due after `productions.reports.due-after`. The console list
   keeps showing it as late.
-- **Screens.** Core has no performance page, so S6 is Productions' own page,
+- **Screens.** S6 is the Show report tab on core's performance page
+  (`/console/programme/performances/<performance>`), and also its own page,
   `/console/programme/show-reports/<performance>`, reached from the production's Show reports tab
   (S5) and from Show reports (S8, outstanding and late). The workspace has a Show reports tab (S18)
   that opens a report in place. The facts reach a production's performances, so stage management
@@ -255,7 +256,8 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
   due sums the royalty fee lines not withdrawn, as the daily estimate leaves them; with performance it
   is each performance's royalty on the return, and the licensed figure is the figure the licence names,
   both from the sent return's snapshot once sent and from the live figures until then (PD-26).
-- Core has no performance record page yet, so the performance's Show report tab waits for one.
+- The performance's Show report tab is `core.record-tab` `productions.show-report` on `core.performance`,
+  under `productions.report.view`, showing the same report as S6's own page.
 ## Availability's groups (part 4)
 
 - **Three contributions** to `availability.group`, one prefix each:

@@ -18,7 +18,7 @@ export default defineModule({
   since: '0.1.0',
   stability: 'experimental',
   switchable: true,
-  uses: ['membership', 'governance', 'awards', 'communications', 'public-site'],
+  uses: ['membership', 'governance', 'awards', 'communications', 'public-site', 'reports'],
 
   // Part 6. An election copies what it needs when it is scheduled, so a change never moves one running.
   settings: defineSettings('elections', {
@@ -117,6 +117,9 @@ export default defineModule({
       { id: 'elections.nominations', home: 'console', ability: 'signed-in', component: 'ElectionsNominationsHomeCard', urgency: 'today', count: 'elections.nominations-waiting' },
       { id: 'elections.declare', home: 'console', ability: 'signed-in', component: 'ElectionsDeclareHomeCard', urgency: 'today', count: 'elections.ready-to-declare' },
     ],
+    // EL-33: turnout for Reports; a row under the minimum group is refused whole.
+    'core.measure': ['ballots-cast', 'eligible-voters', 'turnout'].map(file => ({ id: `elections.${file}`, file })),
+    'reports.key': [{ id: 'elections.election', file: 'election' }],
     'core.notification-type': noticeTypes,
     'core.file-slot': [{ id: 'elections.candidate-photo', owner: 'elections.nomination', ability: 'elections.election.run', accepts: ['png' as const, 'jpeg' as const, 'webp' as const], limit: 'core.files.image-limit', access: 'record' as const, textClass: 'personal' as const, clean: true }],
     'core.navigation': [

@@ -57,9 +57,9 @@ const take = (base: string, amountMinor = 5000) => req(manager, 'POST', `${base}
 const held = async (engagementId: string) => (await rows<{ n: number | null }>(`SELECT sum(e.amount_minor) AS n FROM finance_entries e JOIN finance_accounts a ON a.id = e.account_id
   WHERE a.system_key = 'companies.deposits-held' AND e.production_id = (SELECT production_id FROM companies_engagements WHERE id = ?)`, engagementId))[0]!.n
 
-async function approved(s: Awaited<ReturnType<typeof stage>>, depositKeptMinor: number) {
+async function approved(s: Awaited<ReturnType<typeof stage>>, depositKeptMinor: number, correctionReason?: string) {
   setClock(LATER)
-  const { settlementId } = (await req(manager, 'POST', `${s.base}/settlements`, { depositKeptMinor })).body
+  const { settlementId } = (await req(manager, 'POST', `${s.base}/settlements`, { depositKeptMinor, correctionReason })).body
   await req(manager, 'POST', `${s.base}/settlements/${settlementId}/propose`, {})
   await req(s.contact, 'POST', `${s.base}/settlements/${settlementId}/answer`, { answer: 'agreed', balanceMinor: -20000 })
   expect((await req(approver, 'POST', `/api/companies/settlements/${settlementId}/approve`, { balanceMinor: -20000 })).status).toBe(200)
@@ -127,6 +127,21 @@ describe('giving it back (M3)', () => {
     await approved(s, 5000)
     expect(await s.deposit()).toBe('kept')
     expect(await held(s.engagementId)).toBe(0)
+  })
+})
+
+describe('correcting what was kept (S10)', () => {
+  it('may change it while nothing has gone back, and holds the rest again', async () => {
+    const s = await stage()
+    await take(s.base)
+    await approved(s, 5000)
+    expect(await s.deposit()).toBe('kept')
+    await approved(s, 2000, 'Kept too much')
+    expect(await s.deposit()).toBe('held')
+    expect(await held(s.engagementId)).toBe(-3000)
+    expect((await req(manager, 'GET', `${s.base}/deposit`)).body).toMatchObject({ keptMinor: 2000, returnMinor: 3000 })
+    await req(manager, 'POST', `${s.base}/deposit/close`, { action: 'return', returnMinor: 3000 })
+    expect((await req(manager, 'POST', `${s.base}/settlements`, { depositKeptMinor: 1000, correctionReason: 'Again' })).body.code).toBe('companies.settlement.keep-fixed')
   })
 })
 

@@ -68,3 +68,19 @@ export const decideInput = z.object({
   decision: z.enum(['valid', 'rejected']),
   reason: z.string().trim().min(1).max(LIMITS.reason).nullable().optional(),
 }).refine(d => d.decision === 'valid' || !!d.reason, { path: ['reason'], message: 'Say why, for the nominee.' })
+
+export const challengeInput = z.object({ text: z.string().trim().min(1).max(LIMITS.challenge) })
+export const answerInput = z.object({
+  answer: z.enum(['dismiss', 'recount', 'void']),
+  reason: z.string().trim().min(1).max(LIMITS.reason).nullable().optional(),
+}).refine(a => a.answer === 'dismiss' || !!a.reason, { path: ['reason'], message: 'Say why; it is shown with a result set aside.' })
+export type AnswerInput = z.infer<typeof answerInput>
+
+export const papersInput = z.object({
+  papers: z.array(z.object({ choices: z.array(z.string().min(1).max(LIMITS.ref)).max(LIMITS.seats + 1), spoilt: z.boolean().default(false) })).min(1).max(LIMITS.papers),
+})
+export type PapersInput = z.infer<typeof papersInput>
+
+const hands = z.number().int().min(0).max(LIMITS.hands)
+export const tallyInput = z.object({ for: hands, against: hands, abstain: hands })
+export type TallyInput = z.infer<typeof tallyInput>

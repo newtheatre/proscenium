@@ -7,6 +7,7 @@ import type { Actor, UnitOfWork, UnitView } from '#kit'
 import { postEntries } from '#modules/finance'
 import type { EntryInput } from '#modules/finance'
 import { keptBySettlement } from './deposits'
+import { paidSigned, reverseCorrected } from './corrections'
 import { expectFigure } from './figures'
 
 export interface Settlement {
@@ -99,9 +100,10 @@ export async function approveSettlement(unit: UnitOfWork, actor: Actor, settleme
   })
   unit.audit({ action: 'state', record: ['companies.settlement', settlement.id], detail: { from: settlement.state, to: 'approved' } })
   unit.announce('companies.settlement.approved', { settlementId: settlement.id, engagementId: settlement.engagementId }, { record: ['companies.settlement', settlement.id] })
+  await reverseCorrected(unit, settlement.id)
   const postingId = await post(unit, settlement)
   keptBySettlement(unit, settlement.engagementId, await keptOn(settlement.id))
-  if (settlement.balanceMinor === 0) markPaid(unit, actor, settlement)
+  if (settlement.balanceMinor === await paidSigned(settlement.engagementId)) markPaid(unit, actor, settlement)
   return { postingId }
 }
 

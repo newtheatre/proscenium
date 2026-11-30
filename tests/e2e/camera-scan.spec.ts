@@ -262,7 +262,7 @@ test('the door keeps checking tickets offline from its copy, and sends what it a
     await page.getByRole('button', { name: 'Type a code or find someone' }).click()
     await box().fill('tkt.nokey.NOTACODE.c2lnbmF0dXJl')
     await box().press('Enter')
-    await expect(page.getByRole('status').filter({ hasText: 'Altered code' })).toBeVisible()
+    await expect(page.getByRole('status').filter({ hasText: 'Not a ticket for this theatre' })).toBeVisible()
     await context.setOffline(false)
     await expect(page.getByText(/waiting to send/)).toHaveCount(0, { timeout: 15_000 })
   }
