@@ -113,7 +113,7 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - **PP-12.** `POST /api/programme-planning/plans/<id>/pencils` pencils a candidate (`programme-planning.pencil.not-candidate` once decided; `.no-length` without a running time) in an active, performable space for its running time, with `option` 1 to 3; `PATCH` and `DELETE .../pencils/<pencil>` move it, keeping its length, and rub it out. Each carries the board's version (P8). A candidate in the tray drags onto a space as a pencil, or "Pencil in" from its menu; a pencil drags like a draft, and Move and Rub out sit in "Placed on this day". Pencils are drawn dotted, an option 2 or 3 labelled "Option 2".
 - Pencils reach everyone else through `core.space-busy` (kind `pencil`, yielding), so core, Spaces' calendar and Rehearsals' planner show "Pencilled" and are never stopped by one; the entry's title shows only to holders of `entry.view` on its plan. Only candidates' pencils are offered.
 - **E4 to E7.** Accepting turns the entry's option-1 pencils (not line-up ones) into draft performances of the new production in the same unit, and every pencil of the entry goes; declining and withdrawing rub them all out.
-- **Not yet:** pencils into a line-up (PP-18) and into an offered slot (PP-17); warnings on pencils.
+- **Not yet:** pencils into an offered slot (PP-17); warnings on pencils. Pencils into a line-up came later, below.
 
 ## As built: planning spaces, PP-23 (29 November 2026)
 
@@ -198,11 +198,17 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 ## As built: line-ups, PP-18 (29 November 2026)
 
 - **Adding an act (P5).** "Add to a line-up" on an accepted entry in the tray asks which of the day's performances it joins ("Line-up of"), then adds it at the end of that performance's line-up through core's `addLineUpItem`, linked to the entry's production. The entry gets a placement row on the host with `line_up_item_id` set, which counts toward the performances it wants (`POST /api/programme-planning/plans/<id>/line-ups`, with the board's version).
-- **Refusals.** A candidate is refused (`programme-planning.placement.not-accepted`); a host outside the plan's season or cancelled is not found (`programme-planning.line-up.host`); a show cannot join its own performance's line-up (`programme-planning.line-up.own`); core refuses a production already in the line-up.
+- **Refusals.** A declined or withdrawn entry is refused (`programme-planning.placement.not-accepted`), and a candidate is pencilled instead (below); a host outside the plan's season or cancelled is not found (`programme-planning.line-up.host`); a show cannot join its own performance's line-up (`programme-planning.line-up.own`); core refuses a production already in the line-up.
 - **On the board.** A host's block says how many of the plan's acts it holds, and its row in "Placed on this day" names them, each with "Take <act> out of the line-up" (`DELETE .../line-ups/<item>`), which removes the core item and the placement together (I-12).
 - **Going with the host.** Removing a draft host removes its acts' placement rows, and core's items go with the performance. Withdrawing an act takes it out of every line-up it was in, even a scheduled host's.
 - **Kept apart.** Line-up rows are left out of everything read one row per performance: moving and removing placements, publishing's drafts, warnings and the board's own blocks.
-- **Not yet:** dropping an entry on a block to add it (after the Season view work lands, it shares the drag code); telling an act taken out of a line-up it was told of; pencilling a candidate into a line-up (`line_up_of`).
+- **Not yet:** dropping an entry on a block to add it (after the Season view work lands, it shares the drag code); telling an act taken out of a line-up it was told of.
+
+## As built: pencils in a line-up, PP-18 (30 November 2026)
+
+- **Pencilling (P1, P5).** "Pencil into a line-up" on a candidate asks which of the day's performances, as adding an act does, and the same `POST .../line-ups` makes a pencil with `line_up_of` set to the host instead of a core line-up item; it answers `{ pencilId }`. The pencil copies the host's space and times, and the entry's page shows "Pencilled into a line-up" at the host's current time. The same candidate twice in one line-up is refused (`programme-planning.line-up.pencilled`).
+- **Taking no space.** A line-up pencil is left out of `core.space-busy`, since its host already holds the space, so it draws no block of its own. The host's row in "Placed on this day" names it as "<act> (pencilled)" after the acts, with "Rub <act> out of the line-up". It cannot be moved (`programme-planning.pencil.in-line-up`).
+- **E4.** Accepting the candidate adds an act to each option-1 line-up pencil's host that is not cancelled, with its placement row, in the same unit; then every pencil goes. Removing a draft host rubs out the pencils in its line-up.
 
 ## As built: telling acts in a line-up, N7 (30 November 2026)
 
