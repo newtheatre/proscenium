@@ -309,6 +309,12 @@ export async function movementsOf(sold: { locationId: string, soldBy: string, li
   return out
 }
 
+/** A basket written in this batch takes its stock from its outlet's location, if it has one. */
+export async function moveForBasket(unit: UnitView, basket: { outletId: string, lines: SoldLine[], picks: SoldPick[] }, by: string, at: number): Promise<void> {
+  const place = await first<{ location_id: string | null }>('SELECT stock_location_id AS location_id FROM bar_outlets WHERE id = ?', basket.outletId)
+  if (place?.location_id) writeMovements(unit, await movementsOf({ locationId: place.location_id, soldBy: by, lines: basket.lines, picks: basket.picks }), at)
+}
+
 /** Called in the batch that marks the sale paid. */
 export async function moveForSale(unit: UnitView, saleId: string): Promise<void> {
   writeMovements(unit, await saleMovements(saleId), nowMs())

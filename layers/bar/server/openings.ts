@@ -4,13 +4,19 @@
 import { all, first, newId, nowMs, refuse, useSetting, type UnitView } from '#kit'
 import { notify, operatingDayOf } from '#modules/core'
 
-/** Starts the outlet's opening in the batch, unless one is already trading: an outlet opens with its first sale or refusal. */
-export async function ensureOpening(unit: UnitView, outletId: string, by: string | null, at: number): Promise<void> {
+/**
+ * Starts the outlet's opening in the batch, unless one is already trading: an outlet opens with its
+ * first sale or refusal. Answers the opening's id, the one trading now or the one this batch starts.
+ */
+export async function ensureOpening(unit: UnitView, outletId: string, by: string | null, at: number): Promise<string> {
+  const trading = await first<{ id: string }>("SELECT id FROM bar_openings WHERE outlet_id = ? AND state = 'open'", outletId)
+  const id = trading?.id ?? newId('bopn')
   unit.add({
     sql: `INSERT INTO bar_openings (id, outlet_id, performance_id, operating_day, state, opened_by, opened_at, created_at, updated_at)
           SELECT ?, ?, NULL, ?, 'open', ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM bar_openings WHERE outlet_id = ? AND state = 'open')`,
-    params: [newId('bopn'), outletId, await operatingDayOf(at), by, at, at, at, outletId],
+    params: [id, outletId, await operatingDayOf(at), by, at, at, at, outletId],
   })
+  return id
 }
 
 export interface OpeningRow { id: string, outletId: string, outlet: string, operatingDay: string, state: 'open' | 'closed', openedAt: number, closedAt: number | null, paidMinor: number, sales: number, waiting: number, unpaid: number, required: number }

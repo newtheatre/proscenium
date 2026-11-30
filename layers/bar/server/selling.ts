@@ -143,6 +143,7 @@ const SALE_GONE = { code: 'bar.sale.not-open', reason: 'This bar sale is already
 /** A basket written as a sale in the batch: what the charge to a tab, or the payment, then moves on. */
 export interface WrittenBasket {
   saleId: string
+  openingId: string
   outletId: string
   totalMinor: number
   /** The first line that needs the age check, when the check is asked and answered. */
@@ -156,7 +157,7 @@ export interface WrittenBasket {
  * trading, then the sale (or the same sale again, after a payment that did not complete). Checks the
  * seller, the list, the total the seller saw and the age answer. The caller moves it on.
  */
-export async function writeBasket(unit: UnitView, value: unknown, how: { priced?: PricedSale, channel: 'desk' | 'till' | 'self', attested?: boolean }): Promise<WrittenBasket> {
+export async function writeBasket(unit: UnitView, value: unknown, how: { priced?: PricedSale, channel: 'desk' | 'till' | 'self', attested?: boolean, free?: boolean }): Promise<WrittenBasket> {
   const input = parse(value)
   const { actor } = useContext()
   // A staff tab's holder serving themselves (BAR-27) is a customer, not a seller, and answers for their own age.
@@ -174,7 +175,9 @@ export async function writeBasket(unit: UnitView, value: unknown, how: { priced?
     refuse('bar.sale.total-changed', `The total is ${listMinor} now, not ${input.expectedTotalMinor}.`, { status: 409, remedy: 'Check the basket and take payment again.' })
   const discounts = discountsOf(lines, how.priced)
   const totalMinor = listMinor - discounts.reduce((s, d) => s + d, 0)
-  if (totalMinor <= 0) refuse('bar.sale.zero', 'There is nothing to pay for in the bar basket.', { status: 422 })
+  // A basket that costs nothing is completed without a payment (BAR-20); one that costs something is paid for.
+  if (how.free && totalMinor > 0) refuse('bar.sale.not-free', 'This basket costs something, so it is paid for.', { status: 409, remedy: 'Take payment for it.' })
+  if (!how.free && totalMinor <= 0) refuse('bar.sale.zero', 'There is nothing to pay for in the bar basket.', { status: 422, remedy: 'Complete it with nothing to pay.' })
   const restricted = lines.find(l => l.ageRestricted)
   const checks = await ageCheckSettings()
   if (restricted && checks.enabled && !answer)
@@ -186,16 +189,18 @@ export async function writeBasket(unit: UnitView, value: unknown, how: { priced?
   const at = nowMs()
   const existing = await first<{ id: string, state: string, opening_id: string }>('SELECT id, state, opening_id FROM bar_sales WHERE client_key = ?', input.clientKey)
   let saleId: string
+  let openingId: string
   if (existing) {
     if (existing.state !== 'open') refuse(SALE_GONE.code, SALE_GONE.reason, { status: 409, remedy: SALE_GONE.remedy })
     saleId = existing.id
+    openingId = existing.opening_id
     unit.add({ sql: 'DELETE FROM bar_sale_line_choices WHERE sale_line_id IN (SELECT id FROM bar_sale_lines WHERE sale_id = ?)', params: [saleId] })
     unit.add({ sql: 'DELETE FROM bar_sale_lines WHERE sale_id = ?', params: [saleId] })
   }
   else {
     saleId = newId('bsal')
     // The outlet starts trading with its first sale (tab 3, "An opening": at the desk, and here at any outlet).
-    await ensureOpening(unit, outlet.id, actor.accountId ?? null, at)
+    openingId = await ensureOpening(unit, outlet.id, actor.accountId ?? null, at)
     unit.add({
       sql: `INSERT INTO bar_sales (id, reference, opening_id, price_list_id, state, total_minor, currency, channel, sold_by, client_key, created_at, updated_at)
             SELECT ?, ?, o.id, ?, 'open', 0, ?, ?, ?, ?, ?, ? FROM bar_openings o WHERE o.outlet_id = ? AND o.state = 'open'`,
@@ -213,7 +218,7 @@ export async function writeBasket(unit: UnitView, value: unknown, how: { priced?
   const picks = lines.flatMap((l, i) => l.choices.map(c => ({ id: newId('bslc'), saleLineId: lineIds[i]!, groupId: c.groupId, optionId: c.optionId, mixerVariantId: c.mixerVariantId, label: c.label, deltaMinor: c.deltaMinor })))
   if (picks.length) unit.insertSet(saleLineChoices, picks)
   return {
-    saleId, outletId: outlet.id, totalMinor,
+    saleId, openingId, outletId: outlet.id, totalMinor,
     checked: restricted && checks.enabled ? { variantId: restricted.variantId, outcome: answer!, idType: answer === 'id_checked' ? input.idType ?? null : null } : null,
     lines: lines.map((l, i) => ({ id: lineIds[i]!, variant_id: l.variantId, quantity: l.quantity })),
     picks: picks.map(p => ({ id: p.id, sale_line_id: p.saleLineId, group_id: p.groupId, option_id: p.optionId, mixer_variant_id: p.mixerVariantId })),

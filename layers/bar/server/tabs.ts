@@ -8,7 +8,7 @@ import { accountLabel, addressDigest, canonicalAccount, holdersOf } from '#modul
 import type { openTabInput } from './input'
 import { ensureOpening } from './openings'
 import { recordChecked, writeBasket, type WrittenBasket } from './selling'
-import { movementsOf, writeMovements } from './stock'
+import { moveForBasket, writeMovements } from './stock'
 
 export interface TabRow { id: string, kind: 'staff' | 'floating', name: string | null, state: string, totalMinor: number, limitMinor: number | null, currency: string, sales: number, openedAt: number }
 
@@ -102,8 +102,7 @@ export async function putOnTab(unit: UnitView, tab: TabState, basket: WrittenBas
             AND EXISTS (SELECT 1 FROM bar_tabs t WHERE t.id = ? AND t.state = 'open' AND (t.limit_minor IS NULL OR t.total_minor + ? <= t.limit_minor))`,
     params: [tab.id, selfServed ? 1 : 0, at, basket.saleId, basket.totalMinor, tab.id, basket.totalMinor],
   }).expect(1, over)
-  const place = await first<{ location_id: string | null }>('SELECT stock_location_id AS location_id FROM bar_outlets WHERE id = ?', basket.outletId)
-  if (place?.location_id) writeMovements(unit, await movementsOf({ locationId: place.location_id, soldBy: actor.accountId!, lines: basket.lines, picks: basket.picks }), at)
+  await moveForBasket(unit, basket, actor.accountId!, at)
   recordChecked(unit, basket, actor.accountId ?? null, at)
   unit.audit({ action: 'create', record: ['bar.sale', basket.saleId], detail: { outletId: basket.outletId, totalMinor: basket.totalMinor, tabId: tab.id, selfServed } })
   return { saleId: basket.saleId, totalMinor: after }

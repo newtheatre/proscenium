@@ -212,6 +212,7 @@ function send() {
   const said = restricted.value && answer.value
   const lastEntry = last.value ? basket.value.get(last.value) : undefined
   keep()
+  const value = basketValue()
   emit('receipt', {
     lines: lines.value.map(l => ({
       key: l.key,
@@ -234,21 +235,26 @@ function send() {
       : null,
     added: lastEntry ? { label: label(lastEntry.item), undo: undoLast } : null,
   })
-  if (!lines.value.length || !menu.value) {
+  if (!value) {
     lastSaid = 'null'
     sentBasket.value = null
     return emit('update:modelValue', null)
   }
-  const value = {
+  lastSaid = JSON.stringify(value)
+  sentBasket.value = value
+  emit('update:modelValue', value)
+}
+// The basket as the server takes it, or null while it is empty.
+function basketValue() {
+  if (!lines.value.length || !menu.value) return null
+  const id = answer.value === 'id_checked' && idType.value && idTypes.value.length ? { idType: idType.value } : {}
+  return {
     outletId: menu.value.outletId,
     clientKey: clientKey.value,
     lines: lines.value.map(l => ({ variantId: l.item.variantId, quantity: l.quantity, ...(l.picks.length ? { choices: l.picks } : {}) })),
     expectedTotalMinor: total.value,
-    ...(restricted.value && answer.value ? { ageCheck: answer.value, ...(answer.value === 'id_checked' && idType.value && idTypes.value.length ? { idType: idType.value } : {}) } : {}),
+    ...(restricted.value && answer.value ? { ageCheck: answer.value, ...id } : {}),
   }
-  lastSaid = JSON.stringify(value)
-  sentBasket.value = value
-  emit('update:modelValue', value)
 }
 // The basket as last sent, for "Add to tab" (BarTabCharge), which charges it instead of paying.
 const sentBasket = ref<Record<string, unknown> | null>(null)
@@ -431,6 +437,9 @@ function newCustomer() {
   clientKey.value = crypto.randomUUID()
   clear()
 }
+// Completed with nothing to pay (BAR-20): that customer is served, as after a payment.
+const { completing, problem: freeProblem, complete } = useBarFreeSale(newCustomer)
+const costsNothing = computed(() => !settling.value && lines.value.length > 0 && total.value === 0)
 
 // One tile a product. A product sold one way with nothing to choose is added by its tile; one with
 // several sizes opens the size window; one with choices opens the choice window, sizes at its top.
@@ -688,6 +697,7 @@ watch([avoid, refused], keep, { deep: true })
 <template>
   <div class="space-y-4">
     <RefusalNotice :refusal="refusal" />
+    <RefusalNotice :refusal="freeProblem" />
     <p
       v-if="places && !places.outlets.length"
       class="text-sm text-muted"
@@ -778,6 +788,15 @@ watch([avoid, refused], keep, { deep: true })
       role="status"
     />
 
+    <UAlert
+      v-if="costsNothing && sentBasket"
+      color="neutral"
+      variant="subtle"
+      icon="i-lucide-circle-check"
+      :title="t('bar.desk.free.title')"
+      :description="ageUnanswered ? t('bar.desk.free.age-first') : t('bar.desk.free.help')"
+      :actions="[{ label: t('bar.desk.free.complete'), color: 'neutral', variant: 'outline', icon: 'i-lucide-check', loading: completing, disabled: locked || ageUnanswered, onClick: () => { void complete(sentBasket!) } }]"
+    />
     <BarSellerNotice
       v-if="menu?.seller"
       :verdict="menu.seller"

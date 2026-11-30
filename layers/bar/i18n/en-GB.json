@@ -144,5 +144,10 @@
   "bar.report-keys.category": "Category",
   "bar.report-keys.price-list": "Price list",
   "bar.ready-made.takings": "Bar and tickets",
-  "bar.ready-made.takings.description": "Bar takings and items sold beside tickets issued and people admitted, by performance."
+  "bar.ready-made.takings.description": "Bar takings and items sold beside tickets issued and people admitted, by performance.",
+  "bar.desk.free.title": "Nothing to pay",
+  "bar.desk.free.help": "This sale costs nothing, so it is completed here without taking payment.",
+  "bar.desk.free.age-first": "Answer the age check first, then complete the sale.",
+  "bar.desk.free.complete": "Complete sale",
+  "bar.desk.free.done": "Sale completed with nothing to pay"
 }
