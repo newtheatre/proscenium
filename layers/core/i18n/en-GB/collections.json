@@ -62,5 +62,19 @@
   "core.collections.no-dates": "No dates yet",
   "core.collections.none-chosen": "Not in any collection",
   "core.collections.production-help": "The collections this production is part of. Its page shows each one once both are published.",
-  "core.collections.production-saved": "Collections saved"
+  "core.collections.production-saved": "Collections saved",
+  "core.files.image-refused": "The image could not be used. Try a PNG, JPEG or WebP file.",
+  "core.files.image-slow": "The image is taking a while to check. Try again in a minute.",
+  "core.collections.image": "Image",
+  "core.collections.image-help": "Shown at the top of the collection's public page.",
+  "core.collections.image-none": "No image yet.",
+  "core.collections.image-choose": "Choose an image",
+  "core.collections.image-replace": "Replace the image",
+  "core.collections.image-description": "Description",
+  "core.collections.image-description-help": "What the image shows, for people who cannot see it.",
+  "core.collections.image-description-needed": "Describe the image before it is used.",
+  "core.collections.image-use": "Use this image",
+  "core.collections.image-used": "Image in use",
+  "core.collections.image-remove": "Remove the image",
+  "core.collections.image-removed": "Image removed"
 }
