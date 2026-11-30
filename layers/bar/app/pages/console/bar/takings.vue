@@ -11,13 +11,13 @@ const route = useRoute()
 const router = useRouter()
 const { money } = await useMoney()
 const { range: dayRange } = useDates()
+// The days chosen, kept in the address; none means this month, which the answer names.
+const chosen = (key: 'from' | 'to') => (route.query[key] as string | undefined) || undefined
+const query = computed(() => ({ from: chosen('from'), to: chosen('to') }))
 const range = computed({
-  get: () => ({ start: (route.query.from as string | undefined) ?? data.value?.from ?? '', end: (route.query.to as string | undefined) ?? data.value?.to ?? '' }),
-  set: (v: { start: string, end: string }) => {
-    if (v.start && v.end) void router.replace({ query: { ...route.query, from: v.start, to: v.end } })
-  },
+  get: () => ({ start: chosen('from') ?? data.value?.from ?? '', end: chosen('to') ?? data.value?.to ?? '' }),
+  set: (v: { start: string, end: string }) => v.start && v.end && void router.replace({ query: { ...route.query, from: v.start, to: v.end } }),
 })
-const query = computed(() => ({ from: (route.query.from as string | undefined) || undefined, to: (route.query.to as string | undefined) || undefined }))
 const { data, status, error, refresh } = await useAPI<Takings>('/api/bar/takings', { key: 'bar:takings', query })
 
 const net = (m: Method) => m.takenMinor - m.refundedMinor
