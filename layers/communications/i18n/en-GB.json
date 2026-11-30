@@ -302,5 +302,19 @@
   "communications.results.reason.duplicate.one": "1 was already on it under another address",
   "communications.results.reason.duplicate.other": "{count} were already on it under another address",
   "communications.results.reason.cancelled.one": "1 was not sent it because it was cancelled",
-  "communications.results.reason.cancelled.other": "{count} were not sent it because it was cancelled"
+  "communications.results.reason.cancelled.other": "{count} were not sent it because it was cancelled",
+  "communications.sources.parameters.performance": "Performance",
+  "communications.notices.choice-on": "{who}: {when}",
+  "communications.notices.choice-help": "The people who booked, or who are on the team, hear about this production or one of its performances.",
+  "communications.record-tabs.production-messages.label": "Messages",
+  "communications.messages.title": "Notices",
+  "communications.messages.help": "Messages sent by hand about this production or one of its performances, such as a change of time.",
+  "communications.messages.empty": "No notices yet",
+  "communications.messages.empty-help": "Start one to tell the people booked, or the team, about a change.",
+  "communications.messages.empty-help-read": "Notices about this production or its performances appear here.",
+  "communications.quick-actions.new-notice.label": "New notice",
+  "communications.quick-actions.new-notice.keywords": "Message, tell, email ticket holders, announcement",
+  "communications.home-cards.going-out.one": "A notice is scheduled or going out.",
+  "communications.home-cards.going-out.other": "{count} notices are scheduled or going out.",
+  "communications.home-cards.going-out-action": "Open notices"
 }

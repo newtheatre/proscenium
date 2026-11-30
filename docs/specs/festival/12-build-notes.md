@@ -140,7 +140,7 @@ FE-35 to FE-38, with TT-10 to TT-13 (29 November 2026).
 - **Events (P9).** `/events` is the current festival's timetable one day at a time, `?day=<date>`, opening on today while it runs; the festival's home and day pages are drawn by the same components (`FestivalHome`, `FestivalDay`) as `/festival/<slug>`. On a theatre site `/events` goes to the current festival's `/festival/<slug>` (TT-13).
 - **Past festivals (FE-38).** The footer links `/festival`, which lists every festival that is over or archived, newest first; each keeps its `/festival/<slug>` for good.
 - **FE-37's venue list.** The public site gains `public-site.venue-mark`, and `/api/public-site/venues` gives each venue its `marks`. Festival marks each venue with a published, listed event in the current festival, "In <festival>", under the same condition as the venue section (the site is a festival site and a festival exists to show), in one statement for the whole list.
-- **Not yet.** The confirmation does not name the front page the public will see.
+- **The confirmation (TT-13).** Changing the shape asks again, and the confirmation names the front page the public will see: the theatre's own, or the current festival's home by name (or the theatre's own until a festival has days to show). The words come from `GET /api/festival/site/shape-notes` (`festival.settings.manage`), through the kit's new `confirmNotes` on a confirmed choice setting.
 - **Tests.** `layers/festival/tests/integration/site.test.ts`: the current festival's three cases and past festivals' order; the front page, menu, footer, production address and venue section appearing and going with the shape.
 
 ## Festival information on an engagement

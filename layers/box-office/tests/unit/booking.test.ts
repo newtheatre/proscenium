@@ -1,7 +1,10 @@
 // "Add to calendar" on a booking: an iCalendar file with the performance, its place and the
 // reference, its text escaped so a title with commas or semicolons reads as it is.
 import { describe, expect, it } from 'vitest'
-import { bookingCalendar, groupedBookingLines } from '../../app/utils/booking'
+import { calendarFile } from '../../../core/app/utils/calendar'
+import { bookingEvent, groupedBookingLines } from '../../app/utils/booking'
+
+const bookingCalendar = (...args: Parameters<typeof bookingEvent>) => calendarFile([bookingEvent(...args)], 'Box office')
 
 const show = { title: 'Twelfth Night; or, What You Will', productionSlug: 'twelfth-night', startsAt: Date.UTC(2027, 2, 5, 19, 30), endsAt: Date.UTC(2027, 2, 5, 22, 0), venue: 'Corn Exchange, Main house', venueSlug: 'corn-exchange', address: '1 Market Square, Ely', cancelled: false }
 

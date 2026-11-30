@@ -80,7 +80,7 @@ The VAT stories are not in the cut order: VAT is in the first release by decisio
 
 Built in layer `layers/invoicing`. Where the build differs from the parts above:
 
-- The gate made only the three export tables (profiles, codes, runs). The table `invoicing_export_schedules` and `invoicing_export_runs.schedule_id` came on 30 November 2026, in Budgets' BC-45 migration, ahead of IE-30, which brings `invoicing.exports.keep-files-for` and the screens. The schedule's `send_to` is an office's address, not a person's, so it is internal rather than personal; `schedule_id` is a plain id, as runs are append-only. Runs carry `file_id` for kept copies, still unused.
+- The gate made only the three export tables (profiles, codes, runs). The table `invoicing_export_schedules` and `invoicing_export_runs.schedule_id` came on 30 November 2026, in Budgets' BC-45 migration, ahead of IE-30, which brings `invoicing.exports.keep-files-for` and the screens. The schedule's `send_to` is an office's address, not a person's, so it is internal rather than personal; `schedule_id` is a plain id, as runs are append-only. Runs carry `file_id` for kept copies, which IE-30 fills for scheduled runs.
 - Switching on makes the five ledger accounts and one profile. Presets are not applied at run time yet, so the `student-society` preset works through the setting `invoicing.exports.starter`; S10 can also make the union profile at any time.
 - Formats `journal` and `custom` only; the package formats are IE-21.
 - `signs` gains `credit` (one amount, credits positive), so the union return keeps sales positive and refunds negative while the ledger is double entry. The total line is always money in positive.
@@ -182,7 +182,7 @@ Credit notes out and writing off a debt. Where the build differs from the parts 
   notes together within the original's total.
 - The posting is the reverse of issue with purpose `credit_note`. What is allocated is the least of
   the credit and what is outstanding; a credit note with money left over stays `open`, shown "To give
-  back". Giving it back (IE-16) waits for Payments' refund and disbursement routes. Its PDF is made
+  back", and is given back as IE-16's section below says. Its PDF is made
   by the after-issue job, titled "Credit note" with the invoice it is against; it is not emailed.
 - Line owners' credit handlers wait until another module raises invoices with owned lines.
 - A write-off records its reason as a term of `invoicing.write-off-reason` on the allocation
@@ -303,6 +303,29 @@ the parts above:
 - The counterparty is a name, an address and an email; the spec's address lines, postcode and country
   wait for Companies' answer.
 
+## As built: scheduled exports (IE-30, E-12, E-13)
+
+Where the build differs from the parts above:
+
+- The cadence is Reports' own: `nextSlot` moved from Reports into the kit (`#kit/cadence`) with
+  `lastPeriod`, so both modules work out slots and last week or last month alike. Invoices offers
+  weekly or monthly (day 1 to 28), last week or last month.
+- A holder of `invoicing.export.manage` who may also see the ledger makes a schedule; it is taken as
+  them. The hourly task `invoicing.send-export-schedules` sends each schedule whose slot has come. With
+  `only_closed` it leaves the slot due until every day of the range is closed, so the close is picked
+  up within the hour rather than by listening to `finance.period.closed`. The slot is claimed by a
+  conditional write on `next_due_at`, which moves to the slot after the one sent, so a range that
+  waited a month is still sent before the next one.
+- At each send the maker's grants are checked as they stand (`export.take` and `finance.ledger.view`);
+  without them the schedule pauses, and Resume starts again from the next slot after now.
+- The run keeps a copy of the file in the slot `invoicing.export-file`, owned by the profile, expiring
+  after `invoicing.exports.keep-files-for` (400 days, 30 to 3653), when the files sweep removes it. An
+  open range's file is named `-open`.
+- The email (`invoicing.export-scheduled`) carries a link to the kept file, never the file. Opening it
+  needs sign-in, `invoicing.export.take` and `finance.ledger.view`. Past exports mark scheduled runs
+  and offer the kept file while it lasts.
+- A schedule is deleted rather than ended; its runs keep their `schedule_id`.
+
 ## As built: settlements from Companies (IE-25; I-19, I-36 to I-39)
 
 - **Raised.** `companies.settlement.approved` drafts a document from Companies' `invoicing.line-owner`: a
@@ -344,3 +367,21 @@ the parts above:
 - **Late money (I-22).** Recording a bank transfer or cheque gives up a card payment still open on the invoice first (Payments' `cancelIntent`); if the card is taken after all, Payments holds it and refunds it in full. A card payment that lands once the invoice has closed some other way, such as a credit note, is refused by the settle handler, and Payments holds it as unfulfilled and gives it back.
 - **Payments.** A new read service, `openIntentOf(owner)`, finds the open intent for an owner's record.
 
+## As built: giving back on a credit note (IE-16, I-29)
+
+Where the build differs from the parts above:
+
+- What is left to give back is the credit note's total less what it has allocated, less refunds asked
+  for on the invoice's payments and not yet done, so one refund cannot be asked for twice.
+- **To the card.** While the credited invoice was paid by card online with something left to refund,
+  "Refund to the card" asks Payments for a refund of that payment (`payments` `requestRefund`, route
+  `invoices/[id]/refund`, ability `invoicing.payment.record`). It follows Payments' own approval: above
+  `payments.refunds.self-approve-up-to` it waits on the Refunds screen. When it succeeds, this module's
+  settlement handler gives it back on the credit note instead of reopening the invoice, which stays paid;
+  a refund too large for any open credit note against the invoice reopens it as before (I-25).
+- **Paid back another way.** "Record money given back" records a Payments disbursement against the credit
+  note (route `invoices/[id]/give-back`, ability `payments.disbursement.record`), with the methods and
+  payee details a bill's payment offers. The disbursement handler tells a credit note from a bill.
+- Either way the credit note gains a `payment` allocation and Debtors is debited; it closes when nothing
+  is left. Under cash accounting the VAT report takes each such payment's share of the credit note's
+  VAT off, as a payment on an invoice adds its share.

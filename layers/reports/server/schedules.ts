@@ -2,7 +2,7 @@
 // email to people checked at the moment of sending. The slot is claimed by a conditional write.
 import { all, can, createUnit, first, isRefusal, newId, nowMs, refuse, siteWords, theatreTimeZone, useSetting, type Actor, type UnitView } from '#kit'
 import { accountLabel, accountLabels, holdersOf, listMeasures, listSeasons, notify } from '#modules/core'
-import { nextSlot, type Cadence, type Calendar, type Slot } from './cadence'
+import { nextSlot, type Cadence, type Calendar, type Slot } from '#kit/cadence'
 import { readyMadeReports } from './ready-made'
 import { queueRun, questionWords, viewOf, type Headline, type RunQuestion } from './runs'
 import { runById } from './run-rows'

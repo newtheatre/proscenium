@@ -79,8 +79,13 @@ while a draft (`core.performance.shape-fixed`). A drop-in is stored with no door
 is refused `core.performance.drop-in-one-day` unless it opens and closes in one operating day. The
 public production page reads "Open 10:00 to 17:00"; what's on already keeps a performance listed
 until it ends (DI6). The console's performance window gains Timed or Drop-in, with "Open from" and
-"Open until". Owed elsewhere: booking emails' wording (Box office, DI4), the calendar feed (C-70,
-DI5) and runs of drop-ins.
+"Open until". Owed elsewhere then: booking emails' wording (Box office, DI4, since built), the
+calendar feed (C-70, DI5) and runs of drop-ins.
+
+DI4 in booking messages (30 November 2026): every Box office message that names a performance
+(confirmation, reservation, release, cancellation, exchange) says a drop-in's time as "Saturday 14
+March 2027, come any time between 10:00 and 17:00" in place of its start, and a confirmation's doors
+line reads its opening time. Tested in `layers/box-office/tests/integration/checkout.test.ts`.
 
 
 C-61 (24 November 2026): `core_performance_line_ups` (migration `performance-line-ups`) holds each

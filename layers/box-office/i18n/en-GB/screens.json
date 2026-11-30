@@ -1399,5 +1399,7 @@
   "box-office.setup.title": "{title}, {when}",
   "box-office.setup.own.wheelchair-title": "Wheelchair spaces for this night",
   "box-office.layouts.standing.own": "This night's own: {what}",
-  "box-office.production-tickets.nights": "Each performance"
+  "box-office.production-tickets.nights": "Each performance",
+  "box-office.audience.ticket-holders-of-performance": "Everyone booked for a performance",
+  "box-office.audience.ticket-holders-of-production": "Everyone booked for a production"
 }

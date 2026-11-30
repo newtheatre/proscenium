@@ -1,7 +1,7 @@
 // Agreements (spec part 3, rules A1 to A6): versions that never change but for their state, sent to the
 // company's contacts, answered once online or recorded from paper, and on acceptance the guest places.
 import { z } from 'zod'
-import { all, first, newId, nowMs, refuse, useSetting } from '#kit'
+import { all, first, newId, nowMs, refuse, useSetting, wordsFrom } from '#kit'
 import type { Actor, UnitOfWork } from '#kit'
 import { DURATION, parseDuration } from '#kit/duration'
 import { notify } from '#modules/core'
@@ -9,7 +9,11 @@ import { ANSWERS, DEAL_TYPES, HIRE_FEE_BASES, LIMITS, SHARE_BASES } from '../sha
 import { allocations as allocationsTable } from './db/schema'
 import type { AgreementVersion } from '../shared/views'
 import { isLiveContact } from './contacts'
+import { guestIssuer } from './guests'
+import catalogue from '../i18n/en-GB.json'
 import type { Engagement } from './engagements'
+
+const say = wordsFrom(catalogue)
 
 export interface Agreement {
   id: string
@@ -192,9 +196,19 @@ async function makeAllocations(unit: UnitOfWork, engagement: Engagement, agreeme
   const dueMs = parseDuration(agreement.guestNamesDue) * 1000 // not-policy: seconds to milliseconds
   const performances = await all<{ id: string, starts_at: number }>(`SELECT id, starts_at FROM core_performances p WHERE production_id = ? AND state <> 'cancelled' AND starts_at > ?
     AND NOT EXISTS (SELECT 1 FROM companies_allocations a WHERE a.engagement_id = ? AND a.performance_id = p.id)`, engagement.productionId, nowMs(), engagement.id)
+  const open = await all<{ performanceId: string, named: number, holdRef: string | null }>('SELECT performance_id AS performanceId, named, hold_ref AS holdRef FROM companies_allocations WHERE engagement_id = ? AND state = \'open\'', engagement.id)
   unit.add({ sql: 'UPDATE companies_allocations SET places = max(named, ?), updated_at = ? WHERE engagement_id = ? AND state = \'open\'', params: [agreement.guestPlaces, nowMs(), engagement.id] })
-  if (agreement.guestPlaces > 0 && performances.length)
-    unit.insertSet(allocationsTable, performances.map(p => ({ engagementId: engagement.id, performanceId: p.id, places: agreement.guestPlaces, namesDueAt: p.starts_at - dueMs })))
+  const issuer = await guestIssuer()
+  // L1 (CO-26): each performance's unnamed places held in Box office, labelled for the company.
+  for (const a of open) if (a.holdRef) await issuer?.resize(unit, { holdRef: a.holdRef, performanceId: a.performanceId, places: Math.max(0, agreement.guestPlaces - a.named) })
+  if (agreement.guestPlaces <= 0 || !performances.length) return
+  const label = say('companies.guests.hold-label', { company: engagement.companyPublicName })
+  const rows = []
+  for (const p of performances) {
+    const holdRef = issuer ? (await issuer.hold(unit, { performanceId: p.id, places: agreement.guestPlaces, label })).holdRef : null
+    rows.push({ engagementId: engagement.id, performanceId: p.id, places: agreement.guestPlaces, namesDueAt: p.starts_at - dueMs, holdRef })
+  }
+  unit.insertSet(allocationsTable, rows)
 }
 
 /** CO-21: an answer given on paper, for a live contact. The ability refuses the version's author (owner: refuses), so the sender cannot record their own. */

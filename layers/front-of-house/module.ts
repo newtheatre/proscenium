@@ -81,6 +81,8 @@ export default defineModule({
     'night-report.sign-off': ability({ on: 'core.performance', implies: ['night-report.write'] }),
     'night-report.view': ability({ on: 'core.performance' }),
     'hours.view': ability({ audit: 'read' }),
+    // FH-54: each person's minutes and shifts worked, for Reports only.
+    'person-hours.read': ability({ risk: 'privileged', audit: 'read' }),
     'incident.report': ability({ on: 'front-of-house.incident', owner: 'grants' }),
     'incident.view': ability({ on: 'front-of-house.incident', risk: 'privileged', audit: 'read' }),
     'incident.manage': ability({ on: 'front-of-house.incident', risk: 'privileged', implies: ['incident.view'] }),
@@ -159,6 +161,8 @@ export default defineModule({
     'festival.sheet-section': [{ id: 'front-of-house.crew', file: 'crew' }],
     // FH-52: who is on shift, for planners that warn of clashes (C-66).
     'core.person-busy': [{ id: 'front-of-house' }],
+    // FH-54 (R3-27): per-person figures, read only by Reports.
+    'core.person-measure': [{ id: 'front-of-house.minutes-worked', file: 'minutes-worked' }, { id: 'front-of-house.shifts-worked', file: 'shifts-worked' }],
     // Practice mode (FH-55). In a store the on-shift fact grants nothing, as the theatre's fact mappings
     // are not copied, so each scenario lists what being on shift tonight gives for real.
     'core.practice-scenario': [
