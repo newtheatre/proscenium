@@ -33,13 +33,8 @@ function addToCalendar() {
   if (!show.value) return
   const when = dateTime(show.value.startsAt)
   const description = t('box-office.booking.calendar-description', { reference: props.booking.reference, when })
-  const file = bookingCalendar(show.value, props.booking.reference, window.location.href, description)
-  const url = URL.createObjectURL(new Blob([file], { type: 'text/calendar;charset=utf-8' }))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `${props.booking.reference}.ics`
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000) // not-policy: long enough for the download to start
+  const file = calendarFile([bookingEvent(show.value, props.booking.reference, window.location.href, description)], 'Box office')
+  saveTextFile(file, `${props.booking.reference}.ics`, 'text/calendar;charset=utf-8')
 }
 </script>
 

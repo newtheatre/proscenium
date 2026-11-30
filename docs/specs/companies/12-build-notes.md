@@ -74,6 +74,12 @@ What the build has settled that the parts above leave open, slice by slice.
 - **Per-hour fee.** The hours are the confirmed and done bookings' when the hire has any, else its calls'.
 - **Not yet:** Spaces does not show that a booking is linked to a hire, so cancelling, moving or bumping it after the hire is confirmed says nothing there (a later slice through Spaces' `core.change-impact`); who may link is question 10.
 
+## Your engagement (CO-20)
+
+- **To do.** `GET /api/companies/engagements/<id>/visit` (staff with `engagement.view`, or the company's live contacts) gives what the contact owes on this engagement, as Your companies counts it, and links each to its section below: guests to name, an agreement to answer, a proposed settlement, and now "add people" while an agreed or confirmed engagement lists nobody from the company and its first performance or call is still to come (D3), due at that first start.
+- **Dates.** Performances not in draft (cancelled ones marked), calls and the hire's linked room bookings through `companies.hire-source`, in time order. "Add to calendar" saves one `.ics` file of those not cancelled, through the kit's `calendarFile` (`layers/core/app/utils/calendar.ts`), which Box office's booking page now uses too.
+- **Sales.** Tickets sold and takings for the production's operating days, read through core's `readMeasure` as the viewer, so they show only where the theatre maps `box-office.report.view` to the fact; refused, the section is left out. Tested in `layers/companies/tests/integration/visit.test.ts`.
+
 ## Merging companies
 
 - **CO-10.** `POST /api/companies/<id>/merge` (`company.merge`, privileged) merges this company into `intoId` in one batch: its engagements move to the company kept, its live contacts move without being primary, and a contact whose person already acts for the company kept is ended instead. The duplicate gets `merged_into_id`, is archived, and drops out of the list and its page. Linked productions take the company kept's public name (G3). `GET .../merge?intoId=` previews the counts first.
