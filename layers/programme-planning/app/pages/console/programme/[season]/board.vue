@@ -47,7 +47,9 @@ const reload = () => Promise.all([refresh(), refreshEntries(), refreshSeason(), 
 const writes = usePlanBoard(() => planId.value, () => board.value?.plan.version, reload)
 const { decide, remove, rubOut, leave } = writes
 const { placed: placedToday, words: placedWords, targetOf, hostsFor } = usePlacedToday(() => board.value, () => day.value, () => tray.value)
-const { onDragEnd } = useBoardDrag(() => day.value, targetOf, writes)
+const { onDragEnd } = useBoardDrag(() => day.value, targetOf, writes, (e, host) => {
+  if (hostsFor(e.id).some(h => h.value === host)) joining.value = { ...e, host }
+})
 const sensors = [PointerSensor]
 // A drop-in needs no running time: it takes the day's opening hours (PP-19).
 const draggable = (e: Entry) => !!page.value?.may.manage && (!!e.minutes || e.shape === 'drop-in')
@@ -59,7 +61,7 @@ function open(to: PlaceTarget) {
   target.value = to
   placing.value = true
 }
-const joining = ref<{ id: string, title: string, pencil?: boolean } | null>(null)
+const joining = ref<{ id: string, title: string, host?: string, pencil?: boolean } | null>(null)
 const joiningOpen = computed({ get: () => !!joining.value, set: (v) => { if (!v) joining.value = null } })
 function entryActions(e: Entry): DropdownMenuItem[] {
   const opening = { label: t('programme-planning.entry-page.open'), icon: 'i-lucide-file-text', to: `/console/programme/entries/${e.id}` }

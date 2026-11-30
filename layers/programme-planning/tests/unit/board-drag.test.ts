@@ -1,7 +1,7 @@
 // PP-04 and PP-12 by pointer: reading what was dragged and where, the start a drop snaps to, and the write it makes.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { stubApp } from '../../../../tests/unit/app-stubs'
-import { HOUR_PX, dragKey, dropKey, dropStart, readDragKey, readDropKey, readSlotKey, slotDropKey, writeFor, type Dragged } from '../../app/utils/boardDrop'
+import { HOUR_PX, blockDropKey, dragKey, dropKey, dropStart, readDragKey, readDropKey, readSlotKey, slotDropKey, writeFor, type Dragged } from '../../app/utils/boardDrop'
 import { useBoardDrag, type DragEnd } from '../../app/composables/useBoardDrag'
 import { usePlanBoard } from '../../app/composables/usePlanBoard'
 
@@ -64,7 +64,7 @@ describe('useBoardDrag', () => {
     const app = stubApp({})
     const reload = vi.fn(async () => {})
     const board = usePlanBoard(() => 'ppp_1', () => 4, reload)
-    const { onDragEnd } = useBoardDrag(() => day, targetOf, board)
+    const { onDragEnd } = useBoardDrag(() => day, targetOf, board, () => {})
     await onDragEnd(drop(dragKey({ kind: 'entry', id: 'ppe_1' }), dropKey('spc_1')))
     expect(app.calls[0]).toMatchObject({ path: '/api/programme-planning/plans/ppp_1/placements', options: { method: 'POST', body: { entryId: 'ppe_1', spaceId: 'spc_1', startsAt: day.start + 9 * HOUR, version: 4 } } })
     await onDragEnd(drop(dragKey({ kind: 'placement', id: 'prf_1' }), dropKey('spc_2')))
@@ -80,7 +80,7 @@ describe('useBoardDrag', () => {
 
   it('places an accepted entry dropped on a slot and pencils a candidate there (P4, P1)', async () => {
     const app = stubApp({})
-    const { onDragEnd } = useBoardDrag(() => day, targetOf, usePlanBoard(() => 'ppp_1', () => 2, vi.fn(async () => {})))
+    const { onDragEnd } = useBoardDrag(() => day, targetOf, usePlanBoard(() => 'ppp_1', () => 2, vi.fn(async () => {})), () => {})
     await onDragEnd(drop(dragKey({ kind: 'entry', id: 'ppe_1' }), slotDropKey('ppsl_1')))
     await onDragEnd(drop(dragKey({ kind: 'candidate', id: 'ppe_2' }), slotDropKey('ppsl_1')))
     expect(onDragEnd(drop(dragKey({ kind: 'pencil', id: 'pppc_1' }), slotDropKey('ppsl_1')))).toBeUndefined()
@@ -91,10 +91,22 @@ describe('useBoardDrag', () => {
     expect(app.toasts.map(x => x.title)).toEqual(['programme-planning.slot.placed {"title":"Title ppe_1"}', 'programme-planning.pencil.pencilled {"title":"Title ppe_2"}'])
   })
 
+  it('offers an accepted entry dropped on a show its line-up, writing nothing until confirmed, and ignores anything else dropped there (PP-18)', () => {
+    const app = stubApp({})
+    const join = vi.fn()
+    const { onDragEnd } = useBoardDrag(() => day, targetOf, usePlanBoard(() => 'ppp_1', () => 6, vi.fn(async () => {})), join)
+    expect(onDragEnd(drop(dragKey({ kind: 'entry', id: 'ppe_1' }), blockDropKey('prf_9')))).toBeUndefined()
+    expect(join).toHaveBeenCalledWith({ id: 'ppe_1', title: 'Title ppe_1' }, 'prf_9')
+    onDragEnd(drop(dragKey({ kind: 'candidate', id: 'ppe_2' }), blockDropKey('prf_9')))
+    onDragEnd(drop(dragKey({ kind: 'placement', id: 'prf_1' }), blockDropKey('prf_9')))
+    expect(join).toHaveBeenCalledOnce()
+    expect(app.calls).toHaveLength(0)
+  })
+
   it('says a refusal and reloads the board', async () => {
     const app = stubApp({}, { fail: () => ({ reason: 'Someone else changed the plan just now.', remedy: 'The board has been reloaded; try again.', status: 409 }) })
     const reload = vi.fn(async () => {})
-    const { onDragEnd } = useBoardDrag(() => day, d => ({ ...targetOf(d), title: 'Hamlet' }), usePlanBoard(() => 'ppp_1', () => 1, reload))
+    const { onDragEnd } = useBoardDrag(() => day, d => ({ ...targetOf(d), title: 'Hamlet' }), usePlanBoard(() => 'ppp_1', () => 1, reload), () => {})
     expect(await onDragEnd(drop(dragKey({ kind: 'placement', id: 'prf_1' }), dropKey('spc_1')))).toBe(false)
     expect(app.toasts).toEqual([{ title: 'Someone else changed the plan just now.', description: 'The board has been reloaded; try again.', color: 'error' }])
     expect(reload).toHaveBeenCalledOnce()
