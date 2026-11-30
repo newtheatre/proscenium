@@ -119,6 +119,8 @@ export default defineModule({
       // A count was approved and the levels changed.
       'bar.stocktake.approved': event({ version: 1, payload: z.object({ stocktakeId: z.string(), locationId: z.string() }), internal: false }),
       'bar.age-check.refused': event({ version: 1, payload: z.object({ ageCheckId: z.string(), openingId: z.string() }), internal: true }),
+      // An item went below its reorder level: once a crossing, again only after it is back (BAR-38).
+      'bar.stock-item.ran-low': event({ version: 1, payload: z.object({ stockItemId: z.string() }), internal: true }),
     },
     // Standard is made when the bar is switched on.
     listens: {
@@ -131,9 +133,23 @@ export default defineModule({
   tasks: {
     // Erases descriptions of people refused once their rows pass the register's retention.
     'bar.sweep-retention': task({ dailyAt: '04:40' }),
+    // Announces items newly below their reorder level, and tells whoever takes deliveries (BAR-38).
+    'bar.watch-stock': task({ every: '5m' }),
   },
 
   contributes: {
+    // Core has no staff topic yet, so stock alerts have one of their own that a person may switch off.
+    'core.notification-topic': [{ id: 'bar.stock-alerts', side: 'members' as const, order: 92 }],
+    'core.notification-type': [{
+      id: 'bar.stock-item-low',
+      category: 'optional' as const,
+      side: 'members' as const,
+      topic: 'bar.stock-alerts',
+      channels: ['inbox' as const, 'email' as const],
+      link: '/console/bar/stock?show=low',
+      variables: { item: 'text' as const },
+      wording: { 'en-GB': { subject: '{{ item }} is running low', body: 'The bar\'s stock of **{{ item }}** has gone below its reorder level.', action: 'See what is low' } },
+    }],
     // Figures for Reports (REP-21), with the keys only the bar breaks down by.
     'core.measure': ['takings', 'items-sold'].map(file => ({ id: `bar.${file}`, file })),
     'reports.key': [{ id: 'bar.outlet', file: 'outlet' }, { id: 'bar.category', file: 'category' }, { id: 'bar.price-list', file: 'price-list' }],

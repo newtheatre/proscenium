@@ -132,5 +132,7 @@
   "bar.report-keys.category": "Category",
   "bar.report-keys.price-list": "Price list",
   "bar.ready-made.takings": "Bar and tickets",
-  "bar.ready-made.takings.description": "Bar takings and items sold beside tickets issued and people admitted, by performance."
+  "bar.ready-made.takings.description": "Bar takings and items sold beside tickets issued and people admitted, by performance.",
+  "bar.notification-topics.stock-alerts.label": "Bar stock running low",
+  "bar.notification-topics.stock-alerts.description": "A message when something the bar stocks goes below its reorder level. Off, you check Stock instead."
 }
