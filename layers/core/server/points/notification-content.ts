@@ -7,6 +7,8 @@ export interface ResolvedWording {
   preheader?: string
   /** Text values the body uses, over the payload's, such as a recipient's first name. */
   values?: Record<string, string>
+  /** What each `{{ image name }}` paragraph draws: a public https address and its description. */
+  images?: Record<string, { url: string, alt: string }>
 }
 
 export interface NotificationContent {
