@@ -294,9 +294,17 @@ production sees Numbers there and on no other. The tab draws Box office's Sales 
 the production's whole run by performance, through the same `ReportAnswer` component as the report
 page, with "Open in Reports" to change the dates or the breakdown. Ready-made reports now check their
 abilities on the production a view is scoped to, so a grant on one production opens its report
-there. Without Box office the tab says there are no numbers. Deviation: a season has no record page
-in the console yet, so the season half of REP-18 waits for one. See
+there. Without Box office the tab says there are no numbers. A season's page has the same tab
+(`reports.season` on `core.season`), drawing Season at a glance for the season's dates; both tabs
+use the shared `ReportRecordNumbers` component. See
 `layers/reports/tests/integration/numbers-tab.test.ts` and `tests/e2e/reports-numbers.spec.ts`.
+
+REP-25 is built in Reports, which alone may present other modules' figures (K3): "Season at a glance"
+(`reports.season`, scope season, by production) and "Committee year in numbers" (`reports.year`, the
+committee year, by month), both in the area year under `reports.report.view`. Each rests on core's
+performances and seats scheduled (REP-24), always there, and names Box office's, the Bar's and
+Membership's figures as extra figures (K4), which join only where their module is on and the reader
+may see them.
 
 REP-22 is built in Membership, absorbing MEM-50: figures `membership.holders`, `membership.joiners`,
 `membership.renewals` and `membership.lapsed` under `membership.membership.view`, which the members'
