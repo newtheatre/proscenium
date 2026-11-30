@@ -220,7 +220,7 @@ test.describe('finding a time', () => {
     await visit(page, '/members/find-a-time')
     await expect(page.getByRole('heading', { level: 1, name: 'Find a time' })).toBeVisible()
     await page.getByRole('button', { name: 'Find times' }).click()
-    await expect(page.getByText('Choose at least one group.')).toBeVisible()
+    await expect(page.getByText('Choose a group or a person.')).toBeVisible()
     await page.getByRole('button', { name: /^Groups/ }).click()
     await page.getByRole('option', { name: 'Gallery company' }).click()
     await page.keyboard.press('Escape')

@@ -29,7 +29,7 @@ async function send(event: FormSubmitEvent<State>) {
   try {
     const made = await $api<{ pollId: string }>('/api/availability/polls', {
       method: 'POST',
-      body: { title: event.data.title, answersBy: event.data.answersBy, groupIds: c.groupIds, accountIds: [], must: c.must, spaceIds: c.spaceIds, length: c.length, slots: props.slots.map(s => ({ date: s.date, start: s.start })) },
+      body: { title: event.data.title, answersBy: event.data.answersBy, groupIds: c.groupIds, accountIds: c.accountIds, must: c.must, spaceIds: c.spaceIds, length: c.length, slots: props.slots.map(s => ({ date: s.date, start: s.start })) },
     })
     emit('sent', made.pollId)
   }
