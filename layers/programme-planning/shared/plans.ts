@@ -8,6 +8,9 @@ export const RIGHTS = ['none-needed', 'needed', 'held-by-company', 'unknown'] as
 export const WITHDRAWN_REASONS = ['applicant', 'staff', 'production-cancelled', 'retention'] as const
 export const WINDOW_KINDS = ['can', 'cannot', 'prefer'] as const
 export const NEED_LEVELS = ['required', 'preferred'] as const
+/** A contact is told about the entry's slots; a member only counts for "in two places" (W7). */
+export const PERSON_ROLES = ['contact', 'member'] as const
+export type PersonRole = typeof PERSON_ROLES[number]
 /** W8: what an entry may need and a space may offer. */
 export const TECH_NEED = 'programme-planning.tech-need'
 export const SLOT_CHOICES = 10 // not-policy: the bound on a choice's rank

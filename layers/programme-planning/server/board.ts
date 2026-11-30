@@ -121,7 +121,7 @@ export async function boardItems(plan: Plan, spaces: BoardSpace[], days: BoardDa
   const acts = await lineUpActs(plan.id)
   const pencilled = new Map((await all<{ id: string, entry_id: string, title: string, option: number }>(`SELECT c.id, c.entry_id, e.title, c.option
     FROM programme_planning_pencils c JOIN programme_planning_entries e ON e.id = c.entry_id WHERE e.plan_id = ?`, plan.id)).map(p => [p.id, { entryId: p.entry_id, title: p.title, option: p.option }]))
-  const contexts = await contextsFor(plan.id, spaces)
+  const contexts = await contextsFor(plan.id, spaces, actor, { from, to })
   return taken.map((s) => {
     const ctx = contexts.get(s.spaceId)!
     const warnings = warningsIn(s.items, ctx)

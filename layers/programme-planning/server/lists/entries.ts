@@ -1,5 +1,5 @@
 // Screen 5: the entries list's binding. The route always narrows to one plan, so a sort scans at
-// most that plan's entries. Nothing is searched until the title has a search index.
+// most that plan's entries. The search reads the entry's own title, not a production's retitling.
 import { sql } from 'drizzle-orm'
 import { defineListSource } from '#kit'
 import { entries } from '../db/schema'
@@ -30,7 +30,7 @@ export const entriesSource = (warned: readonly string[] = []) => defineListSourc
     title: { columns: ['title'], bounded: 2000 }, // not-policy: the most entries one plan holds in practice
     added: { columns: ['createdAt'], bounded: 2000 }, // not-policy: as above
   },
-  search: { title: false, state: false, kind: false, source: false, placed: false, added: false },
+  search: { title: 'title', state: false, kind: false, source: false, placed: false, added: false },
 })
 
 export default entriesSource()

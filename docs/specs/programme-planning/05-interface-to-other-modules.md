@@ -1,6 +1,6 @@
 # 4. Interface
 
-Programme planning requires only core and the support module occupancy (question 1, decided (d)), uses `forms` and `companies`, and reaches every other module through services, events, points and facts as Foundations defines them. Because it must run with Companies, Festival, Spaces and Rehearsals switched off, it calls no service of theirs (Foundations' rule M3); they reach it through the five points it declares, and it reaches them through core's points.
+Programme planning requires only core and the support modules occupancy (question 1, decided (d)) and person-busy (W7), uses `forms` and `companies`, and reaches every other module through services, events, points and facts as Foundations defines them. Because it must run with Companies, Festival, Spaces and Rehearsals switched off, it calls no service of theirs (Foundations' rule M3); they reach it through the five points it declares, and it reaches them through core's points.
 
 ## The module
 
@@ -15,7 +15,7 @@ export default defineModule({
   manifest: 1,
   since: '0.9.0',
   stability: 'experimental',
-  requires: ['occupancy'],
+  requires: ['occupancy', 'person-busy'],
   uses: ['forms', 'companies'],
 
   settings, abilities, records, tables,

@@ -1,5 +1,5 @@
 <!-- Screen 6: one entry. Its details, when it can and cannot play, what it needs from a space, and
-     where it is placed or pencilled. The response, people and notices join it with the call (PP-08). -->
+     who is on it, and where it is placed or pencilled. -->
 <script setup lang="ts">
 definePageMeta({ layout: 'console' })
 
@@ -7,7 +7,7 @@ const { t } = useT()
 const { range } = useDates()
 const route = useRoute()
 const id = computed(() => String(route.params.entry))
-const { data, status, error, refresh, addWindow, removeWindow, saveNeeds } = await useEntryPage(() => id.value)
+const { data, status, error, refresh, addWindow, removeWindow, saveNeeds, savePeople } = await useEntryPage(() => id.value)
 const entry = computed(() => data.value?.entry)
 const editing = ref(false)
 
@@ -65,6 +65,12 @@ useSeoMeta({ title: () => entry.value?.title ?? t('programme-planning.entry-page
               {{ entry.staffNote }}
             </p>
           </PageSection>
+          <ProgrammePlanningEntryPeople
+            :entry-id="entry.id"
+            :people="data.people"
+            :manage="data.may.manage"
+            @save="savePeople"
+          />
           <ProgrammePlanningEntryWindows
             :windows="data.windows"
             :manage="data.may.manage"
