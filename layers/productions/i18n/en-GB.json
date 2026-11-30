@@ -578,5 +578,15 @@
   "productions.abilities.risk-assessment.sign-off.label": "Sign off a production's risk assessment",
   "productions.document-kinds.risk-assessment": "Risk assessment",
   "productions.document-kinds.licence-agreement": "Licence agreement",
-  "productions.schedule.kinds.meeting": "Meeting"
+  "productions.schedule.kinds.meeting": "Meeting",
+  "productions.engagement.title": "The production",
+  "productions.engagement.tasks": "Tasks",
+  "productions.engagement.due": "Due {date}",
+  "productions.engagement.no-date": "No date",
+  "productions.engagement.done": "Done",
+  "productions.engagement.overdue": "Overdue",
+  "productions.engagement.reports": "Show reports",
+  "productions.engagement.no-reports": "No show reports yet",
+  "productions.engagement.no-reports-description": "Each performance's report appears here once the stage manager submits it.",
+  "productions.engagement.no-summary": "No summary given."
 }

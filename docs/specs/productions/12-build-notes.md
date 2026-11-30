@@ -282,6 +282,17 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
 - Rehearsals is a soft dependency (`uses`): with it off a `call:` task shows as not available and never closes.
 - **Tests.** `layers/productions/tests/integration/tasks.test.ts` and Rehearsals' `gate.test.ts`.
 
+## On a company's engagement (PD-35)
+
+- Productions contributes `productions.work` to Companies' `companies.engagement-panel` (Companies is a
+  soft dependency, `uses`). It applies when the engaged production has a task that is not "not needed"
+  or a submitted show report, so an engagement with neither shows no panel.
+- The panel lists the tasks in due order, with Done and Overdue badges, and each submitted show
+  report's performance and summary. Companies has already checked the viewer (staff with
+  `companies.engagement.view`, or the company's live contacts), so nothing here asks again; drafts and
+  notes stay on the production's own pages.
+- **Tests.** `layers/productions/tests/integration/engagement-panel.test.ts`.
+
 ## Not built yet
 
 - Reminders for returns and materials due back, and

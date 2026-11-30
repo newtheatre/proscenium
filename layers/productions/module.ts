@@ -15,8 +15,9 @@ export default defineModule({
   since: '0.1.0',
   stability: 'experimental',
   switchable: true,
-  // Its team are groups Availability can plan for, when Availability is on (part 4).
-  uses: ['box-office', 'front-of-house', 'availability', 'governance', 'rehearsals'],
+  // Its team are groups Availability can plan for, when Availability is on (part 4); a company's
+  // engagement shows the production's tasks and show reports when Companies is on (PD-35).
+  uses: ['box-office', 'front-of-house', 'availability', 'governance', 'rehearsals', 'companies'],
 
   // Part 6. Every number is a proposed default for the workshops.
   settings: defineSettings('productions', {
@@ -181,6 +182,7 @@ export default defineModule({
       { id: 'productions.tonight-report', home: 'tonight', ability: 'productions.report.write', component: 'ProductionsTonightReportCard', urgency: 'today', count: 'productions.tonight-reports' },
     ],
     'core.quick-action': [{ id: 'productions.show-report', to: '/live/show-report', icon: 'i-lucide-clipboard-pen', ability: 'productions.report.write', keywords: 'productions.quick-actions.show-report.keywords', order: 30 }],
+    'companies.engagement-panel': [{ id: 'productions.work', file: 'work' }],
     'core.measure': ['show-reports-submitted', 'show-reports-late', 'tasks-overdue', 'licences', 'royalty-due'].map(file => ({ id: `productions.${file}`, file })),
     'core.list-column': [
       { id: 'productions.rights', list: 'core.productions', ability: 'productions.licence.view', component: 'ProductionsRightsColumn', order: 10 },
