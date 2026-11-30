@@ -150,7 +150,8 @@ export default defineModule({
   },
 
   contributes: {
-    // The person who started an opening the task closed (BAR-21): in their inbox, not by email.
+    // A staff tab's holder, reminded of an old unpaid tab (BAR-27); the person who started an opening
+    // the task closed (BAR-21), in their inbox only.
     'core.notification-type': [{
       id: 'bar.staff-tab-reminder',
       category: 'transactional' as const,
@@ -176,6 +177,7 @@ export default defineModule({
         action: 'See bar sales',
       } },
     }],
+    'core.merge-handler': [{ id: 'bar.staff-tabs', file: 'staff-tabs' }],
     // The bar's line of the privacy notice's "what we hold" table (/policies/privacy).
     'core.privacy-record': [
       { id: 'bar.tabs', holds: 'The name a bar tab is kept under, and who holds a staff tab', why: 'To know whose tab it is and who owes it', basis: 'Our legitimate interests in being paid for what we sell', keptFor: 'bar.retention.tab-names', order: 310 },

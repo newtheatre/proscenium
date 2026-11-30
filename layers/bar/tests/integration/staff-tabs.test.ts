@@ -1,4 +1,4 @@
-// Staff tabs (BAR-27; T-I34, T-I36, T-N13): a holder adds to their own tab from "My bar tab" at a
+// Staff tabs (BAR-27; T-I34, T-N13): a holder adds to their own tab from "My bar tab" at a
 // self-service outlet, opening it on the first charge, with drinks that need an age check left out
 // unless the bar allows them; a seller finds a staff tab by name and charges it at any bar till, or
 // starts it for a holder and never for anyone else; the fact gives the holder a standing; and the
@@ -115,7 +115,7 @@ describe('my bar tab (T-I34)', () => {
   })
 })
 
-describe('staff tabs at the till (T-I36)', () => {
+describe('staff tabs at the till (T-I34)', () => {
   it('are found by name and charged at any bar till', async () => {
     const found = await send('GET', '/api/bar/tabs/staff?q=sam', undefined, seller)
     expect(found.body.tabs).toMatchObject([{ kind: 'staff', name: 'Sam Holder', totalMinor: 750 }])
