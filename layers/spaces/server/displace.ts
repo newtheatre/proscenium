@@ -11,6 +11,7 @@ import { bookingWords } from './words'
 import catalogue from '../i18n/en-GB.json'
 
 const say = wordsFrom(catalogue)
+const IDS_PAGE = 200 // not-policy: enough to name what the soonest bookings moved aside are for
 
 export type Displacement
   = | { reason: 'performance', performanceId: string }
@@ -44,6 +45,12 @@ export async function displacedCount(where: SQL): Promise<{ bookings: number, re
       coalesce(sum(b.state = 'confirmed'), 0) AS bookings, coalesce(sum(b.state = 'requested'), 0) AS requests
     FROM spaces_bookings b WHERE b.state IN ('confirmed', 'requested') AND b.starts_at > ${nowMs()} AND ${where}`)
   return r ?? { bookings: 0, requests: 0 }
+}
+
+/** The bookings displacedCount counts, for asking other modules what they are for; at most a page. */
+export async function displacedIds(where: SQL): Promise<string[]> {
+  const rows = await useDb().all<{ id: string }>(sql`SELECT b.id FROM spaces_bookings b WHERE b.state IN ('confirmed', 'requested') AND b.starts_at > ${nowMs()} AND ${where} ORDER BY b.starts_at, b.id LIMIT ${IDS_PAGE}`)
+  return rows.map(r => r.id)
 }
 
 /**

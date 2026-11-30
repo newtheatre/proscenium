@@ -110,7 +110,7 @@ the parts above:
 - A refund of that payment (Payments' own refund flow) reverses the allocation and reopens the
   invoice. A payment may be reversed in parts, so `reverses_id` is indexed but not unique.
 - VAT uses Finance's `finance.tax.default-code`; there is no `invoicing.tax.default-code`. A party's
-  own default code is read from `invoicing_parties`, which has no screen yet.
+  own default code is read from `invoicing_parties`, set on the party's Invoicing tab (IE-29).
 - Issue posts kind `transfer`, purpose `invoice`: Dr Debtors the gross; Cr each line's income account
   its net with its VAT code and VAT; Cr Finance's output VAT account the VAT.
 - Lines post to Invoices' own income accounts (`accountsOf('invoicing', 'income')`); choosing any
@@ -208,10 +208,11 @@ tab. Where the build differs from the parts above:
   always equal the accounts' movement.
 - Bad debt relief (I-45) lists a written-off VAT invoice once six months have passed since the later
   of its due date and time of supply, with the written-off share of its VAT, under the standard
-  scheme only. "Mark as claimed" records `relief_claimed_on` and `relief_claimed_by` on the invoice
+  scheme only. "Record the claim" records `relief_claimed_on` and `relief_claimed_by` on the invoice
   (two columns added by ALTER TABLE) under the new ability `invoicing.vat.claim`, which the
-  treasurer's role template gains; the journal itself is the treasurer's in Finance, since Finance
-  has no prefilled journal screen yet.
+  treasurer's role template gains. Since FIN-07 it also posts the claim (Finance has no journal
+  screen): the relief it was shown is sent and checked, then debited to `finance.vat-input` and
+  credited to `invoicing.bad-debts`, and the VAT return counts it as input VAT on that day.
 - The screen and its download need `invoice.view` and `bill.view` together; the download is the same
   figures as a CSV, amounts in pounds as plain numbers. The screen says so when the theatre is not
   registered rather than hiding the menu entry, since navigation cannot follow a setting.
@@ -345,6 +346,20 @@ Where the build differs from the parts above:
   `invoicing.invoice.credited` gains `inFull`, true when nothing is left to credit.
 - **Deferred.** `companies.settlement.withdrawn` (Companies part 5) is not built: Companies cannot yet
   supersede an approved settlement, so there is no draft to withdraw.
+
+## As built: a party's standing terms (IE-29)
+
+- **Where.** An Invoicing tab (`core.record-tab`) on a company's page and on a person's account page,
+  for holders of `invoicing.invoice.view`; changed by `invoicing.invoice.draft`, since the spec names no
+  party ability. Never on a second screen.
+- **What.** Days to pay (empty uses `invoicing.terms.days`), a standing reference, whether reminders go,
+  the VAT rate a new line starts on (only while registered), a staff note and, for a person, the address
+  invoices print. The row is made on first save and audited as `invoicing.party`.
+- **Read.** A new draft takes the standing reference when none is typed and its reminders from the
+  party; a raised invoice out takes the company's reference over the owner's, its reminders and its VAT
+  rate; the due date already read the party's days.
+- **Deferred.** The default expense account (`default_account_id`) has no field yet: a bill's supplier
+  is a one-off name, so there is no party for it to start a line from.
 
 ## As built: paying by card from the invoice (IE-12, 30 November 2026)
 

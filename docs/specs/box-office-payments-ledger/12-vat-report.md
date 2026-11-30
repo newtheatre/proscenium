@@ -24,10 +24,12 @@ Finance leaves that module's postings out of what it reads from the ledger
 (`taxTotals(range, { exceptModules })`). Invoices is the one such module today (rule I-46). Nothing is
 counted twice and nothing is missed: a module either gives its figures or is read from the ledger.
 
-**Other VAT.** Movement on the two VAT accounts beyond the coded entries, such as a journal correcting
-VAT or recording a bad debt relief claim, is shown as its own line, "Other VAT entries", on the side
-it belongs to. Output VAT and input VAT are therefore exactly the movement on the two accounts for the
-modules read from the ledger, plus the contributors' own figures.
+**Other VAT.** Movement on the two VAT accounts beyond the coded entries is shown as its own line,
+"Other VAT entries", on the side it belongs to. A contributor may give VAT with no code beside its
+figures (`otherOutputMinor`, `otherInputMinor`): Invoices gives the bad debt relief claimed in the
+range, by the day each claim was recorded, as input VAT (HMRC's box 4). Output VAT and input VAT are
+therefore exactly the movement on the two accounts for the modules read from the ledger, plus the
+contributors' own figures.
 
 **The range** opens on the last closed accounting period, else this month so far, and may be any days
 (a VAT quarter need not match the periods). Days are the theatre's own (`rangeOf`). A range whose last
@@ -36,8 +38,10 @@ day is before its first is refused (`finance.vat.backwards`).
 ## What Invoices keeps
 
 Invoices' own screen is now "Bad debt relief" (S15, `/console/invoicing/vat`): the written-off VAT
-invoices whose relief may be claimed (rule I-45), each marked once claimed, with a link to the VAT
-return. Its endpoint `GET /api/invoicing/vat` still answers the whole report with the relief beside
+invoices whose relief may be claimed (rule I-45), with a link to the VAT return. "Record the claim"
+sends the relief it shows and posts it (debit `finance.vat-input`, credit `invoicing.bad-debts`, the
+VAT share of what was written off), marking the invoice in the same unit so it is listed once. Finance
+has no journal screen, so the claim is posted here rather than typed as a journal. Its endpoint `GET /api/invoicing/vat` still answers the whole report with the relief beside
 it, built on Finance's. The CSV is Finance's alone.
 
 ## Tests
