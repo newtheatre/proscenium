@@ -6,6 +6,7 @@ import type { Actor } from '#kit'
 import { publicWordingFor } from '#modules/core'
 import { withDetails } from './details'
 import { daysOf } from './festivals'
+import { mapOf } from './map'
 import { timing } from '../shared/festival'
 import type { FestivalState } from '../shared/festival'
 import { nowAndNext, openingDay, OTHER } from '../shared/timetable'
@@ -41,10 +42,10 @@ export async function columnsShown(festivalId: string): Promise<TimetableColumn[
 }
 
 export async function festivalHome(f: Found): Promise<FestivalHome> {
-  const [days, columns, wording, timeZone, on, travel] = await Promise.all([daysInside(f), columnsShown(f.id), publicWordingFor(f.seasonId), theatreTimeZone(), today(), useSetting('festival.plan.travel-time')])
+  const [days, columns, wording, timeZone, on, travel, map] = await Promise.all([daysInside(f), columnsShown(f.id), publicWordingFor(f.seasonId), theatreTimeZone(), today(), useSetting('festival.plan.travel-time'), mapOf(f.id)])
   const { running, over } = timing(days, on)
   const travelMs = (f.travelMinutes === null ? Number(travel) : f.travelMinutes * MINUTE_SECONDS) * 1000 // not-policy: seconds to milliseconds
-  return { id: f.id, slug: f.slug, name: f.name, startsOn: f.startsOn, endsOn: f.endsOn, info: f.info, state: f.state, running, over, preview: f.preview, travelMs, days, opensOn: openingDay(days, on), columns, wording, timeZone }
+  return { id: f.id, map, slug: f.slug, name: f.name, startsOn: f.startsOn, endsOn: f.endsOn, info: f.info, state: f.state, running, over, preview: f.preview, travelMs, days, opensOn: openingDay(days, on), columns, wording, timeZone }
 }
 
 interface EntryRow extends Omit<TimetableEntry, 'dropIn' | 'cancelled'> { dropIn: number, cancelled: number }

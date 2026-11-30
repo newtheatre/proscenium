@@ -7,6 +7,7 @@ export async function useFestivalWorks(productionId: string) {
   const { t } = useT()
   const toast = useToast()
   const { toRefusal } = useRefusal()
+  const { upload } = useDescribedUpload()
   const base = `/api/festival/productions/${encodeURIComponent(productionId)}`
   const { data, status, error, refresh } = await useAPI<WorksView>(`${base}/works`, { key: `festival:works:${productionId}` })
   const busy = ref(false)
@@ -49,22 +50,9 @@ export async function useFestivalWorks(productionId: string) {
   /** An image uploaded for a work, described, then put to use once it is ready. */
   async function image(w: Work, file: File, altText: string): Promise<boolean> {
     return run(async () => {
-      const { id } = await $api<{ id: string }>('/api/core/files', { method: 'POST', query: { slot: 'festival.work-image', owner: w.id, name: file.name }, body: file, headers: { 'content-type': file.type || 'application/octet-stream' } })
-      await $api(`/api/core/files/${id}`, { method: 'PATCH', body: { altText } })
-      await waitReady(id)
+      const id = await upload('festival.work-image', w.id, file, altText)
       await $api(`${work(w.id)}/image`, { method: 'PUT', body: { fileId: id } })
     }, t('festival.works.image-used', { title: w.title }))
-  }
-
-  const ATTEMPTS = 20 // not-policy: how many times to look at a file being checked
-  async function waitReady(id: string) {
-    for (let i = 0; i < ATTEMPTS; i++) {
-      const file = await $api<{ state: string }>(`/api/core/files/${id}`)
-      if (file.state === 'ready') return
-      if (file.state !== 'pending') throw new Error(t('festival.works.image-refused'))
-      await new Promise(resolve => setTimeout(resolve, 1500)) // not-policy: how soon to look again
-    }
-    throw new Error(t('festival.works.image-slow'))
   }
 
   const removeImage = (w: Work) => run(() => $api(`${work(w.id)}/image`, { method: 'DELETE' }), t('festival.works.image-removed', { title: w.title }))
