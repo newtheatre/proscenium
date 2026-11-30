@@ -101,6 +101,7 @@ export async function confirmAgain(unit: UnitView, token: string): Promise<void>
   const fresh = await linkTokens.issue()
   const expires = nowMs() + Number(await useSetting('communications.consent.confirm-window')) * 1000 // not-policy: seconds to milliseconds
   unit.add(sql`UPDATE communications_subscriptions SET confirm_token_hash = ${fresh.hash}, confirm_expires_at = ${expires}, updated_at = ${nowMs()} WHERE id = ${row.id} AND state = 'pending'`).expect(1, NO_LINK)
+  unit.audit({ action: 'update', record: ['communications.list', row.list_id], detail: { confirm: 'sent-again' } })
   await sendConfirmation(unit, { id: row.id, list_id: row.list_id, email, locale: row.locale }, fresh.token)
 }
 
@@ -144,6 +145,7 @@ export async function sendPreferencesLink(unit: UnitView, token: string): Promis
   if (!address) return
   const fresh = await linkTokens.issue()
   unit.add(sql`UPDATE communications_subscriptions SET preferences_token_hash = ${fresh.hash}, preferences_expires_at = ${nowMs() + PREFERENCES_LIFE_MS}, updated_at = ${nowMs()} WHERE id = ${row.id}`)
+  unit.audit({ action: 'update', record: ['communications.list', row.list_id], detail: { preferences: 'link-sent' } })
   await notifyAddress(unit, 'communications.subscription.preferences', { address, locale: row.locale, variables: { link: await siteUrl(`/mailing/preferences/${fresh.token}`) } })
 }
 
@@ -171,6 +173,7 @@ export async function savePreferences(unit: UnitView, token: string, changes: { 
     else await unsubscribe(unit, { listId: c.listId, subject, reason: 'link' })
   }
   unit.add(sql`UPDATE communications_subscriptions SET preferences_token_hash = NULL, preferences_expires_at = NULL, updated_at = ${nowMs()} WHERE id = ${row.id}`)
+  unit.audit({ action: 'update', record: ['communications.list', row.list_id], detail: { preferences: 'saved', changes: changes.length } })
 }
 
 /** The daily task (part 3): a pending row whose confirm window has passed is deleted, with an expired record. */
@@ -183,4 +186,5 @@ export async function purgeExpired(unit: UnitView): Promise<void> {
     return { listId: row.list_id, accountId, email, side: row.side, action: 'expired', source: row.source, wordingId: null, originType: null, originId: null, actorId: null, statement: null }
   }))
   unit.add(sql`DELETE FROM communications_subscriptions WHERE state = 'pending' AND id IN (SELECT value FROM json_each(${JSON.stringify(due.map(r => r.id))}))`)
+  unit.audit({ action: 'delete', record: ['core.task', 'communications.purge-expired'], detail: { expired: due.length } })
 }
