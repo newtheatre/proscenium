@@ -126,3 +126,6 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **Again and withdrawn.** The same fee announced again replaces the amount, due date and description of its request while it is approved, never below what has been spent against it; the same event twice leaves one request. `productions.licence.fee-withdrawn` withdraws it. A deposit and a balance are two fees, so two requests.
 - **Waiting.** With no approved budget holding a Rights line, the listener queues `budgets.licence-fee`, which defers until there is one. An announcement with a later one about the same fee (in `core_events`) is left to that later one, so a fee withdrawn while it waits is never made.
 - **Deviation.** A production with an approved budget but no Rights line waits as if it had no budget, rather than putting the fee on another line.
+## Search (30 November 2026)
+
+- **Sources.** Two `core.search-source` entries, console only, as part 5: claims by number or title, never a draft, for holders of `budgets.claim.view-all`; and budgets by name, under `budgets.budget.view`. Each answers up to 20 ids, newest first.

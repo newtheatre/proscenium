@@ -1,6 +1,6 @@
 // Communications (module `communications`): mailing lists, consent and notices (docs/specs/communications).
 // This file grows with the build; it declares what the code so far uses.
-import { ability, defineAbilities, defineModule, defineRecords, defineSettings, point, setting } from '#kit'
+import { ability, defineAbilities, defineModule, defineRecords, defineSettings, point, setting, task } from '#kit'
 import { tables } from './server/db/schema'
 
 const change = 'communications.settings.manage'
@@ -34,6 +34,14 @@ export default defineModule({
 
   tables,
 
+  // The manage link in every confirmation, export and mailing: signed, stores nothing, good for two years (T2).
+  signing: [{ purpose: 'communications.leave', rotateEvery: '90d', keepFor: '760d' }],
+
+  tasks: {
+    // Sign-ups never confirmed within communications.consent.confirm-window are forgotten (part 3).
+    'communications.purge-expired': task({ dailyAt: '03:00' }),
+  },
+
   points: {
     // COM-19: a way of choosing people that another module understands (part 4).
     'communications.audience-source': point({ kind: 'code', contract: 'audience-source' }),
@@ -41,7 +49,12 @@ export default defineModule({
 
   contributes: {
     'core.navigation': [
+      { id: 'communications.mine', menu: 'account', group: 'account', to: '/account/mailing-lists', icon: 'i-lucide-mail', ability: 'signed-in', order: 41 },
       { id: 'communications.lists', menu: 'console', group: 'communications', section: 'everyday', to: '/console/communications/lists', match: '/console/communications/lists', icon: 'i-lucide-mail', ability: 'communications.list.read', order: 20 },
+    ],
+    // S12: the person's own lists, a card on My account's overview.
+    'core.account-section': [
+      { id: 'communications.mine', target: 'account' as const, side: 'audience' as const, ability: 'signed-in', component: 'CommunicationsMyLists', order: 70, to: '/account/mailing-lists', icon: 'i-lucide-mail' },
     ],
     // The sources this module declares itself that rest on its own tables, core and identity (part 4).
     'communications.audience-source': [
@@ -56,5 +69,54 @@ export default defineModule({
     // Email-subject rows for every address verified on the account (part 2, "When a person is erased").
     'core.erasure-handler': [{ id: 'communications', file: 'addresses' }],
     'core.record-resolver': [{ id: 'communications.list', file: 'list' }, { id: 'communications.campaign', file: 'campaign' }],
+    // The master switch for each side (part 3): off, no mailing on that side reaches the person.
+    'core.notification-topic': [
+      { id: 'communications.audience-mailings', side: 'audience' as const, order: 90 },
+      { id: 'communications.member-mailings', side: 'members' as const, order: 90 },
+    ],
+    // Part 4, "Notification types": the messages about a subscription itself, so none can be switched off.
+    'core.notification-type': [{
+      id: 'communications.subscription.confirm',
+      category: 'transactional' as const,
+      side: 'audience' as const,
+      channels: ['email' as const],
+      lane: 'prompt' as const,
+      // Either link acts for whoever holds it, so both are sealed.
+      variables: { list: 'text' as const, link: 'sealed' as const, manage: 'sealed' as const },
+      wording: {
+        'en-GB': {
+          subject: 'Please confirm: {{ list }} from {{ theatre }}',
+          body: 'Someone, we hope you, asked for **{{ list }}** from {{ theatre }} to be sent to this address.\n\n[Yes, send it to me]({{ link }})\n\nIf it was not you, ignore this email and nothing more will be sent.\n\n[Manage what you get]({{ manage }})',
+        },
+      },
+    }, {
+      // A sign-up for a list the address is already on: told so, so the sign-up box answers the same either way.
+      id: 'communications.subscription.already',
+      category: 'transactional' as const,
+      side: 'audience' as const,
+      channels: ['email' as const],
+      lane: 'prompt' as const,
+      variables: { list: 'text' as const, manage: 'sealed' as const },
+      wording: {
+        'en-GB': {
+          subject: 'You are already on {{ list }}',
+          body: 'Someone asked for **{{ list }}** from {{ theatre }} to be sent to this address. It already is, so nothing has changed.\n\n[Manage what you get]({{ manage }})',
+        },
+      },
+    }, {
+      // "Email me a link to my lists" from the manage page: works once, for 24 hours.
+      id: 'communications.subscription.preferences',
+      category: 'transactional' as const,
+      side: 'audience' as const,
+      channels: ['email' as const],
+      lane: 'prompt' as const,
+      variables: { link: 'sealed' as const },
+      wording: {
+        'en-GB': {
+          subject: 'Your mailing lists at {{ theatre }}',
+          body: 'Here is the link you asked for. It shows the lists this address is on, and lets you join, leave or rejoin them.\n\n[See my lists]({{ link }})\n\nIt works once, for 24 hours. If you did not ask for it, you can ignore this email.',
+        },
+      },
+    }],
   },
 })

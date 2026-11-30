@@ -444,5 +444,7 @@
   "budgets.licence-fee.kinds.flat": "flat fee",
   "budgets.licence-fee.kinds.royalty": "royalty",
   "budgets.licence-fee.kinds.materials-hire": "materials hire",
-  "budgets.licence-fee.kinds.other": "other"
+  "budgets.licence-fee.kinds.other": "other",
+  "budgets.records.claim": "Claims",
+  "budgets.records.budget": "Budgets"
 }

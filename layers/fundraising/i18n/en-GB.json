@@ -884,5 +884,9 @@
   "fundraising.campaign.checkout.chosen": "Gifts added at checkout now go to this campaign",
   "fundraising.campaign.checkout.stopped": "Gifts added at checkout now go to the default fund",
   "fundraising.campaign.checkout.label": "Checkout gifts",
-  "fundraising.campaign.checkout.value": "Go to this campaign while it is open"
+  "fundraising.campaign.checkout.value": "Go to this campaign while it is open",
+  "fundraising.records.donation": "Gifts",
+  "fundraising.records.campaign": "Campaigns",
+  "fundraising.records.sponsorship": "Sponsorships",
+  "fundraising.records.grant": "Grant applications"
 }

@@ -2,6 +2,7 @@
 // Foundations' services are the kit (#kit); identity adds its own here beside these.
 export { notifyAddress } from './notifications/send'
 export { notify } from './notifications/notify'
+export { setTopic } from './notifications/preferences'
 export type { NotifyOptions, NotifyRecipient } from './notifications/notify'
 export type { NotifyAddressOptions, NotificationType } from './notifications/send'
 export { getBrand } from './brand/theme'

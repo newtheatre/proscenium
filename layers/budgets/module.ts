@@ -137,6 +137,11 @@ export default defineModule({
     'core.record-tab': [{ id: 'budgets.production', record: 'core.production', ability: 'budgets.budget.view', component: 'BudgetsProductionTab', order: 40 }],
     'core.record-fact': [{ id: 'budgets.production', record: 'core.production', ability: 'budgets.budget.view', component: 'BudgetsProductionFact', order: 40 }],
     'core.erasure-handler': [{ id: 'budgets', file: 'budgets' }],
+    // The command palette's searches (spec 05).
+    'core.search-source': [
+      { id: 'budgets.claims', record: 'budgets.claim', ability: 'budgets.claim.view-all', route: '/api/budgets/search/claims', shells: ['console'] },
+      { id: 'budgets.budgets', record: 'budgets.budget', ability: 'budgets.budget.view', route: '/api/budgets/search/budgets', shells: ['console'] },
+    ],
     'core.record-resolver': [{ id: 'budgets.budget', file: 'budget' }, { id: 'budgets.line', file: 'line' }, { id: 'budgets.category', file: 'category' }, { id: 'budgets.request', file: 'request' }, { id: 'budgets.claim', file: 'claim' }, { id: 'budgets.award', file: 'award' }],
     // Receipts: images and PDFs on an item, read by its claimant and its approvers (BC-19, BC-21).
     'core.file-slot': [{ id: 'budgets.receipt', owner: 'budgets.claim-item', ability: 'budgets.claim.view-all', many: true, accepts: ['png' as const, 'jpeg' as const, 'webp' as const, 'pdf' as const], limit: 'core.files.document-limit', access: 'record' as const, textClass: 'personal' as const, clean: true }],

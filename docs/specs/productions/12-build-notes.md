@@ -268,6 +268,13 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
 - `productions.risk-assessment.sign-off` is privileged, as part 6 says. The `technical-manager` preset holds it with `position.manage`, `template.manage` and `report.view`; the key is shared with Spaces' and Festival's presets of the same name.
 - The listener `follow-documents` closes tasks carrying `document:<kind>` when Governance announces `governance.document.signed-off` for a document on the production, and reopens only what it closed on `governance.document.lapsed`. Governance is a soft dependency (`uses`), so with it off a `document:` task shows as not available and never closes.
 
+## Returns and materials due back (PD-25, part 5)
+
+- **Royalty returns.** The daily 08:00 task also sends `productions.licence.return-due` to every holder of `productions.licence.manage` on the production, three days before a granted royalty licence's return is due and again on the day, until it is marked sent. One message per person, licence and day.
+- **Hired materials.** The same task sends `productions.materials.due-back`: each licence manager gets one message a day listing every material not yet returned that is due back within `productions.tasks.remind-before` (overdue ones included). 0 days turns it off, as for tasks.
+- **Health check.** Two checks under Admin's health screen: royalty returns overdue, and hired materials overdue for return, each naming the production and date and linking to Licences.
+- **Tests.** `layers/productions/tests/integration/reminders.test.ts`.
+
 ## Preset roles (part 6)
 
 - `production-lead` holds `team.manage`, `task.manage`, `licence.manage` and `report.view` (and what they imply); `casting.offer` joins it when casting is built. Part 6 means it to be granted on one production.
@@ -284,6 +291,4 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
 
 ## Not built yet
 
-- Reminders for returns and materials due back, and
-  overdue materials on the health check (PD-25). The `productions.licensing-return` report (PD-26)
-  waits on Reports' `reports.report` point.
+- The `productions.licensing-return` report (PD-26) waits on Reports' `reports.report` point.
