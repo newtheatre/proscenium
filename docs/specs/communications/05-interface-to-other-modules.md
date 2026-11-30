@@ -79,6 +79,7 @@ A way of choosing people that another module understands. This is the only route
 | ability, abilityOn | The ability a person needs to use the source, checked on the record named by the parameter `abilityOn` where there is one |
 | count(params) | How many subjects, for the composer |
 | page(params, cursor) | `{ subjects, next }`, a page at a time, stable for the length of a snapshot. Each subject is `{ accountId }` or `{ email }`; `cursor` is null for the first page and `next` null after the last. The contract type is `AudienceSource`, exported from `#modules/communications` |
+| includes(params, accountId) | Optional. Whether one account is among the subjects, for My account's automatic lists. A source without it is walked page by page, at most 40 pages, so a large source should answer it |
 
 A resolver is a read. It returns subjects and nothing else: no name, and no address for an account.
 

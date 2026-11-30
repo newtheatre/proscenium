@@ -10,6 +10,7 @@ import signupGet from '../../server/api/communications/signup.get'
 import mineGet from '../../server/api/communications/mine/index.get'
 import minePut from '../../server/api/communications/mine/[listId].put'
 import leavePost from '../../server/api/communications/mine/addresses/[id]/leave.post'
+import { sourceIncludes } from '../../server/sources'
 import { subscribe } from '../../server/subscriptions'
 import type { MyListsView } from '../../shared/views'
 
@@ -96,5 +97,39 @@ describe('My account\'s mailing lists (COM-06)', () => {
 
   it('refuses someone signed out', async () => {
     expect((await req('GET', '/api/communications/mine', undefined, { kind: 'anonymous' })).status).toBe(401)
+  })
+})
+
+describe('automatic lists in My account (COM-29)', () => {
+  async function automaticOver(news: { id: string }): Promise<string> {
+    const r = await req('POST', '/api/communications/lists', { key: `auto-${++n}-${Date.now() % 100_000}`, name: `Automatic ${n}`, side: 'audience', joinMode: 'automatic', sourceKey: 'communications.list-subscribers', sourceParams: { list: news.id } })
+    expect(r.status, JSON.stringify(r.body)).toBe(200)
+    return r.body.listId as string
+  }
+
+  it('shows an automatic list to someone its source chooses, and opts out and back in', async () => {
+    const news = await list('audience')
+    const autoId = await automaticOver(news)
+    const reader = await account(`auto-${n}@example.org`)
+    const outsider = await account(`outside-${n}@example.org`)
+    expect((await req('PUT', `/api/communications/mine/${news.id}`, { on: true }, as(reader))).status).toBe(200)
+    const line = async (accountId: string) => (await mine(accountId)).sides[0]!.lists.find(l => l.listId === autoId)
+    expect(await line(reader)).toMatchObject({ state: 'subscribed', automatic: true, canJoin: true, wording: null })
+    expect(await line(outsider)).toBeUndefined()
+
+    expect((await req('PUT', `/api/communications/mine/${autoId}`, { on: false }, as(reader))).status).toBe(200)
+    expect(await line(reader)).toMatchObject({ state: 'unsubscribed', automatic: true })
+    expect((await req('PUT', `/api/communications/mine/${autoId}`, { on: true }, as(reader))).status).toBe(200)
+    expect(await line(reader)).toMatchObject({ state: 'subscribed' })
+    expect(await rows('SELECT 1 FROM communications_subscriptions WHERE list_id = ? AND account_id = ?', autoId, reader)).toEqual([])
+    const records = await rows<{ action: string }>('SELECT action FROM communications_consent_records WHERE list_id = ? AND account_id = ? ORDER BY created_at, rowid', autoId, reader)
+    expect(records.map(r => r.action)).toEqual(['withdrawn', 'granted'])
+  })
+
+  it('asks a source with no answer of its own by walking its pages', async () => {
+    const walked = { page: async (_p: unknown, cursor: string | null) => cursor ? { subjects: [{ accountId: 'acc_b' }], next: null } : { subjects: [{ email: 'x@example.org' }, { accountId: 'acc_a' }], next: 'acc_a' } }
+    const source = walked as unknown as Parameters<typeof sourceIncludes>[0]
+    expect(await sourceIncludes(source, {}, 'acc_b')).toBe(true)
+    expect(await sourceIncludes(source, {}, 'acc_c')).toBe(false)
   })
 })
