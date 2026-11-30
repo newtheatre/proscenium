@@ -1,11 +1,11 @@
 // PP-18 and rule P5: an accepted entry put into another performance's line-up as a core line-up item,
 // with a placement row on the host, each against the version of the plan the screen loaded (P8).
 import { z } from 'zod'
-import { all, first, nowMs, refuse } from '#kit'
+import { all, first, newId, nowMs, refuse } from '#kit'
 import type { UnitOfWork, UnitView } from '#kit'
 import { addLineUpItem, removeLineUpItem } from '#modules/core'
 import { requireEntry, touchAt } from './plans'
-import type { Plan } from './plans'
+import type { EntryRow, Plan } from './plans'
 
 export const lineUpInput = z.object({ entryId: z.string(), performanceId: z.string(), version: z.number().int(), after: z.string().nullable().optional() })
 export const lineUpRemove = z.object({ version: z.number().int() })
@@ -19,17 +19,47 @@ async function requireHost(plan: Plan, performanceId: string, productionId: stri
   return host!.id
 }
 
-/** P5: the entry joins the host's line-up, last unless `after` says where. */
-export async function addToLineUp(unit: UnitOfWork, plan: Plan, input: z.infer<typeof lineUpInput>): Promise<string> {
+/** P5: an accepted entry joins the host's line-up, last unless `after` says where; a candidate is pencilled into it. */
+export async function joinLineUp(unit: UnitOfWork, plan: Plan, input: z.infer<typeof lineUpInput>): Promise<{ itemId: string } | { pencilId: string }> {
   const entry = await requireEntry(plan, input.entryId)
+  if (entry.state === 'candidate') return { pencilId: await pencilInLineUp(unit, plan, entry, input) }
   if (entry.state !== 'accepted' || !entry.productionId)
-    refuse('programme-planning.placement.not-accepted', `${entry.title} has not been accepted yet.`, { status: 409, remedy: 'Accept it first, then add it to a line-up.' })
+    refuse('programme-planning.placement.not-accepted', `${entry.title} has been decided.`, { status: 409, remedy: 'Only a candidate or an accepted entry can join a line-up.' })
+  return { itemId: await addToLineUp(unit, plan, entry, input) }
+}
+
+async function addToLineUp(unit: UnitOfWork, plan: Plan, entry: EntryRow, input: z.infer<typeof lineUpInput>): Promise<string> {
   const hostId = await requireHost(plan, input.performanceId, entry.productionId!)
   touchAt(unit, plan, input.version)
   const itemId = await addLineUpItem(unit, hostId, { productionId: entry.productionId, ...(input.after === undefined ? {} : { after: input.after }) })
   unit.add({ sql: 'INSERT INTO programme_planning_placements (performance_id, entry_id, line_up_item_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?)', params: [hostId, entry.id, itemId, nowMs(), nowMs()] })
   unit.audit({ action: 'update', record: ['programme-planning.entry', entry.id], detail: { lineUp: hostId, item: itemId } })
   return itemId
+}
+
+/** P1 and P5: the pencil holds the host's times so its people show busy then; it never takes the space. */
+async function pencilInLineUp(unit: UnitOfWork, plan: Plan, entry: EntryRow, input: z.infer<typeof lineUpInput>): Promise<string> {
+  const hostId = await requireHost(plan, input.performanceId, '')
+  touchAt(unit, plan, input.version)
+  const id = newId('pppc')
+  unit.add({
+    sql: `INSERT INTO programme_planning_pencils (id, entry_id, space_id, starts_at, ends_at, line_up_of, created_at, updated_at)
+          SELECT ?, ?, space_id, starts_at, ends_at, id, ?, ? FROM core_performances
+          WHERE id = ? AND NOT EXISTS (SELECT 1 FROM programme_planning_pencils WHERE entry_id = ? AND line_up_of = ?)`,
+    params: [id, entry.id, nowMs(), nowMs(), hostId, entry.id, hostId],
+  }).expect(1, { code: 'programme-planning.line-up.pencilled', reason: `${entry.title} is already pencilled into that line-up.`, remedy: 'Choose another performance.' })
+  unit.audit({ action: 'update', record: ['programme-planning.entry', entry.id], detail: { pencil: id, lineUp: hostId } })
+  return id
+}
+
+/** E4: on acceptance each first-option line-up pencil whose host still stands becomes an act in that line-up. */
+export async function lineUpPencilsToActs(unit: UnitView, entry: EntryRow, productionId: string): Promise<void> {
+  const hosts = await all<{ host: string }>(`SELECT c.line_up_of AS host FROM programme_planning_pencils c JOIN core_performances p ON p.id = c.line_up_of
+    WHERE c.entry_id = ? AND c.option = 1 AND p.state <> 'cancelled' ORDER BY c.starts_at, c.id`, entry.id)
+  for (const { host } of hosts) {
+    const itemId = await addLineUpItem(unit, host, { productionId, name: entry.title })
+    unit.add({ sql: 'INSERT INTO programme_planning_placements (performance_id, entry_id, line_up_item_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?)', params: [host, entry.id, itemId, nowMs(), nowMs()] })
+  }
 }
 
 /** I-12: the line-up placement and its core item go together. */
@@ -45,9 +75,10 @@ export async function removeFromLineUp(unit: UnitOfWork, plan: Plan, itemId: str
   unit.audit({ action: 'update', record: ['programme-planning.entry', row!.entryId], detail: { lineUp: 'removed', item: itemId! } })
 }
 
-/** Before a draft host is deleted: the acts placed in its line-up lose their placement rows (core's items go with the performance). */
+/** Before a draft host is deleted: the acts placed or pencilled in its line-up go (core's items go with the performance). */
 export function clearLineUp(unit: UnitView, performanceId: string): void {
   unit.add({ sql: 'DELETE FROM programme_planning_placements WHERE performance_id = ? AND line_up_item_id IS NOT NULL', params: [performanceId] })
+  unit.add({ sql: 'DELETE FROM programme_planning_pencils WHERE line_up_of = ?', params: [performanceId] })
 }
 
 /** E6: a withdrawn entry leaves every line-up it was in. */

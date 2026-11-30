@@ -54,7 +54,8 @@ export async function entryDetail(actor: Actor, id: string | undefined): Promise
     JOIN programme_planning_offered_slots o ON o.id = c.offered_slot_id JOIN core_spaces sp ON sp.id = o.space_id WHERE c.entry_id = ? ORDER BY c.rank`, found.id)
   const placed = await all<EntryDetail['placed'][number]>(`SELECT 'placement' AS kind, cp.id, sp.name AS space, cp.starts_at AS startsAt, cp.ends_at AS endsAt, cp.state FROM programme_planning_placements pl
       JOIN core_performances cp ON cp.id = pl.performance_id JOIN core_spaces sp ON sp.id = cp.space_id WHERE pl.entry_id = ? AND cp.state <> 'cancelled'
-    UNION ALL SELECT 'pencil', c.id, sp.name, c.starts_at, c.ends_at, 'option-' || c.option FROM programme_planning_pencils c JOIN core_spaces sp ON sp.id = c.space_id WHERE c.entry_id = ?
+    UNION ALL SELECT 'pencil', c.id, sp.name, coalesce(h.starts_at, c.starts_at), coalesce(h.ends_at, c.ends_at), CASE WHEN c.line_up_of IS NULL THEN 'option-' || c.option ELSE 'line-up' END
+      FROM programme_planning_pencils c LEFT JOIN core_performances h ON h.id = c.line_up_of JOIN core_spaces sp ON sp.id = coalesce(h.space_id, c.space_id) WHERE c.entry_id = ?
     ORDER BY startsAt`, found.id, found.id)
   const manage = (await can(actor, 'programme-planning.entry.manage', ['programme-planning.entry', found.id])).allowed
   const options = manage ? (await listTerms(TECH_NEED)).map(t => ({ id: t.id, label: t.label })) : []

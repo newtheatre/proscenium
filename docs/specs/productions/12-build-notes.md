@@ -268,6 +268,13 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
 - `productions.risk-assessment.sign-off` is privileged, as part 6 says. The `technical-manager` preset holds it with `position.manage`, `template.manage` and `report.view`; the key is shared with Spaces' and Festival's presets of the same name.
 - The listener `follow-documents` closes tasks carrying `document:<kind>` when Governance announces `governance.document.signed-off` for a document on the production, and reopens only what it closed on `governance.document.lapsed`. Governance is a soft dependency (`uses`), so with it off a `document:` task shows as not available and never closes.
 
+## Preset roles (part 6)
+
+- `production-lead` holds `team.manage`, `task.manage`, `licence.manage` and `report.view` (and what they imply); `casting.offer` joins it when casting is built. Part 6 means it to be granted on one production.
+- `committee-member` holds `team.view`, `task.view`, `licence.view` and `report.view` across the site.
+- As with `technical-manager`, the key is shared with other modules' presets (Spaces' and Festival's `committee-member`): the first module switched on makes the role, and a role of that key that already exists is kept as it is, so a later module's abilities are not added to it; an administrator adds them under Admin.
+- **Tests.** `layers/productions/tests/integration/presets.test.ts`.
+
 ## Tasks closing from Rehearsals (PD-18)
 
 - The listener `follow-calls` closes tasks carrying `call:<kind slug>` when Rehearsals announces `rehearsals.call.published` for the production, with the call as the rule's source.
@@ -277,7 +284,6 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
 
 ## Not built yet
 
-- The preset roles `production-lead` and `committee-member` of part 6.
 - Reminders for returns and materials due back, and
   overdue materials on the health check (PD-25). The `productions.licensing-return` report (PD-26)
   waits on Reports' `reports.report` point.
