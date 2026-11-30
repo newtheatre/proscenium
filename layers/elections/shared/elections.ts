@@ -47,4 +47,6 @@ export const LIMITS = {
   contests: 30,
   ref: 120,
   share: 10000,
+  papers: 400,
+  hands: 100000,
 } as const // not-policy: lengths of the stored columns (part 2)

@@ -94,7 +94,34 @@ The module `elections` is switchable and requires nothing; it uses Membership, G
 - **Casting is not kit-idempotent (B5).** The kit's idempotency store keeps the request body's hash and the reply, with the account and the time. That would let a short list of possible choices be tested against a voter's hash, and would store the receipt code in the clear. The register guard makes a retry safe instead: it writes nothing and says the person has voted, though the code from a reply that never arrived is lost.
 - **The receipt's hash is not unique.** One code covers every contest of a paper (as in the first slice's notes).
 - **The paper lists valid candidates only** until withdrawal after voting opens (EL-14) puts "Withdrawn" names back on it.
-- **In person and paper ballots** (B8, EL-27, EL-28) come with their stories.
+- **In person and paper ballots** (B8, EL-27, EL-28) are in the section on the general meeting below.
+
+## The general meeting (EL-27 to EL-29)
+
+**Routes.**
+
+| Route | Ability | Story |
+| --- | --- | --- |
+| `GET /api/elections/:id/desk` | `register.check-in` on the election | Screen 15's figures: papers cast so far and how many in person, those entitled now (or at close), and each contest with its paper ballots entered or its latest show of hands |
+| `GET /api/elections/:id/desk/:account` | `register.check-in` | EL-27: one person's standing, checked live: may vote, voted (online or in person), or not entitled with the source's reason. The read is audited |
+| `POST /api/elections/:id/desk/:account` | `register.check-in` | EL-27, B8: marks them voted in person before they are handed a paper |
+| `POST /api/elections/contests/:id/papers` | `register.check-in` on the contest's election | EL-28: a batch of paper ballots for one contest |
+| `POST /api/elections/:id/paper-entry` | `election.run` | C1: paper entry finished, once voting has closed |
+| `POST /api/elections/contests/:id/tally` | `register.check-in` | EL-29: a show of hands on a motion |
+
+**Handing over a paper (B8).** Only while voting is open. The register row is written with the same guard as an online paper (B1), with channel `in-person`, so someone who voted online is refused with `elections.already-voted` and someone who has a paper cannot then vote online. Someone not entitled is refused with the source's reason. Nothing is logged, since a log entry would date a vote; the audit entry names the teller only.
+
+**Entering papers (B8).** By contest, from when voting opens until paper entry is finished. A batch is refused with `elections.paper.too-many` when it would take the contest's paper ballots past the number handed over in person, and with `elections.paper.batch-small` when it is smaller than `elections.secrecy.minimum-group`, or than the papers still to enter where fewer remain. Every paper not marked spoilt must pass the contest's method, or the batch is refused whole with the paper's place in `fields` (`papers.<n>`). A spoilt paper goes in with no choices and counts as invalid. The batch is shuffled and written as one set, after a guarded statement that repeats the handed-over check, so two tellers at once cannot overfill a contest.
+
+**Finishing paper entry (C1).** The returning officer marks it once voting has closed; the log records `paper-entry-finished` with `handedOver`. Counting a contest was already refused until then when anyone voted in person.
+
+**A show of hands (C7).** Recorded on a show-of-hands motion while voting is open or once it has closed, before declaring. Each tally is a new row and a `tally-recorded` log entry with the contest and the three figures, under the recorder's role; declaring takes the latest.
+
+### Where this differs
+
+- **No push for turnout yet.** Part 5's `elections:<id>:turnout` realtime channel needs a room the election's officials can join, which the kit's rooms (an account's own, or a grant) do not give yet. The desk reads its figures again every ten seconds instead, the same pace the channel would keep.
+- **A batch may be smaller than the minimum group** when fewer papers than that remain for the contest; otherwise a meeting with fewer in-person voters than the group could never be entered. With no time or order on a ballot, a small last batch is not told apart from the rest in the box.
+- **The desk screen comes next.** These routes serve screen 15, which lands with its practice scenario.
 
 ## Counting and ties (EL-09, EL-10)
 

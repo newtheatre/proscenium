@@ -18,6 +18,14 @@ import countPost from '../../server/api/elections/contests/[id]/count.post'
 import countGet from '../../server/api/elections/contests/[id]/count.get'
 import tiePost from '../../server/api/elections/contests/[id]/tie.post'
 import decidePost from '../../server/api/elections/nominations/[id]/decide.post'
+import deskGet from '../../server/api/elections/[id]/desk/index.get'
+import deskPersonGet from '../../server/api/elections/[id]/desk/[account].get'
+import handOverPost from '../../server/api/elections/[id]/desk/[account].post'
+import paperEntryPost from '../../server/api/elections/[id]/paper-entry.post'
+import papersPost from '../../server/api/elections/contests/[id]/papers.post'
+import tallyPost from '../../server/api/elections/contests/[id]/tally.post'
+import declarePost from '../../server/api/elections/[id]/declare.post'
+import resultsGet from '../../server/api/elections/[id]/results.get'
 import advance from '../../server/tasks/advance-elections'
 
 const handle = server({
@@ -35,6 +43,14 @@ const handle = server({
   'GET /api/elections/contests/:id/count': countGet,
   'POST /api/elections/contests/:id/tie': tiePost,
   'POST /api/elections/nominations/:id/decide': decidePost,
+  'GET /api/elections/:id/desk': deskGet,
+  'GET /api/elections/:id/desk/:account': deskPersonGet,
+  'POST /api/elections/:id/desk/:account': handOverPost,
+  'POST /api/elections/:id/paper-entry': paperEntryPost,
+  'POST /api/elections/contests/:id/papers': papersPost,
+  'POST /api/elections/contests/:id/tally': tallyPost,
+  'POST /api/elections/:id/declare': declarePost,
+  'GET /api/elections/:id/results': resultsGet,
 })
 export const NOW = Date.parse('2026-12-01T10:00:00Z')
 export const DAY = 86_400_000
@@ -104,7 +120,7 @@ export function useStage(): void {
   })
   beforeEach(() => {
     resetRateLimits()
-    setAccessProvider({ ...testAccess, factAbilities: async () => ({ 'elections.returning-officer': ['elections.election.run', 'elections.count.view'], 'elections.official': ['elections.election.view'] }) })
+    setAccessProvider({ ...testAccess, factAbilities: async () => ({ 'elections.returning-officer': ['elections.election.run', 'elections.count.view'], 'elections.official': ['elections.election.view'], 'elections.teller': ['elections.register.check-in'] }) })
   })
   afterAll(() => {
     setClock(undefined)
