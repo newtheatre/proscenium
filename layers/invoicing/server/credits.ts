@@ -88,6 +88,7 @@ export async function creditInvoice(unit: UnitView, actor: Actor, invoice: Invoi
   await refuseIssuer(actor, invoice, 'invoicing.credit.own', 'You issued this invoice, so someone else credits it.')
   const worked = await creditLines(invoice, input.lines)
   const { total, over } = await checkedCredit(invoice, worked, input.expectedTotalMinor, 'invoice')
+  const inFull = total === await creditable(invoice)
   const series = await defaultSeries('credit_note')
   if (!series) refuse('invoicing.series.none', 'There is no credit note series to number it from.', { status: 409, remedy: 'Make one under Admin, Modules, Invoices.' })
   const number = await takeNumber(unit, series!.id)
@@ -110,7 +111,7 @@ export async function creditInvoice(unit: UnitView, actor: Actor, invoice: Invoi
   unit.add({ sql: "UPDATE invoicing_invoices SET state = CASE WHEN allocated_minor = total_minor THEN 'closed' ELSE 'open' END, posting_id = ? WHERE id = ? AND state = 'draft'", params: [postingId, id] }).expect(1)
   if (allocated) allocate(unit, invoice, { kind: 'credit', amountMinor: allocated, creditNoteId: id, on, at, by: actor.accountId ?? null })
   unit.audit({ action: 'create', record: ['invoicing.invoice', id], detail: { kind: 'credit_note', creditsId: invoice.id, totalMinor: total } })
-  unit.announce('invoicing.invoice.credited', { invoiceId: invoice.id, creditNoteId: id, amountMinor: total, sourceModule: invoice.sourceModule, sourceType: invoice.sourceType, sourceId: invoice.sourceId }, { record: ['invoicing.invoice', invoice.id] })
+  unit.announce('invoicing.invoice.credited', { invoiceId: invoice.id, creditNoteId: id, amountMinor: total, inFull, sourceModule: invoice.sourceModule, sourceType: invoice.sourceType, sourceId: invoice.sourceId }, { record: ['invoicing.invoice', invoice.id] })
   unit.enqueue('invoicing.after-issue', { invoiceId: id, send: false, byId: actor.accountId ?? null })
   return { creditNoteId: id, number }
 }

@@ -1,5 +1,5 @@
 // Stands in for the Nuxt auto-imports an app composable reads, so its own logic runs in the unit tier.
-import { computed, ref, toValue } from 'vue'
+import { computed, reactive, ref, toValue } from 'vue'
 import { vi } from 'vitest'
 
 export interface Refusal { reason: string, remedy?: string, status?: number }
@@ -19,6 +19,7 @@ export function stubApp<T>(initial: T, answer: { fail?: (path: string, method?: 
     return answer.reply?.(path, options?.method) ?? {}
   }
   vi.stubGlobal('ref', ref)
+  vi.stubGlobal('reactive', reactive)
   vi.stubGlobal('computed', computed)
   vi.stubGlobal('toValue', toValue)
   vi.stubGlobal('useNuxtApp', () => ({ $api }))

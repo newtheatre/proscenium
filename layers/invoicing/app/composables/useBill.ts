@@ -5,11 +5,12 @@ import type { BillBody, BillChoices, SavedBill, SavedBillLine } from './useBillD
 export type BillState = 'draft' | 'submitted' | 'open' | 'closed'
 export type BillPayMethod = 'bank-transfer' | 'cheque' | 'theatre-card' | 'petty-cash' | 'parent-body'
 export interface BillView {
-  bill: SavedBill & { id: string, kind: 'invoice' | 'credit_note', creditsId: string | null, state: BillState, version: number, currency: string, netMinor: number, taxMinor: number, totalMinor: number, allocatedMinor: number, returnedNote: string, createdBy: string | null }
+  bill: SavedBill & { id: string, kind: 'invoice' | 'credit_note', creditsId: string | null, state: BillState, version: number, currency: string, netMinor: number, taxMinor: number, totalMinor: number, allocatedMinor: number, returnedNote: string, createdBy: string | null, sourceModule: string | null }
   lines: (SavedBillLine & { id: string, netMinor: number, taxMinor: number, taxRateBp: number })[]
   fileUrl: string | null
   choices: BillChoices | null
   mine: boolean
+  canSubmit: boolean
   canEdit: boolean
   canApprove: boolean
   payments: { id: string, method: BillPayMethod, amountMinor: number, paidOn: string, reference: string | null, reversed: boolean }[]

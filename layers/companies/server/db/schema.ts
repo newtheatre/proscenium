@@ -417,7 +417,21 @@ export const merges = defineTable('companies_merges', {
   ],
 })
 
+/** A Spaces booking a hire is for (E3, CO-14). Spaces keeps the booking; this says only whose hire it is. */
+export const hireBookings = defineTable('companies_hire_bookings', {
+  id: col.id(),
+  engagementId: col.ref('companies_engagements'),
+  bookingId: col.internal(text('booking_id').notNull()),
+  createdAt: col.createdAt(),
+  updatedAt: col.updatedAt(),
+}, {
+  id: 'cphb',
+  realm: 'operational',
+  subject: 'none',
+  extra: t => [uniqueIndex('companies_hire_bookings_booking').on(t.bookingId), index('companies_hire_bookings_engagement').on(t.engagementId)],
+})
+
 export const tables = {
   companies, contacts, engagements, engagementEvents, agreements, agreementResponses, calls, people,
-  allocations, guests, settlements, settlementLines, settlementPayments, merges,
+  allocations, guests, settlements, settlementLines, settlementPayments, merges, hireBookings,
 }

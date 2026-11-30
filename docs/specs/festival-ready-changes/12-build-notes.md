@@ -117,6 +117,11 @@ What the build settled that the parts above leave open, and where it differs fro
   correction of a timing; the id is the stored row's, so a correction carries the same one. Clearing a
   timing announces nothing.
 
+## FH-54 (with Reports): minutes and shifts worked per person
+
+- `front-of-house.minutes-worked` (minutes) and `front-of-house.shifts-worked` (count) on `core.person-measure`, both combined by sum, under the privileged `front-of-house.person-hours.read` (audited as a read) with the purpose `front-of-house.assignments`. A worked assignment counts its recorded minutes, or the shift's length when none were recorded; a confirmed or checked-in assignment counts the shift's length once the shift has ended. No-shows, requests and cancelled shifts never count.
+- With no scope or breakdown, every shift whose call falls in the asked operating days counts, occasion shifts too. A scope or a breakdown reads performance shifts only, through core's `measuredPerformances`, so they break down by performance, production, season, venue, space, day and month. Person ids are never bound: the statement groups by account. Tested in `layers/front-of-house/tests/integration/person-measures.test.ts`.
+
 ## C-63: programme import
 
 - **Sources.** A spreadsheet is a CSV (comma or tab) or an XLSX, read on the server without a library: the zip's central directory, `DecompressionStream('deflate-raw')`, shared strings and the workbook's first sheet, with 20 MB unpacked at most. The first row names the columns from a fixed list of headings (`COLUMNS` in `import/sources.ts`: Title, Date, Start, End, Room, and optionally Reference, Category, Track, Summary, Description, People), in place of a column-mapping step. Dates read as `2027-03-14`, `14/03/2027` or a spreadsheet's day count; times as `19:30`, `7.30pm` or a fraction of a day. An end earlier in the day than the start is after midnight.

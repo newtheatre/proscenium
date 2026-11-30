@@ -110,3 +110,53 @@ export interface SubscriberRow {
   source: string
   since: number
 }
+
+/** COM-17: what happened to a campaign's recipients. Delivery states are core's. */
+export interface CampaignResults {
+  handed: number
+  excluded: Record<string, number>
+  deliveries: Record<string, number>
+}
+
+export type CampaignStateCode = 'draft' | 'in-review' | 'scheduled' | 'preparing' | 'sending' | 'paused' | 'sent' | 'cancelled'
+
+/** S2: one campaign as its page shows it. The audience is named in words; counts only, never people. */
+export interface CampaignView {
+  id: string
+  kind: 'mailing' | 'notice'
+  side: Side
+  name: string
+  state: CampaignStateCode
+  reason: string | null
+  subject: string | null
+  preheader: string | null
+  body: string | null
+  source: { key: string, label: string | null, params: Record<string, string | number | undefined> }
+  about: { type: string, id: string, title: string | null } | null
+  scheduledFor: number | null
+  startedAt: number | null
+  finishedAt: number | null
+  recipientsTotal: number
+  handedCount: number
+  excludedCount: number
+  problems: string[]
+  canSend: boolean
+}
+
+/** S4: one notice in the list. */
+export interface NoticeLine {
+  id: string
+  name: string
+  state: CampaignStateCode
+  reason: string | null
+  aboutTitle: string | null
+  when: number
+  handed: number
+}
+
+/** S2's preview: what core would send, and the checks the words fail now. */
+export interface NoticePreview { subject: string, html: string, text: string, inbox: string, problems: string[] }
+
+/** COM-21: one way to start a notice from a production's Messages tab; `startsAt` names a performance. */
+export interface NoticeChoice { sourceKey: string, label: string, params: Record<string, string>, startsAt: number | null }
+export interface ProductionMessages { notices: NoticeLine[], canSend: boolean, choices: NoticeChoice[] }

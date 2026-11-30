@@ -88,6 +88,17 @@ describe('with no online payment provider', () => {
     expect(await count('SELECT count(*) AS n FROM payments_intent_parts WHERE owner_record = ?', b.orderId)).toBe(0)
   })
 
+  it('tells the buyer of a drop-in to come any time between its opening and closing (DI4)', async () => {
+    const f = await house(4)
+    await free(f)
+    await rows('UPDATE core_performances SET shape = \'drop-in\', doors_at = NULL WHERE id = ?', f.performanceId)
+    const b = await basket(f, 1)
+    expect((await checkout(b)).status).toBe(200)
+    const sent = await mail('box-office.order-confirmed', b.orderId)
+    expect(sent.when).toMatch(/, come any time between \d\d:\d\d and \d\d:\d\d$/)
+    expect(sent.doors).toMatch(/^\d\d:\d\d$/)
+  })
+
   it('books a production only for people over an age once the buyer says everyone is', async () => {
     const f = await house(4)
     await free(f)

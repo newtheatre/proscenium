@@ -3,7 +3,7 @@
 import { sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { all, first, inAccountScope, isEnabled, newId, nowMs, refuse, useSetting } from '#kit'
-import type { Actor, UnitOfWork } from '#kit'
+import type { Actor, UnitOfWork, UnitView } from '#kit'
 import { postEntries } from '#modules/finance'
 import type { EntryInput } from '#modules/finance'
 
@@ -28,7 +28,7 @@ export function expectFigure(what: string, shown: number, actual: number, curren
   if (shown !== actual) refuse('companies.settlement.balance-changed', `The ${what} is now ${moneyWords(actual, currency)}, not the ${moneyWords(shown, currency)} shown.`, { status: 409, remedy: 'Reload the settlement and check it again.' })
 }
 
-export function history(unit: UnitOfWork, actor: Actor, row: { settlement: Settlement, kind: string, to: string, detail?: Record<string, unknown> }): void {
+export function history(unit: UnitView, actor: Actor, row: { settlement: Settlement, kind: string, to: string, detail?: Record<string, unknown> }): void {
   const at = nowMs()
   unit.add({
     sql: 'INSERT INTO companies_engagement_events (id, engagement_id, kind, from_state, to_state, detail, actor_id, at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -37,7 +37,7 @@ export function history(unit: UnitOfWork, actor: Actor, row: { settlement: Settl
 }
 
 /** Rule S9: paid in full, the settlement is paid and the engagement settled, in the same batch. */
-export function markPaid(unit: UnitOfWork, actor: Actor, settlement: Settlement): void {
+export function markPaid(unit: UnitView, actor: Actor, settlement: Settlement): void {
   const at = nowMs()
   unit.add({ sql: 'UPDATE companies_settlements SET state = \'paid\', updated_at = ? WHERE id = ? AND state = \'approved\'', params: [at, settlement.id] }).expect(1, CHANGED)
   history(unit, actor, { settlement: { ...settlement, state: 'approved' }, kind: 'settlement-paid', to: 'paid' })
@@ -109,10 +109,11 @@ export async function approveSettlement(unit: UnitOfWork, actor: Actor, settleme
   return { postingId }
 }
 
-/** Rule S8: with Invoices on, Invoicing posts when it issues; with it off, Companies posts here, once. */
+/** Rule S8: with Invoices on, Invoicing posts when it issues and only a deposit kept posts here (M2); with it off, every line does, once. */
 async function post(unit: UnitOfWork, settlement: Settlement): Promise<string | null> {
-  if (await isEnabled('invoicing')) return null
-  const lines = await all<Line>('SELECT kind, amount_minor AS amountMinor FROM companies_settlement_lines WHERE settlement_id = ? AND posts = 1 AND amount_minor <> 0 ORDER BY sort, id', settlement.id)
+  const invoiced = await isEnabled('invoicing')
+  const lines = await all<Line>(`SELECT kind, amount_minor AS amountMinor FROM companies_settlement_lines WHERE settlement_id = ? AND posts = 1 AND amount_minor <> 0
+    AND (? = 0 OR kind = 'deposit-kept') ORDER BY sort, id`, settlement.id, invoiced ? 1 : 0)
   if (!lines.length) return null
   const postingId = await postEntries(unit, {
     key: `companies:settlement:${settlement.id}:approved`,

@@ -10,6 +10,8 @@ import slotPatch from '../../server/api/programme-planning/plans/[id]/slots/[slo
 import slotDelete from '../../server/api/programme-planning/plans/[id]/slots/[slot].delete'
 import seasonGet from '../../server/api/programme-planning/plans/[id]/season.get'
 import slotPlace from '../../server/api/programme-planning/plans/[id]/slots/[slot]/place.post'
+import slotPencil from '../../server/api/programme-planning/plans/[id]/slots/[slot]/pencil.post'
+import decisionPost from '../../server/api/programme-planning/plans/[id]/entries/[entry]/[decision].post'
 import { looker, production, programmer, req as staged, season, started, venue } from './stage'
 
 const app = server({
@@ -18,6 +20,8 @@ const app = server({
   'PATCH /api/programme-planning/plans/:id/slots/:slot': slotPatch,
   'DELETE /api/programme-planning/plans/:id/slots/:slot': slotDelete,
   'POST /api/programme-planning/plans/:id/slots/:slot/place': slotPlace,
+  'POST /api/programme-planning/plans/:id/slots/:slot/pencil': slotPencil,
+  'POST /api/programme-planning/plans/:id/entries/:entry/:decision': decisionPost,
   'GET /api/programme-planning/plans/:id/season': seasonGet,
 })
 
@@ -137,5 +141,22 @@ describe('offered slots', () => {
     // Thursday, Friday and Saturday, Saturday's two times making one day.
     expect(made.map(m => [m.operating_day, m.shape])).toEqual([['2027-02-11', 'drop-in'], ['2027-02-12', 'drop-in'], ['2027-02-13', 'drop-in']])
     expect(new Set(made.map(m => m.ends_at - m.starts_at)).size).toBe(1)
+  })
+
+  it('pencils a candidate at the slot\'s times up to what it wants, and places those pencils in the slot when it is accepted (P1, P4, E4)', async () => {
+    const { planId, spaceId, version } = await planned()
+    const slotId = (await req(programmer, 'POST', `/api/programme-planning/plans/${planId}/slots`, { label: 'Pencil week', spaceId, firstDay: '2027-02-08', lastDay: '2027-02-14', pattern: EVENINGS, version: await version() })).body.slotId as string
+    const entryId = (await req(programmer, 'POST', `/api/programme-planning/plans/${planId}/entries`, { title: 'Maybe musical', kind: 'own', minutes: 120, performancesWanted: 2 })).body.entryId as string
+    const pencilled = await req(programmer, 'POST', `/api/programme-planning/plans/${planId}/slots/${slotId}/pencil`, { entryId, version: await version() })
+    expect(pencilled.status, JSON.stringify(pencilled.body)).toBe(200)
+    expect(await rows('SELECT starts_at, offered_slot_id, option FROM programme_planning_pencils WHERE entry_id = ? ORDER BY starts_at', entryId))
+      .toEqual([{ starts_at: Date.UTC(2027, 1, 11, 19, 30), offered_slot_id: slotId, option: 1 }, { starts_at: Date.UTC(2027, 1, 12, 19, 30), offered_slot_id: slotId, option: 1 }])
+    expect((await req(programmer, 'POST', `/api/programme-planning/plans/${planId}/slots/${slotId}/pencil`, { entryId, version: await version() })).body.code).toBe('programme-planning.pencil.enough')
+    expect((await req(looker, 'GET', `/api/programme-planning/plans/${planId}/slots`)).body.slots[0]).toEqual(expect.objectContaining({ taken: 0 }))
+
+    expect((await req(programmer, 'POST', `/api/programme-planning/plans/${planId}/entries/${entryId}/accept`, { version: await version() })).status).toBe(200)
+    expect(await rows('SELECT offered_slot_id FROM programme_planning_placements WHERE entry_id = ?', entryId)).toEqual([{ offered_slot_id: slotId }, { offered_slot_id: slotId }])
+    expect((await req(looker, 'GET', `/api/programme-planning/plans/${planId}/slots`)).body.slots[0]).toEqual(expect.objectContaining({ taken: 1 }))
+    expect((await req(programmer, 'POST', `/api/programme-planning/plans/${planId}/slots/${slotId}/pencil`, { entryId, version: await version() })).body.code).toBe('programme-planning.pencil.not-candidate')
   })
 })

@@ -5,11 +5,13 @@
 import { all, first, newId, nowMs, refuse, theatreTimeZone, today, useSetting, type UnitView } from '#kit'
 import { entryCounts, entryRows, ledgerAccounts, listPeriods, rangeClosed, rangeOf, ENTRY_PAGE_MAX, type EntryRow } from '#modules/finance'
 import { previousDate } from '#kit/clock'
+import { storeFile } from '#modules/core'
 import { AMOUNT_COLUMNS, type ColumnKey, type ExportColumn } from '../shared/exports'
 import { codesOf, columnsOf, fingerprint, getProfile, isMoney, mapDigest, type CodeRow, type Profile } from './profiles'
 
 /** The most entries one export takes, as Finance's own export (E-07). */
 export const EXPORT_CEILING = 50_000 // not-policy: a size one Worker response builds comfortably
+const SECOND = 1000 // not-policy: durations are settings in seconds
 
 export interface Coverage {
   from: string
@@ -273,12 +275,15 @@ export interface Run {
   closed: boolean
   mapVersion: string
   sha256: string
+  /** The kept copy a schedule emails a link to, until the files sweep removes it (IE-30). */
+  fileId: string | null
+  scheduleId: string | null
   by: string | null
   createdAt: number
 }
 
-interface RunRow { id: string, profile_id: string, from_on: string, to_on: string, rows: number, unmapped_rows: number, closed: number, map_version: string, sha256: string, by: string | null, created_at: number }
-const runOf = (r: RunRow): Run => ({ id: r.id, profileId: r.profile_id, from: r.from_on, to: r.to_on, rows: r.rows, unmappedRows: r.unmapped_rows, closed: r.closed === 1, mapVersion: r.map_version, sha256: r.sha256, by: r.by, createdAt: r.created_at })
+interface RunRow { id: string, profile_id: string, from_on: string, to_on: string, rows: number, unmapped_rows: number, closed: number, map_version: string, sha256: string, file_id: string | null, schedule_id: string | null, by: string | null, created_at: number }
+const runOf = (r: RunRow): Run => ({ id: r.id, profileId: r.profile_id, from: r.from_on, to: r.to_on, rows: r.rows, unmappedRows: r.unmapped_rows, closed: r.closed === 1, mapVersion: r.map_version, sha256: r.sha256, fileId: r.file_id, scheduleId: r.schedule_id, by: r.by, createdAt: r.created_at })
 
 export async function runsOf(profileId: string, limit = 50): Promise<Run[]> { // not-policy: a screen's worth of past runs
   return (await all<RunRow>('SELECT * FROM invoicing_export_runs WHERE profile_id = ? ORDER BY created_at DESC, id DESC LIMIT ?', profileId, limit)).map(runOf)
@@ -292,20 +297,35 @@ export async function getRun(id: string): Promise<Run> {
 
 export const currentDigest = async (profile: Profile) => mapDigest(profile, await codesOf(profile.id))
 
+/** The kept copy of a scheduled run's file, removed by the files sweep after `invoicing.exports.keep-files-for`. */
+async function keepFile(unit: UnitView, profileId: string, run: Pick<Run, 'from' | 'to' | 'closed' | 'createdAt'>, csv: string): Promise<string> {
+  const keep = await useSetting('invoicing.exports.keep-files-for') as number
+  return storeFile(unit, {
+    slot: 'invoicing.export-file',
+    ownerType: 'invoicing.export-profile',
+    ownerId: profileId,
+    bytes: new TextEncoder().encode(csv),
+    mediaType: 'text/csv',
+    title: `export-${run.from}-to-${run.to}${run.closed ? '' : '-open'}.csv`,
+    expiresAt: run.createdAt + keep * SECOND,
+  })
+}
+
 /**
- * Takes the file and records the run. `sameAs` is the latest earlier run of the same range whose file
- * had the same bytes, which the screen reports.
+ * Takes the file and records the run, keeping a copy when a schedule takes it. `sameAs` is the latest
+ * earlier run of the same range whose file had the same bytes, which the screen reports.
  */
-export async function takeExport(unit: UnitView, input: { profileId: string, from: string, to: string, by: string | null }): Promise<{ csv: string, run: Run, sameAs: Run | null }> {
+export async function takeExport(unit: UnitView, input: { profileId: string, from: string, to: string, by: string | null, schedule?: { id: string } }): Promise<{ csv: string, run: Run, sameAs: Run | null }> {
   const profile = await getProfile(input.profileId)
   if (profile.archivedAt !== null) refuse('invoicing.profile.archived', 'That export profile is archived. Restore it to take an export.', { status: 409 })
   const [file, closed, digest] = await Promise.all([buildFile(profile, input.from, input.to), rangeClosed(input.from, input.to), currentDigest(profile)])
   const sha256 = await fingerprint(file.csv)
   const same = await first<RunRow>('SELECT * FROM invoicing_export_runs WHERE profile_id = ? AND from_on = ? AND to_on = ? AND sha256 = ? ORDER BY created_at DESC, id DESC LIMIT 1', profile.id, input.from, input.to, sha256)
-  const run: Run = { id: newId('ivr'), profileId: profile.id, from: input.from, to: input.to, rows: file.rows, unmappedRows: file.unmappedRows, closed, mapVersion: digest, sha256, by: input.by, createdAt: nowMs() }
+  const run: Run = { id: newId('ivr'), profileId: profile.id, from: input.from, to: input.to, rows: file.rows, unmappedRows: file.unmappedRows, closed, mapVersion: digest, sha256, fileId: null, scheduleId: input.schedule?.id ?? null, by: input.by, createdAt: nowMs() }
+  if (input.schedule) run.fileId = await keepFile(unit, profile.id, run, file.csv)
   unit.add({
-    sql: 'INSERT INTO invoicing_export_runs (id, profile_id, from_on, to_on, rows, unmapped_rows, closed, map_version, sha256, by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    params: [run.id, run.profileId, run.from, run.to, run.rows, run.unmappedRows, run.closed ? 1 : 0, run.mapVersion, run.sha256, run.by, run.createdAt],
+    sql: 'INSERT INTO invoicing_export_runs (id, profile_id, from_on, to_on, rows, unmapped_rows, closed, map_version, sha256, file_id, schedule_id, by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    params: [run.id, run.profileId, run.from, run.to, run.rows, run.unmappedRows, run.closed ? 1 : 0, run.mapVersion, run.sha256, run.fileId, run.scheduleId, run.by, run.createdAt],
   })
   unit.audit({ action: 'export', record: ['invoicing.export-profile', profile.id], detail: { runId: run.id, from: run.from, to: run.to, rows: run.rows, closed } })
   unit.announce('invoicing.export.taken', { runId: run.id, profileId: profile.id }, { record: ['invoicing.export-profile', profile.id] })

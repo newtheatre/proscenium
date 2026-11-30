@@ -16,7 +16,7 @@ export default defineModule({
   stability: 'experimental',
   switchable: true,
   requires: ['finance', 'payments'],
-  uses: ['forms', 'budgets', 'festival', 'programme-planning'],
+  uses: ['forms', 'budgets', 'festival', 'programme-planning', 'invoicing'],
 
   // Part 6. Every number is a proposed default for the workshops (part 9, Q6).
   settings: defineSettings('companies', {
@@ -78,6 +78,8 @@ export default defineModule({
   points: {
     // BO-75: the selling module that issues a company's guests their tickets (part 4).
     'companies.guest-issuer': point({ kind: 'code', contract: 'guest-issuer' }),
+    // CO-14: the room bookings a hire is for. Spaces contributes it; with none, a hire stands on its calls (E3).
+    'companies.hire-source': point({ kind: 'code', contract: 'hire-source' }),
     // BC-41: notes on a settlement from modules that fund a company, such as Budgets' awards.
     'companies.settlement-note': point({ kind: 'code', contract: 'settlement-note' }),
     // A block of another module's own on an engagement's page, such as Festival's information (FE-26).
@@ -87,6 +89,8 @@ export default defineModule({
   tasks: {
     // E4 (CO-17): engagements whose last date has ended complete, with a draft settlement.
     'companies.complete-engagements': task({ dailyAt: '04:30' }),
+    // L1, L5 (CO-29): the reminder about unnamed guest places, and closing them at the deadline.
+    'companies.guest-deadlines': task({ every: '15m' }),
   },
 
   events: {
@@ -100,10 +104,15 @@ export default defineModule({
     // CO-13, rule E2: an entry accepted on the programme board opens its engagement.
     listens: {
       'programme-planning.entry.accepted': 'entry-accepted',
+      // S9, S10 (IE-25): what Invoices did with a settlement's invoice or bill.
+      'invoicing.invoice.issued': 'settlement-invoice', 'invoicing.invoice.paid': 'settlement-invoice', 'invoicing.invoice.credited': 'settlement-invoice',
     },
   },
 
   contributes: {
+    // IE-25: an approved settlement drafted as a bill or invoice, and a company as who it is made out to.
+    'invoicing.line-owner': [{ id: 'companies' }],
+    'invoicing.counterparty': [{ id: 'companies' }],
     // G7: erasing a private hirer anonymises the company standing for them.
     'core.erasure-handler': [{ id: 'companies.private-hirers', file: 'private-hirers' }],
     // G3: a linked production's company name says the company's renames overwrite it.
@@ -184,6 +193,20 @@ export default defineModule({
         'en-GB': {
           subject: 'The settlement for {{ title }} is ready to check',
           body: '{{ theatre }} has worked out the settlement for **{{ title }}**: {{ balance }} owed {{ owed }}.\n\nCheck the figures under Your companies, then agree them or ask a question. Nothing is paid until you answer.\n\n[Open Your companies]({{ link }})',
+        },
+      },
+    }, {
+      // L1 (CO-29): once, remind-before ahead of the deadline, for the contacts who receive guest places.
+      id: 'companies.guests-due',
+      category: 'transactional' as const,
+      side: 'audience' as const,
+      channels: ['email' as const, 'inbox' as const],
+      variables: { title: 'text' as const, count: 'text' as const, when: 'text' as const },
+      link: '/account/companies',
+      wording: {
+        'en-GB': {
+          subject: 'Name your guests for {{ title }} by {{ when }}',
+          body: '{{ theatre }} is keeping guest places for **{{ title }}**, and {{ count }} are not named yet.\n\nName your guests under Your companies by {{ when }}. Their tickets are emailed to them at once. Places still unnamed then go back to the box office.\n\n[Open Your companies]({{ link }})',
         },
       },
     }, {

@@ -51,7 +51,17 @@ export interface CompanyDetail {
 }
 
 /** Something a contact owes on an engagement: guests to name (with how many and by when), an agreement to answer, a settlement to agree. */
-export interface ToDo { kind: 'name-guests' | 'answer-agreement' | 'agree-settlement', count: number, due: number | null }
+export interface ToDo { kind: 'name-guests' | 'answer-agreement' | 'add-people' | 'agree-settlement', count: number, due: number | null }
+
+/** One entry under Your engagement's Dates (CO-20): a performance, a call or a hire booking. */
+export interface VisitDate { kind: 'performance' | 'call' | 'booking', title: string, place: string | null, startsAt: number, endsAt: number, cancelled: boolean }
+
+/** Your engagement's To do, Dates and, where the theatre allows it, Sales (part 5, CO-20). */
+export interface EngagementVisit {
+  toDo: ToDo[]
+  dates: VisitDate[]
+  sales: { sold: number | null, grossMinor: number | null, currency: string } | null
+}
 
 export interface MyEngagement {
   id: string
@@ -208,3 +218,7 @@ export interface SettlementPage {
 
 /** What merging one company into another would move (G5). */
 export interface MergePreview { engagements: number, contacts: number, ended: number }
+
+/** CO-14: the room bookings a hire is for, as their owner has them now; `inUse` is false while no module offers bookings. */
+export interface HireBookingRow { bookingId: string, place: string, title: string, startsAt: number, endsAt: number, state: string }
+export interface HireBookings { inUse: boolean, bookings: HireBookingRow[], canManage: boolean }

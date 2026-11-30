@@ -195,10 +195,15 @@ export const points = {
       topic: z.string().optional(),
       // 'sealed' carries a secret, such as a link that signs someone in: encrypted at rest and email only.
       variables: z.record(variableName, z.enum(['url', 'sealed', 'text'])),
-      wording: z.record(z.string(), wording).refine(w => 'en-GB' in w, 'wording needs en-GB'),
+      wording: z.record(z.string(), wording).refine(w => 'en-GB' in w, 'wording needs en-GB').optional(),
+      // N1: a person wrote the words; this module's core.notification-content contribution reads them at send time.
+      content: z.string().optional(),
     }).strict()
+      .refine(t => !!t.content !== !!t.wording, { message: 'a type has shipped wording or content, not both', path: ['wording'] })
       .refine(t => !Object.values(t.variables).includes('sealed') || (t.channels.length === 1 && t.channels[0] === 'email'), { message: 'a type with a sealed variable is sent by email only', path: ['channels'] }),
   }),
+  /** The words of a type that declares `content`, keyed by the contribution file the type names. */
+  'core.notification-content': point({ kind: 'code', contract: 'notification-content' }),
   /** A group of optional messages a person can switch off, and the unit a sender is chosen for. */
   'core.notification-topic': point({
     kind: 'data',

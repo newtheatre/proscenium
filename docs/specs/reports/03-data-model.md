@@ -167,7 +167,7 @@ Indexed on (run_id, account_id) and (account_id). A merge moves the rows to the 
 | `paused_reason` | text | nullable, one of `by-person`, `owner-lost-ability`, `failed-three-times`, `report-archived` | internal | keep |  |
 | `failures` | integer | not null, default 0 | internal | keep | Consecutive; reset by a good run |
 
-This cadence shape (cadence, on day, send at, period rule, next due, one claim per slot) is offered to Invoices and exports for its scheduled exports, which it runs itself (agreed 23 November 2026).
+This cadence shape (cadence, on day, send at, period rule, next due, one claim per slot) is offered to Invoices and exports for its scheduled exports, which it runs itself (agreed 23 November 2026). Working out the next slot and last week or last month lives in the kit (`#kit/cadence`), shared by both.
 
 **`reports_schedule_recipients`**: realm operational; subject `account_id`; no retention; not append-only; keyed by (`schedule_id`, `account_id`).
 

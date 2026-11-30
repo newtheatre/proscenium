@@ -8,7 +8,7 @@ describe('notification wording', () => {
     for (const found of findModules()) {
       const manifest = await loadManifest(found)
       for (const type of manifest.contributes?.['core.notification-type'] ?? []) {
-        for (const [locale, wording] of Object.entries(type.wording as Record<string, { subject: string, body: string }>)) {
+        for (const [locale, wording] of Object.entries((type.wording ?? {}) as Record<string, { subject: string, body: string }>)) {
           if (/\\[nr]/.test(wording.body) || /\\[nr]/.test(wording.subject)) problems.push(`${type.id} (${locale})`)
         }
       }

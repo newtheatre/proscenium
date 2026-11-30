@@ -4,8 +4,8 @@ import { z } from 'zod'
 import { defineRoute } from '#kit'
 import { requireBill, submitBill } from '../../../../bills'
 
-export default defineRoute({ ability: 'invoicing.bill.log', rateLimit: 'write', input: z.object({ version: z.number().int().min(0) }).strict() }, async (event, { input, unit }) => {
+export default defineRoute({ ability: 'invoicing.bill.log', rateLimit: 'write', input: z.object({ version: z.number().int().min(0) }).strict() }, async (event, { actor, input, unit }) => {
   const bill = await requireBill(getRouterParam(event, 'id'))
-  await submitBill(unit, bill, input.version)
+  await submitBill(unit, actor, bill, input.version)
   return { billId: bill.id }
 })
