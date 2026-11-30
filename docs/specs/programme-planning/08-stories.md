@@ -146,7 +146,7 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - **`/console/programme/<season>/entries`**, "Entries", reached from the plan's "All entries". It lists the plan's entries with title (the production's once accepted), state, kind, where each came from and placed against wanted, from `GET /api/programme-planning/plans/<id>/entries/list` (`entry.view` on the plan), declared as the list `programme-planning.entries` (`shared/lists.ts`, `server/lists/entries.ts`).
 - **Views:** On the board (candidates and accepted, the default), To decide, and All. **Filters:** state, kind, where it came from, and whether it still wants placing (fewer live placements than wanted, W9). Sorted by title or when added.
 - A row opens the entry page; its menu, or a right-click, offers Open and, to holders of `entry.manage`, Accept, Decline and Withdraw through the same decision route as the board, with the plan's version.
-- **Not yet:** search by title (it needs a search index, so it comes with the next migration), the "has warnings" filter, and the collection filter.
+- **Not yet:** search by title (it needs a search index, so it comes with the next migration). The "has warnings" and collection filters followed on 29 November (below).
 
 ## As built: the call, PP-08 to PP-11 (29 November 2026)
 
@@ -208,3 +208,9 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 
 - **What it says.** An act's slot in a line-up reads "Number <place> in the line-up of <host>: <time, space and venue>", the host being the performance's production. Its told facts add the place to the space, start and end, so a new place is a change it is told of, the old place beside the new.
 - **When.** Programme planning also listens for core's `core.line-up.changed`, so a line-up's changes are gathered and sent as a performance's are (N4).
+
+## As built: the entries list's warnings and collection filters, screen 5 (29 November 2026)
+
+- **Has warnings.** Yes lists the entries with a draft placement that will not publish or asks for a look (a hard warning, or a soft one not acknowledged), worked out as the publish review does from the board's occupancy; No lists the rest. The warnings are only read when the filter is on, since they are not stored.
+- **Collection.** An entry is in a collection when its own collections name it or its production is in it. The choices are the collections of the plan's season and those of no season, not archived (`GET /api/programme-planning/plans/<id>/collections`).
+- **Not yet:** setting an entry's own collections from its page; until then they come from its production.

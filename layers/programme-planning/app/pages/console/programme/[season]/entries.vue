@@ -1,5 +1,5 @@
-<!-- Entries (screen 5): a plan's entries as a list, filtered by state, kind, where each came from and
-     whether it still wants placing. A row opens the entry; its menu, or a right-click, decides it. -->
+<!-- Entries (screen 5): a plan's entries as a list, filtered by state, kind, where each came from,
+     whether it still wants placing, warnings and collection. A row opens the entry; its menu, or a right-click, decides it. -->
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
 import { entriesList } from '../../../../../shared/lists'
@@ -16,6 +16,10 @@ const key = computed(() => String(route.params.season))
 const { data: page, status, error, refresh } = await useAPI<Page>(() => `/api/programme-planning/seasons/${encodeURIComponent(key.value)}`, { key: `programme-planning:season:${key.value}` })
 const plan = computed(() => page.value?.plan ?? null)
 const listRoute = computed(() => `/api/programme-planning/plans/${plan.value?.id}/entries/list`)
+const { data: collections } = await useAPI<{ collections: { value: string, label: string }[] }>(() => `/api/programme-planning/plans/${plan.value?.id}/collections`, {
+  key: `programme-planning:collections:${key.value}`,
+  immediate: !!plan.value && !!page.value?.may.viewEntries,
+})
 const reload = () => Promise.all([refresh(), refreshNuxtData(`core:list:${listRoute.value}`)])
 const { decide } = usePlanBoard(() => plan.value?.id, () => plan.value?.version, reload)
 
@@ -29,6 +33,8 @@ const list = computed(() => ({
     source: { ...f.source, label: t('programme-planning.entries.column.source'), options: words('entry.source', f.source.options) },
     kind: { ...f.kind, label: t('programme-planning.entries.column.kind'), options: words('entry.kind', f.kind.options) },
     placed: { ...f.placed, label: t('programme-planning.entries.column.placed'), options: words('entries.placed', f.placed.options) },
+    warnings: { ...f.warnings, label: t('programme-planning.entries.filter.warnings') },
+    collection: { ...f.collection, label: t('programme-planning.entries.filter.collection'), options: collections.value?.collections ?? [] },
   },
   sorts: Object.fromEntries(Object.entries(entriesList.sorts).map(([k, s]) => [k, { ...s, label: t(`programme-planning.entries.column.${k}`) }])),
   columns: Object.fromEntries(Object.entries(entriesList.columns).map(([k, c]) => [k, { ...c, label: t(`programme-planning.entries.column.${k}`) }])),
