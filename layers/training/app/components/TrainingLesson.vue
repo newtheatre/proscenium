@@ -6,6 +6,8 @@ const props = defineProps<{ courseId: string, stepId: string, trail: { label: st
 const { t } = useT()
 const toast = useToast()
 const { lesson, sections, current, index, last, refusal, go, next } = useLesson(() => props.courseId, () => props.stepId)
+// Uploaded videos play in Stream's frame (VD4); embedded ones are still a link.
+useVideoFrames(['stream'])
 const drawer = ref(false)
 const moving = ref(false)
 
@@ -77,7 +79,11 @@ function open(at: number) {
           <h2 class="text-xl font-semibold text-highlighted">
             {{ current.title }}
           </h2>
-          <TrainingLessonSection :section="current" />
+          <TrainingLessonSection
+            :section="current"
+            :images="lesson.data.value?.images ?? {}"
+            :videos="lesson.data.value?.videos ?? {}"
+          />
           <RefusalNotice :refusal="refusal" />
         </article>
         <template

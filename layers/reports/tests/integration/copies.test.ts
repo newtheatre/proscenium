@@ -61,6 +61,7 @@ describe('keeping a copy', () => {
     expect(opened.body.table.totals['3|']).toEqual({ state: 'ok', amounts: [{ value: 40 }] })
     expect(opened.body.table.rows[0].label).toMatch(/^.+, Fri,? 20 Nov 2026,? 19:30$/)
     expect(opened.body.headline).toEqual(expect.arrayContaining([{ measure: 'box-office.capacity', value: 40 }]))
+    expect(await rows('SELECT subject_id FROM core_notifications WHERE type_key = \'reports.run-ready\' AND account_id = ?', reader.accountId)).toEqual([{ subject_id: id }])
   })
 
   it('is claimed once: a second message for the same run changes nothing (R3)', async () => {

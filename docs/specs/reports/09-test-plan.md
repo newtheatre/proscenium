@@ -68,6 +68,7 @@ If a read is too slow, the fallback is a daily summary table owned by the module
 | `merge moves and de-duplicates recipients` |  |
 | `handover section runs pinned reports for the committee year` |  |
 | `ready-made report from another module's figures only accepted from reports (K3)` |  |
+| An extra figure is left out when not offered, never narrows the breakdowns, and is blank with a reason on rows it does not break down by (K4) | Yes |
 | A filter on a key the figure has not declared is refused with core.measure.filter-not-declared and the module's read is never called (M11) | Yes |
 | readPersonMeasure called from any module but Reports, or without an actor, is refused (REP-41) | Yes |
 | A contribution to core.person-measure without a privileged audit-read ability, a purpose key, or the members-side mark is refused at start-up (REP-41) | Yes |

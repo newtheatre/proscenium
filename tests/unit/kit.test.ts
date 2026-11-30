@@ -329,8 +329,12 @@ describe('abilities offered to another module\'s fact (R3-28)', () => {
   it('accept an offer of the module\'s own ability to a fact of a module it requires', () => {
     expect(buildRegistry([cast, props({ requires: ['cast'], factOffers: { 'cast.listed': ['props.list.view'] } })]).modules.has('props')).toBe(true)
   })
-  it('refuse an offer to a fact of a module it does not require', () => {
-    expect(() => buildRegistry([cast, props({ uses: ['cast'], factOffers: { 'cast.listed': ['props.list.view'] } })])).toThrow(/cast owns this fact, so list it in requires/)
+  it('accept an offer to a fact of a module it only uses, made once both are on, and ignore it while that module is absent', () => {
+    expect(buildRegistry([cast, props({ uses: ['cast'], factOffers: { 'cast.listed': ['props.list.view'] } })]).modules.has('props')).toBe(true)
+    expect(buildRegistry([props({ uses: ['box-office'], factOffers: { 'box-office.buyer': ['props.list.view'] } })]).modules.has('props')).toBe(true)
+  })
+  it('refuse an offer to a fact of a module it neither requires nor uses, or to an undeclared fact', () => {
+    expect(() => buildRegistry([cast, props({ factOffers: { 'cast.listed': ['props.list.view'] } })])).toThrow(/cast owns this fact, so list it in requires or uses/)
     expect(() => buildRegistry([cast, props({ requires: ['cast'], factOffers: { 'cast.missing': ['props.list.view'] } })])).toThrow(/not a declared fact/)
   })
   it('refuse another module\'s ability, an undeclared one, a privileged one, or an offer to its own fact', () => {

@@ -96,6 +96,8 @@ and test coverage may not get worse than the committed baseline. Fixing one shri
   `rows`, `performance` and `deliver`. Prefer a helper that builds a record to hand-written SQL.
 - **Browser tests** (`tests/e2e/`, Playwright with axe) for the critical journeys: booking, the door,
   the till, the register.
+- **The upgrade test** (`tests/integration/migrations-upgrade.test.ts`) applies every migration to a
+  database already full of rows. A new migration that fails it is fixed, never listed as an exception.
 - Concurrency claims ("race-safe", "at most once") are proven by a test that races.
 - New code that handles money, capacity or security is tested branch by branch.
 

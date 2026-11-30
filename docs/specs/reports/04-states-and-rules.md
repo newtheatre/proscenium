@@ -84,6 +84,7 @@ Matt chose a full builder for the first release (question 5): columns of figures
 - **K1. A ready-made report is data from `reports.report`,** read at start-up. A module that is off contributes none, so its reports are not listed.
 - **K2. A ready-made report cannot be edited.** "Save a copy" makes a saved report with `based_on` set.
 - **K3. A ready-made report whose figures all belong to other modules** may be contributed only by Reports itself (the season at a glance, the committee year in numbers), so a module never presents another module's figures as its own report.
+- **K4. A ready-made report may name extra figures** (`extraFigures`, up to six) that join it only when their module is on and the reader may see them, such as Budgets' and Companies' on Per-show finance. An extra figure is left out silently otherwise, never refuses the report and never narrows its breakdowns. On rows or across a pivot it does not break down by, its cells are blank with the reason "not broken down this way", and its total still shows. A saved copy of the report keeps only its figures.
 
 ## People reports (P)
 
