@@ -472,6 +472,7 @@
   "companies.sheet.contact": "Contact on the day",
   "companies.sheet.phone": "Phone",
   "companies.production.name-follows": "Kept in step with {company}, the company this production is engaged through: renaming the company changes this name again.",
+  "companies.records.company": "Companies",
   "companies.booking-link.hire": "{company}'s hire ({title})",
   "companies.booking-link.a-hire": "a hire",
   "companies.hire-bookings.title": "Room bookings",

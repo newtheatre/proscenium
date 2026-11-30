@@ -231,6 +231,8 @@ export default defineModule({
     }],
     // CO-15: a form's hire enquiry becomes an enquiry hire engagement.
     'forms.outcome-action': [{ id: 'companies.hire-enquiry', file: 'hire-enquiry' }],
+    // Companies by name, for the palette and a company picker (spec 05).
+    'core.search-source': [{ id: 'companies.companies', record: 'companies.company', ability: 'companies.company.view', route: '/api/companies/search', shells: ['console'] }],
     'core.record-resolver': [
       { id: 'companies.company', file: 'company' },
       { id: 'companies.engagement', file: 'engagement' },
