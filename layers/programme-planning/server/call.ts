@@ -5,7 +5,7 @@ import { first, newId, nowMs, refuse } from '#kit'
 import type { UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
 import { listTerms } from '#modules/core'
-import { ENTRY_LIMITS, TECH_NEED } from '../shared/plans'
+import { ENTRY_LIMITS, SLOT_CHOICES, TECH_NEED } from '../shared/plans'
 import { accept, decline, withdraw } from './decisions'
 import { planOfSeason, requireEntry, requirePlan, seasonByKey, startPlan } from './plans'
 import type { EntryRow, Plan } from './plans'
@@ -21,7 +21,7 @@ export interface CallAnswers {
   actorId: string | null
 }
 
-export interface CallFields { title: string, minutes: number | null, getInMinutes: number, getOutMinutes: number, performancesWanted: number, rightsStatus: string, needs: string[] }
+export interface CallFields { title: string, minutes: number | null, getInMinutes: number, getOutMinutes: number, performancesWanted: number, rightsStatus: string, needs: string[], slots: string[] }
 
 const whole = (answer: Answer | undefined, least: number, most: number): number | null => {
   const n = typeof answer?.value === 'number' ? Math.round(answer.value) : Number.NaN
@@ -43,8 +43,11 @@ export async function callFields(input: CallAnswers['input']): Promise<CallField
     performancesWanted: whole(input.wanted, 1, ENTRY_LIMITS.wanted) ?? 1,
     rightsStatus: rights === true ? 'needed' : rights === false ? 'none-needed' : 'unknown',
     needs: terms.filter(t => named.has(t.label.toLowerCase())).map(t => t.id),
+    slots: chosen(input.slots?.value),
   }
 }
+
+const chosen = (value: unknown): string[] => (Array.isArray(value) ? value : [value]).filter((v): v is string => typeof v === 'string').slice(0, SLOT_CHOICES)
 
 /** The season's plan, started when the call's first response arrives (C1). */
 async function planFor(unit: UnitView, seasonId: string): Promise<Pick<Plan, 'id' | 'state'>> {
@@ -61,6 +64,16 @@ function writeNeeds(unit: UnitView, entryId: string, needs: string[], at: number
   if (needs.length) unit.add({
     sql: 'INSERT INTO programme_planning_entry_needs (entry_id, term_id, level, created_at, updated_at) SELECT ?, value, \'required\', ?, ? FROM json_each(?)',
     params: [entryId, at, at, JSON.stringify(needs)],
+  })
+}
+
+/** PP-17: the slots chosen, in the order given, kept only where they are the entry's own plan's. */
+function writeChoices(unit: UnitView, entry: { id: string, planId: string }, slots: string[], at: number): void {
+  unit.add({ sql: 'DELETE FROM programme_planning_slot_choices WHERE entry_id = ?', params: [entry.id] })
+  if (slots.length) unit.add({
+    sql: `INSERT INTO programme_planning_slot_choices (entry_id, offered_slot_id, rank, created_at, updated_at)
+          SELECT ?, o.id, row_number() OVER (ORDER BY min(j.key)), ?, ? FROM json_each(?) j JOIN programme_planning_offered_slots o ON o.id = j.value AND o.plan_id = ? GROUP BY o.id`,
+    params: [entry.id, at, at, JSON.stringify(slots), entry.planId],
   })
 }
 
@@ -86,6 +99,7 @@ export async function makeEntry(unit: UnitView, call: CallAnswers): Promise<{ sk
       params: [fields.title, fields.minutes, fields.getInMinutes, fields.getOutMinutes, fields.performancesWanted, fields.rightsStatus, at, existing.id],
     }).expect(1, { code: 'programme-planning.entry.decided', reason: 'This entry has just been decided.' })
     writeNeeds(unit, existing.id, fields.needs, at)
+    writeChoices(unit, existing, fields.slots, at)
     unit.audit({ action: 'update', record: ['programme-planning.entry', existing.id], detail: { source: 'call', runId: call.runId } })
     return { record: ['programme-planning.entry', existing.id] }
   }
@@ -100,6 +114,7 @@ export async function makeEntry(unit: UnitView, call: CallAnswers): Promise<{ sk
     params: [id, plan.id, ref, fields.title, call.response.personId, fields.minutes, fields.getInMinutes, fields.getOutMinutes, fields.performancesWanted, fields.rightsStatus, at, at],
   })
   writeNeeds(unit, id, fields.needs, at)
+  writeChoices(unit, { id, planId: plan.id }, fields.slots, at)
   unit.audit({ action: 'create', record: ['programme-planning.entry', id], detail: { source: 'call', runId: call.runId } })
   unit.announce('programme-planning.entry.added', { entryId: id, planId: plan.id }, { record: ['programme-planning.entry', id] })
   return { record: ['programme-planning.entry', id] }
