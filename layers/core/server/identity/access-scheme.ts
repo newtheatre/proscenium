@@ -271,6 +271,28 @@ export async function decide(unit: UnitView, actor: Actor, accountId: string, de
   await notify(unit, 'core.access-application-decided', { to: accountId, variables: { scheme: await schemeName() } })
 }
 
+/**
+ * Somebody already accepted on the scheme, as a decision leaves them, for a practice sample set
+ * (practice mode part 4): the needs by slug that the list still has, sharing as applying agrees,
+ * and nobody told. False when none of the slugs is on the list.
+ */
+export async function acceptedForPractice(unit: UnitView, accountId: string, slugs: readonly string[], companions: 0 | 1 | 2): Promise<boolean> {
+  const terms = await listTerms(NEEDS_VOCABULARY)
+  const needs = slugs.flatMap(slug => terms.filter(t => t.slug === slug).map(t => ({ term: t.id })))
+  if (!needs.length) return false
+  const at = nowMs()
+  const reviewAfter = await useSetting('core.access-scheme.review-after') as number
+  unit.add({
+    sql: 'INSERT INTO core_access_profiles (account_id, status, payload, submitted_at, submitted_via, decided_at, review_due, updated_at) VALUES (?, \'accepted\', ?, ?, \'staff\', ?, ?, ?)',
+    params: [accountId, await sealApp({ needs, companions }), at, at, at + reviewAfter * 1000, at], // not-policy: seconds to milliseconds
+  })
+  for (const { value } of await purposes()) {
+    if (value.agreedOnApplying) unit.add({ sql: 'INSERT OR IGNORE INTO core_access_shares (account_id, purpose, created_at) VALUES (?, ?, ?)', params: [accountId, value.id, at] })
+  }
+  unit.audit({ action: 'create', record: ['core.account', accountId], detail: { accessApplication: 'practice' } })
+  return true
+}
+
 /** Marks an accepted application verified, or removes the mark (ID-41). The person is told. */
 export async function setVerified(unit: UnitView, actor: Actor, accountId: string, method: VerifiedMethod | null): Promise<void> {
   const row = await profileOf(accountId)
