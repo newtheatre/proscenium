@@ -119,18 +119,12 @@ async function place(from: number, to: number) {
   const ok = await act(() => $api(`${base.value}/${item!.id}/move` as string, { method: 'PUT', body: { after } }))
   if (ok) moved.value = `${item!.name} is now ${to + 1} of ${list.length}`
 }
-async function onHandleKey(event: KeyboardEvent, index: number) {
-  const by = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0
+function onHandleKey(event: KeyboardEvent, index: number): Promise<void> | undefined {
+  const by = handleKeyMove(event)
   if (!by) return
   event.preventDefault()
   const id = items.value[index]!.id
-  const keepFocus = () => document.querySelector<HTMLElement>(`[data-drag-handle="${id}"]`)?.focus()
-  const saving = place(index, index + by)
-  await nextTick()
-  keepFocus()
-  await saving
-  await nextTick()
-  keepFocus()
+  return moveKeepingFocus(id, () => place(index, index + by))
 }
 const actions = (item: Item, i: number): DropdownMenuItem[][] => [
   [{ label: 'Edit', icon: 'i-lucide-pencil', onSelect: () => start(item) }],
