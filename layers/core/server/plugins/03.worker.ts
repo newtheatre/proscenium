@@ -2,6 +2,7 @@
 // cron tick, and keep a missing build file from being cached.
 import { definePlugin } from 'nitro'
 import { useNitroApp } from 'nitro/app'
+import { inheritRuntime } from '#kit/bindings'
 import { handleQueue, handleScheduled } from '#kit/worker'
 import { setEmailEventsConsumer, setEmailEventsSetAside } from '#kit/email-events'
 import { setContentUpkeep } from '#kit/content-upkeep'
@@ -22,6 +23,10 @@ export default definePlugin((nitroApp) => {
     }
     await mendContentStore(env.DB, env.CACHE, at, query)
   })
+
+  // Nuxt Content loads its dump through Nitro's own fetch, which makes a request with no runtime: it
+  // would not find the ASSETS binding, ask the page renderer for the dump instead, and wait on itself.
+  nitroApp.hooks.hook('request', event => inheritRuntime(event))
 
   // The job lanes and EMAIL_EVENTS; handleQueue tells them apart by the batch's queue name.
   nitroApp.hooks.hook('cloudflare:queue', ({ batch, env }) => handleQueue(batch as MessageBatch<{ jobId?: string }>, env as KitEnv))
