@@ -77,6 +77,7 @@ export default defineModule({
   contributes: {
     'core.navigation': [
       { id: 'communications.mine', menu: 'account', group: 'account', to: '/account/mailing-lists', icon: 'i-lucide-mail', ability: 'signed-in', order: 41 },
+      { id: 'communications.notices', menu: 'console', group: 'communications', section: 'everyday', to: '/console/communications/notices', match: '/console/communications/notices', icon: 'i-lucide-megaphone', ability: 'communications.campaign.read', order: 10 },
       { id: 'communications.lists', menu: 'console', group: 'communications', section: 'everyday', to: '/console/communications/lists', match: '/console/communications/lists', icon: 'i-lucide-mail', ability: 'communications.list.read', order: 20 },
     ],
     // S12: the person's own lists, a card on My account's overview.
