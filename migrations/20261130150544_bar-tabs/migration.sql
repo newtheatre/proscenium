@@ -18,6 +18,7 @@ CREATE TABLE `bar_tabs` (
 	`opened_by` text NOT NULL,
 	`closed_by` text,
 	`joined_to` text,
+	`joined_by_merge` text,
 	`write_off_reason_term` text,
 	`opened_at` integer NOT NULL,
 	`closed_at` integer,
@@ -35,7 +36,7 @@ CREATE TABLE `bar_tabs` (
 	CONSTRAINT "bar_tabs_name" CHECK("holder_name" IS NULL OR length("holder_name") BETWEEN 1 AND 80),
 	CONSTRAINT "bar_tabs_limit" CHECK("limit_minor" IS NULL OR "limit_minor" > 0),
 	CONSTRAINT "bar_tabs_total" CHECK("total_minor" >= 0),
-	CONSTRAINT "bar_tabs_joined" CHECK(("state" = 'joined') = ("joined_to" IS NOT NULL)),
+	CONSTRAINT "bar_tabs_joined" CHECK(("state" = 'joined') = ("joined_to" IS NOT NULL) AND ("joined_by_merge" IS NULL OR "state" = 'joined')),
 	CONSTRAINT "bar_tabs_written_off" CHECK("state" <> 'written_off' OR ("write_off_reason_term" IS NOT NULL AND "closed_by" IS NOT NULL AND "closed_by" <> "opened_by" AND "closed_by" IS NOT "holder_account"))
 );
 --> statement-breakpoint
@@ -51,11 +52,11 @@ CREATE INDEX `bar_tabs_digest` ON `bar_tabs` (`holder_email_digest`);--> stateme
 CREATE INDEX `bar_tabs_intent` ON `bar_tabs` (`intent_id`);--> statement-breakpoint
 CREATE TRIGGER `bar_tabs_insert` BEFORE INSERT ON `bar_tabs` WHEN NEW.`state` <> 'open' OR NEW.`total_minor` <> 0 BEGIN SELECT RAISE(ABORT, 'bar: a bar tab starts open and empty'); END;
 --> statement-breakpoint
-CREATE TRIGGER `bar_tabs_life` BEFORE UPDATE ON `bar_tabs` WHEN NEW.`kind` IS NOT OLD.`kind` OR NEW.`realm` IS NOT OLD.`realm` OR NEW.`outlet_id` IS NOT OLD.`outlet_id` OR NEW.`opening_id` IS NOT OLD.`opening_id` OR NEW.`currency` IS NOT OLD.`currency` OR NEW.`opened_by` IS NOT OLD.`opened_by` OR NEW.`opened_at` IS NOT OLD.`opened_at` OR (OLD.`state` IN ('settled', 'written_off') AND NOT (NEW.`state` IS OLD.`state` AND NEW.`total_minor` IS OLD.`total_minor` AND NEW.`limit_minor` IS OLD.`limit_minor` AND NEW.`intent_id` IS OLD.`intent_id` AND NEW.`part_id` IS OLD.`part_id` AND NEW.`closed_by` IS OLD.`closed_by` AND NEW.`closed_at` IS OLD.`closed_at` AND NEW.`joined_to` IS OLD.`joined_to` AND NEW.`write_off_reason_term` IS OLD.`write_off_reason_term`)) OR (NEW.`state` <> OLD.`state` AND NOT ((OLD.`state` = 'open' AND NEW.`state` IN ('settling', 'written_off', 'joined')) OR (OLD.`state` = 'settling' AND NEW.`state` IN ('open', 'settled')))) BEGIN SELECT RAISE(ABORT, 'bar: a bar tab moves only along its life cycle'); END;
+CREATE TRIGGER `bar_tabs_life` BEFORE UPDATE ON `bar_tabs` WHEN NEW.`kind` IS NOT OLD.`kind` OR NEW.`realm` IS NOT OLD.`realm` OR NEW.`outlet_id` IS NOT OLD.`outlet_id` OR NEW.`opening_id` IS NOT OLD.`opening_id` OR NEW.`currency` IS NOT OLD.`currency` OR NEW.`opened_by` IS NOT OLD.`opened_by` OR NEW.`opened_at` IS NOT OLD.`opened_at` OR (OLD.`state` IN ('settled', 'written_off') AND NOT (NEW.`state` IS OLD.`state` AND NEW.`total_minor` IS OLD.`total_minor` AND NEW.`limit_minor` IS OLD.`limit_minor` AND NEW.`intent_id` IS OLD.`intent_id` AND NEW.`part_id` IS OLD.`part_id` AND NEW.`closed_by` IS OLD.`closed_by` AND NEW.`closed_at` IS OLD.`closed_at` AND NEW.`joined_to` IS OLD.`joined_to` AND NEW.`write_off_reason_term` IS OLD.`write_off_reason_term`)) OR (NEW.`state` <> OLD.`state` AND NOT ((OLD.`state` = 'open' AND NEW.`state` IN ('settling', 'written_off', 'joined')) OR (OLD.`state` = 'settling' AND NEW.`state` IN ('open', 'settled')) OR (OLD.`state` = 'joined' AND NEW.`state` IN ('open', 'settled', 'written_off')))) BEGIN SELECT RAISE(ABORT, 'bar: a bar tab moves only along its life cycle'); END;
 --> statement-breakpoint
 CREATE TRIGGER `bar_tabs_total_kept` BEFORE UPDATE OF `total_minor` ON `bar_tabs` WHEN NEW.`total_minor` <> (SELECT coalesce(sum(s.`total_minor`), 0) FROM `bar_sales` s WHERE s.`tab_id` = NEW.`id` AND s.`state` <> 'void') + (SELECT coalesce(sum(j.`total_minor`), 0) FROM `bar_tabs` j WHERE j.`joined_to` = NEW.`id`) BEGIN SELECT RAISE(ABORT, 'bar: a bar tab''s total is the sum of what is charged to it'); END;
 --> statement-breakpoint
-CREATE TRIGGER `bar_tabs_joined_total` AFTER UPDATE OF `state` ON `bar_tabs` WHEN NEW.`state` = 'joined' BEGIN UPDATE `bar_tabs` SET `total_minor` = (SELECT coalesce(sum(s.`total_minor`), 0) FROM `bar_sales` s WHERE s.`tab_id` = NEW.`joined_to` AND s.`state` <> 'void') + (SELECT coalesce(sum(j.`total_minor`), 0) FROM `bar_tabs` j WHERE j.`joined_to` = NEW.`joined_to`) WHERE `id` = NEW.`joined_to`; END;
+CREATE TRIGGER `bar_tabs_joined_total` AFTER UPDATE OF `joined_to` ON `bar_tabs` WHEN NEW.`joined_to` IS NOT OLD.`joined_to` BEGIN UPDATE `bar_tabs` SET `total_minor` = (SELECT coalesce(sum(s.`total_minor`), 0) FROM `bar_sales` s WHERE s.`tab_id` = `bar_tabs`.`id` AND s.`state` <> 'void') + (SELECT coalesce(sum(j.`total_minor`), 0) FROM `bar_tabs` j WHERE j.`joined_to` = `bar_tabs`.`id`) WHERE `id` IN (OLD.`joined_to`, NEW.`joined_to`) AND `state` IN ('open', 'settling'); END;
 --> statement-breakpoint
 CREATE TRIGGER `bar_sales_tab_total` AFTER UPDATE OF `state`, `tab_id` ON `bar_sales` WHEN NEW.`tab_id` IS NOT NULL BEGIN UPDATE `bar_tabs` SET `total_minor` = (SELECT coalesce(sum(s.`total_minor`), 0) FROM `bar_sales` s WHERE s.`tab_id` = NEW.`tab_id` AND s.`state` <> 'void') + (SELECT coalesce(sum(j.`total_minor`), 0) FROM `bar_tabs` j WHERE j.`joined_to` = NEW.`tab_id`) WHERE `id` = NEW.`tab_id` AND `state` IN ('open', 'settling'); END;
 --> statement-breakpoint
