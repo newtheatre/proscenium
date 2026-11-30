@@ -11,6 +11,7 @@ export interface ElectionView {
   nominationsCloseAt: number | null
   votingOpensAt: number
   votingClosesAt: number
+  meetingAt: number | null
   quorumKind: 'none' | 'count' | 'share'
   quorumValue: number | null
   receipts: boolean
