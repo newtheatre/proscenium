@@ -1,5 +1,5 @@
 <!-- An engagement's Settlement tab for finance (CO-30 to CO-34): the current version's figures and its
-     next step (propose, approve, record a payment), then earlier versions. Approving is never the
+     next step (propose, approve, record a payment), the deposit (CO-35), then earlier versions. Approving is never the
      preparer's (S7), so the server only offers it to someone else. Other modules' notes follow (BC-41). -->
 <script setup lang="ts">
 import type { SettlementVersion } from '../../shared/views'
@@ -12,6 +12,9 @@ const { money } = useMoneyText()
 const { offer } = useUndo()
 const { stateBadge, balanceWords } = useSettlementWords()
 const { data, status, error, refresh, current, refusal, propose, approve } = await useSettlement(() => props.engagementId)
+const deposit = await useDeposit(() => props.engagementId)
+const keepUpTo = computed(() => deposit.data.value?.state === 'held' ? deposit.data.value.amountMinor : 0)
+watch(() => current.value?.state, () => void deposit.refresh())
 const preparing = ref(false)
 const paying = ref(false)
 const earlier = computed(() => data.value?.versions.filter(v => v.id !== current.value?.id) ?? [])
@@ -116,6 +119,7 @@ function recorded(paid: boolean) {
           </div>
         </div>
       </PageSection>
+      <CompaniesDepositSection :engagement-id="engagementId" />
       <CompaniesSettlementNotes :notes="data.notes" />
       <PageSection
         v-if="earlier.length"
@@ -138,6 +142,7 @@ function recorded(paid: boolean) {
         :engagement-id="engagementId"
         :currency="currency"
         :replacing="current?.version ?? null"
+        :keep-up-to="keepUpTo"
         @prepared="prepared"
       />
       <CompaniesSettlementPaymentDialog

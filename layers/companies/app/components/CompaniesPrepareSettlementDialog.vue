@@ -1,21 +1,22 @@
 <!-- Working out a settlement (CO-30, CO-31, rules S1 to S4): the ledger as it stood at a time, the
-     accepted terms applied to it, and any adjustments with a label. A new version replaces the last. -->
+     accepted terms applied to it, any adjustments with a label, and what to keep from a deposit held (M3). A new version replaces the last. -->
 <script setup lang="ts">
-const props = defineProps<{ engagementId: string, currency: string, replacing: number | null }>()
+const props = defineProps<{ engagementId: string, currency: string, replacing: number | null, keepUpTo: number }>()
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ prepared: [] }>()
 const { t } = useT()
+const { money } = useMoneyText()
 const { $api } = useNuxtApp()
 const { toRefusal, fieldErrors } = useRefusal()
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
-const form = reactive({ statementAsOf: null as number | null, adjustments: [] as { label: string, amountMinor: number | null, owedBy: 'to' | 'by' }[] })
+const form = reactive({ statementAsOf: null as number | null, depositKeptMinor: null as number | null, adjustments: [] as { label: string, amountMinor: number | null, owedBy: 'to' | 'by' }[] })
 const formRef = useTemplateRef<{ setErrors: (errors: { name: string, message: string }[]) => void }>('formEl')
 const directions = computed(() => [{ value: 'to', label: t('companies.settlements.owed-to-company') }, { value: 'by', label: t('companies.settlements.owed-by-company') }])
 
 watch(open, (now) => {
   if (!now) return
   refusal.value = null
-  Object.assign(form, { statementAsOf: Date.now(), adjustments: [] })
+  Object.assign(form, { statementAsOf: Date.now(), depositKeptMinor: null, adjustments: [] })
 })
 
 const validate = () => form.adjustments.flatMap((a, i) => needs({ [`adjustments.${i}.label`]: a.label, [`adjustments.${i}.amountMinor`]: a.amountMinor }))
@@ -23,7 +24,7 @@ async function submit() {
   refusal.value = null
   try {
     const adjustments = form.adjustments.map(a => ({ label: a.label, amountMinor: (a.owedBy === 'by' ? -1 : 1) * (a.amountMinor ?? 0) }))
-    await $api(`/api/companies/engagements/${props.engagementId}/settlements` as string, { method: 'POST', body: { statementAsOf: form.statementAsOf ?? undefined, adjustments } })
+    await $api(`/api/companies/engagements/${props.engagementId}/settlements` as string, { method: 'POST', body: { statementAsOf: form.statementAsOf ?? undefined, depositKeptMinor: form.depositKeptMinor ?? 0, adjustments } })
     emit('prepared')
     open.value = false
   }
@@ -59,6 +60,19 @@ async function submit() {
           <FieldDateTime
             v-model="form.statementAsOf"
             :max="Date.now()"
+          />
+        </UFormField>
+        <UFormField
+          v-if="keepUpTo"
+          name="depositKeptMinor"
+          :label="t('companies.settlements.keep-deposit')"
+          :help="t('companies.settlements.keep-deposit-help', { held: money(keepUpTo, currency) })"
+        >
+          <FieldMoney
+            v-model="form.depositKeptMinor"
+            :currency="currency"
+            :min="0"
+            :max="keepUpTo"
           />
         </UFormField>
         <FieldGroup :title="t('companies.settlements.adjustments')">

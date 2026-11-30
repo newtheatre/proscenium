@@ -1,8 +1,8 @@
-<!-- A bill (IE-19, IE-24, wireframe S4): the supplier, their invoice's number and dates, then lines
-     coded to expense accounts and, with Budgets on, budget lines. Typed VAT that differs from the
-     rate's figure warns, never refuses (I-43). -->
+<!-- A bill (IE-19, IE-24, IE-29, wireframe S4): the supplier, whose default expense account new lines
+     start on, their invoice's number and dates, then lines coded to expense accounts and, with Budgets
+     on, budget lines. Typed VAT that differs from the rate's figure warns, never refuses (I-43). -->
 <script setup lang="ts">
-import type { BillBody, BillChoices, SavedBill, SavedBillLine } from '../composables/useBillDraft'
+import type { BillBody, BillChoices, PartyDefaults, SavedBill, SavedBillLine } from '../composables/useBillDraft'
 
 const props = defineProps<{
   choices: BillChoices
@@ -13,7 +13,12 @@ const props = defineProps<{
   submit: (body: BillBody) => Promise<void>
 }>()
 
-const { form, worked, totals, load, addLine, removeLine, body, missing } = useBillDraft(toRef(props, 'choices'))
+const { $api } = useNuxtApp()
+const defaults = ref<PartyDefaults | null>(null)
+const { form, worked, totals, load, addLine, removeLine, body, missing } = useBillDraft(toRef(props, 'choices'), defaults)
+watch(() => partyRef(form), async (party) => {
+  defaults.value = party ? await $api<PartyDefaults>('/api/invoicing/bills/party', { query: party }).catch(() => null) : null
+}, { deep: true })
 watch(() => props.saved, (now) => { if (now) load(now.bill, now.lines) }, { immediate: true })
 const formEl = useFormRef('formEl')
 const { t, refusal, save, accountItems, taxItems, money, facts } = useDraftEditor(props, totals, body, formEl)
@@ -33,16 +38,16 @@ const { t, refusal, save, accountItems, taxItems, money, facts } = useDraftEdito
       :title="t('invoicing.screens.bill.supplier-group')"
       first
     >
-      <UFormField
-        name="billToName"
+      <InvoicingPartyField
+        v-model:kind="form.partyKind"
+        v-model:account-id="form.accountId"
+        v-model:company-id="form.companyId"
+        v-model:name="form.billToName"
         :label="t('invoicing.screens.bill.supplier')"
-        required
-      >
-        <UInput
-          v-model="form.billToName"
-          maxlength="120"
-        />
-      </UFormField>
+        :companies="!!choices.companies"
+        :name-label="t('invoicing.screens.bill.supplier-name')"
+        :name-help="t('invoicing.screens.bill.supplier-name-help')"
+      />
       <UFormField
         name="supplierNumber"
         :label="t('invoicing.screens.bill.number')"

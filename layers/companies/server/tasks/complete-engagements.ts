@@ -28,6 +28,6 @@ export default defineTask(async (unit) => {
       params: [newId('cpev'), id, to, at, at],
     })
     unit.announce('companies.engagement.changed', { engagementId: id, from: 'confirmed', to }, { record: ['companies.engagement', id] })
-    if (deal && to === 'completed') await prepareSettlement(unit, SYSTEM, { ...engagement, state: 'completed' }, { adjustments: [] })
+    if (deal && to === 'completed') await prepareSettlement(unit, SYSTEM, { ...engagement, state: 'completed' }, { depositKeptMinor: 0, adjustments: [] })
   }
 })
