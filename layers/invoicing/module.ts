@@ -115,6 +115,11 @@ export default defineModule({
   },
 
   contributes: {
+    // IE-29: a party's standing terms live on its own page, never on a second screen.
+    'core.record-tab': [
+      { id: 'invoicing.company', record: 'companies.company', ability: 'invoicing.invoice.view', component: 'InvoicingCompanyTab', order: 60 },
+      { id: 'invoicing.account', record: 'core.account', ability: 'invoicing.invoice.view', component: 'InvoicingAccountTab', order: 60 },
+    ],
     // Made when the module is switched on, for the invoices and bills that follow (part 2).
     'finance.system-account': [
       { id: 'receivable', name: 'Debtors', kind: 'asset' },
