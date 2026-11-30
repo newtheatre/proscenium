@@ -94,7 +94,7 @@ test.describe('someone sending a notice', () => {
     await expect(page.getByRole('link', { name: new RegExp(name) })).toBeVisible()
     await page.getByRole('button', { name: 'New notice' }).click()
     const dialog = page.getByRole('dialog', { name: 'New notice' })
-    await expect(dialog.getByText('Who it goes to')).toBeVisible()
+    await expect(dialog.getByText('Who it goes to', { exact: true })).toBeVisible()
     await expect(dialog.getByRole('combobox').first()).toBeVisible()
     await noViolations(page)
     await shot(page, 'notice-from-production')
