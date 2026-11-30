@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "e460864b-a621-4cc2-9d6b-adae51553181",
+  "id": "4598edfe-8e7b-49b4-9044-eceb7dce8e51",
   "prevIds": [
-    "2329e51d-7401-4b61-9787-00600a226ca7"
+    "0712109a-5fa8-4580-a385-11d6338dab4a"
   ],
   "ddl": [
     {
@@ -1444,6 +1444,10 @@
     },
     {
       "name": "reports_person_rows",
+      "entityType": "tables"
+    },
+    {
+      "name": "reports_pins",
       "entityType": "tables"
     },
     {
@@ -41625,6 +41629,76 @@
       "entityType": "columns"
     },
     {
+      "table": "reports_pins",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_pins",
+      "name": "definition_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_pins",
+      "name": "report_key",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_pins",
+      "name": "post_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_pins",
+      "name": "sort",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_pins",
+      "name": "pinned_by",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_pins",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "reports_runs",
       "name": "id",
       "type": "text",
@@ -54785,6 +54859,56 @@
       "entityType": "indexes"
     },
     {
+      "table": "reports_pins",
+      "name": "reports_pins_saved",
+      "columns": [
+        {
+          "value": "post_id",
+          "isExpression": false
+        },
+        {
+          "value": "definition_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": "definition_id IS NOT NULL",
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "reports_pins",
+      "name": "reports_pins_ready_made",
+      "columns": [
+        {
+          "value": "post_id",
+          "isExpression": false
+        },
+        {
+          "value": "report_key",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": "report_key IS NOT NULL",
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "reports_pins",
+      "name": "reports_pins_definition",
+      "columns": [
+        {
+          "value": "definition_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "reports_runs",
       "name": "reports_runs_requested",
       "columns": [
@@ -62972,6 +63096,21 @@
       "entityType": "fks"
     },
     {
+      "table": "reports_pins",
+      "name": "fk_reports_pins_definition_id_reports_definitions_id_fk",
+      "columns": [
+        "definition_id"
+      ],
+      "tableTo": "reports_definitions",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "reports_runs",
       "name": "fk_reports_runs_definition_id_reports_definitions_id_fk",
       "columns": [
@@ -67098,6 +67237,15 @@
     {
       "table": "reports_person_rows",
       "name": "reports_person_rows_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "reports_pins",
+      "name": "reports_pins_pk",
       "columns": [
         "id"
       ],
@@ -73294,6 +73442,12 @@
       "table": "reports_person_rows",
       "name": "reports_person_rows_value",
       "value": "\"value\" >= 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "reports_pins",
+      "name": "reports_pins_one_report",
+      "value": "(\"definition_id\" IS NULL) <> (\"report_key\" IS NULL)",
       "entityType": "checks"
     },
     {
