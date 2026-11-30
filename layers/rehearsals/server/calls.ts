@@ -232,7 +232,8 @@ export async function cancelCall(unit: UnitView, actor: Actor, call: Call, note:
     .expect(1, { code: 'rehearsals.call.not-published', reason: 'This call has ended or changed, so it was not cancelled.', remedy: 'Reload it.' })
   await giveUpRoom(unit, call.id, actor.accountId ?? null)
   await tellCancelled(unit, call.id, note)
-  unit.announce('rehearsals.call.cancelled', { callId: call.id, productionId: call.productionId, kindSlug: kind.slug }, { record: ['rehearsals.call', call.id] })
+  const kindRemains = !!await first('SELECT 1 FROM rehearsals_calls WHERE production_id = ? AND kind_term_id = ? AND id <> ? AND state IN (\'published\', \'done\')', call.productionId, call.kindTermId, call.id)
+  unit.announce('rehearsals.call.cancelled', { callId: call.id, productionId: call.productionId, kindSlug: kind.slug, kindRemains }, { record: ['rehearsals.call', call.id] })
   unit.audit({ action: 'update', record: ['rehearsals.call', call.id], detail: { cancelled: true } })
 }
 

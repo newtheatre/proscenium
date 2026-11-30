@@ -13,6 +13,7 @@ import seed from '../../server/listeners/positions'
 import followPerformances from '../../server/listeners/follow-performances'
 import followProduction from '../../server/listeners/follow-production'
 import followDocuments from '../../server/listeners/follow-documents'
+import followCalls from '../../server/listeners/follow-calls'
 import teamPost from '../../server/api/productions/[id]/team/index.post'
 import leavePost from '../../server/api/productions/[id]/team/[member]/leave.post'
 import templatesGet from '../../server/api/productions/templates/index.get'
@@ -227,5 +228,19 @@ describe('closing by rule (PD-16, PD-17)', () => {
     expect((await task(elsewhere)).state).toBe('open')
     await listen(followDocuments, 'governance.document.lapsed', doc)
     expect(await task(risk)).toMatchObject({ state: 'open', closed_by_rule: 0 })
+  })
+
+  it('closes call:technical when a technical call is published and reopens it only when the last one is cancelled (PD-18)', async () => {
+    const p = await production()
+    const tech = (await req('POST', `/api/productions/${p}/tasks`, { kind: 'milestone', title: 'Technical rehearsal', closesWhen: 'call:technical' })).body.id
+    const dress = (await req('POST', `/api/productions/${p}/tasks`, { kind: 'milestone', title: 'Dress', closesWhen: 'call:dress' })).body.id
+    const call = (callId: string) => ({ callId, productionId: p, kindSlug: 'technical' })
+    await listen(followCalls, 'rehearsals.call.published', { ...call('rcal_one'), startsAt: 0, endsAt: 1, sheetId: null })
+    expect(await task(tech)).toMatchObject({ state: 'done', closed_by_rule: 1 })
+    expect((await task(dress)).state).toBe('open')
+    await listen(followCalls, 'rehearsals.call.cancelled', { ...call('rcal_one'), kindRemains: true })
+    expect((await task(tech)).state).toBe('done')
+    await listen(followCalls, 'rehearsals.call.cancelled', { ...call('rcal_two'), kindRemains: false })
+    expect(await task(tech)).toMatchObject({ state: 'open', closed_by_rule: 0 })
   })
 })

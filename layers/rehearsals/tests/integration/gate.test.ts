@@ -117,6 +117,23 @@ describe('cancelling and deleting give up the room (G-5; B3)', () => {
     expect(await roomBookings(draft)).toEqual([{ state: 'cancelled', starts_at: at(7, 19), closed_reason: 'origin-removed' }])
     expect(await rows('SELECT 1 FROM spaces_bookings WHERE origin_id IN (?, ?) AND state IN (\'requested\', \'confirmed\')', published, draft)).toEqual([])
   })
+
+  it('says on each cancellation whether another call of its kind still stands, for Productions\' tasks (PD-18)', async () => {
+    const { productionId } = await production()
+    const kindId = await kind()
+    const sm = manager()
+    const made = async (day: number) => {
+      const id = ok(await req(sm, 'POST', '/api/rehearsals/calls', callBody(productionId, kindId, { place: 'The studio' }, at(day, 19), at(day, 21)))).callId
+      ok(await req(sm, 'POST', `/api/rehearsals/calls/${id}/publish`, {}))
+      return id as string
+    }
+    const [first, second] = [await made(8), await made(9)]
+    const remains = async (callId: string) => JSON.parse((await rows<{ payload: string }>('SELECT payload FROM core_events WHERE name = \'rehearsals.call.cancelled\' AND record_id = ?', callId))[0]!.payload).kindRemains
+    ok(await req(sm, 'POST', `/api/rehearsals/calls/${first}/cancel`, { note: 'Snow.' }))
+    expect(await remains(first)).toBe(true)
+    ok(await req(sm, 'POST', `/api/rehearsals/calls/${second}/cancel`, { note: 'Snow again.' }))
+    expect(await remains(second)).toBe(false)
+  })
 })
 
 describe('a room Spaces takes away (G-6; B4, B5)', () => {
