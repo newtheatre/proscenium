@@ -113,7 +113,7 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - **PP-12.** `POST /api/programme-planning/plans/<id>/pencils` pencils a candidate (`programme-planning.pencil.not-candidate` once decided; `.no-length` without a running time) in an active, performable space for its running time, with `option` 1 to 3; `PATCH` and `DELETE .../pencils/<pencil>` move it, keeping its length, and rub it out. Each carries the board's version (P8). A candidate in the tray drags onto a space as a pencil, or "Pencil in" from its menu; a pencil drags like a draft, and Move and Rub out sit in "Placed on this day". Pencils are drawn dotted, an option 2 or 3 labelled "Option 2".
 - Pencils reach everyone else through `core.space-busy` (kind `pencil`, yielding), so core, Spaces' calendar and Rehearsals' planner show "Pencilled" and are never stopped by one; the entry's title shows only to holders of `entry.view` on its plan. Only candidates' pencils are offered.
 - **E4 to E7.** Accepting turns the entry's option-1 pencils (not line-up ones) into draft performances of the new production in the same unit, and every pencil of the entry goes; declining and withdrawing rub them all out.
-- **Not yet:** pencils into a line-up (PP-18) and into an offered slot (PP-17); warnings on pencils.
+- **Not yet:** pencils into an offered slot (PP-17); warnings on pencils. Pencils into a line-up came later, below.
 
 ## As built: planning spaces, PP-23 (29 November 2026)
 
@@ -146,7 +146,7 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - **`/console/programme/<season>/entries`**, "Entries", reached from the plan's "All entries". It lists the plan's entries with title (the production's once accepted), state, kind, where each came from and placed against wanted, from `GET /api/programme-planning/plans/<id>/entries/list` (`entry.view` on the plan), declared as the list `programme-planning.entries` (`shared/lists.ts`, `server/lists/entries.ts`).
 - **Views:** On the board (candidates and accepted, the default), To decide, and All. **Filters:** state, kind, where it came from, and whether it still wants placing (fewer live placements than wanted, W9). Sorted by title or when added.
 - A row opens the entry page; its menu, or a right-click, offers Open and, to holders of `entry.manage`, Accept, Decline and Withdraw through the same decision route as the board, with the plan's version.
-- **Not yet:** search by title (it needs a search index, so it comes with the next migration), the "has warnings" filter, and the collection filter.
+- **Not yet:** search by title (it needs a search index, so it comes with the next migration). The "has warnings" and collection filters followed on 29 November (below).
 
 ## As built: the call, PP-08 to PP-11 (29 November 2026)
 
@@ -198,10 +198,18 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 ## As built: line-ups, PP-18 (29 November 2026)
 
 - **Adding an act (P5).** "Add to a line-up" on an accepted entry in the tray asks which of the day's performances it joins ("Line-up of"), then adds it at the end of that performance's line-up through core's `addLineUpItem`, linked to the entry's production. The entry gets a placement row on the host with `line_up_item_id` set, which counts toward the performances it wants (`POST /api/programme-planning/plans/<id>/line-ups`, with the board's version).
-- **Refusals.** A candidate is refused (`programme-planning.placement.not-accepted`); a host outside the plan's season or cancelled is not found (`programme-planning.line-up.host`); a show cannot join its own performance's line-up (`programme-planning.line-up.own`); core refuses a production already in the line-up.
+- **Refusals.** A declined or withdrawn entry is refused (`programme-planning.placement.not-accepted`), and a candidate is pencilled instead (below); a host outside the plan's season or cancelled is not found (`programme-planning.line-up.host`); a show cannot join its own performance's line-up (`programme-planning.line-up.own`); core refuses a production already in the line-up.
 - **On the board.** A host's block says how many of the plan's acts it holds, and its row in "Placed on this day" names them, each with "Take <act> out of the line-up" (`DELETE .../line-ups/<item>`), which removes the core item and the placement together (I-12).
 - **Going with the host.** Removing a draft host removes its acts' placement rows, and core's items go with the performance. Withdrawing an act takes it out of every line-up it was in, even a scheduled host's.
 - **Kept apart.** Line-up rows are left out of everything read one row per performance: moving and removing placements, publishing's drafts, warnings and the board's own blocks.
+- **Not yet:** dropping an entry on a block to add it (after the Season view work lands, it shares the drag code); telling an act taken out of a line-up it was told of.
+
+## As built: pencils in a line-up, PP-18 (30 November 2026)
+
+- **Pencilling (P1, P5).** "Pencil into a line-up" on a candidate asks which of the day's performances, as adding an act does, and the same `POST .../line-ups` makes a pencil with `line_up_of` set to the host instead of a core line-up item; it answers `{ pencilId }`. The pencil copies the host's space and times, and the entry's page shows "Pencilled into a line-up" at the host's current time. The same candidate twice in one line-up is refused (`programme-planning.line-up.pencilled`).
+- **Taking no space.** A line-up pencil is left out of `core.space-busy`, since its host already holds the space, so it draws no block of its own. The host's row in "Placed on this day" names it as "<act> (pencilled)" after the acts, with "Rub <act> out of the line-up". It cannot be moved (`programme-planning.pencil.in-line-up`).
+- **E4.** Accepting the candidate adds an act to each option-1 line-up pencil's host that is not cancelled, with its placement row, in the same unit; then every pencil goes. Removing a draft host rubs out the pencils in its line-up.
+
 - **By pointer.** An accepted entry dragged from the tray onto one of this plan's shows in the Day view opens the line-up dialogue with that show chosen, so the programmer confirms before it joins the end of the line-up; the show is outlined while the entry is over it. A candidate, or a placement, dropped on a show does nothing there.
 - **Not yet:** telling an act taken out of a line-up it was told of; pencilling a candidate into a line-up (`line_up_of`).
 
@@ -209,6 +217,12 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 
 - **What it says.** An act's slot in a line-up reads "Number <place> in the line-up of <host>: <time, space and venue>", the host being the performance's production. Its told facts add the place to the space, start and end, so a new place is a change it is told of, the old place beside the new.
 - **When.** Programme planning also listens for core's `core.line-up.changed`, so a line-up's changes are gathered and sent as a performance's are (N4).
+
+## As built: the entries list's warnings and collection filters, screen 5 (29 November 2026)
+
+- **Has warnings.** Yes lists the entries with a draft placement that will not publish or asks for a look (a hard warning, or a soft one not acknowledged), worked out as the publish review does from the board's occupancy; No lists the rest. The warnings are only read when the filter is on, since they are not stored.
+- **Collection.** An entry is in a collection when its own collections name it or its production is in it. The choices are the collections of the plan's season and those of no season, not archived (`GET /api/programme-planning/plans/<id>/collections`).
+- **Not yet:** setting an entry's own collections from its page; until then they come from its production.
 
 ## As built: the Season view and placing in a slot, PP-17 and P4 (29 November 2026)
 

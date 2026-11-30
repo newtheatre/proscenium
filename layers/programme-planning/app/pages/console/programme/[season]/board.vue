@@ -60,7 +60,7 @@ function open(to: PlaceTarget) {
   target.value = to
   placing.value = true
 }
-const joining = ref<{ id: string, title: string, host?: string } | null>(null)
+const joining = ref<{ id: string, title: string, host?: string, pencil?: boolean } | null>(null)
 const joiningOpen = computed({ get: () => !!joining.value, set: (v) => { if (!v) joining.value = null } })
 function entryActions(e: Entry): DropdownMenuItem[] {
   const opening = { label: t('programme-planning.entry-page.open'), icon: 'i-lucide-file-text', to: `/console/programme/entries/${e.id}` }
@@ -79,6 +79,7 @@ function decisions(e: Entry): DropdownMenuItem[] {
   }
   return [
     { label: t('programme-planning.pencil.add'), icon: 'i-lucide-pencil', onSelect: () => open({ kind: 'pencil', entryId: e.id, title: e.title }) },
+    { label: t('programme-planning.line-up.pencil-open'), icon: 'i-lucide-list-plus', onSelect: () => { joining.value = { id: e.id, title: e.title, pencil: true } } },
     { label: t('programme-planning.decide.accept'), icon: 'i-lucide-circle-check', onSelect: () => decide(e, 'accept') },
     { label: t('programme-planning.decide.decline'), icon: 'i-lucide-circle-x', onSelect: () => decide(e, 'decline') },
     withdraw,
@@ -87,7 +88,9 @@ function decisions(e: Entry): DropdownMenuItem[] {
 
 function placedActions(p: Placed): DropdownMenuItem[] {
   if (!page.value?.may.manage) return []
-  const acts = p.item.lineUp.map(a => ({ label: t('programme-planning.line-up.remove', { title: a.title }), icon: 'i-lucide-list-x', onSelect: () => leave(a) }))
+  const acts = p.item.lineUp.map(a => a.pencil
+    ? { label: t('programme-planning.line-up.rub-out', { title: a.title }), icon: 'i-lucide-eraser', onSelect: () => rubOut({ id: a.itemId, title: a.title }) }
+    : { label: t('programme-planning.line-up.remove', { title: a.title }), icon: 'i-lucide-list-x', onSelect: () => leave(a) })
   return [...(p.movable ? moves(p) : []), ...acts, ...acknowledging(p)]
 }
 function moves(p: Placed): DropdownMenuItem[] {

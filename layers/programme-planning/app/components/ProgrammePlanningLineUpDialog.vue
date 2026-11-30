@@ -1,8 +1,8 @@
 <!-- PP-18, rule P5: an accepted entry added to the line-up of a performance on the day shown, after
-     saying which one (already chosen when it was dropped on the show). It joins at the end of the line-up. -->
+     saying which one (already chosen when it was dropped on the show), or a candidate pencilled into it. It joins at the end. -->
 <script setup lang="ts">
 const { t } = useT()
-const props = defineProps<{ planId: string, version: number, entry: { id: string, title: string, host?: string } | null, hosts: { value: string, label: string }[] }>()
+const props = defineProps<{ planId: string, version: number, entry: { id: string, title: string, host?: string, pencil?: boolean } | null, hosts: { value: string, label: string }[] }>()
 const emit = defineEmits<{ saved: [] }>()
 const open = defineModel<boolean>('open', { required: true })
 const { formEl, refusal, submit } = usePlanDialog(open, () => emit('saved'))
@@ -15,12 +15,13 @@ watch(open, (v) => {
   }
 })
 const hostName = computed(() => props.hosts.find(h => h.value === host.value)?.label ?? '')
+const words = (key: string) => `programme-planning.line-up.${props.entry?.pencil ? `pencil-${key}` : key}`
 
 function save() {
   const entry = props.entry!
   return submit(
     () => $api(`/api/programme-planning/plans/${props.planId}/line-ups` as string, { method: 'POST', body: { entryId: entry.id, performanceId: host.value, version: props.version } }),
-    t('programme-planning.line-up.added', { title: entry.title, host: hostName.value }),
+    t(entry.pencil ? 'programme-planning.line-up.pencilled' : 'programme-planning.line-up.added', { title: entry.title, host: hostName.value }),
   )
 }
 </script>
@@ -28,8 +29,8 @@ function save() {
 <template>
   <UModal
     v-model:open="open"
-    :title="t('programme-planning.line-up.title', { title: entry?.title ?? '' })"
-    :description="t('programme-planning.line-up.description')"
+    :title="t(words('title'), { title: entry?.title ?? '' })"
+    :description="t(words('description'))"
   >
     <template #body>
       <p
@@ -68,7 +69,7 @@ function save() {
         form="programme-planning-line-up"
         class="ms-auto"
         :loading="formEl?.loading"
-        :label="t('programme-planning.line-up.add')"
+        :label="t(words('add'))"
       />
     </template>
   </UModal>
