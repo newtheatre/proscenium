@@ -299,6 +299,7 @@
   "bar.screens.age-checks.empty.description": "The till adds a row here whenever it asks for an age check, and whenever a sale is refused. A licence usually expects a manager to sign it regularly.",
   "bar.screens.sales.state.open": "Not paid",
   "bar.screens.sales.state.awaiting_payment": "Waiting for payment",
+  "bar.screens.sales.state.on_tab": "On a tab",
   "bar.screens.sales.state.paid": "Paid",
   "bar.screens.sales.state.void": "Void",
   "bar.screens.sales.every-outlet": "Every outlet",
@@ -874,5 +875,19 @@
   "bar.screens.takings.differs": "The takings and the ledger differ by {amount}",
   "bar.screens.takings.differs-help": "A payment still being settled, or one taken just before midnight and settled after, can show here until it is posted. If it stays, ask the treasurer to look at the ledger.",
   "bar.screens.takings.none": "Nothing was taken at the bar on these days",
-  "bar.screens.takings.sales-report": "Bar sales report"
+  "bar.screens.takings.sales-report": "Bar sales report",
+  "bar.tabs.button": "Tabs",
+  "bar.tabs.add-button": "Add to tab",
+  "bar.tabs.title": "Bar tabs",
+  "bar.tabs.add-help": "Choose the tab to add {total} to, or open a new one under a name. It is paid later, in one go.",
+  "bar.tabs.browse-help": "The tabs open at this outlet. To add to one, put the drinks in the sale first.",
+  "bar.tabs.empty": "No tabs are open here.",
+  "bar.tabs.owes": "{total} of {limit}",
+  "bar.tabs.add-to": "Add {total}",
+  "bar.tabs.new.label": "Open a tab under a name",
+  "bar.tabs.new.placeholder": "Priya, or Hamlet company",
+  "bar.tabs.new.open": "Open tab",
+  "bar.tabs.new.open-and-add": "Open and add {total}",
+  "bar.tabs.added": "Added to the tab for {name}. It now owes {total}.",
+  "bar.tabs.opened": "Tab opened for {name}."
 }
