@@ -8,6 +8,7 @@ export default defineModule({
   manifest: 1,
   since: '0.1.0',
   stability: 'experimental',
+  uses: ['reports'],
   settings: defineSettings('seats', {
     'orders.max-seats': setting.integer({ default: 6, min: 1, max: 10, unit: 'seats.units.seats', change: 'seats.settings.manage' }),
   }),
@@ -45,6 +46,8 @@ export default defineModule({
     // A file the server makes for a performance, readable only through core.file-access.
     'core.file-slot': [{ id: 'seats.door-list', owner: 'seats.performance', ability: 'seats.settings.manage', accepts: ['json'], limit: 'core.files.brand-limit', access: 'record', textClass: 'personal', clean: false, source: 'server' }],
     'core.file-access': [{ id: 'seats.performance', file: 'seats-performance' }],
+    // An extra figure that breaks down by less, and one no module offers (Reports K4).
+    'reports.report': [{ id: 'seats.door', label: 'seats.report', description: 'seats.report', area: 'box-office', scope: 'none', period: 'chosen', breakdown: 'day', figures: ['seats.sold', 'seats.capacity'], extraFigures: ['seats.takings', 'nobody.figure'], ability: 'seats.figures.view' }],
     'core.measure': [{ id: 'seats.sold', file: 'sold' }, { id: 'seats.capacity', file: 'capacity' }, { id: 'seats.fill', file: 'fill' }, { id: 'seats.takings', file: 'takings' }],
     // Practice mode (kit tests): two scenarios on one live page, a sample set and a task check.
     'core.practice-scenario': [

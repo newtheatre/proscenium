@@ -69,6 +69,7 @@ Named exports of `layers/spaces/server/services.ts`, imported as `#modules/space
 | `getBookable(id)`, `bookableForSpace(spaceId)` | One bookable, or null if the space is not bookable |
 | `listBookables({ kind, venueId, state })` | Bookables in display order |
 | `listBookings({ bookableId, from, to, states, bookedFor, productionId })` | Bookings in a window, in time order |
+| `roomUse({ spaceIds, from, to, by })` | Per space (at most 30), and per operating day or month with `by`, the seconds its room is open less closures (null when nothing books it) and the seconds Confirmed bookings hold it. Figures only, no actor |
 | `getBooking(id)`, `bookingOfOrigin(type, id)` | One booking |
 | `blockersOf(bookableId, from, to)` | Everything in the way of a window: bookings, performances, closures, each with its kind and times |
 | `isFree(bookableId, from, to)` | True when `blockersOf` is empty |
@@ -233,4 +234,4 @@ Everything in this table was agreed on 16 November 2026 and is already written i
 - **Training** does not book through Spaces. It reports a session's use of a space to core, and Spaces sees it there (rule C1a). A room that needs an induction says so through core's requirement point (rule P13).
 - **Front of house** needs nothing: a performance's room is core's.
 - **Box office** needs nothing. A space's seating plan is Box office's and unrelated to its diary.
-- **Reports** will read occupancy through `listBookings`.
+- **Reports** reads room use through `roomUse` (REP-24, core's `core.room-use` figure).

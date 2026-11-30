@@ -53,7 +53,7 @@ export type { FindOrCreateInput, FoundAccount, UnclaimedOrigin } from './identit
 export { canonicalAccount, accountLabel, accountLabels } from './identity/accounts'
 export { addressDigest, verifiedAddressDigests } from './identity/address-digests'
 export { auditUnits } from './db/schema'
-export { accessNeedsFor, applyAtDesk, deskAccessForm, applicationInput as accessApplicationInput } from './identity/access-scheme'
+export { accessNeedsFor, acceptedForPractice, applyAtDesk, deskAccessForm, applicationInput as accessApplicationInput } from './identity/access-scheme'
 export type { DeskAccessForm, Application as AccessApplication } from './identity/access-scheme'
 export { findAccounts } from './identity/find'
 export { searchAccounts } from './identity/search'

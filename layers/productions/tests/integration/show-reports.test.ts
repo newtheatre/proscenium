@@ -8,6 +8,7 @@ import createProduction from '../../../core/server/api/core/productions/index.po
 import addPerformance from '../../../core/server/api/core/productions/[id]/performances/index.post'
 import schedulePerformance from '../../../core/server/api/core/performances/[id]/schedule.post'
 import createVenue from '../../../core/server/api/core/venues/index.post'
+import recordTabs from '../../../core/server/api/core/record-tabs.get'
 import { env, inContext, person, rows, server, setModule, testAccess } from '../../../../tests/integration/helpers'
 import { recordTiming as frontOfHouseTiming } from '../../../front-of-house/server/night'
 import reportGet from '../../server/api/productions/performances/[performance]/show-report/index.get'
@@ -36,6 +37,7 @@ const handle = server({
   'POST /api/productions/performances/:performance/show-report/submit': submitPost,
   'POST /api/productions/performances/:performance/show-report/distribute': distributePost,
   'GET /api/productions/:id/show-reports': listGet,
+  'GET /api/core/record-tabs': recordTabs,
 })
 const NIGHT = Date.UTC(2026, 11, 7, 19, 30) // not-policy: a test's fixed evening
 const HOUR = 3_600_000
@@ -167,6 +169,15 @@ describe('show reports (PD-28 to PD-31)', () => {
     expect(tasks.map(t => [t.title, t.department_term_id, t.due_on])).toEqual([['Refocus the special.', lx, '2026-12-08'], ['Re-glue the door frame.', set, '2026-12-08']])
     expect(tasks.every(t => t.from_note_id)).toBe(true)
     expect((await req('GET', `/api/productions/${productionId}/show-reports`)).body.rows.map((r: { state: string }) => r.state)).toEqual(['submitted', 'none'])
+  })
+})
+
+describe('the performance page (S6)', () => {
+  it('has a Show report tab for someone who may read the report, and none for anyone else', async () => {
+    const id = await performance(await production(), NIGHT)
+    const tabs = async (actor: ReturnType<typeof person>) => (await req<{ tabs: { id: string }[] }>('GET', `/api/core/record-tabs?record=core.performance&id=${id}`, undefined, actor)).body.tabs.map(t => t.id)
+    expect(await tabs(manager)).toContain('productions.show-report')
+    expect(await tabs(staff)).not.toContain('productions.show-report')
   })
 })
 

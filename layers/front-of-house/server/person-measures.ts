@@ -6,9 +6,13 @@ import { dayBounds, isPerformanceBreakdown, keyColumn, measuredPerformances } fr
 
 const MINUTE = 60_000 // not-policy: milliseconds in a minute
 const SHIFT_MINUTES = sql`(s.ends_at - s.call_at) / ${MINUTE}`
+/** An assignment's minutes, over `a` and its shift `s`; only for the assignments WORKED picks. */
+export const ASSIGNMENT_MINUTES = sql`CASE WHEN a.state = 'worked' THEN coalesce(a.minutes_worked, ${SHIFT_MINUTES}) ELSE ${SHIFT_MINUTES} END`
+/** Worked, or confirmed and the shift has ended. */
+export const WORKED = (now: number) => sql`(a.state = 'worked' OR (a.state IN ('confirmed', 'checked_in') AND s.ends_at <= ${now}))`
 
 const FIGURE: Record<'minutes' | 'shifts', SQL> = {
-  minutes: sql`sum(CASE WHEN a.state = 'worked' THEN coalesce(a.minutes_worked, ${SHIFT_MINUTES}) ELSE ${SHIFT_MINUTES} END)`,
+  minutes: sql`sum(${ASSIGNMENT_MINUTES})`,
   shifts: sql`count(*)`,
 }
 
@@ -31,7 +35,7 @@ export async function readWorked(query: PersonMeasureQuery, figure: 'minutes' | 
   const rows = await useDb().all<{ person: string, k?: string, value: number }>(sql`SELECT a.account_id AS person${key}, ${FIGURE[figure]} AS value
     FROM front_of_house_assignments a JOIN front_of_house_shifts s ON s.id = a.shift_id${shifts.join}
     WHERE ${shifts.where} AND s.state <> 'cancelled'
-      AND (a.state = 'worked' OR (a.state IN ('confirmed', 'checked_in') AND s.ends_at <= ${nowMs()}))
+      AND ${WORKED(nowMs())}
     GROUP BY a.account_id${shifts.key ? sql`, ${shifts.key}` : sql``}`)
   return { rows: rows.map(r => ({ person: r.person, value: Math.round(r.value), ...(query.by && r.k != null ? { keys: { [query.by]: r.k } } : {}) })) }
 }

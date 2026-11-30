@@ -10,7 +10,7 @@ const emit = defineEmits<{ decided: [] }>()
 
 const { t } = useT()
 const toast = useToast()
-const { nominationStatus } = useElectionWords()
+const { nominationStatus, supportersLine } = useElectionWords()
 const { send, refusal } = useElectionsAct()
 const rejectForm = useFormRef('rejectForm')
 const rejecting = ref(false)
@@ -39,6 +39,12 @@ async function decide(body: { decision: 'valid' } | { decision: 'rejected', reas
           class="text-sm"
         >
           {{ t('elections.nominations.reason', { reason: nomination.rejectionReason }) }}
+        </p>
+        <p
+          v-if="nomination.supporters.length"
+          class="text-sm text-muted"
+        >
+          {{ supportersLine(nomination.supporters) }}
         </p>
         <details v-if="nomination.manifesto">
           <summary class="cursor-pointer text-sm font-medium">

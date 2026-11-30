@@ -4,7 +4,7 @@
   "main": "tests/integration/worker.ts",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
-  "d1_databases": [{ "binding": "DB", "database_name": "tests", "database_id": "00000000-0000-0000-0000-000000000000" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "tests", "database_id": "00000000-0000-0000-0000-000000000000" }, { "binding": "UPGRADE_DB", "database_name": "upgrade", "database_id": "00000000-0000-0000-0000-000000000001" }],
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "tests" }],
   "kv_namespaces": [{ "binding": "CACHE", "id": "tests" }],
   "durable_objects": { "bindings": [{ "name": "RATE_LIMITS", "class_name": "RateLimitCounter" }, { "name": "REALTIME", "class_name": "RealtimeHub" }, { "name": "PRACTICE", "class_name": "PracticeStore" }] },
