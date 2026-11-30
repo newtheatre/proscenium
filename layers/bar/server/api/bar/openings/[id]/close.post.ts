@@ -9,7 +9,7 @@ export default defineRoute({ ability: 'bar.opening.manage', rateLimit: 'write', 
   const row = await first<{ outlet_id: string }>('SELECT outlet_id FROM bar_openings WHERE id = ?', id)
   if (!row) refuseUnknown()
   await requireAbility(actor, 'bar.opening.manage', ['bar.outlet', row!.outlet_id])
-  closeOpening(unit, id, actor.accountId ?? null)
+  await closeOpening(unit, id, actor.accountId ?? null)
   unit.announce('bar.opening.closed', { openingId: id, outletId: row!.outlet_id }, { record: ['bar.opening', id] })
   return { ok: true }
 })
