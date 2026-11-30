@@ -291,3 +291,15 @@ Integration tests: `layers/training/tests/integration/stream-videos.test.ts` (vi
 - **Erasure** (VD8). `uploaded_by` is an actor column: erasing the person leaves the video, and the column names the erased, nameless account, as every actor column does.
 
 Integration tests: `layers/training/tests/integration/stream-videos.test.ts` (video-delete-unreferenced, video-delete-now, erasure-walk).
+
+## Rows of the anonymous account in the console, 30 November 2026
+
+Retention moves ended records, sign-offs and, from #1095, old places and session trainers to the one anonymous account. The console now shows those rows as what they are.
+
+- **K5 People** lists each anonymised record as its own row, named "Former member (anonymised)" with no link. They are not folded into one "latest record per person", since each was a different person's. The person search never finds them, and the export names them the same way.
+- **K2's People tab** names and links rows the same way (an anonymised record is never current, so it rarely appears there).
+- **K7 Matrix** lists people only, so the anonymous account is left out, as before.
+- **K4 A session** names anonymised places and trainers "Former member (anonymised)".
+- The name and the rule live in core (`useAccountName()`, `core.people.former-member`), so other modules use the same words.
+
+Integration tests: `layers/training/tests/integration/console-people.test.ts` ("records retention has detached").

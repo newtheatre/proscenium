@@ -8,6 +8,7 @@
   "core.people.state.unclaimed": "Not yet signed in",
   "core.people.state.disabled": "Disabled",
   "core.people.state.anonymised": "Erased",
+  "core.people.former-member": "Former member (anonymised)",
   "core.people.view.people": "People",
   "core.people.view.unclaimed": "Not yet signed in",
   "core.people.view.anonymised": "Erased",
