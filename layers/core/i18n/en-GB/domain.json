@@ -355,5 +355,7 @@
   "core.season.no-productions": "No productions in this season yet. Choose the season on a production's Details tab.",
   "core.season.next": "Next on {when}",
   "core.season.change": "Change in Seasons",
-  "core.seasons.open": "Open"
+  "core.seasons.open": "Open",
+  "core.navigation.performance-page.label": "Performance",
+  "core.navigation.season-page.label": "Season"
 }

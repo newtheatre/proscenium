@@ -7,6 +7,7 @@ import getPerformanceRoute from '../../server/api/core/performances/[id]/index.g
 import getSeasonRoute from '../../server/api/core/seasons/[id]/index.get'
 import records from '../../server/api/core/records.get'
 import performanceResolver from '../../server/contributions/core.record-resolver/performance'
+import { decideAccess } from '../../server/interface/access'
 import { createPerformance, createProduction } from '../../server/services'
 import { changeSetting, createUnit, type UnitView } from '#kit'
 import { call, env, inContext, person, server } from '../../../../tests/integration/helpers'
@@ -61,5 +62,12 @@ describe('record pages for a performance and a season', () => {
     expect(got.body).toMatchObject({ id: performanceId, productionId, productionTitle: 'Paged Show', creditsPublic: true, venueName: 'Paged Hall', state: 'draft' })
 
     expect(await inContext(() => performanceResolver.resolve(performanceId))).toEqual({ title: 'Paged Show', to: `/console/programme/performances/${performanceId}`, parent: { type: 'core.production', id: productionId } })
+  })
+
+  it('opens both pages to anyone who may see productions, not only to programme planners', async () => {
+    const reader = person(['core.production.view'])
+    for (const path of ['/console/programme/performances/perf_any', '/console/programme/seasons/sea_any']) {
+      expect(await inContext(() => decideAccess(reader, path), reader)).toEqual({ decision: 'allow' })
+    }
   })
 })
