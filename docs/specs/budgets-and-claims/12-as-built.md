@@ -120,3 +120,12 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **Setting.** `awards.remind-before` (3 days, 1 day to 30 days, staff). The spec names the reminder (`budgets.award-offered`, "reminder before `respond_by`") but gives no figure, so 3 days is this build's choice, to be confirmed.
 - **Sending.** The daily `budgets.sweep-requests` task sends `budgets.award-offered` again to the company's live contacts for each award still offered whose day to answer by is today or within that time. It goes once per award (the notification's dedupe key), so no column is needed.
 
+## VAT on claim items: BC-45 (30 November 2026)
+
+- **Offered.** While `finance.tax.registered` is on (which needs `finance.tax.number`), the claims choices and the members' expenses screen offer Finance's active tax codes, and the item form asks for one and the VAT on the receipt. Unregistered, an item takes no code, and one sent is refused with `budgets.claim.vat-off`.
+- **The figure.** An item keeps `tax_code` (default `none`) and `tax_minor`, the VAT within its amount. Left empty, the VAT is worked out at the code's rate from the amount; typed, it may be at most a penny over that, for the receipt's rounding (`budgets.claim.tax-over`). A code at a nil rate carries no VAT.
+- **Approval.** Each item's net debits its category's account, tagged with its line, carrying its code and VAT; the VAT debits `finance.vat-input`; claims payable is credited with the whole approved amount, which is what the claimant is paid. Part approved, the item's VAT is its share of the part, rounded down. The budget's spent reads the net, and its pending counts submitted items net of their VAT.
+- **Finance.** Budgets joins the modules that post on another's account, for this one entry (part 5, "Asked of Finance", item 4).
+- **The migration** also makes Invoices' `invoicing_export_schedules` table and `invoicing_export_runs.schedule_id` for IE-30, so the two share one migration slot.
+- **Deviation.** The approver does not change an item's code or VAT; to correct one, the claim is sent back.
+
