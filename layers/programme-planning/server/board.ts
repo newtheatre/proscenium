@@ -3,7 +3,7 @@
 // so the screen draws them in front and everything else grey behind.
 import { all, refuse, usePoint } from '#kit'
 import type { Actor } from '#kit'
-import { instantOfLocal, previousDate } from '#kit/clock'
+import { instantOfLocal, localDateOf, previousDate } from '#kit/clock'
 import { dayRule } from '#modules/core'
 import { occupancy } from '#modules/occupancy'
 import { BOARD_MAX_DAYS } from '../shared/board'
@@ -39,6 +39,19 @@ function boardDay(plan: Plan, day: string, timeZone: string): BoardDay {
   const start = instantOfLocal(day, plan.dayStarts, timeZone)
   const end = plan.dayEnds === '00:00' ? instantOfLocal(previousDate(day, -1), '00:00', timeZone) : instantOfLocal(day, plan.dayEnds, timeZone)
   return { day, start, end }
+}
+
+/** PP-19: a drop-in's opening hours, the board's day hours of the day an instant falls in (the day before, past midnight). */
+export async function openingAround(plan: Plan, at: number): Promise<{ start: number, end: number }> {
+  const timeZone = await timeZoneOf()
+  const day = localDateOf(at, timeZone)
+  const before = boardDay(plan, previousDate(day), timeZone)
+  return at < before.end ? before : boardDay(plan, day, timeZone)
+}
+
+/** PP-19: a drop-in's opening hours on a given day. */
+export async function openingOn(plan: Plan, day: string): Promise<{ start: number, end: number }> {
+  return boardDay(plan, day, await timeZoneOf())
 }
 
 const timeZoneOf = async () => (await dayRule() ?? refuse('core.locale.time-zone-unset', 'The theatre\'s time zone has not been set yet.', { status: 409 })).timeZone

@@ -188,3 +188,9 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - **Refusals:** a name the plan already has (`programme-planning.slot.label-taken`), days outside the plan (`.dates`), a pattern giving no performances (`.empty`), a space not in use or not performable (`.space`). A slot's space, days and times stay while a show is placed in it (`.in-use`); its name and how many it takes still change, never below what it holds (`.takes`). Deleting is refused while a show is placed in it, and takes the entries' choices of it; a pencil in it keeps its place.
 - **The editor (screen 8)** is a dialogue rather than a side panel, as the module's other editors are. A new slot starts as the plan's first week with the theatre's usual run preset, and says how many performances its days and times give as they change.
 - **Not yet:** dropping an entry on a slot (P4, with the Season view), and proposers choosing slots in the call.
+
+## As built: drop-ins, PP-19 (29 November 2026)
+
+- **The shape.** An entry runs "At set times" (`timed`, the default) or as a "Drop-in across opening hours" (`drop-in`), chosen when it is added and changed on its details. A drop-in needs no running time, so the dialogs hide that field for it, and the tray lets it be dragged without one.
+- **Placing and pencilling (P3).** Dropped on the board, a drop-in's performance or pencil runs from the plan's opening to its closing on the board day that contains the drop, whatever time it landed on, and its core performance has shape `drop-in`. Moved, it snaps to the new day's opening hours. It counts as using the space for that whole time, so other placements clash with it as usual.
+- **Not yet:** placing a drop-in in an offered slot, which comes with the slots work.
