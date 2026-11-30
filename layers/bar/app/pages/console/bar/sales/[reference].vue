@@ -4,7 +4,7 @@
      reason and what happened to the goods. The button names the amount. Payments decides whether a
      second person must approve it. -->
 <script setup lang="ts">
-type State = 'open' | 'awaiting_payment' | 'paid' | 'void'
+type State = 'open' | 'awaiting_payment' | 'on_tab' | 'paid' | 'void'
 interface Reversal { id: string, state: 'requested' | 'succeeded' | 'failed', quantity: number, amountMinor: number, reason: string, stockOutcome: string, at: number }
 interface Line { id: string, label: string, quantity: number, unitMinor: number, amountMinor: number, reversedQuantity: number, reversedMinor: number, packaged: boolean, reversals: Reversal[] }
 interface AgeCheck { outcome: 'not_needed' | 'id_checked' | 'self_attested' | 'refused', reason: string | null, product: string | null, scope: 'restricted' | 'all' | null, idType: string | null, at: number }
