@@ -13,6 +13,7 @@ export const PERSON_ROLES = ['contact', 'member'] as const
 export type PersonRole = typeof PERSON_ROLES[number]
 /** W8: what an entry may need and a space may offer. */
 export const TECH_NEED = 'programme-planning.tech-need'
+export const SLOT_CHOICES = 10 // not-policy: the bound on a choice's rank
 /** The vocabulary's first terms, which the call templates also offer by name. */
 export const NEEDS_OFFERED = ['Blackout', 'Piano', 'Projector', 'Sprung floor', 'Haze allowed', 'Live band', 'Fly bars', 'Wheelchair access to the stage']
 export const NOTICE_KINDS = ['slots', 'changed', 'cancelled'] as const

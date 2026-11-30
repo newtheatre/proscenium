@@ -66,9 +66,9 @@ A fourth point, `invoicing.export-format`, is later (IE-39): a theatre's own mod
 | `core.notification-type` | `invoicing.invoice-sent` (to the party, with the PDF and the link token as a sealed variable), `invoicing.reminder` (to the party), `invoicing.bill-waiting` (to approvers, bulk lane), `invoicing.export-ready` (to a schedule's address) |
 | `core.vocabulary` | `invoicing.write-off-reason`: Customer gone, Disputed and settled, Too small to chase, Other |
 | `core.health-check` | `invoicing.ledger-agrees` (rule I-40) and `invoicing.unmapped-accounts` (a profile with accounts that have entries and no code) |
-| `core.measure` | `invoicing.outstanding` and `invoicing.overdue` (money, level, by month and `invoicing.party-kind`), `invoicing.invoiced` (money, sum, net of VAT, by month, production and `invoicing.direction`), to Reports' contract |
+| `core.measure` | `invoicing.outstanding` and `invoicing.overdue` (money, level, by month and `invoicing.party-kind`), `invoicing.invoiced` (money, sum, net of VAT, by month, production and `invoicing.direction`), to Reports' contract. Outstanding is what issued invoices out still owe on the day after every allocation dated by then, and overdue the part past its due day; asked by month, each is read at the month's end. A party kind is `one-off`, `person` or the party's module (`companies`, `fundraising`). Invoiced counts issued invoices and bills on their issue day, credit notes taken off. No scope narrows owed; production and season narrow invoiced by line |
 | `core.search-source` | Invoices and bills by number, party name and reference, console only, under `invoicing.invoice.view` |
-| `core.erasure-handler` | Deletes a person's drafts and their files; the rest is column rules |
+| `core.erasure-handler` | Deletes the drafts made out to a person, with their lines and files; the rest is column rules |
 
 ## Events
 

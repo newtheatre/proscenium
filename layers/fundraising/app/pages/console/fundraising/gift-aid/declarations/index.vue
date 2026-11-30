@@ -2,19 +2,15 @@
      ended. Those who may enter a signed paper form do it from here. -->
 <script setup lang="ts">
 import { refDebounced } from '@vueuse/core'
-
-interface Line { id: string, title: string | null, firstName: string, lastName: string, postcode: string | null, overseas: number, kind: 'single' | 'enduring', madeOn: string, method: string, endsOn: string | null, endReason: string | null }
+import type { DeclarationLine as Line } from '../../../../../components/FundraisingDeclarationList.vue'
 
 const { t } = useT()
-const { day } = useDates()
 const query = ref('')
 const searching = ref(false)
 const debounced = refDebounced(query, 300) // not-policy: a pause in typing
 const params = computed(() => ({ q: debounced.value || undefined }))
 const { data, status, error, refresh } = await useAPI<{ declarations: Line[], canManage: boolean, canSearch: boolean, offer: GiftAidOffer | null }>('/api/fundraising/declarations', { key: 'fundraising:declarations', query: params })
 const entering = ref(false)
-const name = (d: Line) => [d.title, d.firstName, d.lastName].filter(Boolean).join(' ')
-const line = (d: Line) => [t(`fundraising.declaration.kinds.${d.kind}`), day(d.madeOn), d.overseas ? t('fundraising.declaration.overseas') : d.postcode].filter(Boolean).join(' · ')
 </script>
 
 <template>
@@ -44,25 +40,11 @@ const line = (d: Line) => [t(`fundraising.declaration.kinds.${d.kind}`), day(d.m
         :title="t('fundraising.declaration.empty')"
         :description="t('fundraising.declaration.empty-help')"
       />
-      <RecordList
+      <FundraisingDeclarationList
         v-else
+        :declarations="data.declarations"
         :label="t('fundraising.navigation.gift-aid.label')"
-      >
-        <RecordListItem
-          v-for="d in data.declarations"
-          :key="d.id"
-          :to="`/console/fundraising/gift-aid/declarations/${d.id}`"
-          icon="i-lucide-file-signature"
-          :name="name(d)"
-          :description="line(d)"
-        >
-          <StatusBadge
-            v-if="d.endsOn"
-            tone="neutral"
-            :label="t('fundraising.declaration.ended-on', { date: day(d.endsOn) })"
-          />
-        </RecordListItem>
-      </RecordList>
+      />
     </DataBoundary>
     <FundraisingDeclarationFormDialog
       v-if="data?.canManage && data.offer"

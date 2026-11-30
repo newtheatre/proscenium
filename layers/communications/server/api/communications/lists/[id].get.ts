@@ -10,10 +10,14 @@ export default defineRoute({
 }, async (_event, { record, actor }) => {
   const list = await listWithCounts(record!.id)
   const wordings = await wordingsOf(list.id)
+  const on = ['communications.list', list.id] as const
   return {
     list,
     locked: await hasAnyone(list.id),
-    canManage: (await can(actor, 'communications.list.manage', ['communications.list', list.id])).allowed,
+    canManage: (await can(actor, 'communications.list.manage', on)).allowed,
+    canSeeSubscribers: (await can(actor, 'communications.subscriber.read', on)).allowed,
+    canManageSubscribers: (await can(actor, 'communications.subscriber.manage', on)).allowed,
+    canExport: (await can(actor, 'communications.subscriber.export', on)).allowed,
     wordings: wordings.map(w => ({ id: w.id, locale: w.locale, version: w.version, text: w.text, createdAt: w.created_at })),
   }
 })

@@ -14,7 +14,7 @@ export default {
   sideOf: async params => (await listById(String(params.list))).side,
   parameters: { list: { kind: 'record', type: 'communications.list' } },
   notices: false,
-  ability: 'communications.list.read',
+  ability: 'communications.subscriber.read',
   abilityOn: 'list',
   async count(params) {
     const rows = await useDb().all<{ n: number }>(sql`SELECT count(*) AS n FROM communications_subscriptions WHERE ${subscribed(params.list)}`)
