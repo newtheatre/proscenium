@@ -157,6 +157,18 @@ export async function unsubscribe(unit: UnitView, input: UnsubscribeInput): Prom
   return true
 }
 
+/** Undoing an opt-out from an automatic list (S12): the row that held the person out goes, and a granted record says why. */
+export async function optBackIn(unit: UnitView, listId: string, accountId: string): Promise<boolean> {
+  const list = await listById(listId)
+  if (list.join_mode !== 'automatic') return false
+  const existing = await subscriptionOf(list.id, { accountId })
+  if (existing?.state !== 'unsubscribed') return false
+  unit.add(sql`DELETE FROM communications_subscriptions WHERE id = ${existing.id} AND state = 'unsubscribed'`).expect(1)
+  recordConsent(unit, { listId: list.id, subject: { accountId }, side: list.side, action: 'granted', source: 'account' })
+  unit.audit({ action: 'state', record: ['communications.list', list.id], subject: accountId, detail: { state: 'subscribed', source: 'account' } })
+  return true
+}
+
 export interface OfferedList { id: string, key: string, name: string, description: string | null, wording: { id: string, text: string } | null, state: SubscriptionState | null }
 
 /** The open lists on one side a person may join, with the wording to show and where they stand. */

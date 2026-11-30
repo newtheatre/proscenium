@@ -316,5 +316,6 @@
   "communications.quick-actions.new-notice.keywords": "Message, tell, email ticket holders, announcement",
   "communications.home-cards.going-out.one": "A notice is scheduled or going out.",
   "communications.home-cards.going-out.other": "{count} notices are scheduled or going out.",
-  "communications.home-cards.going-out-action": "Open notices"
+  "communications.home-cards.going-out-action": "Open notices",
+  "communications.mine.automatic": "You are on this list because of who you are, not because you joined. Turn it off to stop receiving it."
 }

@@ -20,3 +20,7 @@ export async function ticketHolderPage(lines: string, id: string, cursor: string
   const taken = rows.slice(0, PAGE)
   return { subjects: taken.map(r => ({ accountId: r.id })), next: rows.length > PAGE ? taken.at(-1)!.id : null }
 }
+
+export async function holdsTicket(lines: string, id: string, accountId: string): Promise<boolean> {
+  return !!(await first(`SELECT 1 AS one ${held(lines)} AND o.account_id = ? LIMIT 1`, id, accountId))
+}

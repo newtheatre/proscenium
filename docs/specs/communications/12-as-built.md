@@ -80,3 +80,12 @@ What the code does, slice by slice, where it adds to or differs from parts 1 to 
 - **Still to come.** The image block, the health checks for a stuck campaign, the change-impact line, and the question a source answers about one account.
 
 Integration tests: `layers/box-office/tests/integration/ticket-holders.test.ts`. Browser test: the Messages tab in `tests/e2e/communications-notices.spec.ts`.
+
+## Automatic lists in My account (COM-29, S12, S13), 30 November 2026
+
+- **The question a source answers about one account.** The audience-source contract gains an optional `includes(params, accountId)`. Sources built with `accountsSource` (members, role holders, ability holders, a production's team) answer it from the same list they page; a list's subscribers and Box office's two ticket-holder sources answer it with one query. A source without it, such as Fundraising's donors today, is walked page by page, at most 40 pages (20,000 people); past that the list is not shown.
+- **What My account shows.** Each active automatic list on a side the person has, whose source is on and chooses them, appears among their lists with "You are on this list because of who you are, not because you joined. Turn it off to stop receiving it." and a switch. A list whose source is gone, or that does not choose them, is not shown.
+- **Opting out and back in.** Off writes the unsubscribed row and a withdrawn record, as before. On, for an automatic list, removes that row and writes a granted record from the account, so the source alone decides again. Joining an automatic list any other way is still refused.
+- **Still to come.** The image block.
+
+Integration tests: `layers/communications/tests/integration/mine.test.ts` (automatic lists, the walk), `layers/box-office/tests/integration/ticket-holders.test.ts` (`includes`).
