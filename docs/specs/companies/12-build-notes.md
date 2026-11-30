@@ -76,3 +76,10 @@ What the build has settled that the parts above leave open, slice by slice.
 ## Calls on festival sheets
 
 - **Part 4.** Companies contributes `companies.calls` to `festival.sheet-section` and so `uses` Festival. A venue-day sheet lists the calls that start in that space on that operating day, for engagements not cancelled, in time order: the time, the company's public name, the call (an `other` call by its label), and the company's primary contact with their day phone. The section shows to holders of `companies.engagement.view`; the phone is left blank unless the viewer holds `companies.contact.manage`, as on the company's page. The spec's `companies.contact.view-details` is not an ability yet. Tested in `layers/companies/tests/integration/schedule.test.ts`.
+
+## Settlements through Invoices (IE-25, 30 November 2026)
+
+- **Contributions.** `invoicing.line-owner` and `invoicing.counterparty` (`companies`). The counterparty is the legal name (or the name), the address with the postcode, the invoice email and the VAT number.
+- **What posts where.** With Invoices on, approval posts only a deposit kept (Dr `companies.deposits-held`, Cr `companies.other-income`), since a deposit is never on an invoice (M2); Invoicing posts the rest at issue or approval through `entries`: a share or top-up to `companies.company-share`, a hire fee to `companies.hire-income`, an adjustment to the share when owed to the company and to other income when owed by it. Invoicing holds the receivable and payable.
+- **Back from Invoices.** `invoicing.invoice.issued` notes the invoice on `invoice_ref`; `.paid` marks the settlement paid and the engagement settled (S9); `.credited` in full makes the settlement `void` and moves a settled engagement back to completed, so a new version can be prepared (S10). A part credit leaves the settlement as it is.
+- **Deviation.** `companies.settlement.withdrawn` is not announced: an approved settlement still cannot be superseded here.

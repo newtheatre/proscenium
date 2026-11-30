@@ -16,7 +16,7 @@ export default defineModule({
   stability: 'experimental',
   switchable: true,
   requires: ['finance', 'payments'],
-  uses: ['forms', 'budgets', 'festival', 'programme-planning'],
+  uses: ['forms', 'budgets', 'festival', 'programme-planning', 'invoicing'],
 
   // Part 6. Every number is a proposed default for the workshops (part 9, Q6).
   settings: defineSettings('companies', {
@@ -100,10 +100,15 @@ export default defineModule({
     // CO-13, rule E2: an entry accepted on the programme board opens its engagement.
     listens: {
       'programme-planning.entry.accepted': 'entry-accepted',
+      // S9, S10 (IE-25): what Invoices did with a settlement's invoice or bill.
+      'invoicing.invoice.issued': 'settlement-invoice', 'invoicing.invoice.paid': 'settlement-invoice', 'invoicing.invoice.credited': 'settlement-invoice',
     },
   },
 
   contributes: {
+    // IE-25: an approved settlement drafted as a bill or invoice, and a company as who it is made out to.
+    'invoicing.line-owner': [{ id: 'companies' }],
+    'invoicing.counterparty': [{ id: 'companies' }],
     // G7: erasing a private hirer anonymises the company standing for them.
     'core.erasure-handler': [{ id: 'companies.private-hirers', file: 'private-hirers' }],
     // G3: a linked production's company name says the company's renames overwrite it.

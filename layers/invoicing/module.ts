@@ -14,8 +14,8 @@ export default defineModule({
   stability: 'experimental',
   switchable: true,
   requires: ['finance', 'payments'],
-  // Raises invoices for agreed sponsorships when Fundraising is on (IE-26).
-  uses: ['fundraising'],
+  // Raises invoices for agreed sponsorships (IE-26) and documents for approved settlements (IE-25).
+  uses: ['fundraising', 'companies'],
 
   settings: defineSettings('invoicing', {
     // What the Exports screen opens on.
@@ -96,13 +96,13 @@ export default defineModule({
       // I-39: the issued, paid and credited events carry the source record for its owner's listener.
       'invoicing.invoice.issued': event({ version: 1, payload: z.object({ invoiceId: z.string(), kind: z.enum(['invoice', 'credit_note']), totalMinor: z.number().int(), sourceModule: code().nullable().optional(), sourceType: code().nullable().optional(), sourceId: z.string().nullable().optional() }), internal: false }),
       // Nothing left outstanding (I-23), carrying the source record so an owner can update its own.
-      'invoicing.invoice.credited': event({ version: 1, payload: z.object({ invoiceId: z.string(), creditNoteId: z.string(), amountMinor: z.number().int(), sourceModule: code().nullable(), sourceType: code().nullable(), sourceId: z.string().nullable() }), internal: false }),
+      'invoicing.invoice.credited': event({ version: 1, payload: z.object({ invoiceId: z.string(), creditNoteId: z.string(), amountMinor: z.number().int(), inFull: z.boolean().optional(), sourceModule: code().nullable(), sourceType: code().nullable(), sourceId: z.string().nullable() }), internal: false }),
       'invoicing.invoice.written-off': event({ version: 1, payload: z.object({ invoiceId: z.string(), amountMinor: z.number().int() }), internal: false }),
       'invoicing.bill.approved': event({ version: 1, payload: z.object({ invoiceId: z.string(), totalMinor: z.number().int() }), internal: false }),
       'invoicing.invoice.paid': event({ version: 1, payload: z.object({ invoiceId: z.string(), sourceModule: code().nullable(), sourceType: code().nullable(), sourceId: z.string().nullable() }), internal: false }),
     },
-    // I-19: a sponsorship agreed with an amount is drafted from Fundraising's lines.
-    listens: { 'core.module.enabled': 'starter-profile', 'fundraising.sponsorship.agreed': 'raise-sponsorship' },
+    // I-19: a sponsorship agreed with an amount, or a settlement approved, is drafted from its owner's lines.
+    listens: { 'core.module.enabled': 'starter-profile', 'fundraising.sponsorship.agreed': 'raise-sponsorship', 'companies.settlement.approved': 'raise-settlement' },
   },
 
   jobs: {
