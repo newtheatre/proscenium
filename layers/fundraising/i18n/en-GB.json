@@ -21,6 +21,7 @@
   "fundraising.settings-editor.remove": "Remove amount {n}",
   "fundraising.settings-editor.add": "Add an amount",
   "fundraising.abilities.donation.view.label": "See gifts and who gave them",
+  "fundraising.audience.donors": "People who gave",
   "fundraising.abilities.fund.manage.label": "Set up funds and choose the default",
   "fundraising.abilities.settings.manage.label": "Change the fundraising settings",
   "fundraising.channels.online": "Online",
@@ -883,5 +884,9 @@
   "fundraising.campaign.checkout.chosen": "Gifts added at checkout now go to this campaign",
   "fundraising.campaign.checkout.stopped": "Gifts added at checkout now go to the default fund",
   "fundraising.campaign.checkout.label": "Checkout gifts",
-  "fundraising.campaign.checkout.value": "Go to this campaign while it is open"
+  "fundraising.campaign.checkout.value": "Go to this campaign while it is open",
+  "fundraising.records.donation": "Gifts",
+  "fundraising.records.campaign": "Campaigns",
+  "fundraising.records.sponsorship": "Sponsorships",
+  "fundraising.records.grant": "Grant applications"
 }

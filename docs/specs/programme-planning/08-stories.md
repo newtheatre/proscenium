@@ -113,7 +113,7 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - **PP-12.** `POST /api/programme-planning/plans/<id>/pencils` pencils a candidate (`programme-planning.pencil.not-candidate` once decided; `.no-length` without a running time) in an active, performable space for its running time, with `option` 1 to 3; `PATCH` and `DELETE .../pencils/<pencil>` move it, keeping its length, and rub it out. Each carries the board's version (P8). A candidate in the tray drags onto a space as a pencil, or "Pencil in" from its menu; a pencil drags like a draft, and Move and Rub out sit in "Placed on this day". Pencils are drawn dotted, an option 2 or 3 labelled "Option 2".
 - Pencils reach everyone else through `core.space-busy` (kind `pencil`, yielding), so core, Spaces' calendar and Rehearsals' planner show "Pencilled" and are never stopped by one; the entry's title shows only to holders of `entry.view` on its plan. Only candidates' pencils are offered.
 - **E4 to E7.** Accepting turns the entry's option-1 pencils (not line-up ones) into draft performances of the new production in the same unit, and every pencil of the entry goes; declining and withdrawing rub them all out.
-- **Not yet:** pencils into a line-up (PP-18) and into an offered slot (PP-17); warnings on pencils.
+- **Not yet:** pencils into an offered slot (PP-17); warnings on pencils. Pencils into a line-up came later, below.
 
 ## As built: planning spaces, PP-23 (29 November 2026)
 
@@ -139,14 +139,15 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - **W8, tech needs.** Each required need the space does not offer warns, naming it; a preferred one is a note. **W10.** A placement more than five minutes off the running time is a note.
 - **Severity.** Every warning now says `hard`, `note` and its `key`. Hard warnings label the block "Will not publish"; a soft one still asking for attention labels it "Needs a look"; notes are said in the day's list and ask for nothing. The publish review lists only soft warnings still asking for attention.
 - **W11, acknowledging (PP-16).** `POST /api/programme-planning/plans/<id>/acknowledgements` with `key` and an optional `note`, or `withdraw: true`, under `placement.manage`. Rows are appended; the latest for a key stands. A hard warning or a note refuses with `programme-planning.warning.hard`. The key is the kind, the placement and core's `shortHash` of every fact the warning rests on (both shows' times, the changeover, the windows, the need), so moving either show, or changing a window, makes a new warning that asks again. In the day's list, each soft warning is acknowledged from the placement's menu, with a note, or the acknowledgement withdrawn.
-- **W7 (in two places)** waits for the entry's people (PP-09); warnings on pencils and the board's side panel of warnings come later.
+- **W7 (in two places)** is built with the entry's people (see below); warnings on pencils and the board's side panel of warnings come later.
 
 ## As built: the entries list, screen 5 (29 November 2026)
 
 - **`/console/programme/<season>/entries`**, "Entries", reached from the plan's "All entries". It lists the plan's entries with title (the production's once accepted), state, kind, where each came from and placed against wanted, from `GET /api/programme-planning/plans/<id>/entries/list` (`entry.view` on the plan), declared as the list `programme-planning.entries` (`shared/lists.ts`, `server/lists/entries.ts`).
 - **Views:** On the board (candidates and accepted, the default), To decide, and All. **Filters:** state, kind, where it came from, and whether it still wants placing (fewer live placements than wanted, W9). Sorted by title or when added.
 - A row opens the entry page; its menu, or a right-click, offers Open and, to holders of `entry.manage`, Accept, Decline and Withdraw through the same decision route as the board, with the plan's version.
-- **Not yet:** search by title (it needs a search index, so it comes with the next migration). The "has warnings" and collection filters followed on 29 November (below).
+
+- **Later:** the "has warnings" and collection filters followed on 29 November, and search by title with the entry people migration (both below).
 
 ## As built: the call, PP-08 to PP-11 (29 November 2026)
 
@@ -156,7 +157,7 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - **What make-entry writes.** Title, running time, get-in, get-out and performances wanted, each kept inside the column's bounds; rights `needed` for yes, `none-needed` for no, `unknown` unanswered; tech needs whose chosen names match a current term of `programme-planning.tech-need`, as required. The kind is `own`, for the programmer to change. A resubmission updates a candidate (C5); once the entry is decided the run ends as skipped, saying the entry is the programmer's now.
 - **Accepting (PP-10)** is the action `programme-planning.accept-entry` on the Accept move: it makes the draft production through E4 and links the run to it (`core.production`); run twice, it finds the entry accepted and does nothing more. Forms itself refuses anyone deciding their own response, and the action skips a decider who is the applicant as a second guard.
 - **Declining and withdrawing (PP-11)** are listeners: `forms.response.decided` with `declined`, and `forms.response.withdrawn`, take a candidate off the board (E5, E6; reasons `call` and `applicant`) and rub out its pencils. A decided entry is left as it is. In the templates a proposer can withdraw only while the proposal is back with them, since forms allows withdrawing in a pending or returned stage.
-- **Not yet:** entry windows, slot choices, people and collections from answers (windows and people need repeating answers, which outcome actions are not handed; people come with `entry_people`); the board's own Accept and Decline still work on a call's entry, and do not move its response.
+- **Not yet:** entry windows, people and collections from answers (slot choices came later, below; windows and people need repeating answers, which outcome actions are not handed; people come with `entry_people`); the board's own Accept and Decline still work on a call's entry, and do not move its response.
 
 ## As built: My entries, screen 12 and PP-22 (29 November 2026)
 
@@ -164,7 +165,7 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - **Slots** show only once the act has been told of them (a placement with `told_fingerprint`) and while the performance is scheduled, as start, end, space and venue (`GET /api/programme-planning/mine`). Until then the entry says what happens next.
 - Nothing a reviewer or programmer wrote is read: no staff note, scores or warnings. Entries are found through the account scope, so a merged account sees its other half's.
 - **Who.** The route is open to anyone signed in and answers only their own entries, which is what `entry.view-own` (part 6) describes; no separate ability is declared.
-- **Not yet:** entries a person is a contact on (they come with `entry_people`), and the told slots fill once telling acts (PP-20, PP-21) is built.
+- **Not yet:** the told slots fill once telling acts (PP-20, PP-21) is built. Entries a person is a contact on followed with `entry_people` (below).
 
 ## As built: telling acts, PP-20 and PP-21 (29 November 2026)
 
@@ -187,22 +188,37 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - **An offered slot** (part 2's `offered_slots`) has a name, a space on the board, a first and last day inside the plan's dates, start times on chosen weekdays as core's run presets hold them, and how many entries it takes (1 to 20). `GET /api/programme-planning/plans/<id>/slots` (`plan.view`) lists them with the count of performances each gives and how many entries are placed in it, the board's spaces, core's run presets (now exported by core's services as `listRunPresets` and `theatreRunPreset`), and whether forms is on. `POST`, `PATCH .../slots/<slot>` and `DELETE` (`plan.manage`) carry the board's version (P8).
 - **Refusals:** a name the plan already has (`programme-planning.slot.label-taken`), days outside the plan (`.dates`), a pattern giving no performances (`.empty`), a space not in use or not performable (`.space`). A slot's space, days and times stay while a show is placed in it (`.in-use`); its name and how many it takes still change, never below what it holds (`.takes`). Deleting is refused while a show is placed in it, and takes the entries' choices of it; a pencil in it keeps its place.
 - **The editor (screen 8)** is a dialogue rather than a side panel, as the module's other editors are. A new slot starts as the plan's first week with the theatre's usual run preset, and says how many performances its days and times give as they change.
-- **Not yet:** dropping an entry on a slot (P4, with the Season view), and proposers choosing slots in the call.
+- **Not yet:** dropping an entry on a slot (P4, with the Season view).
+
+## As built: proposers choosing slots, PP-17 (30 November 2026)
+
+- **The question.** Both call templates ask "Which of our slots would suit it?", a record question on the source `programme-planning.offered-slot`, choosing several, first choice first, and bound to make-entry's new input `slots`. Forms' source has no season to go on, so it offers the slots of every plan that is not closed and whose last day has not passed, each named "<slot> · <space>" with its season beside it.
+- **What make-entry keeps.** The chosen slots in the order given, at most ten, ranked from 1, and only those of the entry's own plan: a slot of another season is dropped. A resubmission while the entry is a candidate replaces them.
+- **Where they show.** The entry's page lists them under "Slots chosen", as "Choice 1 · <space>".
 
 ## As built: drop-ins, PP-19 (29 November 2026)
 
 - **The shape.** An entry runs "At set times" (`timed`, the default) or as a "Drop-in across opening hours" (`drop-in`), chosen when it is added and changed on its details. A drop-in needs no running time, so the dialogs hide that field for it, and the tray lets it be dragged without one.
 - **Placing and pencilling (P3).** Dropped on the board, a drop-in's performance or pencil runs from the plan's opening to its closing on the board day that contains the drop, whatever time it landed on, and its core performance has shape `drop-in`. Moved, it snaps to the new day's opening hours. It counts as using the space for that whole time, so other placements clash with it as usual.
-- **Not yet:** placing a drop-in in an offered slot, which comes with the slots work.
+- **Placing a drop-in in an offered slot** is built with the Season view (below).
 
 ## As built: line-ups, PP-18 (29 November 2026)
 
 - **Adding an act (P5).** "Add to a line-up" on an accepted entry in the tray asks which of the day's performances it joins ("Line-up of"), then adds it at the end of that performance's line-up through core's `addLineUpItem`, linked to the entry's production. The entry gets a placement row on the host with `line_up_item_id` set, which counts toward the performances it wants (`POST /api/programme-planning/plans/<id>/line-ups`, with the board's version).
-- **Refusals.** A candidate is refused (`programme-planning.placement.not-accepted`); a host outside the plan's season or cancelled is not found (`programme-planning.line-up.host`); a show cannot join its own performance's line-up (`programme-planning.line-up.own`); core refuses a production already in the line-up.
+- **Refusals.** A declined or withdrawn entry is refused (`programme-planning.placement.not-accepted`), and a candidate is pencilled instead (below); a host outside the plan's season or cancelled is not found (`programme-planning.line-up.host`); a show cannot join its own performance's line-up (`programme-planning.line-up.own`); core refuses a production already in the line-up.
 - **On the board.** A host's block says how many of the plan's acts it holds, and its row in "Placed on this day" names them, each with "Take <act> out of the line-up" (`DELETE .../line-ups/<item>`), which removes the core item and the placement together (I-12).
 - **Going with the host.** Removing a draft host removes its acts' placement rows, and core's items go with the performance. Withdrawing an act takes it out of every line-up it was in, even a scheduled host's.
 - **Kept apart.** Line-up rows are left out of everything read one row per performance: moving and removing placements, publishing's drafts, warnings and the board's own blocks.
-- **Not yet:** dropping an entry on a block to add it (after the Season view work lands, it shares the drag code); telling an act taken out of a line-up it was told of; pencilling a candidate into a line-up (`line_up_of`).
+- **Not yet:** dropping an entry on a block to add it (after the Season view work lands, it shares the drag code); telling an act taken out of a line-up it was told of.
+
+## As built: pencils in a line-up, PP-18 (30 November 2026)
+
+- **Pencilling (P1, P5).** "Pencil into a line-up" on a candidate asks which of the day's performances, as adding an act does, and the same `POST .../line-ups` makes a pencil with `line_up_of` set to the host instead of a core line-up item; it answers `{ pencilId }`. The pencil copies the host's space and times, and the entry's page shows "Pencilled into a line-up" at the host's current time. The same candidate twice in one line-up is refused (`programme-planning.line-up.pencilled`).
+- **Taking no space.** A line-up pencil is left out of `core.space-busy`, since its host already holds the space, so it draws no block of its own. The host's row in "Placed on this day" names it as "<act> (pencilled)" after the acts, with "Rub <act> out of the line-up". It cannot be moved (`programme-planning.pencil.in-line-up`).
+- **E4.** Accepting the candidate adds an act to each option-1 line-up pencil's host that is not cancelled, with its placement row, in the same unit; then every pencil goes. Removing a draft host rubs out the pencils in its line-up.
+
+- **By pointer.** An accepted entry dragged from the tray onto one of this plan's shows in the Day view opens the line-up dialogue with that show chosen, so the programmer confirms before it joins the end of the line-up; the show is outlined while the entry is over it. A candidate, or a placement, dropped on a show does nothing there.
+- **Not yet:** telling an act taken out of a line-up it was told of; pencilling a candidate into a line-up (`line_up_of`).
 
 ## As built: telling acts in a line-up, N7 (30 November 2026)
 
@@ -214,3 +230,29 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - **Has warnings.** Yes lists the entries with a draft placement that will not publish or asks for a look (a hard warning, or a soft one not acknowledged), worked out as the publish review does from the board's occupancy; No lists the rest. The warnings are only read when the filter is on, since they are not stored.
 - **Collection.** An entry is in a collection when its own collections name it or its production is in it. The choices are the collections of the plan's season and those of no season, not archived (`GET /api/programme-planning/plans/<id>/collections`).
 - **Not yet:** setting an entry's own collections from its page; until then they come from its production.
+
+## As built: an entry's people, title search and company merges (30 November 2026)
+
+- **People (N2, part 2).** `programme_planning_entry_people` holds an entry's contacts and members, one row per person. On the entry page, "People" lists them; a programmer adds someone with the person picker (searched under `entry.manage` at `GET .../entries/<id>/people?q=`), stops or starts telling a contact, or takes them off. The set is replaced as a whole (`PUT .../entries/<id>/people`).
+- **Who is told (N2).** A slot notice goes to the applicant and to every contact still told, each once, while their account stands. A member is never told. `programme-planning.entry-contacts` (Companies) is not built yet.
+- **My entries.** A contact sees the entry on My entries as an applicant does.
+- **Merging two accounts.** `programme-planning.settle-people` keeps one row where both accounts were on one entry: a contact over a member, then one told over one not, then the older. The other row is set aside, so undo needs nothing more. Erasing a person deletes their rows.
+- **Company merges (Companies' G5).** Programme planning listens for `companies.company.merged` and moves the entries naming the merged company to the one kept, recording each in `programme_planning_company_moves`, so the undo moves back exactly those.
+- **Search.** The entries list searches the entry's own title through its search index; a production retitled after acceptance is found by the entry's title.
+- **Retention.** The sweep deletes an unsuccessful entry's people and company moves with it.
+- **Not yet:** people from a call's answers. W7 is built below.
+
+## As built: in two places, W7 and P2 (30 November 2026)
+
+- **Who counts.** A placement's people are its entry's people (contacts and members) and, once the entry is accepted, the accounts credited on that performance. Line-up acts are not read yet.
+- **Busy elsewhere.** One read per board or review asks `person-busy` (now in this module's `requires`, so it comes on with it) about every placement's people over the window, widened by the largest get-in and get-out, at most 400 days at a time. Each of a person's other placements on the plan, widened by its own get-in and get-out, and each commitment from `core.person-busy` that overlaps the widened placement, is one warning of kind `two-places`: soft, acknowledgeable, its key resting on the person, the other commitment and its times. Touching times do not clash (U-04). The placement's own performance and its entry's own pencils are left out.
+- **Names.** The warning names the person and what holds them ("Sam would be in two places: Rehearsal call") only to readers holding `entry.view`; anyone else reads "Someone would be in two places".
+- **Pencils hold people (P2).** The module contributes `core.person-busy` for the people of a candidate entry with pencils, never firm, so Rehearsals' planner and Availability see them too.
+
+## As built: the Season view and placing in a slot, PP-17 and P4 (29 November 2026)
+
+- **The Season view (screen 4)** is the board's second view, `?view=season`, chosen by the Day and Season tabs above it. Spaces on the board are rows and every day of the plan a column. Each day shows how many performances that are not cancelled are on in the space, and a bar of how much of the board's day (`board.day-starts` to `board.day-ends`) they fill, from `GET /api/programme-planning/plans/<id>/season` (`plan.view`), one grouped read scoped to the board's spaces by subquery. Each space's offered slots sit below it as bands across their days, with how many they take and hold.
+- **Placing in a slot (P4).** `POST /api/programme-planning/plans/<id>/slots/<slot>/place` with an accepted entry and the board's version (`placement.manage`). The entry gets one draft performance of its running time at each of the slot's times in order, up to the performances it still wants, each placement carrying the slot. The slot is refused once it holds `takes` entries (`programme-planning.slot.full`), with the predicate on every insert so two at once cannot both get in. An entry already in the slot (`.already`), one with all the performances it wants (`.placed-enough`) and a candidate (`programme-planning.placement.not-accepted`) are refused.
+- **By pointer and by keyboard.** An accepted entry dragged from the tray onto a band is placed in that slot; "Place in a slot" on its menu does the same from a dialogue, where a full slot cannot be chosen.
+- **A drop-in in a slot (PP-19).** It runs once on each of the slot's days, for that day's opening hours, however many times the slot has that day, up to the performances it still wants. It needs no running time.
+- **Not yet:** a candidate dropped on a slot (a pencil in the slot), and proposers choosing slots in the call.

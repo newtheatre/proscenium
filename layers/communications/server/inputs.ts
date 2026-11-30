@@ -31,3 +31,26 @@ export type ListChangeInput = z.infer<typeof listChangeInput>
 const LOCALE_MAX = 10 // not-policy: a BCP 47 tag such as en-GB or pt-BR
 
 export const wordingInput = z.object({ locale: z.string().min(2).max(LOCALE_MAX).default('en-GB'), text: z.string().trim().min(1).max(WORDING_MAX) })
+
+const TOKEN_MAX = 300 // not-policy: longer than any link token or signed manage token
+const SIGNUP_LISTS_MAX = 10 // not-policy: lists one sign-up box may name
+const PREFERENCE_CHANGES_MAX = 50 // not-policy: more lists than one side ever offers
+const EMAIL_MAX = 254 // not-policy: the longest address RFC 5321 allows
+const ID_MAX = 40 // not-policy: longer than any row id
+
+export const tokenInput = z.object({ token: z.string().min(1).max(TOKEN_MAX) }).strict()
+
+export const signupInput = z.object({
+  email: z.email().max(EMAIL_MAX).optional(),
+  lists: z.array(z.string().trim().min(1).max(KEY_MAX)).min(1).max(SIGNUP_LISTS_MAX),
+  locale: z.string().min(2).max(LOCALE_MAX).default('en-GB'),
+})
+export type SignupInput = z.infer<typeof signupInput>
+
+export const preferencesInput = z.object({ changes: z.array(z.object({ listId: z.string().min(1).max(ID_MAX), on: z.boolean() })).max(PREFERENCE_CHANGES_MAX) }).strict()
+
+export const mineInput = z.object({ on: z.boolean(), locale: z.string().min(2).max(LOCALE_MAX).default('en-GB') }).strict()
+
+const STATEMENT_MAX = 500 // not-policy: as the consent record's CHECK
+
+export const subscriberInput = z.object({ accountId: z.string().min(1).max(ID_MAX), statement: z.string().trim().max(STATEMENT_MAX).nullable().default(null) }).strict()

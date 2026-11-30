@@ -33,7 +33,7 @@ function draftsOf(plan: Plan) {
 async function withWarnings(plan: Plan, drafts: Awaited<ReturnType<typeof draftsOf>>, actor: Actor): Promise<DraftPlacement[]> {
   const gap = await turnaroundMs()
   const spaces = [...new Map(drafts.map(d => [d.spaceId, { id: d.spaceId, exclusive: d.exclusive }])).values()]
-  const contexts = await contextsFor(plan.id, spaces)
+  const contexts = await contextsFor(plan.id, spaces, actor)
   const found = new Map<string, Warning[]>()
   for (const { id: spaceId } of spaces) {
     const here = drafts.filter(d => d.spaceId === spaceId)

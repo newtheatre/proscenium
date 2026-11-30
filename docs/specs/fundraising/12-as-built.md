@@ -253,3 +253,13 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **Deadline (C6).** The deadline warning also counts eligible small gifts within the warning of two years after their tax year ends.
 - **Community buildings.** The setting picks from the theatre's own spaces (`/api/fundraising/spaces/choices`). A fund's collection may say which building it was collected in (`spaceId`); left empty, it takes its performance's space. A gift counts in a building only through its collection, so a till gift is always in the general pool. The claim stores each building's gifts and the panel shows them by name.
 - **Deviations.** What earlier claims took for the year is taken off the combined limit, not off each pool. When a limit cuts the figure, all the year's small gifts up to the day are still marked claimed, so the part over the limit is never claimed later.
+
+## Past donors for an appeal: FR-35 (29 November 2026)
+
+- **The source.** Fundraising contributes `fundraising.donors` to `communications.audience-source`, labelled "People who gave": side `audience`, never a reason for a notice, usable with `fundraising.donation.view`. Its parameters are a fund, a campaign and a number of months back from today, each optional.
+- **Who it gives.** One subject per donor with a received or refunded gift that matches: `{ accountId }` for a gift on an account, the survivor where that account was merged, and `{ email }` in lower case for a gift with only an address. A gift whose donor details have been cleared gives nobody. Pages are keyed and stable: accounts first, then addresses.
+- **Contract.** The source is declared under `contributes` and does nothing while Communications is off. Communications is a soft dependency (`uses`), and a module may import only from modules it requires, so the contract's types are kept in step in `server/donor-audience.ts` rather than imported. The months parameter runs from 1 to 120. Consent and sending stay with Communications.
+
+## Search (30 November 2026)
+
+- **Sources.** Four `core.search-source` entries, console only, as part 5: gifts by reference or donor (`fundraising.donation.view`), campaigns by title or slug (`fundraising.campaign.manage`), sponsorships by sponsor (`fundraising.sponsorship.view`) and grant applications by title or funder (`fundraising.grant.view`). Each answers up to 20 ids, newest first, for the record resolvers to show.

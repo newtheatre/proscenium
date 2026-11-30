@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "38c51da1-5c08-46bc-b1b3-a680cef86caf",
+  "id": "3e33fac6-dcd6-4c69-ad82-7a58be961a4b",
   "prevIds": [
-    "37adff97-e5b9-4966-b7bd-a3aa1ddb6e03"
+    "ae39f43f-b2f0-424e-ba69-fafcc4f3fa48"
   ],
   "ddl": [
     {
@@ -400,10 +400,6 @@
     },
     {
       "name": "companies_guests",
-      "entityType": "tables"
-    },
-    {
-      "name": "companies_hire_bookings",
       "entityType": "tables"
     },
     {
@@ -1163,6 +1159,10 @@
       "entityType": "tables"
     },
     {
+      "name": "invoicing_export_schedules",
+      "entityType": "tables"
+    },
+    {
       "name": "invoicing_invoices",
       "entityType": "tables"
     },
@@ -1319,11 +1319,19 @@
       "entityType": "tables"
     },
     {
+      "name": "programme_planning_company_moves",
+      "entityType": "tables"
+    },
+    {
       "name": "programme_planning_entries",
       "entityType": "tables"
     },
     {
       "name": "programme_planning_entry_needs",
+      "entityType": "tables"
+    },
+    {
+      "name": "programme_planning_entry_people",
       "entityType": "tables"
     },
     {
@@ -9926,6 +9934,26 @@
     },
     {
       "table": "budgets_claim_items",
+      "name": "tax_code",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'none'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claim_items",
+      "name": "tax_minor",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claim_items",
       "name": "sort_order",
       "type": "integer",
       "notNull": true,
@@ -12746,56 +12774,6 @@
     },
     {
       "table": "companies_guests",
-      "name": "updated_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "companies_hire_bookings",
-      "name": "id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "companies_hire_bookings",
-      "name": "engagement_id",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "companies_hire_bookings",
-      "name": "booking_id",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "companies_hire_bookings",
-      "name": "created_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "companies_hire_bookings",
       "name": "updated_at",
       "type": "integer",
       "notNull": true,
@@ -33016,6 +32994,16 @@
     },
     {
       "table": "invoicing_export_runs",
+      "name": "schedule_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_export_runs",
       "name": "by",
       "type": "text",
       "notNull": false,
@@ -33027,6 +33015,136 @@
     {
       "table": "invoicing_export_runs",
       "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_export_schedules",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_export_schedules",
+      "name": "profile_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_export_schedules",
+      "name": "cadence",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_export_schedules",
+      "name": "on_day",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_export_schedules",
+      "name": "send_at",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_export_schedules",
+      "name": "period_rule",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_export_schedules",
+      "name": "next_due_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_export_schedules",
+      "name": "send_to",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_export_schedules",
+      "name": "only_closed",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "true",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_export_schedules",
+      "name": "paused_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_export_schedules",
+      "name": "created_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_export_schedules",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "invoicing_export_schedules",
+      "name": "updated_at",
       "type": "integer",
       "notNull": true,
       "autoincrement": false,
@@ -38095,6 +38213,36 @@
       "entityType": "columns"
     },
     {
+      "table": "programme_planning_company_moves",
+      "name": "merge_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "programme_planning_company_moves",
+      "name": "entry_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "programme_planning_company_moves",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "programme_planning_entries",
       "name": "id",
       "type": "text",
@@ -38366,6 +38514,66 @@
     },
     {
       "table": "programme_planning_entry_needs",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "programme_planning_entry_people",
+      "name": "entry_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "programme_planning_entry_people",
+      "name": "account_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "programme_planning_entry_people",
+      "name": "role",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "programme_planning_entry_people",
+      "name": "told",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "true",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "programme_planning_entry_people",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "programme_planning_entry_people",
       "name": "updated_at",
       "type": "integer",
       "notNull": true,
@@ -47377,34 +47585,6 @@
       "entityType": "indexes"
     },
     {
-      "table": "companies_hire_bookings",
-      "name": "companies_hire_bookings_booking",
-      "columns": [
-        {
-          "value": "booking_id",
-          "isExpression": false
-        }
-      ],
-      "isUnique": true,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "companies_hire_bookings",
-      "name": "companies_hire_bookings_engagement",
-      "columns": [
-        {
-          "value": "engagement_id",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
       "table": "companies_merges",
       "name": "companies_merges_merged",
       "columns": [
@@ -52101,6 +52281,34 @@
       "entityType": "indexes"
     },
     {
+      "table": "invoicing_export_schedules",
+      "name": "invoicing_export_schedules_due",
+      "columns": [
+        {
+          "value": "next_due_at",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "invoicing_export_schedules",
+      "name": "invoicing_export_schedules_profile",
+      "columns": [
+        {
+          "value": "profile_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "invoicing_invoices",
       "name": "invoicing_invoices_number",
       "columns": [
@@ -53425,6 +53633,20 @@
       ],
       "isUnique": true,
       "where": "\"programme_planning_entries\".\"source_ref\" IS NOT NULL AND \"programme_planning_entries\".\"state\" IN ('candidate', 'accepted')",
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "programme_planning_entry_people",
+      "name": "programme_planning_entry_people_account",
+      "columns": [
+        {
+          "value": "account_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
       "origin": "manual",
       "entityType": "indexes"
     },
@@ -57014,21 +57236,6 @@
       "entityType": "fks"
     },
     {
-      "table": "companies_hire_bookings",
-      "name": "fk_companies_hire_bookings_engagement_id_companies_engagements_id_fk",
-      "columns": [
-        "engagement_id"
-      ],
-      "tableTo": "companies_engagements",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
       "table": "companies_merges",
       "name": "fk_companies_merges_survivor_id_companies_companies_id_fk",
       "columns": [
@@ -60425,6 +60632,21 @@
       "entityType": "fks"
     },
     {
+      "table": "invoicing_export_schedules",
+      "name": "fk_invoicing_export_schedules_profile_id_invoicing_export_profiles_id_fk",
+      "columns": [
+        "profile_id"
+      ],
+      "tableTo": "invoicing_export_profiles",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "invoicing_invoices",
       "name": "fk_invoicing_invoices_series_id_invoicing_series_id_fk",
       "columns": [
@@ -61295,6 +61517,21 @@
       "entityType": "fks"
     },
     {
+      "table": "programme_planning_company_moves",
+      "name": "fk_programme_planning_company_moves_entry_id_programme_planning_entries_id_fk",
+      "columns": [
+        "entry_id"
+      ],
+      "tableTo": "programme_planning_entries",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "programme_planning_entries",
       "name": "fk_programme_planning_entries_plan_id_programme_planning_plans_id_fk",
       "columns": [
@@ -61361,6 +61598,21 @@
         "term_id"
       ],
       "tableTo": "core_terms",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "programme_planning_entry_people",
+      "name": "fk_programme_planning_entry_people_entry_id_programme_planning_entries_id_fk",
+      "columns": [
+        "entry_id"
+      ],
+      "tableTo": "programme_planning_entries",
       "columnsTo": [
         "id"
       ],
@@ -63189,11 +63441,31 @@
       "entityType": "pks"
     },
     {
+      "table": "programme_planning_company_moves",
+      "name": "programme_planning_company_moves_pk",
+      "columns": [
+        "merge_id",
+        "entry_id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
       "table": "programme_planning_entry_needs",
       "name": "programme_planning_entry_needs_pk",
       "columns": [
         "entry_id",
         "term_id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "programme_planning_entry_people",
+      "name": "programme_planning_entry_people_pk",
+      "columns": [
+        "entry_id",
+        "account_id"
       ],
       "nameExplicit": false,
       "entityType": "pks"
@@ -64158,15 +64430,6 @@
     {
       "table": "companies_guests",
       "name": "companies_guests_pk",
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "table": "companies_hire_bookings",
-      "name": "companies_hire_bookings_pk",
       "columns": [
         "id"
       ],
@@ -65517,6 +65780,15 @@
     {
       "table": "invoicing_export_runs",
       "name": "invoicing_export_runs_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "invoicing_export_schedules",
+      "name": "invoicing_export_schedules_pk",
       "columns": [
         "id"
       ],
@@ -70732,6 +71004,36 @@
       "entityType": "checks"
     },
     {
+      "table": "invoicing_export_schedules",
+      "name": "invoicing_export_schedules_cadence",
+      "value": "\"cadence\" IN ('weekly', 'monthly')",
+      "entityType": "checks"
+    },
+    {
+      "table": "invoicing_export_schedules",
+      "name": "invoicing_export_schedules_period",
+      "value": "\"period_rule\" IN ('last-week', 'last-month')",
+      "entityType": "checks"
+    },
+    {
+      "table": "invoicing_export_schedules",
+      "name": "invoicing_export_schedules_day",
+      "value": "(\"cadence\" = 'weekly' AND \"on_day\" BETWEEN 1 AND 7) OR (\"cadence\" = 'monthly' AND \"on_day\" BETWEEN 1 AND 28)",
+      "entityType": "checks"
+    },
+    {
+      "table": "invoicing_export_schedules",
+      "name": "invoicing_export_schedules_send_at",
+      "value": "\"send_at\" GLOB '[0-2][0-9]:[0-5][0-9]'",
+      "entityType": "checks"
+    },
+    {
+      "table": "invoicing_export_schedules",
+      "name": "invoicing_export_schedules_send_to",
+      "value": "length(\"send_to\") BETWEEN 3 AND 254",
+      "entityType": "checks"
+    },
+    {
       "table": "invoicing_invoices",
       "name": "invoicing_invoices_direction",
       "value": "\"direction\" IN ('out', 'in')",
@@ -71719,6 +72021,12 @@
       "table": "programme_planning_entry_needs",
       "name": "programme_planning_entry_needs_level",
       "value": "\"level\" IN ('required', 'preferred')",
+      "entityType": "checks"
+    },
+    {
+      "table": "programme_planning_entry_people",
+      "name": "programme_planning_entry_people_role",
+      "value": "\"role\" IN ('contact', 'member')",
       "entityType": "checks"
     },
     {
