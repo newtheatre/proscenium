@@ -1,7 +1,8 @@
 // What a module brings with it the first time it is switched on (FH-4): the abilities its facts
 // declare as defaults, and the roles it offers as presets, so a fresh install works before anyone
 // edits roles or facts. A fact that has any ability mapped keeps the theatre's mapping, and a role
-// whose key exists, archived or not, is left alone. Each default is offered once: core_module_defaults
+// the theatre made with the preset's key is left alone; a role another module's preset made with the
+// same key (technical-manager, say) gains this module's abilities too. Each default is offered once: core_module_defaults
 // records it, so a role or mapping the theatre removes is not made again. The hourly task
 // core.module-defaults offers what modules already on have not been offered, which is how a site
 // that switched a module on before its defaults shipped gets them after a deploy. An access purpose
@@ -33,7 +34,7 @@ const OFFER = 'INSERT INTO core_module_defaults (kind, key, module_id, offered_a
 
 /**
  * The facts and role presets of `moduleId` that have not been offered yet, made in one unit. A default
- * the theatre already has (a fact it mapped, a role with the preset's key) is recorded as offered
+ * the theatre already has (a fact it mapped, a role it made with the preset's key) is recorded as offered
  * and left alone. Safe to run twice.
  */
 export async function ensureModuleDefaults(moduleId: string, by?: string): Promise<{ facts: number, roles: number }> {
@@ -70,16 +71,24 @@ export async function ensureModuleDefaults(moduleId: string, by?: string): Promi
 
   const presets = (await usePoint<RolePreset>('core.role-preset')).filter(p => p.module === moduleId && !offered.has(`role:${p.value.id}`))
   if (presets.length) {
-    const taken = new Set((await all<{ key: string }>('SELECT key FROM core_roles WHERE key IN (SELECT value FROM json_each(?))', JSON.stringify(presets.map(p => p.value.key)))).map(r => r.key))
+    const taken = new Map((await all<{ id: string, key: string, preset: string | null }>('SELECT id, key, preset FROM core_roles WHERE key IN (SELECT value FROM json_each(?))', JSON.stringify(presets.map(p => p.value.key)))).map(r => [r.key, r]))
     const rule = (await yearEndIsSet()) ? 'year_end' : (await useSetting('core.grants.allow-no-expiry')) ? 'none' : 'days'
     for (const { value: preset } of presets) {
-      if (taken.has(preset.key)) {
+      const role = taken.get(preset.key)
+      const abilities = withImplied(preset.abilities.filter(a => registry.abilities.has(a)))
+      if (role && (role.preset === null || !abilities.length)) {
         offer('role', preset.id)
         continue
       }
-      const abilities = withImplied(preset.abilities.filter(a => registry.abilities.has(a)))
       if (!abilities.length) continue
       offer('role', preset.id)
+      if (role) {
+        unit.add({ sql: 'INSERT INTO core_role_abilities (role_id, ability) SELECT ?, value FROM json_each(?) WHERE true ON CONFLICT DO NOTHING', params: [role.id, JSON.stringify(abilities)] })
+        unit.announce('core.role.changed', { roleId: role.id }, { record: ['core.role', role.id] })
+        unit.audit({ action: 'update', record: ['core.role', role.id], detail: { abilities: abilities.length, preset: preset.id } })
+        roles++
+        continue
+      }
       const id = newId('rol')
       unit.add({
         sql: 'INSERT INTO core_roles (id, key, name, description, fixed, opens_members_area, needs_managed_identity, expiry_rule, expiry_days, preset, created_at) VALUES (?, ?, ?, ?, 0, ?, 0, ?, ?, ?, ?) ON CONFLICT (key) DO NOTHING',
@@ -116,8 +125,8 @@ async function offerToFacts(unit: UnitOfWork, moduleId: string, by: string | und
   const registry = useRegistry()
   const on = await enabledModules()
   const done = new Set((await all<{ key: string }>('SELECT key FROM core_module_defaults WHERE kind = \'offer\'')).map(r => r.key))
-  const due = [...registry.modules.values()].flatMap(({ manifest: m }) => Object.entries(m.factOffers ?? {}).map(([fact, abilities]) => ({ offerer: m.id, fact, abilities, owner: registry.facts.get(fact)!.module })))
-    .filter(o => (o.offerer === moduleId || o.owner === moduleId) && on.has(o.offerer) && (o.owner === 'core' || on.has(o.owner)) && !done.has(`${o.offerer}:${o.fact}`))
+  const due = [...registry.modules.values()].flatMap(({ manifest: m }) => Object.entries(m.factOffers ?? {}).map(([fact, abilities]) => ({ offerer: m.id, fact, abilities, owner: registry.facts.get(fact)?.module })))
+    .filter((o): o is typeof o & { owner: string } => !!o.owner && (o.offerer === moduleId || o.owner === moduleId) && on.has(o.offerer) && (o.owner === 'core' || on.has(o.owner)) && !done.has(`${o.offerer}:${o.fact}`))
   let made = 0
   for (const { offerer, fact, abilities } of due) {
     const actor = by ?? await recordedBy(offerer)

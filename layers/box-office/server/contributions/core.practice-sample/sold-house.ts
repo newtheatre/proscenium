@@ -1,8 +1,10 @@
 // Sample set box-office.sold-house (Practice mode, part 4; BO-77): tonight's performance of the
 // practice play about 60% sold, with four reservations still unpaid, one seat taken by a pass, and
-// a booking for tomorrow whose code the door should turn away. The bookings come in as an import
-// does (importing.ts), as bookings made and paid elsewhere, so each is a unit of its own.
+// a booking for tomorrow whose code the door should turn away, and two paid bookers on the access
+// scheme. The bookings come in as an import does (importing.ts), as bookings made and paid
+// elsewhere, so each is a unit of its own.
 import { all, createUnit, definePracticeSample, refuse, useContext, useSetting, wordsFrom } from '#kit'
+import { acceptedForPractice } from '#modules/core'
 import { importPasses, importShare, type ImportBooking } from '../../importing'
 import { createPassType } from '../../passes'
 import { setPrices } from '../../prices'
@@ -22,11 +24,29 @@ const RESERVED = 4 // not-policy: the spec's four unpaid reservations
 const PRICE = 1200 // not-policy: a practice price
 const PASS_PRICE = 3600 // not-policy: a practice pass, worth three shows
 
-type Person = { name: string, address: string }
+type Person = { id: string, name: string, address: string }
 
 /** The practice people, from core.people, by their undeliverable addresses. */
-const people = () => all<Person>(`SELECT a.name, e.address FROM core_accounts a JOIN core_account_emails e ON e.account_id = a.id
+const people = () => all<Person>(`SELECT a.id, a.name, e.address FROM core_accounts a JOIN core_account_emails e ON e.account_id = a.id
   WHERE e.address LIKE '%@practice.invalid' ORDER BY a.name`)
+
+/** Two people on the access scheme, by the shipped list's keys: a wheelchair user with a companion, and someone who needs things written down. */
+const ACCESS: { slugs: string[], companions: 0 | 1 }[] = [
+  { slugs: ['wheelchair-stays', 'essential-companion'], companions: 1 },
+  { slugs: ['visual-information', 'urgent-toilet'], companions: 0 },
+]
+
+/** Puts the first people with a paid booking on the access scheme; those the list has no needs for are left off. */
+async function onTheScheme(cast: Person[]): Promise<Person[]> {
+  const unit = createUnit()
+  const out: Person[] = []
+  for (const [i, wanted] of ACCESS.entries()) {
+    const who = cast[RESERVED + i]
+    if (who && await acceptedForPractice(unit.view(), who.id, wanted.slugs, wanted.companions)) out.push(who)
+  }
+  await unit.commit()
+  return out
+}
 
 /** A standard ticket type anyone may buy at the desk, the theatre's own if it has one. */
 async function fullPrice(): Promise<{ id: string, name: string, made: boolean }> {
@@ -94,6 +114,8 @@ export default definePracticeSample({
     await importPasses(pass.view(), [{ code: PASS_CODE, passType: t('box-office.practice.pass'), price: t('box-office.practice.pass-price'), email: holder.address, name: holder.name, paid: true }], false)
     await pass.commit()
     const seats = Math.min(await houseOf(results.tonight!) ?? MOST_SEATS, MOST_SEATS)
+    // The bookings after the reservations are paid, so these two are among tonight's paid bookers.
+    await onTheScheme(cast.slice(0, -1))
     const verdicts = await importShare({ importId: 'practice', bookings: bookings({ cast: cast.slice(0, -1), holder, type, startsAt: { tonight: nights[0]!.starts_at, tomorrow: nights[1]!.starts_at }, seats }) })
     const refused = verdicts.find(v => v.result === 'refused')
     if (refused) refuse('box-office.practice.not-seeded', `Practice booking ${refused.reference} could not be made: ${refused.reason}`, { status: 500 })

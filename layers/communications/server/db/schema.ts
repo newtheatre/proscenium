@@ -131,8 +131,10 @@ export const consentRecords = defineTable('communications_consent_records', {
   id: 'ccon',
   realm: { column: 'side' },
   subject: { account: 'account_id', unlinked: 'staff' },
-  // Kept until the purge that counts from the end of the subscription (part 2), which is still owed.
+  // Deleted consent.record-retention after the subscription ends (part 4); never younger than a year.
+  retention: 'communications.consent.record-retention',
   appendOnly: true,
+  sweptAfter: { column: 'created_at', floor: '365d' }, // not-policy: the least consent.record-retention allows
   extra: t => [
     index('communications_consent_records_account').on(t.accountId, t.listId, t.createdAt),
     index('communications_consent_records_list').on(t.listId, t.createdAt),

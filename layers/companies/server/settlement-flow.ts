@@ -2,7 +2,7 @@
 // company, agreed or queried by a contact, and once approved, paid by payments recorded against it
 // while Invoices is off. Paying it in full settles the engagement.
 import { z } from 'zod'
-import { all, first, isEnabled, newId, nowMs, refuse } from '#kit'
+import { all, isEnabled, newId, nowMs, refuse } from '#kit'
 import type { Actor, UnitOfWork } from '#kit'
 import { notify } from '#modules/core'
 import { postEntries } from '#modules/finance'
@@ -10,7 +10,9 @@ import { LIMITS, PAYMENT_METHODS } from '../shared/companies'
 import type { SettlementPaymentRow, SettlementVersion } from '../shared/views'
 import type { Engagement } from './engagements'
 import { linesOf } from './settlement-draft'
-import { CHANGED, expectFigure, history, markPaid, moneyWords } from './settlements'
+import { correctionsOf, paidSigned } from './corrections'
+import { CHANGED, history, markPaid } from './settlements'
+import { expectFigure, moneyWords } from './figures'
 import type { Settlement } from './settlements'
 import { PERSON } from './views'
 
@@ -57,10 +59,9 @@ export function answerSettlement(unit: UnitOfWork, actor: Actor, settlement: Set
   history(unit, actor, { settlement, kind: 'settlement-answered', to: input.answer })
 }
 
-/** What is still to pay on an approved settlement, by either side. */
+/** What is still to pay on an approved settlement, signed as the balance is: payments against earlier versions count (S10). */
 export async function outstanding(settlement: Settlement): Promise<number> {
-  const paid = (await first<{ n: number | null }>('SELECT sum(amount_minor) AS n FROM companies_settlement_payments WHERE settlement_id = ?', settlement.id))!.n ?? 0
-  return Math.abs(settlement.balanceMinor) - paid
+  return settlement.balanceMinor - await paidSigned(settlement.engagementId)
 }
 
 /**
@@ -70,11 +71,12 @@ export async function outstanding(settlement: Settlement): Promise<number> {
 export async function recordPayment(unit: UnitOfWork, actor: Actor, settlement: Settlement, input: z.infer<typeof paymentInput>): Promise<{ paymentId: string, paid: boolean }> {
   if (await isEnabled('invoicing')) refuse('companies.settlement.invoiced', 'Invoices is on, so payments are recorded against the invoice or bill.', { status: 409, remedy: 'Open the settlement\'s invoice or bill.' })
   if (settlement.state !== 'approved') refuse('companies.settlement.wrong-state', `This settlement is ${settlement.state}, so no payment can be recorded.`, { status: 409, remedy: 'Approve it first.' })
-  const left = await outstanding(settlement)
+  const owed = await outstanding(settlement)
+  const left = Math.abs(owed)
   expectFigure('amount outstanding', input.outstandingMinor, left, settlement.currency)
   if (input.amountMinor > left)
     refuse('companies.settlement.overpaid', `${moneyWords(input.amountMinor, settlement.currency)} is more than the ${moneyWords(left, settlement.currency)} outstanding.`, { status: 422, remedy: 'Record no more than is outstanding.', fields: { amountMinor: 'More than is outstanding.' } })
-  const direction = settlement.balanceMinor > 0 ? 'out' : 'in'
+  const direction = owed > 0 ? 'out' : 'in'
   const paymentId = newId('cpsp')
   const postingId = await postEntries(unit, {
     key: `companies:settlement-payment:${paymentId}`,
@@ -87,8 +89,9 @@ export async function recordPayment(unit: UnitOfWork, actor: Actor, settlement: 
   })
   unit.add({
     sql: `INSERT INTO companies_settlement_payments (id, settlement_id, direction, amount_minor, method, reference, posting_id, recorded_by, created_at)
-          SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE (SELECT coalesce(sum(amount_minor), 0) FROM companies_settlement_payments WHERE settlement_id = ?) + ? <= ?`,
-    params: [paymentId, settlement.id, direction, input.amountMinor, input.method, input.reference ?? null, postingId, actor.accountId ?? null, nowMs(), settlement.id, input.amountMinor, Math.abs(settlement.balanceMinor)],
+          SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE (SELECT coalesce(sum(CASE direction WHEN 'out' THEN amount_minor ELSE -amount_minor END), 0) FROM companies_settlement_payments
+            WHERE settlement_id IN (SELECT id FROM companies_settlements WHERE engagement_id = ?)) = ?`,
+    params: [paymentId, settlement.id, direction, input.amountMinor, input.method, input.reference ?? null, postingId, actor.accountId ?? null, nowMs(), settlement.engagementId, settlement.balanceMinor - owed],
   }).expect(1, { code: 'companies.settlement.overpaid', reason: 'Someone recorded a payment against this settlement just now.', remedy: 'Reload to see what is outstanding.' })
   unit.audit({ action: 'create', record: ['companies.settlement', settlement.id], detail: { paymentId, direction, amountMinor: input.amountMinor } })
   const paid = input.amountMinor === left
@@ -98,8 +101,8 @@ export async function recordPayment(unit: UnitOfWork, actor: Actor, settlement: 
 
 /** Every version of an engagement's settlement, newest first, with its lines and payments; contacts never see drafts. */
 export async function settlementVersions(engagementId: string, options: { staff: boolean }): Promise<Omit<SettlementVersion, 'canApprove' | 'canRecordPayment'>[]> {
-  const [rows, lines, payments] = await Promise.all([
-    all<Omit<SettlementVersion, 'lines' | 'payments' | 'outstandingMinor' | 'canApprove' | 'canRecordPayment'>>(`SELECT s.id, s.version, s.state, s.statement_as_of AS statementAsOf,
+  const [rows, lines, payments, corrects] = await Promise.all([
+    all<Omit<SettlementVersion, 'lines' | 'payments' | 'outstandingMinor' | 'paysOut' | 'corrects' | 'canApprove' | 'canRecordPayment'>>(`SELECT s.id, s.version, s.state, s.statement_as_of AS statementAsOf,
         s.gross_minor AS grossMinor, s.refunds_minor AS refundsMinor, s.fees_minor AS feesMinor, s.basis_minor AS basisMinor, s.balance_minor AS balanceMinor,
         s.currency, s.proposed_at AS proposedAt, s.answered_at AS answeredAt, s.query_note AS queryNote,
         (SELECT ${PERSON} FROM core_accounts a WHERE a.id = s.prepared_by) AS preparer
@@ -107,15 +110,22 @@ export async function settlementVersions(engagementId: string, options: { staff:
     linesOf(engagementId),
     all<SettlementPaymentRow & { settlementId: string }>(`SELECT id, settlement_id AS settlementId, direction, amount_minor AS amountMinor, method, reference, created_at AS createdAt
       FROM companies_settlement_payments WHERE settlement_id IN (SELECT id FROM companies_settlements WHERE engagement_id = ?) ORDER BY created_at, id`, engagementId),
+    correctionsOf(engagementId),
   ])
+  // S10: the version that stands shows every payment made against the settlement, and what is left of it.
+  const paid = payments.reduce((n, p) => n + (p.direction === 'out' ? p.amountMinor : -p.amountMinor), 0)
   return rows.map((r) => {
-    const own = payments.filter(p => p.settlementId === r.id).map(({ settlementId: _, ...p }) => p)
+    const live = !['superseded', 'void'].includes(r.state)
+    const shown = payments.filter(p => live || p.settlementId === r.id).map(({ settlementId: _, ...p }) => p)
+    const owed = r.balanceMinor - (live ? paid : 0)
     return {
       ...r,
       queryNote: options.staff ? r.queryNote : null,
       lines: lines.filter(l => l.settlementId === r.id).map(({ settlementId: _, ...l }) => ({ ...l, rateBp: l.rateBp ?? null, ofMinor: l.ofMinor ?? null })),
-      payments: own,
-      outstandingMinor: Math.abs(r.balanceMinor) - own.reduce((n, p) => n + p.amountMinor, 0),
+      payments: shown,
+      outstandingMinor: Math.abs(owed),
+      paysOut: owed > 0,
+      corrects: corrects.get(r.id) ?? null,
     }
   })
 }

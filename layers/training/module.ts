@@ -38,7 +38,7 @@ export default defineModule({
   since: '0.5.0',
   stability: 'experimental',
   requires: ['forms', 'occupancy', 'calendar-feed'],
-  uses: ['front-of-house', 'bar', 'spaces', 'availability'],
+  uses: ['front-of-house', 'bar', 'spaces', 'availability', 'reports'],
 
   // Part 6. No rule holds a number; every period is one of these. A course's own validity is a
   // column on the course that defaults from records.default-valid-for.
@@ -115,6 +115,12 @@ export default defineModule({
     // TR-58: practice is reached only through a course (Matt, 24 November 2026).
     'practice-open': factDecl({ on: 'core.practice-scenario', defaults: ['core.practice.use'] }),
   }),
+
+  // Part 6's preset mappings: members, and anyone on a rota (TR-53), may take courses and book places.
+  factOffers: {
+    'core.member': ['training.course.view', 'training.place.book'],
+    'front-of-house.rostered': ['training.course.view', 'training.place.book'],
+  },
 
   tables,
 
@@ -265,6 +271,32 @@ export default defineModule({
       },
     }, ...SESSION_NOTICES],
     'core.requirement': [{ id: 'training', file: 'training' }],
+    // Figures for Reports (TR-51), their own breakdowns and the ready-made Training report (REP-23).
+    'core.measure': ['holders', 'lapsing', 'completions', 'session-attendance', 'quiz-first-attempts', 'quiz-first-passes', 'quiz-pass-rate'].map(file => ({ id: `training.${file}`, file })),
+    'reports.key': ['competency', 'course', 'quiz-step', 'route-kind', 'place-outcome'].map(file => ({ id: `training.${file}`, file })),
+    'reports.report': [{
+      id: 'training.held-and-lapsing',
+      label: 'training.ready-made.held-and-lapsing',
+      description: 'training.ready-made.held-and-lapsing.description',
+      area: 'training',
+      scope: 'none',
+      period: 'committee-year',
+      breakdown: 'training.course',
+      figures: ['training.completions', 'training.lapsing', 'training.session-attendance'],
+      ability: 'training.record.view',
+      order: 10,
+    }, {
+      id: 'training.holders',
+      label: 'training.ready-made.holders',
+      description: 'training.ready-made.holders.description',
+      area: 'training',
+      scope: 'none',
+      period: 'chosen',
+      breakdown: 'training.competency',
+      figures: ['training.holders'],
+      ability: 'training.record.view',
+      order: 20,
+    }],
     'core.record-tab': [{ id: 'training.account', record: 'core.account', ability: 'training.record.view', component: 'TrainingAccountTab', order: 40 }],
     'core.count': [
       { id: 'training.sessions-unmarked', file: 'sessions-unmarked' },

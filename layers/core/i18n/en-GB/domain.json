@@ -358,5 +358,11 @@
   "core.season.change": "Change in Seasons",
   "core.seasons.open": "Open",
   "core.navigation.performance-page.label": "Performance",
-  "core.navigation.season-page.label": "Season"
+  "core.navigation.season-page.label": "Season",
+  "core.measures.performances-count": "Performances",
+  "core.measures.performances-count.help": "Performances scheduled or done, never a draft or a cancelled one.",
+  "core.measures.capacity-scheduled": "Seats scheduled",
+  "core.measures.capacity-scheduled.help": "Each performance's capacity added up: its own, else its production's, else its space's.",
+  "core.measures.minutes-performing": "Time performing",
+  "core.measures.minutes-performing.help": "From each performance's start to its end, or a drop-in's opening hours."
 }

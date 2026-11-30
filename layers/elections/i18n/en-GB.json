@@ -295,6 +295,7 @@
   "elections.results.title": "Results",
   "elections.results.state": "Results",
   "elections.results.turnout": "Voted",
+  "elections.results.former-candidate": "Former candidate",
   "elections.results.eligible": "Entitled to vote",
   "elections.results.carried": "Carried",
   "elections.results.not-carried": "Not carried",
@@ -447,5 +448,14 @@
   "elections.receipt.not-found-help": "Check the code as it was shown when you voted.",
   "elections.mine.help": "Your nominations in every election, and how each stands.",
   "elections.mine.none": "You have not stood in an election.",
-  "elections.mine.nominations": "Your nominations"
+  "elections.mine.nominations": "Your nominations",
+  "elections.measures.ballots-cast": "Papers cast",
+  "elections.measures.ballots-cast.help": "Papers cast in each election, online and in person, counted in the period its voting closes in.",
+  "elections.measures.eligible-voters": "Entitled to vote",
+  "elections.measures.eligible-voters.help": "Those entitled to vote: now while voting is open, and as counted when it closed after that.",
+  "elections.measures.turnout": "Turnout",
+  "elections.measures.turnout.help": "Papers cast as a share of those entitled to vote.",
+  "elections.report-keys.election": "Election",
+  "elections.on-register.staff": "This person is on the register of an election that is not yet final. Their erasure runs once it is final, so turnout cannot change under the count.",
+  "elections.on-register.person": "You are on the register of an election that is not yet final. Your account will be erased once its results are final."
 }
