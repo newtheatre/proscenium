@@ -61,3 +61,7 @@ Where the build departs from, or is narrower than, parts 1 to 10. The build is t
 - **Download and erasure.** `core.export-contributor` `bar.tabs` gives the person's staff tabs and digest-matched floating tabs with their lines as `bar-tabs.json`; `core.erasure-handler` `bar.tabs` clears the name, address and digest on digest-matched tabs. The money and the sales stay.
 - **The core's part.** `addressDigest(address, keyName)` and `verifiedAddressDigests(accountId, keyName)` are in `#modules/core` (identity part 5). Each key name is an HMAC-SHA-256 key derived from `CORE_SESSION_KEY`, so there is no secret to set; rotating that key makes earlier digests unmatchable. An account that is disabled, merged away or erased gives no digests.
 
+## Reports: what bar tabs owe (30 November 2026)
+
+- `core.measure` `bar.tabs-owed`: money, a level, for `bar.tab.view`. It is the sum of open and settling tabs' totals, staff and floating, by currency; a joined tab counts once, through the tab it joined. It answers no breakdown or scope yet (Reports says "unsupported"); the Bar tabs screen's "Owed" view lists the staff tabs by holder, age and amount.
+

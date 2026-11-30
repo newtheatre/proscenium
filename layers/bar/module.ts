@@ -188,6 +188,8 @@ export default defineModule({
       } },
     }],
     'core.merge-handler': [{ id: 'bar.staff-tabs', file: 'staff-tabs' }],
+    // What open tabs owe, for Reports (a level; the ledger holds nothing until a tab is paid).
+    'core.measure': [{ id: 'bar.tabs-owed', file: 'tabs-owed' }],
     // Floating tabs found by the digest of one of the person's verified addresses (BAR-28): no account
     // column names them, so the bar finds them for the download and the erasure itself.
     'core.export-contributor': [{ id: 'bar.tabs', file: 'tabs' }],
