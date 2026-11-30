@@ -1,11 +1,12 @@
-// notifyAddress: one transactional email to one address that has no account, such as an invitation
-// or a security notice to an old address. It joins notify()'s pipeline: the notification and its
+// notifyAddress: a transactional email to an address that has no account, such as an invitation
+// or a security notice to an old address; notifyAddresses is the set form. It joins notify()'s pipeline: the notification and its
 // email delivery are written in the caller's unit, and core.send-notifications sends it after the
 // commit, with the same retries, sealed variables and delivery log.
 import { z } from 'zod'
-import { first, isEnabled, isPractice, refuse, sealSpecial, useContext, usePoint, useSetting } from '#kit'
+import { all, first, isEnabled, isPractice, refuse, sealSpecial, useContext, usePoint, useSetting } from '#kit'
 import type { RecordRef, UnitView } from '#kit'
 import { checkVariables, type VariableKind } from './render'
+import { wordingLocale } from './content'
 import { suppressedAddresses } from './suppression'
 import { deliveries, notifications } from '../db/domain'
 
@@ -19,7 +20,9 @@ export interface NotificationType {
   lane?: 'prompt' | 'bulk'
   topic?: string
   variables: Record<string, VariableKind>
-  wording: Record<string, { subject: string, body: string, action?: string }>
+  wording?: Record<string, { subject: string, body: string, action?: string }>
+  /** A core.notification-content contribution of the same module, for words a person wrote (N1). */
+  content?: string
 }
 
 export interface NotifyAddressOptions {
@@ -81,53 +84,93 @@ async function dedupeKeyFor(typeKey: string, key: string): Promise<string> {
   return `adr:${hex}`
 }
 
+export interface AddressRecipient {
+  address: string
+  /** Variables for this address only, over the shared ones. */
+  variables?: Record<string, string>
+  dedupeKey?: string
+  locale?: string
+}
+
+export interface NotifyAddressesOptions {
+  to: readonly AddressRecipient[]
+  variables?: Record<string, string>
+  /** What the messages are about, kept on each notification for the delivery log. */
+  record?: RecordRef
+  /** A sender identity's key, over the one routed for the type's topic. */
+  senderKey?: string
+}
+
 /**
  * Records one email to `address` in the caller's unit; it is sent after the commit. A second call
- * with the same type and dedupe key writes nothing and returns the earlier notification. A caller
- * that sends to several addresses calls this once for each, in the same unit.
+ * with the same type and dedupe key writes nothing and returns the earlier notification.
  */
 export async function notifyAddress(unit: UnitView, typeKey: string, options: NotifyAddressOptions): Promise<{ sent: boolean, notificationId: string }> {
+  const { variables, record, ...one } = options
+  return (await notifyAddresses(unit, typeKey, { to: [{ ...one, variables }], record }))[0]!
+}
+
+/**
+ * The set form: one notification and one email delivery for each address, written set-wise in the
+ * caller's unit. An address whose dedupe key was used before gets its earlier notification back.
+ */
+export async function notifyAddresses(unit: UnitView, typeKey: string, options: NotifyAddressesOptions): Promise<{ sent: boolean, notificationId: string }[]> {
   const declared = (await usePoint<NotificationType>('core.notification-type')).find(c => c.value.id === typeKey)
   if (!declared) refuse('core.notifications.unknown-type', `No module declares a message called ${typeKey}.`, { status: 500 })
   const type = declared.value
   if (type.category !== 'transactional') refuse('core.notifications.not-transactional', `${typeKey} is not transactional, so it needs an account and notify().`, { status: 500 })
   if (!type.channels.includes('email')) refuse('core.notifications.no-channel', `${typeKey} is not sent by email.`, { status: 500 })
-  const address = options.address.trim()
-  if (!z.email().safeParse(address).success) refuse('core.notifications.bad-address', 'This is not an email address.', { status: 422, fields: { address: 'invalid' } })
-  const values = checkVariables(type.variables, options.variables ?? {})
+  const given = options.to.map((r) => {
+    const address = r.address.trim()
+    if (!z.email().safeParse(address).success) refuse('core.notifications.bad-address', 'This is not an email address.', { status: 422, fields: { address: 'invalid' } })
+    return { address, values: checkVariables(type.variables, { ...options.variables, ...r.variables }), dedupeKey: r.dedupeKey, locale: r.locale }
+  })
+  if (!given.length) return []
 
-  const dedupe = options.dedupeKey ? await dedupeKeyFor(typeKey, options.dedupeKey) : null
-  if (dedupe) {
-    const earlier = await first<{ id: string }>('SELECT id FROM core_notifications WHERE dedupe_key = ?', dedupe)
-    if (earlier) return { sent: false, notificationId: earlier.id }
+  const hashes = await Promise.all(given.map(r => (r.dedupeKey ? dedupeKeyFor(typeKey, r.dedupeKey) : Promise.resolve(null))))
+  const keyed = hashes.filter((h): h is string => !!h)
+  const earlier = new Map<string, string>()
+  if (keyed.length) {
+    for (const row of await all<{ id: string, dedupe_key: string }>('SELECT id, dedupe_key FROM core_notifications WHERE dedupe_key IN (SELECT value FROM json_each(?))', JSON.stringify(keyed)))
+      earlier.set(row.dedupe_key, row.id)
   }
+  const fresh = given.map((r, i) => ({ ...r, hash: hashes[i] ?? null, index: i })).filter((r, i, set) => !r.hash || (!earlier.has(r.hash) && set.findIndex(o => o.hash === r.hash) === i))
 
   const fallbackLocale = (await useSetting('core.locale.language') as string | null) ?? 'en-GB'
-  const locale = [options.locale, fallbackLocale].find(l => !!l && !!type.wording[l]) ?? 'en-GB'
   const sealedNames = Object.keys(type.variables).filter(name => type.variables[name] === 'sealed')
-  const open = Object.fromEntries(Object.entries(values).filter(([k]) => !sealedNames.includes(k)))
-  const hidden = Object.fromEntries(Object.entries(values).filter(([k]) => sealedNames.includes(k)))
   const record = options.record ? (Array.isArray(options.record) ? { type: options.record[0], id: options.record[1] ?? null } : { type: (options.record as any).type, id: (options.record as any).id ?? null }) : { type: null, id: null }
-  const [notificationId] = unit.insertSet(notifications, [{
+  const sealed = await Promise.all(fresh.map(r => (sealedNames.length ? sealSpecial(JSON.stringify(Object.fromEntries(Object.entries(r.values).filter(([k]) => sealedNames.includes(k))))) : Promise.resolve(null))))
+  const actorId = useContext().actor.accountId ?? null
+  const ids = unit.insertSet(notifications, fresh.map((r, i) => ({
     typeKey,
     side: type.side,
     accountId: null,
-    address,
-    locale,
+    address: r.address,
+    locale: wordingLocale(type, [r.locale, fallbackLocale]),
     subjectType: record.type,
     subjectId: record.id,
-    dedupeKey: dedupe,
-    payload: open,
-    sealedVariables: sealedNames.length ? await sealSpecial(JSON.stringify(hidden)) : null,
-    actorId: useContext().actor.accountId ?? null,
-  }])
+    dedupeKey: r.hash,
+    payload: Object.fromEntries(Object.entries(r.values).filter(([k]) => !sealedNames.includes(k))),
+    sealedVariables: sealed[i],
+    actorId,
+  })))
 
-  const state = !(await isEnabled(declared.module))
+  const moduleOn = await isEnabled(declared.module)
+  const suppressed = await suppressedAddresses(fresh.map(r => r.address))
+  const states = fresh.map(r => (!moduleOn
     ? { state: 'skipped' as const, reason: 'module_off' }
-    : (await suppressedAddresses([address])).has(address.toLowerCase())
-        ? { state: 'skipped' as const, reason: 'suppressed_address' }
-        : { state: 'queued' as const, reason: null }
-  const [deliveryId] = unit.insertSet(deliveries, [{ notificationId: notificationId!, side: type.side, channel: 'email', ...state, senderKey: null }])
-  if (state.state === 'queued') unit.enqueue('core.send-notifications', { deliveryIds: [deliveryId!] }, { lane: type.lane ?? 'prompt' })
-  return { sent: true, notificationId: notificationId! }
+    : suppressed.has(r.address.toLowerCase())
+      ? { state: 'skipped' as const, reason: 'suppressed_address' }
+      : { state: 'queued' as const, reason: null }))
+  const made = unit.insertSet(deliveries, fresh.map((_, i) => ({ notificationId: ids[i]!, side: type.side, channel: 'email', ...states[i]!, senderKey: options.senderKey ?? null })))
+  const queued = made.filter((_, i) => states[i]!.state === 'queued')
+  if (queued.length) unit.enqueue('core.send-notifications', { deliveryIds: queued }, { lane: type.lane ?? 'prompt' })
+
+  const byIndex = new Map(fresh.map((r, i) => [r.index, ids[i]!]))
+  return given.map((_, i) => {
+    const own = byIndex.get(i)
+    if (own) return { sent: true, notificationId: own }
+    const hash = hashes[i]!
+    return { sent: false, notificationId: earlier.get(hash) ?? byIndex.get(fresh.find(r => r.hash === hash)!.index)! }
+  })
 }
