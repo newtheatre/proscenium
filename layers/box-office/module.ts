@@ -22,6 +22,8 @@ export default defineModule({
   settings: defineSettings('box-office', {
     'baskets.hold-for': setting.duration({ default: '10m', min: '2m', max: '60m', change, audience: 'public', quotable: true }),
     'baskets.pay-within': setting.duration({ default: '15m', min: '5m', max: '60m', change, audience: 'public' }),
+    // The one extension a buyer may take by button in the basket's last minute (BO-24); nought offers none.
+    'baskets.extend-by': setting.duration({ default: '5m', min: '0m', max: '30m', change, audience: 'public', quotable: true }),
     'orders.desk-seat-cap': setting.integer({ default: 30, min: 1, max: 500, change, audience: 'staff' }),
     'orders.seat-cap': setting.integer({ default: 8, min: 1, max: 50, change, audience: 'public', quotable: true }),
     // What the tickets and booking terms say (/policies/tickets): the youngest a buyer may be, whether
