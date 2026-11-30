@@ -203,6 +203,7 @@ function send() {
   })
   if (!lines.value.length || !menu.value) {
     lastSaid = 'null'
+    sentBasket.value = null
     return emit('update:modelValue', null)
   }
   const value = {
@@ -213,8 +214,12 @@ function send() {
     ...(restricted.value && answer.value ? { ageCheck: answer.value, ...(answer.value === 'id_checked' && idType.value && idTypes.value.length ? { idType: idType.value } : {}) } : {}),
   }
   lastSaid = JSON.stringify(value)
+  sentBasket.value = value
   emit('update:modelValue', value)
 }
+// The basket as last sent, for "Add to tab" (BarTabCharge), which charges it instead of paying.
+const sentBasket = ref<Record<string, unknown> | null>(null)
+const ageUnanswered = computed(() => !!menu.value?.ageCheck.enabled && restricted.value && !answer.value)
 interface Said { outletId: string, clientKey: string, lines: { variantId: string, quantity: number, choices?: Choice[] }[], ageCheck?: typeof answer.value, idType?: string }
 /** Takes up a sale made on a linked device (linked tills): its lines, its key and its age check. */
 function adopt(value: Said) {
@@ -689,6 +694,17 @@ watch([avoid, refused], keep, { deep: true })
           :ui="{ label: 'max-sm:sr-only' }"
           :label="avoid.length ? t('bar.desk.allergens.button-avoiding', { count: avoid.length }) : t('bar.desk.allergens.button')"
           @click="allergensOpen = true"
+        />
+        <BarTabCharge
+          v-if="menu"
+          :outlet-id="menu.outletId"
+          :basket="sentBasket"
+          :total-minor="total"
+          :locked="locked"
+          :needs-age="ageUnanswered"
+          :large="large"
+          @charged="newCustomer"
+          @ask-age="ask(null, 0)"
         />
         <UButton
           v-if="menu?.ageCheck.enabled"
