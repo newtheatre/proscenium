@@ -1,2 +1,0 @@
-DROP INDEX IF EXISTS `training_session_places_once`;--> statement-breakpoint
-CREATE UNIQUE INDEX `training_session_places_once_person` ON `training_session_places` (`session_id`,`account_id`) WHERE state != 'cancelled' AND account_id <> 'acc_anonymous';

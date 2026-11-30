@@ -207,6 +207,26 @@ Training contributes `core.calendar-feed` as `training.sessions` (`server/contri
 
 `tests/integration/calendar-feed.test.ts` covers places, trainers, the waiting list, the window and both kinds of cancelling.
 
+## Figures for Reports (TR-51, REP-23), 30 November 2026
+
+Training contributes the seven figures of part 5 to `core.measure`, all needing `training.record.view`, counted from its own tables with no names or accounts (`server/measures.ts`, `server/contributions/core.measure/`). A scope is answered `unsupported`: training belongs to no production, season or venue.
+
+| Figure | Counts | By |
+| --- | --- | --- |
+| `training.holders` | People holding each active competency today (a level, answered only for a period reaching today) | competency |
+| `training.lapsing` | Records still awarded whose date falls in the period | course, month |
+| `training.completions` | Records awarded in the period | course, route kind, month |
+| `training.session-attendance` | Places booked, attended or absent on sessions starting in the period | place outcome, course, month |
+| `training.quiz-first-attempts` | Each account's first attempt at each quiz step | quiz step, month |
+| `training.quiz-first-passes` | Those first attempts that passed | quiz step, month |
+| `training.quiz-pass-rate` | First passes over first attempts | quiz step, month |
+
+Months are calendar months of operating days. Its own breakdowns are labelled through `reports.key`: competency, course, quiz step (named with its course and version), route kind and place outcome. Two ready-made reports sit under Training on the Reports page: "Training this year" (completions, lapsing and places by course over the committee year) and "Who holds each competency".
+
+- **Deviations.** A record's route kind is the way to learn of the step of the sign-off that completed it (the latest), or `direct` for a direct award, so each record counts once. A first attempt is per account, so a person with two merged accounts may count twice.
+
+`tests/integration/measures.test.ts` covers each figure.
+
 ## Practice mode opens through a course (TR-58), 30 November 2026
 
 Training declares the fact `training.practice-open` on Practice's record type `core.practice-scenario` (`server/facts/practice-open.ts`), and maps it to `core.practice.use` by default, so learners who follow a lesson's practice link are let in.
@@ -215,6 +235,14 @@ Training declares the fact `training.practice-open` on Practice's record type `c
 - **Deviation.** The fact has no holders list: nothing asks who may practise a scenario.
 
 `tests/integration/practice-open.test.ts` covers viewers, courses in preparation and retired, trainers, records and a version that drops the scenario.
+
+## Default access for members and rostered volunteers (part 6, TR-53), 30 November 2026
+
+Training offers `training.course.view` and `training.place.book` to core's fact `core.member` and to Front of house's `front-of-house.rostered` through `factOffers`, so on a fresh install members, and anyone on a rota who is not a member, can take courses and book places. The rostered offer is made once both modules are on. The kit now lets a module offer abilities to a fact of a module it only `uses`.
+
+- **Deviation.** The rows of part 6 for the roles `technical-manager` and `administrator` are not offered: the kit leaves alone a role whose key already exists, and other modules offer `technical-manager` first. Until roles can be extended, an Owner grants Training's managing abilities.
+
+`tests/integration/defaults.test.ts` checks the three default mappings.
 
 ## Old attendance and quiz attempts (retention), 30 November 2026
 
@@ -225,6 +253,6 @@ Matt chose to detach these too, as with records, so session and quiz figures sti
   - quiz attempts and allowances made that long ago.
 - **What happens to them.** Each moves to the one anonymous account, and its note becomes "[removed]". The place's state is untouched, so a session's places taken and attendance stay true.
 - **What stays.** A place or attempt that a sign-off still with its person points to stays with that person, until the sign-off itself is detached with its record.
-- **What is deleted.** Session trainers and lesson progress past the same period are deleted rather than detached: who ran a long-past session, and how far someone got through a lesson, say nothing once the person is gone. Both tables are keyed by the person, so many people's rows cannot share one account.
-- **The index change.** The one-place-per-person index is now `training_session_places_once_person`, and it leaves the anonymous account out. Migration `training-places-detached`.
-- **Audit.** One entry per session for its places (`update`) and its trainers (`delete`), one per course for its attempts (`update`), and one for lesson progress (`delete`). Each carries the count and `retention`, and never a person.
+- **Trainers and lesson progress.** Session trainers and lesson progress past the same period are detached to the anonymous account too, so a session still shows how many ran it and a lesson how many reached each step.
+- **The index changes.** The one-place-per-person index is now `training_session_places_once_person`, and it leaves the anonymous account out. Trainers and lesson progress lose their composite primary keys for unique indexes `training_session_trainers_once` and `training_lesson_progress_once`, which leave the anonymous account out in the same way, so many people's old rows can share it. Migration `training-attendance-detached`.
+- **Audit.** One `update` entry per session for its places and one for its trainers, one per course for its attempts, and one for lesson progress. Each carries the count and `retention`, and never a person.

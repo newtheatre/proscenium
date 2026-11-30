@@ -138,7 +138,7 @@ describe('evidence', () => {
 })
 
 describe('old attendance (retention-sweep)', () => {
-  it('moves places and quiz attempts past their period to the anonymous account, and drops trainers and lesson progress', async () => {
+  it('moves places and quiz attempts past their period to the anonymous account, with trainers and lesson progress', async () => {
     await setting('training.retention.attendance', 30)
     const manager = await someone(MANAGER)
     const { courseId, stepIds } = await liveCourse(manager)
@@ -155,12 +155,12 @@ describe('old attendance (retention-sweep)', () => {
     }
     const places = [await place(first, 'Came late'), await place(second, null), await place(signed, null)]
     await rows('INSERT INTO training_sign_offs (id, account_id, course_id, step_id, kind, occurred_on, place_id, created_at) VALUES (?, ?, ?, ?, \'attendance\', ?, ?, ?)', newId('tsof'), signed.accountId, courseId, stepIds[0], today, places[2], at)
-    await rows('INSERT INTO training_session_trainers (session_id, account_id, created_at) VALUES (?, ?, ?)', session, manager.accountId, at)
+    for (const who of [manager, second]) await rows('INSERT INTO training_session_trainers (session_id, account_id, created_at) VALUES (?, ?, ?)', session, who.accountId, at)
     const attempt = newId('tqat')
     await rows('INSERT INTO training_quiz_attempts (id, account_id, course_id, step_id, kind, allowed_by, note, created_at) VALUES (?, ?, ?, ?, \'allowance\', ?, ?, ?)', attempt, first.accountId, courseId, stepIds[0], manager.accountId, 'One more try after the fire alarm', at)
     const section = newId('tlsc')
     await rows('INSERT INTO training_lesson_sections (id, step_id, position, kind, title, created_at, updated_at) VALUES (?, ?, 1, \'content\', \'Read this\', ?, ?)', section, stepIds[0], at, at)
-    await rows('INSERT INTO training_lesson_progress (account_id, section_id, step_id, reached_at) VALUES (?, ?, ?, ?)', first.accountId, section, stepIds[0], at)
+    for (const who of [first, second]) await rows('INSERT INTO training_lesson_progress (account_id, section_id, step_id, reached_at) VALUES (?, ?, ?, ?)', who.accountId, section, stepIds[0], at)
 
     advanceClock(29 * DAY)
     await runSweep()
@@ -174,8 +174,12 @@ describe('old attendance (retention-sweep)', () => {
     ])
     expect(await rows('SELECT places_taken FROM training_sessions WHERE id = ?', session)).toEqual([{ places_taken: 3 }])
     expect(await rows('SELECT account_id, note FROM training_quiz_attempts WHERE id = ?', attempt)).toEqual([{ account_id: ANONYMOUS_ACCOUNT, note: REMOVED }])
-    expect(await rows('SELECT 1 FROM training_session_trainers WHERE session_id = ?', session)).toEqual([])
-    expect(await rows('SELECT 1 FROM training_lesson_progress WHERE section_id = ?', section)).toEqual([])
-    expect(await rows('SELECT detail FROM core_audit WHERE record_type = \'training.session\' AND record_id = ? ORDER BY action', session)).toHaveLength(2)
+    const anonymous = [{ account_id: ANONYMOUS_ACCOUNT }, { account_id: ANONYMOUS_ACCOUNT }]
+    expect(await rows('SELECT account_id FROM training_session_trainers WHERE session_id = ?', session)).toEqual(anonymous)
+    expect(await rows('SELECT account_id FROM training_lesson_progress WHERE section_id = ?', section)).toEqual(anonymous)
+    expect(await rows('SELECT action FROM core_audit WHERE record_type = \'training.session\' AND record_id = ?', session)).toEqual([{ action: 'update' }, { action: 'update' }])
+    advanceClock(DAY)
+    await runSweep()
+    expect(await rows('SELECT count(*) AS n FROM core_audit WHERE record_type = \'training.session\' AND record_id = ?', session)).toEqual([{ n: 2 }])
   })
 })

@@ -1,6 +1,7 @@
 // A bill as its editor holds it: the supplier, their invoice's number and dates, and lines coded to
 // expense accounts with the VAT typed from their invoice beside the figure the rate gives (rule I-43).
 import { lineTax } from '../../shared/invoices'
+import type { PartyKind } from '../utils/invoicingParty'
 import type { DraftChoices, LineForm, SavedLineBase } from './useDraftLines'
 
 export interface BudgetLineChoice { id: string, name: string, budgetName: string, remainingMinor: number, requests: { id: string, description: string, remainingMinor: number }[] }
@@ -12,14 +13,27 @@ export type BillBody = ReturnType<ReturnType<typeof useBillDraft>['body']>
 
 const PENNY = 1 // not-policy: rule I-43 warns beyond a penny
 
-export function useBillDraft(choices: Ref<BillChoices | null | undefined>) {
+/** What a supplier's new lines start on (IE-29): their default expense account and VAT rate. */
+export interface PartyDefaults { defaultAccountId: string | null, defaultTaxCode: string | null }
+
+export function useBillDraft(choices: Ref<BillChoices | null | undefined>, defaults: Ref<PartyDefaults | null | undefined> = ref(null)) {
   const { blank, fromSaved, rateOf, netOf, sum, lineBody, lineNeeds } = useDraftLines(choices)
-  const blankLine = (): BillLineForm => ({ ...blank(), taxMinor: null, budgetLineId: undefined, budgetRequestId: undefined })
-  const form = reactive({ billToName: '', supplierNumber: '', issueOn: '', dueOn: '', taxNumber: '', internalNote: '', lines: [blankLine()] })
+  const blankLine = (): BillLineForm => ({
+    ...blank(),
+    accountId: defaults.value?.defaultAccountId ?? undefined,
+    ...(defaults.value?.defaultTaxCode ? { taxCode: defaults.value.defaultTaxCode } : {}),
+    taxMinor: null, budgetLineId: undefined, budgetRequestId: undefined,
+  })
+  const form = reactive({ partyKind: 'one-off' as PartyKind, accountId: undefined as string | undefined, companyId: undefined as string | undefined, billToName: '', supplierNumber: '', issueOn: '', dueOn: '', taxNumber: '', internalNote: '', lines: [blankLine()] })
   const { addLine, removeLine, restore } = useLineList(form, blankLine)
+  // A supplier chosen with a default account fills it in on lines that have none yet.
+  watch(defaults, (d) => {
+    if (d?.defaultAccountId) for (const l of form.lines) l.accountId ??= d.defaultAccountId
+  })
 
   function load(saved: SavedBill, lines: SavedBillLine[]) {
     Object.assign(form, {
+      ...partyFromSaved(saved),
       billToName: saved.billToName,
       supplierNumber: saved.number ?? '',
       issueOn: saved.issueOn ?? '',
@@ -44,7 +58,7 @@ export function useBillDraft(choices: Ref<BillChoices | null | undefined>) {
 
   function body() {
     return {
-      party: { kind: 'one-off' as const },
+      party: partyBody(form),
       billToName: form.billToName.trim() || undefined,
       supplierNumber: form.supplierNumber.trim(),
       issueOn: form.issueOn || null,
@@ -61,7 +75,7 @@ export function useBillDraft(choices: Ref<BillChoices | null | undefined>) {
 
   function missing(): { name: string, message: string }[] {
     return [
-      ...needs({ billToName: form.billToName.trim() }),
+      ...partyNeeds(form),
       ...lineNeeds(form.lines),
     ]
   }

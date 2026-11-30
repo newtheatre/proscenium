@@ -139,7 +139,7 @@ export async function reachSection(unit: UnitView, actor: Actor, { courseId, ste
   // Once per section; a reach from before the window or the last award is renewed (O1).
   unit.add({
     sql: `INSERT INTO training_lesson_progress (account_id, section_id, step_id, reached_at) VALUES (?1, ?2, ?3, ?4) /* not-policy: bound parameters */
-      ON CONFLICT (account_id, section_id) DO UPDATE SET reached_at = excluded.reached_at WHERE training_lesson_progress.reached_at < ?5 /* not-policy: bound parameters */`,
+      ON CONFLICT (account_id, section_id) WHERE account_id <> 'acc_anonymous' DO UPDATE SET reached_at = excluded.reached_at WHERE training_lesson_progress.reached_at < ?5 /* not-policy: bound parameters */`,
     params: [person, sectionId, stepId, at, since],
   })
   const done = lesson.sections.every(x => x.reached || x.id === sectionId)

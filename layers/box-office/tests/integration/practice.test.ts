@@ -78,6 +78,12 @@ describe('practising the door (box-office.door-scan)', () => {
       WHERE l.performance_id = ? AND l.kind = 'ticket' AND l.state = 'live' GROUP BY o.state ORDER BY o.state`, tonight)
     expect(lines).toEqual([{ state: 'confirmed', n: 16 }, { state: 'reserved', n: 8 }])
     expect(await many(id, "SELECT count(*) AS n FROM box_office_orders WHERE state = 'reserved'")).toEqual([{ n: 4 }])
+    // Two paid bookers are on the access scheme and share their needs on the night, so Needs tonight has them.
+    expect(await many(id, `SELECT count(DISTINCT o.account_id) AS n FROM box_office_orders o JOIN box_office_order_lines l ON l.order_id = o.id
+      JOIN core_access_profiles p ON p.account_id = o.account_id AND p.status = 'accepted' AND p.payload IS NOT NULL
+      JOIN core_access_shares s ON s.account_id = o.account_id AND s.purpose = 'box-office.on-the-night'
+      WHERE l.performance_id = ? AND o.state = 'confirmed'`, tonight)).toEqual([{ n: 2 }])
+    expect(await many(id, "SELECT count(*) AS n FROM core_notifications WHERE type_key LIKE 'core.access-%'")).toEqual([{ n: 0 }])
     expect(await many(id, 'SELECT count(*) AS n FROM box_office_pass_redemptions')).toEqual([{ n: 1 }])
     expect(await many(id, "SELECT count(*) AS n FROM box_office_orders WHERE desk_code_hash IS NOT NULL AND state = 'confirmed'")).toEqual([{ n: 1 }])
     expect(await rows('SELECT count(*) AS n FROM box_office_orders')).toEqual(before)

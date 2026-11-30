@@ -1,5 +1,5 @@
 // What the console's Companies list and a company's record page are sent (part 5), shared by the server and the screens.
-import type { CallKind, EngagementKind, EngagementState, Receives } from './companies'
+import type { CallKind, DepositState, EngagementKind, EngagementState, Receives } from './companies'
 
 export interface CompanyRow {
   id: string
@@ -203,8 +203,28 @@ export interface SettlementVersion {
   lines: SettlementLineRow[]
   payments: SettlementPaymentRow[]
   outstandingMinor: number
+  /** What is left goes to the company (true) or comes from it (false), counting payments against earlier versions (S10). */
+  paysOut: boolean
+  /** The approved version this one corrects (S10), if it is a correction. */
+  corrects: number | null
   canApprove: boolean
   canRecordPayment: boolean
+}
+
+/** CO-35: an engagement's deposit (M2, M3), with what the next step would keep and give back. */
+export interface DepositView {
+  amountMinor: number
+  state: DepositState
+  currency: string
+  keptMinor: number
+  returnMinor: number
+  /** A return asked for and not yet made, as Payments has it. */
+  returning: { amountMinor: number, state: string } | null
+  canTake: boolean
+  canReturn: boolean
+  canKeep: boolean
+  /** Where money taken outside the site can be recorded as arriving. */
+  accounts: { id: string, label: string }[]
 }
 
 export interface SettlementPage {

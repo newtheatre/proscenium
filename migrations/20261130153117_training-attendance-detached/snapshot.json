@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "eb9a0226-d98e-4c33-a6ff-b67713c5d69b",
+  "id": "9a90fad5-b6fa-402a-bfbc-ce941d76426d",
   "prevIds": [
-    "ab1bc696-eacf-477f-88f9-6dcc7e58af86"
+    "f7b01c0c-37f8-4a07-8306-88775a22d220"
   ],
   "ddl": [
     {
@@ -54804,6 +54804,24 @@
     },
     {
       "table": "training_lesson_progress",
+      "name": "training_lesson_progress_once",
+      "columns": [
+        {
+          "value": "account_id",
+          "isExpression": false
+        },
+        {
+          "value": "section_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": "account_id <> 'acc_anonymous'",
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "training_lesson_progress",
       "name": "training_lesson_progress_step",
       "columns": [
         {
@@ -54997,6 +55015,24 @@
       ],
       "isUnique": false,
       "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "training_session_trainers",
+      "name": "training_session_trainers_once",
+      "columns": [
+        {
+          "value": "session_id",
+          "isExpression": false
+        },
+        {
+          "value": "account_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": "account_id <> 'acc_anonymous'",
       "origin": "manual",
       "entityType": "indexes"
     },
@@ -63687,31 +63723,11 @@
       "entityType": "pks"
     },
     {
-      "table": "training_lesson_progress",
-      "name": "training_lesson_progress_pk",
-      "columns": [
-        "account_id",
-        "section_id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
       "table": "training_route_items",
       "name": "training_route_items_pk",
       "columns": [
         "route_id",
         "position"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "table": "training_session_trainers",
-      "name": "training_session_trainers_pk",
-      "columns": [
-        "session_id",
-        "account_id"
       ],
       "nameExplicit": false,
       "entityType": "pks"
