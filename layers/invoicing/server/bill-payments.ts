@@ -60,6 +60,7 @@ export async function settleBill(unit: UnitView, part: DisbursementPart) {
     params: [newId('iva'), bill!.id, part.amountMinor, part.disbursementId, await today(), null, at],
   })
   unit.audit({ action: 'update', record: ['invoicing.invoice', bill!.id], detail: { paidMinor: part.amountMinor, method: part.method } })
+  if (part.amountMinor === owed) unit.announce('invoicing.invoice.paid', { invoiceId: bill!.id, sourceModule: bill!.sourceModule, sourceType: bill!.sourceType, sourceId: bill!.sourceId }, { record: ['invoicing.invoice', bill!.id] })
   return [{ account: PAYABLE, amountMinor: part.amountMinor }]
 }
 
