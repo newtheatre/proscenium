@@ -79,6 +79,14 @@ describe('taking a fee in the till', () => {
     expect((await till({ chargeId: a.chargeId, expectedAmountMinor: 1000 })).body.code).toBe('membership-fees.desk.not-waiting')
   })
 
+  it('is refused for the seller\'s own fee (MEM-40)', async () => {
+    const a = await applied('Sells To Themselves')
+    const self = { ...seller, accountId: a.who.accountId }
+    await commit(unit => openSession(unit.view(), { accountId: self.accountId!, pointLabel: 'Desk', floatMinor: 0 }))
+    expect((await till({ chargeId: a.chargeId, expectedAmountMinor: 1000 }, self)).body.code).toBe('core.access.own-record')
+    expect(await rows('SELECT intent_id FROM membership_fees_charges WHERE id = ?', a.chargeId)).toEqual([{ intent_id: null }])
+  })
+
   it('leaves the fee open when the payment is cancelled, to be paid online instead', async () => {
     const a = await applied('Changes To Card')
     const sale = await till({ chargeId: a.chargeId, expectedAmountMinor: 1000 })

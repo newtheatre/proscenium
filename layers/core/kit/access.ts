@@ -98,6 +98,10 @@ async function lineage(record: Ref): Promise<Ref[]> {
 async function ownerOf(record: Ref): Promise<string | null> {
   const registry = useRegistry()
   const decl = registry.records.get(record.type)?.decl
+  if (decl?.ownerVia && decl.parent) {
+    const via = await first<{ parent: string | null }>(`SELECT "${decl.ownerVia}" AS parent FROM "${decl.table}" WHERE id = ?`, record.id)
+    return via?.parent ? ownerOf({ type: decl.parent, id: via.parent }) : null
+  }
   if (!decl?.owner) return null
   const row = await first<{ owner: string | null }>(`SELECT "${decl.owner}" AS owner FROM "${decl.table}" WHERE id = ?`, record.id)
   return row?.owner ?? null
