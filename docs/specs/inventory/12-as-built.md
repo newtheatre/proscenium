@@ -143,3 +143,10 @@ Integration tests: `layers/inventory/tests/integration/bookable-kit.test.ts` (I-
 
 Integration test: `layers/inventory/tests/integration/setup.test.ts` (requirements).
 
+
+## Kit hire charged to a company (Companies CO-44), 30 November 2026
+
+- **The fee.** `inventory_loans.hire_fee_minor` (integer pence, default 0), in the theatre's currency (`core.locale.currency`); the charge lands in the engagement's currency, which for one theatre is the same, so nothing is converted. On a production loan's page, a holder of `inventory.loan.approve` sets it with "Hire fee" (`POST /api/inventory/loans/<id>/hire-fee`), shown in the loan's summary. Only a production's loan takes one (`inventory.loan.production-only`), since only a production has an engagement to charge, and a loan declined or cancelled takes none.
+- **The charge.** Inventory now lists Companies in `uses` and contributes `inventory.kit-hire` to `companies.settlement-charge`: each production loan approved, out or returned with a fee is one charge line, "Kit hire from <department>" (`inventory.kit-hire.label`), on the settlement of the engagement for that production. A production has one engagement at a time (Companies' unique index allows another only once the first is cancelled), and Companies leaves off a line already on another engagement's live settlement, so the fee is charged once.
+
+Integration tests: `layers/inventory/tests/integration/hire-fees.test.ts`; the charge in `layers/companies/tests/integration/settlements.test.ts`.

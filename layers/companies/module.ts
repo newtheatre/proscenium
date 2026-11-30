@@ -83,6 +83,8 @@ export default defineModule({
     'companies.hire-source': point({ kind: 'code', contract: 'hire-source' }),
     // BC-41: notes on a settlement from modules that fund a company, such as Budgets' awards.
     'companies.settlement-note': point({ kind: 'code', contract: 'settlement-note' }),
+    // CO-44: what a company owes another module for an engagement, such as Inventory's kit hire, as settlement charges.
+    'companies.settlement-charge': point({ kind: 'code', contract: 'settlement-charge' }),
     // A block of another module's own on an engagement's page, such as Festival's information (FE-26).
     'companies.engagement-panel': point({ kind: 'code', contract: 'engagement-panel' }),
   },

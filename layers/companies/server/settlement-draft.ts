@@ -11,6 +11,7 @@ import { settlementLines, settlements } from './db/schema'
 import type { Engagement } from './engagements'
 import { bookedHoursMs } from './hires'
 import { keepRule } from './deposits'
+import { chargeLines } from './charges'
 import { beginCorrection, correctedBy, needReason } from './corrections'
 import { moneyWords } from './figures'
 
@@ -29,7 +30,7 @@ export const prepareInput = z.object({
 })
 
 interface Terms { id: string, dealType: string, companyShareBp: number | null, shareBasis: string | null, guaranteeMinor: number | null, hireFeeMinor: number | null, hireFeeBasis: string | null }
-export interface DraftLine { kind: string, label: string, amountMinor: number, rateBp?: number | null, ofMinor?: number | null }
+export interface DraftLine { kind: string, label: string, amountMinor: number, rateBp?: number | null, ofMinor?: number | null, sourceRef?: string | null }
 interface Figures { grossMinor: number, refundsMinor: number, feesMinor: number, basisMinor: number }
 
 /** Rule S3: gross ticket income and its refunds, and the booking fees the theatre kept, from the ledger. */
@@ -122,7 +123,7 @@ export async function prepareSettlement(unit: UnitView, actor: Actor, engagement
   if (!opening?.at || opening.at > at) refuse('companies.settlement.too-early', 'A settlement can be prepared once the first performance has started.', { status: 409 })
   const terms = await acceptedTerms(engagement.id)
   const figures = figuresOf(await productionTakings(engagement.productionId!, asOf), engagement.currency, terms.shareBasis === 'net-of-fees')
-  const lines: DraftLine[] = [...await dealLines(engagement, terms, figures.basisMinor), ...input.adjustments.map(a => ({ kind: 'adjustment', label: a.label, amountMinor: a.amountMinor })), ...await keptLine(engagement, input.depositKeptMinor, keptBefore)]
+  const lines: DraftLine[] = [...await dealLines(engagement, terms, figures.basisMinor), ...await chargeLines(engagement), ...input.adjustments.map(a => ({ kind: 'adjustment', label: a.label, amountMinor: a.amountMinor })), ...await keptLine(engagement, input.depositKeptMinor, keptBefore)]
   const balanceMinor = lines.filter(l => l.kind !== 'deposit-kept').reduce((n, l) => n + l.amountMinor, 0)
   if (correcting) beginCorrection(unit, actor, { id: before!.id, engagementId: engagement.id, state: before!.state })
   else if (before) unit.add({ sql: 'UPDATE companies_settlements SET state = \'superseded\', updated_at = ? WHERE id = ? AND state = ?', params: [at, before.id, before.state] })
@@ -131,7 +132,7 @@ export async function prepareSettlement(unit: UnitView, actor: Actor, engagement
     engagementId: engagement.id, version: await nextVersion(engagement.id), supersedesId: before?.id ?? null, agreementId: terms.id, statementAsOf: asOf,
     ...figures, balanceMinor, currency: engagement.currency, state: 'draft', preparedBy: actor.accountId ?? null,
   }])
-  unit.insertSet(settlementLines, lines.map((l, i) => ({ settlementId: settlementId!, kind: l.kind as never, label: l.label, amountMinor: l.amountMinor, rateBp: l.rateBp ?? null, ofMinor: l.ofMinor ?? null, posts: true, sort: i + 1 })))
+  unit.insertSet(settlementLines, lines.map((l, i) => ({ settlementId: settlementId!, kind: l.kind as never, label: l.label, amountMinor: l.amountMinor, rateBp: l.rateBp ?? null, ofMinor: l.ofMinor ?? null, sourceRef: l.sourceRef ?? null, posts: true, sort: i + 1 })))
   unit.add({
     sql: 'INSERT INTO companies_engagement_events (id, engagement_id, kind, detail, actor_id, at, created_at) VALUES (?, ?, \'settlement-drafted\', ?, ?, ?, ?)',
     params: [newId('cpev'), engagement.id, JSON.stringify({ settlementId: settlementId!, balanceMinor, ...(correcting ? { corrects: before!.id, reason: input.correctionReason } : {}) }), actor.accountId ?? null, at, at],
