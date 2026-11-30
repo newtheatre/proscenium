@@ -149,5 +149,13 @@
   "bar.desk.free.help": "This sale costs nothing, so it is completed here without taking payment.",
   "bar.desk.free.age-first": "Answer the age check first, then complete the sale.",
   "bar.desk.free.complete": "Complete sale",
-  "bar.desk.free.done": "Sale completed with nothing to pay"
+  "bar.desk.free.done": "Sale completed with nothing to pay",
+  "bar.record-tabs.performance.label": "Bar",
+  "bar.figures.takings": "Bar takings",
+  "bar.report.section": "Bar",
+  "bar.report.takings": "Bar takings",
+  "bar.report.refusals": "Sales refused at the bar",
+  "bar.records.product": "Bar products",
+  "bar.records.stock-item": "Stock items",
+  "bar.records.sale": "Bar sales"
 }

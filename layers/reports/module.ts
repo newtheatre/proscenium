@@ -16,6 +16,8 @@ export default defineModule({
   manifest: 1,
   since: '0.1.0',
   stability: 'experimental',
+  // Governance holds the committee posts a report is pinned to, and their handover packs (REP-26).
+  uses: ['governance'],
 
   settings: defineSettings('reports', {
     'runs.keep-for': setting.duration({ default: '730d', min: '30d', max: '2555d', units: DAYS, change, audience: 'staff', onChange: 'confirm' }),
@@ -30,6 +32,7 @@ export default defineModule({
     run: { table: 'reports_runs', owner: 'requested_by' },
     definition: { table: 'reports_definitions', owner: 'made_by' },
     schedule: { table: 'reports_schedules', owner: 'owner_id' },
+    pin: { table: 'reports_pins' },
   }),
 
   abilities: defineAbilities('reports', {
@@ -172,10 +175,46 @@ export default defineModule({
       { id: 'reports.schedule-recipients', holds: 'Who receives which scheduled reports', why: 'So they can be sent', basis: 'Our legitimate interests in running the theatre', keptFor: 'While the schedule exists', order: 700 },
     ],
     // Numbers on a production (REP-18): its Sales and attendance, only where the person may read reports on it.
-    'core.record-tab': [{ id: 'reports.production', record: 'core.production', ability: 'reports.report.view', onRecord: true, component: 'ReportsProductionNumbers', order: 70 }],
+    'core.record-tab': [
+      { id: 'reports.production', record: 'core.production', ability: 'reports.report.view', onRecord: true, component: 'ReportsProductionNumbers', order: 70 },
+      { id: 'reports.season', record: 'core.season', ability: 'reports.report.view', onRecord: true, component: 'ReportsSeasonNumbers', order: 70 },
+    ],
+    // REP-25: the two reports across modules that only Reports may present (K3); each module's figures join where it is on (K4).
+    'reports.report': [
+      {
+        id: 'reports.season',
+        label: 'reports.ready-made.season',
+        description: 'reports.ready-made.season.description',
+        area: 'year',
+        scope: 'season',
+        period: 'scope',
+        breakdown: 'production',
+        figures: ['core.performances-count', 'core.capacity-scheduled'],
+        extraFigures: ['box-office.tickets-sold', 'box-office.admitted', 'box-office.capacity-filled', 'box-office.net', 'bar.takings'],
+        chart: 'bar',
+        ability: 'reports.report.view',
+        order: 10,
+      },
+      {
+        id: 'reports.year',
+        label: 'reports.ready-made.year',
+        description: 'reports.ready-made.year.description',
+        area: 'year',
+        scope: 'none',
+        period: 'committee-year',
+        breakdown: 'month',
+        figures: ['core.performances-count', 'core.capacity-scheduled'],
+        extraFigures: ['box-office.tickets-sold', 'box-office.net', 'bar.takings', 'membership.joiners', 'membership.holders'],
+        chart: 'bar',
+        ability: 'reports.report.view',
+        order: 20,
+      },
+    ],
     // A merge moves a copy's rows to the survivor and marks the copy stale (rule P7).
     'core.merge-handler': [{ id: 'reports.person-rows', file: 'person-rows' }],
     'core.health-check': [{ id: 'reports.schedules', file: 'schedules' }],
     'core.record-resolver': [{ id: 'reports.run', file: 'run' }, { id: 'reports.definition', file: 'definition' }, { id: 'reports.schedule', file: 'schedule' }],
+    // REP-26: each report pinned to a post, in that post's handover pack for the year it hands over.
+    'governance.handover-section': [{ id: 'reports.pinned', file: 'pinned' }],
   },
 })
