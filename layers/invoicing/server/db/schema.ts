@@ -68,6 +68,40 @@ export const exportCodes = defineTable('invoicing_export_codes', {
 })
 
 /** Every file taken, with its fingerprint, so taking a closed range again can be shown to give the same file (rule E-09). */
+const EXPORT_CADENCES = ['weekly', 'monthly'] as const
+const EXPORT_PERIODS = ['last-week', 'last-month'] as const
+
+/** A profile's export sent by itself (IE-30), Reports' cadence shape; `next_due_at` is the one claim on a slot. */
+export const exportSchedules = defineTable('invoicing_export_schedules', {
+  id: col.id(),
+  profileId: col.ref('invoicing_export_profiles'),
+  cadence: col.internal(text('cadence', { enum: EXPORT_CADENCES }).notNull()),
+  onDay: col.internal(integer('on_day').notNull()),
+  sendAt: col.internal(text('send_at').notNull()),
+  periodRule: col.internal(text('period_rule', { enum: EXPORT_PERIODS }).notNull()),
+  nextDueAt: col.timestamp('next_due_at'),
+  // An office's address, such as the union's finance office, never a person's own (IE-30).
+  sendTo: col.internal(text('send_to').notNull()),
+  onlyClosed: col.internal(integer('only_closed', { mode: 'boolean' }).notNull().default(true)),
+  pausedAt: col.timestamp('paused_at'),
+  createdBy: col.account('created_by', { role: 'actor', onMerge: 'alias', nullable: true }),
+  createdAt: col.createdAt(),
+  updatedAt: col.updatedAt(),
+}, {
+  id: 'ivh',
+  realm: 'operational',
+  subject: 'none',
+  extra: t => [
+    index('invoicing_export_schedules_due').on(t.nextDueAt),
+    index('invoicing_export_schedules_profile').on(t.profileId),
+    check('invoicing_export_schedules_cadence', sql`${t.cadence} IN ('weekly', 'monthly')`),
+    check('invoicing_export_schedules_period', sql`${t.periodRule} IN ('last-week', 'last-month')`),
+    check('invoicing_export_schedules_day', sql`(${t.cadence} = 'weekly' AND ${t.onDay} BETWEEN 1 AND 7) OR (${t.cadence} = 'monthly' AND ${t.onDay} BETWEEN 1 AND 28)`),
+    check('invoicing_export_schedules_send_at', sql`${t.sendAt} GLOB '[0-2][0-9]:[0-5][0-9]'`),
+    check('invoicing_export_schedules_send_to', sql`length(${t.sendTo}) BETWEEN 3 AND 254`),
+  ],
+})
+
 export const exportRuns = defineTable('invoicing_export_runs', {
   id: col.id(),
   profileId: col.ref('invoicing_export_profiles'),
@@ -81,6 +115,8 @@ export const exportRuns = defineTable('invoicing_export_runs', {
   mapVersion: col.internal(text('map_version').notNull()),
   sha256: col.internal(text('sha256').notNull()),
   fileId: col.ref('core_files', { nullable: true }),
+  // Set when a schedule took the run (IE-30); a plain id, as the run is append-only.
+  scheduleId: col.internal(text('schedule_id')),
   by: col.account('by', { role: 'actor', onMerge: 'alias', nullable: true }),
   createdAt: col.createdAt(),
 }, {
@@ -325,4 +361,4 @@ export const reminders = defineTable('invoicing_reminders', {
   ],
 })
 
-export const tables = { series, parties, invoices, lines, allocations, reminders, exportProfiles, exportCodes, exportRuns }
+export const tables = { series, parties, invoices, lines, allocations, reminders, exportProfiles, exportCodes, exportRuns, exportSchedules }

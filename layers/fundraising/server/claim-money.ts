@@ -6,7 +6,8 @@ import { all, nowMs, ownRecordExempt, refuse, today, type Actor, type UnitView }
 import { postEntries, type EntryInput } from '#modules/finance'
 import { recordReceived, type OwnerEntry, type Part } from '#modules/payments'
 import { apportion } from './claim-lines'
-import { requireClaim, STALE, type Claim } from './claims'
+import { requireClaim, requireSmallUnchanged, STALE, type Claim } from './claims'
+import { submitSmallDonations } from './small-donations'
 
 export const submitFields = z.object({
   hmrcReference: z.string().trim().min(1).max(40), // not-policy: a submission reference's length
@@ -46,6 +47,7 @@ export async function submitClaim(unit: UnitView, actor: Actor, id: string, inpu
   const claim = await requireClaim(id, ['ready'])
   await secondPerson(actor, claim)
   await notAfterToday(input.submittedOn, 'submittedOn')
+  await requireSmallUnchanged(claim)
   const at = nowMs()
   unit.add({
     sql: `UPDATE fundraising_claims SET state = 'submitted', hmrc_reference = ?, submitted_on = ?, submitted_by = ?, updated_at = ? WHERE id = ? AND state = 'ready' AND NOT EXISTS (${STALE})`,
@@ -58,7 +60,8 @@ export async function submitClaim(unit: UnitView, actor: Actor, id: string, inpu
   const entries: EntryInput[] = (await taxByFund(id)).filter(f => f.taxMinor !== 0).map(f => ({ account: giftAidAccount(f.fundId), amountMinor: -f.taxMinor, productionId: f.productionId }))
   entries.push({ account: RECEIVABLE, amountMinor: claim.claimedMinor })
   await postEntries(unit, { key: `fundraising:claim:${id}:submitted`, source: { module: 'fundraising', type: 'claim', id }, kind: 'recognition', entries })
-  unit.audit({ action: 'state', ability: 'fundraising.claim.submit', record: ['fundraising.claim', id], detail: { to: 'submitted', claimedMinor: claim.claimedMinor } })
+  await submitSmallDonations(unit, claim, claim.smallDonations)
+  unit.audit({ action: 'state', ability: 'fundraising.claim.submit', record: ['fundraising.claim', id], detail: { to: 'submitted', claimedMinor: claim.claimedMinor, topupMinor: claim.smallDonations.topupMinor } })
 }
 
 /** HMRC paid: the bank side through Payments, and a shortfall or excess between the receivable and each fund's Gift Aid. */
@@ -66,7 +69,7 @@ export async function recordClaimPaid(unit: UnitView, actor: Actor, id: string, 
   const claim = await requireClaim(id, ['submitted'])
   await secondPerson(actor, claim)
   await notAfterToday(input.paidOn, 'paidOn')
-  const difference = claim.claimedMinor - input.paidMinor
+  const difference = claim.claimedMinor + claim.smallDonations.topupMinor - input.paidMinor
   if (difference && !input.reason) refuse('fundraising.claim.reason-needed', 'Say why HMRC paid a different amount.', { status: 422, fields: { reason: 'fundraising.claim.reason-needed' } }) // not-policy: HTTP status
   unit.add({
     sql: "UPDATE fundraising_claims SET state = 'paid', paid_on = ?, paid_minor = ?, note = coalesce(?, note), updated_at = ? WHERE id = ? AND state = 'submitted'",

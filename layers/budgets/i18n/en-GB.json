@@ -436,5 +436,19 @@
   "budgets.screens.award-states.accepted": "Accepted",
   "budgets.screens.award-states.declined": "Declined",
   "budgets.screens.award-states.withdrawn": "Withdrawn",
-  "budgets.screens.award-states.closed": "Closed"
+  "budgets.screens.award-states.closed": "Closed",
+  "budgets.licence-fee.due": "Licence fee: {kind}",
+  "budgets.licence-fee.estimated": "Licence fee: {kind}, estimated",
+  "budgets.licence-fee.kinds.deposit": "deposit",
+  "budgets.licence-fee.kinds.advance": "advance",
+  "budgets.licence-fee.kinds.flat": "flat fee",
+  "budgets.licence-fee.kinds.royalty": "royalty",
+  "budgets.licence-fee.kinds.materials-hire": "materials hire",
+  "budgets.licence-fee.kinds.other": "other",
+  "budgets.screens.claims.tax-code": "VAT",
+  "budgets.screens.claims.no-vat": "No VAT on the receipt",
+  "budgets.screens.claims.vat": "VAT on the receipt",
+  "budgets.screens.claims.vat-help": "Left empty, it is worked out at the rate from the amount.",
+  "budgets.records.claim": "Claims",
+  "budgets.records.budget": "Budgets"
 }

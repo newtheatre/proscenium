@@ -78,6 +78,8 @@ export default defineModule({
   points: {
     // BO-75: the selling module that issues a company's guests their tickets (part 4).
     'companies.guest-issuer': point({ kind: 'code', contract: 'guest-issuer' }),
+    // CO-14: the room bookings a hire is for. Spaces contributes it; with none, a hire stands on its calls (E3).
+    'companies.hire-source': point({ kind: 'code', contract: 'hire-source' }),
     // BC-41: notes on a settlement from modules that fund a company, such as Budgets' awards.
     'companies.settlement-note': point({ kind: 'code', contract: 'settlement-note' }),
     // A block of another module's own on an engagement's page, such as Festival's information (FE-26).
@@ -104,6 +106,10 @@ export default defineModule({
   },
 
   contributes: {
+    // G7: erasing a private hirer anonymises the company standing for them.
+    'core.erasure-handler': [{ id: 'companies.private-hirers', file: 'private-hirers' }],
+    // G3: a linked production's company name says the company's renames overwrite it.
+    'core.field-note': [{ id: 'companies.company-name', file: 'company-name' }],
     // A space's calls on a festival venue-day sheet (Festival part 4).
     'festival.sheet-section': [{ id: 'companies.calls', file: 'calls' }],
     'core.navigation': [

@@ -15,7 +15,7 @@ export default defineModule({
   manifest: 1,
   since: '0.5.0',
   stability: 'experimental',
-  uses: ['forms', 'inventory'],
+  uses: ['forms', 'inventory', 'companies'],
   requires: ['occupancy'],
 
   // Part 6. Every setting holds one value for the whole theatre; a value that varies by purpose or
@@ -82,6 +82,8 @@ export default defineModule({
   },
 
   contributes: {
+    // CO-14: the room bookings a hire engagement is for.
+    'companies.hire-source': [{ id: 'spaces.bookings', file: 'bookings' }],
     // Set-up screens are Admin tabs of the module, reached from the console through the cog.
     'core.navigation': [
       { id: 'spaces.bookables', menu: 'admin', group: 'modules', to: '/admin/modules/spaces/bookables', icon: 'i-lucide-door-open', ability: 'spaces.bookable.manage', order: 60 },

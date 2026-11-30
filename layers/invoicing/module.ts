@@ -32,6 +32,8 @@ export default defineModule({
     'pay.bank-details': setting.text({ unset: true, maxLength: 400, multiline: true, change, audience: 'staff' }),
     // How long the link on an invoice and its reminders works; a send after it lapses makes a new one.
     'pay.link-valid-for': setting.duration({ default: '180d', min: '30d', max: '730d', change, audience: 'staff' }),
+    // IE-12: the invoice page takes a card through Payments' online provider. Off by default, even with one set up.
+    'pay.online': setting.boolean({ default: false, change, audience: 'staff' }),
     // Off stops every scheduled reminder; one sent by hand still goes.
     'reminders.enabled': setting.boolean({ default: true, change, audience: 'staff' }),
     // Before the due date; nothing before it when 0d.
@@ -125,6 +127,15 @@ export default defineModule({
     ],
     // I-40: the receivable and payable agree with what is outstanding; and no profile leaves an account with entries uncoded.
     'core.health-check': [{ id: 'invoicing.ledger-agrees', file: 'ledger-agrees' }, { id: 'invoicing.unmapped-accounts', file: 'unmapped-accounts' }],
+    // Figures for Reports (spec 05): owed and overdue as a level, invoiced net of VAT as a sum.
+    'core.measure': ['outstanding', 'overdue', 'invoiced'].map(file => ({ id: `invoicing.${file}`, file })),
+    // A person's draft invoices go when they are erased (spec 05).
+    'core.erasure-handler': [{ id: 'invoicing', file: 'invoicing' }],
+    // The command palette's searches (spec 05).
+    'core.search-source': [
+      { id: 'invoicing.invoices', record: 'invoicing.invoice', ability: 'invoicing.invoice.view', route: '/api/invoicing/search/invoices', shells: ['console'] },
+      { id: 'invoicing.bills', record: 'invoicing.invoice', ability: 'invoicing.bill.view', route: '/api/invoicing/search/bills', shells: ['console'] },
+    ],
     'core.record-resolver': [{ id: 'invoicing.export-profile', file: 'export-profile' }, { id: 'invoicing.invoice', file: 'invoice' }, { id: 'invoicing.series', file: 'series' }],
     // Money received against an invoice: the receivable is credited and the payment allocated (I-20, I-21).
     'payments.settlement': [{ id: 'invoicing' }],

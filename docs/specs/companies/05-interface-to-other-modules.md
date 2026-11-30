@@ -49,7 +49,7 @@ For modules that list `companies` in `requires`. None of this round's specs does
 | --- | --- | --- | --- |
 | `companies.engagement-panel` | code | `{ id, label, order, appliesTo(engagement), read(engagement), component }`, where `read` gives the component its data once Companies has checked the viewer; shown on the contact's engagement page and the staff engagement page | Festival ("Festival information"), Productions (tasks, show reports) |
 | `companies.guest-issuer` | code | `{ hold(unit, performanceId, places, label) -> holdRef, issue(unit, holdRef, accountId, places) -> orderRef, withdraw(unit, orderRef), release(unit, holdRef, places) }` | Box office (new contribution, BO-75; `issue` built with CO-04, the rest with CO-26 and CO-27) |
-| `companies.hire-source` | code | `{ bookingsFor(engagementId) -> [{ bookingId, spaceId, startsAt, endsAt, state }] }`; also says whether a booking may be linked | Spaces (amendment; part 9, Q4) |
+| `companies.hire-source` | code | `{ bookings(ids) -> [{ bookingId, spaceId, place, title, startsAt, endsAt, state }], linkable(text, actor), mayLink(bookingId, actor) }`; Companies keeps which hire each booking is for (as built, 12-build-notes) | Spaces (amendment; part 9, Q4) |
 | `companies.settlement-note` | code | `{ id, lines(engagement) -> [{ label, amountMinor, currency, link }] }`; read only, never posted | Budgets (awards) |
 | `companies.settlement-charge` | code | `{ key, lines(engagement) -> [{ key, label, amountMinor, currency, sourceRef }], entries(unit, line) }`; the contributor posts the income side on its own accounts | Inventory (kit hire, later) |
 
@@ -169,7 +169,7 @@ Slot notices on publishing a season are Programme planning's, not these.
 | With | Need | Proposed |
 | --- | --- | --- |
 | Box office (built) | Contribute to `companies.guest-issuer` | BO-75, through the Integration thread |
-| Spaces (spec, unbuilt) | Contribute to `companies.hire-source`; treat calls as blockers | Part 9, Q4 |
+| Spaces | Contributes to `companies.hire-source` (built); treat calls as blockers (later) | Part 9, Q4 |
 | Core | `setProductionCompanyName` service | C-68, asked of Festival-ready changes |
 | Foundations | Register the 13 prefixes and CO as a story prefix | Integration thread |
 

@@ -36,6 +36,7 @@ import approvePost from '../../server/api/budgets/claims/[id]/approve.post'
 import returnPost from '../../server/api/budgets/claims/[id]/return.post'
 import declinePost from '../../server/api/budgets/claims/[id]/decline.post'
 import voidPost from '../../server/api/budgets/claims/[id]/void.post'
+import choicesGet from '../../server/api/budgets/claims/choices.get'
 
 const handle = server({
   'POST /api/budgets/budgets': budgetsPost,
@@ -62,6 +63,7 @@ const handle = server({
   'POST /api/budgets/claims/:id/return': returnPost,
   'POST /api/budgets/claims/:id/decline': declinePost,
   'POST /api/budgets/claims/:id/void': voidPost,
+  'GET /api/budgets/claims/choices': choicesGet,
 })
 
 const NOV_24 = Date.UTC(2026, 10, 24, 12)
@@ -345,5 +347,47 @@ describe('a budget with claims open, and erasure', () => {
     await inContext(() => eraseAccount(claimant.accountId!))
     expect(await rows('SELECT claimant_id, title FROM budgets_claims WHERE id = ?', draft)).toEqual([{ claimant_id: null, title: '' }])
     expect(await rows('SELECT description FROM budgets_claim_items WHERE claim_id = ?', draft)).toEqual([{ description: '' }])
+  })
+})
+
+// Last in the file: it registers the theatre for VAT.
+describe('VAT on claim items (BC-45)', () => {
+  it('takes no tax code until the theatre is registered, then reclaims the VAT and counts the net', async () => {
+    const { budgetId, lineId, holder } = await approvedBudget()
+    const claimant = await member()
+    const { claimId: draft } = await claimWith(claimant, [], { submit: false })
+    expect((await req('POST', `/api/budgets/claims/${draft}/items`, item(lineId, 1_200, { taxCode: 'standard' }), claimant)).body.code).toBe('budgets.claim.vat-off')
+    expect((await ok('GET', '/api/budgets/claims/choices', undefined, claimant)).taxCodes).toEqual([])
+    await inContext(async () => {
+      const unit = createUnit()
+      await changeSetting(unit.view(), 'finance.tax.number', 'GB123456789', { reason: 'test', confirm: true })
+      await unit.commit()
+      const second = createUnit()
+      await changeSetting(second.view(), 'finance.tax.registered', true, { reason: 'test', confirm: true })
+      await second.commit()
+    })
+    expect((await ok('GET', '/api/budgets/claims/choices', undefined, claimant)).taxCodes).toContainEqual(expect.objectContaining({ code: 'standard', rateBp: 2000 }))
+    expect((await req('POST', `/api/budgets/claims/${draft}/items`, item(lineId, 1_200, { taxCode: 'standard', taxMinor: 300 }), claimant)).body.code).toBe('budgets.claim.tax-over')
+
+    const { claimId, itemIds } = await claimWith(claimant, [item(lineId, 1_200, { taxCode: 'standard' }), item(lineId, 1_200, { taxCode: 'standard', taxMinor: 199 }), item(lineId, 600, { taxCode: 'zero' })])
+    const { claim, items } = await view(claimId, holder)
+    expect(items.map((i: { taxCode: string, taxMinor: number }) => [i.taxCode, i.taxMinor])).toEqual([['standard', 200], ['standard', 199], ['zero', 0]])
+    expect((await figures(budgetId, lineId)).pendingMinor).toBe(1_000 + 1_001 + 600)
+    const decided = [{ id: itemIds[0], lineId, approvedMinor: 1_200 }, { id: itemIds[1], lineId, approvedMinor: 600, partReason: 'Half was for another show' }, { id: itemIds[2], lineId, approvedMinor: 600 }]
+    await ok('POST', `/api/budgets/claims/${claimId}/approve`, { version: claim.version, items: decided }, holder)
+
+    const entries = await rows<{ amount_minor: number, tax_code: string, tax_minor: number, system_key: string | null }>(
+      `SELECT e.amount_minor, e.tax_code, e.tax_minor, a.system_key FROM finance_entries e JOIN finance_accounts a ON a.id = e.account_id
+        WHERE e.posting_id = (SELECT expense_posting_id FROM budgets_claims WHERE id = ?) ORDER BY a.system_key, e.amount_minor`, claimId)
+    expect(entries).toEqual([
+      { amount_minor: -2_400, tax_code: 'none', tax_minor: 0, system_key: 'budgets.claims-payable' },
+      { amount_minor: 501, tax_code: 'standard', tax_minor: 99, system_key: 'budgets.expenses' },
+      { amount_minor: 600, tax_code: 'zero', tax_minor: 0, system_key: 'budgets.expenses' },
+      { amount_minor: 1_000, tax_code: 'standard', tax_minor: 200, system_key: 'budgets.expenses' },
+      { amount_minor: 99, tax_code: 'none', tax_minor: 0, system_key: 'finance.vat-input' },
+      { amount_minor: 200, tax_code: 'none', tax_minor: 0, system_key: 'finance.vat-input' },
+    ])
+    expect((await figures(budgetId, lineId)).actualMinor).toBe(2_101)
+    expect((await view(claimId, claimant)).claim.approvedMinor).toBe(2_400)
   })
 })

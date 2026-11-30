@@ -18,6 +18,8 @@ export interface ClaimItem {
   noReceiptReason: string | null
   approvedMinor: number | null
   partReason: string | null
+  taxCode: string
+  taxMinor: number
   receipts: ClaimReceipt[]
 }
 export interface ClaimEvent { action: string, by: string | null, byName: string | null, at: number, amountMinor?: number | null, note?: string | null }

@@ -72,6 +72,8 @@ export default defineModule({
     // FS-4: archiving a season archives its festival.
     listens: {
       'core.season.archived': 'season-archived',
+      // FS-2: a with-plan festival opens when its season's programme is published.
+      'programme-planning.plan.published': 'open-with-plan',
       // PL-5: planners told of a change to a starred performance.
       'core.performance.rescheduled': 'tell-planners',
       'core.performance.moved': 'tell-planners',
@@ -117,6 +119,7 @@ export default defineModule({
     'public-site.menu': [{ id: 'festival.site', file: 'site' }],
     'public-site.production-address': [{ id: 'festival.site', file: 'site' }],
     'public-site.venue-section': [{ id: 'festival.site', file: 'site' }],
+    'public-site.venue-mark': [{ id: 'festival.site', file: 'site' }],
     // A2: My works, only for an artist with a linked work; erasure keeps the name and drops the link (WK-9).
     'core.account-section': [
       { id: 'festival.works-mine', target: 'account' as const, side: 'members' as const, ability: 'signed-in', component: 'FestivalMyWorks', order: 38, to: '/account/works', icon: 'i-lucide-frame', count: 'festival.works-mine', hideEmpty: true },

@@ -2,7 +2,7 @@
 // budgets for a production, a department and year, a season or a general purpose, approved by someone
 // other than who proposed them, with spent read from Finance; spending requests, expense claims and
 // funding awards to companies.
-import { ability, defineAbilities, defineFacts, defineModule, defineRecords, defineSettingRules, defineSettings, event, factDecl, point, setting, task } from '#kit'
+import { ability, defineAbilities, defineFacts, defineModule, defineRecords, defineSettingRules, defineSettings, event, factDecl, job, point, setting, task } from '#kit'
 import { z } from 'zod'
 import { tables } from './server/db/schema'
 
@@ -15,7 +15,8 @@ export default defineModule({
   requires: ['finance'],
   // Claims are paid through Payments' outgoing payments when it is on; without it they are paid outside the app.
   // Bills charge budget lines through Invoices' cost coding when it is on.
-  uses: ['payments', 'invoicing', 'companies'],
+  // A production's licence fees become commitments on its budget when Productions is on (BC-18).
+  uses: ['payments', 'invoicing', 'companies', 'productions'],
 
   records: defineRecords('budgets', {
     'budget': { table: 'budgets_budgets' },
@@ -97,6 +98,11 @@ export default defineModule({
 
   tables,
 
+  jobs: {
+    // BC-18: a licence fee waiting for its production's approved budget, deferring until there is one.
+    'budgets.licence-fee': job({ payload: z.object({ eventId: z.string() }) }),
+  },
+
   points: {
     // BC-39: who acts for an award's company, answered by Companies.
     'budgets.award-company': point({ kind: 'code', contract: 'award-company' }),
@@ -117,6 +123,8 @@ export default defineModule({
       // A decision moves spent or committed: tell holders when a line goes over budget (BC-34).
       'budgets.claim.decided': 'over-budget',
       'budgets.request.decided': 'over-budget',
+      'productions.licence.fee-due': 'licence-fee',
+      'productions.licence.fee-withdrawn': 'licence-fee',
     },
   },
 
@@ -129,6 +137,11 @@ export default defineModule({
     'core.record-tab': [{ id: 'budgets.production', record: 'core.production', ability: 'budgets.budget.view', component: 'BudgetsProductionTab', order: 40 }],
     'core.record-fact': [{ id: 'budgets.production', record: 'core.production', ability: 'budgets.budget.view', component: 'BudgetsProductionFact', order: 40 }],
     'core.erasure-handler': [{ id: 'budgets', file: 'budgets' }],
+    // The command palette's searches (spec 05).
+    'core.search-source': [
+      { id: 'budgets.claims', record: 'budgets.claim', ability: 'budgets.claim.view-all', route: '/api/budgets/search/claims', shells: ['console'] },
+      { id: 'budgets.budgets', record: 'budgets.budget', ability: 'budgets.budget.view', route: '/api/budgets/search/budgets', shells: ['console'] },
+    ],
     'core.record-resolver': [{ id: 'budgets.budget', file: 'budget' }, { id: 'budgets.line', file: 'line' }, { id: 'budgets.category', file: 'category' }, { id: 'budgets.request', file: 'request' }, { id: 'budgets.claim', file: 'claim' }, { id: 'budgets.award', file: 'award' }],
     // Receipts: images and PDFs on an item, read by its claimant and its approvers (BC-19, BC-21).
     'core.file-slot': [{ id: 'budgets.receipt', owner: 'budgets.claim-item', ability: 'budgets.claim.view-all', many: true, accepts: ['png' as const, 'jpeg' as const, 'webp' as const, 'pdf' as const], limit: 'core.files.document-limit', access: 'record' as const, textClass: 'personal' as const, clean: true }],
