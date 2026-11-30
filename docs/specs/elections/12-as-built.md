@@ -210,7 +210,7 @@ The gate's screens use the kit's page types, and every refusal a voter or candid
 
 ### Still to come
 
-The four-step wizard for screen 13 (electorate and register mode, contests and officials as steps), the register tab (14c), challenges, making final and voiding on the results tab, the elections index (screen 1), nominating someone else and answering a request (screens 4 and 5), the count stages page (screen 10), the meeting desk (screen 15), reordering contests by drag and drop, and notices (EL-22) with the first-release stories.
+The four-step wizard for screen 13 (electorate and register mode, contests and officials as steps), the register tab (14c), making a result final by hand on the results tab, the elections index (screen 1), nominating someone else and answering a request (screens 4 and 5), the count stages page (screen 10), the meeting desk (screen 15), and reordering contests by drag and drop. Notices came with EL-22 and challenges with EL-25 (below).
 
 ## Notices at each stage (EL-22)
 
@@ -236,3 +236,20 @@ A notice to many people goes through the job `elections.send-notices` (bulk lane
 - **A decision is two types.** Notice wording has no conditions, so the spec's `elections.nomination-decided` is `elections.nomination-valid` and `elections.nomination-rejected`.
 - **Support and acceptance requests are not here yet.** `elections.support-requested` and `elections.nomination-accept` land with nominating someone else and supporters (EL-12, EL-13).
 - **A paper handed over at a meeting sends no confirmation.** The person is in the room; only an online paper does.
+
+## Challenges (EL-25)
+
+**Who and when (D3).** While a result is provisional and its window (`challenge_for_seconds` from declaration) is open, someone who voted in the election, or a valid candidate in it, may challenge it: `POST /api/elections/results/:id/challenge` with `text`. The result's `challenges_open` goes up by one, guarded on the window. The returning officers are told by `elections.challenged` (inbox and email), with the challenger's name and words. The log keeps `challenged` with the number open, and the audit entry has the challenger as its subject, never the words. The results route answers `mayChallenge`, and each result its `challengesOpen` and, while provisional, `challengeUntil`. The public results page shows "Challenge this result" while both allow it.
+
+**Answers (D4).** `POST /api/elections/results/:id/answer` with `answer` and a `reason` (needed for a recount or setting aside), for `elections.election.run`. A changed number of open challenges refuses with `elections.challenge.changed`, so the officer sees every challenge they answer.
+- **Dismiss** clears the open challenges and logs `challenge-dismissed`; the task makes the result final once the window has also passed.
+- **Recount** counts the contest again. The count is allowed after declaration only for a challenged result, or one set aside with nothing in its place. If the outcome is the same, the challenges are answered and the result stands. If it differs, the result is set aside with the reason and the new one is declared in the same unit, with a fresh window. A tie the recount meets is drawn as before, then the officer recounts again.
+- **Set aside** makes the result void with the reason, which shows beside it; the log keeps `voided`. A recount of the set-aside result later declares the contest again; otherwise the election goes final without it, and a new election is the remedy.
+
+On the results tab (14e) the officer sees each result's open challenges with "Answer the challenge", and "Recount" on a result set aside with nothing in its place.
+
+### Where this differs
+
+- **One answer covers every open challenge on a result.** There is no table of challenges (the words live only in the officer's inbox), so dismissing answers them all, and the challengers are not told the answer by the app.
+- **Dismissing does not make the result final at once** when the window has passed; the five-minute task does, at its next run.
+- **A result declared again by a recount sends no new notice.** The results notice goes once per election (EL-22).
