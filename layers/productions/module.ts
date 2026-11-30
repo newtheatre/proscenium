@@ -16,7 +16,7 @@ export default defineModule({
   stability: 'experimental',
   switchable: true,
   // Its team are groups Availability can plan for, when Availability is on (part 4).
-  uses: ['box-office', 'front-of-house', 'availability', 'governance'],
+  uses: ['box-office', 'front-of-house', 'availability', 'governance', 'rehearsals'],
 
   // Part 6. Every number is a proposed default for the workshops.
   settings: defineSettings('productions', {
@@ -115,6 +115,8 @@ export default defineModule({
       'productions.show-report.submitted': 'follow-reports',
       'governance.document.signed-off': 'follow-documents',
       'governance.document.lapsed': 'follow-documents',
+      'rehearsals.call.published': 'follow-calls',
+      'rehearsals.call.cancelled': 'follow-calls',
     },
   },
 

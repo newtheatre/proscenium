@@ -275,9 +275,15 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
 - As with `technical-manager`, the key is shared with other modules' presets (Spaces' and Festival's `committee-member`): the first module switched on makes the role, and a role of that key that already exists is kept as it is, so a later module's abilities are not added to it; an administrator adds them under Admin.
 - **Tests.** `layers/productions/tests/integration/presets.test.ts`.
 
+## Tasks closing from Rehearsals (PD-18)
+
+- The listener `follow-calls` closes tasks carrying `call:<kind slug>` when Rehearsals announces `rehearsals.call.published` for the production, with the call as the rule's source.
+- `rehearsals.call.cancelled` now says `kindRemains`: whether another call of that kind for the production still stands (published or done), worked out by Rehearsals, which owns the calls. Only when none stands does the listener reopen what the rule closed. A task someone reopened by hand waits for the next published call.
+- Rehearsals is a soft dependency (`uses`): with it off a `call:` task shows as not available and never closes.
+- **Tests.** `layers/productions/tests/integration/tasks.test.ts` and Rehearsals' `gate.test.ts`.
+
 ## Not built yet
 
-- PD-18's closing from Rehearsals.
 - Reminders for returns and materials due back, and
   overdue materials on the health check (PD-25). The `productions.licensing-return` report (PD-26)
   waits on Reports' `reports.report` point.

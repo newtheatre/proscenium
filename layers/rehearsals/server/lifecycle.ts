@@ -65,7 +65,9 @@ export async function closeProduction(unit: UnitView, productionId: string): Pro
   unit.add(sql`UPDATE rehearsals_calls SET state = 'cancelled', cancel_note = ${PRODUCTION_CANCELLED}, cancelled_at = ${at}, version = version + 1, updated_at = ${at}
     WHERE state IN ('draft', 'published') AND starts_at > ${at} AND id IN (SELECT value FROM json_each(${ids(calls.map(c => c.id))}))`)
   for (const c of calls) await giveUpRoom(unit, c.id, null)
-  if (published.length) unit.announce('rehearsals.call.cancelled', published.map(c => ({ payload: { callId: c.id, productionId, kindSlug: c.kind_slug }, record: ['rehearsals.call', c.id] as const })))
+  const standing = new Set((await all<{ slug: string }>(`SELECT DISTINCT t.slug FROM rehearsals_calls c JOIN core_terms t ON t.id = c.kind_term_id
+    WHERE c.production_id = ? AND (c.state = 'done' OR (c.state = 'published' AND c.starts_at <= ?))`, productionId, at)).map(r => r.slug))
+  if (published.length) unit.announce('rehearsals.call.cancelled', published.map(c => ({ payload: { callId: c.id, productionId, kindSlug: c.kind_slug, kindRemains: standing.has(c.kind_slug) }, record: ['rehearsals.call', c.id] as const })))
   if (told.size) {
     const words = (await callTexts([published[0]!.id])).get(published[0]!.id)!.words
     await notify(unit, 'rehearsals.production.cancelled', {

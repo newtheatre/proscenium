@@ -146,5 +146,11 @@ FE-35 to FE-38, with TT-10 to TT-13 (29 November 2026).
 
 FE-26 (29 November 2026). Companies now declares `companies.engagement-panel` and Festival answers it with `festival.information`, so Festival `uses` Companies. An engagement whose season (its production's, else its own) has a festival that is not archived shows a Festival information section: the festival's name and days with their labels, the act's own performances in order with their spaces (a cancelled one marked), the visitor information, and a link to the public timetable once the festival is announced. It shows on Your engagement for the company's contacts and on the staff engagement page's Overview. Companies checks the viewer before Festival's part is read.
 
-- **Not yet.** The map: the `festival.map` file slot (data model, part 3) is not built, so the panel has no map until it is.
+- **The map.** The panel shows the festival map when there is one (below).
 - **Tests.** `layers/festival/tests/integration/engagement-panel.test.ts`: the days, slots in order with the cancelled one marked, and the information; nothing on an engagement outside a festival; a stranger refused.
+
+## The festival map (part 3; 30 November 2026)
+
+- **The slot.** `festival.map` holds one public image (PNG, JPEG or WebP, up to `core.files.image-limit`) owned by the festival, uploaded by holders of `festival.festival.manage` on its season. A new map sets the earlier one aside.
+- **Putting it up.** The festival page has a Map section: choose an image, describe it (required, as a work's image is), then "Use this map" uploads it, waits for the file check and puts it to use (`PUT /api/festival/festivals/<id>/map` with the file id; `festival.map.undescribed` refuses one with no description). "Take the map down" detaches it (`DELETE`). An archived festival's map cannot change.
+- **Where it shows.** On the festival's home page below the visitor information (FE-11), and on a festival act's engagement panel (FE-26), opening full size.
