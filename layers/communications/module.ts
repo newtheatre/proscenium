@@ -92,6 +92,14 @@ export default defineModule({
     // Notices scheduled or going out, on the console home of whoever may read them.
     'core.home-card': [{ id: 'communications.going-out', home: 'console', ability: 'communications.campaign.read', component: 'CommunicationsGoingOutCard', urgency: 'info', count: 'communications.going-out' }],
     'core.count': [{ id: 'communications.going-out', file: 'going-out' }],
+    // COM-23: notices that stopped moving, lists that cannot work as set up, confirmations not arriving.
+    'core.health-check': [
+      { id: 'communications.campaigns-stuck', file: 'campaigns-stuck' },
+      { id: 'communications.lists', file: 'lists' },
+      { id: 'communications.confirmations', file: 'confirmations' },
+    ],
+    // A notice still to go out about a performance being cancelled, rescheduled or moved.
+    'core.change-impact': [{ id: 'communications.notices', file: 'notices' }],
     'communications.audience-source': [
       { id: 'communications.list-subscribers', file: 'list-subscribers' },
       { id: 'communications.production-team', file: 'production-team' },

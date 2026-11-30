@@ -5,7 +5,7 @@ import { useDb, type Breakdown, type MeasureQuery, type MeasureRow } from '#kit'
 import { isPerformanceBreakdown, keyColumn, measuredPerformances } from '#modules/core'
 import { performanceTotals, type PerformanceTotal } from '#modules/finance'
 
-export const PERFORMANCE_KEYS: Breakdown[] = ['performance', 'production', 'season', 'venue', 'space', 'day', 'month']
+export const PERFORMANCE_KEYS: Breakdown[] = ['performance', 'production', 'season', 'collection', 'venue', 'space', 'day', 'month']
 export const TICKET_KEYS: Breakdown[] = [...PERFORMANCE_KEYS, 'box-office.ticket-type', 'box-office.channel']
 export const TICKET_FILTERS: Breakdown[] = ['box-office.ticket-type', 'box-office.channel']
 export const ABILITY = 'box-office.report.view'
@@ -70,10 +70,12 @@ export async function sumMoney(query: MeasureQuery, pick: (totals: PerformanceTo
   const performances = measuredPerformances(query, keys)
   if (!performances) return 'unsupported'
   const totals = await performanceTotals('box-office', sql`SELECT performance_id FROM (${performances})`)
-  const keyed = new Map<string, Record<string, string>>()
+  // A performance has several key sets when asked by collection: its money counts in each.
+  const keyed = new Map<string, Record<string, string>[]>()
   if (keys.length) {
     for (const row of await useDb().all<Record<string, unknown>>(performances)) {
-      keyed.set(String(row.performance_id), Object.fromEntries(keys.map(k => [k, row[keyColumn(k)] === null ? NONE : String(row[keyColumn(k)])])))
+      const id = String(row.performance_id)
+      keyed.set(id, [...keyed.get(id) ?? [], Object.fromEntries(keys.map(k => [k, row[keyColumn(k)] === null ? NONE : String(row[keyColumn(k)])]))])
     }
   }
   const byPerformance = new Map<string, PerformanceTotal[]>()
@@ -81,11 +83,12 @@ export async function sumMoney(query: MeasureQuery, pick: (totals: PerformanceTo
   const out = new Map<string, MeasureRow>()
   for (const group of byPerformance.values()) {
     const { performanceId, currency } = group[0]!
-    const rowKeys = keys.length ? keyed.get(performanceId) ?? {} : {}
-    const id = JSON.stringify([rowKeys, currency])
-    const row = out.get(id) ?? { keys: rowKeys, value: 0, currency }
-    row.value += pick(group)
-    out.set(id, row)
+    for (const rowKeys of keys.length ? keyed.get(performanceId) ?? [] : [{}]) {
+      const id = JSON.stringify([rowKeys, currency])
+      const row = out.get(id) ?? { keys: rowKeys, value: 0, currency }
+      row.value += pick(group)
+      out.set(id, row)
+    }
   }
   return { rows: [...out.values()] }
 }

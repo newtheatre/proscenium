@@ -66,6 +66,8 @@ Exported from the module's services file. A module that calls them lists `forms`
 | `fieldColumns(slot)` | The questions of the forms in a slot as column descriptions, so a host's list and export can include them | Nothing |
 | `withdrawResponses(unit, subject, reason)` | Adds statements that withdraw the responses about a record, for example when an order is cancelled | Through the unit |
 | `responseStatus(responseId)` | State, stage kind and the status wording the submitter sees | Nothing |
+| `closeSlotForms(unit, { slot, subjectId, at })` | The host's record has closed: each form attached to it closes at `at`, unless it had already closed. Front of house calls it when a crew call closes (CC2) | Through the unit |
+| `reopenSlotForms(unit, { slot, subjectId, at })` | The host's record has opened again: a form attached to it whose closing date has passed takes answers again | Through the unit |
 
 `addResponse` fails the whole unit, by database constraint, if the cap is reached, a limited option is full or the person already has a response where one each is allowed. The host learns which from one shared helper, as the paper requires for constraint violations.
 

@@ -6,7 +6,7 @@ import type { MyListsView } from '../../../shared/views'
 
 const { t } = useT()
 const { data, status, error, refresh } = await useAPI<MyListsView>('/api/communications/mine', { key: 'communications:mine' })
-const { busy, isOn, toggle, leaveAddress } = useMyLists()
+const { busy, isOn, describe, toggle, leaveAddress } = useMyLists()
 </script>
 
 <template>
@@ -42,7 +42,7 @@ const { busy, isOn, toggle, leaveAddress } = useMyLists()
               :key="line.listId"
               icon="i-lucide-mail"
               :name="line.name"
-              :description="(isOn(line) ? line.description : line.wording ?? line.description) ?? undefined"
+              :description="describe(line)"
             >
               <USwitch
                 :model-value="isOn(line)"

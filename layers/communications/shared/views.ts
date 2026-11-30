@@ -76,6 +76,8 @@ export interface MyListLine {
   state: SubscriptionState | null
   /** False for a staff-only list the person is on: it can be left here, not joined. */
   canJoin: boolean
+  /** On because of who they are (an automatic list): the switch opts out and back in. */
+  automatic: boolean
 }
 
 /** A list joined signed out with an address now verified on the account. */

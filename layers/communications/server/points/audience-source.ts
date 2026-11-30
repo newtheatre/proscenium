@@ -31,4 +31,6 @@ export interface AudienceSource {
   count: (params: AudienceParams) => Promise<number>
   /** A page at a time, stable for the length of a snapshot; `cursor` is null for the first page. */
   page: (params: AudienceParams, cursor: string | null) => Promise<AudiencePage>
+  /** Whether one account is among those chosen (My account's automatic lists); without it, Communications pages through. */
+  includes?: (params: AudienceParams, accountId: string) => Promise<boolean>
 }
