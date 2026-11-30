@@ -237,7 +237,7 @@ const summary = computed(() => {
     { label: t('core.production.facts.run'), value: first && last ? span(first.startsAt, last.startsAt) : t('core.productions.no-dates') },
     // The venue only when the run plays in more than one.
     { label: t('core.productions.columns.next'), value: next ? (oneVenue.value ? dateTime(next.startsAt) : `${dateTime(next.startsAt)}, ${venueName(next.venueId)}`) : t('core.productions.none-to-come') },
-    { label: t('core.productions.season'), value: data.value?.options.seasons.find(s => s.id === p.seasonId)?.name ?? t('core.production.facts.no-season') },
+    { label: t('core.productions.season'), value: data.value?.options.seasons.find(s => s.id === p.seasonId)?.name ?? t('core.production.facts.no-season'), to: p.seasonId ? `/console/programme/seasons/${p.seasonId}` : undefined },
     { label: t('core.production.facts.performances'), value: cancelled ? t('core.production.facts.with-cancelled', { running: running.value.length, cancelled }) : String(running.value.length) },
   ]
 })
@@ -334,6 +334,7 @@ const openTab = (tab: string) => navigateTo({ query: { ...route.query, tab } }, 
                 v-for="p in comingUp"
                 :key="p.id"
                 icon="i-lucide-calendar"
+                :to="`/console/programme/performances/${p.id}`"
                 :name="dateTime(p.startsAt)"
                 :description="[venueName(p.venueId), p.label].filter(Boolean).join(', ')"
               >
