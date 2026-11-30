@@ -5,7 +5,7 @@ import type { DropdownMenuItem } from '@nuxt/ui'
 import type { Kind, StartingKind } from '../../../../../shared/setup'
 
 const { t } = useT()
-const { data, status, error, refresh } = await useAPI<{ kinds: Kind[], starting: StartingKind[] }>('/api/inventory/inspection-kinds', { key: 'inventory:kinds' })
+const { data, status, error, refresh } = await useAPI<{ kinds: Kind[], starting: StartingKind[], requirementChoices: { options: { value: string, label: string }[], labels: Record<string, string> } }>('/api/inventory/inspection-kinds', { key: 'inventory:kinds' })
 const { refusal, setArchived, start } = useInventorySetup('/api/inventory/inspection-kinds', refresh)
 const active = computed(() => (data.value?.kinds ?? []).filter(k => k.state === 'active'))
 const archived = computed(() => (data.value?.kinds ?? []).filter(k => k.state === 'archived'))
@@ -135,6 +135,7 @@ const actions = (k: Kind): DropdownMenuItem[][] => [
     <InventoryKindForm
       v-model:open="open"
       :kind="editing"
+      :requirement-choices="data?.requirementChoices ?? null"
       @saved="refresh()"
     />
   </PageFrame>

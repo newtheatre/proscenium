@@ -5,6 +5,9 @@ import { operatingDayOf } from '#modules/core'
 import { STARTING_DEPARTMENTS, type Category, type Department } from '../shared/setup'
 import type { CategoryInput, DepartmentInput } from './inputs'
 
+/** K1 and N5's picker: anything a module can judge about a person, except the access scheme, which is about seats. */
+export const offeredForKit = (source: string): boolean => source !== 'core.access-scheme'
+
 type ListState = Department['state']
 
 interface DepartmentRow { id: string, name: string, tag_prefix: string, next_tag_number: number, lends_to: Department['lendsTo'], guidance: string | null, contact: string | null, requirements: string | null, state: ListState, categories: number | null }

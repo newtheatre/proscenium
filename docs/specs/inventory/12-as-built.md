@@ -24,7 +24,7 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **Categories (N1, I8).** A category keeps its department for life, so grants on a department stay true. Putting an inspection kind on a category writes a due for every individual item in it, due on today's operating day; taking it off deletes the dues never inspected and keeps the rest as not applying. Taking a kind off and putting it back makes it apply to every item again. Archiving refuses while the category holds any item not disposed of, naming the count.
 - **Inspection kinds (N7, N10).** Changing the interval rewrites, in one statement, the next due date of every applying due whose last inspection was a pass, as that pass's date plus the new interval; recorded inspections keep theirs. Archiving a kind keeps the categories' links to it, hidden while archived, so restoring brings it back where it was.
 - **Locations (I5, I8).** Four levels at most, checked on the statement with a recursive query, as is never moving a location inside itself. A space is chosen within its venue. Archiving refuses while any item not disposed of is kept there (home or current) or an active location is inside it. Drag and drop for the tree is not built yet: a location is moved by choosing what it is inside.
-- **Requirements** (departments' and categories' training needs, K1, and inspectors' requirements, N5) are stored and kept on save but not yet edited on screen; they wait for a picker over `core.requirement`.
+- **Requirements** (departments' and categories' training needs, K1, and inspectors' requirements, N5) are edited on screen since 30 November (below).
 
 ## Items (INV-10 to INV-16), 24 November 2026
 
@@ -135,3 +135,11 @@ Integration tests: `layers/inventory/tests/integration/bookable-kit.test.ts` (I-
 - **Recording with one.** Where the kind's `certificate` rule is not `none`, the record dialog and the session take a file. The result is written first and the file is uploaded to it after; a file that fails to upload is said in the toast and the result stands. In a session the certificate is given once and uploaded to each result recorded with it.
 - **Shown and added later.** The item's results carry `certificate` (its address and name, once the file is ready), shown as a "Certificate" link beside the result. A result without one, of a kind whose rule is not `none`, has "Add certificate" in its menu.
 - **Departure:** `required` is enforced by the dialog and the session, which will not save without a file, not at the write. The file needs the inspection to exist before it can be uploaded, so the route cannot refuse a result for lacking one.
+
+## Requirements on screen (K1, N5), 30 November 2026
+
+- **Who may borrow, who may inspect.** The department and category windows gain "Who may borrow", and the inspection kind window "Who may inspect": a multiple choice over what the switched-on modules can judge about a person, except the access scheme. The departments and inspection kinds routes answer `requirementChoices` from the kit's `requirements.choices`, with labels for references already stored, so one whose module is now off is still named and kept. Lending and recording already checked them.
+- **Not yet:** an item's own requirements, which the item form (a `PageForm`) has no field kind for; they are kept on save as before.
+
+Integration test: `layers/inventory/tests/integration/setup.test.ts` (requirements).
+

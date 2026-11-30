@@ -4,26 +4,27 @@
 import { LENDS_TO } from '../../shared/states'
 import type { Department } from '../../shared/setup'
 
-const props = defineProps<{ department: Department | null }>()
+const props = defineProps<{ department: Department | null, requirementChoices: { options: { value: string, label: string }[], labels: Record<string, string> } | null }>()
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ saved: [] }>()
 
 const { t } = useT()
 const { refusal, save } = useInventorySetup('/api/inventory/departments', () => emit('saved'))
-const blank = () => ({ name: '', tagPrefix: '', lendsTo: 'members' as Department['lendsTo'], guidance: '', contact: '' })
+const blank = () => ({ name: '', tagPrefix: '', lendsTo: 'members' as Department['lendsTo'], guidance: '', contact: '', requirements: [] as string[] })
 const form = ref(blank())
 const departmentForm = useFormRef('departmentForm')
+const { requirementItems } = useRequirementChoices()
 const lendsToItems = computed(() => LENDS_TO.map(v => ({ value: v, label: t(`inventory.departments.lends-to.${v}`) })))
 
 watch(open, (now) => {
   if (!now) return
   refusal.value = null
   const d = props.department
-  form.value = d ? { name: d.name, tagPrefix: d.tagPrefix, lendsTo: d.lendsTo, guidance: d.guidance ?? '', contact: d.contact ?? '' } : blank()
+  form.value = d ? { name: d.name, tagPrefix: d.tagPrefix, lendsTo: d.lendsTo, guidance: d.guidance ?? '', contact: d.contact ?? '', requirements: [...d.requirements] } : blank()
 }, { immediate: true })
 
 async function submit() {
-  const body = { ...form.value, name: form.value.name.trim(), tagPrefix: form.value.tagPrefix.trim().toUpperCase(), requirements: props.department?.requirements ?? [] }
+  const body = { ...form.value, name: form.value.name.trim(), tagPrefix: form.value.tagPrefix.trim().toUpperCase() }
   const done = t(props.department ? 'inventory.setup.saved' : 'inventory.departments.added', { name: body.name })
   if (await save(props.department?.id ?? null, body, done)) open.value = false
 }
@@ -92,6 +93,17 @@ async function submit() {
             v-model="form.guidance"
             maxlength="2000"
             :rows="3"
+          />
+        </UFormField>
+        <UFormField
+          v-if="requirementChoices && (requirementChoices.options.length || form.requirements.length)"
+          name="requirements"
+          :label="t('inventory.requirements.label')"
+          :help="t('inventory.requirements.department-help')"
+        >
+          <FieldRequirements
+            v-model="form.requirements"
+            :choices="requirementItems(requirementChoices, form.requirements)"
           />
         </UFormField>
       </UForm>
