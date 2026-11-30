@@ -71,7 +71,7 @@ Three scenarios with their sample sets and checks, tested in
 | Part | As built |
 | --- | --- |
 | `core.tonight` | Also makes tomorrow's performance at the same time (`tomorrow`), for the ticket the door turns away |
-| `box-office.sold-house` | A band, the theatre's own full-price ticket type (or a "Full price" one), a price, sales for both nights and 40 seats at most. 60% of tonight is booked through the import service as bookings made elsewhere: four reservations unpaid, one seat taken by a practice pass, the rest paid. Tomorrow has one paid booking whose code is `TMRW2345`. Sales open only where the store has a way to pay |
+| `box-office.sold-house` | A band, the theatre's own full-price ticket type (or a "Full price" one), a price, sales for both nights and 40 seats at most. 60% of tonight is booked through the import service as bookings made elsewhere: four reservations unpaid, one seat taken by a practice pass, the rest paid. The first two paid bookers are accepted on the access scheme, sharing with front of house on the night (a wheelchair user with a companion, and someone who needs things written down and an aisle seat), written by Identity's `acceptedForPractice`, which tells nobody, so Needs tonight lists them. Tomorrow has one paid booking whose code is `TMRW2345`. Sales open only where the store has a way to pay |
 | `box-office.door-scan` | Opens `/live/door/{tonight}`. Tasks: admit five tickets, find a booking by name and let them in, turn away tomorrow's booking, release the unpaid no-shows |
 | `box-office.desk-sale` | Opens `/live/till`. Tasks: sell two tickets paid for (by card), reserve one to pay later |
 | `payments.float` | The practice card reader account (provider `practice-reader`, `practiceOnly`, never offered to a real site), its card clearing account, the till's place at tonight's space and a £50 float where the theatre set none. Returns `cash` when the theatre's own cash account came across |
@@ -82,9 +82,9 @@ Three scenarios with their sample sets and checks, tested in
 
 ### Departures from the wording
 
-- **Two bookings with access needs** are not in `box-office.sold-house` yet: an accepted access
-  profile is Identity's to write and has no service a sample set can call. The door's Needs panel is
-  empty in practice until it has one.
+- **Two bookings with access needs** take their needs from the shipped list's keys
+  (`wheelchair-stays`, `essential-companion`, `visual-information`, `urgent-toilet`). A theatre that
+  retired all of one person's keys leaves that person off the scheme, rather than making needs up.
 - **Bands and tax codes are not copied.** A band belongs to a production, and productions are not
   copied; the sample set makes its own. Finance's tax codes are seeded by its migrations, so a copy
   would repeat them.
