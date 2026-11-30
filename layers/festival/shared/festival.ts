@@ -5,6 +5,9 @@ export type FestivalState = typeof FESTIVAL_STATES[number]
 export const OPENS = ['manual', 'with-plan', 'at-time'] as const
 export type Opens = typeof OPENS[number]
 
+/** How core's image upload words a refused or slow check, for works' images and the map. */
+export const FESTIVAL_IMAGE_WORDS = { refused: 'festival.works.image-refused', slow: 'festival.works.image-slow' }
+
 export const LIMITS = {
   word: 30, // not-policy: the data model's bound on a festival's words
   info: 5000, // not-policy: the data model's bound on visitor information

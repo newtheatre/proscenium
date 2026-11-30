@@ -300,5 +300,7 @@
   "core.production.cancelling.reason": "Reason",
   "core.production.cancelling.reason-choose": "Choose a reason",
   "core.production.cancelling.note": "Note",
-  "core.production.cancelling.note-help": "Kept with each cancelled performance, for the team."
+  "core.production.cancelling.note-help": "Kept with each cancelled performance, for the team.",
+  "core.image-upload.refused": "The image could not be used. Try a PNG, JPEG or WebP file.",
+  "core.image-upload.slow": "The image is taking a while to check. Try again in a minute."
 }

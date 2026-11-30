@@ -1,10 +1,12 @@
 // The console's works list and every change to it, with Nuxt's auto-imports stood in for.
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { stubApp } from '../../../../tests/unit/app-stubs'
 import type { ExhibitionSettings, Work, WorkFields, WorksView } from '../../shared/works'
 import { useFestivalWorks } from '../../app/composables/useFestivalWorks'
+import { useImageUpload } from '../../../core/app/composables/useImageUpload'
 import { usePrintedWorks } from '../../app/composables/usePrintedWorks'
 
+beforeEach(() => vi.stubGlobal('useImageUpload', useImageUpload))
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.useRealTimers()
