@@ -85,7 +85,7 @@ test('the entries list shows the plan\'s entries and filters them (screen 5)', a
   await noViolations(page)
 })
 
-test('the call page offers a slot made from start times (screens 7 and 8)', async ({ page }) => {
+test('the call page offers a slot made from start times, drawn in the Season view (screens 4, 7 and 8)', async ({ page }) => {
   await visit(page, '/console/programme')
   await page.getByRole('link', { name: new RegExp(seasonName) }).click()
   await page.getByRole('button', { name: 'More actions' }).filter({ visible: true }).click()
@@ -104,6 +104,12 @@ test('the call page offers a slot made from start times (screens 7 and 8)', asyn
   await expect(page.getByText('Week one', { exact: true })).toBeVisible()
   await expect(page.getByText(/0 of 1 taken/)).toBeVisible()
   await noViolations(page)
+
+  // Screen 4: the Season view draws the slot as a band below its space.
+  await visit(page, page.url().replace(/\/call$/, '/board?view=season'))
+  await expect(page.getByRole('tab', { name: 'Season' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('table')).toContainText('Week one')
+  await noViolations(page)
 })
 
 test('the board shows a day at a time, spaces across, and moves on fourteen days', async ({ page }) => {
@@ -111,7 +117,7 @@ test('the board shows a day at a time, spaces across, and moves on fourteen days
   await page.getByRole('link', { name: new RegExp(seasonName) }).click()
   await page.getByRole('link', { name: 'Open the board' }).click()
   await expect(page.getByRole('heading', { name: '1 January 2034' })).toBeVisible()
-  await expect(page.getByRole('tab')).toHaveCount(14)
+  await expect(page.getByRole('tab', { name: /\d/ })).toHaveCount(14)
   await expect(page.getByRole('region', { name: `Board Hall ${RUN}` })).toBeVisible()
   await expect(page.getByText('Nothing placed on this day yet.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Earlier' })).toBeDisabled()

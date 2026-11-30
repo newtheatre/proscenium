@@ -18,6 +18,18 @@ export function readDragKey(raw: unknown): Dragged | null {
   return (DRAGGED as readonly string[]).includes(kind ?? '') && id ? { kind: kind as Dragged['kind'], id } : null
 }
 
+/** P4: an offered slot's band in the Season view, which an accepted entry is dropped on. */
+export const slotDropKey = (slotId: string) => `slot:${slotId}`
+export function readSlotKey(raw: unknown): string | null {
+  return typeof raw === 'string' && raw.startsWith('slot:') ? raw.slice(5) || null : null
+}
+
+/** PP-18: a placement's block in the Day view, which an accepted entry is dropped on to join its line-up. */
+export const blockDropKey = (performanceId: string) => `block:${performanceId}`
+export function readBlockKey(raw: unknown): string | null {
+  return typeof raw === 'string' && raw.startsWith('block:') ? raw.slice(6) || null : null
+}
+
 export function readDropKey(raw: unknown): string | null {
   return typeof raw === 'string' && raw.startsWith('space:') ? raw.slice(6) || null : null
 }
