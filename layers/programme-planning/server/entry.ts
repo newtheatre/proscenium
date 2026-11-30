@@ -7,6 +7,7 @@ import { listTerms } from '#modules/core'
 import { ENTRY_KINDS, ENTRY_LIMITS, ENTRY_SHAPES, NEED_LEVELS, RIGHTS, TECH_NEED, WINDOW_KINDS } from '../shared/plans'
 import type { EntryDetail } from '../shared/entry'
 import { entryWindows } from './db/schema'
+import { peopleOf } from './people'
 
 export const entryPatch = z.object({
   title: z.string().trim().min(1).max(ENTRY_LIMITS.title).optional(),
@@ -52,11 +53,12 @@ export async function entryDetail(actor: Actor, id: string | undefined): Promise
     WHERE n.entry_id = ? ORDER BY n.level DESC, lower(t.label)`, found.id)
   const placed = await all<EntryDetail['placed'][number]>(`SELECT 'placement' AS kind, cp.id, sp.name AS space, cp.starts_at AS startsAt, cp.ends_at AS endsAt, cp.state FROM programme_planning_placements pl
       JOIN core_performances cp ON cp.id = pl.performance_id JOIN core_spaces sp ON sp.id = cp.space_id WHERE pl.entry_id = ? AND cp.state <> 'cancelled'
-    UNION ALL SELECT 'pencil', c.id, sp.name, c.starts_at, c.ends_at, 'option-' || c.option FROM programme_planning_pencils c JOIN core_spaces sp ON sp.id = c.space_id WHERE c.entry_id = ?
+    UNION ALL SELECT 'pencil', c.id, sp.name, coalesce(h.starts_at, c.starts_at), coalesce(h.ends_at, c.ends_at), CASE WHEN c.line_up_of IS NULL THEN 'option-' || c.option ELSE 'line-up' END
+      FROM programme_planning_pencils c LEFT JOIN core_performances h ON h.id = c.line_up_of JOIN core_spaces sp ON sp.id = coalesce(h.space_id, c.space_id) WHERE c.entry_id = ?
     ORDER BY startsAt`, found.id, found.id)
   const manage = (await can(actor, 'programme-planning.entry.manage', ['programme-planning.entry', found.id])).allowed
   const options = manage ? (await listTerms(TECH_NEED)).map(t => ({ id: t.id, label: t.label })) : []
-  return { entry, windows, needs, placed, may: { manage: manage && (found.state === 'candidate' || found.state === 'accepted') }, needOptions: options }
+  return { entry, windows, needs, people: await peopleOf(found.id), placed, may: { manage: manage && (found.state === 'candidate' || found.state === 'accepted') }, needOptions: options }
 }
 
 function open(found: Found): void {

@@ -104,6 +104,8 @@ export default defineModule({
   },
 
   contributes: {
+    // G7: erasing a private hirer anonymises the company standing for them.
+    'core.erasure-handler': [{ id: 'companies.private-hirers', file: 'private-hirers' }],
     // A space's calls on a festival venue-day sheet (Festival part 4).
     'festival.sheet-section': [{ id: 'companies.calls', file: 'calls' }],
     'core.navigation': [

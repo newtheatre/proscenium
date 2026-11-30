@@ -1,5 +1,5 @@
 // P1: pencils take a space only tentatively, so each yields: Spaces' calendar, Rehearsals' planner and
-// core see "Pencilled" and are never stopped by it. The entry's title shows only to those who may see entries.
+// core see "Pencilled" and are never stopped by it. A line-up pencil takes no space: its host does. The entry's title shows only to those who may see entries.
 import { all, can } from '#kit'
 import type { SpaceBusy, SpaceBusyItem } from '#modules/core'
 
@@ -8,7 +8,7 @@ export default {
     if (!spaceIds.length) return []
     const rows = await all<{ id: string, space_id: string, starts_at: number, ends_at: number, title: string, plan_id: string }>(
       `SELECT c.id, c.space_id, c.starts_at, c.ends_at, e.title, e.plan_id FROM programme_planning_pencils c JOIN programme_planning_entries e ON e.id = c.entry_id
-        WHERE c.space_id IN (SELECT value FROM json_each(?)) AND c.starts_at < ? AND c.ends_at > ? AND e.state = 'candidate'
+        WHERE c.space_id IN (SELECT value FROM json_each(?)) AND c.starts_at < ? AND c.ends_at > ? AND e.state = 'candidate' AND c.line_up_of IS NULL
         ORDER BY c.starts_at, c.id`, JSON.stringify(spaceIds.slice(0, 30)), to, from) // not-policy: the point's limit of spaces
     const sees = new Map<string, boolean>()
     const out: SpaceBusyItem[] = []

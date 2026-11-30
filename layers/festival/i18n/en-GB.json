@@ -414,5 +414,6 @@
   "festival.map.remove": "Take the map down",
   "festival.map.used": "The map is up.",
   "festival.map.removed": "The map is taken down.",
-  "festival.map.open-full": "Open the map full size"
+  "festival.map.open-full": "Open the map full size",
+  "festival.site.venue-mark": "In {festival}"
 }
