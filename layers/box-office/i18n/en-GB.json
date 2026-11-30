@@ -195,5 +195,7 @@
   "box-office.sheet.event": "Event",
   "box-office.sheet.admitted": "Admitted",
   "box-office.sheet.walk-ups": "Walk-ups",
-  "box-office.sheet.inside": "Inside"
+  "box-office.sheet.inside": "Inside",
+  "box-office.settings.baskets.extend-by.label": "Let a buyer add this much time, once",
+  "box-office.settings.baskets.extend-by.help": "As a basket is about to run out, the buyer is offered one button that adds this time to the hold. Nought offers no extension."
 }
