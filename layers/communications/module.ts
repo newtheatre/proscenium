@@ -86,7 +86,10 @@ export default defineModule({
     ],
     // The sources this module declares itself that rest on its own tables, core and identity (part 4).
     // COM-21: the notices about a production and its performances, and New notice filled in from there.
-    'core.record-tab': [{ id: 'communications.production-messages', record: 'core.production', ability: 'communications.campaign.read', component: 'CommunicationsProductionMessagesTab', order: 70 }],
+    'core.record-tab': [
+      { id: 'communications.production-messages', record: 'core.production', ability: 'communications.campaign.read', component: 'CommunicationsProductionMessagesTab', order: 70 },
+      { id: 'communications.performance-messages', record: 'core.performance', ability: 'communications.campaign.read', component: 'CommunicationsPerformanceMessagesTab', order: 70 },
+    ],
     'core.quick-action': [{ id: 'communications.new-notice', to: '/console/communications/notices?new=1', icon: 'i-lucide-megaphone', ability: 'communications.notice.send', keywords: 'communications.quick-actions.new-notice.keywords', order: 40 }],
     // Notices scheduled or going out, on the console home of whoever may read them.
     'core.home-card': [{ id: 'communications.going-out', home: 'console', ability: 'communications.campaign.read', component: 'CommunicationsGoingOutCard', urgency: 'info', count: 'communications.going-out' }],
