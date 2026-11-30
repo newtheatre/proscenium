@@ -3,7 +3,7 @@
 <script setup lang="ts">
 import type { Category, Department } from '../../shared/setup'
 
-const props = defineProps<{ category: Category | null, department: Department | null, kinds: { id: string, name: string }[], requirementChoices: { options: { value: string, label: string }[], labels: Record<string, string> } | null }>()
+const props = defineProps<{ category: Category | null, department: Department | null, kinds: { id: string, name: string }[], requirementChoices: RequirementChoices | null }>()
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ saved: [] }>()
 

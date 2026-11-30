@@ -4,7 +4,7 @@
 import { CERTIFICATE } from '../../shared/states'
 import type { Kind } from '../../shared/setup'
 
-const props = defineProps<{ kind: Kind | null, requirementChoices: { options: { value: string, label: string }[], labels: Record<string, string> } | null }>()
+const props = defineProps<{ kind: Kind | null, requirementChoices: RequirementChoices | null }>()
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ saved: [] }>()
 

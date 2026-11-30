@@ -4,7 +4,7 @@
 import { LENDS_TO } from '../../shared/states'
 import type { Department } from '../../shared/setup'
 
-const props = defineProps<{ department: Department | null, requirementChoices: { options: { value: string, label: string }[], labels: Record<string, string> } | null }>()
+const props = defineProps<{ department: Department | null, requirementChoices: RequirementChoices | null }>()
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ saved: [] }>()
 

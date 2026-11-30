@@ -5,7 +5,7 @@ import type { DropdownMenuItem } from '@nuxt/ui'
 import type { Category, Department, StartingDepartment } from '../../../../../shared/setup'
 
 const { t } = useT()
-const { data, status, error, refresh } = await useAPI<{ departments: Department[], categories: Category[], kinds: { id: string, name: string }[], starting: StartingDepartment[], requirementChoices: { options: { value: string, label: string }[], labels: Record<string, string> } }>('/api/inventory/departments', { key: 'inventory:departments' })
+const { data, status, error, refresh } = await useAPI<{ departments: Department[], categories: Category[], kinds: { id: string, name: string }[], starting: StartingDepartment[], requirementChoices: RequirementChoices }>('/api/inventory/departments', { key: 'inventory:departments' })
 const departments = useInventorySetup('/api/inventory/departments', refresh)
 const categories = useInventorySetup('/api/inventory/categories', refresh)
 const refusal = computed(() => departments.refusal.value ?? categories.refusal.value)
