@@ -29,6 +29,10 @@ export default defineModule({
   abilities: defineAbilities('communications', {
     'list.read': ability({ on: 'communications.list', audit: false }),
     'list.manage': ability({ on: 'communications.list', implies: ['list.read'] }),
+    // S8: each load writes a read audit entry; finding a person by name goes through identity's findAccounts.
+    'subscriber.read': ability({ on: 'communications.list', audit: 'read', implies: ['list.read', 'core.account.find'] }),
+    'subscriber.manage': ability({ on: 'communications.list', implies: ['subscriber.read'] }),
+    'subscriber.export': ability({ on: 'communications.list', risk: 'privileged', fresh: true, audit: 'read', implies: ['subscriber.read'] }),
     'settings.manage': ability({}),
   }),
 

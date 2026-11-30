@@ -2,7 +2,7 @@
      asks first and says what stops; the history panel is the list's activity. -->
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
-import type { ListPage } from '../../../../../shared/views'
+import type { ListPage } from '../../../../../../shared/views'
 
 const { t } = useT()
 const route = useRoute()
@@ -71,6 +71,14 @@ const tabs = computed(() => [
       <template #tab-overview>
         <div class="space-y-4">
           <RefusalNotice :refusal="refusal" />
+          <UButton
+            v-if="data.canSeeSubscribers"
+            :to="`/console/communications/lists/${list.id}/subscribers`"
+            icon="i-lucide-users"
+            variant="outline"
+            class="max-sm:w-full max-sm:justify-center"
+            :label="t('communications.subscribers.see', { count: list.counts.subscribed })"
+          />
           <CommunicationsListDetails
             :page="data"
             @saved="refresh()"
