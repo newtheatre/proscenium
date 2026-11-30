@@ -17,12 +17,8 @@ const { range: dayRange, dateTime } = useDates()
 const { amount, base, counted } = useStockAmounts()
 
 const ALL = 'all'
-const chosen = (key: 'from' | 'to' | 'location') => (route.query[key] as string | undefined) || undefined
+const { chosen, range } = useReportDays(() => data.value)
 const query = computed(() => ({ from: chosen('from'), to: chosen('to'), location: chosen('location') }))
-const range = computed({
-  get: () => ({ start: chosen('from') ?? data.value?.from ?? '', end: chosen('to') ?? data.value?.to ?? '' }),
-  set: (v: { start: string, end: string }) => v.start && v.end && void router.replace({ query: { ...route.query, from: v.start, to: v.end } }),
-})
 const location = computed({
   get: () => chosen('location') ?? ALL,
   set: (v: string) => void router.replace({ query: { ...route.query, location: v === ALL ? undefined : v } }),

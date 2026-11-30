@@ -7,17 +7,10 @@ interface Method { accountId: string, label: string, currency: string, takenMino
 interface Takings { from: string, to: string, currency: string, methods: Method[], ledger: { currency: string, grossMinor: number }[] }
 
 const { t } = useT()
-const route = useRoute()
-const router = useRouter()
 const { money } = await useMoney()
 const { range: dayRange } = useDates()
-// The days chosen, kept in the address; none means this month, which the answer names.
-const chosen = (key: 'from' | 'to') => (route.query[key] as string | undefined) || undefined
+const { chosen, range } = useReportDays(() => data.value)
 const query = computed(() => ({ from: chosen('from'), to: chosen('to') }))
-const range = computed({
-  get: () => ({ start: chosen('from') ?? data.value?.from ?? '', end: chosen('to') ?? data.value?.to ?? '' }),
-  set: (v: { start: string, end: string }) => v.start && v.end && void router.replace({ query: { ...route.query, from: v.start, to: v.end } }),
-})
 const { data, status, error, refresh } = await useAPI<Takings>('/api/bar/takings', { key: 'bar:takings', query })
 
 const net = (m: Method) => m.takenMinor - m.refundedMinor
