@@ -71,7 +71,7 @@ Where the build departs from, or is narrower than, this specification and the se
 - **Declarations** need a statement; the step's questions, if any, are sent to Forms' `addResponse` against the pinned version in the same unit (E5). A declaration's own end date, if given, brings the record forward as a certificate's does (E9).
 - **The queue** (`GET /api/training/evidence`) lists waiting evidence oldest first on the courses where the person may verify, filterable by kind and course, and marks what has waited past `training.evidence.chase-after` as overdue (E8). The console home card is "Training's home cards" below; the weekly digest is TR-26, later.
 - **Notifications.** `training.evidence-submitted` goes to the holders of `training.evidence.verify` at the course (optional, topic `training.records`); `training.evidence-decided` tells the person the outcome and cannot be switched off.
-- **Not yet:** deleting evidence files on erasure, and adding them to a person's download. The retention sweep deletes them (Retention, below).
+- **Erasure and the download.** See "Evidence files and the person's data (TR-15)" below. The retention sweep deletes them too (Retention, below).
 
 ## Expiry warnings, lapses and cut short (L3, V6), 24 November 2026
 
@@ -243,3 +243,10 @@ Training offers `training.course.view` and `training.place.book` to core's fact 
 - **Deviation.** The rows of part 6 for the roles `technical-manager` and `administrator` are not offered: the kit leaves alone a role whose key already exists, and other modules offer `technical-manager` first. Until roles can be extended, an Owner grants Training's managing abilities.
 
 `tests/integration/defaults.test.ts` checks the three default mappings.
+
+## Evidence files and the person's data (TR-15), 30 November 2026
+
+- **The download.** The `core.export-contributor` contribution `training.evidence-files` adds each evidence file the person sent that is still held, as `evidence/<evidence id>.<pdf, png, jpg or webp>` in Training's folder, titled with the course. The data-class registry already exports the evidence rows.
+- **Erasure.** The `core.erasure-handler` contribution `training.evidence-files` deletes the person's evidence files at once, with no restore period: those of their evidence, and any they uploaded for evidence they never sent. Core's next files sweep removes the bytes. The registry clears the evidence's own details as before.
+
+`tests/integration/evidence-files.test.ts` covers both.
