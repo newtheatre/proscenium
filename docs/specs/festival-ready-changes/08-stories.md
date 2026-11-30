@@ -119,9 +119,11 @@ picker on a production's Details tab, chips on the public production page, and
 `/collections/<slug>`. `/collections`, `/seasons` and `/venues` are now reserved prefixes.
 Differences from the spec: the colour check is that white or near-black text reads on it at 4.5:1
 (chips and timetable blocks carry text), not a check against the brand's surfaces; the ability is
-in the Producer role template, as there is no communications-officer template. Owed: uploading the
-collection's image in the console (the slot `core.collection-image` is declared and the public page
-reads it).
+in the Producer role template, as there is no communications-officer template. The collection's image
+is uploaded on its record page's Details tab (30 November 2026): chosen, described, checked, then put
+to use with `POST /api/core/collections/<id>/image` (a new one sets the old aside, restorable while
+core keeps it) and taken off with `DELETE`; the record's GET answers `image`. The upload helper
+`useDescribedUpload` moved from Festival into the kit for it.
 
 BO-74, the first half (29 November 2026): Box office contributes `festival.headcount` (box-office.door,
 wrapping `headcountFor`), `festival.told-elsewhere` (box-office.ticket-holders: of the planners asked,
