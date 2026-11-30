@@ -1,8 +1,8 @@
 <!-- PP-18, rule P5: an accepted entry added to the line-up of a performance on the day shown, after
-     saying which one, or a candidate pencilled into it. It joins at the end of the line-up. -->
+     saying which one (already chosen when it was dropped on the show), or a candidate pencilled into it. It joins at the end. -->
 <script setup lang="ts">
 const { t } = useT()
-const props = defineProps<{ planId: string, version: number, entry: { id: string, title: string, pencil?: boolean } | null, hosts: { value: string, label: string }[] }>()
+const props = defineProps<{ planId: string, version: number, entry: { id: string, title: string, host?: string, pencil?: boolean } | null, hosts: { value: string, label: string }[] }>()
 const emit = defineEmits<{ saved: [] }>()
 const open = defineModel<boolean>('open', { required: true })
 const { formEl, refusal, submit } = usePlanDialog(open, () => emit('saved'))
@@ -10,7 +10,7 @@ const { $api } = useNuxtApp()
 const host = ref<string | undefined>()
 watch(open, (v) => {
   if (v) {
-    host.value = props.hosts.length === 1 ? props.hosts[0]!.value : undefined
+    host.value = props.entry?.host ?? (props.hosts.length === 1 ? props.hosts[0]!.value : undefined)
     refusal.value = null
   }
 })

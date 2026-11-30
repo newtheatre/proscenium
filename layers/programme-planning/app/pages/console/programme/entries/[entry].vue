@@ -77,6 +77,23 @@ useSeoMeta({ title: () => entry.value?.title ?? t('programme-planning.entry-page
             @add="addWindow"
             @remove="removeWindow"
           />
+          <PageSection
+            v-if="data.choices.length"
+            :title="t('programme-planning.entry-page.choices')"
+          >
+            <RecordList
+              flush
+              :label="t('programme-planning.entry-page.choices')"
+            >
+              <RecordListItem
+                v-for="(c, i) in data.choices"
+                :key="c.id"
+                :name="c.label"
+                :description="t('programme-planning.entry-page.choice', { rank: i + 1, space: c.space })"
+                icon="i-lucide-calendar-range"
+              />
+            </RecordList>
+          </PageSection>
           <ProgrammePlanningEntryNeeds
             :needs="data.needs"
             :options="data.needOptions"

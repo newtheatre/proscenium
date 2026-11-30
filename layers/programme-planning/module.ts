@@ -113,6 +113,8 @@ export default defineModule({
     'forms.slot': [{ id: 'programme-planning.call', subject: 'core.season', attach: 'programme-planning.plan.manage', label: 'programme-planning.forms.call.label', limit: 1 }],
     'forms.outcome-action': [{ id: 'programme-planning.make-entry', file: 'make-entry' }, { id: 'programme-planning.accept-entry', file: 'accept-entry' }],
     'forms.template': [{ id: 'programme-planning.call', file: 'call' }, { id: 'programme-planning.festival-call', file: 'festival-call' }],
+    // PP-17: a call can ask which offered slots a proposer would like.
+    'forms.source': [{ id: 'programme-planning.offered-slot', file: 'offered-slot' }],
     'core.record-resolver': [
       { id: 'programme-planning.plan', file: 'plan' },
       { id: 'programme-planning.entry', file: 'entry' },

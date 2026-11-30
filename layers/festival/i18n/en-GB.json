@@ -81,7 +81,7 @@
   "festival.opening.title": "Opening",
   "festival.opening.description": "When the timetable becomes public.",
   "festival.opens.label": "The timetable opens",
-  "festival.opens.help": "Until the programme can be published from the scheduling board, announce the festival by hand.",
+  "festival.opens.help": "When the programme is published, the festival is announced if its season is published and it has a day. Otherwise announce it by hand.",
   "festival.opens.manual": "By hand",
   "festival.opens.with-plan": "When the programme is published",
   "festival.opens.at-time": "At a set time",
