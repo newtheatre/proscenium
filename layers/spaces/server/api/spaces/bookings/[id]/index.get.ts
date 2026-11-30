@@ -1,6 +1,7 @@
 // One booking, for its booker or for whoever may see any booking here.
 import { getRouterParam } from 'h3'
 import { can, defineRoute } from '#kit'
+import { bookingLinks } from '../../../../links'
 import { bookingView } from '../../../../reading'
 
 export default defineRoute({
@@ -11,5 +12,5 @@ export default defineRoute({
   const id = getRouterParam(event, 'id')!
   const booking = await bookingView(id)
   const manage = (await can(actor, 'spaces.booking.manage', ['spaces.booking', id])).allowed
-  return { booking, own: booking.bookedFor === actor.accountId, manage }
+  return { booking: { ...booking, links: await bookingLinks([id], actor) }, own: booking.bookedFor === actor.accountId, manage }
 })

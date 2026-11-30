@@ -116,6 +116,7 @@ Each listener is safe to run twice: it acts only on bookings still Confirmed or 
 | Point | Kind | Contract |
 | --- | --- | --- |
 | `spaces.resource-origin` | code | `{ recordType, describe(ids), freePredicate(originId) }` (SP-50). A module whose records can be booked as resources describes one (name, home venue, requirements, usable) and builds the test that it is free of its own uses over a window; Spaces puts that test on every confirming statement (rule C2). Inventory answers for `inventory.item` |
+| `spaces.booking-link` | code | `{ links(bookingIds, actor) -> [{ bookingId, what, to, agreed }] }`. A module that holds a booking for a record of its own says what it is for, in plain words, where this person may read it, and whether it is already agreed. Spaces shows each on the booking's page and, for agreed ones, warns in the move and cancel dialogs and on core's change confirmation when a performance would move the booking aside. Companies answers for hires |
 
 Otherwise none. A check that belongs to another module, such as "this room needs an induction", is a requirement held on a bookable or a purpose and judged through core's point `core.requirement` (rule P13). Foundations requires this of every module: none declares its own point for a condition on a person. So Training and Membership are named nowhere in this module and are not in `uses`.
 
