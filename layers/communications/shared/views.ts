@@ -1,5 +1,5 @@
 // What the Lists screens are sent (S6, S7): the shapes the list routes answer.
-import type { Basis, JoinMode, Side } from './codes'
+import type { Basis, JoinMode, Side, SubscriptionState } from './codes'
 
 export interface ListCounts { pending: number, subscribed: number, unsubscribed: number }
 
@@ -36,4 +36,57 @@ export interface SourceOption { key: string, label: string, side: Side | null, p
 /** The bases a list may have (part 3): an open audience list is always consent-based; existing-customer comes with mailings. */
 export function basesFor(side: Side): Basis[] {
   return side === 'members' ? ['consent', 'membership'] : ['consent']
+}
+
+/** S15: what a manage link shows. Never a name or an address. */
+export interface ManageView {
+  list: string
+  side: Side
+  state: SubscriptionState
+}
+
+/** One line on the preferences page. */
+export interface PreferenceLine {
+  listId: string
+  name: string
+  description: string | null
+  wording: string | null
+  on: boolean
+}
+
+export interface PreferencesView {
+  side: Side
+  lists: PreferenceLine[]
+}
+
+/** One of the person's lists in My account (S12, S13). */
+export interface MyListLine {
+  listId: string
+  name: string
+  description: string | null
+  wording: string | null
+  state: SubscriptionState | null
+  /** False for a staff-only list the person is on: it can be left here, not joined. */
+  canJoin: boolean
+}
+
+/** A list joined signed out with an address now verified on the account. */
+export interface MyAddressLine {
+  subscriptionId: string
+  listId: string
+  name: string
+  address: string
+}
+
+export interface MyListsView {
+  sides: { side: Side, lists: MyListLine[], addresses: MyAddressLine[] }[]
+}
+
+/** One list as the sign-up component shows it. */
+export interface SignupList {
+  key: string
+  name: string
+  description: string | null
+  side: Side
+  wording: string | null
 }

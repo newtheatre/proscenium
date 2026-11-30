@@ -15,6 +15,7 @@ definePageMeta({ layout: 'console' })
 interface Page { season: { id: string, slug: string, name: string }, plan: { id: string } | null, may: { manage: boolean, publish: boolean, viewEntries: boolean, manageEntries: boolean } }
 
 const { t } = useT()
+const warningWords = useWarningWords()
 const { dayBrief, dayLong } = useDates()
 const route = useRoute()
 const router = useRouter()
@@ -103,7 +104,7 @@ function moves(p: Placed): DropdownMenuItem[] {
 // W11: each soft warning can be acknowledged once weighed, or the acknowledgement withdrawn.
 function acknowledging(p: Placed): DropdownMenuItem[] {
   return (p.item.placement?.warnings ?? []).filter(w => canAcknowledge(w.kind)).map((w) => {
-    const warning = t(`programme-planning.warnings.${w.kind}`)
+    const warning = warningWords(w)
     return w.acknowledged
       ? { label: t('programme-planning.acknowledge.withdraw', { warning }), icon: 'i-lucide-rotate-ccw', onSelect: () => writes.send('/acknowledgements', 'POST', { key: w.key, withdraw: true }, t('programme-planning.acknowledge.withdrawn', { warning, title: p.title })) }
       : { label: t('programme-planning.acknowledge.open', { warning }), icon: 'i-lucide-check-check', onSelect: () => { weighing.value = { key: w.key, warning, title: p.title } } }

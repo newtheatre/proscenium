@@ -264,3 +264,6 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 
 - **Giving on an account (FR-17).** A person's page gains a Giving tab for holders of `fundraising.donation.view`: their received and refunded gifts, merged accounts included, each opening its own page. Their Gift Aid declarations show under it only for holders of `fundraising.declaration.view`.
 - **Grants on a company.** A company's page gains a Grants tab for holders of `fundraising.grant.view`, listing the applications that name it as funder, as the production's tab does.
+## Search (30 November 2026)
+
+- **Sources.** Four `core.search-source` entries, console only, as part 5: gifts by reference or donor (`fundraising.donation.view`), campaigns by title or slug (`fundraising.campaign.manage`), sponsorships by sponsor (`fundraising.sponsorship.view`) and grant applications by title or funder (`fundraising.grant.view`). Each answers up to 20 ids, newest first, for the record resolvers to show.

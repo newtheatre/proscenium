@@ -125,6 +125,11 @@ export default defineModule({
     ],
     // I-40: the receivable and payable agree with what is outstanding; and no profile leaves an account with entries uncoded.
     'core.health-check': [{ id: 'invoicing.ledger-agrees', file: 'ledger-agrees' }, { id: 'invoicing.unmapped-accounts', file: 'unmapped-accounts' }],
+    // The command palette's searches (spec 05).
+    'core.search-source': [
+      { id: 'invoicing.invoices', record: 'invoicing.invoice', ability: 'invoicing.invoice.view', route: '/api/invoicing/search/invoices', shells: ['console'] },
+      { id: 'invoicing.bills', record: 'invoicing.invoice', ability: 'invoicing.bill.view', route: '/api/invoicing/search/bills', shells: ['console'] },
+    ],
     'core.record-resolver': [{ id: 'invoicing.export-profile', file: 'export-profile' }, { id: 'invoicing.invoice', file: 'invoice' }, { id: 'invoicing.series', file: 'series' }],
     // Money received against an invoice: the receivable is credited and the payment allocated (I-20, I-21).
     'payments.settlement': [{ id: 'invoicing' }],

@@ -683,6 +683,7 @@ under the module's `server/contributions/<point>/`, typed by the contract in the
 | --- | --- | --- |
 | `public-site.production-section` | `{ component, order?, appliesTo(productionId) }` | A block after the credits on a show's page. |
 | `public-site.venue-section` | `{ component, order?, appliesTo(venueId) }` | A block at the end of a venue's page. |
+| `public-site.venue-mark` | `{ marks(venueIds) }`, answering `{ [venueId]: { key, params? } }` | A short badge on venues in the venues index, such as being in the current festival. |
 | `public-site.front-page` | `{ component, appliesWhen() }` | Draws `/` in place of the theatre's `index.md`. The first applying contributor wins. |
 | `public-site.menu` | `{ order?, entries(), footer(), appliesWhen() }` | Menu and footer entries `{ labelKey, to, order? }`, placed before the theatre's own. |
 | `public-site.production-address` | `{ base, appliesWhen() }` | Show pages live at `/<base>/<slug>`; `/whats-on` and `/shows` redirect there (302). |
