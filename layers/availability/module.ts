@@ -12,8 +12,8 @@ export default defineModule({
   manifest: 1,
   // Find a time shows when the chosen rooms are taken (F5) and where people are committed elsewhere (F4).
   requires: ['occupancy', 'person-busy', 'calendar-feed'],
-  // A meeting about a production shows on that production's schedule (M6).
-  uses: ['productions'],
+  // A meeting about a production shows on that production's schedule (M6); the rota shows levels (FH-48).
+  uses: ['productions', 'front-of-house'],
   since: '0.1.0',
   stability: 'experimental',
 
@@ -92,6 +92,8 @@ export default defineModule({
     ],
     // Stated busy time, so other modules warn about it (part 4).
     'core.person-busy': [{ id: 'availability' }],
+    // FH-48: maybe, busy and unknown beside volunteers on the rota grid and in Add a person.
+    'front-of-house.person-levels': [{ id: 'availability.levels', file: 'levels' }],
     'core.calendar-feed': [{ id: 'availability', file: 'meetings', from: ['availability_meetings.title', 'availability_meetings.place'] }],
     // Erasure: invitations to meetings still to come go; past ones stay as the tombstone.
     'core.erasure-handler': [{ id: 'availability', file: 'invitations' }, { id: 'availability.calendars', file: 'calendars' }],

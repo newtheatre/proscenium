@@ -4,7 +4,7 @@
 // answers, and this module asks only whether a person has sent theirs (CC1, CC2).
 import { all, first, newId, nowMs, refuse, today, type UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
-import { slotAsks, slotRespondents } from '#modules/forms'
+import { closeSlotForms, reopenSlotForms, slotAsks, slotRespondents } from '#modules/forms'
 import type { CREW_CALL_STATES } from './db/schema'
 import { LIVE_STATES } from './db/schema'
 
@@ -119,6 +119,9 @@ export async function moveCrewCall(unit: UnitView, id: string, to: CrewCallState
   unit.add({ sql: 'UPDATE front_of_house_crew_calls SET state = ?, updated_at = ? WHERE id = ? AND state = ?', params: [to, nowMs(), id, call.state] })
     .expect(1, { code: 'front-of-house.crew-call.moved-on', reason: 'Someone else has just changed this crew call.', remedy: 'Reload it and try again.' })
   unit.audit({ action: 'update', record: ['front-of-house.crew-call', id], detail: { from: call.state, to } })
+  // CC2: answers can change until the call closes, so the questions close and reopen with it.
+  if (to === 'closed') await closeSlotForms(unit, { slot: CREW_SLOT, subjectId: id, at: nowMs() })
+  if (call.state === 'closed' && to === 'open') await reopenSlotForms(unit, { slot: CREW_SLOT, subjectId: id, at: nowMs() })
 }
 
 /** Shifts of the season's performances that no call holds yet join this one. */

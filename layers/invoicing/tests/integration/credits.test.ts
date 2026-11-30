@@ -14,7 +14,8 @@ import writeOffPost from '../../server/api/invoicing/invoices/[id]/write-off.pos
 import paymentsPost from '../../server/api/invoicing/invoices/[id]/payments.post'
 import giveBackPost from '../../server/api/invoicing/invoices/[id]/give-back.post'
 import vatGet from '../../server/api/invoicing/vat/index.get'
-import vatCsvGet from '../../server/api/invoicing/vat/report.csv.get'
+import financeVatGet from '../../../finance/server/api/finance/vat/index.get'
+import vatCsvGet from '../../../finance/server/api/finance/vat/report.csv.get'
 import reliefPost from '../../server/api/invoicing/vat/relief/[id].post'
 import ledgerAgrees from '../../server/contributions/core.health-check/ledger-agrees'
 import unmappedAccounts from '../../server/contributions/core.health-check/unmapped-accounts'
@@ -31,7 +32,8 @@ const handle = server({
   'POST /api/invoicing/invoices/:id/payments': paymentsPost,
   'POST /api/invoicing/invoices/:id/give-back': giveBackPost,
   'GET /api/invoicing/vat': vatGet,
-  'GET /api/invoicing/vat/report.csv': vatCsvGet,
+  'GET /api/finance/vat': financeVatGet,
+  'GET /api/finance/vat/report.csv': vatCsvGet,
   'POST /api/invoicing/vat/relief/:id': reliefPost,
 })
 // Issues invoices and could credit them, but never one they issued.
@@ -205,7 +207,11 @@ describe('the VAT report (IE-41)', () => {
     expect(today.sales).toEqual([expect.objectContaining({ code: 'standard', netMinor: 5000, taxMinor: 1000 })])
     expect(today.outputMinor).toBe(1000)
     expect(today.outputMinor).toBe(await vatOutputPosted(started, nowMs() + 1))
-    const csv = await (await call(handle, 'GET', `/api/invoicing/vat/report.csv?from=${on}&to=${on}`, { actor: reader })).text()
+    // Finance's VAT return takes Invoices' own figures in place of its postings', so it says the same (FIN-07).
+    const treasurer = person(['finance.ledger.view', 'finance.ledger.export'])
+    expect((await json('GET', `/api/finance/vat?from=${on}&to=${on}`, undefined, treasurer)).body.report).toEqual({ ...today, relief: undefined })
+    expect(today.ownFigures).toEqual(['invoicing'])
+    const csv = await (await call(handle, 'GET', `/api/finance/vat/report.csv?from=${on}&to=${on}`, { actor: { ...treasurer, reassertedAt: nowMs() } })).text()
     expect(csv.split('\r\n')).toEqual(expect.arrayContaining(['VAT on sales,Standard rate,50.00,10.00', 'Output VAT,,,10.00', 'To pay (negative to reclaim),,,10.00']))
     // Supplied earlier, it counts on the day of supply, not the day it was issued.
     await issued([{ unitMinor: 3000, taxCode: 'standard' }], { suppliedOn: '2026-11-02' })
