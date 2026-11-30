@@ -146,7 +146,8 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - **`/console/programme/<season>/entries`**, "Entries", reached from the plan's "All entries". It lists the plan's entries with title (the production's once accepted), state, kind, where each came from and placed against wanted, from `GET /api/programme-planning/plans/<id>/entries/list` (`entry.view` on the plan), declared as the list `programme-planning.entries` (`shared/lists.ts`, `server/lists/entries.ts`).
 - **Views:** On the board (candidates and accepted, the default), To decide, and All. **Filters:** state, kind, where it came from, and whether it still wants placing (fewer live placements than wanted, W9). Sorted by title or when added.
 - A row opens the entry page; its menu, or a right-click, offers Open and, to holders of `entry.manage`, Accept, Decline and Withdraw through the same decision route as the board, with the plan's version.
-- **Not yet:** search by title (it needs a search index, so it comes with the next migration). The "has warnings" and collection filters followed on 29 November (below).
+
+- **Later:** the "has warnings" and collection filters followed on 29 November, and search by title with the entry people migration (both below).
 
 ## As built: the call, PP-08 to PP-11 (29 November 2026)
 
@@ -164,7 +165,7 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - **Slots** show only once the act has been told of them (a placement with `told_fingerprint`) and while the performance is scheduled, as start, end, space and venue (`GET /api/programme-planning/mine`). Until then the entry says what happens next.
 - Nothing a reviewer or programmer wrote is read: no staff note, scores or warnings. Entries are found through the account scope, so a merged account sees its other half's.
 - **Who.** The route is open to anyone signed in and answers only their own entries, which is what `entry.view-own` (part 6) describes; no separate ability is declared.
-- **Not yet:** entries a person is a contact on (they come with `entry_people`), and the told slots fill once telling acts (PP-20, PP-21) is built.
+- **Not yet:** the told slots fill once telling acts (PP-20, PP-21) is built. Entries a person is a contact on followed with `entry_people` (below).
 
 ## As built: telling acts, PP-20 and PP-21 (29 November 2026)
 
@@ -220,3 +221,14 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - **Has warnings.** Yes lists the entries with a draft placement that will not publish or asks for a look (a hard warning, or a soft one not acknowledged), worked out as the publish review does from the board's occupancy; No lists the rest. The warnings are only read when the filter is on, since they are not stored.
 - **Collection.** An entry is in a collection when its own collections name it or its production is in it. The choices are the collections of the plan's season and those of no season, not archived (`GET /api/programme-planning/plans/<id>/collections`).
 - **Not yet:** setting an entry's own collections from its page; until then they come from its production.
+
+## As built: an entry's people, title search and company merges (30 November 2026)
+
+- **People (N2, part 2).** `programme_planning_entry_people` holds an entry's contacts and members, one row per person. On the entry page, "People" lists them; a programmer adds someone with the person picker (searched under `entry.manage` at `GET .../entries/<id>/people?q=`), stops or starts telling a contact, or takes them off. The set is replaced as a whole (`PUT .../entries/<id>/people`).
+- **Who is told (N2).** A slot notice goes to the applicant and to every contact still told, each once, while their account stands. A member is never told. `programme-planning.entry-contacts` (Companies) is not built yet.
+- **My entries.** A contact sees the entry on My entries as an applicant does.
+- **Merging two accounts.** `programme-planning.settle-people` keeps one row where both accounts were on one entry: a contact over a member, then one told over one not, then the older. The other row is set aside, so undo needs nothing more. Erasing a person deletes their rows.
+- **Company merges (Companies' G5).** Programme planning listens for `companies.company.merged` and moves the entries naming the merged company to the one kept, recording each in `programme_planning_company_moves`, so the undo moves back exactly those.
+- **Search.** The entries list searches the entry's own title through its search index; a production retitled after acceptance is found by the entry's title.
+- **Retention.** The sweep deletes an unsuccessful entry's people and company moves with it.
+- **Not yet:** W7, "in two places", which reads these rows and `core.person-busy`; people from a call's answers.
