@@ -4,7 +4,7 @@
 import { z } from 'zod'
 import { sql } from 'drizzle-orm'
 import { all, can, first, inAccountScope, newId, nowMs, refuse, siteWords, useDb, useSetting, type Actor, type UnitView } from '#kit'
-import { listMeasures, listPersonMeasures, type MeasureListing, type PersonMeasureListing } from '#modules/core'
+import { accountLabels, listMeasures, listPersonMeasures, type MeasureListing, type PersonMeasureListing } from '#modules/core'
 import { PEOPLE_MAX, personColumns } from './person-columns'
 import { figureColumns, readyMadeFor, scopeTitle, viewBase, type ViewQuery } from './ready-made'
 import { keyLabels, keyValues } from './keys'
@@ -250,8 +250,11 @@ export async function updateDefinition(unit: UnitView, actor: Actor, id: string,
   unit.audit({ action: 'update', record: ['reports.definition', id], detail: { columns: columns.length, shared: !!input.shareRole } })
 }
 
+/** A schedule archiving paused, named for the toast (REP-13). */
+export interface PausedSchedule { id: string, cadence: string, owner: string, mine: boolean }
+
 /** Archives a saved report, or brings it back (REP-13); the toast offers Undo. */
-export async function setArchived(unit: UnitView, actor: Actor, id: string, archived: boolean): Promise<void> {
+export async function setArchived(unit: UnitView, actor: Actor, id: string, archived: boolean): Promise<{ paused: PausedSchedule[] }> {
   const row = await editable(actor, id)
   const [from, to] = archived ? ['active', 'archived'] : ['archived', 'active']
   unit.add({
@@ -260,10 +263,12 @@ export async function setArchived(unit: UnitView, actor: Actor, id: string, arch
   }).expect(1, archived ? undefined : NAME_TAKEN)
   unit.audit({ action: 'state', record: ['reports.definition', id], detail: { to } })
   // Its schedules pause with it (D6).
-  if (!archived) return
-  const pausing = await all<{ id: string }>("SELECT id FROM reports_schedules WHERE definition_id = ? AND state = 'active'", id)
+  if (!archived) return { paused: [] }
+  const pausing = await all<{ id: string, cadence: string, owner_id: string }>("SELECT id, cadence, owner_id FROM reports_schedules WHERE definition_id = ? AND state = 'active' ORDER BY created_at", id)
   unit.add({ sql: "UPDATE reports_schedules SET state = 'paused', paused_reason = 'report-archived', next_due_at = NULL, updated_at = ? WHERE definition_id = ? AND state = 'active'", params: [nowMs(), id] })
   for (const p of pausing) unit.announce('reports.schedule.paused', { scheduleId: p.id, reason: 'report-archived' }, { record: ['reports.schedule', p.id] })
+  const names = await accountLabels([...new Set(pausing.map(p => p.owner_id))])
+  return { paused: pausing.map(p => ({ id: p.id, cadence: p.cadence, owner: names[p.owner_id] ?? '', mine: p.owner_id === actor.accountId })) }
 }
 
 export interface SavedListing { id: string, kind: DefinitionRow['kind'], name: string, description: string | null, basedOn: string | null, mine: boolean, shared: boolean, archived: boolean, editable: boolean }

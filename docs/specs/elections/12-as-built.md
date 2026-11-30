@@ -54,7 +54,7 @@ Screen 14 shows **Extend voting** to the returning officer while voting is open,
 
 - **"Past the meeting" means any extension where there is a meeting.** E2 puts the meeting inside the voting window, so the close is already at or after it; voting there closes at the meeting with paper in the room (tab 9), and an extension of an election with a meeting is refused with `elections.voting.past-meeting`. The action is not offered on such an election.
 - **The reason is in the notice only.** The log holds numbers and ids only (0011), and part 2 gives the reason no column, so the log keeps the two times and the reason reaches people in the notice.
-- **The first of part 5's notification types.** `elections.voting-extended` is declared here; the others land with their stories.
+- **Part 5's notification types.** `elections.voting-extended` was the first; the rest came with EL-22 (below), and all are declared in `server/notice-types.ts`.
 
 ## Nominations (EL-05, EL-06)
 
@@ -79,8 +79,56 @@ Screen 14 shows **Extend voting** to the returning officer while voting is open,
 
 ### Where this differs
 
-- **Supporters wait for EL-13.** A contest that needs proposers or seconders leaves its nominations awaiting support, and nothing yet asks or confirms supporters, so those nominations lapse at close. Contests in the first release should need none until EL-13 lands.
-- **Nominating someone else** (EL-12, awaiting acceptance) and **withdrawing** (EL-14) come with their stories.
+
+## Nominating someone else and withdrawing (EL-12, EL-14)
+
+**Routes.**
+
+| Route | Who | Story |
+| --- | --- | --- |
+| `POST /api/elections/contests/:id/nominate` | Signed in, entitled to vote in the election | EL-12 (screen 4): nominate someone else by their address, with the name for the ballot paper |
+| `POST /api/elections/nominations/:id/answer` | The nominee | EL-12: `answer: 'accept'` or `'decline'` |
+| `POST /api/elections/nominations/:id/withdraw` | The nominee | EL-14: withdraw a live nomination |
+
+**Nominating (N3).** Only while nominations are open, for a seat contest not withdrawn, and only by someone the electorate includes now. The nominee is found by a verified email address, never by a search, so nominating does not turn members into a directory of each other; an unknown address is refused on the field. Nobody nominates themselves (that is Stand for election), and a returning officer cannot be nominated in their own election. The nomination is written awaiting acceptance, with `nominated_by`, under the same one-live-nomination guard as standing (N2), and the nominee is sent `elections.nomination-request` naming who nominated them. Whether the nominee may stand is not judged here, since telling the nominator would say something about the nominee's membership; it is judged when they accept.
+
+**Answering.** Only the nominee, only while it awaits acceptance and nominations are open. Accepting checks who may stand (N1, with the source's reason) and moves it on exactly as standing would: submitted, or awaiting support when the contest needs proposers or seconders. Declining withdraws it, and the nominee can be nominated again. The nominee answers, and withdraws, from Your elections.
+
+**Withdrawing (N7).** The nominee withdraws any live nomination while the election is in nominations, candidates or voting and voting has not closed; after that it is refused (`elections.nomination.too-late`). Before voting opens the name leaves the paper. After, the paper keeps it marked "(withdrawn)", a vote for it stays valid, and the count excludes it before stage 1 so its votes pass on. Such a withdrawal also still counts toward whether a contest was returned unopposed (E6), so a contest never drops off the paper part way through voting. The audit entry records whether the withdrawal came after voting opened; the log has no code for it.
+
+## Proposers and seconders (EL-13)
+
+**Routes.**
+
+| Route | Who | Story |
+| --- | --- | --- |
+| `POST /api/elections/nominations/:id/supporters` | The nominee | EL-13: ask someone, by their address, to be a `proposer` or `seconder` |
+| `GET /api/elections/supporters/:id` | The person asked | Screen 5: who stands, for what, the manifesto, and whether it can still be answered |
+| `POST /api/elections/supporters/:id/answer` | The person asked | EL-13: `answer: 'accept'` or `'decline'` |
+
+**Asking (N4).** Only for a nomination awaiting support, while nominations are open, and only for a kind the contest needs. As with nominating, the person is found by a verified address, never by a search. Nobody supports their own nomination; one person is asked once per nomination until they decline; and a nomination may have at most `LIMITS.supporters` requests not declined. The person asked gets `elections.support-request`, which links to screen 5.
+
+**Answering (N4, N5).** Only the person asked, once, while the nomination awaits support and nominations are open. Confirming checks that the electorate includes them now (with the source's reason), that they are not the nominee or the returning officer, and that they support fewer nominations in this contest than `elections.nominations.supports-per-person` (nought is no limit). The confirmation that gives the contest its proposers and seconders submits the nomination in the same unit, guarded on the counts. A nomination still awaiting support at close lapses to withdrawn, as before (N6).
+
+**Screens.** Screen 5 is `/elections/requests/[id]`. Your elections lists the requests waiting for the person, and against each nomination awaiting support an Ask for support dialog and a line of who was asked and how each answered. The officials' Nominations tab shows the same line. The nominee answers their own nomination request on Your elections, not on screen 5.
+
+## Candidate photos (EL-15)
+
+**Routes.**
+
+| Route | Who | Story |
+| --- | --- | --- |
+| `POST /api/elections/nominations/:id/photo?name=` | The nominee | EL-15: the body is the image's bytes |
+| `DELETE /api/elections/nominations/:id/photo` | The nominee | EL-15: remove it |
+
+**Storing.** One photo per nomination in slot `elections.candidate-photo` (PNG, JPEG or WebP, up to `core.files.image-limit`), owned by the nomination. The nominee adds, changes or removes it while nominations are open and the nomination is live; a new photo sets aside the old. The upload is staged through core's `stageUpload`, so core's job checks the kind from the bytes and strips the metadata before it is served at `/files/<id>`.
+
+**Who sees it (N8).** The `core.file-access` contribution `elections.nomination` serves it to the nominee, to whoever holds `elections.election.view` on the election, and to anyone signed in once the nomination is valid and the election has passed nominations. The candidates list (screen 2) carries each candidate's `photo` path for a signed-in viewer and `null` otherwise; Your elections shows the nominee's own with Add, Change and Remove.
+
+### Where this differs
+
+- **Signed in, not public.** The spec has the photo served publicly once valid and nominations have closed. Core serves a file with `record` access only to a signed-in person, and a slot's access is fixed, so a candidate photo is never shown to someone not signed in. The electorate is always signed in to vote, so only visitors miss it.
+- **The stand form takes the photo after the nomination.** Screen 3 has an optional photo; it is uploaded once the nomination exists, since an upload belongs to one. A photo that is refused leaves the nomination standing and says so, and the nominee can add one from Your elections.
 
 ## Voting (EL-07, EL-08, EL-18, EL-21)
 
@@ -105,6 +153,9 @@ Screen 14 shows **Extend voting** to the returning officer while voting is open,
 
 - **Casting is not kit-idempotent (B5).** The kit's idempotency store keeps the request body's hash and the reply, with the account and the time. That would let a short list of possible choices be tested against a voter's hash, and would store the receipt code in the clear. The register guard makes a retry safe instead: it writes nothing and says the person has voted, though the code from a reply that never arrived is lost.
 - **The receipt's hash is not unique.** One code covers every contest of a paper (as in the first slice's notes).
+- **The paper lists valid candidates,** and anyone who withdrew after voting opened, marked withdrawn (EL-14 below).
+- **In person and paper ballots** (B8, EL-27, EL-28) come with their stories.
+
 - **The paper lists valid candidates only** until withdrawal after voting opens (EL-14) puts "Withdrawn" names back on it.
 - **In person and paper ballots** (B8, EL-27, EL-28) are in the section on the general meeting below.
 
@@ -209,13 +260,14 @@ A seat contest may name what it fills, its **subject**, as `subject_ref` (`<kind
 **Erasure.** The data-class registry does the work part 2 describes: account columns keep their account, which erasure anonymises, so register, official, nominee and supporter rows stay and counts, turnout and results stay true; a nominee's ballot name becomes the placeholder and the manifesto and any rejection reason are blanked. Elections adds:
 
 - **A hold, `elections.on-register`** (`core.erasure-hold`), while the person has a register row in an election in voting, closed or declared, so turnout cannot change under a count. The erasure runs once the election is final or cancelled.
+- **Photos go at once,** through the erasure handler `elections.photos`: a candidate photo is the person's likeness, so it is deleted with no restore period, whatever the nomination's state.
 - **"Former candidate".** A result's elected entry carries `former: true` when the nominee's account has been erased, and screen 9 shows "Former candidate" in place of the placeholder.
 
 **The prune.** The task `elections.prune-elections` runs daily at 04:20. For each final election, counted from the latest `final_at` of its results:
 
 - after `elections.retention.ballots`, its ballots are deleted, logged as `ballots-pruned` with how many;
 - after `elections.retention.register`, each register row's account is replaced by a random id that names no account, and `added_by` is cleared, so the rows still count but no longer say who voted;
-- after `elections.retention.manifestos`, the manifestos of nominees not elected in a final result are cleared.
+- after `elections.retention.manifestos`, the manifestos and photos of nominees not elected in a final result are cleared (a photo is deleted, its bytes removed by core's next files sweep).
 
 Each election is pruned in a unit of its own with an audit entry naming what went; a part already done is not done again.
 
@@ -223,7 +275,6 @@ Each election is pruned in a unit of its own with an audit entry naming what wen
 
 - **Only the ballots are logged.** The log's codes are fixed by its check constraint, and part 2 names `ballots-pruned` only; unlinking the register and clearing manifestos are in core's audit.
 - **Unlinking, not anonymising, the register.** The register is unique on election and account, so its rows cannot all move to the one anonymous account; each gets an id of its own that no account has.
-- **No photos yet.** The candidate photo slot (`elections.candidate-photo`) is not built, so the prune clears manifestos only.
 
 ## Screens (the gate)
 
@@ -242,6 +293,8 @@ The gate's screens use the kit's page types, and every refusal a voter or candid
 | 14 | Officials tab | as 14 | Appoint by account search with a role; stand down |
 | 2 | An election | `/elections/[id]` | Notice, timetable, contests, and candidates with manifestos from the close of nominations; Vote, Stand and Results as the state allows |
 | 3 | Stand for election | `/elections/[id]/stand` | Contest, ballot name, and a manifesto with a live count against `elections.nominations.manifesto-length`, hidden when it is 0 |
+| 4 | Nominate someone | `/elections/[id]/nominate` | Contest, the nominee's email address and the name for the ballot paper; linked from the election page beside Stand for election |
+| 5 | Answer a request | `/elections/requests/[id]` | Who stands, for which contest, the manifesto, and Propose them (or Second them) or Decline while it can be answered |
 | 6 | Ballot paper | `/elections/[id]/vote` | One contest per step below 1024 pixels and all on one page above, with a side panel; then the review ("Cast my vote"). STV takes an order (`SortableList`, with arrow keys on the handle and Move up and Move down in the row's menu); plurality and approval take ticks; a motion takes yes, no or abstain. Every contest can be left blank |
 | 7 | Voted | as 6 | The receipt code, once, with Copy |
 | 8 | Check a receipt | `/elections/receipt` | A code in, the election's and contests' titles out |
@@ -254,11 +307,80 @@ The gate's screens use the kit's page types, and every refusal a voter or candid
 
 - **Voted is not its own address.** The receipt code is shown once, so the voted state is drawn on the ballot paper's page after casting rather than at `/elections/[id]/voted`, where a reload or the browser's history would lose or keep it.
 - **Already voted does not say the channel.** The paper route refuses with `elections.already-voted` and no channel, so the words stop at "You've already voted in this election." until in-person voting (EL-27) adds one.
-- **My elections lists nominations only.** What a person can vote in and has voted in needs a route of its own.
+- **My elections** lists nominations, and since EL-34 (below) what is open to the person and where they have voted.
 
 ### Still to come
 
-The four-step wizard for screen 13 (electorate and register mode, contests and officials as steps), the register tab (14c), challenges, making final and voiding on the results tab, the elections index (screen 1), nominating someone else and answering a request (screens 4 and 5), the count stages page (screen 10), the meeting desk (screen 15), reordering contests by drag and drop, and notices (EL-22) with the first-release stories.
+The four-step wizard for screen 13 (electorate and register mode, contests and officials as steps), the register tab (14c), challenges, making final and voiding on the results tab, the elections index (screen 1), the count stages page (screen 10), the meeting desk (screen 15), reordering contests by drag and drop, and notices (EL-22) with the first-release stories.
+
+The four-step wizard for screen 13 (electorate and register mode, contests and officials as steps), the register tab (14c), making a result final by hand on the results tab, the elections index (screen 1), nominating someone else and answering a request (screens 4 and 5), the count stages page (screen 10), the meeting desk (screen 15), and reordering contests by drag and drop. Notices came with EL-22 and challenges with EL-25 (below).
+
+## Notices at each stage (EL-22)
+
+Elections declares its notices as `core.notification-type` contributions (`server/notice-types.ts`), all transactional, to members by email and inbox, linking to the election (the results notice to its results page).
+
+| Notice | Type | Sent when | To |
+| --- | --- | --- | --- |
+| Notice of election | `elections.notice` | The notice is published | Those entitled to vote now |
+| Nominations open | `elections.nominations-open` | Nominations open | Those entitled to vote now |
+| Nomination request | `elections.nomination-request` | Someone nominates a member (EL-12) | The nominee |
+| Support request | `elections.support-request` | A nominee asks someone to propose or second them (EL-13) | The person asked |
+| Nomination valid | `elections.nomination-valid` | The returning officer accepts a nomination | The nominee |
+| Nomination not accepted | `elections.nomination-rejected` | The returning officer rejects one, with the reason | The nominee |
+| Voting open | `elections.voting-open` | Voting opens | Those entitled to vote now |
+| Reminder | `elections.voting-reminder` | `elections.reminders.before-close` before voting closes | Those entitled now who have not voted |
+| Voted | `elections.cast` | A paper is cast online | The voter; no choices and no receipt code |
+| Results | `elections.results-declared` | Results are declared | Those entitled now and every nominee whose nomination was decided |
+| Voting extended | `elections.voting-extended` | The returning officer extends voting, with the reason | Those entitled to vote now, in the same unit |
+| Cancelled | `elections.cancelled` | An election whose notice was published is cancelled, with the reason | As results |
+
+A notice to many people goes through the job `elections.send-notices` (bulk lane), one page of 100 at a time, with the list worked out when each page runs, so nobody sees who has not voted. Each notice carries a dedupe key of the notice and the election, so a retried page tells nobody twice. A page whose election has moved past the stage the notice is about sends nothing. The reminder is queued as voting opens to run when it is due, waits again when voting has been extended, and is not sent when it would fall before voting opens or the setting is 0.
+
+### Where this differs
+
+- **A decision is two types.** Notice wording has no conditions, so the spec's `elections.nomination-decided` is `elections.nomination-valid` and `elections.nomination-rejected`.
+- **Requests are named for what they ask.** The spec's `elections.nomination-accept` and `elections.support-requested` are `elections.nomination-request` and `elections.support-request`.
+- **Answers send no notice.** The spec names none for a nominee accepting or declining, a supporter confirming or declining, or a challenge being answered; each shows where the person who asked follows it (Your elections, or the results page).
+- **A paper handed over at a meeting sends no confirmation.** The person is in the room; only an online paper does.
+
+## My elections and home cards (EL-34)
+
+- **The route.** `GET /api/elections/me` (signed in) answers `open` and `voted`:
+  - `open` holds the elections taking nominations or votes that the person is entitled to vote in, each with its next close and whether they have voted.
+  - `voted` holds the elections they have voted in, newest first, with how their paper came (online or in person).
+  - Neither ever says how they voted. Every read goes through the account's scope.
+- **Screen 11** (`/account/elections`) now shows three lists:
+  - "Open to you", with Vote or Stand;
+  - "Where you have voted";
+  - "Your nominations", as before.
+- **The account entry** shows while the person has stood, voted, or has an election open to them. The count `elections.mine` adds the three.
+- **Home cards.** Each card is absent while its count is nought:
+  - Members' home: `elections.vote` ("You can vote in …", with Vote), on the count `elections.open-for-me` (elections in voting that the person may vote in and has not).
+  - Console: `elections.nominations` ("Nominations to decide"), on `elections.nominations-waiting`. It counts submitted nominations in elections where the person is the returning officer or deputy.
+  - Console: `elections.declare` ("waiting for their results"), on `elections.ready-to-declare`. It counts closed elections where the person is the returning officer or deputy.
+
+### Where this differs
+
+- **No "Ties to resolve" card yet.** A tie shows on the Count tab when the count stops at one, and nothing stores a waiting tie to count.
+- **No "Hold a by-election" card.** By-elections are EL-35, which is Later; the card needs a listener for `governance.post.vacant`.
+- **The open list is the person's electorate only.** Whether they may stand in a contest is checked on the Stand page, as before.
+
+## Challenges (EL-25)
+
+**Who and when (D3).** While a result is provisional and its window (`challenge_for_seconds` from declaration) is open, someone who voted in the election, or a valid candidate in it, may challenge it: `POST /api/elections/results/:id/challenge` with `text`. The result's `challenges_open` goes up by one, guarded on the window. The returning officers are told by `elections.challenged` (inbox and email), with the challenger's name and words. The log keeps `challenged` with the number open, and the audit entry has the challenger as its subject, never the words. The results route answers `mayChallenge`, and each result its `challengesOpen` and, while provisional, `challengeUntil`. The public results page shows "Challenge this result" while both allow it.
+
+**Answers (D4).** `POST /api/elections/results/:id/answer` with `answer` and a `reason` (needed for a recount or setting aside), for `elections.election.run`. A changed number of open challenges refuses with `elections.challenge.changed`, so the officer sees every challenge they answer.
+- **Dismiss** clears the open challenges and logs `challenge-dismissed`; the task makes the result final once the window has also passed.
+- **Recount** counts the contest again. The count is allowed after declaration only for a challenged result, or one set aside with nothing in its place. If the outcome is the same, the challenges are answered and the result stands. If it differs, the result is set aside with the reason and the new one is declared in the same unit, with a fresh window. A tie the recount meets is drawn as before, then the officer recounts again.
+- **Set aside** makes the result void with the reason, which shows beside it; the log keeps `voided`. A recount of the set-aside result later declares the contest again; otherwise the election goes final without it, and a new election is the remedy.
+
+On the results tab (14e) the officer sees each result's open challenges with "Answer the challenge", and "Recount" on a result set aside with nothing in its place.
+
+### Where this differs
+
+- **One answer covers every open challenge on a result.** There is no table of challenges (the words live only in the officer's inbox), so dismissing answers them all, and the challengers are not told the answer by the app.
+- **Dismissing does not make the result final at once** when the window has passed; the five-minute task does, at its next run.
+- **A result declared again by a recount sends no new notice.** The results notice goes once per election (EL-22).
 
 ## Turnout for Reports (EL-33)
 

@@ -149,12 +149,15 @@ export const sectionsInput = z.object({
     title: z.string().trim().min(1).max(120), // not-policy: the schema's limit (part 2)
     body: optionalText(20000), // not-policy: the schema's limit (part 2)
     videoUrl: z.string().trim().url().startsWith('https://').max(500).nullable().optional(), // not-policy: an address's length
+    videoId: z.string().min(1).max(64).nullable().optional(), // not-policy: an id's length
     videoCaptionNote: optionalText(200), // not-policy: the schema's limit (part 2)
     scenarioId: z.string().trim().min(1).max(120).nullable().optional(), // not-policy: an id's length
     // The author says the section has changed, so people part-way through must reach it again (O5).
     changed: z.boolean().optional(),
   })).min(1).max(30), // not-policy: the schema's limit (part 2)
 })
+
+export const deleteVideoInput = z.object({ confirm: z.boolean().optional() }).strict()
 
 export const lessonImageInput = z.object({ fileId: z.string().min(1).max(64) }).strict() // not-policy: an id's length
 

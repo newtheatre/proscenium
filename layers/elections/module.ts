@@ -2,8 +2,10 @@
 // secret ballot. The gate (EL-01 to EL-11) runs one online committee election end to end; the
 // first release adds what a general meeting needs.
 import { z } from 'zod'
-import { ability, defineAbilities, defineFacts, defineModule, defineRecords, defineSettings, event, factDecl, point, setting, task } from '#kit'
+import { ability, defineAbilities, defineFacts, defineModule, defineRecords, defineSettings, event, factDecl, job, point, setting, task } from '#kit'
 import { tables } from './server/db/schema'
+import { BULK_NOTICES } from './server/notice-kinds'
+import { noticeTypes } from './server/notice-types'
 import { AUDIENCES, LIMITS, SEAT_METHODS } from './shared/elections'
 
 const change = 'elections.settings.manage'
@@ -95,32 +97,31 @@ export default defineModule({
     'elections.prune-elections': task({ dailyAt: '04:20' }),
   },
 
+  jobs: {
+    // EL-22: a notice to an electorate, a page at a time, worked out when it runs.
+    'elections.send-notices': job({ payload: z.object({ electionId: z.string(), kind: z.enum(BULK_NOTICES), after: z.string().nullable() }), retries: 5, lane: 'bulk' }),
+  },
+
   contributes: {
     'core.health-check': [{ id: 'elections.electorate', file: 'electorate' }],
     'core.merge-handler': [{ id: 'elections.voters', file: 'voters' }],
     'core.erasure-hold': [{ id: 'elections.on-register', file: 'register' }],
+    'core.erasure-handler': [{ id: 'elections.photos', file: 'photos' }],
+    'core.file-access': [{ id: 'elections.nomination', file: 'nomination' }],
     'elections.method': ['stv', 'plurality', 'approval', 'motion'].map(file => ({ id: `elections.${file}`, file })),
     'core.record-resolver': ['election', 'contest', 'nomination', 'result'].map(file => ({ id: `elections.${file}`, file })),
-    'core.count': [{ id: 'elections.mine', file: 'mine' }],
+    'core.count': ['mine', 'open-for-me', 'nominations-waiting', 'ready-to-declare'].map(file => ({ id: `elections.${file}`, file })),
+    // EL-34: each card is absent while its count is nought; officials' cards count only elections they run.
+    'core.home-card': [
+      { id: 'elections.vote', home: 'members', ability: 'signed-in', component: 'ElectionsVoteHomeCard', urgency: 'today', count: 'elections.open-for-me' },
+      { id: 'elections.nominations', home: 'console', ability: 'signed-in', component: 'ElectionsNominationsHomeCard', urgency: 'today', count: 'elections.nominations-waiting' },
+      { id: 'elections.declare', home: 'console', ability: 'signed-in', component: 'ElectionsDeclareHomeCard', urgency: 'today', count: 'elections.ready-to-declare' },
+    ],
     // EL-33: turnout for Reports; a row under the minimum group is refused whole.
     'core.measure': ['ballots-cast', 'eligible-voters', 'turnout'].map(file => ({ id: `elections.${file}`, file })),
     'reports.key': [{ id: 'elections.election', file: 'election' }],
-    // Part 5: all transactional, to members by email and inbox; more types land with their stories.
-    'core.notification-type': [{
-      id: 'elections.voting-extended',
-      category: 'transactional' as const,
-      side: 'members' as const,
-      channels: ['email' as const, 'inbox' as const],
-      link: '/elections/{{ id }}',
-      variables: { id: 'text' as const, title: 'text' as const, closes: 'text' as const, reason: 'text' as const },
-      wording: {
-        'en-GB': {
-          subject: 'Voting in {{ title }} now closes on {{ closes }}',
-          body: 'The returning officer has extended voting in **{{ title }}**. It now closes on {{ closes }}.\n\n{{ reason }}',
-          action: 'See the election',
-        },
-      },
-    }],
+    'core.notification-type': noticeTypes,
+    'core.file-slot': [{ id: 'elections.candidate-photo', owner: 'elections.nomination', ability: 'elections.election.run', accepts: ['png' as const, 'jpeg' as const, 'webp' as const], limit: 'core.files.image-limit', access: 'record' as const, textClass: 'personal' as const, clean: true }],
     'core.navigation': [
       { id: 'elections.elections', menu: 'console', group: 'people', section: 'everyday', to: '/console/elections', match: '/console/elections', icon: 'i-lucide-vote', ability: 'elections.election.view', order: 50 },
       { id: 'elections.mine', menu: 'account', group: 'theatre', to: '/account/elections', icon: 'i-lucide-vote', ability: 'signed-in', order: 41, count: 'elections.mine', hideEmpty: true },

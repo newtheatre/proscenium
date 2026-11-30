@@ -114,7 +114,7 @@ test.describe.serial('elections', () => {
     await noViolations(page)
 
     await visit(page, '/account/elections')
-    await expect(page.getByText('You have not stood in an election.')).toBeVisible()
+    await expect(page.getByText('There is nothing here yet: no election is open to you, and you have not voted or stood.')).toBeVisible()
     await noViolations(page)
     await page.context().close()
   })

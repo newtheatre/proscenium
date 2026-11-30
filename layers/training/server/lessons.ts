@@ -8,6 +8,7 @@ import { courseOrRefuse, getStep, preparing } from './courses'
 import { theatreDay } from './days'
 import { checkLessonImages, lessonImages, type LessonImages } from './lesson-images'
 import { addSignOff, evaluateAward, neededSteps } from './progress'
+import { checkSectionVideos, lessonVideos, uploadsOffered, type LessonVideos } from './videos'
 
 const SECOND = 1000 // not-policy: settings are whole seconds
 
@@ -19,12 +20,14 @@ export interface Section {
   title: string
   body: string | null
   videoUrl: string | null
+  /** An uploaded video (VD1), never with videoUrl. */
+  videoId: string | null
   videoCaptionNote: string | null
   scenarioId: string | null
   carriesSectionId: string | null
 }
 
-const SECTION = `SELECT id, step_id AS stepId, position, kind, title, body, video_url AS videoUrl, video_caption_note AS videoCaptionNote, scenario_id AS scenarioId,
+const SECTION = `SELECT id, step_id AS stepId, position, kind, title, body, video_url AS videoUrl, video_id AS videoId, video_caption_note AS videoCaptionNote, scenario_id AS scenarioId,
   carries_section_id AS carriesSectionId FROM training_lesson_sections`
 
 export async function sectionsOf(stepId: string): Promise<Section[]> {
@@ -37,7 +40,7 @@ async function lessonStepOrRefuse(courseId: string, stepId: string) {
   return step
 }
 
-export interface LessonDraftView { course: { id: string, title: string }, step: { id: string, title: string }, editable: boolean, sections: (Section & { carried: boolean })[], images: LessonImages }
+export interface LessonDraftView { course: { id: string, title: string }, step: { id: string, title: string }, editable: boolean, sections: (Section & { carried: boolean })[], images: LessonImages, videos: LessonVideos, uploads: boolean }
 
 /** A lesson as its author edits it (K10): its sections, which carry from an earlier version, and whether it can change. */
 export async function lessonForEditing(courseId: string, stepId: string): Promise<LessonDraftView> {
@@ -51,15 +54,18 @@ export async function lessonForEditing(courseId: string, stepId: string): Promis
     editable: version?.id === step.versionId,
     sections: sections.map(x => ({ ...x, carried: !!x.carriesSectionId })),
     images: await lessonImages(courseId, sections.map(x => x.body)),
+    videos: await lessonVideos(sections.map(x => x.videoId)),
+    uploads: await uploadsOffered(),
   }
 }
 
 /** Saves a lesson's sections in order, on the version in preparation (TR-39, O5). */
-export async function saveSections(unit: UnitView, courseId: string, stepId: string, input: { id?: string, kind: 'content' | 'practice', title: string, body?: string | null, videoUrl?: string | null, videoCaptionNote?: string | null, scenarioId?: string | null, changed?: boolean }[]): Promise<string[]> {
+export async function saveSections(unit: UnitView, courseId: string, stepId: string, input: { id?: string, kind: 'content' | 'practice', title: string, body?: string | null, videoUrl?: string | null, videoId?: string | null, videoCaptionNote?: string | null, scenarioId?: string | null, changed?: boolean }[]): Promise<string[]> {
   const step = await lessonStepOrRefuse(courseId, stepId)
   const version = await preparing(courseId)
   if (!version || version.id !== step.versionId) refuse('training.version-published', 'This version is published, so its lesson cannot be changed.', { status: 409, remedy: 'Start a new version to change the lesson.' })
   await checkLessonImages(courseId, input.map(x => x.body ?? null))
+  await checkSectionVideos(courseId, input)
   const before = new Map((await sectionsOf(stepId)).map(x => [x.id, x]))
   const at = nowMs()
   const rows = input.map((x, i) => {
@@ -67,15 +73,15 @@ export async function saveSections(unit: UnitView, courseId: string, stepId: str
     if (x.id && !old) refuse('training.section.not-found', 'A section was changed by someone else while you were editing.', { status: 409, remedy: 'Reload the lesson and try again.' })
     if ((x.kind === 'practice') !== !!x.scenarioId) refuse('training.section.scenario', 'A practice section names a scenario, and only a practice section does.', { status: 422 })
     return {
-      id: old?.id ?? newId('tlsc'), position: i + 1, kind: x.kind, title: x.title, body: x.body ?? null, videoUrl: x.videoUrl ?? null,
+      id: old?.id ?? newId('tlsc'), position: i + 1, kind: x.kind, title: x.title, body: x.body ?? null, videoUrl: x.videoUrl ?? null, videoId: x.videoId ?? null,
       videoCaptionNote: x.videoCaptionNote ?? null, scenarioId: x.kind === 'practice' ? x.scenarioId : null,
       carriesSectionId: old && !x.changed && old.kind === x.kind ? old.carriesSectionId : null,
     }
   })
   unit.add({ sql: 'DELETE FROM training_lesson_sections WHERE step_id = ?', params: [stepId] })
   unit.add({
-    sql: `INSERT INTO training_lesson_sections (id, step_id, position, kind, title, body, video_url, video_caption_note, scenario_id, carries_section_id, created_at, updated_at)
-      SELECT j.value ->> 'id', ?1, j.value ->> 'position', j.value ->> 'kind', j.value ->> 'title', j.value ->> 'body', j.value ->> 'videoUrl', j.value ->> 'videoCaptionNote',
+    sql: `INSERT INTO training_lesson_sections (id, step_id, position, kind, title, body, video_url, video_id, video_caption_note, scenario_id, carries_section_id, created_at, updated_at)
+      SELECT j.value ->> 'id', ?1, j.value ->> 'position', j.value ->> 'kind', j.value ->> 'title', j.value ->> 'body', j.value ->> 'videoUrl', j.value ->> 'videoId', j.value ->> 'videoCaptionNote',
         j.value ->> 'scenarioId', j.value ->> 'carriesSectionId', ?2, ?2 FROM json_each(?3) j /* not-policy: bound parameters */`,
     params: [stepId, at, JSON.stringify(rows)],
   }).expect(rows.length)
@@ -117,7 +123,7 @@ async function windowStart(courseId: string, accountId: string): Promise<number>
   return Math.max(window, since ?? 0)
 }
 
-export interface LessonView { step: { id: string, title: string }, sections: (Section & { reached: boolean, open: boolean })[], done: boolean, images: LessonImages }
+export interface LessonView { step: { id: string, title: string }, sections: (Section & { reached: boolean, open: boolean })[], done: boolean, images: LessonImages, videos: LessonVideos }
 
 /** A live lesson as the person sees it: each section, whether they reached it, and whether it is open to them (O1). */
 export async function lessonFor(actor: Actor, courseId: string, stepId: string): Promise<LessonView> {
@@ -126,7 +132,7 @@ export async function lessonFor(actor: Actor, courseId: string, stepId: string):
   const sections = await sectionsOf(stepId)
   const reached = actor.accountId ? await reachedIn(actor.accountId, sections, await windowStart(courseId, actor.accountId)) : new Set<string>()
   const view = sections.map((x, i) => ({ ...x, reached: reached.has(x.id), open: i === 0 || reached.has(x.id) || reached.has(sections[i - 1]!.id) }))
-  return { step: { id: step.id, title: step.title }, sections: view, done: view.every(x => x.reached), images: await lessonImages(courseId, sections.map(x => x.body)) }
+  return { step: { id: step.id, title: step.title }, sections: view, done: view.every(x => x.reached), images: await lessonImages(courseId, sections.map(x => x.body)), videos: await lessonVideos(sections.map(x => x.videoId)) }
 }
 
 /**
