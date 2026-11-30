@@ -300,5 +300,6 @@
   "core.production.cancelling.reason": "Reason",
   "core.production.cancelling.reason-choose": "Choose a reason",
   "core.production.cancelling.note": "Note",
-  "core.production.cancelling.note-help": "Kept with each cancelled performance, for the team."
+  "core.production.cancelling.note-help": "Kept with each cancelled performance, for the team.",
+  "core.requirements.none": "Anyone"
 }
