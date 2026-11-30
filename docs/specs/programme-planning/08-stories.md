@@ -168,7 +168,7 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 
 ## As built: telling acts, PP-20 and PP-21 (29 November 2026)
 
-- **What a placement was told.** Each placement keeps what its act was last told in `told_fingerprint`: the space, start and end as `space|start|end` (a hash only if that would pass 64 characters), or `cancelled`. A placement is owed a word when its scheduled performance differs from that, or when it was cancelled after being told. Drafts, pencils (N8) and line-up placements are never told.
+- **What a placement was told.** Each placement keeps what its act was last told in `told_fingerprint`: the space, start and end as `space|start|end` (a hash only if that would pass 64 characters), or `cancelled`. A placement is owed a word when its scheduled performance differs from that, or when it was cancelled after being told. Drafts and pencils (N8) are never told; line-up placements are, naming the host (N7, below).
 - **The notices.** An entry told nothing yet gets "When and where <title> is on", listing every scheduled slot (`programme-planning.slots`). After that it gets "A change to when <title> is on" (`programme-planning.slots-changed`), listing only what changed, the new time beside the old, and any cancellation. Sending writes a notice row and each placement's told facts in the same unit as the message, guarded so that two sends cannot both tell (N6), and announces `programme-planning.slots.told`.
 - **When (N1, N4).** Publishing queues `programme-planning.send-slot-notices`, which tells every act at once. Afterwards, Programme planning listens for core's `performance.rescheduled`, `.moved` and `.cancelled`. It stamps the placement as changed and queues the job after `programme-planning.notices.gather` (one job per plan). The job sends each entry whose last change is older than that, and comes back for the rest.
 - **By hand (N5, screen 10).** With `programme-planning.notices.send` set to manual, the job sends nothing. "Tell acts" on a published plan's overview (`plan.publish`) shows each act owed a word, what they will read and who will be told (`GET /api/programme-planning/plans/<id>/notices`), and sends them all (`POST`, with the count it showed; a different count refuses with `programme-planning.notice.changed`).
@@ -202,7 +202,12 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - **On the board.** A host's block says how many of the plan's acts it holds, and its row in "Placed on this day" names them, each with "Take <act> out of the line-up" (`DELETE .../line-ups/<item>`), which removes the core item and the placement together (I-12).
 - **Going with the host.** Removing a draft host removes its acts' placement rows, and core's items go with the performance. Withdrawing an act takes it out of every line-up it was in, even a scheduled host's.
 - **Kept apart.** Line-up rows are left out of everything read one row per performance: moving and removing placements, publishing's drafts, warnings and the board's own blocks.
-- **Not yet:** dropping an entry on a block to add it (after the Season view work lands, it shares the drag code); the notice naming the host and the act's place (N7), so line-up placements are not told yet; pencilling a candidate into a line-up (`line_up_of`).
+- **Not yet:** dropping an entry on a block to add it (after the Season view work lands, it shares the drag code); telling an act taken out of a line-up it was told of; pencilling a candidate into a line-up (`line_up_of`).
+
+## As built: telling acts in a line-up, N7 (30 November 2026)
+
+- **What it says.** An act's slot in a line-up reads "Number <place> in the line-up of <host>: <time, space and venue>", the host being the performance's production. Its told facts add the place to the space, start and end, so a new place is a change it is told of, the old place beside the new.
+- **When.** Programme planning also listens for core's `core.line-up.changed`, so a line-up's changes are gathered and sent as a performance's are (N4).
 
 ## As built: the Season view and placing in a slot, PP-17 and P4 (29 November 2026)
 
