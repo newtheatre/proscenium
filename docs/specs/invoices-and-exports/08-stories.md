@@ -182,7 +182,7 @@ Credit notes out and writing off a debt. Where the build differs from the parts 
   notes together within the original's total.
 - The posting is the reverse of issue with purpose `credit_note`. What is allocated is the least of
   the credit and what is outstanding; a credit note with money left over stays `open`, shown "To give
-  back". Giving it back (IE-16) waits for Payments' refund and disbursement routes. Its PDF is made
+  back", and is given back as IE-16's section below says. Its PDF is made
   by the after-issue job, titled "Credit note" with the invoice it is against; it is not emailed.
 - Line owners' credit handlers wait until another module raises invoices with owned lines.
 - A write-off records its reason as a term of `invoicing.write-off-reason` on the allocation
@@ -330,3 +330,21 @@ the parts above:
 - **Late money (I-22).** Recording a bank transfer or cheque gives up a card payment still open on the invoice first (Payments' `cancelIntent`); if the card is taken after all, Payments holds it and refunds it in full. A card payment that lands once the invoice has closed some other way, such as a credit note, is refused by the settle handler, and Payments holds it as unfulfilled and gives it back.
 - **Payments.** A new read service, `openIntentOf(owner)`, finds the open intent for an owner's record.
 
+## As built: giving back on a credit note (IE-16, I-29)
+
+Where the build differs from the parts above:
+
+- What is left to give back is the credit note's total less what it has allocated, less refunds asked
+  for on the invoice's payments and not yet done, so one refund cannot be asked for twice.
+- **To the card.** While the credited invoice was paid by card online with something left to refund,
+  "Refund to the card" asks Payments for a refund of that payment (`payments` `requestRefund`, route
+  `invoices/[id]/refund`, ability `invoicing.payment.record`). It follows Payments' own approval: above
+  `payments.refunds.self-approve-up-to` it waits on the Refunds screen. When it succeeds, this module's
+  settlement handler gives it back on the credit note instead of reopening the invoice, which stays paid;
+  a refund too large for any open credit note against the invoice reopens it as before (I-25).
+- **Paid back another way.** "Record money given back" records a Payments disbursement against the credit
+  note (route `invoices/[id]/give-back`, ability `payments.disbursement.record`), with the methods and
+  payee details a bill's payment offers. The disbursement handler tells a credit note from a bill.
+- Either way the credit note gains a `payment` allocation and Debtors is debited; it closes when nothing
+  is left. Under cash accounting the VAT report takes each such payment's share of the credit note's
+  VAT off, as a payment on an invoice adds its share.

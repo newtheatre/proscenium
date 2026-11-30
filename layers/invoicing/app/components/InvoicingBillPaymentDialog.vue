@@ -1,11 +1,12 @@
-<!-- Recording a payment made against an approved bill (IE-22, IE-23, wireframe S4): how much, how it
-     was paid, the day and the bank's reference. It starts at what is still owed; more is refused, and
-     the bill is paid when nothing is left. -->
+<!-- Recording a payment made against an approved bill (IE-22, IE-23, wireframe S4), or money given
+     back on a credit note (IE-16): how much, how it was paid, the day and the bank's reference. It
+     starts at what is still owed; more is refused, and the record closes when nothing is left. -->
 <script setup lang="ts">
 type Method = 'bank-transfer' | 'cheque' | 'theatre-card' | 'petty-cash' | 'parent-body'
 const props = defineProps<{
-  billId: string
-  name: string
+  /** The route that records it: a bill's pay, or a credit note's give-back. */
+  path: string
+  help: string
   owedMinor: number
   currency: string
   methods: Method[]
@@ -16,7 +17,6 @@ const emit = defineEmits<{ recorded: [] }>()
 
 const { t } = useT()
 const { $api } = useNuxtApp()
-const text = useInvoiceText()
 const formEl = useFormRef('formEl')
 const { today, refusal, attempt } = useDialogForm(formEl)
 const form = reactive({ amountMinor: null as number | null, method: 'bank-transfer' as Method, paidOn: '', reference: '' })
@@ -30,7 +30,7 @@ watch(open, (now) => {
 })
 
 async function save() {
-  const done = await attempt(() => $api(`/api/invoicing/bills/${props.billId}/pay`, {
+  const done = await attempt(() => $api(props.path, {
     method: 'POST',
     headers: { 'idempotency-key': idempotency },
     body: { amountMinor: form.amountMinor, method: form.method, paidOn: form.paidOn, reference: form.reference.trim() || null },
@@ -45,7 +45,7 @@ async function save() {
   <UModal
     v-model:open="open"
     :title="t('invoicing.screens.bill-payment.title')"
-    :description="t('invoicing.screens.bill-payment.help', { name, amount: text.money(owedMinor, currency) })"
+    :description="help"
   >
     <template #body>
       <UForm
