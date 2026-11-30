@@ -24,6 +24,9 @@ export type ElectionInput = z.infer<typeof electionInput>
 
 export const cancelInput = z.object({ reason: z.string().trim().min(1).max(LIMITS.reason) })
 
+export const extendInput = z.object({ votingClosesAt: instant, reason: z.string().trim().min(1).max(LIMITS.reason) })
+export type ExtendInput = z.infer<typeof extendInput>
+
 export const contestInput = z.object({
   kind: z.enum(CONTEST_KINDS),
   title: z.string().trim().min(1).max(LIMITS.title),
