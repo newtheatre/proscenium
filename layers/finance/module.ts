@@ -65,6 +65,8 @@ export default defineModule({
     // What stops a period being closed, from modules that hold the facts (open till sessions, money
     // taken but not settled). Read only; never commits.
     'finance.period-close-check': point({ kind: 'code', contract: 'period-close-check' }),
+    // FIN-07: a module whose documents have their own tax point gives its own VAT figures for a range.
+    'finance.vat-figures': point({ kind: 'code', contract: 'vat-figures' }),
   },
 
   events: {
@@ -99,6 +101,7 @@ export default defineModule({
       { id: 'finance.periods', menu: 'console', group: 'money', section: 'everyday', to: '/console/finance/periods', icon: 'i-lucide-calendar-check', ability: 'finance.period.close', order: 60 },
       { id: 'finance.productions', menu: 'console', group: 'money', section: 'everyday', to: '/console/finance/productions', icon: 'i-lucide-drama', ability: 'finance.ledger.view', order: 70 },
       { id: 'finance.reconcile', menu: 'console', group: 'money', section: 'everyday', to: '/console/finance/reconcile', icon: 'i-lucide-scale', ability: 'finance.ledger.view', order: 80 },
+      { id: 'finance.vat', menu: 'console', group: 'money', section: 'everyday', to: '/console/finance/vat', icon: 'i-lucide-percent', ability: 'finance.ledger.view', order: 85 },
       { id: 'finance.accounts', menu: 'admin', group: 'modules', to: '/admin/modules/finance/accounts', icon: 'i-lucide-list-tree', ability: 'finance.account.manage', order: 20 },
       { id: 'finance.tax-codes', menu: 'admin', group: 'modules', to: '/admin/modules/finance/tax-codes', icon: 'i-lucide-percent', ability: 'finance.settings.manage', order: 25 },
     ],
