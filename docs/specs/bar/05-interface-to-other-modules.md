@@ -97,7 +97,7 @@ The rules of `payments.settlement` the bar relies on:
 
 | Point | Kind | A contribution is | Release |
 | --- | --- | --- | --- |
-| `bar.report` | data | A report another module adds to the bar's Reports screen | Later |
+| `bar.report` | data | Withdrawn: Bar contributes its figures and a ready-made report to Reports instead (Reports REP-21) | Withdrawn |
 
 The bar declares no point for a per-person condition. Who may sell at an outlet and who may have a price list are requirement references checked through the kit's `requirements.check`, with `core.requirement` providers from Training, Membership and any declared fact.
 

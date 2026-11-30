@@ -20,7 +20,7 @@ export const SHOW_ANSWERS = ['never', 'after-pass', 'after-each'] as const
 /** Ways to learn, derived from the live version's step kinds (rule W1). */
 export const WAYS = ['in-person', 'on-shift', 'online', 'from-outside'] as const
 export type Way = typeof WAYS[number]
-const WAY_OF: Record<StepKind, Way> = {
+export const WAY_OF: Record<StepKind, Way> = {
   session: 'in-person',
   practical: 'in-person',
   activity: 'on-shift',
@@ -39,6 +39,7 @@ export const ROUTE_ITEM_KINDS = ['course', 'recognised'] as const
 export const SECTION_KINDS = ['content', 'practice'] as const
 export const ATTEMPT_KINDS = ['attempt', 'allowance'] as const
 export const VIDEO_STATES = ['uploading', 'processing', 'ready', 'failed', 'deleted'] as const
+export type VideoState = typeof VIDEO_STATES[number]
 
 export const SESSION_STATES = ['unpublished', 'published', 'cancelled', 'completed'] as const
 export type SessionState = typeof SESSION_STATES[number]

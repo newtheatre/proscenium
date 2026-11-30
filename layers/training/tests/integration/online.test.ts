@@ -24,7 +24,7 @@ describe('online lessons (TR-39, TR-40; O1, O2, O5)', () => {
     const saved = await req(manager, 'PUT', `/api/training/courses/${courseId}/steps/${stepIds[0]}/sections`, {
       sections: [
         { kind: 'content', title: 'Exits', body: 'Know your exits.' },
-        { kind: 'content', title: 'Extinguishers', body: 'Which is which.', videoUrl: 'https://videos.example/fire' },
+        { kind: 'content', title: 'Extinguishers', body: 'Which is which.', videoUrl: 'https://videos.example/fire', videoCaptionNote: 'Captions are in English.' },
         { kind: 'practice', title: 'Try it', scenarioId: 'fire-drill' },
       ],
     })
@@ -94,8 +94,10 @@ describe('quizzes (TR-42 to TR-45; Q1 to Q6)', () => {
     expect(read.body.state).toMatchObject({ tries: 2, used: 0, passed: false })
     expect(read.body.today).toMatch(/^\d{4}-\d{2}-\d{2}$/)
 
+    const notices = (type: string) => rows('SELECT 1 FROM core_notifications WHERE type_key = ? AND account_id = ?', type, person.accountId)
     const wrong = { exit: 'right', alone: true }
     const first = await req(person, 'POST', `/api/training/courses/${courseId}/steps/${stepId}/quiz`, { answers: wrong })
+    expect(await notices('training.quiz-locked')).toEqual([])
     expect(first.status, JSON.stringify(first.body)).toBe(200)
     // After a fail, show_answers after-pass shows the score only.
     expect(first.body).toMatchObject({ score: 0, outOf: 2, passed: false, questions: [], recordId: null })
@@ -105,9 +107,12 @@ describe('quizzes (TR-42 to TR-45; Q1 to Q6)', () => {
     expect(third.status).toBe(409)
     expect(third.body.code).toBe('training.quiz.limit')
     expect(await rows('SELECT 1 FROM forms_responses WHERE subject_id = ?', courseId)).toHaveLength(responses)
+    // Told once, on the failure that used the last try, when the next opens (TR-44).
+    expect(await notices('training.quiz-locked')).toHaveLength(1)
 
     expect((await req(author, 'POST', `/api/training/courses/${courseId}/steps/${stepId}/allowances`, { accountId: author.accountId })).body.code).toBe('training.own-allowance')
     expect((await req(author, 'POST', `/api/training/courses/${courseId}/steps/${stepId}/allowances`, { accountId: person.accountId, note: 'Talked it through' })).status).toBe(200)
+    expect(await notices('training.quiz-allowance')).toHaveLength(1)
     const pass = await req(person, 'POST', `/api/training/courses/${courseId}/steps/${stepId}/quiz`, { answers: { exit: 'left', alone: false } })
     expect(pass.status, JSON.stringify(pass.body)).toBe(200)
     expect(pass.body).toMatchObject({ score: 2, outOf: 2, passed: true })

@@ -57,6 +57,7 @@ export default defineModule({
     'settlement.view': ability({ on: 'companies.engagement', implies: ['engagement.view'] }),
     'settlement.prepare': ability({ on: 'companies.engagement', implies: ['settlement.view'] }),
     'settlement.record-payment': ability({ on: 'companies.settlement', risk: 'privileged', implies: ['settlement.view'] }),
+    'deposit.manage': ability({ on: 'companies.engagement', risk: 'privileged', implies: ['settlement.view'] }),
     'settlement.answer': ability({ on: 'companies.engagement', implies: ['engagement.view-own'] }),
     'settlement.approve': ability({ on: 'companies.settlement', risk: 'privileged', owner: 'refuses', implies: ['settlement.view'] }),
     'settings.manage': ability({ risk: 'privileged' }),
@@ -82,6 +83,8 @@ export default defineModule({
     'companies.hire-source': point({ kind: 'code', contract: 'hire-source' }),
     // BC-41: notes on a settlement from modules that fund a company, such as Budgets' awards.
     'companies.settlement-note': point({ kind: 'code', contract: 'settlement-note' }),
+    // CO-44: what a company owes another module for an engagement, such as Inventory's kit hire, as settlement charges.
+    'companies.settlement-charge': point({ kind: 'code', contract: 'settlement-charge' }),
     // A block of another module's own on an engagement's page, such as Festival's information (FE-26).
     'companies.engagement-panel': point({ kind: 'code', contract: 'engagement-panel' }),
   },
@@ -113,6 +116,8 @@ export default defineModule({
     // IE-25: an approved settlement drafted as a bill or invoice, and a company as who it is made out to.
     'invoicing.line-owner': [{ id: 'companies' }],
     'invoicing.counterparty': [{ id: 'companies' }],
+    // M2, M3 (CO-35): a hire deposit taken through Payments, held, and given back by a refund.
+    'payments.settlement': [{ id: 'companies' }],
     // G7: erasing a private hirer anonymises the company standing for them.
     'core.erasure-handler': [{ id: 'companies.private-hirers', file: 'private-hirers' }],
     // G3: a linked production's company name says the company's renames overwrite it.
@@ -228,6 +233,8 @@ export default defineModule({
     }],
     // CO-15: a form's hire enquiry becomes an enquiry hire engagement.
     'forms.outcome-action': [{ id: 'companies.hire-enquiry', file: 'hire-enquiry' }],
+    // Companies by name, for the palette and a company picker (spec 05).
+    'core.search-source': [{ id: 'companies.companies', record: 'companies.company', ability: 'companies.company.view', route: '/api/companies/search', shells: ['console'] }],
     'core.record-resolver': [
       { id: 'companies.company', file: 'company' },
       { id: 'companies.engagement', file: 'engagement' },

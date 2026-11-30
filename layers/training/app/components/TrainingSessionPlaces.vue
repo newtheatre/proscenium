@@ -13,7 +13,8 @@ const { confirm } = useConfirm()
 const { toRefusal } = useRefusal()
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 
-const nameOf = (p: Place) => p.name ?? t('training.teaching.no-name')
+const names = useAccountName()
+const nameOf = (p: Place) => names.nameOf(p.accountId, p.name, t('training.teaching.no-name'))
 const TONE = { booked: 'success', attended: 'success', absent: 'neutral', waiting: 'neutral', cancelled: 'neutral' } as const
 const removable = (p: Place) => props.manage && !props.started && (p.state === 'booked' || p.state === 'waiting')
 

@@ -13,6 +13,7 @@ import { sha256Hex } from './hash'
 import { ANSWERS, invalidChoices, RON } from './methods'
 import type { PaperContest } from './methods'
 import { unopposed } from './results'
+import { noticeCast } from './notices'
 
 export const castInput = z.object({
   ballots: z.array(z.object({
@@ -26,10 +27,10 @@ export interface PaperEntry extends PaperContest {
   kind: 'seats' | 'motion'
   title: string
   motionText: string | null
-  candidates: { id: string, ballotName: string }[]
+  candidates: { id: string, ballotName: string, withdrawn: boolean }[]
 }
 
-function shuffled<T>(items: T[]): T[] {
+export function shuffled<T>(items: T[]): T[] {
   const out = [...items]
   const draws = crypto.getRandomValues(new Uint32Array(out.length))
   for (let i = out.length - 1; i > 0; i--) {
@@ -39,30 +40,31 @@ function shuffled<T>(items: T[]): T[] {
   return out
 }
 
-/** EL-18: every contest decided by ballot and not returned unopposed (E6), its candidates (valid nominees) and the choices it takes. */
-async function paperOf(election: ElectionRow): Promise<PaperEntry[]> {
+/** EL-18: every contest decided by ballot and not returned unopposed (E6), its candidates and the choices it takes. N7: one who withdrew once voting opened stays, marked. */
+export async function paperOf(election: ElectionRow): Promise<PaperEntry[]> {
   const [contests, nominees, shuffle] = await Promise.all([
     contestsOf(election.id),
-    all<{ id: string, contestId: string, ballotName: string }>(`SELECT n.id, n.contest_id AS contestId, n.ballot_name AS ballotName FROM elections_nominations n
-      JOIN elections_contests c ON c.id = n.contest_id WHERE c.election_id = ? AND n.state = 'valid' ORDER BY n.ballot_name, n.id`, election.id),
+    all<{ id: string, contestId: string, ballotName: string, withdrawn: number }>(`SELECT n.id, n.contest_id AS contestId, n.ballot_name AS ballotName, n.state = 'withdrawn' AS withdrawn
+      FROM elections_nominations n JOIN elections_contests c ON c.id = n.contest_id
+      WHERE c.election_id = ?1 AND (n.state = 'valid' OR (n.state = 'withdrawn' AND n.withdrawn_at >= ?2)) ORDER BY n.ballot_name, n.id`, election.id, election.votingOpensAt),
     useSetting('elections.ballots.shuffle-candidates') as Promise<boolean>,
   ])
   const returned = await Promise.all(contests.map(c => unopposed(c)))
   return contests.filter((c, i) => c.voting === 'ballot' && !returned[i]).map((c) => {
-    const listed = nominees.filter(n => n.contestId === c.id).map(({ id, ballotName }) => ({ id, ballotName }))
+    const listed = nominees.filter(n => n.contestId === c.id).map(({ id, ballotName, withdrawn }) => ({ id, ballotName, withdrawn: !!withdrawn }))
     const candidates = shuffle ? shuffled(listed) : listed
     const options = c.kind === 'motion' ? [...ANSWERS] : [...candidates.map(n => n.id), ...(c.includeRon ? [RON] : [])]
     return { contestId: c.id, kind: c.kind, title: c.title, motionText: c.motionText, method: c.method, seats: c.seats, options, candidates }
   })
 }
 
-function requireOpen(election: ElectionRow): void {
+export function requireOpen(election: ElectionRow): void {
   const now = nowMs()
   if (election.state !== 'voting' || now < election.votingOpensAt || now >= election.votingClosesAt)
     refuse('elections.voting.closed', 'Voting is not open.', { status: 409 })
 }
 
-async function hasVoted(accountId: string, electionId: string): Promise<boolean> {
+export async function hasVoted(accountId: string, electionId: string): Promise<boolean> {
   return !!await first(`SELECT 1 AS x FROM elections_register WHERE election_id = ?2 AND voted = 1 AND account_id IN (${accountScopeSql('?1')}) LIMIT 1`, accountId, electionId)
 }
 
@@ -137,6 +139,7 @@ export async function cast(unit: UnitView, actor: Actor, election: ElectionRow, 
     })
   }
   unit.audit({ action: 'update', record: ['elections.election', election.id], detail: { voted: true } })
+  await noticeCast(unit, election, accountId)
   return { receipt }
 }
 

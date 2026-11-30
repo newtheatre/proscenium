@@ -9,6 +9,10 @@ import makeSchedule from '../../server/api/reports/schedules/index.post'
 import listSchedules from '../../server/api/reports/schedules/index.get'
 import changeSchedule from '../../server/api/reports/schedules/[id].patch'
 import { afterScheduledRun, runDueSchedules } from '../../server/schedules'
+import schedulesHealth from '../../server/contributions/core.health-check/schedules'
+import runResolver from '../../server/contributions/core.record-resolver/run'
+import definitionResolver from '../../server/contributions/core.record-resolver/definition'
+import scheduleResolver from '../../server/contributions/core.record-resolver/schedule'
 import { call, deliver, inContext, person, rows, server, setModule, testAccess } from '../../../../tests/integration/helpers'
 import { house, NOV_16, ready, type House } from '../../../box-office/tests/integration/stage'
 
@@ -40,6 +44,7 @@ const schedule = async (id: string) => (await rows<{ state: string, paused_reaso
 const tick = () => inContext(() => runDueSchedules(), { kind: 'job' })
 const sent = async (type: string, accountId: string) => (await rows<{ n: number }>('SELECT count(*) AS n FROM core_notifications WHERE type_key = ? AND account_id = ?', type, accountId))[0]!.n
 const MONDAY_23 = Date.UTC(2026, 10, 23, 7)
+const events = async (name: string, recordId: string) => (await rows<{ n: number }>('SELECT count(*) AS n FROM core_events WHERE name = ? AND record_id = ?', name, recordId))[0]!.n
 
 beforeAll(async () => {
   setAccessProvider({ ...testAccess, grants: async actor => known.get(actor.accountId ?? '')?.grants ?? actor.grants ?? [] })
@@ -125,9 +130,12 @@ describe('running and sending', () => {
     expect(await sent('reports.scheduled-sent', owner.accountId!)).toBe(1)
     expect(await sent('reports.scheduled-sent', leaver.accountId!)).toBe(0)
     expect(await sent('reports.recipient-skipped', owner.accountId!)).toBe(1)
+    expect(await sent('reports.run-ready', owner.accountId!)).toBe(0)
     const [note] = await rows<{ payload: string }>('SELECT payload FROM core_notifications WHERE type_key = ? AND account_id = ?', 'reports.scheduled-sent', owner.accountId)
     const payload = JSON.parse(note!.payload)
     expect(JSON.stringify(payload)).toContain('Capacity: 40')
+    const [run] = await rows<{ id: string }>('SELECT id FROM reports_runs WHERE schedule_id = ?', id)
+    expect(await events('reports.run.finished', run!.id)).toBe(1)
     expect((await rows<{ skipped_at: number | null }>('SELECT skipped_at FROM reports_schedule_recipients WHERE schedule_id = ? AND account_id = ?', id, leaver.accountId))[0]!.skipped_at).not.toBeNull()
   })
   it('pauses when its owner can no longer see the report, telling them and the managers (S6)', async () => {
@@ -153,6 +161,7 @@ describe('running and sending', () => {
       await inContext(() => afterScheduledRun(runId), { kind: 'job' })
     }
     expect(await schedule(id)).toMatchObject({ state: 'paused', paused_reason: 'failed-three-times', failures: 3 })
+    expect(await events('reports.schedule.paused', id)).toBe(1)
   })
 })
 
@@ -164,6 +173,7 @@ describe('changing a schedule', () => {
     expect((await send('PATCH', `/api/reports/schedules/${id}`, stranger, { action: 'pause' })).status).toBe(403)
     expect((await send('PATCH', `/api/reports/schedules/${id}`, reader, { action: 'pause' })).status).toBe(200)
     expect(await schedule(id)).toMatchObject({ state: 'paused', paused_reason: 'by-person', next_due_at: null })
+    expect(await events('reports.schedule.paused', id)).toBe(1)
     expect((await send('PATCH', `/api/reports/schedules/${id}`, reader, { action: 'resume' })).status).toBe(200)
     expect((await send('PATCH', `/api/reports/schedules/${id}`, reader, { action: 'end' })).status).toBe(200)
     expect((await schedule(id)).state).toBe('ended')
@@ -176,5 +186,37 @@ describe('changing a schedule', () => {
     const all = (await send('GET', '/api/reports/schedules', manager)).body
     expect(all.schedules.length).toBeGreaterThan(mine.schedules.length)
     expect(all.schedules[0]).toMatchObject({ report: { id: SALES, name: { key: 'box-office.ready-made.sales-and-attendance' } } })
+  })
+})
+
+describe('keeping an eye on schedules (REP-29)', () => {
+  const health = () => inContext(() => schedulesHealth.check(), { kind: 'job' })
+  it('warns while a schedule is paused by failures or a copy has waited over an hour, and is quiet otherwise', async () => {
+    await rows("UPDATE reports_schedules SET state = 'ended' WHERE paused_reason = 'failed-three-times'")
+    await rows("UPDATE reports_runs SET state = 'failed' WHERE state = 'queued'")
+    expect(await health()).toMatchObject({ state: 'ok' })
+
+    const waiting = newId('rpr')
+    await rows("INSERT INTO reports_runs (id, report_key, question, requested_by, state, unavailable, created_at) VALUES (?, ?, '{}', ?, 'queued', '[]', ?)", waiting, SALES, reader.accountId, NOV_16 - 2 * 3_600_000)
+    expect(await health()).toMatchObject({ state: 'warning', sentence: expect.stringContaining('1 copy') })
+    await rows("UPDATE reports_runs SET state = 'failed' WHERE id = ?", waiting)
+
+    const id = await make(reader, [reader.accountId!])
+    await rows("UPDATE reports_schedules SET state = 'paused', paused_reason = 'failed-three-times' WHERE id = ?", id)
+    expect(await health()).toMatchObject({ state: 'warning', sentence: expect.stringContaining('1 schedule') })
+  })
+})
+
+describe('naming Reports\' records', () => {
+  it('names a copy, a saved report and a schedule, each with its page', async () => {
+    const id = await make(reader, [reader.accountId!])
+    expect(await inContext(() => scheduleResolver.resolve(id))).toMatchObject({ to: '/console/reports/schedules', title: expect.any(String) })
+    const runId = newId('rpr')
+    await rows("INSERT INTO reports_runs (id, report_key, question, requested_by, state, unavailable, created_at) VALUES (?, ?, ?, ?, 'failed', '[]', ?)", runId, SALES, JSON.stringify({ name: { key: 'box-office.ready-made.sales-and-attendance' } }), reader.accountId, NOV_16)
+    expect(await inContext(() => runResolver.resolve(runId))).toMatchObject({ to: `/console/reports/runs/${runId}`, title: 'Sales and attendance' })
+    const definitionId = newId('rpd')
+    await rows("INSERT INTO reports_definitions (id, name, made_by, columns, period_rule, scope_kind, rows_by, state, created_at, updated_at) VALUES (?, 'Our own', ?, '[]', 'last-month', 'none', 'month', 'active', ?, ?)", definitionId, reader.accountId, NOV_16, NOV_16)
+    expect(await inContext(() => definitionResolver.resolve(definitionId))).toEqual({ title: 'Our own', to: `/console/reports/${definitionId}` })
+    expect(await inContext(() => runResolver.resolve('rpr_missing'))).toBeNull()
   })
 })

@@ -31,7 +31,8 @@ const list = computed(() => ({
   columns: relabel(recordsList.columns, 'training.records-list.column'),
   views: relabel(recordsList.views, 'training.records-list.view'),
 }))
-const who = (row: Row) => row.name ?? t('training.records-list.unnamed')
+const { nameOf, pageOf } = useAccountName()
+const who = (row: Row) => nameOf(row.personId, row.name, t('training.records-list.unnamed'))
 </script>
 
 <template>
@@ -40,7 +41,7 @@ const who = (row: Row) => row.name ?? t('training.records-list.unnamed')
     route="/api/training/console/records"
     :list="list"
     :row-label="(row: Row) => t('training.records-list.row', { name: who(row), course: row.courseTitle })"
-    :row-to="(row: Row) => `/console/people/${encodeURIComponent(row.personId)}?tab=training.account`"
+    :row-to="(row: Row) => pageOf(row.personId, id => `/console/people/${encodeURIComponent(id)}?tab=training.account`)"
     export-route="/api/training/console/records/export"
     :can-export="options?.canExport ?? false"
     :empty="{ title: t('training.records-list.empty.title'), description: t('training.records-list.empty.description'), icon: 'i-lucide-users' }"
