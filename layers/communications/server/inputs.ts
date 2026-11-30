@@ -1,0 +1,33 @@
+// Request bodies for Communications' routes, checked before anything is read (part 4).
+import { z } from 'zod'
+import { BASES, JOIN_MODES, LIST_KEY, SIDES } from '../shared/codes'
+
+const NAME_MAX = 80 // not-policy: as the table's CHECK
+const DESCRIPTION_MAX = 300 // not-policy: as the table's CHECK
+const WORDING_MAX = 400 // not-policy: as the table's CHECK
+const KEY_MAX = 60 // not-policy: a key short enough to type into a page's markup
+
+const listFields = {
+  name: z.string().trim().min(1).max(NAME_MAX),
+  description: z.string().trim().max(DESCRIPTION_MAX).nullable().default(null),
+  doubleOptIn: z.boolean().nullable().default(null),
+  offerAtSignup: z.boolean().default(false),
+}
+
+export const listInput = z.object({
+  key: z.string().trim().min(1).max(KEY_MAX).regex(LIST_KEY),
+  side: z.enum(SIDES),
+  joinMode: z.enum(JOIN_MODES),
+  basis: z.enum(BASES).default('consent'),
+  sourceKey: z.string().min(1).nullable().default(null),
+  sourceParams: z.record(z.string(), z.union([z.string(), z.number()])).nullable().default(null),
+  ...listFields,
+})
+export type ListInput = z.infer<typeof listInput>
+
+export const listChangeInput = z.object({ ...listFields, basis: z.enum(BASES).optional(), side: z.enum(SIDES).optional() })
+export type ListChangeInput = z.infer<typeof listChangeInput>
+
+const LOCALE_MAX = 10 // not-policy: a BCP 47 tag such as en-GB or pt-BR
+
+export const wordingInput = z.object({ locale: z.string().min(2).max(LOCALE_MAX).default('en-GB'), text: z.string().trim().min(1).max(WORDING_MAX) })

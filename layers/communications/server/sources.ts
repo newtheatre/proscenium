@@ -7,10 +7,15 @@ const PAGE = 500 // not-policy: subjects a page, under core.units.set-rows-limit
 
 export interface AvailableSource extends AudienceSource { key: string, module: string }
 
-/** Every source whose module is on, optionally of one side. */
+/** Every source whose module is on, optionally of one side; one whose side is its record's is on both. */
 export async function audienceSources(side?: AudienceSide): Promise<AvailableSource[]> {
   const found = await usePoint<AudienceSource>('communications.audience-source')
-  return found.filter(c => !side || c.value.side === side).map(c => ({ ...c.value, key: c.id, module: c.module }))
+  return found.filter(c => !side || c.value.side === side || c.value.sideOf).map(c => ({ ...c.value, key: c.id, module: c.module }))
+}
+
+/** The side a source chooses with these parameters. */
+export async function sideOfSource(source: AudienceSource, params: AudienceParams): Promise<AudienceSide> {
+  return source.sideOf ? await source.sideOf(params) : source.side
 }
 
 /** One source, or a refusal naming it as unavailable (its module is off, or there is none). */
