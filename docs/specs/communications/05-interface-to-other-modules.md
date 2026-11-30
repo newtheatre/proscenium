@@ -129,7 +129,7 @@ A content block a body may use: a name, its properties, an email rendering and a
 | core.merge-handler | Identity | One step, `communications.settle-subscriptions`, run before the move stage: for each list on which both accounts hold a subscription it applies the stricter state to the survivor's row, sets the other row aside and writes one merge consent record (part 2). The move of communications\_subscriptions.account\_id then re-points what is left. Its undo, run after the move is reversed, returns the set-aside rows, lets every unsubscribe stand on both accounts, adds consent records and removes none, and returns a count of what stood |
 | core.export-contributor | Identity | A person's subscriptions and consent records |
 | core.privacy-record | Foundations | Three entries: subscriptions, consent records, campaign recipients |
-| core.change-impact | Core | "1 scheduled notice about this performance" before a cancel or move |
+| core.change-impact | Core | "1 notice about this performance is still to go out as written" before a cancel, reschedule or move |
 | forms.field-type | Form builder | `communications.consent`: a tick box bound to a list, showing its current wording. Later |
 | forms.outcome-action | Form builder | `communications.subscribe`: subscribe the respondent to a list. Later |
 | box-office.checkout-consent | Box office (a code point, agreed) | One entry per list with offer\_at\_checkout. Later |
