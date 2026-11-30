@@ -4,6 +4,7 @@ import { all, nowMs, refuse } from '#kit'
 import type { UnitView } from '#kit'
 import { createProduction, deletePerformance } from '#modules/core'
 import { pencilsToDrafts, rubOut } from './pencils'
+import { clearLineUp, leaveLineUps } from './line-ups'
 import { touchAt } from './plans'
 import type { EntryRow, Plan } from './plans'
 
@@ -47,16 +48,20 @@ export async function withdraw(unit: UnitView, plan: Plan, entry: EntryRow, how:
   if (entry.state !== 'candidate' && entry.state !== 'accepted')
     refuse('programme-planning.entry.not-live', 'This entry is no longer on the board.', { status: 409 })
   const placed = await all<{ performance_id: string, state: string }>(`SELECT pl.performance_id, p.state FROM programme_planning_placements pl JOIN core_performances p ON p.id = pl.performance_id
-    WHERE pl.entry_id = ?`, entry.id)
+    WHERE pl.entry_id = ? AND pl.line_up_item_id IS NULL`, entry.id)
   const live = placed.filter(p => p.state === 'scheduled').length
   if (live) refuse('programme-planning.entry.scheduled', live === 1 ? 'One of its performances is scheduled.' : `${live} of its performances are scheduled.`, { status: 409, remedy: 'Cancel them from the production first, which tells everyone they reach.' })
   touchAt(unit, plan, version)
   const drafts = placed.filter(p => p.state === 'draft')
   if (drafts.length) {
-    unit.add({ sql: 'DELETE FROM programme_planning_placements WHERE entry_id = ? AND performance_id IN (SELECT id FROM core_performances WHERE state = \'draft\')', params: [entry.id] })
+    unit.add({ sql: 'DELETE FROM programme_planning_placements WHERE entry_id = ? AND line_up_item_id IS NULL AND performance_id IN (SELECT id FROM core_performances WHERE state = \'draft\')', params: [entry.id] })
       .expect(drafts.length, { code: 'programme-planning.plan.changed', reason: 'Someone else changed the plan just now.' })
-    for (const p of drafts) await deletePerformance(unit, p.performance_id)
+    for (const p of drafts) {
+      clearLineUp(unit, p.performance_id)
+      await deletePerformance(unit, p.performance_id)
+    }
   }
+  await leaveLineUps(unit, entry.id)
   rubOut(unit, entry.id)
   unit.add({ sql: 'UPDATE programme_planning_entries SET state = \'withdrawn\', withdrawn_reason = ?, decided_at = coalesce(decided_at, ?), updated_at = ? WHERE id = ? AND state = ?', params: [reason, nowMs(), nowMs(), entry.id, entry.state] })
     .expect(1, CANDIDATE)
