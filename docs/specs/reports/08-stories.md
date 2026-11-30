@@ -260,3 +260,14 @@ abilities on the production a view is scoped to, so a grant on one production op
 there. Without Box office the tab says there are no numbers. Deviation: a season has no record page
 in the console yet, so the season half of REP-18 waits for one. See
 `layers/reports/tests/integration/numbers-tab.test.ts` and `tests/e2e/reports-numbers.spec.ts`.
+
+REP-22 is built in Membership, absorbing MEM-50: figures `membership.holders`, `membership.joiners`,
+`membership.renewals` and `membership.lapsed` under `membership.membership.view`, which the members'
+home figure already uses. Holders is a level: the people holding a membership on the period's last day,
+or on each month's last day when broken down by month (at most 36 months), by scheme; one ended early
+counts until it ended. Joiners are memberships that started in the period and renew nothing, renewals
+those that renew an earlier one, and lapsed those that ran out in the period, before today, with no
+renewal taken up; these three break down by day, month and `membership.scheme`. A pending
+application counts nowhere. No figure answers for a scope. The ready-made report "Membership" (area
+membership, the committee year, by month) sets the four side by side. See
+`layers/membership/tests/integration/figures.test.ts`.
