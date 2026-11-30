@@ -2,7 +2,7 @@
      are changed there. -->
 <script setup lang="ts">
 import type { EntryDetail } from '../../shared/entry'
-import { ENTRY_KINDS, ENTRY_LIMITS, RIGHTS } from '../../shared/plans'
+import { ENTRY_KINDS, ENTRY_LIMITS, ENTRY_SHAPES, RIGHTS } from '../../shared/plans'
 
 const { t } = useT()
 const props = defineProps<{ entry: EntryDetail['entry'] }>()
@@ -11,7 +11,7 @@ const open = defineModel<boolean>('open', { required: true })
 const { formEl, refusal, submit } = usePlanDialog(open, () => emit('changed'))
 const { $api } = useNuxtApp()
 
-const fromEntry = (e: EntryDetail['entry']) => ({ title: e.title, kind: e.kind, minutes: e.minutes, getInMinutes: e.getInMinutes, getOutMinutes: e.getOutMinutes, performancesWanted: e.performancesWanted, rightsStatus: e.rightsStatus, staffNote: e.staffNote ?? '' })
+const fromEntry = (e: EntryDetail['entry']) => ({ title: e.title, kind: e.kind, shape: e.shape, minutes: e.minutes, getInMinutes: e.getInMinutes, getOutMinutes: e.getOutMinutes, performancesWanted: e.performancesWanted, rightsStatus: e.rightsStatus, staffNote: e.staffNote ?? '' })
 const form = ref(fromEntry(props.entry))
 watch(open, (v) => {
   if (v) {
@@ -21,6 +21,7 @@ watch(open, (v) => {
 })
 const owned = computed(() => !!props.entry.productionId)
 const kinds = computed(() => ENTRY_KINDS.map(value => ({ value, label: t(`programme-planning.entry.kind.${value}`) })))
+const shapes = computed(() => ENTRY_SHAPES.map(value => ({ value, label: t(`programme-planning.entry.shape.${value}`) })))
 const rights = computed(() => RIGHTS.map(value => ({ value, label: t(`programme-planning.entry-page.rights.${value}`) })))
 
 function save() {
@@ -77,17 +78,29 @@ function save() {
             />
           </UFormField>
         </div>
-        <UFormField
-          v-if="!owned"
-          name="minutes"
-          :label="t('programme-planning.entry.minutes')"
-        >
-          <MinutesInput
-            v-model="form.minutes"
-            :min="1"
-            :max="ENTRY_LIMITS.minutes"
-          />
-        </UFormField>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <UFormField
+            name="shape"
+            :label="t('programme-planning.entry.shape.label')"
+            :help="form.shape === 'drop-in' ? t('programme-planning.entry.shape.drop-in-help') : undefined"
+          >
+            <USelect
+              v-model="form.shape"
+              :items="shapes"
+            />
+          </UFormField>
+          <UFormField
+            v-if="!owned && form.shape === 'timed'"
+            name="minutes"
+            :label="t('programme-planning.entry.minutes')"
+          >
+            <MinutesInput
+              v-model="form.minutes"
+              :min="1"
+              :max="ENTRY_LIMITS.minutes"
+            />
+          </UFormField>
+        </div>
         <div class="grid gap-4 sm:grid-cols-3">
           <UFormField
             name="getInMinutes"

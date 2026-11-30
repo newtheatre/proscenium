@@ -1,5 +1,5 @@
 // "Placed on this day" (PP-04, PP-12): the day's placements and pencils of this plan in time order, the
-// words each row says, and what a dragged block or tray entry asks the board to do.
+// words each row says, what a dragged block or tray entry asks the board to do, and the day's line-up hosts (PP-18).
 import type { BoardAnswer, BoardDay, BoardItem, PlaceTarget, TrayEntry } from '../../shared/board'
 import type { Warning } from '../../shared/warnings'
 import { useWarningWords } from './useWarningWords'
@@ -35,6 +35,7 @@ export function usePlacedToday(board: () => BoardAnswer | null | undefined, day:
   const words = (p: Placed) => [
     `${time(p.item.from)}–${time(p.item.to)}`, p.space, state(p),
     ...(p.item.placement?.preferMet ? [t('programme-planning.warnings.prefer-met')] : []),
+    ...(p.item.lineUp.length ? [t('programme-planning.line-up.with', { acts: p.item.lineUp.map(a => a.title).join(', ') })] : []),
     ...[...new Set((p.item.placement?.warnings ?? []).map(warningWord))],
   ].join(' · ')
 
@@ -49,5 +50,16 @@ export function usePlacedToday(board: () => BoardAnswer | null | undefined, day:
     return p.pencil ? { kind: 'move-pencil', pencilId: dragged.id, ...at } : { kind: 'move', performanceId: dragged.id, ...at }
   }
 
-  return { placed, words, targetOf }
+  /** The day's performances an entry could join the line-up of, other than its own (P5). */
+  function hostsFor(entryId: string): { value: string, label: string }[] {
+    const b = board()
+    const d = day()
+    if (!b || !d) return []
+    const names = new Map(b.spaces.map(s => [s.id, s.name]))
+    return b.occupancy.flatMap(o => o.items
+      .filter(i => i.record.type === 'core.performance' && i.day === d.day && i.placement?.entryId !== entryId && (i.placement?.title ?? i.label))
+      .map(i => ({ value: i.record.id, label: [i.placement?.title ?? i.label, `${time(i.from)}–${time(i.to)}`, names.get(o.spaceId)].join(' · ') })))
+  }
+
+  return { placed, words, targetOf, hostsFor }
 }

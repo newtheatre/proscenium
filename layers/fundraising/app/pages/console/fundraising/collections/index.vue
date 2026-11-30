@@ -20,7 +20,7 @@ interface Collection {
   bankedOn: string | null
   state: 'counted' | 'held' | 'handed-over' | 'banked'
 }
-interface Listing { enabled: boolean, forFunds: boolean, forCharities: boolean, collections: Collection[], funds: { id: string, name: string }[], accounts: { id: string, label: string }[], you: string | null, canCorrect: boolean }
+interface Listing { enabled: boolean, forFunds: boolean, forCharities: boolean, collections: Collection[], funds: { id: string, name: string }[], accounts: { id: string, label: string }[], buildings: { id: string, name: string }[], you: string | null, canCorrect: boolean }
 
 const { t } = useT()
 const { money } = useMoneyText()
@@ -154,6 +154,7 @@ const finishedMenu = (c: Collection): DropdownMenuItem[][] => data.value?.canCor
       :for-funds="data?.forFunds ?? false"
       :for-charities="data?.forCharities ?? false"
       :funds="data?.funds ?? []"
+      :buildings="data?.buildings ?? []"
       @saved="refresh()"
     />
     <FundraisingCollectionStepDialog

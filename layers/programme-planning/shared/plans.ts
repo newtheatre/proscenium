@@ -20,6 +20,7 @@ export type NoticeKind = typeof NOTICE_KINDS[number]
 
 export type PlanState = typeof PLAN_STATES[number]
 export type EntryKind = typeof ENTRY_KINDS[number]
+export type EntryShape = typeof ENTRY_SHAPES[number]
 export type EntryState = typeof ENTRY_STATES[number]
 
 // The entry columns' bounds (part 2), checked by the routes before the table's own checks.

@@ -1,8 +1,8 @@
 <!-- PP-02: an entry typed into the tray. Running time, get-in and get-out are lengths; how many
      performances it wants keeps it in the tray until it has them (W9). -->
 <script setup lang="ts">
-import { ENTRY_KINDS, ENTRY_LIMITS } from '../../shared/plans'
-import type { EntryKind } from '../../shared/plans'
+import { ENTRY_KINDS, ENTRY_LIMITS, ENTRY_SHAPES } from '../../shared/plans'
+import type { EntryKind, EntryShape } from '../../shared/plans'
 
 const props = defineProps<{ planId: string }>()
 const open = defineModel<boolean>('open', { required: true })
@@ -11,7 +11,7 @@ const { t } = useT()
 const { $api } = useNuxtApp()
 const { formEl, refusal, submit } = usePlanDialog(open, () => emit('added'))
 
-const blank = () => ({ title: '', kind: 'own' as EntryKind, minutes: null as number | null, getInMinutes: null as number | null, getOutMinutes: null as number | null, performancesWanted: 1 })
+const blank = () => ({ title: '', kind: 'own' as EntryKind, shape: 'timed' as EntryShape, minutes: null as number | null, getInMinutes: null as number | null, getOutMinutes: null as number | null, performancesWanted: 1 })
 const form = ref(blank())
 watch(open, (v) => {
   if (v) {
@@ -20,6 +20,7 @@ watch(open, (v) => {
   }
 })
 const kinds = computed(() => ENTRY_KINDS.map(value => ({ value, label: t(`programme-planning.entry.kind.${value}`) })))
+const shapes = computed(() => ENTRY_SHAPES.map(value => ({ value, label: t(`programme-planning.entry.shape.${value}`) })))
 
 function save() {
   const title = form.value.title.trim()
@@ -61,16 +62,34 @@ function save() {
             autofocus
           />
         </UFormField>
-        <UFormField
-          name="kind"
-          :label="t('programme-planning.entry.kind.label')"
+        <div class="grid gap-4 sm:grid-cols-2">
+          <UFormField
+            name="kind"
+            :label="t('programme-planning.entry.kind.label')"
+          >
+            <USelect
+              v-model="form.kind"
+              :items="kinds"
+            />
+          </UFormField>
+          <UFormField
+            name="shape"
+            :label="t('programme-planning.entry.shape.label')"
+          >
+            <USelect
+              v-model="form.shape"
+              :items="shapes"
+            />
+          </UFormField>
+        </div>
+        <p
+          v-if="form.shape === 'drop-in'"
+          class="text-sm text-muted"
         >
-          <USelect
-            v-model="form.kind"
-            :items="kinds"
-          />
-        </UFormField>
+          {{ t('programme-planning.entry.shape.drop-in-help') }}
+        </p>
         <UFormField
+          v-if="form.shape === 'timed'"
           name="minutes"
           :label="t('programme-planning.entry.minutes')"
           :help="t('programme-planning.entry.minutes-help')"

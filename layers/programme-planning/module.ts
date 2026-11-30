@@ -129,6 +129,8 @@ export default defineModule({
       'core.performance.rescheduled': 'performance-changed',
       'core.performance.moved': 'performance-changed',
       'core.performance.cancelled': 'performance-changed',
+      // N7: an act's place in a host's line-up is part of what it was told.
+      'core.line-up.changed': 'performance-changed',
       // PP-11: a proposal declined in review or withdrawn by its proposer leaves the board.
       'forms.response.decided': 'response-decided',
       'forms.response.withdrawn': 'response-withdrawn',

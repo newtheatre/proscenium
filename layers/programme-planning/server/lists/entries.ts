@@ -9,13 +9,22 @@ import { entriesList } from '../../shared/lists'
 export const placedCount = sql`(SELECT count(*) FROM programme_planning_placements pl JOIN core_performances cp ON cp.id = pl.performance_id
   WHERE pl.entry_id = ${entries.id} AND cp.state <> 'cancelled')`
 
-export default defineListSource(entriesList, {
+const among = (ids: readonly string[]) => sql`(SELECT value FROM json_each(${JSON.stringify(ids)}))`
+
+/** In a collection itself, or through its production's place in one. */
+const inCollections = (ids: string[]) => sql`(EXISTS (SELECT 1 FROM json_each(${entries.collectionIds}) c WHERE c.value IN ${among(ids)})
+  OR EXISTS (SELECT 1 FROM core_collection_productions m WHERE m.production_id = ${entries.productionId} AND m.collection_id IN ${among(ids)}))`
+
+/** The list bound with the entries that have warnings, which only a read of the board's occupancy can say. */
+export const entriesSource = (warned: readonly string[] = []) => defineListSource(entriesList, {
   table: entries,
   filters: {
     state: { column: 'state' },
     source: { column: 'source' },
     kind: { column: 'kind' },
     placed: { where: (value: string) => value === 'short' ? sql`${placedCount} < ${entries.performancesWanted}` : sql`${placedCount} >= ${entries.performancesWanted}` },
+    warnings: { where: (value: boolean) => value ? sql`${entries.id} IN ${among(warned)}` : sql`${entries.id} NOT IN ${among(warned)}` },
+    collection: { where: inCollections },
   },
   sorts: {
     title: { columns: ['title'], bounded: 2000 }, // not-policy: the most entries one plan holds in practice
@@ -23,3 +32,5 @@ export default defineListSource(entriesList, {
   },
   search: { title: 'title', state: false, kind: false, source: false, placed: false, added: false },
 })
+
+export default entriesSource()

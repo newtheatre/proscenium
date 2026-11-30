@@ -6,16 +6,24 @@ import { all, first, newId, nowMs, refuse, today, useSetting, type Actor, type U
 import { financeYearOf } from '#modules/finance'
 import { adjustments, gather, type ClaimLine, type Eligible, type Refunded } from './claim-lines'
 import { giftAidOn } from './gift-aid'
+import { FIGURE_COLUMNS, figureValues, refuseIfChanged, smallDonationsFor, type SmallFigures } from './small-donations'
 
-export interface Claim { id: string, number: number, state: 'draft' | 'ready' | 'submitted' | 'paid' | 'cancelled', upTo: string, ratePercent: number, lineCount: number, donationsMinor: number, claimedMinor: number, currency: string, readyBy: string | null, hmrcReference: string | null, submittedOn: string | null, paidOn: string | null, paidMinor: number | null, note: string | null, createdAt: number }
+export interface Claim { id: string, number: number, state: 'draft' | 'ready' | 'submitted' | 'paid' | 'cancelled', upTo: string, ratePercent: number, lineCount: number, donationsMinor: number, claimedMinor: number, currency: string, readyBy: string | null, hmrcReference: string | null, submittedOn: string | null, paidOn: string | null, paidMinor: number | null, note: string | null, createdAt: number, smallDonations: SmallFigures }
 
 const COLUMNS = `id, number, state, up_to AS upTo, rate_percent AS ratePercent, line_count AS lineCount, donations_minor AS donationsMinor, claimed_minor AS claimedMinor, currency,
-  ready_by AS readyBy, hmrc_reference AS hmrcReference, submitted_on AS submittedOn, paid_on AS paidOn, paid_minor AS paidMinor, note, created_at AS createdAt`
+  ready_by AS readyBy, hmrc_reference AS hmrcReference, submitted_on AS submittedOn, paid_on AS paidOn, paid_minor AS paidMinor, note, created_at AS createdAt,
+  json_object('taxYear', sds_tax_year, 'eligibleMinor', sds_eligible_minor, 'buildings', json(sds_buildings), 'capMinor', sds_cap_minor, 'matchingMinor', sds_matching_minor,
+    'earlierMinor', sds_earlier_minor, 'deductedMinor', sds_deducted_minor, 'totalMinor', sds_total_minor, 'topupMinor', sds_topup_minor) AS smallDonations`
 
 export const startFields = z.object({ upTo: z.iso.date() }).strict()
 
-export const getClaim = (id: string) => first<Claim>(`SELECT ${COLUMNS} FROM fundraising_claims WHERE id = ?`, id)
-export const listClaims = () => all<Claim>(`SELECT ${COLUMNS} FROM fundraising_claims ORDER BY number DESC`)
+type Stored = Omit<Claim, 'smallDonations'> & { smallDonations: string }
+const parsed = (c: Stored): Claim => ({ ...c, smallDonations: JSON.parse(c.smallDonations) as SmallFigures })
+export const getClaim = async (id: string) => {
+  const c = await first<Stored>(`SELECT ${COLUMNS} FROM fundraising_claims WHERE id = ?`, id)
+  return c ? parsed(c) : undefined
+}
+export const listClaims = async () => (await all<Stored>(`SELECT ${COLUMNS} FROM fundraising_claims ORDER BY number DESC`)).map(parsed)
 
 export async function requireClaim(id: string, states?: readonly Claim['state'][]): Promise<Claim> {
   const claim = await getClaim(id)
@@ -58,11 +66,16 @@ const refundedSince = (claimId: string) => all<Refunded>(
 /** Gathers the claim's lines afresh at the current rate, writing them and its totals in the unit. */
 async function fill(unit: UnitView, claimId: string, upTo: string): Promise<void> {
   const rate = await useSetting('fundraising.gift-aid.rate-percent') as number
-  const { lines, rows } = gather(await eligibleUpTo(claimId, upTo), rate, await useSetting('fundraising.gift-aid.aggregate') as boolean)
+  const gifts = await eligibleUpTo(claimId, upTo)
+  const { lines, rows } = gather(gifts, rate, await useSetting('fundraising.gift-aid.aggregate') as boolean)
+  const small = await smallDonationsFor(claimId, upTo, gifts, rate)
   const held = [...lines, ...adjustments(await refundedSince(claimId))]
   const sum = (key: 'amountMinor' | 'taxMinor') => held.reduce((s, l) => s + l[key], 0)
   const at = nowMs()
-  unit.add({ sql: "UPDATE fundraising_claims SET rate_percent = ?, line_count = ?, donations_minor = ?, claimed_minor = ?, updated_at = ? WHERE id = ? AND state = 'draft'", params: [rate, rows, sum('amountMinor'), sum('taxMinor'), at, claimId] })
+  unit.add({
+    sql: `UPDATE fundraising_claims SET rate_percent = ?, line_count = ?, donations_minor = ?, claimed_minor = ?, ${FIGURE_COLUMNS.map(c => `${c} = ?`).join(', ')}, updated_at = ? WHERE id = ? AND state = 'draft'`,
+    params: [rate, rows, sum('amountMinor'), sum('taxMinor'), ...figureValues(small), at, claimId],
+  })
     .expect(1, { code: 'fundraising.claim.state', reason: 'The claim has moved on since the page was opened.' })
   unit.add({ sql: 'DELETE FROM fundraising_claim_lines WHERE claim_id = ?', params: [claimId] })
   if (held.length) unit.add({ sql: insertLines, params: [claimId, at, JSON.stringify(held.map(lineTuple))] })
@@ -94,10 +107,18 @@ export async function refreshClaim(unit: UnitView, id: string): Promise<void> {
   unit.audit({ action: 'update', record: ['fundraising.claim', id], detail: { refreshed: true } })
 }
 
+/** SD6: refuses a claim whose small donations figure the gifts no longer give. */
+export async function requireSmallUnchanged(claim: Claim): Promise<void> {
+  const gifts = await all<{ receivedOn: string, amountMinor: number }>(
+    "SELECT d.received_on AS receivedOn, l.amount_minor AS amountMinor FROM fundraising_claim_lines l JOIN fundraising_donations d ON d.id = l.donation_id WHERE l.claim_id = ? AND l.kind = 'claim'", claim.id)
+  refuseIfChanged(claim.smallDonations, await smallDonationsFor(claim.id, claim.upTo, gifts, claim.ratePercent))
+}
+
 /** Ready: at least one gift, every line still true and the rate unchanged; the person is kept, as a second must submit it. */
 export async function makeReady(unit: UnitView, actor: Actor, id: string): Promise<void> {
   const claim = await requireClaim(id, ['draft'])
   if (!await first("SELECT 1 FROM fundraising_claim_lines WHERE claim_id = ? AND kind = 'claim'", id)) refuse('fundraising.claim.empty', 'The claim has no gifts on it.', { status: 409 }) // not-policy: HTTP status
+  await requireSmallUnchanged(claim)
   unit.add({
     sql: `UPDATE fundraising_claims SET state = 'ready', ready_by = ?, updated_at = ? WHERE id = ? AND state = 'draft' AND rate_percent = ? AND claimed_minor > 0 AND NOT EXISTS (${STALE})`,
     params: [actor.accountId, nowMs(), id, await useSetting('fundraising.gift-aid.rate-percent')],

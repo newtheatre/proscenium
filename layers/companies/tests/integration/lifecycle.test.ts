@@ -7,6 +7,7 @@ import { inContext, rows, setModule } from '../../../../tests/integration/helper
 import { house, NOV_16, ready } from '../../../box-office/tests/integration/stage'
 import hireEnquiry from '../../server/contributions/forms.outcome-action/hire-enquiry'
 import completeEngagements from '../../server/tasks/complete-engagements'
+import { eraseAccount } from '../../../core/server/identity/erasure'
 
 const HOUR = 3_600_000
 
@@ -55,6 +56,17 @@ describe('a hire enquiry from a form (CO-15, E1)', () => {
     const [company] = await rows<{ name: string, individual: number, data_class: string }>('SELECT c.name, c.individual, c.data_class FROM companies_companies c JOIN companies_engagements e ON e.company_id = c.id WHERE e.id = ?', made.record[1])
     expect(company).toEqual({ name: 'Sam Party', individual: 1, data_class: 'personal' })
     expect(await enquiry(newId('frr'), { name: 'Nobody' })).toEqual({ skipped: expect.stringContaining('no email address') })
+  })
+
+  it('anonymises a private hirer\'s company when the person is erased, keeping the engagement (CO-11, G7)', async () => {
+    const made = await enquiry(newId('frr'), { name: 'Erin Erased', email: 'erin@party.example' }) as { record: [string, string] }
+    const [{ company_id: companyId }] = await rows<{ company_id: string }>('SELECT company_id FROM companies_engagements WHERE id = ?', made.record[1]) as [{ company_id: string }]
+    await rows('UPDATE companies_companies SET public_name = \'Erin\'\'s party\', address = \'1 High Street\', postcode = \'NG1 1AA\', invoice_email = \'erin@party.example\' WHERE id = ?', companyId)
+    const [{ accountId }] = await rows<{ accountId: string }>('SELECT individual_account_id AS accountId FROM companies_companies WHERE id = ?', companyId) as [{ accountId: string }]
+    await inContext(() => eraseAccount(accountId))
+    const [company] = await rows<Record<string, unknown>>('SELECT name, name_key, public_name, address, postcode, invoice_email, individual FROM companies_companies WHERE id = ?', companyId)
+    expect(company).toEqual({ name: `Private hirer ${companyId.slice(-8)}`, name_key: '', public_name: null, address: null, postcode: null, invoice_email: null, individual: 1 })
+    expect(await rows('SELECT kind, state FROM companies_engagements WHERE id = ?', made.record[1])).toEqual([{ kind: 'hire', state: 'enquiry' }])
   })
 })
 

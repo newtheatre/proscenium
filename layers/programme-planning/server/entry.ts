@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { all, can, first, nowMs, refuse } from '#kit'
 import type { Actor, UnitView } from '#kit'
 import { listTerms } from '#modules/core'
-import { ENTRY_KINDS, ENTRY_LIMITS, NEED_LEVELS, RIGHTS, TECH_NEED, WINDOW_KINDS } from '../shared/plans'
+import { ENTRY_KINDS, ENTRY_LIMITS, ENTRY_SHAPES, NEED_LEVELS, RIGHTS, TECH_NEED, WINDOW_KINDS } from '../shared/plans'
 import type { EntryDetail } from '../shared/entry'
 import { entryWindows } from './db/schema'
 import { peopleOf } from './people'
@@ -12,6 +12,7 @@ import { peopleOf } from './people'
 export const entryPatch = z.object({
   title: z.string().trim().min(1).max(ENTRY_LIMITS.title).optional(),
   kind: z.enum(ENTRY_KINDS).optional(),
+  shape: z.enum(ENTRY_SHAPES).optional(),
   minutes: z.number().int().min(1).max(ENTRY_LIMITS.minutes).nullable().optional(),
   getInMinutes: z.number().int().min(0).max(ENTRY_LIMITS.getInOut).optional(),
   getOutMinutes: z.number().int().min(0).max(ENTRY_LIMITS.getInOut).optional(),
@@ -26,7 +27,7 @@ export const windowsInput = z.object({
 export const needsInput = z.object({ needs: z.array(z.object({ termId: z.string(), level: z.enum(NEED_LEVELS) })).max(60) }) // not-policy: a bound on one request
 
 const COLUMNS: Record<keyof z.infer<typeof entryPatch>, string> = {
-  title: 'title', kind: 'kind', minutes: 'minutes', getInMinutes: 'get_in_minutes', getOutMinutes: 'get_out_minutes',
+  title: 'title', kind: 'kind', shape: 'shape', minutes: 'minutes', getInMinutes: 'get_in_minutes', getOutMinutes: 'get_out_minutes',
   performancesWanted: 'performances_wanted', rightsStatus: 'rights_status', staffNote: 'staff_note',
 }
 
@@ -42,7 +43,7 @@ export async function findEntry(id: string | undefined): Promise<Found> {
 /** Everything screen 6 shows about an entry, and whether the reader may change it. */
 export async function entryDetail(actor: Actor, id: string | undefined): Promise<EntryDetail> {
   const found = await findEntry(id)
-  const entry = (await first<EntryDetail['entry']>(`SELECT e.id, e.plan_id AS planId, s.slug AS seasonSlug, s.name AS seasonName, coalesce(p.title, e.title) AS title, e.kind, e.state, e.source,
+  const entry = (await first<EntryDetail['entry']>(`SELECT e.id, e.plan_id AS planId, s.slug AS seasonSlug, s.name AS seasonName, coalesce(p.title, e.title) AS title, e.kind, e.shape, e.state, e.source,
       e.production_id AS productionId, coalesce(p.running_minutes, e.minutes) AS minutes, e.get_in_minutes AS getInMinutes, e.get_out_minutes AS getOutMinutes,
       e.performances_wanted AS performancesWanted, e.rights_status AS rightsStatus, e.staff_note AS staffNote
     FROM programme_planning_entries e JOIN programme_planning_plans pl ON pl.id = e.plan_id JOIN core_seasons s ON s.id = pl.season_id

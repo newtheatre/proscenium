@@ -47,7 +47,7 @@ describe('the festival on an act\'s engagement (FE-26)', () => {
     expect(res.status, JSON.stringify(res.body)).toBe(200)
     const [panel] = res.body.panels
     expect(panel).toMatchObject({ id: 'festival.information', label: 'festival.information.title', component: 'FestivalEngagementInformation' })
-    expect(panel.data).toMatchObject({ announced: false, info: 'Parking is behind the hall.', days: [{ operatingDay: '2027-06-11' }, { operatingDay: '2027-06-12' }] })
+    expect(panel.data).toMatchObject({ announced: false, info: 'Parking is behind the hall.', map: null, days: [{ operatingDay: '2027-06-11' }, { operatingDay: '2027-06-12' }] })
     expect(panel.data.slots.map((s: { startsAt: number, cancelled: boolean }) => [s.startsAt, s.cancelled])).toEqual([[early, true], [late, false]])
   })
 
