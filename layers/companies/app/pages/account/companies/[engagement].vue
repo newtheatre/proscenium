@@ -1,6 +1,5 @@
-<!-- Your engagement (part 5, CO-19 and the start of CO-20): what a company's contact sees of one
-     engagement on their phone: its dates, the agreement to read and answer once, the calls, who from
-     the company is coming, the guests they name, and the settlement to agree. -->
+<!-- Your engagement (part 5, CO-19 and CO-20): what a company's contact sees of one engagement on their
+     phone: what they owe, every date, the sales, the agreement, calls and people, guests and settlement. -->
 <script setup lang="ts">
 import type { AgreementVersion } from '../../../../shared/views'
 
@@ -51,7 +50,14 @@ async function answer(v: AgreementVersion, choice: 'accepted' | 'declined') {
     >
       <div class="space-y-6">
         <RefusalNotice :refusal="refusal" />
+        <CompaniesYourVisit
+          v-if="engagement"
+          :engagement-id="engagement.id"
+          :title="engagement.title"
+        />
         <PageSection
+          id="agreement"
+          class="scroll-mt-20"
           :title="t('companies.tabs.agreement')"
           :description="current ? t('companies.agreements.version', { version: current.version, deal: t(`companies.agreements.deal.${current.dealType}`) }) : undefined"
         >
@@ -101,19 +107,34 @@ async function answer(v: AgreementVersion, choice: 'accepted' | 'declined') {
             </div>
           </div>
         </PageSection>
-        <CompaniesSchedule
+        <div
           v-if="engagement"
-          :engagement-id="engagement.id"
-          :closed="['cancelled', 'settled'].includes(engagement.state)"
-        />
-        <CompaniesGuests
+          id="schedule"
+          class="scroll-mt-20"
+        >
+          <CompaniesSchedule
+            :engagement-id="engagement.id"
+            :closed="['cancelled', 'settled'].includes(engagement.state)"
+          />
+        </div>
+        <div
           v-if="engagement"
-          :engagement-id="engagement.id"
-        />
-        <CompaniesYourSettlement
+          id="guests"
+          class="scroll-mt-20"
+        >
+          <CompaniesGuests
+            :engagement-id="engagement.id"
+          />
+        </div>
+        <div
           v-if="engagement"
-          :engagement-id="engagement.id"
-        />
+          id="settlement"
+          class="scroll-mt-20"
+        >
+          <CompaniesYourSettlement
+            :engagement-id="engagement.id"
+          />
+        </div>
         <CompaniesEngagementPanels
           v-if="engagement"
           :engagement-id="engagement.id"
