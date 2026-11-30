@@ -10,6 +10,7 @@ import { personsBusy } from '../../../person-busy/server/services'
 import createVenue from '../../../core/server/api/core/venues/index.post'
 import findPost from '../../server/api/availability/find/index.post'
 import options from '../../server/api/availability/find/options.get'
+import findPeople from '../../server/api/availability/find/people.get'
 import newException from '../../server/api/availability/exceptions/index.post'
 import mine from '../../server/api/availability/me.get'
 
@@ -17,6 +18,7 @@ const app = server({
   'POST /api/core/venues': createVenue,
   'POST /api/availability/find': findPost,
   'GET /api/availability/find/options': options,
+  'GET /api/availability/find/people': findPeople,
   'POST /api/availability/exceptions': newException,
   'GET /api/availability/me': mine,
 })
@@ -72,6 +74,24 @@ describe('who is in a find (F1, T-AV-15)', () => {
     expect(found.body.people.map((p: { name: string }) => p.name)).toEqual(['Ana', 'Ben', 'Cat'])
     expect((await req(person(['availability.find.use']), 'POST', '/api/availability/find', ask({ groupIds: ['crews:find'] }))).status).toBe(403)
     expect((await req(planner, 'GET', '/api/availability/find/options')).body.groups).toContainEqual({ id: 'crews:find', label: 'Find crew' })
+  })
+})
+
+describe('named people (F1, AV-11)', () => {
+  it('offers only people the organiser plans for, and finds with them alone', async () => {
+    const word = `Quillon${crypto.randomUUID().slice(0, 6)}`
+    const inCrew = await account(`Dee ${word}`)
+    const outside = await account(`Eve ${word}`)
+    crews.set('crews:named', { label: 'Named crew', members: [inCrew.accountId!], planners: [planner.accountId!] })
+    const offered = await req(planner, 'GET', `/api/availability/find/people?q=${word}`)
+    expect(offered.status, JSON.stringify(offered.body)).toBe(200)
+    expect(offered.body.people.map((p: { id: string }) => p.id)).toEqual([inCrew.accountId])
+    expect((await req(person([]), 'GET', `/api/availability/find/people?q=${word}`)).status).toBe(403)
+
+    const found = await req(planner, 'POST', '/api/availability/find', ask({ accountIds: [inCrew.accountId, outside.accountId] }))
+    expect(found.status, JSON.stringify(found.body)).toBe(200)
+    expect(found.body.people.map((p: { id: string }) => p.id)).toEqual([inCrew.accountId])
+    expect(found.body.hidden).toBe(1)
   })
 })
 
