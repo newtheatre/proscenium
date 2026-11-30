@@ -2,7 +2,8 @@
 // when it owes, from every line that posts but a deposit kept, which stays with Payments and posts here.
 import { all, first, newId, nowMs, type Actor, type UnitView } from '#kit'
 import { reversePosting, type EntryInput } from '#modules/finance'
-import { markPaid, moneyWords, requireSettlement } from './settlements'
+import { markPaid, requireSettlement } from './settlements'
+import { moneyWords } from './figures'
 
 const SYSTEM: Actor = { kind: 'system' }
 
