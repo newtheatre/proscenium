@@ -41,7 +41,7 @@ async function submit() {
 <template>
   <UModal
     v-model:open="open"
-    :title="t(version.balanceMinor > 0 ? 'companies.settlements.record-out' : 'companies.settlements.record-in')"
+    :title="t(version.paysOut ? 'companies.settlements.record-out' : 'companies.settlements.record-in')"
     :description="t('companies.settlements.outstanding', { amount: money(version.outstandingMinor, version.currency) })"
   >
     <template #body>
