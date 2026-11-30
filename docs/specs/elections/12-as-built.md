@@ -408,7 +408,7 @@ On the results tab (14e) the officer sees each result's open challenges with "An
 
 ## Turnout for Reports (EL-33)
 
-Elections adds three figures to Reports (`core.measure`), each broken down by election (the `elections.election` key) or by month, or as one total:
+Elections adds three figures to Reports (`core.measure`), each broken down by election (the `elections.election` key), by month or by committee year, or as one total:
 
 | Figure | Id | What it counts |
 | --- | --- | --- |
@@ -422,5 +422,5 @@ An election counts in the period its voting closes in, from voting onwards; draf
 
 ### Where this differs
 
-- **No committee-year breakdown.** The spec's tab 4 groups by committee year, but no module yet supplies the values of a `committee-year` key to Reports, so month and election are offered instead. Adding it needs the key from Governance first.
+- **Committee year needs the year end.** The `committee-year` key is the first day of the committee year the voting closed in (`committeeYearKey` from the kit, from `core.organisation.year-end`). While the theatre has not set its year end, a question by committee year answers unsupported. Month and election stay on offer as well.
 - **No scope.** The figures are the whole theatre's; a scoped question answers unsupported.

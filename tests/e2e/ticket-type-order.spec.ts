@@ -73,6 +73,7 @@ test('a ticket type is dragged by its handle, or moved from the keyboard, and th
 
   // From the keyboard, lifting with Space: that row goes back down one.
   await handle(names[2]!).focus()
+  await expect(handle(names[2]!)).toBeFocused()
   await page.keyboard.press('Space')
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Space')
@@ -80,8 +81,11 @@ test('a ticket type is dragged by its handle, or moved from the keyboard, and th
   await expect.poll(() => saved(page)).toEqual([names[0], names[1], names[2]])
   await settled(page)
 
-  // The arrow keys on the handle, as before.
+  // The arrow keys on the handle, as before. The drop above handed the keyboard back to its row a
+  // frame later; the arrows go to this handle only once it holds focus.
+  await expect(handle(names[2]!)).toBeFocused()
   await handle(names[1]!).focus()
+  await expect(handle(names[1]!)).toBeFocused()
   await page.keyboard.press('ArrowUp')
   await expect.poll(() => drawn(page)).toEqual([names[1], names[0], names[2]])
   await expect.poll(() => saved(page)).toEqual([names[1], names[0], names[2]])
@@ -113,8 +117,10 @@ test('a load answered before the latest save does not put rows back', async ({ p
   await handle(start[0]!).focus()
   await page.keyboard.press('ArrowDown')
   await expect.poll(() => saved(page)).toEqual([start[1], start[2], start[0]])
-  // Then the middle row goes up: from the order on screen, not the one the late load carried.
+  // Then the middle row goes up: from the order on screen, not the one the late load carried. The
+  // late load redraws the list; the keyboard stays where it was put, not on the row moved before.
   await handle(start[2]!).focus()
+  await expect(handle(start[2]!)).toBeFocused()
   await page.keyboard.press('ArrowUp')
   await expect.poll(() => drawn(page)).toEqual([start[2], start[1], start[0]])
   await expect.poll(() => saved(page)).toEqual([start[2], start[1], start[0]])

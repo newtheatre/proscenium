@@ -145,19 +145,12 @@ async function place(section: Grouped, from: number, to: number) {
   if (ok) moved.value = `${credit.creditedName} is now ${to + 1} of ${ids.length}`
   else await refresh()
 }
-async function onHandleKey(event: KeyboardEvent, section: Grouped, index: number) {
-  const by = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0
+function onHandleKey(event: KeyboardEvent, section: Grouped, index: number): Promise<void> | undefined {
+  const by = handleKeyMove(event)
   if (!by) return
   event.preventDefault()
   const id = section.credits[index]!.id
-  // The row is drawn again in its new place, and again when the saved order returns: keep the keyboard on its handle.
-  const keepFocus = () => document.querySelector<HTMLElement>(`[data-drag-handle="${id}"]`)?.focus()
-  const saving = place(section, index, index + by)
-  await nextTick()
-  keepFocus()
-  await saving
-  await nextTick()
-  keepFocus()
+  return moveKeepingFocus(id, () => place(section, index, index + by))
 }
 function actions(section: Grouped, c: Credit, i: number): DropdownMenuItem[][] {
   return [

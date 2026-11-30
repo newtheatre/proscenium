@@ -17,7 +17,7 @@ export default defineModule({
   since: '0.1.0',
   stability: 'experimental',
   requires: ['payments', 'finance'],
-  uses: ['promotions', 'reports'],
+  uses: ['front-of-house', 'promotions', 'reports'],
 
   settings: defineSettings('bar', {
     // Starts a bar sale's reference, so it is not mistaken for a booking reference.
@@ -266,8 +266,20 @@ export default defineModule({
       { id: 'bar.price-list', file: 'price-list' },
       { id: 'bar.choice-group', file: 'choice-group' },
       { id: 'bar.sale', file: 'sale' },
+      { id: 'bar.stock-item', file: 'stock-item' },
       { id: 'bar.tab', file: 'tab' },
     ],
+    // Where people look (BAR-45): a performance's Bar tab, Front of house's figure and night report
+    // section, the command palette, and four health checks.
+    'core.record-tab': [{ id: 'bar.performance', record: 'core.performance', ability: 'bar.report.view', onRecord: true, component: 'BarPerformanceTab', order: 60 }],
+    'front-of-house.tonight-figure': [{ id: 'bar.takings', file: 'takings' }],
+    'front-of-house.report-section': [{ id: 'bar.bar', file: 'bar' }],
+    'core.search-source': [
+      { id: 'bar.products', record: 'bar.product', ability: 'bar.product.manage', route: '/api/bar/search/products', shells: ['console'] },
+      { id: 'bar.stock-items', record: 'bar.stock-item', ability: 'bar.stock.view', route: '/api/bar/search/stock-items', shells: ['console'] },
+      { id: 'bar.sales', record: 'bar.sale', ability: 'bar.sale.view', route: '/api/bar/search/sales', shells: ['console'] },
+    ],
+    'core.health-check': ['stock-levels', 'payments-waiting', 'openings-left-open', 'unpriced'].map(file => ({ id: `bar.${file}`, file })),
     // The console's Bar group for everyday work; set-up screens are tabs of the bar's page in Admin.
     // Sizes on sale whose labels are not all read, as a card on the console home for whoever records allergens.
     // A refusals register not signed within bar.age-check.review-every, as an overdue card for whoever may sign it.

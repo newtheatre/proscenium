@@ -136,5 +136,13 @@
   "bar.report-keys.category": "Category",
   "bar.report-keys.price-list": "Price list",
   "bar.ready-made.takings": "Bar and tickets",
-  "bar.ready-made.takings.description": "Bar takings and items sold beside tickets issued and people admitted, by performance."
+  "bar.ready-made.takings.description": "Bar takings and items sold beside tickets issued and people admitted, by performance.",
+  "bar.record-tabs.performance.label": "Bar",
+  "bar.figures.takings": "Bar takings",
+  "bar.report.section": "Bar",
+  "bar.report.takings": "Bar takings",
+  "bar.report.refusals": "Sales refused at the bar",
+  "bar.records.product": "Bar products",
+  "bar.records.stock-item": "Stock items",
+  "bar.records.sale": "Bar sales"
 }

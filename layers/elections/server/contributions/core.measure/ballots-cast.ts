@@ -6,7 +6,7 @@ export default defineMeasure({
   label: 'elections.measures.ballots-cast',
   unit: 'count',
   combine: 'sum',
-  by: ['elections.election', 'month'],
+  by: ['elections.election', 'month', 'committee-year'],
   ability: 'elections.election.view',
   read: ballotsCast,
 })

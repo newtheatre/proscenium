@@ -5,7 +5,7 @@ export default defineMeasure({
   label: 'elections.measures.turnout',
   unit: 'percent',
   combine: 'sum',
-  by: ['elections.election', 'month'],
+  by: ['elections.election', 'month', 'committee-year'],
   ability: 'elections.election.view',
   ratio: { of: 'elections.ballots-cast', over: 'elections.eligible-voters' },
 })
