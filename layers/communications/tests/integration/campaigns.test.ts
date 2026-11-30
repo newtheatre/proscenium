@@ -20,7 +20,10 @@ import unschedulePost from '../../server/api/communications/campaigns/[id]/unsch
 import cancelPost from '../../server/api/communications/campaigns/[id]/cancel.post'
 import testPost from '../../server/api/communications/campaigns/[id]/test.post'
 import resultsGet from '../../server/api/communications/campaigns/[id]/results.get'
+import imagesPost from '../../server/api/communications/campaigns/[id]/images.post'
+import previewGet from '../../server/api/communications/campaigns/[id]/preview.get'
 import { handOver, prepareCampaign, startCampaign } from '../../server/engine'
+import { runScheduler } from '#kit/jobs'
 
 const handle = server({
   'POST /api/core/productions': createProduction,
@@ -34,6 +37,8 @@ const handle = server({
   'POST /api/communications/campaigns/:id/cancel': cancelPost,
   'POST /api/communications/campaigns/:id/test': testPost,
   'GET /api/communications/campaigns/:id/results': resultsGet,
+  'POST /api/communications/campaigns/:id/images': imagesPost,
+  'GET /api/communications/campaigns/:id/preview': previewGet,
 })
 const mails: OutgoingEmail[] = []
 const AT = Date.now()
@@ -180,5 +185,62 @@ describe('a test send (COM-13)', () => {
     await runJobs()
     expect(mails.filter(m => m.subject.includes('Rehearsal')).map(m => [m.to, m.subject])).toEqual([[`sam${AT}@example.org`, 'Test: Rehearsal moved, Sam']])
     expect((await req('GET', `/api/communications/campaigns/${campaign}/results`)).body.deliveries).toEqual({})
+  })
+})
+
+describe('the image block (part 3, "Content")', () => {
+  async function uploaded(campaign: string, altText: string | null): Promise<string> {
+    const id = newId('fil')
+    await rows(`INSERT INTO core_files (id, object_key, owner_type, owner_id, slot, sort, text_class, media_type, byte_size, sha256, access, state, alt_text, created_at)
+      VALUES (?, ?, 'communications.campaign', ?, 'communications.campaign-image', 0, 'public', 'image/png', 3, 'x', 'public', 'ready', ?, 0)`, id, `files/${id}`, campaign, altText)
+    return id
+  }
+
+  it('draws a described image added to the draft, and refuses one that is not the notice\'s own', async () => {
+    const campaign = await draft(await team(await account('Ivy', `ivy${AT}@example.org`)))
+    const bare = await uploaded(campaign, null)
+    expect((await req('POST', `/api/communications/campaigns/${campaign}/images`, { fileId: bare })).body.code).toBe('core.files.alt-text-required')
+    const photo = await uploaded(campaign, 'The cast on stage')
+    const added = await req('POST', `/api/communications/campaigns/${campaign}/images`, { fileId: photo })
+    expect(added.body).toEqual({ line: `::image ${photo}` })
+
+    const other = await uploaded(await draft(await team(await account('Oz', `oz${AT}@example.org`))), 'Not this one')
+    await req('PATCH', `/api/communications/campaigns/${campaign}`, { ...words, body: `${words.body}\n\n::image ${other}` })
+    expect((await req('GET', `/api/communications/campaigns/${campaign}/preview`)).body.problems).toEqual(['image'])
+    expect((await req('POST', `/api/communications/campaigns/${campaign}/test`, {})).status).toBe(422)
+
+    await req('PATCH', `/api/communications/campaigns/${campaign}`, { ...words, body: `Above.\n${added.body.line}\nBelow.` })
+    const preview = (await req('GET', `/api/communications/campaigns/${campaign}/preview`)).body
+    expect(preview.problems).toEqual([])
+    expect(preview.html).toContain(`<img src="https://theatre.example.org/files/${photo}" alt="The cast on stage"`)
+    expect(preview.text).toContain('Above.\n\n[The cast on stage]\n\nBelow.')
+
+    expect((await req('POST', `/api/communications/campaigns/${campaign}/test`, {})).status).toBe(200)
+    await runJobs()
+    expect(mails.at(-1)!.html).toContain(`/files/${photo}`)
+    const schedule = await req('POST', `/api/communications/campaigns/${campaign}/schedule`, { confirmed: true })
+    expect(schedule.status, JSON.stringify(schedule.body)).toBe(200)
+    const late = await uploaded(campaign, 'Too late')
+    expect((await req('POST', `/api/communications/campaigns/${campaign}/images`, { fileId: late })).body.code).toBe('communications.campaign.frozen')
+  })
+})
+
+describe('switching the module off (COM-24)', () => {
+  it('stops its screens and its scheduled work, keeps a scheduled notice, and picks it up again once on', async () => {
+    const campaign = await draft(await team(await account('Kit', `kit${AT}@example.org`)))
+    await req('PATCH', `/api/communications/campaigns/${campaign}`, words)
+    expect((await req('POST', `/api/communications/campaigns/${campaign}/schedule`, { confirmed: true })).status).toBe(200)
+    await setModule('communications', false)
+    try {
+      expect((await req('GET', `/api/communications/campaigns/${campaign}`)).status).toBe(404)
+      const queued = await inContext(() => runScheduler(Date.now() + 10 * 60_000))
+      expect(queued.filter(task => task.startsWith('communications.'))).toEqual([])
+      expect(await rows('SELECT state FROM communications_campaigns WHERE id = ?', campaign)).toEqual([{ state: 'scheduled' }])
+    }
+    finally {
+      await setModule('communications', true)
+    }
+    expect((await req('GET', `/api/communications/campaigns/${campaign}`)).body).toMatchObject({ id: campaign, state: 'scheduled' })
+    expect(await inContext(() => runScheduler(Date.now() + 20 * 60_000))).toContain('communications.start-due')
   })
 })

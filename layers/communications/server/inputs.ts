@@ -54,6 +54,8 @@ export const mineInput = z.object({ on: z.boolean(), locale: z.string().min(2).m
 
 const STATEMENT_MAX = 500 // not-policy: as the consent record's CHECK
 
+export const imageInput = z.object({ fileId: z.string().min(1).max(ID_MAX) }).strict()
+
 export const subscriberInput = z.object({ accountId: z.string().min(1).max(ID_MAX), statement: z.string().trim().max(STATEMENT_MAX).nullable().default(null) }).strict()
 
 const CAMPAIGN_NAME_MAX = 120 // not-policy: as the table's CHECK
@@ -86,4 +88,5 @@ export const previewInput = z.object({
   subject: z.string().max(SUBJECT_MAX).default(''),
   preheader: z.string().max(SUBJECT_MAX).default(''),
   body: z.string().max(BODY_MAX).default(''),
+  campaignId: z.string().max(ID_MAX).nullable().default(null),
 }).strict()

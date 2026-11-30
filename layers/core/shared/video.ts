@@ -78,3 +78,9 @@ export function watchUrl(source: { host: VideoHost, videoId: string }): string {
   if (source.host === 'vimeo') return `https://vimeo.com/${source.videoId}`
   return `https://watch.cloudflarestream.com/${source.videoId}`
 }
+
+/** VL5: the frame-src a page with these hosts' players sends, or null when it shows none. */
+export function frameSources(hosts: VideoHost[]): string | null {
+  const frames = [...new Set(hosts.map(h => PLAYER_ORIGINS[h]))]
+  return frames.length ? `frame-src 'self' ${frames.join(' ')}` : null
+}

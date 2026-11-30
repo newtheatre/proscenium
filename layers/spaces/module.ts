@@ -133,8 +133,9 @@ export default defineModule({
       category: 'transactional' as const,
       side: 'members' as const,
       channels: ['email' as const, 'inbox' as const],
-      link: '/members/spaces/book',
-      variables: { room: 'text' as const, date: 'text' as const, when: 'text' as const, title: 'text' as const, note: 'text' as const, contact: 'text' as const },
+      // B4: Book again opens the request form filled from the booking moved aside, with no time.
+      link: '/members/spaces/book?again={{ booking }}',
+      variables: { room: 'text' as const, date: 'text' as const, when: 'text' as const, title: 'text' as const, note: 'text' as const, contact: 'text' as const, booking: 'text' as const },
       wording: {
         'en-GB': {
           subject: 'Your room booking has been moved aside: {{ room }}, {{ date }}',

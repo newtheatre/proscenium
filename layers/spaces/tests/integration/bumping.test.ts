@@ -73,7 +73,10 @@ describe('asking for a time a lower tier holds (C5, B1, B5)', () => {
     expect(done.status, JSON.stringify(done.body)).toBe(200)
     expect(await state(held.bookingId)).toEqual({ state: 'bumped', closed_reason: 'higher-tier', bumped_by_id: asked.bookingId })
     expect((await state(asked.bookingId))!.state).toBe('confirmed')
-    expect(await rows('SELECT 1 FROM core_notifications WHERE type_key = \'spaces.booking-bumped\' AND account_id = ?', ann.accountId)).toHaveLength(1)
+    const told = await rows<{ payload: string }>('SELECT payload FROM core_notifications WHERE type_key = \'spaces.booking-bumped\' AND account_id = ?', ann.accountId)
+    expect(told).toHaveLength(1)
+    // B4: Book again opens the form filled from the booking moved aside.
+    expect(JSON.parse(told[0]!.payload)).toMatchObject({ booking: held.bookingId })
   })
 
   it('refuses at once when the tier is equal, the purpose may not be bumped, or bumping is off', async () => {
