@@ -10,6 +10,7 @@ export const WINDOW_KINDS = ['can', 'cannot', 'prefer'] as const
 export const NEED_LEVELS = ['required', 'preferred'] as const
 /** W8: what an entry may need and a space may offer. */
 export const TECH_NEED = 'programme-planning.tech-need'
+export const SLOT_CHOICES = 10 // not-policy: the bound on a choice's rank
 /** The vocabulary's first terms, which the call templates also offer by name. */
 export const NEEDS_OFFERED = ['Blackout', 'Piano', 'Projector', 'Sprung floor', 'Haze allowed', 'Live band', 'Fly bars', 'Wheelchair access to the stage']
 export const NOTICE_KINDS = ['slots', 'changed', 'cancelled'] as const

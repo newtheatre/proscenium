@@ -50,13 +50,15 @@ export async function entryDetail(actor: Actor, id: string | undefined): Promise
   const windows = await all<EntryDetail['windows'][number]>('SELECT id, kind, starts_at AS startsAt, ends_at AS endsAt FROM programme_planning_entry_windows WHERE entry_id = ? ORDER BY starts_at, id', found.id)
   const needs = await all<EntryDetail['needs'][number]>(`SELECT n.term_id AS termId, t.label, n.level FROM programme_planning_entry_needs n JOIN core_terms t ON t.id = n.term_id
     WHERE n.entry_id = ? ORDER BY n.level DESC, lower(t.label)`, found.id)
+  const choices = await all<EntryDetail['choices'][number]>(`SELECT o.id, o.label, sp.name AS space FROM programme_planning_slot_choices c
+    JOIN programme_planning_offered_slots o ON o.id = c.offered_slot_id JOIN core_spaces sp ON sp.id = o.space_id WHERE c.entry_id = ? ORDER BY c.rank`, found.id)
   const placed = await all<EntryDetail['placed'][number]>(`SELECT 'placement' AS kind, cp.id, sp.name AS space, cp.starts_at AS startsAt, cp.ends_at AS endsAt, cp.state FROM programme_planning_placements pl
       JOIN core_performances cp ON cp.id = pl.performance_id JOIN core_spaces sp ON sp.id = cp.space_id WHERE pl.entry_id = ? AND cp.state <> 'cancelled'
     UNION ALL SELECT 'pencil', c.id, sp.name, c.starts_at, c.ends_at, 'option-' || c.option FROM programme_planning_pencils c JOIN core_spaces sp ON sp.id = c.space_id WHERE c.entry_id = ?
     ORDER BY startsAt`, found.id, found.id)
   const manage = (await can(actor, 'programme-planning.entry.manage', ['programme-planning.entry', found.id])).allowed
   const options = manage ? (await listTerms(TECH_NEED)).map(t => ({ id: t.id, label: t.label })) : []
-  return { entry, windows, needs, placed, may: { manage: manage && (found.state === 'candidate' || found.state === 'accepted') }, needOptions: options }
+  return { entry, windows, needs, choices, placed, may: { manage: manage && (found.state === 'candidate' || found.state === 'accepted') }, needOptions: options }
 }
 
 function open(found: Found): void {

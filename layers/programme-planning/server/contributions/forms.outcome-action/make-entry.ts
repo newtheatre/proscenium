@@ -17,6 +17,7 @@ export default {
     { key: 'wanted', label: 'programme-planning.forms.make-entry.wanted', types: ['number'] },
     { key: 'rights', label: 'programme-planning.forms.make-entry.rights', types: ['yesno'] },
     { key: 'needs', label: 'programme-planning.forms.make-entry.needs', types: ['choice.multiple'] },
+    { key: 'slots', label: 'programme-planning.forms.make-entry.slots', types: ['record'] },
   ],
 
   async preview(call: Omit<CallAnswers, 'runId'>) {

@@ -25,6 +25,8 @@ export interface EntryDetail {
   }
   windows: { id: string, kind: WindowKind, startsAt: number, endsAt: number }[]
   needs: { termId: string, label: string, level: NeedLevel }[]
+  /** The offered slots the proposer chose, first choice first (PP-17). */
+  choices: { id: string, label: string, space: string }[]
   /** Its placements and pencils, soonest first; a pencil's state is its option, such as `option-2`. */
   placed: { kind: 'placement' | 'pencil', id: string, space: string, startsAt: number, endsAt: number, state: string }[]
   may: { manage: boolean }
