@@ -146,7 +146,7 @@ export async function refundEntries(orderId: string, refund: { id: string, amoun
 }
 
 /** The fee kept: off what was deferred, net of VAT, and onto booking fee income, performance by performance. */
-async function keptFee(keptBack: Map<string, number>): Promise<OwnerEntry[]> {
+export async function keptFee(keptBack: Map<string, number>): Promise<OwnerEntry[]> {
   const { entries, byPerformance } = await takenBackNet(keptBack)
   return [...entries, ...await tagged(FEES, byPerformance, -1)]
 }
