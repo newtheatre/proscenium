@@ -27,7 +27,10 @@ const tabs = computed(() => [
   { id: 'details', label: t('programme-planning.entry-page.tab-details') },
   { id: 'placed', label: t('programme-planning.entry-page.tab-placed') },
 ])
-const placedName = (p: { kind: string, state: string }) => p.kind === 'pencil' ? t('programme-planning.entry-page.pencil', { option: p.state.replace('option-', '') }) : t(`programme-planning.entry-page.performance.${p.state}`)
+const placedName = (p: { kind: string, state: string }) => {
+  if (p.kind !== 'pencil') return t(`programme-planning.entry-page.performance.${p.state}`)
+  return p.state === 'line-up' ? t('programme-planning.entry-page.pencil-line-up') : t('programme-planning.entry-page.pencil', { option: p.state.replace('option-', '') })
+}
 
 useSeoMeta({ title: () => entry.value?.title ?? t('programme-planning.entry-page.title') })
 </script>
