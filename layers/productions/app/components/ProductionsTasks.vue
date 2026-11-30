@@ -1,10 +1,10 @@
-<!-- A production's tasks and milestones (S2, S16; PD-14, PD-15): views as tabs, a search, a square box
+<!-- A production's tasks and milestones (S2, S16; PD-14, PD-15): views as tabs, a search, Filters, a square box
      to tick, and a menu (also on right click) to mark not needed, reopen or edit. Leads add tasks and apply
      a production template; a task that closes itself says what closes it. -->
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
 import type { TaskRow } from '../../shared/productions'
-import type { TaskView } from '../composables/useTaskList'
+import { ownerKey, type TaskDue, type TaskView } from '../composables/useTaskList'
 
 const props = defineProps<{ productionId: string }>()
 const { t } = useT()
@@ -13,7 +13,13 @@ const { toRefusal } = useRefusal()
 const { offer } = useUndo()
 const toast = useToast()
 const { day, dayNamed } = useDates()
-const { data, status, error, refresh, view, search, tasks, counts, toggle } = await useTaskList(() => props.productionId)
+const { data, status, error, refresh, view, search, filters, filtersOn, clearFilters, tasks, counts, toggle } = await useTaskList(() => props.productionId)
+const departmentItems = computed(() => (data.value?.departments ?? []).map(d => ({ value: d.id, label: d.name })))
+const ownerItems = computed(() => [...new Map((data.value?.tasks ?? []).flatMap((x) => {
+  const key = ownerKey(x)
+  return key ? [[key, x.ownerPositionName ?? x.ownerName ?? '']] as const : []
+})).entries()].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label)))
+const dueItems = computed(() => (['overdue', 'week', 'undated'] as TaskDue[]).map(v => ({ value: v, label: t(`productions.tasks.due.${v}`) })))
 
 const tabs = computed(() => (['open', 'mine', 'milestones', 'done'] as TaskView[]).map(v => ({ value: v, label: t(`productions.tasks.views.${v}`), badge: counts.value[v] || undefined })))
 const positions = computed(() => data.value?.positions ?? [])
@@ -113,11 +119,39 @@ const actions = (x: TaskRow): DropdownMenuItem[][] => [
               :aria-label="t('productions.tasks.search')"
               class="sm:w-64"
             />
+            <FilterPanel
+              :count="filtersOn"
+              @clear="clearFilters"
+            >
+              <UFormField :label="t('productions.tasks.filter.department')">
+                <USelectMenu
+                  v-model="filters.department"
+                  :items="departmentItems"
+                  value-key="value"
+                  :placeholder="t('productions.tasks.filter.any')"
+                />
+              </UFormField>
+              <UFormField :label="t('productions.tasks.filter.owner')">
+                <USelectMenu
+                  v-model="filters.owner"
+                  :items="ownerItems"
+                  value-key="value"
+                  :placeholder="t('productions.tasks.filter.any')"
+                />
+              </UFormField>
+              <UFormField :label="t('productions.tasks.filter.due')">
+                <USelect
+                  v-model="filters.due"
+                  :items="dueItems"
+                  :placeholder="t('productions.tasks.filter.any')"
+                />
+              </UFormField>
+            </FilterPanel>
           </div>
           <EmptyState
             v-if="!tasks.length"
             icon="i-lucide-list-checks"
-            :title="t(`productions.tasks.empty.${view}`)"
+            :title="filtersOn || search.trim() ? t('productions.tasks.empty.filtered') : t(`productions.tasks.empty.${view}`)"
           />
           <RecordList
             v-else

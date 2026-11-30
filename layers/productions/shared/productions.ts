@@ -136,6 +136,9 @@ export interface TaskPage {
   templates: { id: string, name: string }[]
   positions: { id: string, name: string }[]
   team: { accountId: string, name: string }[]
+  departments: { id: string, name: string }[]
   datedByPerformances: boolean
   today: string
+  /** The last day the Due filter's "this week" reaches. */
+  weekEnds: string
 }
