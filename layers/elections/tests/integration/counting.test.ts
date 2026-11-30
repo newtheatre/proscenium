@@ -1,8 +1,10 @@
 // EL-09 and EL-10: the returning officer counts each contest once voting has closed, the count is stored
 // whole with its digest, a recount names the count it repeats, and a tie waits for a lot (C1 to C5).
 import { describe, expect, it } from 'vitest'
-import { rows } from '../../../../tests/integration/helpers'
-import { at, cast, DAY, member, req, run, useStage, voting } from './stage'
+import { inContext, rows } from '../../../../tests/integration/helpers'
+import tiesWaiting from '../../server/contributions/core.count/ties-waiting'
+import { at, cast, DAY, member, req, run, someone, useStage, voting } from './stage'
+import type { Actor } from './stage'
 
 useStage()
 
@@ -15,6 +17,7 @@ const close = async () => {
   await run()
 }
 const count = (contestId: string) => req('POST', `/api/elections/contests/${contestId}/count`, {}, cast.officer)
+const ties = (actor: Actor) => inContext(() => tiesWaiting.value({ ...actor, kind: 'person' } as Actor))
 
 describe('counting a contest (EL-09)', () => {
   it('counts by STV once voting has closed, stores every stage, and a recount repeats it', async () => {
@@ -47,7 +50,7 @@ describe('counting a contest (EL-09)', () => {
 })
 
 describe('a tie the rules cannot break (EL-10)', () => {
-  it('stops the count, takes a lot entered from the room, and resumes to that outcome', async () => {
+  it('stops the count, takes a lot entered from the room, and resumes to that outcome; the officer\'s card counts it meanwhile', async () => {
     const e = await voting([{ body: { kind: 'seats', title: 'Chair', method: 'plurality' }, candidates: ['Dee', 'Eli'] }])
     const [contest] = e.contests
     const { Dee, Eli } = e.candidates
@@ -55,11 +58,15 @@ describe('a tie the rules cannot break (EL-10)', () => {
     await close()
     expect((await count(contest!)).body).toEqual({ tieNeeded: { stage: 1, among: [Dee, Eli].sort(), purpose: 'elect' } })
     expect(await rows('SELECT 1 FROM elections_counts WHERE contest_id = ?', contest)).toHaveLength(0)
+    expect(await count(contest!)).toMatchObject({ status: 200 })
+    expect([await ties(cast.officer), await ties(await someone('Not an official'))]).toEqual([1, 0])
     expect((await req('POST', `/api/elections/contests/${contest}/tie`, { how: 'room', chosen: 'someone-else' }, cast.officer)).body.fields).toHaveProperty('chosen')
     expect((await req('POST', `/api/elections/contests/${contest}/tie`, { how: 'room', chosen: Eli }, cast.officer)).body).toMatchObject({ stage: 1, chosen: Eli })
     expect((await req('POST', `/api/elections/contests/${contest}/tie`, { how: 'app' }, cast.officer)).body.code).toBe('elections.count.no-tie')
+    expect(await ties(cast.officer)).toBe(1)
     await count(contest!)
     expect((await req('GET', `/api/elections/contests/${contest}/count`, undefined, cast.officer)).body.count.outcome).toEqual({ elected: [Eli], unfilled: 0 })
+    expect(await ties(cast.officer)).toBe(0)
   })
 
   it('draws the lot in the app from among the tied', async () => {

@@ -108,11 +108,12 @@ export default defineModule({
     'core.erasure-hold': [{ id: 'elections.on-register', file: 'register' }],
     'elections.method': ['stv', 'plurality', 'approval', 'motion'].map(file => ({ id: `elections.${file}`, file })),
     'core.record-resolver': ['election', 'contest', 'nomination', 'result'].map(file => ({ id: `elections.${file}`, file })),
-    'core.count': ['mine', 'open-for-me', 'nominations-waiting', 'ready-to-declare'].map(file => ({ id: `elections.${file}`, file })),
+    'core.count': ['mine', 'open-for-me', 'nominations-waiting', 'ties-waiting', 'ready-to-declare'].map(file => ({ id: `elections.${file}`, file })),
     // EL-34: each card is absent while its count is nought; officials' cards count only elections they run.
     'core.home-card': [
       { id: 'elections.vote', home: 'members', ability: 'signed-in', component: 'ElectionsVoteHomeCard', urgency: 'today', count: 'elections.open-for-me' },
       { id: 'elections.nominations', home: 'console', ability: 'signed-in', component: 'ElectionsNominationsHomeCard', urgency: 'today', count: 'elections.nominations-waiting' },
+      { id: 'elections.ties', home: 'console', ability: 'signed-in', component: 'ElectionsTiesHomeCard', urgency: 'today', count: 'elections.ties-waiting' },
       { id: 'elections.declare', home: 'console', ability: 'signed-in', component: 'ElectionsDeclareHomeCard', urgency: 'today', count: 'elections.ready-to-declare' },
     ],
     // EL-33: turnout for Reports; a row under the minimum group is refused whole.
