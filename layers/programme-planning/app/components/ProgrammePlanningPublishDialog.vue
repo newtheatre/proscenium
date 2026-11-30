@@ -11,6 +11,7 @@ const props = defineProps<{ planId: string }>()
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ published: [] }>()
 const { t } = useT()
+const warningWords = useWarningWords()
 const { dayNamed, time } = useDates()
 const { $api } = useNuxtApp()
 const { refusal, toRefusal, submit } = usePlanDialog(open, () => emit('published'))
@@ -31,7 +32,7 @@ watch(open, async (v) => {
 const stopped = computed(() => (review.value?.drafts ?? []).filter(d => d.warnings.some(w => w.hard)))
 const noted = computed(() => (review.value?.drafts ?? []).filter(d => !d.warnings.some(w => w.hard) && d.warnings.some(asksAttention)))
 const when = (d: Draft) => t('programme-planning.publish.when', { day: dayNamed(d.startsAt), time: time(d.startsAt), space: d.space })
-const said = (d: Draft) => [...new Set(d.warnings.filter(w => w.hard || asksAttention(w)).map(w => t(`programme-planning.warnings.${w.kind}`)))].join(', ')
+const said = (d: Draft) => [...new Set(d.warnings.filter(w => w.hard || asksAttention(w)).map(warningWords))].join(', ')
 
 async function go() {
   busy.value = true
