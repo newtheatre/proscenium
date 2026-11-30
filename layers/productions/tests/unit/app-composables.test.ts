@@ -35,6 +35,34 @@ describe('useTaskList', () => {
     expect(list.tasks.value.map(x => x.id)).toEqual(['lights'])
   })
 
+  it('filters by department, owner and due, counts the filters on and clears them (PD-14)', async () => {
+    stubApp({
+      today: '2027-03-01',
+      weekEnds: '2027-03-08',
+      tasks: [
+        task('poster', { departmentTermId: 'trm_marketing', ownerPositionId: 'pos_1', ownerPositionName: 'Publicity', dueOn: '2027-02-27' }),
+        task('lights', { departmentTermId: 'trm_lx', ownerAccountId: 'acc_ada', ownerName: 'Ada', dueOn: '2027-03-05' }),
+        task('flyers', { departmentTermId: 'trm_marketing', ownerPositionId: 'pos_1', ownerPositionName: 'Publicity', dueOn: '2027-04-01' }),
+        task('props', {}),
+      ],
+    } as unknown as TaskPage)
+    const list = await useTaskList(() => 'prd_1')
+    list.filters.department = 'trm_marketing'
+    expect(list.tasks.value.map(x => x.id)).toEqual(['poster', 'flyers'])
+    list.filters.due = 'overdue'
+    expect(list.tasks.value.map(x => x.id)).toEqual(['poster'])
+    expect(list.filtersOn.value).toBe(2)
+    list.clearFilters()
+    list.filters.owner = 'account:acc_ada'
+    expect(list.tasks.value.map(x => x.id)).toEqual(['lights'])
+    list.filters.owner = undefined
+    list.filters.due = 'week'
+    expect(list.tasks.value.map(x => x.id)).toEqual(['lights'])
+    list.filters.due = 'undated'
+    expect(list.tasks.value.map(x => x.id)).toEqual(['props'])
+    expect(list.filtersOn.value).toBe(1)
+  })
+
   it('ticks a task done with an Undo that reopens it, reopens a done one, and says a refusal', async () => {
     const app = stubApp(page, { fail: path => path.includes('/flyers/') ? { reason: 'No', remedy: 'Ask' } : undefined })
     const list = await useTaskList(() => 'prd_1')

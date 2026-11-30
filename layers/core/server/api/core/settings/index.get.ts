@@ -97,6 +97,7 @@ export default defineRoute({
       of: entry.of,
       record: entry.record,
       choices: entry.choices,
+      confirmNotes: entry.confirmNotes,
     })
   }
   const declared = input.page ? registry.settingPages.get(input.page) : undefined

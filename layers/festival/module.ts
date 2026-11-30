@@ -35,7 +35,7 @@ export default defineModule({
     'control.warn-at': setting.integer({ default: 90, min: 50, max: 100, change, audience: 'staff' }),
     'control.refresh': setting.duration({ default: '30s', min: '10s', max: '5m', change, audience: 'staff' }),
     // TT-10 to TT-13: whether / and the menu belong to the theatre or to the current festival.
-    'site.shape': setting.choice({ default: 'theatre', options: [...SITE_SHAPES], change, audience: 'staff', onChange: 'confirm' }),
+    'site.shape': setting.choice({ default: 'theatre', options: [...SITE_SHAPES], change, audience: 'staff', onChange: 'confirm', confirmNotes: '/api/festival/site/shape-notes' }),
     'plan.keep-for': setting.duration({ default: '90d', min: '7d', max: '730d', change, audience: 'public', quotable: true, onChange: 'confirm' }),
   }),
 

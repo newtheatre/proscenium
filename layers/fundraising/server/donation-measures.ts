@@ -91,7 +91,9 @@ export const giftAidClaimed = (query: MeasureQuery) =>
 
 /** Raised (K1) in the period by campaign: gifts less refunds, and money raised elsewhere on the day it opened. */
 export async function campaignRaised(query: MeasureQuery): Answer {
-  const gifts = await figure(query, { value: 'sum(d.amount_minor - d.refunded_minor)', from: GIFTS, where: `d.campaign_id IS NOT NULL AND ${RECEIVED}`, params: [], day: 'd.received_on', currency: 'd.currency' })
+  const rate = Math.trunc(await useSetting('fundraising.gift-aid.rate-percent') as number)
+  const giftAid = `CASE WHEN d.gift_aid IN ('eligible', 'claimed', 'adjusted') AND (SELECT count_gift_aid FROM fundraising_campaigns WHERE id = d.campaign_id) = 1 THEN (d.amount_minor - d.refunded_minor) * ${rate} / 100 ELSE 0 END`
+  const gifts = await figure(query, { value: `sum(d.amount_minor - d.refunded_minor + ${giftAid})`, from: GIFTS, where: `d.campaign_id IS NOT NULL AND ${RECEIVED}`, params: [], day: 'd.received_on', currency: 'd.currency' })
   if (gifts === 'unsupported') return gifts
   const { startsAt, endsAt } = await rangeOf(query.from, query.to)
   const offsets = await campaignRows(query, { value: 'sum(c.offset_minor)', where: 'c.offset_minor > 0 AND c.opens_at >= ? AND c.opens_at < ?', params: [startsAt, endsAt] })

@@ -1,0 +1,51 @@
+# Part 12: The VAT return (FIN-07)
+
+Finance gives the theatre one VAT return for any range of days: VAT on sales and on purchases by tax
+code, any VAT that moved with no code, and what is to pay or to reclaim. It is the screen
+`/console/finance/vat` ("VAT return", needs `finance.ledger.view`) with a CSV download
+(`finance.ledger.export`). Nothing is sent to HMRC; making returns digitally is Invoices' IE-43, later.
+
+## Where the figures come from, and why
+
+**The ledger, by the day each posting happened.** Every sale, refund and fee already carries its code
+and its VAT on the entry (part 3, "VAT on sales"), and the VAT itself sits on Finance's two VAT
+accounts. Reading the ledger through `taxTotals` means every module's VAT is counted, including one
+written after this report, with no module having to report its sales to Finance. A till sale or a
+ticket bought online is a cash sale: the money and the supply happen together, so its tax point is the
+day it was paid, which is the posting's `occurred_at`. That is true on both schemes, so the ledger's
+date is right for them under standard and cash accounting alike.
+
+**Modules with their own tax point give their own figures.** An invoice's tax point is its time of
+supply (`supplied_on`, else the day it was issued), which can be days before or after its posting;
+under cash accounting it is each payment, in proportion to the money. The ledger cannot know either.
+So a module whose documents have their own tax point contributes to the code point
+`finance.vat-figures` (`figures({ from, to, scheme })` returning sales and purchases by code), and
+Finance leaves that module's postings out of what it reads from the ledger
+(`taxTotals(range, { exceptModules })`). Invoices is the one such module today (rule I-46). Nothing is
+counted twice and nothing is missed: a module either gives its figures or is read from the ledger.
+
+**Other VAT.** Movement on the two VAT accounts beyond the coded entries is shown as its own line,
+"Other VAT entries", on the side it belongs to. A contributor may give VAT with no code beside its
+figures (`otherOutputMinor`, `otherInputMinor`): Invoices gives the bad debt relief claimed in the
+range, by the day each claim was recorded, as input VAT (HMRC's box 4). Output VAT and input VAT are
+therefore exactly the movement on the two accounts for the modules read from the ledger, plus the
+contributors' own figures.
+
+**The range** opens on the last closed accounting period, else this month so far, and may be any days
+(a VAT quarter need not match the periods). Days are the theatre's own (`rangeOf`). A range whose last
+day is before its first is refused (`finance.vat.backwards`).
+
+## What Invoices keeps
+
+Invoices' own screen is now "Bad debt relief" (S15, `/console/invoicing/vat`): the written-off VAT
+invoices whose relief may be claimed (rule I-45), with a link to the VAT return. "Record the claim"
+sends the relief it shows and posts it (debit `finance.vat-input`, credit `invoicing.bad-debts`, the
+VAT share of what was written off), marking the invoice in the same unit so it is listed once. Finance
+has no journal screen, so the claim is posted here rather than typed as a journal. Its endpoint `GET /api/invoicing/vat` still answers the whole report with the relief beside
+it, built on Finance's. The CSV is Finance's alone.
+
+## Tests
+
+`layers/finance/tests/integration/vat-report.test.ts` (ledger figures, a refund, uncoded VAT, cash
+accounting, a backwards range, the CSV and who may see it) and Invoices' `credits.test.ts` (Finance's
+return says the same as Invoices' figures, with Invoices giving its own).

@@ -57,6 +57,7 @@ export const settingGroups: Record<string, SettingGroupDecl> = {
   'measures': advanced,
   'programme': on('programme'),
   'import': on('programme'),
+  'video': on('programme'),
   'grants': on('people'),
   'members-area': on('people'),
   'access-scheme': on('people'),

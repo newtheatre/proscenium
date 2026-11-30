@@ -1,11 +1,14 @@
 // The rota grid (FH-48): occasion shifts by day and by venue and duty, made in batches from a template.
 // See docs/specs/festival-ready-changes/12-build-notes.md for batches, removal and the show night.
-import { all, first, newId, nowMs, refuse, theatreTimeZone, useSetting, type UnitView } from '#kit'
+import { all, first, newId, nowMs, refuse, theatreTimeZone, useSetting, type Actor, type UnitView } from '#kit'
+import { accountLabels } from '#modules/core'
 import { instantOfLocal, localDateOf, localParts, previousDate } from '#kit/clock'
 import { shifts } from './db/schema'
 import { getCrewCall } from './crew-calls'
 import { getShift, listDuties, shiftTimes } from './shifts'
 import { getTemplate } from './templates'
+import { levelsOver } from './levels'
+import type { PersonLevel } from './points/person-levels'
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/ // not-policy: a date's shape
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/ // not-policy: a 24-hour time's shape
@@ -123,12 +126,14 @@ export async function copyShift(unit: UnitView, shiftId: string, days: string[])
   return ids
 }
 
-export interface GridShift { id: string, title: string | null, callAt: number, endsAt: number, places: number, placesTaken: number, state: string, batchId: string | null, crewCallId: string | null, urgent: boolean }
+export interface GridShift { id: string, title: string | null, callAt: number, endsAt: number, places: number, placesTaken: number, state: string, batchId: string | null, crewCallId: string | null, urgent: boolean, people: GridPerson[] }
+/** Someone on an occasion shift, with how available they said they are then (FH-48), where it can be read. */
+export interface GridPerson { name: string, level: PersonLevel | null }
 export interface GridRow { venueId: string | null, venueName: string, dutyId: string, dutyName: string, cells: Record<string, GridShift[]> }
 export interface GridQuery { from: string, to: string, crewCallId?: string, venueId?: string, dutyId?: string, unfilled?: boolean }
 
 /** Occasion shifts fill venue and duty rows; a performance's shifts are only counted per venue and day. */
-export async function gridView(q: GridQuery): Promise<{ days: string[], rows: GridRow[], performances: { venueId: string, venueName: string, day: string, shifts: number, performanceIds: string[] }[] }> {
+export async function gridView(q: GridQuery, viewer: Actor): Promise<{ days: string[], rows: GridRow[], performances: { venueId: string, venueName: string, day: string, shifts: number, performanceIds: string[] }[] }> {
   const zone = await theatreTimeZone()
   const days: string[] = []
   for (let d = q.from; d <= q.to && days.length < 42; d = nextDay(d)) days.push(d) // not-policy: the most days the grid draws at once
@@ -152,6 +157,7 @@ export async function gridView(q: GridQuery): Promise<{ days: string[], rows: Gr
     params.push(q.dutyId)
   }
   if (q.unfilled) filters.push('s.places_taken < s.places')
+  const people = await gridPeople(start, end, viewer)
   const rows = await all<{ id: string, performance_id: string | null, venue_id: string | null, venue_name: string | null, title: string | null, duty_id: string, duty_name: string, sort_order: number, call_at: number, ends_at: number, places: number, places_taken: number, state: string, batch_id: string | null, crew_call_id: string | null }>(
     `SELECT s.id, s.performance_id, s.venue_id, v.name AS venue_name, s.title, s.duty_id, d.name AS duty_name, d.sort_order, s.call_at, s.ends_at, s.places, s.places_taken, s.state, s.batch_id, s.crew_call_id
        FROM front_of_house_shifts s JOIN front_of_house_duties d ON d.id = s.duty_id LEFT JOIN core_venues v ON v.id = s.venue_id
@@ -172,10 +178,23 @@ export async function gridView(q: GridQuery): Promise<{ days: string[], rows: Gr
     const key = `${r.venue_id ?? ''}|${r.duty_id}`
     const row = grid.get(key) ?? { venueId: r.venue_id, venueName: r.venue_name ?? '', dutyId: r.duty_id, dutyName: r.duty_name, cells: {} }
     const unfilled = r.places_taken < r.places && r.state !== 'completed'
-    ;(row.cells[day] ??= []).push({ id: r.id, title: r.title, callAt: r.call_at, endsAt: r.ends_at, places: r.places, placesTaken: r.places_taken, state: r.state, batchId: r.batch_id, crewCallId: r.crew_call_id, urgent: unfilled && r.call_at - now <= closes * SECOND })
+    ;(row.cells[day] ??= []).push({ id: r.id, title: r.title, callAt: r.call_at, endsAt: r.ends_at, places: r.places, placesTaken: r.places_taken, state: r.state, batchId: r.batch_id, crewCallId: r.crew_call_id, urgent: unfilled && r.call_at - now <= closes * SECOND, people: people.get(r.id) ?? [] })
     grid.set(key, row)
   }
   return { days, rows: [...grid.values()], performances: [...perf.values()] }
+}
+
+/** The people on the occasion shifts called in the range, in the order they joined, each with their level then. */
+async function gridPeople(start: number, end: number, viewer: Actor): Promise<Map<string, GridPerson[]>> {
+  const on = await all<{ shift_id: string, account_id: string, call_at: number, ends_at: number }>(
+    `SELECT a.shift_id, a.account_id, s.call_at, s.ends_at FROM front_of_house_assignments a JOIN front_of_house_shifts s ON s.id = a.shift_id
+      WHERE s.call_at >= ? AND s.call_at < ? AND s.performance_id IS NULL AND s.state <> 'cancelled'
+        AND a.state NOT IN ('declined', 'withdrawn', 'released', 'removed') ORDER BY a.created_at, a.id`, start, end)
+  const levels = await levelsOver(on.map(a => ({ accountId: a.account_id, from: a.call_at, to: a.ends_at })), viewer)
+  const names = await accountLabels(on.map(a => a.account_id))
+  const out = new Map<string, GridPerson[]>()
+  on.forEach((a, i) => (out.get(a.shift_id) ?? out.set(a.shift_id, []).get(a.shift_id)!).push({ name: names[a.account_id] ?? '', level: levels[i] ?? null }))
+  return out
 }
 
 /** The show night an instant belongs to: before 04:00 it is still the night before (0014). */

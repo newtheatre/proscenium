@@ -499,6 +499,7 @@
   "front-of-house.abilities.night-report.sign-off.label": "Sign off the night",
   "front-of-house.abilities.night-report.view.label": "Read night reports",
   "front-of-house.abilities.hours.view.label": "See and export volunteer hours",
+  "front-of-house.abilities.person-hours.read.label": "See each person's shifts and minutes worked, for reports",
   "front-of-house.abilities.incident.report.label": "Report incidents and see their own reports",
   "front-of-house.abilities.incident.view.label": "Read incidents, with the people involved and their welfare details",
   "front-of-house.abilities.incident.manage.label": "Review and close incidents",
@@ -836,6 +837,12 @@
   "front-of-house.grid.performance-shifts": "{count} performance shifts",
   "front-of-house.grid.performance-shifts.one": "1 performance shift",
   "front-of-house.grid.draft": "Draft",
+  "front-of-house.grid.person-level": "{name} ({level})",
+  "front-of-house.grid.levels-key": "What the dots mean",
+  "front-of-house.levels.free": "Free",
+  "front-of-house.levels.maybe": "Maybe free",
+  "front-of-house.levels.busy": "Said they are busy",
+  "front-of-house.levels.unknown": "Has not said",
   "front-of-house.grid.shift-label": "{time}, {taken} of {places}",
   "front-of-house.grid.apply-title": "Apply a rota template",
   "front-of-house.grid.apply-description": "Draft shifts on {count} picked cells at {venues}, one batch for each venue.",
@@ -911,5 +918,9 @@
   "front-of-house.sheet.states.confirmed": "Confirmed",
   "front-of-house.sheet.states.release_requested": "Asked to be released",
   "front-of-house.sheet.states.checked_in": "Checked in",
-  "front-of-house.sheet.states.worked": "Worked"
+  "front-of-house.sheet.states.worked": "Worked",
+  "front-of-house.measures.minutes-worked": "Front of house minutes worked",
+  "front-of-house.measures.minutes-worked.help": "Time on shifts each person worked, or was confirmed for once the shift ended.",
+  "front-of-house.measures.shifts-worked": "Front of house shifts worked",
+  "front-of-house.measures.shifts-worked.help": "Shifts each person worked, or was confirmed for once the shift ended."
 }

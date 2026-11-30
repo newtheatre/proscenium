@@ -33,5 +33,8 @@ export function useMyLists() {
   async function leaveAddress(line: MyAddressLine, after: () => void) {
     if (await run(line.subscriptionId, () => $api(`/api/communications/mine/addresses/${line.subscriptionId}/leave`, { method: 'POST', body: {} }), t('communications.mine.left', { list: line.name }))) after()
   }
-  return { busy, isOn, toggle, leaveAddress }
+  const describe = (line: MyListLine) => line.automatic
+    ? [t('communications.mine.automatic'), line.description].filter(Boolean).join(' ')
+    : (isOn(line) ? line.description : line.wording ?? line.description) ?? undefined
+  return { busy, isOn, describe, toggle, leaveAddress }
 }

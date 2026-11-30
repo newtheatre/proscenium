@@ -198,6 +198,21 @@ Any module may import core's services without listing core: `import { notifyAddr
   `core.sweep-notifications` frees deliveries stuck in Sending, re-queues lost ones, clears a
   notification's payload once every delivery is finished and any sealed variables left after seven
   days.
+- `notifyAddresses(unit, typeKey, { to, variables?, record?, senderKey? })` is the set form of
+  `notifyAddress`: `to` is a set of `{ address, variables?, dedupeKey?, locale? }`, written
+  set-wise, an address on the suppression list skipped, and a repeated dedupe key answered with the
+  earlier notification (`{ sent: false, notificationId }`).
+- **Words a person wrote (N1).** A type whose subject and body are written in the site, such as a
+  notice, declares `content: '<id>'` in place of `wording`, and its module contributes that id to
+  `core.notification-content`: `resolve({ typeKey, payload, accountId, locale })` answers
+  `{ subject, body, preheader?, values? }` in the same small Markdown, or null to skip the message.
+  Core calls it when each email is sent and when an inbox item is written, so the payload carries
+  ids only. A throw is a failed attempt, retried like the mailer's, and the values it adds are plain
+  text. The Markdown also draws a paragraph of `---` as a rule and a lone link as a button.
+- `emailReachability(accountIds, side)` answers, for each account, null when an email on that
+  side would go, or `'no-address'` or `'suppressed'`. `deliveryCounts(record, channel = 'email')`
+  counts the deliveries of every notification whose subject is that record, by state.
+  `canSendEmail()` says whether the sending domain is set and verified.
 - `operatingDayOf(instant)` and `dayBounds(day)`: the theatre's operating day, which rolls over at
   `core.locale.day-start`. A table that stores one contributes to `core.operating-day`, so
   it is recalculated when the time zone or the rollover changes.
@@ -672,6 +687,8 @@ components use `usePublicSettings()`, which sees only public settings. A value o
 cannot be saved. A quotable public setting can be quoted in content as
 `:setting{name="box-office.fees.booking"}`. `onChange: 'reason'` makes a change need a written
 reason and `onChange: 'confirm'` a second confirmation; the `change` ability still decides who may.
+A confirmed choice may name `confirmNotes`, a GET route answering `{ notes: { [option]: sentence } }`:
+the confirmation adds the sentence for the value chosen, such as what the public will then see.
 Saving a setting asks for a fresh sign-in (`core.access.fresh-within`) only when it declares
 `onChange`, whatever the ability's own `fresh` says (Matt, 16 November); `can(..., { fresh })`
 is the override, and only the kit's settings code may pass it (the conformance run checks). It

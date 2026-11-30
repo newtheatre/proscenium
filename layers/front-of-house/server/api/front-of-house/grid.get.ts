@@ -18,6 +18,6 @@ export default defineRoute({
     unfilled: z.enum(['1']).optional(),
   }).refine(q => q.from <= q.to, { message: 'The range must start before it ends.', path: ['to'] }),
 }, async (_event, { input, actor }) => ({
-  ...await gridView({ ...input, unfilled: input.unfilled === '1' }),
+  ...await gridView({ ...input, unfilled: input.unfilled === '1' }, actor),
   can: { manage: (await can(actor, 'front-of-house.shift.manage')).allowed },
 }))

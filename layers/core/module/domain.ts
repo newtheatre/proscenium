@@ -6,6 +6,7 @@ import { ability, call, code, defineAbilities, defineFacts, defineRecords, defin
 import type { SettingRule } from '#kit'
 import { parseDuration } from '#kit/duration'
 import { LATECOMER_RULES } from '../shared/latecomers'
+import { VIDEO_HOSTS } from '../shared/video'
 import { BRAND_FONT_IDS } from '../shared/brand-fonts'
 
 const organisation = 'core.organisation.edit'
@@ -54,6 +55,8 @@ export const settings = defineSettings('core', {
   'brand.credit-line': setting.boolean({ default: true, change: branding, audience: 'public' }),
   // Programme (part 6). The other programme settings arrive with the screens they shape.
   'programme.credits-public': setting.boolean({ default: true, change: programmeConfigure, audience: 'public', onChange: 'confirm' }),
+  // C-64 (VL1, VL5): the hosts whose players may show on public pages. Shared with Training's lesson videos.
+  'video.player-hosts': setting.list({ of: 'choice', default: ['youtube', 'vimeo'], options: [...VIDEO_HOSTS], change: programmeConfigure, audience: 'public' }),
   'programme.doors-before': setting.duration({ default: '30m', min: '0m', max: '3h', change: programmeConfigure, audience: 'public' }),
   'programme.default-running-time': setting.duration({ default: '2h', min: '10m', max: '8h', change: programmeConfigure }),
   // A performance's defaults (run presets concept, Matt 2026-11-17). Each is the theatre's; a space or
@@ -195,10 +198,15 @@ export const points = {
       topic: z.string().optional(),
       // 'sealed' carries a secret, such as a link that signs someone in: encrypted at rest and email only.
       variables: z.record(variableName, z.enum(['url', 'sealed', 'text'])),
-      wording: z.record(z.string(), wording).refine(w => 'en-GB' in w, 'wording needs en-GB'),
+      wording: z.record(z.string(), wording).refine(w => 'en-GB' in w, 'wording needs en-GB').optional(),
+      // N1: a person wrote the words; this module's core.notification-content contribution reads them at send time.
+      content: z.string().optional(),
     }).strict()
+      .refine(t => !!t.content !== !!t.wording, { message: 'a type has shipped wording or content, not both', path: ['wording'] })
       .refine(t => !Object.values(t.variables).includes('sealed') || (t.channels.length === 1 && t.channels[0] === 'email'), { message: 'a type with a sealed variable is sent by email only', path: ['channels'] }),
   }),
+  /** The words of a type that declares `content`, keyed by the contribution file the type names. */
+  'core.notification-content': point({ kind: 'code', contract: 'notification-content' }),
   /** A group of optional messages a person can switch off, and the unit a sender is chosen for. */
   'core.notification-topic': point({
     kind: 'data',

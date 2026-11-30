@@ -27,5 +27,15 @@
   "finance.abilities.period.reopen.label": "Reopen a closed accounting period",
   "finance.abilities.settings.manage.label": "Change finance settings",
   "finance.settings.tax.default-code.label": "Usual tax code for sales",
-  "finance.settings.tax.default-code.help": "Bar products and ticket types sell at this code unless they name their own. Prices include the VAT, which is split out when each sale is recorded."
+  "finance.settings.tax.default-code.help": "Bar products and ticket types sell at this code unless they name their own. Prices include the VAT, which is split out when each sale is recorded.",
+  "finance.vat-csv.section": "Section",
+  "finance.vat-csv.code": "VAT code",
+  "finance.vat-csv.net": "Net",
+  "finance.vat-csv.vat": "VAT",
+  "finance.vat-csv.sales": "VAT on sales",
+  "finance.vat-csv.purchases": "VAT on purchases",
+  "finance.vat-csv.other": "Other VAT entries",
+  "finance.vat-csv.output": "Output VAT",
+  "finance.vat-csv.input": "Input VAT",
+  "finance.vat-csv.due": "To pay (negative to reclaim)"
 }

@@ -20,7 +20,7 @@ Fifteen screens: nine in the console's Money group, three in Admin, one public p
 | S12 | Public invoice | `/invoice/[token]` | Public page, no sign-in | Whoever holds the link |
 | S13 | Invoice email | email | `invoicing.invoice-sent` and `invoicing.reminder` | The party |
 | S14 | Invoice PDF | file | Made at issue | The party, staff |
-| S15 | VAT | `/console/invoicing/vat` | Report with a download; only while the theatre is VAT-registered | `invoicing.invoice.view` and `invoicing.bill.view` |
+| S15 | Bad debt relief | `/console/invoicing/vat` | Relief to claim, linking to Finance's VAT return; only while the theatre is VAT-registered | `invoicing.invoice.view` and `invoicing.bill.view` (its endpoint answers the whole report) |
 
 The party's own settings (terms, standing reference, default expense account, reminders) live on the party's page: a "Invoicing" record tab contributed to Companies' company page through `core.record-tab`, and on a person's account page for a person party. They are never shown on a second screen (Matt's rule that a setting lives on its subject's page).
 
@@ -74,6 +74,8 @@ A4, the theatre's logo, name, address and charity or company number from brandin
 
 While registered, the PDF is headed "VAT invoice" (or "Credit note"), prints the theatre's VAT number under its address, the party's VAT number where known, the time of supply where it differs from the date, a Rate and a VAT column on every line, and below the lines a summary by rate (net, VAT) above the gross total, as rule I-41 lists. Unregistered, none of this appears.
 
-## S15 VAT
+## S15 Bad debt relief
+
+As built (FIN-07): the figures, their download and the range picker below are Finance's VAT return (`/console/finance/vat`, Box office specification part 12), to which Invoices gives its own figures by time of supply or payment. This screen keeps the bad debt relief section and links to the return. "Record the claim" posts the relief itself (Finance has no journal screen to open): the VAT share of what was written off moves from bad debts to Finance's VAT on purchases, and the return counts it as input VAT on the day it is recorded.
 
 Opens on the last closed Finance period, with a date range picker for a VAT quarter. Three blocks: VAT on sales (output VAT by code, from invoices out less credit notes and from box office, bar and other sales, which carry codes through Finance's FIN-07 in the same release, Integration question 12), VAT on purchases (input VAT on bills, by code), and the difference to pay or reclaim; then net sales and net purchases in scope. Each figure opens the records behind it. A section "Bad debt relief you may claim" lists written-off VAT invoices past six months (rule I-45), each with "Record the claim", which opens Finance's journal prefilled. Download gives the same figures as a CSV. Nothing is sent to HMRC.

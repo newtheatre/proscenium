@@ -57,29 +57,8 @@ export function groupedBookingLines(lines: readonly BookingLine[]): { label: str
   return [...grouped.values()]
 }
 
-const icsStamp = (at: number) => new Date(at).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
-const icsText = (s: string) => s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n')
-
-/** An iCalendar file with the performance in it, for "Add to calendar". */
-export function bookingCalendar(show: BookingShow, reference: string, url: string, description: string): string {
-  const where = [show.venue, show.address].filter(Boolean).join(', ')
-  return [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//Proscenium//Box office//EN',
-    'CALSCALE:GREGORIAN',
-    'METHOD:PUBLISH',
-    'BEGIN:VEVENT',
-    `UID:${reference}@proscenium`,
-    `DTSTAMP:${icsStamp(Date.now())}`,
-    `DTSTART:${icsStamp(show.startsAt)}`,
-    `DTEND:${icsStamp(show.endsAt > show.startsAt ? show.endsAt : show.startsAt + 2 * 3_600_000)}`, // not-policy: two hours where no end is known
-    `SUMMARY:${icsText(show.title)}`,
-    `LOCATION:${icsText(where)}`,
-    `DESCRIPTION:${icsText(description)}`,
-    `URL:${url}`,
-    'END:VEVENT',
-    'END:VCALENDAR',
-    '',
-  ].join('\r\n')
+/** The performance as a calendar event, for "Add to calendar" (calendarFile makes the file). */
+export function bookingEvent(show: BookingShow, reference: string, url: string, description: string) {
+  const location = [show.venue, show.address].filter(Boolean).join(', ')
+  return { uid: reference, title: show.title, startsAt: show.startsAt, endsAt: show.endsAt, location, description, url }
 }

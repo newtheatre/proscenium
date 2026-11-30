@@ -79,6 +79,7 @@ A way of choosing people that another module understands. This is the only route
 | ability, abilityOn | The ability a person needs to use the source, checked on the record named by the parameter `abilityOn` where there is one |
 | count(params) | How many subjects, for the composer |
 | page(params, cursor) | `{ subjects, next }`, a page at a time, stable for the length of a snapshot. Each subject is `{ accountId }` or `{ email }`; `cursor` is null for the first page and `next` null after the last. The contract type is `AudienceSource`, exported from `#modules/communications` |
+| includes(params, accountId) | Optional. Whether one account is among the subjects, for My account's automatic lists. A source without it is walked page by page, at most 40 pages, so a large source should answer it |
 
 A resolver is a read. It returns subjects and nothing else: no name, and no address for an account.
 
@@ -92,8 +93,8 @@ Every source known on 16 November 2026. Communications declares the first six it
 | Holders of a role | `communications.role-holders` | Communications | members | No | Accounts with a live grant, read from identity's service for the holders of a role |
 | Holders of an ability on a record | `communications.ability-holders` | Communications | members | No | Accounts, read from identity's service for the holders of an ability |
 | Everyone who is a member | `communications.members` | Communications | members | No | Accounts for whom core's fact `core.member` is true |
-| Ticket holders for a performance | `box-office.ticket-holders-of-performance` | Box office | audience | Yes | Accounts. Confirmed or reserved orders; cancelled and expired left out |
-| Ticket holders for a production | `box-office.ticket-holders-of-production` | Box office | audience | Yes | Accounts |
+| Ticket holders for a performance | `box-office.ticket-holders-of-performance` | Box office | audience | Yes | Accounts. Confirmed or reserved orders with a live line; cancelled and expired left out. Needs `box-office.order.sell` on the performance |
+| Ticket holders for a production | `box-office.ticket-holders-of-production` | Box office | audience | Yes | Accounts, the same over all its performances. Needs `box-office.order.sell` on the production |
 | Booked in the last N months | `box-office.booked-recently` | Box office | audience | No | Accounts. N is capped by order retention |
 | Waiting list for a performance | `box-office.waiting-list-of-performance` | Box office | audience | Yes | Email subjects |
 | Current members by type; lapsed members | to come | Membership | members | Yes; No | Expected |
@@ -117,8 +118,8 @@ A content block a body may use: a name, its properties, an email rendering and a
 | core.file-access | Core | Import files: readable with `communications.subscriber.import` on the list |
 | The manifest's `menu` field (a field, not a point) | Foundations | One console group: Notices and Lists in the first release, Mailings and Mailing templates later. Account and members' shells: none of its own (see `core.account-section`) |
 | core.account-section | Interface | "Mailing lists" on the preferences page of each side |
-| core.record-tab | Interface | "Mailings" on an account's console record: subscriptions and consent history. "Messages" on a performance and a production: notices about it |
-| core.home-card | Interface | Scheduled and sending campaigns, for holders of `communications.campaign.read` |
+| core.record-tab | Interface | "Mailings" on an account's console record: subscriptions and consent history. "Messages" on a production: notices about it and its performances (a performance has no record page yet) |
+| core.home-card | Interface | Scheduled and sending campaigns, for holders of `communications.campaign.read`, counted by `core.count` `communications.going-out` |
 | core.quick-action | Interface | "New notice"; later, "New mailing" |
 | core.search-source | Interface | Lists and campaigns by name |
 | core.public-component | Core | `CommunicationsSignup`: a sign-up box for one or more named lists |
@@ -129,7 +130,7 @@ A content block a body may use: a name, its properties, an email rendering and a
 | core.merge-handler | Identity | One step, `communications.settle-subscriptions`, run before the move stage: for each list on which both accounts hold a subscription it applies the stricter state to the survivor's row, sets the other row aside and writes one merge consent record (part 2). The move of communications\_subscriptions.account\_id then re-points what is left. Its undo, run after the move is reversed, returns the set-aside rows, lets every unsubscribe stand on both accounts, adds consent records and removes none, and returns a count of what stood |
 | core.export-contributor | Identity | A person's subscriptions and consent records |
 | core.privacy-record | Foundations | Three entries: subscriptions, consent records, campaign recipients |
-| core.change-impact | Core | "1 scheduled notice about this performance" before a cancel or move |
+| core.change-impact | Core | "1 notice about this performance is still to go out as written" before a cancel, reschedule or move |
 | forms.field-type | Form builder | `communications.consent`: a tick box bound to a list, showing its current wording. Later |
 | forms.outcome-action | Form builder | `communications.subscribe`: subscribe the respondent to a list. Later |
 | box-office.checkout-consent | Box office (a code point, agreed) | One entry per list with offer\_at\_checkout. Later |
@@ -146,7 +147,7 @@ A content block a body may use: a name, its properties, an email rendering and a
 | communications.subscription.already | Transactional | Audience | none | email | prompt | Shipped wording |
 | communications.subscription.preferences | Transactional | Audience | none | email | prompt | Shipped wording |
 | communications.campaign.test | Transactional | Members | none | email | prompt | From the campaign |
-| communications.campaign.finished | Optional | Members | core's staff topic | inbox, email | prompt | Shipped wording |
+| communications.campaign.finished | Optional | Members | core's staff topic; until core has one, `communications.campaign-results` | inbox, email | prompt | Shipped wording |
 | communications.campaign.review-requested | Optional | Members | core's staff topic | inbox, email | prompt | Shipped wording |
 | communications.import.finished | Optional | Members | core's staff topic | inbox | prompt | Shipped wording |
 

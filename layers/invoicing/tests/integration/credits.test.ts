@@ -12,8 +12,10 @@ import issuePost from '../../server/api/invoicing/invoices/[id]/issue.post'
 import creditPost from '../../server/api/invoicing/invoices/[id]/credit.post'
 import writeOffPost from '../../server/api/invoicing/invoices/[id]/write-off.post'
 import paymentsPost from '../../server/api/invoicing/invoices/[id]/payments.post'
+import giveBackPost from '../../server/api/invoicing/invoices/[id]/give-back.post'
 import vatGet from '../../server/api/invoicing/vat/index.get'
-import vatCsvGet from '../../server/api/invoicing/vat/report.csv.get'
+import financeVatGet from '../../../finance/server/api/finance/vat/index.get'
+import vatCsvGet from '../../../finance/server/api/finance/vat/report.csv.get'
 import reliefPost from '../../server/api/invoicing/vat/relief/[id].post'
 import ledgerAgrees from '../../server/contributions/core.health-check/ledger-agrees'
 import unmappedAccounts from '../../server/contributions/core.health-check/unmapped-accounts'
@@ -28,13 +30,15 @@ const handle = server({
   'POST /api/invoicing/invoices/:id/credit': creditPost,
   'POST /api/invoicing/invoices/:id/write-off': writeOffPost,
   'POST /api/invoicing/invoices/:id/payments': paymentsPost,
+  'POST /api/invoicing/invoices/:id/give-back': giveBackPost,
   'GET /api/invoicing/vat': vatGet,
-  'GET /api/invoicing/vat/report.csv': vatCsvGet,
+  'GET /api/finance/vat': financeVatGet,
+  'GET /api/finance/vat/report.csv': vatCsvGet,
   'POST /api/invoicing/vat/relief/:id': reliefPost,
 })
 // Issues invoices and could credit them, but never one they issued.
 const issuer = person(['invoicing.invoice.issue', 'invoicing.payment.record', 'invoicing.invoice.credit', 'invoicing.invoice.write-off'])
-const second = person(['invoicing.invoice.credit', 'invoicing.payment.record'])
+const second = person(['invoicing.invoice.credit', 'invoicing.payment.record', 'payments.disbursement.record'])
 const chair = person(['invoicing.invoice.write-off'])
 
 async function commit<T>(fn: (unit: ReturnType<typeof createUnit>) => Promise<T>): Promise<T> {
@@ -203,7 +207,11 @@ describe('the VAT report (IE-41)', () => {
     expect(today.sales).toEqual([expect.objectContaining({ code: 'standard', netMinor: 5000, taxMinor: 1000 })])
     expect(today.outputMinor).toBe(1000)
     expect(today.outputMinor).toBe(await vatOutputPosted(started, nowMs() + 1))
-    const csv = await (await call(handle, 'GET', `/api/invoicing/vat/report.csv?from=${on}&to=${on}`, { actor: reader })).text()
+    // Finance's VAT return takes Invoices' own figures in place of its postings', so it says the same (FIN-07).
+    const treasurer = person(['finance.ledger.view', 'finance.ledger.export'])
+    expect((await json('GET', `/api/finance/vat?from=${on}&to=${on}`, undefined, treasurer)).body.report).toEqual({ ...today, relief: undefined })
+    expect(today.ownFigures).toEqual(['invoicing'])
+    const csv = await (await call(handle, 'GET', `/api/finance/vat/report.csv?from=${on}&to=${on}`, { actor: { ...treasurer, reassertedAt: nowMs() } })).text()
     expect(csv.split('\r\n')).toEqual(expect.arrayContaining(['VAT on sales,Standard rate,50.00,10.00', 'Output VAT,,,10.00', 'To pay (negative to reclaim),,,10.00']))
     // Supplied earlier, it counts on the day of supply, not the day it was issued.
     await issued([{ unitMinor: 3000, taxCode: 'standard' }], { suppliedOn: '2026-11-02' })
@@ -221,6 +229,12 @@ describe('the VAT report (IE-41)', () => {
     const paid = await report(on, on)
     expect(paid.sales).toEqual([expect.objectContaining({ code: 'standard', netMinor: 5000, taxMinor: 1000 })])
     expect(paid).toMatchObject({ scheme: 'cash', outputMinor: 1000, relief: [] })
+    // Credited in full, the half paid is given back, and with it the VAT it carried (IE-16).
+    const { lines } = await view(id, second)
+    const credited = await json('POST', `/api/invoicing/invoices/${id}/credit`, { lines: [{ lineId: lines[0]!.id, netMinor: 10000 }], expectedTotalMinor: 12000 }, second)
+    expect(credited.status, JSON.stringify(credited.body)).toBe(200)
+    expect((await json('POST', `/api/invoicing/invoices/${credited.body.creditNoteId}/give-back`, { amountMinor: 6000, method: 'bank-transfer', paidOn: on }, second)).status).toBe(200)
+    expect((await report(on, on)).outputMinor).toBe(0)
     await set('finance.tax.scheme', 'standard')
   })
 
@@ -236,10 +250,17 @@ describe('the VAT report (IE-41)', () => {
     await set('finance.tax.scheme', 'cash')
     expect(await listed()).toEqual([])
     await set('finance.tax.scheme', 'standard')
-    expect((await json('POST', `/api/invoicing/vat/relief/${id}`, {}, reader)).status).toBe(403)
-    expect((await json('POST', `/api/invoicing/vat/relief/${id}`, {}, claimer)).status).toBe(200)
+    const claim = (expectedVatMinor: number, actor = claimer) => json('POST', `/api/invoicing/vat/relief/${id}`, { expectedVatMinor }, actor)
+    expect((await claim(2000, reader)).status).toBe(403)
+    expect((await claim(1999)).body.code).toBe('invoicing.vat.relief-differs')
+    const before = (await report(day(), day())).inputMinor
+    expect((await claim(2000)).status).toBe(200)
     expect(await listed()).toEqual([])
-    expect((await json('POST', `/api/invoicing/vat/relief/${id}`, {}, claimer)).body.code).toBe('invoicing.vat.no-relief')
+    expect((await claim(2000)).body.code).toBe('invoicing.vat.no-relief')
+    // The VAT goes back from bad debts to Finance's VAT on purchases, and counts as input VAT that day (box 4).
+    expect(await rows('SELECT a.system_key AS key, e.amount_minor AS amount FROM finance_entries e JOIN finance_accounts a ON a.id = e.account_id JOIN finance_postings p ON p.id = e.posting_id WHERE p.idempotency_key = ? ORDER BY e.amount_minor', `invoicing:relief:${id}`))
+      .toEqual([{ key: 'invoicing.bad-debts', amount: -2000 }, { key: 'finance.vat-input', amount: 2000 }])
+    expect(await report(day(), day())).toMatchObject({ inputMinor: before + 2000, otherInputMinor: 2000 })
     await set('finance.tax.registered', false)
   })
 })

@@ -76,6 +76,10 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
   template's items reorder by drag or with the handle and the arrow keys. A production's Tasks tab
   (record tab and workspace) has the Open, Mine, Milestones and Done views, a search, a square box to
   tick with Undo, and a menu (also on right click) for not needed, reopen and edit.
+- **Filters (PD-14).** Beside the search, Filters narrows any view by department (the production
+  departments), owner (each position or person owning a task) and due: overdue, in the next seven
+  days (the page sends today and the last day it reaches, so the screen does no date arithmetic), or
+  no date. The view tabs' counts stay unfiltered.
 
 ## Reminders and the digest (PD-19)
 
@@ -292,6 +296,17 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
 - `rehearsals.call.cancelled` now says `kindRemains`: whether another call of that kind for the production still stands (published or done), worked out by Rehearsals, which owns the calls. Only when none stands does the listener reopen what the rule closed. A task someone reopened by hand waits for the next published call.
 - Rehearsals is a soft dependency (`uses`): with it off a `call:` task shows as not available and never closes.
 - **Tests.** `layers/productions/tests/integration/tasks.test.ts` and Rehearsals' `gate.test.ts`.
+
+## On a company's engagement (PD-35)
+
+- Productions contributes `productions.work` to Companies' `companies.engagement-panel` (Companies is a
+  soft dependency, `uses`). It applies when the engaged production has a task that is not "not needed"
+  or a submitted show report, so an engagement with neither shows no panel.
+- The panel lists the tasks in due order, with Done and Overdue badges, and each submitted show
+  report's performance and summary. Companies has already checked the viewer (staff with
+  `companies.engagement.view`, or the company's live contacts), so nothing here asks again; drafts and
+  notes stay on the production's own pages.
+- **Tests.** `layers/productions/tests/integration/engagement-panel.test.ts`.
 
 ## Not built yet
 

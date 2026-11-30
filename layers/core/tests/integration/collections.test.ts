@@ -5,6 +5,8 @@ import listRoute from '../../server/api/core/collections/index.get'
 import getRoute from '../../server/api/core/collections/[id]/index.get'
 import patchRoute from '../../server/api/core/collections/[id]/index.patch'
 import stateRoute from '../../server/api/core/collections/[id]/state.post'
+import imagePost from '../../server/api/core/collections/[id]/image.post'
+import imageDelete from '../../server/api/core/collections/[id]/image.delete'
 import addRoute from '../../server/api/core/collections/[id]/productions.post'
 import orderRoute from '../../server/api/core/collections/[id]/productions.put'
 import pickRoute from '../../server/api/core/productions/[id]/collections.put'
@@ -23,6 +25,8 @@ const handle = server({
   'GET /api/core/collections/:id': getRoute,
   'PATCH /api/core/collections/:id': patchRoute,
   'POST /api/core/collections/:id/state': stateRoute,
+  'POST /api/core/collections/:id/image': imagePost,
+  'DELETE /api/core/collections/:id/image': imageDelete,
   'POST /api/core/collections/:id/productions': addRoute,
   'PUT /api/core/collections/:id/productions': orderRoute,
   'PUT /api/core/productions/:id/collections': pickRoute,
@@ -150,5 +154,34 @@ describe('a collection', () => {
     const map = await inContext(() => collectionsFor(ids))
     expect(map.size).toBe(500)
     expect(map.get(p)!.map(x => x.id)).toEqual([c])
+  })
+})
+
+describe('a collection\'s image (C-60)', () => {
+  async function uploaded(collectionId: string, altText: string | null): Promise<string> {
+    const id = newId('fil')
+    await env.DB.prepare(`INSERT INTO core_files (id, object_key, owner_type, owner_id, slot, sort, text_class, media_type, byte_size, sha256, access, state, alt_text, created_at)
+      VALUES (?, ?, 'core.collection', ?, 'core.collection-image', 0, 'public', 'image/png', 3, 'x', 'public', 'ready', ?, 0)`).bind(id, `files/${id}`, collectionId, altText).run()
+    return id
+  }
+
+  it('is put to use described, replaces the one before, shows on the record, and comes off', async () => {
+    const c = await collection()
+    expect((await req('POST', `/api/core/collections/${c}/image`, { fileId: await uploaded(c, null) })).body.code).toBe('core.files.alt-text-required')
+    const first = await uploaded(c, 'A crowd under festival lights')
+    expect((await req('POST', `/api/core/collections/${c}/image`, { fileId: first })).status).toBe(200)
+    const second = await uploaded(c, 'A stage at night')
+    expect((await req('POST', `/api/core/collections/${c}/image`, { fileId: second })).status).toBe(200)
+    expect((await req('GET', `/api/core/collections/${c}`)).body.image).toMatchObject({ alt: 'A stage at night' })
+    expect(await rows('SELECT state FROM core_files WHERE id = ?', first)).toEqual([{ state: 'deleted' }])
+    expect((await req('DELETE', `/api/core/collections/${c}/image`, {})).status).toBe(200)
+    expect((await req('GET', `/api/core/collections/${c}`)).body.image).toBeNull()
+    expect((await req('DELETE', `/api/core/collections/${c}/image`, {})).body.code).toBe('core.collection.no-image')
+  })
+
+  it('refuses another collection\'s file and anyone without core.collection.manage', async () => {
+    const [c, other] = [await collection(), await collection()]
+    expect((await req('POST', `/api/core/collections/${c}/image`, { fileId: await uploaded(other, 'Elsewhere') })).status).toBe(404)
+    expect((await req('POST', `/api/core/collections/${c}/image`, { fileId: await uploaded(c, 'Mine') }, person(['core.production.view']))).status).toBe(403)
   })
 })

@@ -6,7 +6,8 @@
 <script setup lang="ts">
 import { watchDebounced } from '@vueuse/core'
 
-export interface PickedPerson { id: string, label: string, name: string | null, since: number, claimed: boolean, disabled: boolean }
+/** `note` is a module search's word on the person for its screen, such as how available they are then. */
+export interface PickedPerson { id: string, label: string, name: string | null, since: number, claimed: boolean, disabled: boolean, note?: string }
 
 const props = defineProps<{
   placeholder?: string
@@ -30,6 +31,7 @@ const { monthYear: year } = useDates()
 const describe = (p: PickedPerson) => [
   p.claimed ? t('core.picker.since', { date: year(p.since) }) : t('core.picker.unclaimed'),
   p.disabled ? t('core.picker.disabled') : null,
+  p.note ?? null,
 ].filter(Boolean).join(', ')
 
 const items = computed(() => {

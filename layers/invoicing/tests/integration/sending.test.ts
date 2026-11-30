@@ -13,6 +13,11 @@ import sendPost from '../../server/api/invoicing/invoices/[id]/send.post'
 import paymentsPost from '../../server/api/invoicing/invoices/[id]/payments.post'
 import publicGet from '../../server/api/invoicing/pay/[token].get'
 import publicPdf from '../../server/api/invoicing/pay/[token]/pdf.get'
+import cardPost from '../../server/api/invoicing/pay/[token]/card.post'
+import creditPost from '../../server/api/invoicing/invoices/[id]/credit.post'
+import refundPost from '../../server/api/invoicing/invoices/[id]/refund.post'
+import giveBackPost from '../../server/api/invoicing/invoices/[id]/give-back.post'
+import { recordAnswer } from '../../../payments/server/services'
 import debtorsGet from '../../server/api/invoicing/debtors.get'
 import { stepDue } from '../../server/sending'
 import { bandOf } from '../../server/debtors'
@@ -28,10 +33,16 @@ const handle = server({
   'POST /api/invoicing/invoices/:id/payments': paymentsPost,
   'GET /api/invoicing/pay/:token': publicGet,
   'GET /api/invoicing/pay/:token/pdf': publicPdf,
+  'POST /api/invoicing/pay/:token/card': cardPost,
+  'POST /api/invoicing/invoices/:id/credit': creditPost,
+  'POST /api/invoicing/invoices/:id/refund': refundPost,
+  'POST /api/invoicing/invoices/:id/give-back': giveBackPost,
   'GET /api/invoicing/debtors': debtorsGet,
 })
 const treasurer = person(['invoicing.invoice.issue', 'invoicing.payment.record'], { reassertedAt: NOV_24 })
 const viewer = person(['invoicing.invoice.view'], { reassertedAt: NOV_24 })
+// Credits and gives back, never on an invoice they issued.
+const second = person(['invoicing.invoice.credit', 'invoicing.payment.record', 'payments.disbursement.record'], { reassertedAt: NOV_24 })
 
 async function commit<T>(fn: (unit: ReturnType<typeof createUnit>) => Promise<T>): Promise<T> {
   return inContext(async () => {
@@ -78,7 +89,7 @@ const runReminders = () => commit(unit => sendReminders(unit.view()))
 
 beforeAll(async () => {
   setClock(NOV_24)
-  for (const id of ['finance', 'payments', 'invoicing']) await setModule(id, true)
+  for (const id of ['finance', 'payments', 'invoicing', 'cardco']) await setModule(id, true)
   await set('core.locale.time-zone', 'Europe/London')
   await set('core.site.origin', 'https://theatre.example')
   await set('core.organisation.legal-name', 'The New Theatre')
@@ -151,6 +162,100 @@ describe('the public invoice', () => {
     // Paid, it shows nothing owed.
     expect((await json('POST', `/api/invoicing/invoices/${id}/payments`, { amountMinor: 9000, providerAccountId: bank, receivedOn: '2026-11-24', reference: 'BACS' })).status).toBe(200)
     expect((await json('GET', `/api/invoicing/pay/${token}`, undefined, { kind: 'anonymous' } as never)).body.owedMinor).toBe(0)
+  })
+})
+
+describe('paying by card from the invoice (IE-12)', () => {
+  const anonymous = { kind: 'anonymous' } as never
+  const answer = (attemptId: string) => inContext(() => recordAnswer(attemptId, { state: 'succeeded', providerRef: `cc_${attemptId}` }, { kind: 'poll' }))
+
+  it('is offered only once the treasurer turns it on, and pays what is owed', async () => {
+    const { id } = await issued()
+    await deliver()
+    const token = await tokenOf(id)
+    expect((await json('GET', `/api/invoicing/pay/${token}`, undefined, anonymous)).body.payOnline).toBe(false)
+    expect((await json('POST', `/api/invoicing/pay/${token}/card`, {}, anonymous)).body.code).toBe('invoicing.pay.online-off')
+    await env.DB.prepare("INSERT INTO payments_provider_accounts (id, provider, label, channels, mode, active, created_at, updated_at) VALUES ('ppa_card', 'cardco', 'CardCo', '[\"online\"]', 'live', 1, ?, ?)").bind(NOV_24, NOV_24).run()
+    await set('invoicing.pay.online', true)
+    expect((await json('GET', `/api/invoicing/pay/${token}`, undefined, anonymous)).body.payOnline).toBe(true)
+    const started = await json('POST', `/api/invoicing/pay/${token}/card`, {}, anonymous)
+    expect(started.status, JSON.stringify(started.body)).toBe(200)
+    // Paying again takes up the same payment rather than starting a second; the fixture provider cannot resume one.
+    expect((await json('POST', `/api/invoicing/pay/${token}/card`, {}, anonymous)).body.code).toBe('payments.attempt.in-flight')
+    await answer(started.body.attemptId)
+    const [invoice] = await rows<{ state: string, allocated_minor: number }>('SELECT state, allocated_minor FROM invoicing_invoices WHERE id = ?', id)
+    expect(invoice).toEqual({ state: 'closed', allocated_minor: 9000 })
+    const page = (await json('GET', `/api/invoicing/pay/${token}`, undefined, anonymous)).body
+    expect(page).toMatchObject({ owedMinor: 0, payOnline: false })
+    expect((await json('POST', `/api/invoicing/pay/${token}/card`, {}, anonymous)).body.code).toBe('invoicing.invoice.not-open')
+  })
+
+  it('gives up a card payment when one is recorded another way, and holds it to give back if it lands after all (I-22)', async () => {
+    const { id } = await issued()
+    await deliver()
+    const token = await tokenOf(id)
+    const started = await json('POST', `/api/invoicing/pay/${token}/card`, {}, anonymous)
+    expect(started.status, JSON.stringify(started.body)).toBe(200)
+    const bacs = await json('POST', `/api/invoicing/invoices/${id}/payments`, { amountMinor: 9000, providerAccountId: bank, receivedOn: '2026-11-24', reference: 'BACS' })
+    expect(bacs.status, JSON.stringify(bacs.body)).toBe(200)
+    expect(await rows('SELECT state FROM payments_intents WHERE id = ?', started.body.intentId)).toEqual([{ state: 'cancelled' }])
+    expect(await answer(started.body.attemptId)).toMatchObject({ settled: false })
+    const [invoice] = await rows<{ allocated_minor: number }>('SELECT allocated_minor FROM invoicing_invoices WHERE id = ?', id)
+    expect(invoice!.allocated_minor).toBe(9000)
+    expect(await rows('SELECT amount_minor FROM payments_refunds WHERE attempt_id = ?', started.body.attemptId)).toEqual([{ amount_minor: 9000 }])
+  })
+})
+
+describe('giving back on a credit note (IE-16, I-29)', () => {
+  const anonymous = { kind: 'anonymous' } as never
+  const view = async (id: string) => (await json('GET', `/api/invoicing/invoices/${id}`, undefined, second)).body
+  const state = async (id: string) => (await rows<{ state: string, allocated_minor: number }>('SELECT state, allocated_minor FROM invoicing_invoices WHERE id = ?', id))[0]
+  async function credited(id: string, netMinor: number): Promise<string> {
+    const { lines } = await view(id)
+    const done = await json('POST', `/api/invoicing/invoices/${id}/credit`, { lines: [{ lineId: lines[0].id, netMinor }], expectedTotalMinor: netMinor }, second)
+    expect(done.status, JSON.stringify(done.body)).toBe(200)
+    return done.body.creditNoteId
+  }
+
+  it('refunds the card payment the invoice was paid with, and the invoice stays paid', async () => {
+    await env.DB.prepare("INSERT OR IGNORE INTO payments_provider_accounts (id, provider, label, channels, mode, active, created_at, updated_at) VALUES ('ppa_card', 'cardco', 'CardCo', '[\"online\"]', 'live', 1, ?, ?)").bind(NOV_24, NOV_24).run()
+    await set('invoicing.pay.online', true)
+    const { id } = await issued()
+    await deliver()
+    const started = await json('POST', `/api/invoicing/pay/${await tokenOf(id)}/card`, {}, anonymous)
+    await inContext(() => recordAnswer(started.body.attemptId, { state: 'succeeded', providerRef: `cc_${started.body.attemptId}` }, { kind: 'poll' }))
+    const noteId = await credited(id, 3000)
+    const { giveBack } = await view(noteId)
+    expect(giveBack).toMatchObject({ leftMinor: 3000, cards: [expect.objectContaining({ refundableMinor: 9000 })] })
+    const partId = giveBack.cards[0].partId
+    expect((await json('POST', `/api/invoicing/invoices/${noteId}/refund`, { partId, amountMinor: 3001 }, second)).body.code).toBe('invoicing.give-back.over')
+    await set('payments.refunds.self-approve-up-to', 100000)
+    const asked = await json('POST', `/api/invoicing/invoices/${noteId}/refund`, { partId, amountMinor: 3000 }, second)
+    expect(asked.status, JSON.stringify(asked.body)).toBe(200)
+    expect(asked.body.state).toBe('approved')
+    // A refund on its way counts against what is left, so it cannot be asked for twice.
+    expect((await view(noteId)).giveBack.leftMinor).toBe(0)
+    await deliver()
+    expect(await state(noteId)).toEqual({ state: 'closed', allocated_minor: 3000 })
+    expect(await state(id)).toEqual({ state: 'closed', allocated_minor: 9000 })
+    expect((await view(noteId)).giveBack).toBeNull()
+  })
+
+  it('records money paid back by bank transfer through Payments, debiting Debtors', async () => {
+    const { id } = await issued()
+    expect((await json('POST', `/api/invoicing/invoices/${id}/payments`, { amountMinor: 9000, providerAccountId: bank, receivedOn: '2026-11-24', reference: 'BACS' })).status).toBe(200)
+    const noteId = await credited(id, 9000)
+    const { giveBack } = await view(noteId)
+    expect(giveBack).toMatchObject({ leftMinor: 9000, cards: [] })
+    expect(giveBack.methods).toContain('bank-transfer')
+    expect((await json('POST', `/api/invoicing/invoices/${noteId}/give-back`, { amountMinor: 9000, method: 'bank-transfer', paidOn: '2026-11-24', reference: 'REFUND' })).status).toBe(403)
+    const paid = await json('POST', `/api/invoicing/invoices/${noteId}/give-back`, { amountMinor: 9000, method: 'bank-transfer', paidOn: '2026-11-24', reference: 'REFUND' }, second)
+    expect(paid.status, JSON.stringify(paid.body)).toBe(200)
+    expect(await state(noteId)).toEqual({ state: 'closed', allocated_minor: 9000 })
+    const entries = await rows<{ key: string | null, amount: number }>(
+      'SELECT a.system_key AS key, e.amount_minor AS amount FROM finance_entries e JOIN finance_accounts a ON a.id = e.account_id JOIN payments_disbursements d ON d.posting_id = e.posting_id WHERE d.id = ? ORDER BY e.amount_minor DESC', paid.body.disbursementId)
+    expect(entries[0]).toEqual({ key: 'invoicing.receivable', amount: 9000 })
+    expect((await json('POST', `/api/invoicing/invoices/${noteId}/give-back`, { amountMinor: 1, method: 'bank-transfer', paidOn: '2026-11-24' }, second)).body.code).toBe('invoicing.give-back.none')
   })
 })
 

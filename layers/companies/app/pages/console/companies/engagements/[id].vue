@@ -115,6 +115,12 @@ function cancelled() {
         />
       </template>
       <template #tab-schedule>
+        <CompaniesHireBookings
+          v-if="engagement.kind === 'hire'"
+          class="mb-6"
+          :engagement-id="engagement.id"
+          :closed="['cancelled', 'settled'].includes(engagement.state)"
+        />
         <CompaniesSchedule
           :engagement-id="engagement.id"
           :closed="['cancelled', 'settled'].includes(engagement.state)"

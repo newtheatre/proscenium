@@ -4,6 +4,8 @@ import { refuse, usePoint } from '#kit'
 import type { AudienceParams, AudiencePage, AudienceSide, AudienceSource } from './points/audience-source'
 
 const PAGE = 500 // not-policy: subjects a page, under core.units.set-rows-limit's floor
+// A source with no includes() of its own is walked at most this far for one account: 20,000 people.
+const WALK_PAGES = 40 // not-policy: a bound on one read, not a rule
 
 export interface AvailableSource extends AudienceSource { key: string, module: string }
 
@@ -49,11 +51,25 @@ export function pageOfAccounts(ids: Iterable<string>, cursor: string | null): Au
   return { subjects: taken.map(accountId => ({ accountId })), next: sorted.length > PAGE ? taken.at(-1)! : null }
 }
 
-/** A source over a list of account ids worked out in memory: count and page read the same list. */
-export function accountsSource(base: Omit<AudienceSource, 'count' | 'page'>, ids: (params: AudienceParams) => Promise<string[]>): AudienceSource {
+/** A source over a list of account ids worked out in memory: count, page and includes read the same list. */
+export function accountsSource(base: Omit<AudienceSource, 'count' | 'page' | 'includes'>, ids: (params: AudienceParams) => Promise<string[]>): AudienceSource {
   return {
     ...base,
     count: async params => new Set(await ids(params)).size,
     page: async (params, cursor) => pageOfAccounts(await ids(params), cursor),
+    includes: async (params, accountId) => (await ids(params)).includes(accountId),
   }
+}
+
+/** Whether a source chooses this account: its own answer, or failing that a walk through its pages. */
+export async function sourceIncludes(source: AudienceSource, params: AudienceParams, accountId: string): Promise<boolean> {
+  if (source.includes) return source.includes(params, accountId)
+  let cursor: string | null = null
+  for (let n = 0; n < WALK_PAGES; n++) {
+    const page: AudiencePage = await source.page(params, cursor)
+    if (page.subjects.some(s => 'accountId' in s && s.accountId === accountId)) return true
+    if (!page.next) return false
+    cursor = page.next
+  }
+  return false
 }

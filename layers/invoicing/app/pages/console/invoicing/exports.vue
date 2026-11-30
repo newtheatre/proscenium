@@ -1,10 +1,10 @@
 <!-- Exports (S8; IE-03 to IE-05): the ledger as another set of books wants it. A profile and a range of
      days above what the file would hold (lines, unmapped lines, Closed or Open), then Export, then
-     the past exports with whether the code map has changed since each. -->
+     the past exports with whether the code map has changed since each, and the scheduled exports (IE-30). -->
 <script setup lang="ts">
 interface ProfileItem { id: string, name: string, format: string, archived: boolean, opening: { from: string, to: string } }
 interface Coverage { from: string, to: string, lines: number, unmappedLines: number, unmappedAccounts: { id: string, code: string, name: string, lines: number }[], closed: boolean, tooMany: boolean, ceiling: number }
-interface Run { id: string, from: string, to: string, rows: number, unmappedRows: number, closed: boolean, sha256: string, createdAt: number, mapChanged: boolean }
+interface Run { id: string, from: string, to: string, rows: number, unmappedRows: number, closed: boolean, sha256: string, createdAt: number, mapChanged: boolean, scheduleId: string | null, fileUrl: string | null }
 
 const { t } = useT()
 const { $api } = useNuxtApp()
@@ -257,13 +257,22 @@ async function check(run: Run) {
                 tone="warning"
                 :label="t('invoicing.screens.exports.would-differ')"
               />
+              <StatusBadge
+                v-if="run.scheduleId"
+                tone="neutral"
+                :label="t('invoicing.screens.schedules.scheduled')"
+              />
               <RowActions
                 :label="t('invoicing.screens.exports.run-actions', { range: range(run.from, run.to) })"
-                :items="[{ label: t('invoicing.screens.exports.check'), icon: 'i-lucide-fingerprint', onSelect: () => check(run) }]"
+                :items="[
+                  { label: t('invoicing.screens.exports.check'), icon: 'i-lucide-fingerprint', onSelect: () => check(run) },
+                  ...(run.fileUrl ? [{ label: t('invoicing.screens.schedules.download'), icon: 'i-lucide-file-down', to: run.fileUrl, external: true, target: '_blank' }] : []),
+                ]"
               />
             </RecordListItem>
           </RecordList>
         </PageSection>
+        <InvoicingExportSchedules :profiles="active" />
       </div>
     </DataBoundary>
   </PageFrame>

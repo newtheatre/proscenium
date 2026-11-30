@@ -16,6 +16,8 @@ import { publicImages, type PublicImage } from './media'
 import { cardCore, publicVenues, type PublicVenueSummary } from './public-places'
 import { latecomersFor } from './latecomers'
 import { latecomerRule, type LatecomerRule } from '../../shared/latecomers'
+import { parseVideo, PLAYER_ORIGINS, watchUrl, type VideoHost, type VideoKind } from '../../shared/video'
+import { playerHosts, videoShowing } from './performance-video'
 
 export interface PublicTerm { id: string, slug: string, label: string }
 export interface PublicNote { termId: string, label: string, detail: string | null }
@@ -55,7 +57,12 @@ export interface PublicPerformance {
   lineUp: PublicLineUpItem[]
   /** Credits for this date only (LU4), each item's with its lineUpId. */
   credits: ShownCredit[]
+  /** C-64, while VL2 shows it: the parsed video, and whether its host may play here (else only the watch link). */
+  video: PublicVideo | null
 }
+
+/** `origin` is the player's, for the page's frame list (VL5). */
+export interface PublicVideo { kind: VideoKind, host: VideoHost, videoId: string, watchUrl: string, playable: boolean, origin: string }
 
 export interface PublicProduction {
   id: string
@@ -151,6 +158,14 @@ interface PerformanceRow {
   venue_name: string
   space_id: string
   space_name: string
+  video_url: string | null
+  video_kind: VideoKind | null
+}
+
+/** VL1 and VL2: the video a performance shows now, parsed again from what was stored. */
+function shownVideo(r: PerformanceRow, now: number, hosts: VideoHost[]): PublicVideo | null {
+  const parsed = r.video_url && videoShowing(r, now) ? parseVideo(r.video_url) : null
+  return parsed && r.video_kind ? { kind: r.video_kind, ...parsed, watchUrl: watchUrl(parsed), playable: hosts.includes(parsed.host), origin: PLAYER_ORIGINS[parsed.host] } : null
 }
 
 const PRODUCTION = `SELECT p.id, p.slug, p.title, p.subtitle, p.summary, p.description,
@@ -343,7 +358,7 @@ async function publicPerformances(productions: ProductionRow[], now: number, can
   const byId = new Map(productions.map(p => [p.id, p]))
   // Drafts are never public. A cancelled performance shows only until it would have ended, and only by choice.
   const rows = await all<PerformanceRow>(
-    `SELECT f.id, f.production_id, f.shape, f.starts_at, f.doors_at, f.ends_at, f.state, f.label, f.capacity, f.external_booking_url,
+    `SELECT f.id, f.production_id, f.shape, f.starts_at, f.doors_at, f.ends_at, f.state, f.label, f.capacity, f.external_booking_url, f.video_url, f.video_kind,
         v.id AS venue_id, v.slug AS venue_slug, v.name AS venue_name, s.id AS space_id, s.name AS space_name
        FROM core_performances f JOIN core_venues v ON v.id = f.venue_id JOIN core_spaces s ON s.id = f.space_id
       WHERE f.production_id IN (SELECT value FROM json_each(?))
@@ -368,6 +383,7 @@ async function publicPerformances(productions: ProductionRow[], now: number, can
     )) effectsOff.set(e.performance_id, [...(effectsOff.get(e.performance_id) ?? []), e.label])
   }
   const latecomers = await latecomersFor(rows.map(r => r.id))
+  const hosts = rows.some(r => r.video_url) ? await playerHosts() : []
   const [lineUps, credits] = await Promise.all([lineUpsFor(rows.map(r => r.id), { publicOnly: true }), shownPerformanceCredits(rows.map(r => r.id), members)])
   // A cancelled production books nothing; otherwise only a scheduled performance not yet over.
   const bookable = rows.filter(r => r.state === 'scheduled' && r.ends_at > now && byId.get(r.production_id)!.state === 'published')
@@ -396,6 +412,7 @@ async function publicPerformances(productions: ProductionRow[], now: number, can
     booking: booking[r.id] ?? null,
     lineUp: (lineUps.get(r.id) ?? []).map(i => ({ id: i.id, name: i.name, note: i.note, startsAt: i.startsAt, minutes: i.minutes, production: i.production && { slug: i.production.slug, title: i.production.title } })),
     credits: credits.get(r.id) ?? [],
+    video: shownVideo(r, now, hosts),
   }))
 }
 

@@ -148,3 +148,7 @@ Tests: `layers/availability/tests/integration/gate.test.ts` (through the routes 
 
 - **Waiting-list groups.** Training contributes `training.course-waiting:<courseId>` to `availability.group`: everyone waiting for a published session of the course that has not started, survivors of a merge. Its session managers (`training.session.manage` on the course) plan for it; it is listed as the course's title with the hint "Waiting list", and a learner sees it among their groups as "<course>: waiting list", planned by "Training staff".
 - **The target.** Training contributes `training.session`, "Training session", offered when every chosen group is the waiting list of the same course and the organiser manages that course's sessions. It opens an unpublished session of the course at the slot's time with the slot's title, and links to its console page.
+
+## The rota's levels (FH-48), 30 November 2026
+
+- Availability contributes `front-of-house.person-levels` (and so `uses` Front of house): `levels()` for the people asked, as A7 allows the viewer, with no reasons. Front of house's notes (spec 15, FH-48) say how the rota shows them.
