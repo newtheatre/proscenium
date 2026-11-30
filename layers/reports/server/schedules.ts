@@ -174,6 +174,25 @@ export async function actOnSchedule(unit: UnitView, actor: Actor, id: string, ac
   unit.audit({ action: 'state', record: [RECORD, id], detail: { action } })
 }
 
+/** Undoing an archive resumes the schedules it paused (REP-13); one that could not resume stays paused. */
+export async function resumeArchived(unit: UnitView, definitionId: string, ids: readonly string[]): Promise<void> {
+  const at = nowMs()
+  const dates = await calendar()
+  for (const id of new Set(ids)) {
+    const row = await scheduleById(id)
+    if (row?.definition_id !== definitionId || row.state !== 'paused' || row.paused_reason !== 'report-archived') continue
+    try {
+      await resumable(row)
+    }
+    catch (error) {
+      if (isRefusal(error)) continue
+      throw error
+    }
+    unit.add({ sql: "UPDATE reports_schedules SET state = 'active', paused_reason = NULL, next_due_at = ?, updated_at = ? WHERE id = ? AND state = 'paused' AND paused_reason = 'report-archived'", params: [nextSlot(slotOf(row), at, dates), at, id] })
+    unit.audit({ action: 'state', record: [RECORD, id], detail: { action: 'resume' } })
+  }
+}
+
 /** A schedule resumes only while its owner may still read it and is under the limit. */
 async function resumable(row: ScheduleRow): Promise<void> {
   try {

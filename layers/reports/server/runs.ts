@@ -4,7 +4,7 @@
 // Opening a copy checks today's abilities, not the requester's then.
 import { sql } from 'drizzle-orm'
 import { can, createUnit, inAccountScope, isRefusal, log, newId, nowMs, refuse, siteWords, theatreTimeZone, useDb, useSetting, type Actor, type UnitView } from '#kit'
-import { listMeasures, storedFileBytes, storeFile } from '#modules/core'
+import { listMeasures, notify, storedFileBytes, storeFile } from '#modules/core'
 import { readFigure } from './figures'
 import { keyName } from './keys'
 import { runById } from './run-rows'
@@ -118,6 +118,7 @@ export async function runReport(runId: string): Promise<void> {
     }).expect(1)
     view.audit({ action: 'state', record: [OWNER, runId], detail: { to: 'done', rows: table.rows.length } })
     view.announce('reports.run.finished', { runId, state: 'done', scheduleId: run.schedule_id }, { record: [OWNER, runId] })
+    await tellReady(view, run, 'done')
     await unit.commit()
   }
   catch (error) {
@@ -128,10 +129,19 @@ export async function runReport(runId: string): Promise<void> {
 
 async function failRun(runId: string, code: string): Promise<void> {
   const unit = createUnit()
+  const run = await runById(runId)
   unit.add({ sql: "UPDATE reports_runs SET state = 'failed', failure = ?, finished_at = ? WHERE id = ? AND state = 'running'", params: [code, nowMs(), runId] })
   unit.audit({ action: 'state', record: [OWNER, runId], detail: { to: 'failed', code } })
-  unit.announce('reports.run.finished', { runId, state: 'failed', scheduleId: (await runById(runId))?.schedule_id ?? null }, { record: [OWNER, runId] })
+  unit.announce('reports.run.finished', { runId, state: 'failed', scheduleId: run?.schedule_id ?? null }, { record: [OWNER, runId] })
+  if (run) await tellReady(unit.view(), run, 'failed')
   await unit.commit()
+}
+
+/** A person's own copy tells them when it is made or has failed; a schedule's sends its own email. */
+async function tellReady(view: UnitView, run: Pick<RunRow, 'id' | 'question' | 'requested_by' | 'schedule_id'>, state: 'done' | 'failed'): Promise<void> {
+  if (run.schedule_id) return
+  const report = wordsOf((JSON.parse(run.question) as RunQuestion).name)
+  await notify(view, 'reports.run-ready', { to: run.requested_by, variables: { report, result: siteWords()(`reports.runs.ready.${state}`), run: run.id }, dedupeKey: `ready:${run.id}`, subject: { type: OWNER, id: run.id } })
 }
 
 /** Every read the question needs, as `actor`, laid out as the page does (B7). */

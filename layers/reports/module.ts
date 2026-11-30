@@ -106,7 +106,7 @@ export default defineModule({
       { id: 'reports.run-data', owner: 'reports.run', ability: 'reports.run.view', accepts: ['json' as const], limit: 'core.files.document-limit', access: 'record' as const, textClass: 'internal' as const, clean: false, source: 'server' as const },
     ],
     'core.file-access': [{ id: 'reports.run', file: 'run' }],
-    'core.notification-topic': [{ id: 'reports.scheduled', side: 'members' as const, order: 80 }],
+    'core.notification-topic': [{ id: 'reports.scheduled', side: 'members' as const, order: 80 }, { id: 'reports.copies', side: 'members' as const, order: 81 }],
     'core.notification-type': [{
       id: 'reports.scheduled-sent',
       category: 'optional' as const,
@@ -120,6 +120,22 @@ export default defineModule({
         'en-GB': {
           subject: '{{ report }}: {{ period }}',
           body: '**{{ report }}** for {{ period }}.\n\n{{ figures }}\n\nOpen the copy for the full table.',
+          action: 'Open the copy',
+        },
+      },
+    }, {
+      id: 'reports.run-ready',
+      category: 'optional' as const,
+      side: 'members' as const,
+      channels: ['inbox' as const, 'email' as const],
+      topic: 'reports.copies',
+      lane: 'prompt' as const,
+      link: '/console/reports/runs/{{ run }}',
+      variables: { report: 'text' as const, result: 'text' as const, run: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: 'Your copy of {{ report }} {{ result }}',
+          body: 'Your copy of **{{ report }}** {{ result }}.',
           action: 'Open the copy',
         },
       },

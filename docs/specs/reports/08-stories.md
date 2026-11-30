@@ -187,8 +187,9 @@ Formulas are parsed and their units checked by `layers/reports/shared/formula.ts
 out by the same module in `layOut` in the browser and in a copy: count over count is a percent,
 money over count stays money, and division by nought or two currencies is a dash. A saved report is
 seen by its maker, by holders of the role it is shared with and by holders of `reports.report.manage`
-(D4); its maker may change or archive it while they hold `reports.report.create`, and archiving
-offers Undo. A figure a saved report names that is no longer offered keeps its place (so C-numbers
+(D4); its maker may change or archive it while they hold `reports.report.create`. Archiving pauses
+its schedules and its toast names each one (how often, and whose); Undo brings the report back and
+resumes those schedules, leaving paused any whose owner may no longer read it. A figure a saved report names that is no longer offered keeps its place (so C-numbers
 hold) and is counted under the table. A pivot whose copy would be wider than
 `reports.builder.max-columns` is refused with `reports.run.too-wide`. Module keys (Box office's
 ticket type and where it was sold) are named and listed through a new point, `reports.key`, which a
@@ -197,8 +198,8 @@ values: which keys a figure honours is still declared once, on the figure's own 
 `core.measure`, which core enforces. A key whose values are account ids or email addresses is refused
 with `reports.key.lists-people`, because figures per person go only through `core.person-measure`
 (R3-27). Deviations: the filter on a shared
-record key (venue, production) takes one record; archiving says nothing of schedules or pins, which
-do not exist yet; the builder has no live preview, as the saved report opens straight after saving.
+record key (venue, production) takes one record; archiving says nothing of pins until REP-26 is
+built; the builder has no live preview, as the saved report opens straight after saving.
 See `layers/reports/tests/integration/builder.test.ts` and `layers/reports/tests/unit/formula.test.ts`.
 
 REP-35, REP-44 and REP-45 are built in Reports. The builder offers "Named people" as the report's kind
@@ -258,9 +259,10 @@ hour, and says how to resume one. Reports announces its two internal events: `re
 `reports.schedule.paused` (`scheduleId`, `reason`) whenever a schedule pauses, by a person, by its
 owner losing the report, after three failures or with its report archived. Copies, saved reports and
 schedules resolve to their pages through `core.record-resolver` (a schedule to the schedules list, as
-it has no page of its own). Deviation: `reports.run-ready` is not sent, because the copy's own page
-already says when it is ready and an email for every kept copy would be noise. See the REP-29 and
-record tests in `layers/reports/tests/integration/schedules.test.ts`.
+it has no page of its own). A person's own copy sends them `reports.run-ready` (optional, topic
+`reports.copies`, inbox and email) when it is made or fails, linking to the copy; a schedule's copy
+sends only its own email. See the REP-29 and record tests in
+`layers/reports/tests/integration/schedules.test.ts`, and `copies.test.ts` for `reports.run-ready`.
 
 REP-27 is built in Reports (30 November 2026). A report's page offers Print (not for a people
 report). Printed, the page is A4 with the theatre's name, the question in words and the day it was
