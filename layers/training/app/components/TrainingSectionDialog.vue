@@ -1,10 +1,11 @@
-<!-- One section in K10's lesson editor: text or a practice, its title, its text in Markdown, a video's
-     address with its caption note, or the practice scenario. A copied section can be marked as changed. -->
+<!-- One section in K10's lesson editor: text or a practice, its title, its text in Markdown, a video
+     (an address or an upload) with its caption note, or the practice scenario. A copied section can be marked as changed. -->
 <script setup lang="ts">
 import { SECTION_KINDS } from '../../shared/states'
 import type { SectionDraft } from '../composables/useLessonEditor'
+import type { LessonVideos } from '../../server/videos'
 
-const props = defineProps<{ section: SectionDraft | null, courseId: string }>()
+const props = defineProps<{ section: SectionDraft | null, courseId: string, uploads: boolean, videos: LessonVideos, send: (file: File, progress: (share: number) => void) => Promise<string> }>()
 const emit = defineEmits<{ done: [section: SectionDraft], close: [], image: [image: { fileId: string, alt: string }] }>()
 const { t } = useT()
 const { data: practice } = usePracticeList()
@@ -24,8 +25,9 @@ function validate() {
   const f = form.value
   if (!f) return []
   const errors = needs({ title: f.title.trim(), ...(f.kind === 'practice' ? { scenarioId: f.scenarioId } : {}) })
-  const url = f.videoUrl.trim()
+  const url = f.videoId ? '' : f.videoUrl.trim()
   if (url && (!URL.canParse(url) || !url.startsWith('https://'))) errors.push({ name: 'videoUrl', message: t('training.lesson-editor.video-invalid') })
+  if ((url || f.videoId) && !f.videoCaptionNote.trim()) errors.push({ name: 'videoCaptionNote', message: t('training.lesson-editor.caption-note-needed') })
   return errors
 }
 </script>
@@ -107,29 +109,14 @@ function validate() {
           :alt-help="t('training.lesson-editor.image-alt-help')"
           @added="imageAdded"
         />
-        <UFormField
-          name="videoUrl"
-          :label="t('training.lesson-editor.video')"
-          :help="t('training.lesson-editor.video-help')"
-        >
-          <UInput
-            v-model="draft.videoUrl"
-            type="url"
-            inputmode="url"
-            placeholder="https://"
-          />
-        </UFormField>
-        <UFormField
-          v-if="draft.videoUrl.trim()"
-          name="videoCaptionNote"
-          :label="t('training.lesson-editor.caption-note')"
-          :help="t('training.lesson-editor.caption-note-help')"
-        >
-          <UInput
-            v-model="draft.videoCaptionNote"
-            maxlength="200"
-          />
-        </UFormField>
+        <TrainingSectionVideo
+          v-model:video-url="draft.videoUrl"
+          v-model:video-id="draft.videoId"
+          v-model:caption-note="draft.videoCaptionNote"
+          :uploads="uploads"
+          :videos="videos"
+          :send="send"
+        />
         <UCheckbox
           v-if="draft.carried"
           v-model="draft.changed"
