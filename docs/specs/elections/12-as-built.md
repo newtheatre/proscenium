@@ -128,7 +128,7 @@ Screen 14 shows **Extend voting** to the returning officer while voting is open,
 ### Where this differs
 
 - **Signed in, not public.** The spec has the photo served publicly once valid and nominations have closed. Core serves a file with `record` access only to a signed-in person, and a slot's access is fixed, so a candidate photo is never shown to someone not signed in. The electorate is always signed in to vote, so only visitors miss it.
-- **No photo on the stand form.** Screen 3 takes the nomination first; the photo is added afterwards from Your elections, since an upload belongs to a nomination that exists.
+- **The stand form takes the photo after the nomination.** Screen 3 has an optional photo; it is uploaded once the nomination exists, since an upload belongs to one. A photo that is refused leaves the nomination standing and says so, and the nominee can add one from Your elections.
 
 ## Voting (EL-07, EL-08, EL-18, EL-21)
 
@@ -307,7 +307,8 @@ A notice to many people goes through the job `elections.send-notices` (bulk lane
 ### Where this differs
 
 - **A decision is two types.** Notice wording has no conditions, so the spec's `elections.nomination-decided` is `elections.nomination-valid` and `elections.nomination-rejected`.
-- **Support and acceptance requests are not here yet.** `elections.support-requested` and `elections.nomination-accept` land with nominating someone else and supporters (EL-12, EL-13).
+- **Requests are named for what they ask.** The spec's `elections.nomination-accept` and `elections.support-requested` are `elections.nomination-request` and `elections.support-request`.
+- **Answers send no notice.** The spec names none for a nominee accepting or declining, a supporter confirming or declining, or a challenge being answered; each shows where the person who asked follows it (Your elections, or the results page).
 - **A paper handed over at a meeting sends no confirmation.** The person is in the room; only an online paper does.
 
 ## My elections and home cards (EL-34)
@@ -328,7 +329,6 @@ A notice to many people goes through the job `elections.send-notices` (bulk lane
 
 ### Where this differs
 
-- **No "Ties to resolve" or "Hold a by-election" card yet.**
-  - A tie shows on the Count tab when the count stops at one, and nothing stores a waiting tie to count.
-  - The by-election card needs a listener for `governance.post.vacant`.
+- **No "Ties to resolve" card yet.** A tie shows on the Count tab when the count stops at one, and nothing stores a waiting tie to count.
+- **No "Hold a by-election" card.** By-elections are EL-35, which is Later; the card needs a listener for `governance.post.vacant`.
 - **The open list is the person's electorate only.** Whether they may stand in a contest is checked on the Stand page, as before.
