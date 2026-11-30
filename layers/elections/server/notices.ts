@@ -1,8 +1,7 @@
 // EL-22 (part 5): a notice to a whole electorate goes through the job elections.send-notices, a page
 // at a time and worked out when it runs, so nobody sees the list; a notice to one person goes in its unit.
-import { all, dayInWords, nowMs, theatreTimeZone, useSetting } from '#kit'
+import { all, momentInWords, nowMs, useSetting } from '#kit'
 import type { UnitView } from '#kit'
-import { localDateOf, localParts } from '#kit/clock'
 import { canonicalAccount, notify } from '#modules/core'
 import type { ElectionState } from '../shared/elections'
 import { findElection } from './elections'
@@ -14,14 +13,8 @@ import type { BulkNotice, NoticePage } from './notice-kinds'
 const PAGE = 100 // not-policy: a bound on one run; the next page is its own job
 const SECOND = 1000 // not-policy: milliseconds in a second
 const LONGEST_WAIT = 43_200 // not-policy: the longest delay a queue accepts, in seconds
-const pad = (n: number) => String(n).padStart(2, '0')
-
-/** An instant as the theatre says it: "Tuesday 1 December 2026 at 18:00". */
-export async function whenInWords(at: number): Promise<string> {
-  const zone = await theatreTimeZone()
-  const p = localParts(at, zone)
-  return `${dayInWords(localDateOf(at, zone))} at ${pad(p.hour)}:${pad(p.minute)}`
-}
+/** An instant as the theatre says it: "1 December 2026 at 18:00". */
+export const whenInWords = momentInWords
 
 /** The states in which each notice is still worth sending when its job runs. */
 const STILL: Record<BulkNotice, ElectionState[]> = {
