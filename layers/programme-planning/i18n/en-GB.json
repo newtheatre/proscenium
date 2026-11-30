@@ -393,7 +393,7 @@
   "programme-planning.slot.placed": "{title} placed in the slot",
   "programme-planning.slot.place-in": "Place in a slot",
   "programme-planning.slot.place-title": "Place {title} in a slot",
-  "programme-planning.slot.place-description": "It gets a draft performance at each of the slot's times, up to as many as it still wants.",
+  "programme-planning.slot.place-description": "It gets a draft performance at each of the slot's times, or once on each of its days for a drop-in, up to as many as it still wants.",
   "programme-planning.slot.choose": "Slot",
   "programme-planning.slot.place": "Place in slot"
 }
