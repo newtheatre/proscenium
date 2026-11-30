@@ -437,6 +437,11 @@ One language and one time zone, set once: `UApp` takes its `locale` from `core.l
 - `FieldRequirements`: the requirements a person must meet (rule P13 and its kin), a multiple choice
   over `choices`, which the page's own route answers from the kit's `requirements.choices(stored,
   offer)` with the labels of those already stored. Labels may be i18n keys; it translates them.
+- `ImageLineDialog`: "Add an image" for a Markdown body that takes image lines (`::image <file id>`).
+  It uploads the picture to `file-slot` for `owner` with its description (`useDescribedUpload`), posts
+  `{ fileId }` to the module's own `endpoint`, which attaches it and answers `{ line }`, and emits
+  `added` with the line and `{ fileId, alt }`. The caller gives `help` and `alt-help`, since who sees the
+  picture differs (an email, a lesson). Communications' notices and Training's lessons use it.
 - `DefaultedNumber` and `DefaultedMinutes`: a count, or a length in minutes, that takes the
   theatre's value until it is given its own. Left alone it shows that value with a "Theatre default"
   badge and Change; changed, it is an ordinary box with "Use theatre default".

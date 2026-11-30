@@ -7,11 +7,12 @@ const props = defineProps<{ contest: PaperContest }>()
 const ticked = defineModel<string[]>({ required: true })
 
 const { t } = useT()
+const { optionName } = useElectionWords()
 const most = computed(() => marksAllowed(props.contest))
 const full = computed(() => ticked.value.length >= most.value)
 const items = computed(() => props.contest.options.map(id => ({
   value: id,
-  label: id === 'ron' ? t('elections.ballot.ron-short') : props.contest.candidates.find(c => c.id === id)?.ballotName ?? id,
+  label: optionName(props.contest, id),
   disabled: full.value && !ticked.value.includes(id),
 })))
 </script>

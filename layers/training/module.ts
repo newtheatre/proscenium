@@ -3,7 +3,7 @@
 // docs/specs/training). Whether a person is trained is worked out from rows and dates when asked.
 // This file grows with the build; it declares what the code so far uses.
 import { z } from 'zod'
-import { ability, defineAbilities, defineFacts, defineModule, defineRecords, defineSettingRules, defineSettings, event, factDecl, job, point, setting, task } from '#kit'
+import { ability, credentialDecl, defineAbilities, defineFacts, defineModule, defineRecords, defineSettingRules, defineSettings, event, factDecl, job, point, setting, task } from '#kit'
 import { tables } from './server/db/schema'
 import { SIGN_OFF_KINDS } from './shared/states'
 
@@ -38,7 +38,7 @@ export default defineModule({
   since: '0.5.0',
   stability: 'experimental',
   requires: ['forms', 'occupancy', 'calendar-feed'],
-  uses: ['front-of-house', 'bar', 'spaces', 'availability'],
+  uses: ['front-of-house', 'bar', 'spaces', 'availability', 'reports'],
 
   // Part 6. No rule holds a number; every period is one of these. A course's own validity is a
   // column on the course that defaults from records.default-valid-for.
@@ -65,7 +65,22 @@ export default defineModule({
     'retention.records': setting.duration({ default: '1095d', min: '0d', max: '3650d', change, audience: 'staff', onChange: 'confirm' }),
     'retention.evidence': setting.duration({ default: '90d', min: '0d', max: '1095d', change, audience: 'staff', onChange: 'confirm' }),
     'retention.attendance': setting.duration({ default: '730d', min: '30d', max: '3650d', change, audience: 'staff', onChange: 'confirm' }),
+    // Uploaded lesson videos (VD1 to VD9). Saving the account switches Stream on in core.video.player-hosts.
+    'videos.stream-account': setting.text({ unset: true, minLength: 32, maxLength: 32, change, audience: 'staff' }),
+    'videos.max-duration': setting.duration({ default: '30m', min: '1m', max: '6h', change, audience: 'staff' }),
+    'videos.playback-for': setting.duration({ default: '2h', min: '10m', max: '24h', change, audience: 'staff' }),
+    'videos.delete-after': setting.duration({ default: '90d', min: '7d', max: '730d', change, audience: 'staff' }),
   }),
+  // The Videos tab draws them beside the Stream token and the minutes stored (VD9).
+  settingGroups: {
+    videos: { screen: '/admin/modules/training/videos' },
+  },
+  credentials: {
+    // A Cloudflare API token with Stream edit on that account; never a Worker secret (part 6).
+    TRAINING_STREAM_TOKEN: credentialDecl({ needed: 'when-used', manage: 'training.settings.manage', confirm: true }),
+    // Made through Stream's API on the first upload and never shown; playback tokens are signed with it (VD4).
+    TRAINING_STREAM_SIGNING_KEY: credentialDecl({ needed: 'when-used' }),
+  },
   settingRules: defineSettingRules('training', [
     { id: 'warn-inside-validity', check: s => (s['records.warn-before'] as number) < (s['records.default-valid-for'] as number) },
     { id: 'renew-inside-validity', check: s => (s['records.renew-window'] as number) <= (s['records.default-valid-for'] as number) },
@@ -116,6 +131,12 @@ export default defineModule({
     'practice-open': factDecl({ on: 'core.practice-scenario', defaults: ['core.practice.use'] }),
   }),
 
+  // Part 6's preset mappings: members, and anyone on a rota (TR-53), may take courses and book places.
+  factOffers: {
+    'core.member': ['training.course.view', 'training.place.book'],
+    'front-of-house.rostered': ['training.course.view', 'training.place.book'],
+  },
+
   tables,
 
   jobs: {
@@ -129,6 +150,8 @@ export default defineModule({
     'training.sweep-records': task({ dailyAt: '06:00' }),
     // Retention (part 2): redacts ended records and their sign-offs, and removes old evidence.
     'training.sweep-retention': task({ dailyAt: '03:30' }),
+    // VD7: unused uploaded videos are deleted from Stream.
+    'training.sweep-videos': task({ dailyAt: '03:45' }),
   },
 
   points: {
@@ -154,8 +177,15 @@ export default defineModule({
       { id: 'training.declaration', subject: 'training.course', attach: 'training.course.manage', label: 'training.forms.declaration.label' },
     ],
     // One file per piece of evidence, uploaded through Training's own route (E2, E4).
-    'core.file-slot': [{ id: 'training.evidence-file', owner: 'training.evidence', ability: 'training.settings.manage', accepts: ['png' as const, 'jpeg' as const, 'webp' as const, 'pdf' as const], limit: 'core.files.document-limit', access: 'record' as const, textClass: 'personal' as const, clean: true }],
-    'core.file-access': [{ id: 'training.evidence', file: 'evidence' }],
+    'core.file-slot': [
+      { id: 'training.evidence-file', owner: 'training.evidence', ability: 'training.settings.manage', accepts: ['png' as const, 'jpeg' as const, 'webp' as const, 'pdf' as const], limit: 'core.files.document-limit', access: 'record' as const, textClass: 'personal' as const, clean: true },
+      // Images in lesson sections (K10), read by whoever may open the course's lessons.
+      { id: 'training.lesson-media', owner: 'training.course', ability: 'training.course.manage', many: true, accepts: ['png' as const, 'jpeg' as const, 'webp' as const], limit: 'core.files.image-limit', access: 'record' as const, textClass: 'internal' as const, clean: true },
+    ],
+    'core.file-access': [{ id: 'training.evidence', file: 'evidence' }, { id: 'training.course', file: 'course' }],
+    // TR-15: evidence files in the person's download, and gone at once on erasure.
+    'core.export-contributor': [{ id: 'training.evidence-files', file: 'evidence-files' }],
+    'core.erasure-handler': [{ id: 'training.evidence-files', file: 'evidence-files' }],
     // Two places on one session after an account merge: the stronger is kept.
     'core.merge-handler': [{ id: 'training.places', file: 'places' }],
     'core.notification-type': [{
@@ -263,8 +293,65 @@ export default defineModule({
           action: 'See my training',
         },
       },
+    }, {
+      // TR-44: once, on the failure that uses the last try.
+      id: 'training.quiz-locked',
+      category: 'optional' as const,
+      side: 'members' as const,
+      channels: ['email' as const, 'inbox' as const],
+      topic: 'training.records',
+      link: '/members/training',
+      variables: { course: 'text' as const, quiz: 'text' as const, when: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: 'You can try {{ quiz }} again from {{ when }}',
+          body: 'You have used the tries **{{ quiz }}** on **{{ course }}** allows for now. You can try again from {{ when }}, or ask a trainer of the course for another try sooner.',
+          action: 'See my training',
+        },
+      },
+    }, {
+      // TR-45: the answer to the person's own request, so it cannot be switched off.
+      id: 'training.quiz-allowance',
+      category: 'transactional' as const,
+      side: 'members' as const,
+      channels: ['email' as const, 'inbox' as const],
+      link: '/members/training',
+      variables: { course: 'text' as const, quiz: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: 'You can try {{ quiz }} again now',
+          body: 'A trainer has given you another try at **{{ quiz }}** on **{{ course }}**. You can take it now.',
+          action: 'See my training',
+        },
+      },
     }, ...SESSION_NOTICES],
     'core.requirement': [{ id: 'training', file: 'training' }],
+    // Figures for Reports (TR-51), their own breakdowns and the ready-made Training report (REP-23).
+    'core.measure': ['holders', 'lapsing', 'completions', 'session-attendance', 'quiz-first-attempts', 'quiz-first-passes', 'quiz-pass-rate'].map(file => ({ id: `training.${file}`, file })),
+    'reports.key': ['competency', 'course', 'quiz-step', 'route-kind', 'place-outcome'].map(file => ({ id: `training.${file}`, file })),
+    'reports.report': [{
+      id: 'training.held-and-lapsing',
+      label: 'training.ready-made.held-and-lapsing',
+      description: 'training.ready-made.held-and-lapsing.description',
+      area: 'training',
+      scope: 'none',
+      period: 'committee-year',
+      breakdown: 'training.course',
+      figures: ['training.completions', 'training.lapsing', 'training.session-attendance'],
+      ability: 'training.record.view',
+      order: 10,
+    }, {
+      id: 'training.holders',
+      label: 'training.ready-made.holders',
+      description: 'training.ready-made.holders.description',
+      area: 'training',
+      scope: 'none',
+      period: 'chosen',
+      breakdown: 'training.competency',
+      figures: ['training.holders'],
+      ability: 'training.record.view',
+      order: 20,
+    }],
     'core.record-tab': [{ id: 'training.account', record: 'core.account', ability: 'training.record.view', component: 'TrainingAccountTab', order: 40 }],
     'core.count': [
       { id: 'training.sessions-unmarked', file: 'sessions-unmarked' },
@@ -290,6 +377,7 @@ export default defineModule({
       { id: 'training.people', menu: 'console', group: 'training', section: 'everyday', to: '/console/training/people', match: '/console/training/matrix', icon: 'i-lucide-users', ability: 'training.record.view', order: 30 },
       { id: 'training.evidence', menu: 'console', group: 'training', section: 'everyday', to: '/console/training/evidence', match: '/console/training/evidence', icon: 'i-lucide-file-check', ability: 'training.evidence.verify', order: 40, count: 'training.evidence-waiting' },
       { id: 'training.competencies', menu: 'console', group: 'training', section: 'setup', to: '/console/training/competencies', match: '/console/training/competencies', icon: 'i-lucide-badge-check', ability: 'training.competency.manage', order: 50 },
+      { id: 'training.videos', menu: 'admin', group: 'modules', to: '/admin/modules/training/videos', icon: 'i-lucide-clapperboard', ability: 'training.settings.manage', order: 20 },
     ],
     'core.record-resolver': [
       { id: 'training.course', file: 'course' },
@@ -330,6 +418,8 @@ export default defineModule({
     // Each step source's confirming event, read again for that person (H2).
     listens: {
       'front-of-house.shadow.confirmed': 'step-source-confirmed',
+      // Saving the Stream account lets Stream's player frame lesson pages (part 5).
+      'core.setting.changed': 'stream-host',
     },
   },
 

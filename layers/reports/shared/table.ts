@@ -44,6 +44,8 @@ export function toShown(answer: FigureAnswer | null | undefined): Shown {
   return answer
 }
 
+const NOT_BY: Shown = { state: 'unavailable', reason: 'not-broken-down' }
+
 /** One cell from an answer: the rows whose keys match, nought where the figure answered nothing there. */
 function pick(answer: FigureAnswer | null, unit: ReportColumn['unit'], match: Record<string, string>): Shown {
   if (!answer || answer.state !== 'ok') return toShown(answer)
@@ -119,8 +121,9 @@ function rowCellFor(columns: ReportColumn[], answers: Answers, how: LayOut, key:
   return (i, group) => {
     const c = columns[i]!
     const a = answersOf(c, answers)
-    if (group === null) return pick(how.acrossBy ? a.rowTotals : a.rows, c.unit, { [how.rowsBy!]: key })
-    return pick(a.rows, c.unit, { [how.rowsBy!]: key, [how.acrossBy!]: group })
+    const answer = group === null && how.acrossBy ? a.rowTotals : a.rows
+    if (!answer) return NOT_BY
+    return pick(answer, c.unit, group === null ? { [how.rowsBy!]: key } : { [how.rowsBy!]: key, [how.acrossBy!]: group })
   }
 }
 
@@ -128,7 +131,8 @@ function totalCellFor(columns: ReportColumn[], answers: Answers, how: LayOut): C
   return (i, group) => {
     const c = columns[i]!
     const a = answersOf(c, answers)
-    return group === null ? toShown(a.total) : pick(a.groupTotals, c.unit, { [how.acrossBy!]: group })
+    if (group === null) return toShown(a.total)
+    return a.groupTotals ? pick(a.groupTotals, c.unit, { [how.acrossBy!]: group }) : NOT_BY
   }
 }
 
@@ -155,4 +159,10 @@ export function layOut(columns: ReportColumn[], answers: Answers, how: LayOut): 
   const totals = fillCells(shape, totalCellFor(columns, answers, how))
 
   return { columns: marked, groups, rows, totals, hidden: marked.filter(c => !c.shown).length }
+}
+
+/** A committee-year key (its first day) as people write it: 2026/27, or 2026 for a calendar year. */
+export function committeeYearLabel(key: string): string {
+  const start = Number(key.slice(0, 4)) // not-policy: the year in YYYY-MM-DD
+  return key.slice(5) === '01-01' ? String(start) : `${start}/${String((start + 1) % 100).padStart(2, '0')}` // not-policy: two-digit year
 }

@@ -2,6 +2,7 @@
 // course with its standing, the matrix of people against competencies, and one person's training.
 import { and, count, eq, sql, type SQL } from 'drizzle-orm'
 import { all, can, nowMs, useDb, useSetting, type Actor } from '#kit'
+import { ANONYMOUS_ACCOUNT } from '#kit/db'
 import { courses, records } from './db/schema'
 import { myEvidence } from './evidence'
 import { myTraining } from './learner'
@@ -24,10 +25,13 @@ export function rowStanding(r: { status: string, expiresAt: number | null, cutRe
   return r.expiresAt !== null && r.expiresAt - warn <= at ? 'expiring' : 'current'
 }
 
-// The latest record of each account and course that a later one has not replaced.
-const LATEST = sql`training_records.status != 'superseded' AND NOT EXISTS (SELECT 1 FROM training_records n
-  WHERE n.account_id = training_records.account_id AND n.course_id = training_records.course_id AND n.status != 'superseded' AND n.awarded_at > training_records.awarded_at)`
-const PERSON = sql<string>`(SELECT coalesce(a.merged_into_id, a.id) FROM core_accounts a WHERE a.id = training_records.account_id)`
+// The latest record of each account and course that a later one has not replaced. The anonymous
+// account's records were many people's, so each stands as its own row.
+const DETACHED = sql`training_records.account_id = ${ANONYMOUS_ACCOUNT}` // exact-account: the one anonymous account, never merged
+const LATEST = sql`training_records.status != 'superseded' AND (${DETACHED} OR NOT EXISTS (SELECT 1 FROM training_records n
+  WHERE n.account_id = training_records.account_id AND n.course_id = training_records.course_id AND n.status != 'superseded' AND n.awarded_at > training_records.awarded_at))`
+// The anonymous account has no row in core_accounts, so it answers as itself.
+const PERSON = sql<string>`coalesce((SELECT coalesce(a.merged_into_id, a.id) FROM core_accounts a WHERE a.id = training_records.account_id), training_records.account_id)`
 const NAME = sql<string | null>`(SELECT s.name FROM core_accounts a JOIN core_accounts s ON s.id = coalesce(a.merged_into_id, a.id) WHERE a.id = training_records.account_id)`
 
 /** One page of K5. `found` is Identity's subquery of the accounts a person search matched. */

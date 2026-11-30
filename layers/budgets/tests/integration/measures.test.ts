@@ -13,6 +13,7 @@ import { readMeasure } from '../../../core/server/measures/service'
 import budgetsPost from '../../server/api/budgets/budgets/index.post'
 import proposePost from '../../server/api/budgets/budgets/[id]/propose.post'
 import approveBudget from '../../server/api/budgets/budgets/[id]/approve.post'
+import reportGet from '../../../reports/server/api/reports/definitions/[id]/index.get'
 import linesPost from '../../server/api/budgets/budgets/[id]/lines.post'
 import holdersPost from '../../server/api/budgets/budgets/[id]/holders.post'
 import claimsPost from '../../server/api/budgets/claims/index.post'
@@ -36,6 +37,7 @@ const handle = server({
   'POST /api/budgets/claims/:id/approve': approvePost,
   'POST /api/budgets/requests': requestsPost,
   'POST /api/budgets/requests/:id/approve': requestApprove,
+  'GET /api/reports/definitions/:id': reportGet,
 })
 
 const NOV_24 = Date.UTC(2026, 10, 24, 12)
@@ -152,5 +154,18 @@ describe('budgets\' figures (BC-35)', () => {
     expect(await read('budgets.budgeted', { scope: { venue: 'ven_x' } })).toEqual({ state: 'unsupported' })
     const outsider = await member()
     await expect(inContext(() => readMeasure('budgets.spent', { from: '2026-11-01', to: '2026-11-30', by: [] }, outsider as any))).rejects.toMatchObject({ code: 'core.access.denied' })
+  })
+
+  it('join Finance\'s Per-show finance for a reader who may see them, and only then (REP-20)', async () => {
+    await setModule('reports', true)
+    const columns = async (actor: Actor) => {
+      const seen = await req('GET', '/api/reports/definitions/finance.per-show?from=2026-11-01&to=2026-11-30', undefined, actor)
+      expect(seen.status, seen.text).toBe(200)
+      return seen.body.columns.map((c: { id: string, extra?: boolean }) => [c.id, !!c.extra])
+    }
+    const both = await account('Bea Both', ['reports.report.view', 'finance.ledger.view', 'budgets.budget.view'])
+    expect(await columns(both)).toEqual([['finance.income', false], ['finance.deferred-income', false], ['budgets.budgeted', true], ['budgets.committed', true], ['budgets.spent', true]])
+    const ledgerOnly = await account('Lee Ledger', ['reports.report.view', 'finance.ledger.view'])
+    expect(await columns(ledgerOnly)).toEqual([['finance.income', false], ['finance.deferred-income', false]])
   })
 })
