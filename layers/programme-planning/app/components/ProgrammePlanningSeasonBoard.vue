@@ -29,7 +29,12 @@ const said = (spaceId: string, day: string) => {
 </script>
 
 <template>
-  <div class="overflow-x-auto rounded-md border border-default">
+  <div
+    class="overflow-x-auto rounded-md border border-default"
+    role="region"
+    tabindex="0"
+    :aria-label="t('programme-planning.season.caption')"
+  >
     <table class="border-collapse text-xs">
       <caption class="sr-only">
         {{ t('programme-planning.season.caption') }}
