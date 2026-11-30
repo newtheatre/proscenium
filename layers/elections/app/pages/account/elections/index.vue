@@ -1,5 +1,5 @@
 <!-- Your elections (screen 11, EL-34): what is open to the person now, where they have voted (never how),
-     and their nominations with their states and, when rejected, the returning officer's reason. -->
+     and their nominations with their states, the returning officer's reason for a rejection, and their answers. -->
 <script setup lang="ts">
 import type { MyElections, MyNomination } from '../../../../shared/views'
 
@@ -14,6 +14,7 @@ const { data, status, error, refresh } = await useAsyncData('elections:mine', as
   ])
   return { ...me, nominations: mine.nominations }
 })
+const { accept, decline, withdraw, mayWithdraw, refusal } = useMyNominations(refresh)
 const empty = computed(() => !!data.value && !data.value.open.length && !data.value.voted.length && !data.value.nominations.length)
 const describe = (n: MyNomination) => [n.contest, n.ballotName, n.rejectionReason ? t('elections.nominations.reason', { reason: n.rejectionReason }) : null].filter(Boolean).join(' · ')
 function openLine(e: MyElections['open'][number]): string {
@@ -86,6 +87,7 @@ const href = (id: string, page = '') => `/elections/${encodeURIComponent(id)}${p
             :description="t(e.channel === 'in-person' ? 'elections.mine.voted-in-person' : 'elections.mine.voted-online')"
           />
         </RecordList>
+        <RefusalNotice :refusal="refusal" />
         <RecordList
           v-if="data.nominations.length"
           :label="t('elections.mine.nominations')"
@@ -98,6 +100,28 @@ const href = (id: string, page = '') => `/elections/${encodeURIComponent(id)}${p
             :description="describe(n)"
           >
             <StatusBadge v-bind="nominationStatus(n.state)" />
+            <template v-if="n.state === 'awaiting-acceptance'">
+              <UButton
+                :label="t('elections.mine.accept')"
+                size="sm"
+                @click="accept(n)"
+              />
+              <UButton
+                :label="t('elections.mine.decline')"
+                color="neutral"
+                variant="outline"
+                size="sm"
+                @click="decline(n)"
+              />
+            </template>
+            <UButton
+              v-else-if="mayWithdraw(n)"
+              :label="t('elections.mine.withdraw')"
+              color="neutral"
+              variant="outline"
+              size="sm"
+              @click="withdraw(n)"
+            />
           </RecordListItem>
         </RecordList>
       </div>

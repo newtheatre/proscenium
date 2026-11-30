@@ -80,7 +80,22 @@ Screen 14 shows **Extend voting** to the returning officer while voting is open,
 ### Where this differs
 
 - **Supporters wait for EL-13.** A contest that needs proposers or seconders leaves its nominations awaiting support, and nothing yet asks or confirms supporters, so those nominations lapse at close. Contests in the first release should need none until EL-13 lands.
-- **Nominating someone else** (EL-12, awaiting acceptance) and **withdrawing** (EL-14) come with their stories.
+
+## Nominating someone else and withdrawing (EL-12, EL-14)
+
+**Routes.**
+
+| Route | Who | Story |
+| --- | --- | --- |
+| `POST /api/elections/contests/:id/nominate` | Signed in, entitled to vote in the election | EL-12 (screen 4): nominate someone else by their address, with the name for the ballot paper |
+| `POST /api/elections/nominations/:id/answer` | The nominee | EL-12: `answer: 'accept'` or `'decline'` |
+| `POST /api/elections/nominations/:id/withdraw` | The nominee | EL-14: withdraw a live nomination |
+
+**Nominating (N3).** Only while nominations are open, for a seat contest not withdrawn, and only by someone the electorate includes now. The nominee is found by a verified email address, never by a search, so nominating does not turn members into a directory of each other; an unknown address is refused on the field. Nobody nominates themselves (that is Stand for election), and a returning officer cannot be nominated in their own election. The nomination is written awaiting acceptance, with `nominated_by`, under the same one-live-nomination guard as standing (N2), and the nominee is sent `elections.nomination-request` naming who nominated them. Whether the nominee may stand is not judged here, since telling the nominator would say something about the nominee's membership; it is judged when they accept.
+
+**Answering.** Only the nominee, only while it awaits acceptance and nominations are open. Accepting checks who may stand (N1, with the source's reason) and moves it on exactly as standing would: submitted, or awaiting support when the contest needs proposers or seconders. Declining withdraws it, and the nominee can be nominated again. The nominee answers, and withdraws, from Your elections; screen 5 (a page per request) is left for supporters with EL-13.
+
+**Withdrawing (N7).** The nominee withdraws any live nomination while the election is in nominations, candidates or voting and voting has not closed; after that it is refused (`elections.nomination.too-late`). Before voting opens the name leaves the paper. After, the paper keeps it marked "(withdrawn)", a vote for it stays valid, and the count excludes it before stage 1 so its votes pass on. Such a withdrawal also still counts toward whether a contest was returned unopposed (E6), so a contest never drops off the paper part way through voting. The audit entry records whether the withdrawal came after voting opened; the log has no code for it.
 
 ## Voting (EL-07, EL-08, EL-18, EL-21)
 
@@ -105,7 +120,7 @@ Screen 14 shows **Extend voting** to the returning officer while voting is open,
 
 - **Casting is not kit-idempotent (B5).** The kit's idempotency store keeps the request body's hash and the reply, with the account and the time. That would let a short list of possible choices be tested against a voter's hash, and would store the receipt code in the clear. The register guard makes a retry safe instead: it writes nothing and says the person has voted, though the code from a reply that never arrived is lost.
 - **The receipt's hash is not unique.** One code covers every contest of a paper (as in the first slice's notes).
-- **The paper lists valid candidates only** until withdrawal after voting opens (EL-14) puts "Withdrawn" names back on it.
+- **The paper lists valid candidates,** and anyone who withdrew after voting opened, marked withdrawn (EL-14 below).
 - **In person and paper ballots** (B8, EL-27, EL-28) come with their stories.
 
 ## Counting and ties (EL-09, EL-10)
@@ -215,6 +230,7 @@ The gate's screens use the kit's page types, and every refusal a voter or candid
 | 14 | Officials tab | as 14 | Appoint by account search with a role; stand down |
 | 2 | An election | `/elections/[id]` | Notice, timetable, contests, and candidates with manifestos from the close of nominations; Vote, Stand and Results as the state allows |
 | 3 | Stand for election | `/elections/[id]/stand` | Contest, ballot name, and a manifesto with a live count against `elections.nominations.manifesto-length`, hidden when it is 0 |
+| 4 | Nominate someone | `/elections/[id]/nominate` | Contest, the nominee's email address and the name for the ballot paper; linked from the election page beside Stand for election |
 | 6 | Ballot paper | `/elections/[id]/vote` | One contest per step below 1024 pixels and all on one page above, with a side panel; then the review ("Cast my vote"). STV takes an order (`SortableList`, with arrow keys on the handle and Move up and Move down in the row's menu); plurality and approval take ticks; a motion takes yes, no or abstain. Every contest can be left blank |
 | 7 | Voted | as 6 | The receipt code, once, with Copy |
 | 8 | Check a receipt | `/elections/receipt` | A code in, the election's and contests' titles out |
@@ -231,7 +247,7 @@ The gate's screens use the kit's page types, and every refusal a voter or candid
 
 ### Still to come
 
-The four-step wizard for screen 13 (electorate and register mode, contests and officials as steps), the register tab (14c), challenges, making final and voiding on the results tab, the elections index (screen 1), nominating someone else and answering a request (screens 4 and 5), the count stages page (screen 10), the meeting desk (screen 15), reordering contests by drag and drop, and notices (EL-22) with the first-release stories.
+The four-step wizard for screen 13 (electorate and register mode, contests and officials as steps), the register tab (14c), challenges, making final and voiding on the results tab, the elections index (screen 1), answering a request (screen 5, for supporters), the count stages page (screen 10), the meeting desk (screen 15), reordering contests by drag and drop, and notices (EL-22) with the first-release stories.
 
 ## Notices at each stage (EL-22)
 
@@ -241,6 +257,7 @@ Elections declares its notices as `core.notification-type` contributions (`serve
 | --- | --- | --- | --- |
 | Notice of election | `elections.notice` | The notice is published | Those entitled to vote now |
 | Nominations open | `elections.nominations-open` | Nominations open | Those entitled to vote now |
+| Nomination request | `elections.nomination-request` | Someone nominates a member (EL-12) | The nominee |
 | Nomination valid | `elections.nomination-valid` | The returning officer accepts a nomination | The nominee |
 | Nomination not accepted | `elections.nomination-rejected` | The returning officer rejects one, with the reason | The nominee |
 | Voting open | `elections.voting-open` | Voting opens | Those entitled to vote now |

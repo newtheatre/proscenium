@@ -84,7 +84,7 @@ export interface PaperContest {
   method: string
   seats: number
   options: string[]
-  candidates: { id: string, ballotName: string }[]
+  candidates: { id: string, ballotName: string, withdrawn: boolean }[]
 }
 
 export interface Paper { contests: PaperContest[], receipts: boolean }

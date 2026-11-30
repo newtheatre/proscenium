@@ -52,6 +52,13 @@ export const standInput = z.object({
 })
 export type StandInput = z.infer<typeof standInput>
 
+export const nominateInput = z.object({
+  email: z.string().trim().toLowerCase().pipe(z.email().max(254)), // not-policy: the longest address there is
+  ballotName: z.string().trim().min(1).max(LIMITS.ballotName),
+})
+export type NominateInput = z.infer<typeof nominateInput>
+export const nominationAnswerInput = z.object({ answer: z.enum(['accept', 'decline']) })
+
 export const decideInput = z.object({
   decision: z.enum(['valid', 'rejected']),
   reason: z.string().trim().min(1).max(LIMITS.reason).nullable().optional(),

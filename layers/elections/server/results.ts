@@ -20,8 +20,10 @@ interface Declared { countId: string | null, elected: string[], unfilled: number
 /** E6: a seat contest without RON and no more valid candidates than seats is returned unopposed. */
 export async function unopposed(contest: ContestRow): Promise<string[] | null> {
   if (contest.kind !== 'seats' || contest.includeRon) return null
-  const rows = await all<{ id: string }>('SELECT id FROM elections_nominations WHERE contest_id = ? AND state = \'valid\' ORDER BY ballot_name, id', contest.id)
-  return rows.length <= contest.seats ? rows.map(r => r.id) : null
+  // N7: one who withdrew once voting opened still counts here, so the contest stays on the paper.
+  const rows = await all<{ id: string, state: string }>(`SELECT n.id, n.state FROM elections_nominations n JOIN elections_elections e ON e.id = ?2
+    WHERE n.contest_id = ?1 AND (n.state = 'valid' OR (n.state = 'withdrawn' AND n.withdrawn_at >= e.voting_opens_at)) ORDER BY n.ballot_name, n.id`, contest.id, contest.electionId)
+  return rows.length <= contest.seats ? rows.filter(r => r.state === 'valid').map(r => r.id) : null
 }
 
 /** C6: turnout against the election's quorum, a share being of those entitled at close (R5). */

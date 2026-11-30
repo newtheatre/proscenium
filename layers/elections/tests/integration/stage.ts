@@ -20,6 +20,9 @@ import countPost from '../../server/api/elections/contests/[id]/count.post'
 import countGet from '../../server/api/elections/contests/[id]/count.get'
 import tiePost from '../../server/api/elections/contests/[id]/tie.post'
 import decidePost from '../../server/api/elections/nominations/[id]/decide.post'
+import answerPost from '../../server/api/elections/nominations/[id]/answer.post'
+import withdrawPost from '../../server/api/elections/nominations/[id]/withdraw.post'
+import nominatePost from '../../server/api/elections/contests/[id]/nominate.post'
 import advance from '../../server/tasks/advance-elections'
 
 const handle = server({
@@ -39,6 +42,9 @@ const handle = server({
   'GET /api/elections/contests/:id/count': countGet,
   'POST /api/elections/contests/:id/tie': tiePost,
   'POST /api/elections/nominations/:id/decide': decidePost,
+  'POST /api/elections/nominations/:id/answer': answerPost,
+  'POST /api/elections/nominations/:id/withdraw': withdrawPost,
+  'POST /api/elections/contests/:id/nominate': nominatePost,
 })
 export const NOW = Date.parse('2026-12-01T10:00:00Z')
 export const DAY = 86_400_000

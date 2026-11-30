@@ -1,5 +1,5 @@
 // EL-22 (part 5): the notices Elections sends, all transactional, to members by email and inbox. A
-// decision is two types, since wording has no conditions; support and acceptance land with EL-12, EL-13.
+// decision is two types, since wording has no conditions; support requests land with EL-13.
 const text = 'text' as const
 const base = { category: 'transactional' as const, side: 'members' as const, channels: ['email' as const, 'inbox' as const], link: '/elections/{{ id }}' }
 const words = (subject: string, body: string, action = 'See the election') => ({ 'en-GB': { subject, body, action } })
@@ -16,6 +16,13 @@ export const noticeTypes = [
     id: 'elections.nominations-open',
     variables: { id: text, title: text, closes: text },
     wording: words('Nominations are open for {{ title }}', 'Nominations for **{{ title }}** are open until {{ closes }}.', 'Stand for election'),
+  },
+  {
+    ...base,
+    id: 'elections.nomination-request',
+    link: '/account/elections',
+    variables: { id: text, title: text, contest: text, nominator: text },
+    wording: words('{{ nominator }} has nominated you for {{ contest }}', '{{ nominator }} has nominated you for **{{ contest }}** in {{ title }}. You stand only if you accept, while nominations are open.', 'Accept or decline'),
   },
   {
     ...base,

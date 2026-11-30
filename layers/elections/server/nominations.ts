@@ -78,7 +78,7 @@ async function checkManifesto(manifesto: string | null | undefined): Promise<str
 }
 
 /** N2: no other live nomination of the account in this contest, nor in the election when one-contest is on. */
-function noOtherSql(oneContest: boolean): string {
+export function noOtherSql(oneContest: boolean): string {
   return `NOT EXISTS (SELECT 1 FROM elections_nominations o JOIN elections_contests oc ON oc.id = o.contest_id
     WHERE o.state IN (${LIVE}) AND o.account_id IN (${accountScopeSql('?3')}) AND ${oneContest ? 'oc.election_id = ?2' : 'o.contest_id = ?1'})`
 }

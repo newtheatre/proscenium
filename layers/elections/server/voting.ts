@@ -27,7 +27,7 @@ export interface PaperEntry extends PaperContest {
   kind: 'seats' | 'motion'
   title: string
   motionText: string | null
-  candidates: { id: string, ballotName: string }[]
+  candidates: { id: string, ballotName: string, withdrawn: boolean }[]
 }
 
 function shuffled<T>(items: T[]): T[] {
@@ -40,17 +40,18 @@ function shuffled<T>(items: T[]): T[] {
   return out
 }
 
-/** EL-18: every contest decided by ballot and not returned unopposed (E6), its candidates (valid nominees) and the choices it takes. */
+/** EL-18: every contest decided by ballot and not returned unopposed (E6), its candidates and the choices it takes. N7: one who withdrew once voting opened stays, marked. */
 async function paperOf(election: ElectionRow): Promise<PaperEntry[]> {
   const [contests, nominees, shuffle] = await Promise.all([
     contestsOf(election.id),
-    all<{ id: string, contestId: string, ballotName: string }>(`SELECT n.id, n.contest_id AS contestId, n.ballot_name AS ballotName FROM elections_nominations n
-      JOIN elections_contests c ON c.id = n.contest_id WHERE c.election_id = ? AND n.state = 'valid' ORDER BY n.ballot_name, n.id`, election.id),
+    all<{ id: string, contestId: string, ballotName: string, withdrawn: number }>(`SELECT n.id, n.contest_id AS contestId, n.ballot_name AS ballotName, n.state = 'withdrawn' AS withdrawn
+      FROM elections_nominations n JOIN elections_contests c ON c.id = n.contest_id
+      WHERE c.election_id = ?1 AND (n.state = 'valid' OR (n.state = 'withdrawn' AND n.withdrawn_at >= ?2)) ORDER BY n.ballot_name, n.id`, election.id, election.votingOpensAt),
     useSetting('elections.ballots.shuffle-candidates') as Promise<boolean>,
   ])
   const returned = await Promise.all(contests.map(c => unopposed(c)))
   return contests.filter((c, i) => c.voting === 'ballot' && !returned[i]).map((c) => {
-    const listed = nominees.filter(n => n.contestId === c.id).map(({ id, ballotName }) => ({ id, ballotName }))
+    const listed = nominees.filter(n => n.contestId === c.id).map(({ id, ballotName, withdrawn }) => ({ id, ballotName, withdrawn: !!withdrawn }))
     const candidates = shuffle ? shuffled(listed) : listed
     const options = c.kind === 'motion' ? [...ANSWERS] : [...candidates.map(n => n.id), ...(c.includeRon ? [RON] : [])]
     return { contestId: c.id, kind: c.kind, title: c.title, motionText: c.motionText, method: c.method, seats: c.seats, options, candidates }
