@@ -325,14 +325,7 @@
   "communications.impact.notices.one": "{count} notice about this performance is still to go out as written. Check its wording, or cancel it.",
   "communications.impact.notices.other": "{count} notices about this performance are still to go out as written. Check their wording, or cancel them.",
   "communications.mine.automatic": "You are on this list because of who you are, not because you joined. Turn it off to stop receiving it.",
-  "communications.image.title": "Add an image",
   "communications.image.help": "The picture goes at the end of the message as a line of its own. Move that line to put it somewhere else.",
-  "communications.image.file": "Picture",
-  "communications.image.choose": "Choose a PNG, JPEG or WebP image",
-  "communications.image.choose-first": "Choose a picture.",
-  "communications.image.alt": "Description",
   "communications.image.alt-help": "Read aloud to people who cannot see the picture, and shown when a mail app blocks images. Say what it shows, not that it is a picture.",
-  "communications.image.describe": "Describe the picture.",
-  "communications.image.add": "Add image",
   "communications.problems.image": "A ::image line must name a picture added to this notice with \"Add an image\", ready and described."
 }

@@ -20,6 +20,13 @@ import countPost from '../../server/api/elections/contests/[id]/count.post'
 import countGet from '../../server/api/elections/contests/[id]/count.get'
 import tiePost from '../../server/api/elections/contests/[id]/tie.post'
 import decidePost from '../../server/api/elections/nominations/[id]/decide.post'
+import answerPost from '../../server/api/elections/nominations/[id]/answer.post'
+import withdrawPost from '../../server/api/elections/nominations/[id]/withdraw.post'
+import nominatePost from '../../server/api/elections/contests/[id]/nominate.post'
+import supportersPost from '../../server/api/elections/nominations/[id]/supporters.post'
+import mineGet from '../../server/api/elections/nominations/mine.get'
+import requestGet from '../../server/api/elections/supporters/[id].get'
+import requestAnswer from '../../server/api/elections/supporters/[id]/answer.post'
 import deskGet from '../../server/api/elections/[id]/desk/index.get'
 import deskPersonGet from '../../server/api/elections/[id]/desk/[account].get'
 import handOverPost from '../../server/api/elections/[id]/desk/[account].post'
@@ -48,6 +55,13 @@ const handle = server({
   'GET /api/elections/contests/:id/count': countGet,
   'POST /api/elections/contests/:id/tie': tiePost,
   'POST /api/elections/nominations/:id/decide': decidePost,
+  'POST /api/elections/nominations/:id/answer': answerPost,
+  'POST /api/elections/nominations/:id/withdraw': withdrawPost,
+  'POST /api/elections/contests/:id/nominate': nominatePost,
+  'POST /api/elections/nominations/:id/supporters': supportersPost,
+  'GET /api/elections/nominations/mine': mineGet,
+  'GET /api/elections/supporters/:id': requestGet,
+  'POST /api/elections/supporters/:id/answer': requestAnswer,
   'GET /api/elections/:id/desk': deskGet,
   'GET /api/elections/:id/desk/:account': deskPersonGet,
   'POST /api/elections/:id/desk/:account': handOverPost,

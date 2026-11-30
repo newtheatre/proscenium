@@ -286,6 +286,8 @@ export const loans = defineTable('inventory_loans', {
   lastRemindedOn: col.localDate('last_reminded_on'),
   // L10: the later date the borrower asked for, until the department answers.
   moreTimeOn: col.localDate('more_time_on'),
+  // CO-44: what a production loan's company pays for the kit, charged on its settlement through Companies.
+  hireFeeMinor: col.minor('hire_fee_minor').notNull().default(0),
   createdAt: col.createdAt(),
   updatedAt: col.updatedAt(),
 }, {

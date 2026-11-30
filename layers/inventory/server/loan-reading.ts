@@ -1,6 +1,6 @@
 // Reading loans (S4, S5): the loans of the departments a person may see, and one loan with its lines,
 // each line saying whether its item is free over the window as the promise would ask it.
-import { all, first, refuse } from '#kit'
+import { all, first, refuse, useSetting } from '#kit'
 import type { LoanDetail, LoanLine, LoanRow } from '../shared/loans'
 import { windowFor } from './loans'
 import { whyNotFree } from './promise'
@@ -44,11 +44,11 @@ async function linesWithFreedom(loan: Row): Promise<LoanLine[]> {
 }
 
 export async function loanDetail(id: string, can: LoanDetail['can']): Promise<LoanDetail> {
-  const r = await first<Row & { production_id: string | null, purpose: string | null, borrower_email: string | null, decline_note: string | null, more_time_on: string | null }>(
-    `SELECT x.*, o.production_id, o.purpose, o.borrower_email, o.decline_note, o.more_time_on FROM (${LOAN_SELECT} WHERE o.id = ?) x JOIN inventory_loans o ON o.id = x.id`, id)
+  const r = await first<Row & { production_id: string | null, purpose: string | null, borrower_email: string | null, decline_note: string | null, more_time_on: string | null, hire_fee_minor: number }>(
+    `SELECT x.*, o.production_id, o.purpose, o.borrower_email, o.decline_note, o.more_time_on, o.hire_fee_minor FROM (${LOAN_SELECT} WHERE o.id = ?) x JOIN inventory_loans o ON o.id = x.id`, id)
   if (!r) return refuse('inventory.loan.not-found', 'There is no such loan.', { status: 404 })
   return {
     ...toRow(r), productionId: r.production_id, purpose: r.purpose, borrowerEmail: r.borrower_email, declineNote: r.decline_note, moreTimeOn: r.more_time_on,
-    lineList: await linesWithFreedom(r), can,
+    hireFeeMinor: r.hire_fee_minor, currency: await useSetting('core.locale.currency') as string, lineList: await linesWithFreedom(r), can,
   }
 }

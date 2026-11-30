@@ -16,7 +16,7 @@ export default defineModule({
   manifest: 1,
   since: '0.5.0',
   stability: 'experimental',
-  uses: ['spaces'],
+  uses: ['spaces', 'companies'],
 
   // Part 6. One theatre, one policy: nothing here varies by department.
   settings: defineSettings('inventory', {
@@ -90,6 +90,8 @@ export default defineModule({
 
   contributes: {
     'core.notification-type': notificationTypes,
+    // CO-44: a production loan's hire fee, charged on its company's settlement.
+    'companies.settlement-charge': [{ id: 'inventory.kit-hire', file: 'kit-hire' }],
     // Set-up screens are Admin tabs of the module (S10); tags are its Lists tab.
     'core.navigation': [
       { id: 'inventory.items', menu: 'console', group: 'inventory', section: 'everyday', to: '/console/inventory', match: '/console/inventory', icon: 'i-lucide-package-search', ability: 'inventory.item.view', order: 10 },

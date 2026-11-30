@@ -75,7 +75,7 @@ async function next() {
           />
         </UFormField>
         <UButton
-          :label="t('communications.image.title')"
+          :label="t('core.image-line.title')"
           icon="i-lucide-image-plus"
           variant="outline"
           size="sm"
@@ -121,9 +121,13 @@ async function next() {
         </div>
       </template>
     </PageSection>
-    <CommunicationsImageDialog
+    <ImageLineDialog
       v-model:open="addingImage"
-      :campaign-id="campaign.id"
+      file-slot="communications.campaign-image"
+      :owner="campaign.id"
+      :endpoint="`/api/communications/campaigns/${campaign.id}/images`"
+      :help="t('communications.image.help')"
+      :alt-help="t('communications.image.alt-help')"
       @added="addImage"
     />
     <PageSection :title="t('communications.editor.preview')">

@@ -30,6 +30,8 @@ export interface ReadyMade {
   period: PeriodRule
   breakdown?: string
   figures: string[]
+  /** Figures shown when their module is on and the reader may see them, blank on rows they do not break down by (K4). */
+  extraFigures?: string[]
   chart?: 'bar' | 'line'
   ability: string
   order?: number
@@ -47,6 +49,8 @@ export interface FigureColumn {
   readable: boolean
   /** No module offers it any longer (D3): the page says so and offers to remove it. */
   gone?: boolean
+  /** A ready-made report's extra figure (K4): it never narrows the breakdowns. */
+  extra?: boolean
 }
 
 /** A column worked out from earlier ones (B3 to B5); its label is the maker's own words. */
