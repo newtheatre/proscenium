@@ -224,7 +224,7 @@
   "communications.editor.preheader": "Preview line",
   "communications.editor.preheader-help": "Shown after the subject in most inboxes. Leave it empty to show the start of the message.",
   "communications.editor.body": "Message",
-  "communications.editor.body-help": "Leave a blank line between paragraphs. **Two stars** make words bold. A link on a line of its own, [Words](https://…), becomes a button. Three dashes, ---, draw a line. {{ first_name | there }} puts in each person's first name, or \"there\" when we have none; {{ theatre }} puts in the theatre's name.",
+  "communications.editor.body-help": "Leave a blank line between paragraphs. **Two stars** make words bold. A link on a line of its own, [Words](https://…), becomes a button. Three dashes, ---, draw a line. {{ first_name | there }} puts in each person's first name, or \"there\" when we have none; {{ theatre }} puts in the theatre's name. \"Add an image\" puts in a line ::image followed by the picture's code; move the line to where the picture should go.",
   "communications.editor.preview": "Preview",
   "communications.editor.test": "Send a test to me",
   "communications.editor.test-sent": "A test is on its way to your email address.",
@@ -321,5 +321,15 @@
   "communications.home-cards.going-out-action": "Open notices",
   "communications.impact.notices.one": "{count} notice about this performance is still to go out as written. Check its wording, or cancel it.",
   "communications.impact.notices.other": "{count} notices about this performance are still to go out as written. Check their wording, or cancel them.",
-  "communications.mine.automatic": "You are on this list because of who you are, not because you joined. Turn it off to stop receiving it."
+  "communications.mine.automatic": "You are on this list because of who you are, not because you joined. Turn it off to stop receiving it.",
+  "communications.image.title": "Add an image",
+  "communications.image.help": "The picture goes at the end of the message as a line of its own. Move that line to put it somewhere else.",
+  "communications.image.file": "Picture",
+  "communications.image.choose": "Choose a PNG, JPEG or WebP image",
+  "communications.image.choose-first": "Choose a picture.",
+  "communications.image.alt": "Description",
+  "communications.image.alt-help": "Read aloud to people who cannot see the picture, and shown when a mail app blocks images. Say what it shows, not that it is a picture.",
+  "communications.image.describe": "Describe the picture.",
+  "communications.image.add": "Add image",
+  "communications.problems.image": "A ::image line must name a picture added to this notice with \"Add an image\", ready and described."
 }

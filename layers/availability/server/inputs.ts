@@ -69,7 +69,7 @@ export const findInput = z.object({
 
 export const pollInput = z.object({
   title: z.string().trim().min(1).max(80), // not-policy: as the table's CHECK
-  groupIds: z.array(z.string().max(200)).min(1).max(20), // not-policy: shape bound
+  groupIds: z.array(z.string().max(200)).max(20), // not-policy: shape bound
   accountIds: z.array(z.string().max(40)).max(200), // not-policy: rule F1's ceiling
   must: z.array(z.string().max(40)).max(30), // not-policy: rule F1's ceiling on must-have people
   spaceIds: z.array(z.string().max(40)).max(30), // not-policy: occupancy's ceiling on spaces (O3)

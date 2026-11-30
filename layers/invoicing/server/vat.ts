@@ -1,8 +1,9 @@
-// The VAT report (IE-41, S15; rules I-45, I-46): Finance's report (FIN-07), to which this module gives
-// its own invoices and bills by time of supply, or by payment under cash accounting, through
-// finance.vat-figures; and bad debt relief on written-off VAT invoices six months on, until claimed.
+// The VAT report (IE-41, S15; I-45, I-46): Finance's (FIN-07), given this module's own figures through
+// finance.vat-figures, and bad debt relief on written-off VAT invoices six months on, until claimed.
+import { z } from 'zod'
 import { all, nowMs, refuse, today, type Actor, type UnitView } from '#kit'
-import { vatReport as theatreVat, type VatReport as TheatreVat } from '#modules/finance'
+import { postEntries, vatReport as theatreVat, type VatReport as TheatreVat } from '#modules/finance'
+import { formatMoney } from './money'
 
 export interface Relief { invoiceId: string, number: string, name: string, writtenOffMinor: number, vatMinor: number, claimableOn: string }
 export type VatReport = TheatreVat & { relief: Relief[] }
@@ -62,12 +63,35 @@ export async function vatReport(from: string, to: string): Promise<VatReport> {
   return { ...report, relief: report.scheme === 'standard' ? await reliefDue() : [] }
 }
 
-/** Records that the relief on a written-off invoice has been claimed, so it is listed once (I-45). */
-export async function recordRelief(unit: UnitView, actor: Actor, invoiceId: string): Promise<void> {
+/** I-45: relief claimed between `from` and `to`, by the day each was claimed: input VAT, HMRC's box 4. */
+export async function reliefClaimed(from: string, to: string): Promise<number> {
+  const rows = await all<{ total: number, tax: number, written: number }>(
+    `SELECT i.total_minor AS total, i.tax_minor AS tax,
+       (SELECT sum(a.amount_minor) FROM invoicing_allocations a WHERE a.invoice_id = i.id AND a.kind = 'write_off') AS written
+     FROM invoicing_invoices i WHERE i.relief_claimed_on BETWEEN ? AND ? AND i.total_minor > 0`, from, to)
+  return rows.reduce((n, r) => n + Math.round(r.written * r.tax / r.total), 0)
+}
+
+export const reliefFields = z.object({ expectedVatMinor: z.number().int().min(0) }).strict()
+
+/** Claims the relief on a written-off invoice (I-45): the VAT back from bad debts to Finance's VAT on purchases, listed once. */
+export async function recordRelief(unit: UnitView, actor: Actor, invoiceId: string, input: z.infer<typeof reliefFields>): Promise<void> {
   const due = (await reliefDue()).find(r => r.invoiceId === invoiceId)
   if (!due) refuse('invoicing.vat.no-relief', 'There is no bad debt relief to claim on that invoice.', { status: 409 }) // not-policy: HTTP status
+  if (input.expectedVatMinor !== due!.vatMinor)
+    refuse('invoicing.vat.relief-differs', `The relief shown was ${await formatMoney(input.expectedVatMinor, 'GBP')} but ${await formatMoney(due!.vatMinor, 'GBP')} is due.`, { status: 409, remedy: 'Reload it and check the amount.' }) // not-policy: HTTP status
   const on = await today()
-  unit.add({ sql: 'UPDATE invoicing_invoices SET relief_claimed_on = ?, relief_claimed_by = ?, updated_at = ? WHERE id = ? AND relief_claimed_on IS NULL', params: [on, actor.accountId ?? null, nowMs(), invoiceId] })
+  const at = nowMs()
+  await postEntries(unit, {
+    key: `invoicing:relief:${invoiceId}`,
+    source: { module: 'invoicing', type: 'invoicing.invoice', id: invoiceId },
+    kind: 'transfer',
+    purpose: 'write_off',
+    postedBy: actor.accountId ?? undefined,
+    occurredAt: at,
+    entries: [{ account: { key: 'finance.vat-input' }, amountMinor: due!.vatMinor, forModule: 'finance' }, { account: { key: 'invoicing.bad-debts' }, amountMinor: -due!.vatMinor }],
+  })
+  unit.add({ sql: 'UPDATE invoicing_invoices SET relief_claimed_on = ?, relief_claimed_by = ?, updated_at = ? WHERE id = ? AND relief_claimed_on IS NULL', params: [on, actor.accountId ?? null, at, invoiceId] })
     .expect(1, { code: 'invoicing.vat.relief-recorded', reason: 'The claim on this invoice was recorded a moment ago.' })
   unit.audit({ action: 'update', record: ['invoicing.invoice', invoiceId], detail: { reliefClaimedOn: on, vatMinor: due!.vatMinor } })
 }

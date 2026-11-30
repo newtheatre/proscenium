@@ -82,6 +82,14 @@ describe('sending a poll (F7, AV-15)', () => {
     expect(await told('availability.poll-asked', planner)).toBe(0)
     expect((await req(ana, 'GET', '/api/availability/polls')).body.polls).toMatchObject([{ id: made.body.pollId, title: 'Read-through', open: true, answered: 0 }])
   })
+
+  it('asks named people without a group, and refuses someone the organiser does not plan for (F1, AV-11)', async () => {
+    const outsider = await account('Ola')
+    expect((await req(planner, 'POST', '/api/availability/polls', poll({ title: 'Named', groupIds: [], accountIds: [ana.accountId, outsider.accountId] }))).body.code).toBe('availability.request.not-yours')
+    const made = await req(planner, 'POST', '/api/availability/polls', poll({ title: 'Named', groupIds: [], accountIds: [ana.accountId, ben.accountId] }))
+    expect(made.status, JSON.stringify(made.body)).toBe(200)
+    expect(made.body.asked).toBe(2)
+  })
 })
 
 describe('answering in private (F7, T-AV-20)', () => {

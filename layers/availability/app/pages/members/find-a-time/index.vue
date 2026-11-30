@@ -1,4 +1,4 @@
-<!-- Find a time (S7, AV-11 to AV-13): choose groups, dates, hours, a length and rooms; see the best
+<!-- Find a time (S7, AV-11 to AV-13): choose groups or people, dates, hours, a length and rooms; see the best
      times and a grid of how many are free; choose a slot to see who is where, and who must come. -->
 <script setup lang="ts">
 import { z } from 'zod'
@@ -24,11 +24,13 @@ async function arranged(meetingId: string) {
   await navigateTo(`/members/availability/meetings/${meetingId}`)
 }
 const schema = z.object({
-  groupIds: z.array(z.string()).min(1, t('availability.sent.groups-needed')),
+  groupIds: z.array(z.string()),
+  accountIds: z.array(z.string()),
   period: z.object({ start: z.string().min(1, t('availability.find.dates-needed')), end: z.string().min(1, t('availability.find.dates-needed')) }),
   hoursFrom: z.string(),
   hoursTo: z.string(),
 }).refine(v => v.hoursTo > v.hoursFrom, { path: ['hoursTo'], message: t('availability.entry.until-after') })
+  .refine(v => v.groupIds.length + v.accountIds.length > 0, { path: ['groupIds'], message: t('availability.find.who-needed') })
 const chosen = ref<{ date: string, start: number, end: number } | null>(null)
 
 const step = computed(() => options.data.value?.grid.step ?? 30) // not-policy: shown only before options load
@@ -101,7 +103,6 @@ const pollLine = (p: PollRow) => t('availability.poll.sent-line', { answered: p.
             <UFormField
               :label="t('availability.sent.groups')"
               name="groupIds"
-              required
             >
               <USelectMenu
                 v-model="choices.groupIds"
@@ -110,6 +111,13 @@ const pollLine = (p: PollRow) => t('availability.poll.sent-line', { answered: p.
                 multiple
                 :placeholder="t('availability.sent.groups-choose')"
               />
+            </UFormField>
+            <UFormField
+              :label="t('availability.find.named')"
+              :help="t('availability.find.named-help')"
+              name="accountIds"
+            >
+              <AvailabilityFindPeople v-model="choices.accountIds" />
             </UFormField>
             <UFormField
               :label="t('availability.find.dates')"
@@ -412,7 +420,7 @@ const pollLine = (p: PollRow) => t('availability.poll.sent-line', { answered: p.
           <AvailabilityTurnInto
             class="ms-2"
             :group-ids="choices.groupIds"
-            :body="{ date: chosen.date, start: chosen.start, end: chosen.end, title: null, groupIds: choices.groupIds, accountIds: [] }"
+            :body="{ date: chosen.date, start: chosen.start, end: chosen.end, title: null, groupIds: choices.groupIds, accountIds: choices.accountIds }"
           />
           <AvailabilityUnder18Notes :late="f.lateAt(chosen)" />
           <UAlert
@@ -473,7 +481,7 @@ const pollLine = (p: PollRow) => t('availability.poll.sent-line', { answered: p.
           :start="arranging"
           :today="options.data.value?.today ?? ''"
           :step="found?.step ?? 30"
-          :people="{ findId: null, groupIds: choices.groupIds }"
+          :people="{ findId: null, groupIds: choices.groupIds, accountIds: choices.accountIds }"
           @saved="arranged"
         />
       </template>

@@ -1,5 +1,5 @@
 <!-- Arrange or change a meeting (M1, M3): title, day, times, place and agenda. Arranging takes its
-     people from a poll or from the groups chosen on Find a time; changing the time resets answers. -->
+     people from a poll or from the groups and people chosen on Find a time; changing the time resets answers. -->
 <script setup lang="ts">
 import { z } from 'zod'
 import type { FormSubmitEvent } from '@nuxt/ui'
@@ -12,7 +12,7 @@ const props = defineProps<{
   today: string
   step: number
   /** Where a new meeting's people come from; absent when changing one. */
-  people?: { findId: string | null, groupIds: string[] }
+  people?: { findId: string | null, groupIds: string[], accountIds?: string[] }
   meetingId?: string
 }>()
 const emit = defineEmits<{ saved: [id: string] }>()
@@ -49,7 +49,7 @@ async function save(event: FormSubmitEvent<State>) {
       emit('saved', props.meetingId)
     }
     else {
-      const made = await $api<{ meetingId: string }>('/api/availability/meetings', { method: 'POST', body: { ...body, groupIds: props.people?.findId ? [] : props.people?.groupIds ?? [], accountIds: [], findId: props.people?.findId ?? null } })
+      const made = await $api<{ meetingId: string }>('/api/availability/meetings', { method: 'POST', body: { ...body, groupIds: props.people?.findId ? [] : props.people?.groupIds ?? [], accountIds: props.people?.findId ? [] : props.people?.accountIds ?? [], findId: props.people?.findId ?? null } })
       emit('saved', made.meetingId)
     }
   }
