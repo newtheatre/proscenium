@@ -33,6 +33,8 @@ export default defineModule({
     // A module's own block on a production's or a venue's public page (C-69).
     'public-site.production-section': point({ kind: 'code', contract: 'page-section' }),
     'public-site.venue-section': point({ kind: 'code', contract: 'page-section' }),
+    // A module's mark on venues in the venues index, such as being in the current festival.
+    'public-site.venue-mark': point({ kind: 'code', contract: 'venue-mark' }),
     // The site's shape while a condition holds, as a festival's site (C-71 to C-73). The first to apply wins.
     'public-site.front-page': point({ kind: 'code', contract: 'site-shape' }),
     'public-site.menu': point({ kind: 'code', contract: 'site-shape' }),
