@@ -90,7 +90,7 @@ Where the build departs from, or is narrower than, this specification and the se
 - **Evidence turned down or withdrawn** that earned no sign-off is deleted, with its file, once `training.retention.evidence` has passed since it was decided or withdrawn. The spec counts evidence's time from the end of the record it earned; this evidence earned none, so it counts from its last change.
 - **Audit.** Each record and piece of evidence the sweep changes gets an entry (`update` or `delete`, detail `retention`). Anonymised evidence also moves to the anonymous account.
 - **Deviations.** Evidence earned by a sign-off is anonymised rather than deleted, as above. The console lists of records (K5, K7) are not yet taught to leave the anonymous account out.
-- **Not yet:** places, session trainers, lesson progress and quiz attempts are not swept after `training.retention.attendance` (the registry has no ordinary sweep yet, and sign-offs point to places and attempts); evidence still waiting, or verified on a course not yet complete, is kept until it earns a record.
+- **Not yet:** evidence still waiting, or verified on a course not yet complete, is kept until it earns a record. Places, session trainers, lesson progress and quiz attempts are swept as of 30 November 2026 (below).
 
 ## The members' area: learning (M1 to M6, M12), 24 November 2026
 
@@ -249,6 +249,19 @@ Training offers `training.course.view` and `training.place.book` to core's fact 
 - **Deviation.** The rows of part 6 for the roles `technical-manager` and `administrator` are not offered: the kit leaves alone a role whose key already exists, and other modules offer `technical-manager` first. Until roles can be extended, an Owner grants Training's managing abilities.
 
 `tests/integration/defaults.test.ts` checks the three default mappings.
+
+## Old attendance and quiz attempts (retention), 30 November 2026
+
+Matt chose to detach these too, as with records, so session and quiz figures still add up.
+
+- **The sweep.** The same daily task now also takes up to 200 of each, past `training.retention.attendance` (two years by default):
+  - places on sessions that ended that long ago;
+  - quiz attempts and allowances made that long ago.
+- **What happens to them.** Each moves to the one anonymous account, and its note becomes "[removed]". The place's state is untouched, so a session's places taken and attendance stay true.
+- **What stays.** A place or attempt that a sign-off still with its person points to stays with that person, until the sign-off itself is detached with its record.
+- **Trainers and lesson progress.** Session trainers and lesson progress past the same period are detached to the anonymous account too, so a session still shows how many ran it and a lesson how many reached each step.
+- **The index changes.** The one-place-per-person index is now `training_session_places_once_person`, and it leaves the anonymous account out. Trainers and lesson progress lose their composite primary keys for unique indexes `training_session_trainers_once` and `training_lesson_progress_once`, which leave the anonymous account out in the same way, so many people's old rows can share it. Migration `training-attendance-detached`.
+- **Audit.** One `update` entry per session for its places and one for its trainers, one per course for its attempts, and one for lesson progress. Each carries the count and `retention`, and never a person.
 
 ## Evidence files and the person's data (TR-15), 30 November 2026
 

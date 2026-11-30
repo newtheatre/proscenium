@@ -297,7 +297,8 @@ export const sessionTrainers = defineTable('training_session_trainers', {
   retention: 'training.retention.attendance',
   onErasure: 'delete-row',
   extra: t => [
-    primaryKey({ columns: [t.sessionId, t.accountId] }),
+    // Old trainer rows all move to the one anonymous account (retention), so it is exempt.
+    uniqueIndex('training_session_trainers_once').on(t.sessionId, t.accountId).where(sql`account_id <> ${sql.raw(`'${ANONYMOUS_ACCOUNT}'`)}`),
     index('training_session_trainers_account').on(t.accountId),
   ],
 })
@@ -323,7 +324,8 @@ export const places = defineTable('training_session_places', {
   realm: 'members',
   retention: 'training.retention.attendance',
   extra: t => [
-    uniqueIndex('training_session_places_once').on(t.sessionId, t.accountId).where(sql`state != 'cancelled'`),
+    // Old places all move to the one anonymous account (retention), so it is exempt.
+    uniqueIndex('training_session_places_once_person').on(t.sessionId, t.accountId).where(sql`state != 'cancelled' AND account_id <> ${sql.raw(`'${ANONYMOUS_ACCOUNT}'`)}`),
     index('training_session_places_account').on(t.accountId),
     index('training_session_places_waiting').on(t.sessionId, t.state, t.waitingSince),
     check('training_session_places_state', sql`${t.state} IN (${inList(PLACE_STATES)})`),
@@ -397,7 +399,8 @@ export const lessonProgress = defineTable('training_lesson_progress', {
   retention: 'training.retention.attendance',
   onErasure: 'delete-row',
   extra: t => [
-    primaryKey({ columns: [t.accountId, t.sectionId] }),
+    // Old progress all moves to the one anonymous account (retention), so it is exempt.
+    uniqueIndex('training_lesson_progress_once').on(t.accountId, t.sectionId).where(sql`account_id <> ${sql.raw(`'${ANONYMOUS_ACCOUNT}'`)}`),
     index('training_lesson_progress_step').on(t.accountId, t.stepId),
   ],
 })
