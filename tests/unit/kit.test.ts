@@ -469,6 +469,10 @@ describe('the registry', () => {
   it('takes a record type with fixed ids and no table', () => {
     expect(() => buildRegistry([entry({ id: 'lost-property', records: defineRecords('lost-property', { branding: record({ ids: ['site'] }) }) })])).not.toThrow()
     expect(() => buildRegistry([entry({ id: 'lost-property', records: defineRecords('lost-property', { branding: record({ ids: [] }) }) })])).toThrow(/ids/)
+    const items = defineTable('lost_property_items', { id: col.id(), accountId: col.account('account_id', { role: 'subject' }) }, { id: 'lpi', realm: 'audience', subject: { account: 'account_id' } })
+    const records = (via: object) => defineRecords('lost-property', { item: record({ table: 'lost_property_items', owner: 'account_id' }), branding: record({ ids: ['site'], parent: 'lost-property.item', ...via }) })
+    expect(() => buildRegistry([entry({ id: 'lost-property', tables: { items }, records: records({}) })])).not.toThrow()
+    expect(() => buildRegistry([entry({ id: 'lost-property', tables: { items }, records: records({ ownerVia: 'item_id' }) })])).toThrow(/no owner column/)
   })
 })
 
