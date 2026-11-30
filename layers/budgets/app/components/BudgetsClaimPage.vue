@@ -10,7 +10,7 @@ import type { ClaimItem, PayRoute } from '../composables/useClaim'
 interface OfferedLine { id: string, name: string, budgetId: string, budgetName: string, currency: string }
 interface Category { id: string, name: string, description: string }
 
-const props = defineProps<{ side: 'members' | 'account', choices: { lines: OfferedLine[], categories: Category[], routes?: { offered: PayRoute[], preset: PayRoute } } | null }>()
+const props = defineProps<{ side: 'members' | 'account', choices: { lines: OfferedLine[], categories: Category[], taxCodes?: { code: string, label: string, rateBp: number }[], routes?: { offered: PayRoute[], preset: PayRoute } } | null }>()
 
 const { t } = useT()
 const { day } = useDates()
@@ -210,6 +210,7 @@ const menu = computed(() => withdrawable.value ? [{ label: t('budgets.screens.cl
       :item="editing"
       :lines="lines"
       :categories="choices?.categories ?? []"
+      :tax-codes="choices?.taxCodes ?? []"
       :fixed-line="!!award"
       :currency="data.claim.currency"
       @saved="refresh()"

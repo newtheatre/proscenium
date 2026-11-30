@@ -3,11 +3,12 @@
 // candidate, accepting in review makes the show once, and declining or withdrawing takes it off.
 import { beforeAll, describe, expect, it } from 'vitest'
 import { newId } from '#kit'
-import { call as callRoute, deliver, person, rows, server, setModule } from '../../../../tests/integration/helpers'
+import { call as callRoute, deliver, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
 import { OPEN, account, ready as formsReady, req as forms } from '../../../forms/tests/integration/stage'
 import call from '../../server/contributions/forms.template/call'
+import offeredSlots from '../../server/contributions/forms.source/offered-slot'
 import decisionPost from '../../server/api/programme-planning/plans/[id]/entries/[entry]/[decision].post'
-import { programmer, season, started } from './stage'
+import { programmer, season, started, venue } from './stage'
 
 const decide = server({ 'POST /api/programme-planning/plans/:id/entries/:entry/:decision': decisionPost })
 
@@ -41,8 +42,8 @@ async function attached(seasonId: string) {
 }
 
 const answers = { 'title': 'The Long Night', 'pitch': 'A new play in one act.', 'minutes': 75, 'wanted': 3, 'rights': false, 'get-in': 90, 'get-out': 30, 'needs': ['piano', 'blackout'] }
-async function proposed(at: { slug: string, placementId: string }, who = proposer) {
-  const made = await forms('POST', `/api/forms/open/${at.slug}/responses?place=${at.placementId}`, { responseId: newId('fres'), answers }, who)
+async function proposed(at: { slug: string, placementId: string }, who = proposer, more: Record<string, unknown> = {}) {
+  const made = await forms('POST', `/api/forms/open/${at.slug}/responses?place=${at.placementId}`, { responseId: newId('fres'), answers: { ...answers, ...more } }, who)
   expect(made.status, JSON.stringify(made.body)).toBe(200)
   await deliver()
   return made.body.responseId as string
@@ -125,5 +126,33 @@ describe('the call', () => {
     expect((await move(at.formId, responseId, 'accept')).status).toBe(403)
     await deliver()
     expect(await entryOf(responseId)).toMatchObject({ state: 'candidate', production_id: null })
+  })
+
+  it('keeps the slots a proposer chose from the plan\'s own, first choice first', async () => {
+    const { id: seasonId, slug } = await season()
+    const planId = await started(slug)
+    const elsewhere = await started((await season()).slug)
+    const { spaceId } = await venue('Call slots hall')
+    const slot = async (plan: string, label: string, sort: number) => {
+      const id = newId('ppsl')
+      await rows(`INSERT INTO programme_planning_offered_slots (id, plan_id, label, space_id, first_day, last_day, pattern, takes, sort, created_at, updated_at)
+        VALUES (?, ?, ?, ?, '2027-02-01', '2027-02-06', '[]', 1, ?, 0, 0)`, id, plan, label, spaceId, sort)
+      return id
+    }
+    const [week1, week2, other] = [await slot(planId, 'Week one', 1), await slot(planId, 'Week two', 2), await slot(elsewhere, 'Week one', 1)]
+    const found = await inContext(() => offeredSlots.search('Week'))
+    expect(found).toEqual(expect.arrayContaining([{ id: week1, label: 'Week one · Call slots hall', detail: expect.any(String) }, { id: other, label: 'Week one · Call slots hall', detail: expect.any(String) }]))
+    expect(await inContext(() => offeredSlots.labels([week2, 'ppsl_nothing']))).toEqual({ [week2]: 'Week two · Call slots hall' })
+
+    const at = await attached(seasonId)
+    const responseId = await proposed(at, proposer, { slots: [week2, other, week1] })
+    const entry = await entryOf(responseId)
+    const choices = () => rows<{ offered_slot_id: string, rank: number }>('SELECT offered_slot_id, rank FROM programme_planning_slot_choices WHERE entry_id = ? ORDER BY rank', entry.id)
+    expect(await choices()).toEqual([{ offered_slot_id: week2, rank: 1 }, { offered_slot_id: week1, rank: 2 }])
+
+    expect((await move(at.formId, responseId, 'return')).status).toBe(200)
+    expect((await forms('PUT', `/api/forms/mine/${responseId}`, { answers: { ...answers, slots: [week1] } }, proposer)).status).toBe(200)
+    await deliver()
+    expect(await choices()).toEqual([{ offered_slot_id: week1, rank: 1 }])
   })
 })

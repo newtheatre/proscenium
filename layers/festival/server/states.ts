@@ -69,6 +69,16 @@ export async function restore(unit: UnitView, row: FestivalRow): Promise<void> {
   announced(unit, row, 'hand')
 }
 
+/** FS-2 with the plan: the season's draft festival opening with its programme, once ready. */
+export async function openWithPlan(unit: UnitView, seasonId: string): Promise<void> {
+  const row = await first<FestivalRow>(`SELECT id, season_id AS seasonId, state FROM festival_festivals
+    WHERE season_id = ? AND state = 'draft' AND opens = 'with-plan' AND ${READY}`, seasonId)
+  if (!row) return
+  unit.add({ sql: 'UPDATE festival_festivals SET state = \'announced\', announced_at = coalesce(announced_at, ?1), updated_at = ?1 WHERE id = ?2 AND state = \'draft\' AND opens = \'with-plan\'', params: [nowMs(), row.id] })
+    .expect(1, CHANGED)
+  announced(unit, row, 'system')
+}
+
 /** FS-2 at a time: every draft festival opening at a time now passed, ready to announce. */
 export async function openDue(unit: UnitView): Promise<number> {
   const at = nowMs()

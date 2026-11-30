@@ -143,6 +143,32 @@ describe('announcing (FE-13, FS-2)', () => {
     expect(await events(id, 'festival.festival.announced')).toBe(1)
     setClock(NOV_29)
   })
+  it('announces a with-plan festival once its season\'s programme is published, and only once', async () => {
+    const { id, seasonId } = await withDays(['2027-06-12'])
+    const by = await withDays(['2027-06-13'])
+    await req(director, 'PATCH', `/api/festival/festivals/${by.id}`, { opens: 'manual' })
+    const published = (season: string) => runTask(async (unit) => {
+      unit.announce('programme-planning.plan.published', { planId: 'pp-plan-festival', seasonId: season, scheduledCount: 1 }, { record: ['programme-planning.plan', 'pp-plan-festival'] })
+    })
+    await published(seasonId)
+    await published(by.seasonId)
+    await deliver()
+    expect(await state(id)).toBe('announced')
+    expect(await state(by.id)).toBe('draft')
+    await published(seasonId)
+    await deliver()
+    expect(await events(id, 'festival.festival.announced')).toBe(1)
+  })
+
+  it('leaves a with-plan festival in draft when its programme is published with no days', async () => {
+    const s = await season()
+    const id = await made(s.id)
+    await runTask(async (unit) => {
+      unit.announce('programme-planning.plan.published', { planId: 'pp-plan-empty', seasonId: s.id, scheduledCount: 0 }, { record: ['programme-planning.plan', 'pp-plan-empty'] })
+    })
+    await deliver()
+    expect(await state(id)).toBe('draft')
+  })
 })
 
 describe('withdrawing, archiving and bringing back (FS-3 to FS-5)', () => {

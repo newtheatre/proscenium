@@ -137,7 +137,9 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
 - **The return** shows after the last performance: tickets (Box office's `tickets-sold`), the
   figure the licence names and the royalty for each one. Where the box office has no figure (it is
   off, or the performance was sold elsewhere) the figure is typed. Marking it sent fixes the snapshot,
-  makes the royalty line final at the true amount and closes `licence:return-sent`.
+  makes the royalty line final at the true amount and closes `licence:return-sent`. With Reports on, the
+  ready-made report `productions.licensing-return` (area money, scope production, by performance) shows
+  Box office's tickets sold, the licensed figure and the royalty for each performance, with totals.
 - **Materials.** Hired scripts and scores with how many, received, due back, returned and deposit.
   Those not yet returned show on the production's schedule on the day they are due back.
 - **Billing wording** (PD-27) reaches the public page through core's `core.public-lines` point, at the
@@ -244,9 +246,11 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
   holds the column's ability on that production.
 - Figures: `productions.show-reports-submitted` and `-late` (sum, by the performance's keys),
   `productions.tasks-overdue` (level, by production), `productions.licences` (level, by production and
-  `productions.licence-state`) and `productions.royalty-due` (money, by production). Fees belong to a
-  licence, not a performance, so royalty is by production only, and `productions.licensed-figure`
-  waits until a royalty is worked out per performance.
+  `productions.licence-state`), `productions.royalty-due` (money, by performance and production) and
+  `productions.licensed-figure` (money, by performance and production). By production alone, royalty
+  due sums the royalty fee lines not withdrawn, as the daily estimate leaves them; with performance it
+  is each performance's royalty on the return, and the licensed figure is the figure the licence names,
+  both from the sent return's snapshot once sent and from the live figures until then (PD-26).
 - Core has no performance record page yet, so the performance's Show report tab waits for one.
 ## Availability's groups (part 4)
 
@@ -268,6 +272,20 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
 - `productions.risk-assessment.sign-off` is privileged, as part 6 says. The `technical-manager` preset holds it with `position.manage`, `template.manage` and `report.view`; the key is shared with Spaces' and Festival's presets of the same name.
 - The listener `follow-documents` closes tasks carrying `document:<kind>` when Governance announces `governance.document.signed-off` for a document on the production, and reopens only what it closed on `governance.document.lapsed`. Governance is a soft dependency (`uses`), so with it off a `document:` task shows as not available and never closes.
 
+## Returns and materials due back (PD-25, part 5)
+
+- **Royalty returns.** The daily 08:00 task also sends `productions.licence.return-due` to every holder of `productions.licence.manage` on the production, three days before a granted royalty licence's return is due and again on the day, until it is marked sent. One message per person, licence and day.
+- **Hired materials.** The same task sends `productions.materials.due-back`: each licence manager gets one message a day listing every material not yet returned that is due back within `productions.tasks.remind-before` (overdue ones included). 0 days turns it off, as for tasks.
+- **Health check.** Two checks under Admin's health screen: royalty returns overdue, and hired materials overdue for return, each naming the production and date and linking to Licences.
+- **Tests.** `layers/productions/tests/integration/reminders.test.ts`.
+
+## Preset roles (part 6)
+
+- `production-lead` holds `team.manage`, `task.manage`, `licence.manage` and `report.view` (and what they imply); `casting.offer` joins it when casting is built. Part 6 means it to be granted on one production.
+- `committee-member` holds `team.view`, `task.view`, `licence.view` and `report.view` across the site.
+- As with `technical-manager`, the key is shared with other modules' presets (Spaces' and Festival's `committee-member`): the first module switched on makes the role, and a role of that key that already exists is kept as it is, so a later module's abilities are not added to it; an administrator adds them under Admin.
+- **Tests.** `layers/productions/tests/integration/presets.test.ts`.
+
 ## Tasks closing from Rehearsals (PD-18)
 
 - The listener `follow-calls` closes tasks carrying `call:<kind slug>` when Rehearsals announces `rehearsals.call.published` for the production, with the call as the rule's source.
@@ -275,9 +293,17 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
 - Rehearsals is a soft dependency (`uses`): with it off a `call:` task shows as not available and never closes.
 - **Tests.** `layers/productions/tests/integration/tasks.test.ts` and Rehearsals' `gate.test.ts`.
 
+## On a company's engagement (PD-35)
+
+- Productions contributes `productions.work` to Companies' `companies.engagement-panel` (Companies is a
+  soft dependency, `uses`). It applies when the engaged production has a task that is not "not needed"
+  or a submitted show report, so an engagement with neither shows no panel.
+- The panel lists the tasks in due order, with Done and Overdue badges, and each submitted show
+  report's performance and summary. Companies has already checked the viewer (staff with
+  `companies.engagement.view`, or the company's live contacts), so nothing here asks again; drafts and
+  notes stay on the production's own pages.
+- **Tests.** `layers/productions/tests/integration/engagement-panel.test.ts`.
+
 ## Not built yet
 
-- The preset roles `production-lead` and `committee-member` of part 6.
-- Reminders for returns and materials due back, and
-  overdue materials on the health check (PD-25). The `productions.licensing-return` report (PD-26)
-  waits on Reports' `reports.report` point.
+- Nothing from the first release is waiting.

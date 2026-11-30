@@ -237,10 +237,33 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **Showing them.** The application's GET returns `files` (name, state, kind), shown on a new Files tab, where a manager adds or removes them.
 - **Retention.** The daily sweep removes a finished application's files once `fundraising.retention.grants` has passed since it ended, alongside its contact.
 
-
 ## Small till gifts: FR-45 and PAY-09 (29 November 2026)
 
 - **Payments (PAY-09).** A provider's succeeded answer may say how the card was presented: `contactless`, `chip` or `other`, kept on the attempt as `card_entry`. SumUp's reader reads it from the transaction's `entry_mode`; Apple Pay and Google Pay count as contactless. Each owner's `settle` is told `paidWith`: `cash`, `contactless`, `chip-and-pin`, `card` (nobody said how), `online`, `other`, or `mixed` when the payment was taken more than one way.
 - **Which gifts count (SD2).** With the scheme on, a till gift of at most `small-donations.limit`, paid in cash or contactless, that no declaration covers, is received with `sds_status` eligible. Chip and PIN, a card nobody reported on, a split payment and anything over the limit stay out.
 - **Never both.** A declaration that later covers the gift makes it Gift Aid eligible and takes it out of the scheme; one already claimed under the scheme is left alone and never becomes Gift Aid (SD4). A refund before any claim makes it `excluded`.
 - **Deviations.** An attested card machine and the SumUp app hand-off report no presentation, so a card gift through them never counts; only cash and the reader through SumUp's API do. A seller saying "contactless" at the till would need a choice on the card machine's answer, not built.
+
+## The small donations top-up in a claim: FR-46 (29 November 2026)
+
+- **Which year (SD6).** While a claim is gathered, it takes the earliest tax year (6 April to 5 April) that has eligible small gifts up to the claim's day, that the claim also carries Gift Aid gifts for, and whose two-year deadline has not passed. A claim carries one year at most.
+- **The figure (SD5).** The year's eligible small gifts up to the claim's day, each pool up to `small-donations.annual-cap`: the gifts outside community buildings, and the gifts collected in each space named in `small-donations.community-buildings`. That is limited to ten times the year's Gift Aid gifts on this and earlier claims, and to the cap for every pool, less what earlier claims took for the year. Claimed small gifts refunded since come off it (SD4). The top-up is the figure times the claim's rate, rounded down. The claim stores the figure and how it was reached, and a Small donations panel on the claim shows them for Charities Online.
+- **Changes.** Making the claim ready and submitting it work the figure out again and refuse with `fundraising.claim.stale` if the gifts give a different one; refreshing gathers it afresh.
+- **Submission (M8).** The year's eligible small gifts up to the claim's day become `claimed`. The top-up is owed by HMRC (`fundraising.gift-aid-receivable`) and is income of each fund in a new scoped account, `fundraising.small-donations`, by its share of those gifts. HMRC's payment is expected to be the Gift Aid plus the top-up; a difference is shared across the Gift Aid funds, as before.
+- **Deadline (C6).** The deadline warning also counts eligible small gifts within the warning of two years after their tax year ends.
+- **Community buildings.** The setting picks from the theatre's own spaces (`/api/fundraising/spaces/choices`). A fund's collection may say which building it was collected in (`spaceId`); left empty, it takes its performance's space. A gift counts in a building only through its collection, so a till gift is always in the general pool. The claim stores each building's gifts and the panel shows them by name.
+- **Deviations.** What earlier claims took for the year is taken off the combined limit, not off each pool. When a limit cuts the figure, all the year's small gifts up to the day are still marked claimed, so the part over the limit is never claimed later.
+
+## Past donors for an appeal: FR-35 (29 November 2026)
+
+- **The source.** Fundraising contributes `fundraising.donors` to `communications.audience-source`, labelled "People who gave": side `audience`, never a reason for a notice, usable with `fundraising.donation.view`. Its parameters are a fund, a campaign and a number of months back from today, each optional.
+- **Who it gives.** One subject per donor with a received or refunded gift that matches: `{ accountId }` for a gift on an account, the survivor where that account was merged, and `{ email }` in lower case for a gift with only an address. A gift whose donor details have been cleared gives nobody. Pages are keyed and stable: accounts first, then addresses.
+- **Contract.** The source is declared under `contributes` and does nothing while Communications is off. Communications is a soft dependency (`uses`), and a module may import only from modules it requires, so the contract's types are kept in step in `server/donor-audience.ts` rather than imported. The months parameter runs from 1 to 120. Consent and sending stay with Communications.
+
+## A person's Giving tab and a funder's Grants tab: FR-17 and FR-49 (30 November 2026)
+
+- **Giving on an account (FR-17).** A person's page gains a Giving tab for holders of `fundraising.donation.view`: their received and refunded gifts, merged accounts included, each opening its own page. Their Gift Aid declarations show under it only for holders of `fundraising.declaration.view`.
+- **Grants on a company.** A company's page gains a Grants tab for holders of `fundraising.grant.view`, listing the applications that name it as funder, as the production's tab does.
+## Search (30 November 2026)
+
+- **Sources.** Four `core.search-source` entries, console only, as part 5: gifts by reference or donor (`fundraising.donation.view`), campaigns by title or slug (`fundraising.campaign.manage`), sponsorships by sponsor (`fundraising.sponsorship.view`) and grant applications by title or funder (`fundraising.grant.view`). Each answers up to 20 ids, newest first, for the record resolvers to show.

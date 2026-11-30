@@ -10,6 +10,7 @@ import { budgetLines, requireBudget, requireLine } from './budgets'
 import { budgetsOf, changed, COLUMNS, heldBudgets, isClaimant, itemsOf, logEvent, marksOf, type Claim, type Item } from './claims'
 import { pendingOn } from './pending'
 import { formatMoney } from './money'
+import { approvedVat } from './claim-vat'
 
 /** Where a claimant opens their claim: the members' area, or My account for a claim against an award (BC-39). */
 export const claimLink = (claim: Pick<Claim, 'id' | 'awardId'>): string => claim.awardId ? `/account/funding/claims/${claim.id}` : `/members/expenses/claims/${claim.id}`
@@ -203,21 +204,27 @@ async function askSecond(unit: UnitView, claim: Claim, first: Actor, total: numb
   })
 }
 
-/** What a claim posts at approval: each item debits its category's account, tagged with its line and production; claims-payable is credited. */
-export async function postExpense(unit: UnitView, claim: Pick<Claim, 'id' | 'currency'>, items: (Pick<Item, 'categoryId'> & { approvedMinor: number, lineId: string })[], at: number): Promise<string> {
+/**
+ * What a claim posts at approval: each item's net debits its category's account, tagged with its line and production,
+ * its VAT debits Finance's VAT on purchases (BC-45), and claims-payable is credited with the whole.
+ */
+export async function postExpense(unit: UnitView, claim: Pick<Claim, 'id' | 'currency'>, items: (Pick<Item, 'categoryId' | 'amountMinor' | 'taxCode' | 'taxMinor'> & { approvedMinor: number, lineId: string })[], at: number): Promise<string> {
   const accounts = await all<{ lineId: string, accountId: string | null, productionId: string | null }>(
     `SELECT l.id AS lineId, k.account_id AS accountId, b.production_id AS productionId FROM budgets_lines l JOIN budgets_budgets b ON b.id = l.budget_id
       LEFT JOIN budgets_categories k ON k.id = l.category_id WHERE l.id IN (SELECT value FROM json_each(?))`, JSON.stringify([...new Set(items.map(i => i.lineId))]))
   const categoryAccounts = new Map((await all<{ id: string, accountId: string | null }>(
     'SELECT id, account_id AS accountId FROM budgets_categories WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(items.map(i => i.categoryId).filter(Boolean)))).map(r => [r.id, r.accountId]))
   const entries: EntryInput[] = []
+  let total = 0
   for (const item of items) {
     if (!item.approvedMinor) continue
     const line = accounts.find(a => a.lineId === item.lineId)
     const account = (item.categoryId ? categoryAccounts.get(item.categoryId) : null) ?? line?.accountId ?? null
-    entries.push({ account: account ?? { key: 'budgets.expenses' }, amountMinor: item.approvedMinor, budgetLineId: item.lineId, ...(line?.productionId ? { productionId: line.productionId } : {}) })
+    const vat = approvedVat(item, item.approvedMinor)
+    total += item.approvedMinor
+    entries.push({ account: account ?? { key: 'budgets.expenses' }, amountMinor: item.approvedMinor - vat, budgetLineId: item.lineId, taxCode: item.taxCode, taxMinor: vat, ...(line?.productionId ? { productionId: line.productionId } : {}) })
+    if (vat) entries.push({ account: { key: 'finance.vat-input' }, amountMinor: vat, forModule: 'finance' })
   }
-  const total = entries.reduce((sum, e) => sum + e.amountMinor, 0)
   entries.push({ account: { key: 'budgets.claims-payable' }, amountMinor: -total })
   return postEntries(unit, {
     key: `budgets:claim:${claim.id}:expense`,

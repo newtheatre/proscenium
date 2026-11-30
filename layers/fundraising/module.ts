@@ -15,7 +15,7 @@ export default defineModule({
   switchable: true,
   requires: ['payments', 'finance'],
   // A sponsorship is invoiced through Invoices when it is on (FR-32); without it its payment is banked.
-  uses: ['invoicing', 'public-site', 'companies'],
+  uses: ['invoicing', 'public-site', 'companies', 'communications'],
 
   settings: defineSettings('fundraising', {
     // The amount buttons on the Give page, in minor units.
@@ -61,6 +61,8 @@ export default defineModule({
     'small-donations.enabled': setting.boolean({ default: false, change, audience: 'staff', onChange: 'confirm' }),
     'small-donations.limit': setting.money({ default: 3000, min: 100, max: 10000, change, audience: 'public', quotable: true, onChange: 'confirm' }),
     'small-donations.annual-cap': setting.money({ default: 800000, min: 0, max: 800000, change, audience: 'staff', onChange: 'confirm' }),
+    // SD5: each space here has a limit of its own, as big as the annual cap, for gifts collected in it.
+    'small-donations.community-buildings': setting.list({ default: [], of: 'text', maxLength: 40, choices: '/api/fundraising/spaces/choices', change, audience: 'staff' }),
     // SD8: cash collected for another charity, recorded and handed over; works with Gift Aid off.
     'collections.enabled': setting.boolean({ default: false, change, audience: 'staff' }),
     'collections.hand-over-notice': setting.duration({ default: '30d', min: '1d', max: '365d', units: ['week', 'day'], change, audience: 'staff' }),
@@ -169,6 +171,8 @@ export default defineModule({
       { id: 'donations', name: 'Donations', kind: 'income', scoped: true },
       { id: 'gift-aid', name: 'Gift Aid', kind: 'income', scoped: true },
       { id: 'gift-aid-receivable', name: 'Gift Aid owed by HMRC', kind: 'asset' },
+      // M8: the Small Donations Scheme top-up, income of each fund by its share of the small gifts.
+      { id: 'small-donations', name: 'Small donations top-up', kind: 'income', scoped: true },
       // M7: what funders pay against awards, credited to the award's fund.
       { id: 'grant-income', name: 'Grant income', kind: 'income', scoped: true },
       // S3: what sponsors pay, by invoice or into the bank, with the production it covers.
@@ -180,6 +184,13 @@ export default defineModule({
     // FR-02: a gift is its own part of a payment.
     'payments.settlement': [{ id: 'fundraising' }],
     'payments.checkout-extra': [{ id: 'fundraising' }],
+    // The command palette's searches (spec 05).
+    'core.search-source': [
+      { id: 'fundraising.donations', record: 'fundraising.donation', ability: 'fundraising.donation.view', route: '/api/fundraising/search/donations', shells: ['console'] },
+      { id: 'fundraising.campaigns', record: 'fundraising.campaign', ability: 'fundraising.campaign.manage', route: '/api/fundraising/search/campaigns', shells: ['console'] },
+      { id: 'fundraising.sponsorships', record: 'fundraising.sponsorship', ability: 'fundraising.sponsorship.view', route: '/api/fundraising/search/sponsorships', shells: ['console'] },
+      { id: 'fundraising.grants', record: 'fundraising.grant', ability: 'fundraising.grant.view', route: '/api/fundraising/search/grants', shells: ['console'] },
+    ],
     'core.record-resolver': [{ id: 'fundraising.fund', file: 'fund' }, { id: 'fundraising.campaign', file: 'campaign' }, { id: 'fundraising.donation', file: 'donation' }, { id: 'fundraising.claim', file: 'claim' }, { id: 'fundraising.sponsorship', file: 'sponsorship' }, { id: 'fundraising.collection', file: 'collection' }, { id: 'fundraising.grant', file: 'grant' }],
     'core.vocabulary': [{
       id: 'fundraising.sponsor-level',
@@ -366,6 +377,8 @@ export default defineModule({
       { id: 'fundraising.production', record: 'core.production', ability: 'fundraising.campaign.manage', component: 'FundraisingProductionTab', order: 60 },
       { id: 'fundraising.production-grants', record: 'core.production', ability: 'fundraising.grant.view', component: 'FundraisingProductionGrants', order: 61 },
       { id: 'fundraising.company-sponsorships', record: 'companies.company', ability: 'fundraising.sponsorship.view', component: 'FundraisingCompanySponsorships', order: 50 },
+      { id: 'fundraising.company-grants', record: 'companies.company', ability: 'fundraising.grant.view', component: 'FundraisingCompanyGrants', order: 51 },
+      { id: 'fundraising.account-giving', record: 'core.account', ability: 'fundraising.donation.view', component: 'FundraisingAccountGiving', order: 45 },
     ],
     // S4: a sponsor's logo, shown on the supporters page and the production it covers (FR-33).
     'core.file-slot': [
@@ -385,6 +398,8 @@ export default defineModule({
       { id: 'fundraising.mine', target: 'account' as const, side: 'audience' as const, ability: 'signed-in', component: 'FundraisingMine', order: 40, to: '/account/giving', icon: 'i-lucide-hand-heart', count: 'fundraising.mine', hideEmpty: true },
     ],
     'core.count': [{ id: 'fundraising.mine', file: 'mine' }],
+    // FR-35: past donors, for an appeal; nothing until Communications is on.
+    'communications.audience-source': [{ id: 'fundraising.donors', file: 'donors' }],
     'core.health-check': [{ id: 'fundraising.claim-deadline', file: 'claim-deadline' }, { id: 'fundraising.collections-held', file: 'collections-held' }, { id: 'fundraising.grant-reports', file: 'grant-reports' }],
     // E2: declarations HMRC may check are kept past erasure; the rest are anonymised in it.
     'core.erasure-handler': [{ id: 'fundraising.gift-aid', file: 'gift-aid' }],
