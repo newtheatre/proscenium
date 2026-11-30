@@ -17,7 +17,7 @@ export default defineModule({
   since: '0.1.0',
   stability: 'experimental',
   requires: ['payments', 'finance'],
-  uses: ['promotions'],
+  uses: ['promotions', 'reports'],
 
   settings: defineSettings('bar', {
     // Starts a bar sale's reference, so it is not mistaken for a booking reference.
@@ -91,6 +91,8 @@ export default defineModule({
     'age-check.review': ability({ implies: ['age-check.view'] }),
     // Record and check allergens against labels. Everyone who sells reads them on the till.
     'allergens.manage': ability(),
+    // Bar takings and items sold in Reports (REP-21), on a production so a producer may be given their own show's.
+    'report.view': ability({ on: 'core.production' }),
   }),
 
   tables,
@@ -122,6 +124,22 @@ export default defineModule({
   },
 
   contributes: {
+    // Figures for Reports (REP-21), with the keys only the bar breaks down by.
+    'core.measure': ['takings', 'items-sold'].map(file => ({ id: `bar.${file}`, file })),
+    'reports.key': [{ id: 'bar.outlet', file: 'outlet' }, { id: 'bar.category', file: 'category' }, { id: 'bar.price-list', file: 'price-list' }],
+    'reports.report': [{
+      id: 'bar.takings',
+      label: 'bar.ready-made.takings',
+      description: 'bar.ready-made.takings.description',
+      area: 'bar',
+      scope: 'production',
+      period: 'scope',
+      breakdown: 'performance',
+      figures: ['bar.takings', 'bar.items-sold', 'box-office.tickets-sold', 'box-office.admitted'],
+      chart: 'bar',
+      ability: 'bar.report.view',
+      order: 10,
+    }],
     // The bar's line of the privacy notice's "what we hold" table (/policies/privacy).
     'core.privacy-record': [
       { id: 'bar.age-checks', holds: 'That a sale at the bar was refused because of age', why: 'Licensing good practice expects a record of refusals', basis: 'Our legitimate interests in selling alcohol responsibly', keptFor: 'bar.retention.age-checks', order: 300 },
