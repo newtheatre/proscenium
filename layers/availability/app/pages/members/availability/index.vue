@@ -1,12 +1,14 @@
 <!-- My availability (S1, AV-04): the week to paint free, maybe or busy, or clear; a change for some
-     dates (S3); what is asked of me; and my entries ahead. Days in view live in the address. -->
+     dates (S3); what is asked of me; and my entries ahead. Days in view live in the address. A tap on
+     time from the person's calendar offers "Mark free instead" (AV-26). -->
 <script setup lang="ts">
+import { clockOf } from '../../../../shared/grid'
 import type { Entry } from '../../../composables/useMyAvailability'
 
 const { t } = useT()
 const dates = useDates()
 const m = await useMyAvailability()
-const { data, status, error, refresh, query, heading, tool, target, pending, saving, patternLabels } = m
+const { data, status, error, refresh, query, heading, tool, target, pending, saving, patternLabels, imported } = m
 const adding = ref(false)
 
 const facts = computed(() => {
@@ -125,6 +127,17 @@ function when(e: Entry): string {
             <p class="text-sm text-muted">
               {{ t('availability.mine.how') }}
             </p>
+            <UAlert
+              v-if="imported"
+              color="info"
+              variant="subtle"
+              icon="i-lucide-calendar-plus"
+              :title="t('availability.mine.from-calendar', { label: imported.label })"
+              :description="t('availability.mine.from-calendar-when', { day: dates.dayNamed(imported.date), from: clockOf(imported.start), until: clockOf(imported.end) })"
+              :actions="[{ label: t('availability.mine.mark-free'), loading: saving, onClick: () => m.markFree() }]"
+              close
+              @update:open="imported = null"
+            />
             <AvailabilityWeekGrid
               :days="d.days.filter(x => x.date >= query.from && x.date <= query.to)"
               :step="d.grid.step"
@@ -135,6 +148,7 @@ function when(e: Entry): string {
               :commitments="d.commitments"
               :readonly="saving"
               @paint="m.paint"
+              @imported="imported = $event"
             />
             <AvailabilityLegend :commitments="Object.keys(d.commitments).length > 0" />
           </div>

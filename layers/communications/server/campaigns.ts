@@ -9,6 +9,7 @@ import { contentProblems, withFields, type ContentProblem } from '../shared/cont
 import type { Side } from '../shared/codes'
 import type { CampaignView, NoticeLine, NoticePreview } from '../shared/views'
 import type { CampaignChangeInput, NoticeInput } from './inputs'
+import { withImages } from './images'
 import { audienceSource, audienceSources, checkParams, sideOfSource } from './sources'
 import type { AudienceParams } from './points/audience-source'
 
@@ -99,9 +100,17 @@ export function deleteDraft(unit: UnitView, id: string): void {
   unit.audit({ action: 'delete', record: ['communications.campaign', id] })
 }
 
+/** The checks on the words alone, with the image blocks checked against the campaign's own images. */
+async function wordsProblems(id: string | null, subject: string | null, body: string | null): Promise<ContentProblem[]> {
+  const problems = contentProblems(subject, body)
+  if (problems.includes('image') || !body) return problems
+  const drawn = id ? await withImages(body, id) : null
+  return (drawn ? drawn.missing : /^\s*::image/m.test(body)) ? [...problems, 'image'] : problems
+}
+
 /** The content checks (part 3), run on leaving draft and again when sending starts. */
 export async function campaignProblems(row: CampaignRow): Promise<CampaignProblem[]> {
-  const problems: CampaignProblem[] = contentProblems(row.subject, row.body)
+  const problems: CampaignProblem[] = await wordsProblems(row.id, row.subject, row.body)
   if (row.kind === 'notice' && !row.reason) problems.push('reason')
   const on = new Map((await audienceSources()).map(s => [s.key, s]))
   const named = [...audienceOf(row).include, ...audienceOf(row).exclude].map(a => on.get(a.source))
@@ -205,13 +214,15 @@ export async function listNotices(productionId?: string): Promise<NoticeLine[]> 
 }
 
 /** S2's live preview: the words as typed, through core's own renderer, in the viewer's name. */
-export async function previewNotice(actor: Actor, words: { subject: string, preheader: string, body: string }): Promise<NoticePreview> {
+export async function previewNotice(actor: Actor, words: { subject: string, preheader: string, body: string, campaignId?: string | null }): Promise<NoticePreview> {
   const name = actor.name ?? null
+  const campaignId = words.campaignId ?? null
+  const drawn = campaignId ? await withImages(words.body, campaignId) : { text: words.body, images: {} }
   const subject = withFields(words.subject, name, 'subjectName')
   const preheader = withFields(words.preheader, name, 'preheaderName')
-  const body = withFields(words.body, name)
-  const rendered = await previewMessage({ subject: subject.text, preheader: preheader.text || undefined, body: body.text || ' ' }, { ...subject.values, ...preheader.values, ...body.values })
-  return { subject: rendered.subject, html: rendered.html, text: rendered.text, inbox: rendered.inbox, problems: contentProblems(words.subject, words.body) }
+  const body = withFields(drawn.text, name)
+  const rendered = await previewMessage({ subject: subject.text, preheader: preheader.text || undefined, body: body.text || ' ', images: drawn.images }, { ...subject.values, ...preheader.values, ...body.values })
+  return { subject: rendered.subject, html: rendered.html, text: rendered.text, inbox: rendered.inbox, problems: await wordsProblems(campaignId, words.subject, words.body) }
 }
 
 /** S5's confirm step: how many the source chooses now. The snapshot may differ by the time it is taken. */
@@ -224,7 +235,7 @@ export async function audienceCount(id: string): Promise<number> {
 export async function sendTest(unit: UnitView, actor: Actor, id: string): Promise<void> {
   const row = await campaignById(id)
   if (!actor.accountId) refuse('core.access.signed-out', 'Sign in to send yourself a test.', { status: 401 })
-  if (contentProblems(row.subject, row.body).length) refuse('communications.campaign.not-ready', 'Write a subject and a body that pass the checks first.', { status: 422 })
+  if ((await wordsProblems(row.id, row.subject, row.body)).length) refuse('communications.campaign.not-ready', 'Write a subject and a body that pass the checks first.', { status: 422 })
   // No subject record, so a test never counts in the campaign's results.
   await notify(unit, 'communications.campaign.test', { to: actor.accountId, variables: { campaign: id } })
   unit.audit({ action: 'communications.notice.send', record: ['communications.campaign', id], detail: { test: true } })

@@ -8,12 +8,13 @@ const props = defineProps<{ campaign: CampaignView }>()
 const emit = defineEmits<{ send: [], saved: [], remove: [] }>()
 const { t } = useT()
 const campaign = computed(() => props.campaign)
-const { words, dirty, preview, saving, testing, refusal, save, sendTest } = useNoticeEditor(campaign, async () => emit('saved'))
+const { words, dirty, preview, saving, testing, refusal, save, sendTest, addImage } = useNoticeEditor(campaign, async () => emit('saved'))
 const formEl = useFormRef('formEl')
+const addingImage = ref(false)
 useLeaveGuard(dirty)
 
 // Content problems follow the typing; the rest (reason, source) are the server's for what is saved.
-const FIELD_OF: Record<string, keyof NoticeWords | null> = { 'subject': 'subject', 'body': 'body', 'unknown-field': 'body', 'fallback': 'body', 'unknown-block': 'body', 'reason': null, 'source-unavailable': null, 'source-not-for-notices': null }
+const FIELD_OF: Record<string, keyof NoticeWords | null> = { 'subject': 'subject', 'body': 'body', 'unknown-field': 'body', 'fallback': 'body', 'unknown-block': 'body', 'image': 'body', 'reason': null, 'source-unavailable': null, 'source-not-for-notices': null }
 const problems = computed(() => [...new Set([...(preview.value?.problems ?? []), ...props.campaign.problems.filter(p => !FIELD_OF[p])])])
 const ready = computed(() => preview.value !== null && problems.value.length === 0)
 const focus = (problem: string) => {
@@ -73,6 +74,13 @@ async function next() {
             autoresize
           />
         </UFormField>
+        <UButton
+          :label="t('communications.image.title')"
+          icon="i-lucide-image-plus"
+          variant="outline"
+          size="sm"
+          @click="addingImage = true"
+        />
         <CommunicationsNoticeChecks
           :problems="problems"
           :checked="preview !== null"
@@ -113,6 +121,11 @@ async function next() {
         </div>
       </template>
     </PageSection>
+    <CommunicationsImageDialog
+      v-model:open="addingImage"
+      :campaign-id="campaign.id"
+      @added="addImage"
+    />
     <PageSection :title="t('communications.editor.preview')">
       <CommunicationsNoticePreview
         :preview="preview"
