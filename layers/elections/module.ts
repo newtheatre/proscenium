@@ -105,7 +105,13 @@ export default defineModule({
     'core.merge-handler': [{ id: 'elections.voters', file: 'voters' }],
     'elections.method': ['stv', 'plurality', 'approval', 'motion'].map(file => ({ id: `elections.${file}`, file })),
     'core.record-resolver': ['election', 'contest', 'nomination', 'result'].map(file => ({ id: `elections.${file}`, file })),
-    'core.count': [{ id: 'elections.mine', file: 'mine' }],
+    'core.count': ['mine', 'open-for-me', 'nominations-waiting', 'ready-to-declare'].map(file => ({ id: `elections.${file}`, file })),
+    // EL-34: each card is absent while its count is nought; officials' cards count only elections they run.
+    'core.home-card': [
+      { id: 'elections.vote', home: 'members', ability: 'signed-in', component: 'ElectionsVoteHomeCard', urgency: 'today', count: 'elections.open-for-me' },
+      { id: 'elections.nominations', home: 'console', ability: 'signed-in', component: 'ElectionsNominationsHomeCard', urgency: 'today', count: 'elections.nominations-waiting' },
+      { id: 'elections.declare', home: 'console', ability: 'signed-in', component: 'ElectionsDeclareHomeCard', urgency: 'today', count: 'elections.ready-to-declare' },
+    ],
     'core.notification-type': noticeTypes,
     'core.navigation': [
       { id: 'elections.elections', menu: 'console', group: 'people', section: 'everyday', to: '/console/elections', match: '/console/elections', icon: 'i-lucide-vote', ability: 'elections.election.view', order: 50 },

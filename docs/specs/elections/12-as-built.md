@@ -206,7 +206,7 @@ The gate's screens use the kit's page types, and every refusal a voter or candid
 
 - **Voted is not its own address.** The receipt code is shown once, so the voted state is drawn on the ballot paper's page after casting rather than at `/elections/[id]/voted`, where a reload or the browser's history would lose or keep it.
 - **Already voted does not say the channel.** The paper route refuses with `elections.already-voted` and no channel, so the words stop at "You've already voted in this election." until in-person voting (EL-27) adds one.
-- **My elections lists nominations only.** What a person can vote in and has voted in needs a route of its own.
+- **My elections** lists nominations, and since EL-34 (below) what is open to the person and where they have voted.
 
 ### Still to come
 
@@ -236,3 +236,26 @@ A notice to many people goes through the job `elections.send-notices` (bulk lane
 - **A decision is two types.** Notice wording has no conditions, so the spec's `elections.nomination-decided` is `elections.nomination-valid` and `elections.nomination-rejected`.
 - **Support and acceptance requests are not here yet.** `elections.support-requested` and `elections.nomination-accept` land with nominating someone else and supporters (EL-12, EL-13).
 - **A paper handed over at a meeting sends no confirmation.** The person is in the room; only an online paper does.
+
+## My elections and home cards (EL-34)
+
+- **The route.** `GET /api/elections/me` (signed in) answers `open` and `voted`:
+  - `open` holds the elections taking nominations or votes that the person is entitled to vote in, each with its next close and whether they have voted.
+  - `voted` holds the elections they have voted in, newest first, with how their paper came (online or in person).
+  - Neither ever says how they voted. Every read goes through the account's scope.
+- **Screen 11** (`/account/elections`) now shows three lists:
+  - "Open to you", with Vote or Stand;
+  - "Where you have voted";
+  - "Your nominations", as before.
+- **The account entry** shows while the person has stood, voted, or has an election open to them. The count `elections.mine` adds the three.
+- **Home cards.** Each card is absent while its count is nought:
+  - Members' home: `elections.vote` ("You can vote in …", with Vote), on the count `elections.open-for-me` (elections in voting that the person may vote in and has not).
+  - Console: `elections.nominations` ("Nominations to decide"), on `elections.nominations-waiting`. It counts submitted nominations in elections where the person is the returning officer or deputy.
+  - Console: `elections.declare` ("waiting for their results"), on `elections.ready-to-declare`. It counts closed elections where the person is the returning officer or deputy.
+
+### Where this differs
+
+- **No "Ties to resolve" or "Hold a by-election" card yet.**
+  - A tie shows on the Count tab when the count stops at one, and nothing stores a waiting tie to count.
+  - The by-election card needs a listener for `governance.post.vacant`.
+- **The open list is the person's electorate only.** Whether they may stand in a contest is checked on the Stand page, as before.

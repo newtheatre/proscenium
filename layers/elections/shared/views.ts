@@ -137,3 +137,9 @@ export interface ContestResult {
 export interface Results { state: ElectionState, results: ContestResult[], turnout: number | null, eligible: number | null }
 
 export interface LogEntry { id: string, action: LogAction, figures: Record<string, number | string | null>, actorRole: OfficialRole | 'system' | null, at: number }
+
+/** EL-34: what is open to the person and where they have voted, never how. */
+export interface MyElections {
+  open: { id: string, title: string, state: 'nominations' | 'voting', closesAt: number, voted: boolean }[]
+  voted: { id: string, title: string, state: ElectionState, votingClosesAt: number, channel: 'online' | 'in-person' | null }[]
+}
