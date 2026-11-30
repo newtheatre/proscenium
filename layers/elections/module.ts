@@ -16,7 +16,7 @@ export default defineModule({
   since: '0.1.0',
   stability: 'experimental',
   switchable: true,
-  uses: ['membership', 'governance', 'awards', 'communications', 'public-site'],
+  uses: ['membership', 'governance', 'awards', 'communications', 'public-site', 'reports'],
 
   // Part 6. An election copies what it needs when it is scheduled, so a change never moves one running.
   settings: defineSettings('elections', {
@@ -102,6 +102,9 @@ export default defineModule({
     'elections.method': ['stv', 'plurality', 'approval', 'motion'].map(file => ({ id: `elections.${file}`, file })),
     'core.record-resolver': ['election', 'contest', 'nomination', 'result'].map(file => ({ id: `elections.${file}`, file })),
     'core.count': [{ id: 'elections.mine', file: 'mine' }],
+    // EL-33: turnout for Reports; a row under the minimum group is refused whole.
+    'core.measure': ['ballots-cast', 'eligible-voters', 'turnout'].map(file => ({ id: `elections.${file}`, file })),
+    'reports.key': [{ id: 'elections.election', file: 'election' }],
     // Part 5: all transactional, to members by email and inbox; more types land with their stories.
     'core.notification-type': [{
       id: 'elections.voting-extended',
