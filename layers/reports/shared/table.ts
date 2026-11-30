@@ -156,3 +156,9 @@ export function layOut(columns: ReportColumn[], answers: Answers, how: LayOut): 
 
   return { columns: marked, groups, rows, totals, hidden: marked.filter(c => !c.shown).length }
 }
+
+/** A committee-year key (its first day) as people write it: 2026/27, or 2026 for a calendar year. */
+export function committeeYearLabel(key: string): string {
+  const start = Number(key.slice(0, 4)) // not-policy: the year in YYYY-MM-DD
+  return key.slice(5) === '01-01' ? String(start) : `${start}/${String((start + 1) % 100).padStart(2, '0')}` // not-policy: two-digit year
+}
