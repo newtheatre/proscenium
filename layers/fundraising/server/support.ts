@@ -2,7 +2,7 @@
 // campaign's own page with its progress and the names of donors who chose to be named. Drafts and
 // archived campaigns are not public.
 import { all, first, refuse, useSetting } from '#kit'
-import { getCampaign, RAISED, type Campaign } from './campaigns'
+import { getCampaign, giftAidRate, raisedSql, type Campaign } from './campaigns'
 import { offeredFunds, type OfferedFund } from './giving'
 import { publicSponsors, type PublicSponsor } from './sponsors'
 
@@ -70,7 +70,7 @@ export interface OpenCampaign { slug: string, title: string, summary: string, pr
 export async function openCampaigns(productionId?: string): Promise<OpenCampaign[]> {
   const tied = productionId === undefined ? '' : 'AND c.production_id = ?'
   const rows = await all<{ slug: string, title: string, summary: string, showTotal: number, raisedMinor: number, targetMinor: number | null, currency: string }>(
-    `SELECT c.slug, c.title, c.summary, c.show_total AS showTotal, ${RAISED} AS raisedMinor, c.target_minor AS targetMinor, c.currency
+    `SELECT c.slug, c.title, c.summary, c.show_total AS showTotal, ${raisedSql(await giftAidRate())} AS raisedMinor, c.target_minor AS targetMinor, c.currency
       FROM fundraising_campaigns c WHERE c.state = 'open' ${tied} ORDER BY c.opens_at DESC`, ...(productionId === undefined ? [] : [productionId]))
   return rows.map(({ showTotal, raisedMinor, targetMinor, currency, ...c }) => ({ ...c, progress: showTotal ? { raisedMinor, targetMinor, currency } : null }))
 }
