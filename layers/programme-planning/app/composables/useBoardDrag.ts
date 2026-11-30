@@ -1,7 +1,7 @@
-// The board's drag and drop (PP-04, PP-12): a tray entry dropped on a space is placed or pencilled, a
-// draft placement or a pencil dropped is moved, each through the board's own writes and version.
+// The board's drag and drop (PP-04, PP-12, PP-18): a tray entry dropped on a space is placed or pencilled,
+// or on a show asks to join its line-up; a draft placement or a pencil dropped is moved, through the board's writes.
 import type { BoardDay, PlaceTarget } from '../../shared/board'
-import { dropStart, readDragKey, readDropKey, readSlotKey, writeFor, type Dragged } from '../utils/boardDrop'
+import { dropStart, readBlockKey, readDragKey, readDropKey, readSlotKey, writeFor, type Dragged } from '../utils/boardDrop'
 
 interface Rect { top: number }
 export interface DragEnd {
@@ -14,8 +14,16 @@ export interface DragEnd {
 }
 interface Writes { send: (path: string, method: 'POST' | 'PATCH', body: Record<string, unknown>, done: string) => Promise<boolean> }
 
-export function useBoardDrag(day: () => BoardDay | null, targetOf: (dragged: Dragged) => PlaceTarget | null, writes: Writes) {
+type Join = (entry: { id: string, title: string }, performanceId: string) => void
+
+export function useBoardDrag(day: () => BoardDay | null, targetOf: (dragged: Dragged) => PlaceTarget | null, writes: Writes, join: Join) {
   const { t } = useT()
+
+  // PP-18: an accepted entry dropped on a show is offered its line-up, confirmed in the dialogue.
+  function ontoBlock(dragged: Dragged, performanceId: string): undefined {
+    const target = dragged.kind === 'entry' ? targetOf(dragged) : null
+    if (target) join({ id: dragged.id, title: target.title }, performanceId)
+  }
 
   // P4: an accepted entry dropped on a slot's band gets one draft at each of the slot's times.
   function ontoSlot(dragged: Dragged, slotId: string): Promise<boolean> | undefined {
@@ -41,6 +49,8 @@ export function useBoardDrag(day: () => BoardDay | null, targetOf: (dragged: Dra
     if (event.canceled || !dragged) return
     const slotId = readSlotKey(event.operation.target?.id)
     if (slotId) return ontoSlot(dragged, slotId)
+    const performanceId = readBlockKey(event.operation.target?.id)
+    if (performanceId) return ontoBlock(dragged, performanceId)
     const spaceId = readDropKey(event.operation.target?.id)
     return spaceId ? ontoSpace(event, dragged, spaceId) : undefined
   }

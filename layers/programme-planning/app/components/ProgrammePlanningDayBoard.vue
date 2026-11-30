@@ -179,6 +179,7 @@ const placed = computed(() => columns.value.reduce((n, c) => n + c.blocks.filter
               :key="b.key"
               :movable="b.movable"
               :pencil="b.pencil"
+              :host="!!movable && b.mine && !b.pencil"
               class="absolute inset-x-1 overflow-hidden"
               :class="b.mine ? 'z-[2]' : 'z-[1] opacity-80'"
               :style="{ top: `${b.top}px`, height: `${b.height}px` }"

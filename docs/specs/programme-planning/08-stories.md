@@ -202,7 +202,8 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - **On the board.** A host's block says how many of the plan's acts it holds, and its row in "Placed on this day" names them, each with "Take <act> out of the line-up" (`DELETE .../line-ups/<item>`), which removes the core item and the placement together (I-12).
 - **Going with the host.** Removing a draft host removes its acts' placement rows, and core's items go with the performance. Withdrawing an act takes it out of every line-up it was in, even a scheduled host's.
 - **Kept apart.** Line-up rows are left out of everything read one row per performance: moving and removing placements, publishing's drafts, warnings and the board's own blocks.
-- **Not yet:** dropping an entry on a block to add it (after the Season view work lands, it shares the drag code); the notice naming the host and the act's place (N7), so line-up placements are not told yet; pencilling a candidate into a line-up (`line_up_of`).
+- **By pointer.** An accepted entry dragged from the tray onto one of this plan's shows in the Day view opens the line-up dialogue with that show chosen, so the programmer confirms before it joins the end of the line-up; the show is outlined while the entry is over it. A candidate, or a placement, dropped on a show does nothing there.
+- **Not yet:** pencilling a candidate into a line-up (`line_up_of`).
 
 ## As built: the Season view and placing in a slot, PP-17 and P4 (29 November 2026)
 
