@@ -28,6 +28,7 @@ import reservePost from '../../server/api/box-office/baskets/[id]/reserve.post'
 import checkoutPost from '../../server/api/box-office/baskets/[id]/checkout.post'
 import payPost from '../../server/api/box-office/baskets/[id]/pay.post'
 import checkPost from '../../server/api/box-office/baskets/[id]/check.post'
+import extendPost from '../../server/api/box-office/baskets/[id]/extend.post'
 import extrasGet from '../../server/api/box-office/baskets/[id]/extras/index.get'
 import extrasSummaryPost from '../../server/api/box-office/baskets/[id]/extras/summary.post'
 import basketReleasePost from '../../server/api/box-office/baskets/[id]/release.post'
@@ -211,6 +212,7 @@ export const handle = server({
   'POST /api/payments/till/summary': tillSummaryPost,
   'GET /api/payments/till/discounts': tillDiscountsGet,
   'GET /api/core/home': homeGet,
+  'POST /api/box-office/baskets/:id/extend': extendPost,
 })
 
 export const manager = person(['core.production.create', 'core.production.edit', 'core.performance.schedule', 'core.venue.manage', 'box-office.performance.manage', 'box-office.pricing.manage'])
