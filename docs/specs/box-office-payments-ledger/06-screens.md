@@ -115,6 +115,7 @@ What the door must get right:
 | Periods | `/console/finance/periods` | `finance.period.close` | The close checklist, close, reopen with a reason | First |
 | Production statement | `/console/finance/productions/<id>` | `finance.ledger.view` on that production | Income, fees and refunds for one production, for a visiting company's settlement | First |
 | Reconciliation | `/console/finance/reconcile` | `finance.ledger.view` | Clearing account balance against provider payouts, the latest payouts entered, and Record a payout for someone with `payments.provider.manage` | First: totals. Later: line matching |
+| VAT return | `/console/finance/vat` | `finance.ledger.view`; the download `finance.ledger.export` | VAT on sales and purchases by code for a range of days, every module's, with a CSV (part 12) | First (FIN-07) |
 | Export | on the Ledger (`/console/finance/ledger?export=1`; the old address redirects) | `finance.ledger.export` | CSV of postings for an accounting package, from an Export button on the Ledger | First |
 
 ## States every screen has

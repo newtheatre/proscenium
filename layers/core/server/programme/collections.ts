@@ -7,7 +7,7 @@ import { MINIMUM_CONTRAST, contrast, textOn } from '../../shared/colour'
 import { slugFrom } from './service'
 import { productionCards, type SeasonProduction } from './public-places'
 import type { PublicImage } from './media'
-import { fileUrl } from '../files/service'
+import { attachFile, detachFile, fileUrl } from '../files/service'
 
 export type CollectionState = 'draft' | 'published' | 'archived'
 
@@ -275,6 +275,20 @@ export async function collectionImage(id: string): Promise<PublicImage | null> {
     `SELECT id, alt_text, width, height FROM core_files WHERE owner_type = 'core.collection' AND owner_id = ? AND slot = ? AND state = 'ready' AND attached_at IS NOT NULL
       ORDER BY attached_at DESC LIMIT 1`, id, COLLECTION_IMAGE)
   return r ? { url: fileUrl(r.id), alt: r.alt_text ?? '', width: r.width, height: r.height } : null
+}
+
+/** Puts an uploaded, checked and described image to use on the collection, setting the old one aside. */
+export async function useCollectionImage(unit: UnitView, id: string, fileId: string): Promise<void> {
+  await attachFile(unit, fileId, { slot: COLLECTION_IMAGE, ownerType: 'core.collection', ownerId: id })
+  unit.audit({ action: 'update', record: record(id), detail: { image: 'set' } })
+}
+
+/** Takes the collection's image off; it can be put back while core keeps it. */
+export async function removeCollectionImage(unit: UnitView, id: string): Promise<void> {
+  const current = await first<{ id: string }>('SELECT id FROM core_files WHERE owner_type = \'core.collection\' AND owner_id = ? AND slot = ? AND state = \'ready\' AND attached_at IS NOT NULL', id, COLLECTION_IMAGE)
+  if (!current) refuse('core.collection.no-image', 'This collection has no image.', { status: 409 })
+  await detachFile(unit, current!.id)
+  unit.audit({ action: 'update', record: record(id), detail: { image: 'removed' } })
 }
 
 /** A production made earlier in this unit joins collections: CL1 on the statement, with its season as given. */

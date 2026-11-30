@@ -1,9 +1,10 @@
 // Crew calls and their sign-up questions (FH-49): CC1 refuses a volunteer's sign-up until they have
-// answered, and only warns a manager who assigns them; CC2's one response each is the form's; shifts
+// answered, and only warns a manager who assigns them; CC2's one response each is the form's, and its
+// questions close and reopen with the call; shifts
 // for the season's performances join the call; and the call moves through its four states.
 import { beforeAll, describe, expect, it } from 'vitest'
 import { createUnit, newId, type Actor } from '#kit'
-import { addResponse } from '#modules/forms'
+import { addResponse, slotForms } from '#modules/forms'
 import { inContext, person, rows, setModule } from '../../../../tests/integration/helpers'
 import { OPEN, account, definition, form, publish, question, ready as formsReady, req as forms } from '../../../forms/tests/integration/stage'
 import { duty, performance, ready, req, shift, shiftRow, volunteer, type Person } from './stage'
@@ -101,6 +102,28 @@ describe('crew-questions-before-sign-up', () => {
     expect((await req('POST', `/api/front-of-house/crew-calls/${callId}/state`, { to: 'open' }, crewManager)).status).toBe(200)
     expect((await req('POST', `/api/front-of-house/crew-calls/${callId}/state`, { to: 'closed' }, crewManager)).status).toBe(200)
     expect((await req('POST', `/api/front-of-house/shifts/${await callShift(callId)}/sign-up`, {}, volunteer())).body.state).toBe('confirmed')
+  })
+})
+
+describe('crew-questions-close-with-the-call', () => {
+  const stateFor = async (who: Person, callId: string) => (await inContext(() => slotForms(SLOT, callId, actorOf(who)), actorOf(who))).forms[0]?.state
+
+  it('shuts the questions when the call closes, and opens them again when it reopens', async () => {
+    const callId = await crewCall()
+    const formId = await questions(callId)
+    expect((await req('POST', `/api/front-of-house/crew-calls/${callId}/state`, { to: 'open' }, crewManager)).status).toBe(200)
+    const val = volunteer()
+    await account(val)
+    expect(await stateFor(val, callId)).toBe('open')
+
+    expect((await req('POST', `/api/front-of-house/crew-calls/${callId}/state`, { to: 'closed' }, crewManager)).status).toBe(200)
+    expect(await stateFor(val, callId)).toBe('closed')
+    await expect(answer(val, callId, formId)).rejects.toMatchObject({ code: 'forms.link.closed' })
+
+    expect((await req('POST', `/api/front-of-house/crew-calls/${callId}/state`, { to: 'open' }, crewManager)).status).toBe(200)
+    expect(await stateFor(val, callId)).toBe('open')
+    await answer(val, callId, formId)
+    expect((await req('GET', `/api/front-of-house/crew-calls/${callId}/mine`, undefined, val)).body).toMatchObject({ answered: true })
   })
 })
 

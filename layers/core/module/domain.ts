@@ -6,6 +6,7 @@ import { ability, call, code, defineAbilities, defineFacts, defineRecords, defin
 import type { SettingRule } from '#kit'
 import { parseDuration } from '#kit/duration'
 import { LATECOMER_RULES } from '../shared/latecomers'
+import { VIDEO_HOSTS } from '../shared/video'
 import { BRAND_FONT_IDS } from '../shared/brand-fonts'
 
 const organisation = 'core.organisation.edit'
@@ -54,6 +55,8 @@ export const settings = defineSettings('core', {
   'brand.credit-line': setting.boolean({ default: true, change: branding, audience: 'public' }),
   // Programme (part 6). The other programme settings arrive with the screens they shape.
   'programme.credits-public': setting.boolean({ default: true, change: programmeConfigure, audience: 'public', onChange: 'confirm' }),
+  // C-64 (VL1, VL5): the hosts whose players may show on public pages. Shared with Training's lesson videos.
+  'video.player-hosts': setting.list({ of: 'choice', default: ['youtube', 'vimeo'], options: [...VIDEO_HOSTS], change: programmeConfigure, audience: 'public' }),
   'programme.doors-before': setting.duration({ default: '30m', min: '0m', max: '3h', change: programmeConfigure, audience: 'public' }),
   'programme.default-running-time': setting.duration({ default: '2h', min: '10m', max: '8h', change: programmeConfigure }),
   // A performance's defaults (run presets concept, Matt 2026-11-17). Each is the theatre's; a space or

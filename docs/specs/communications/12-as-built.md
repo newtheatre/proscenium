@@ -80,3 +80,20 @@ What the code does, slice by slice, where it adds to or differs from parts 1 to 
 - **Still to come.** The image block, the health checks for a stuck campaign, the change-impact line, and the question a source answers about one account.
 
 Integration tests: `layers/box-office/tests/integration/ticket-holders.test.ts`. Browser test: the Messages tab in `tests/e2e/communications-notices.spec.ts`.
+
+## Health checks and the change-impact line (COM-23), 30 November 2026
+
+- **Three checks on the Admin overview.** `communications.campaigns-stuck` fails when a notice or campaign is preparing or sending and neither it nor any of its recipients has changed for longer than `communications.engine.stuck-after`; it names up to ten and links to Notices. `communications.lists` warns about an active consent list that people join (open or staff-only) with no consent wording, and an active automatic list whose source's module is off or gone; it links to Lists. `communications.confirmations` fails when, of the sign-up confirmation emails from the last seven days, at least three were sent and more than half failed or bounced; it links to Admin > Email. The week and the floor of three are fixed, not settings: they decide when a signal is worth showing, not anything a person does.
+- **The line before a change to a performance.** Before a performance is cancelled, rescheduled or moved, core's confirmation says how many notices about that performance are scheduled, preparing, sending or paused: "1 notice about this performance is still to go out as written. Check its wording, or cancel it." A notice about the production is not counted, since its words do not name the performance. It warns and never refuses.
+- **Still to come.** The image block and the question a source answers about one account (the next section).
+
+Integration tests: `layers/communications/tests/integration/health.test.ts`.
+
+## Automatic lists in My account (COM-29, S12, S13), 30 November 2026
+
+- **The question a source answers about one account.** The audience-source contract gains an optional `includes(params, accountId)`. Sources built with `accountsSource` (members, role holders, ability holders, a production's team) answer it from the same list they page; a list's subscribers and Box office's two ticket-holder sources answer it with one query. A source without it, such as Fundraising's donors today, is walked page by page, at most 40 pages (20,000 people); past that the list is not shown.
+- **What My account shows.** Each active automatic list on a side the person has, whose source is on and chooses them, appears among their lists with "You are on this list because of who you are, not because you joined. Turn it off to stop receiving it." and a switch. A list whose source is gone, or that does not choose them, is not shown.
+- **Opting out and back in.** Off writes the unsubscribed row and a withdrawn record, as before. On, for an automatic list, removes that row and writes a granted record from the account, so the source alone decides again. Joining an automatic list any other way is still refused.
+- **Still to come.** The image block.
+
+Integration tests: `layers/communications/tests/integration/mine.test.ts` (automatic lists, the walk), `layers/box-office/tests/integration/ticket-holders.test.ts` (`includes`).

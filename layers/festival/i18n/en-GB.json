@@ -307,8 +307,6 @@
   "festival.works.moved.withdrawn": "{title} is withdrawn.",
   "festival.works.deleted": "{title} is deleted.",
   "festival.works.image-used": "The image is on {title}.",
-  "festival.works.image-refused": "The image could not be used. Try a PNG, JPEG or WebP file.",
-  "festival.works.image-slow": "The image is taking a while to check. Try again in a minute.",
   "festival.works.image-removed": "The image is removed from {title}.",
   "festival.works.state.draft": "Draft",
   "festival.works.state.shown": "Shown",

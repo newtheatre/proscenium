@@ -1,7 +1,6 @@
 // A production's works for the console (C3, FE-10): the list and every change to it, each change
 // read back at once. A refused change is shown as a toast; the forms show their own.
 import type { ExhibitionSettings, Work, WorkFields, WorksView, WorkState } from '../../shared/works'
-import { useDescribedUpload } from './useDescribedUpload'
 
 export async function useFestivalWorks(productionId: string) {
   const { $api } = useNuxtApp()

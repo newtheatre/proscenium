@@ -1,7 +1,7 @@
 // A list's subscribers (part 4): accounts and addresses with a subscribed row, on the list's side.
 // Paged by row id, so a snapshot taken page by page is stable; a set-aside row is nobody's.
 import { sql } from 'drizzle-orm'
-import { useDb } from '#kit'
+import { inAccountScope, useDb } from '#kit'
 import type { AudienceSource, AudienceSubject } from '../../points/audience-source'
 import { listById } from '../../lists'
 
@@ -26,5 +26,8 @@ export default {
     const taken = rows.slice(0, PAGE)
     const subjects: AudienceSubject[] = taken.map(r => r.account_id ? { accountId: r.account_id } : { email: r.email! })
     return { subjects, next: rows.length > PAGE ? taken.at(-1)!.id : null }
+  },
+  async includes(params, accountId) {
+    return (await useDb().all(sql`SELECT 1 FROM communications_subscriptions WHERE ${subscribed(params.list)} AND ${inAccountScope('account_id', accountId)} LIMIT 1`)).length > 0
   },
 } satisfies AudienceSource

@@ -84,6 +84,11 @@ describe('ticket holders as an audience source (N7)', () => {
     expect(await inContext(() => production.count({ production: first.productionId }))).toBe(3)
     const page = await inContext(() => production.page({ production: first.productionId }, [ada.accountId, ben.accountId, later.accountId].sort()[0]!))
     expect(page.subjects).toHaveLength(2)
+
+    expect(await inContext(() => performance.includes!({ performance: first.performanceId }, ada.accountId))).toBe(true)
+    expect(await inContext(() => performance.includes!({ performance: first.performanceId }, gone.accountId))).toBe(false)
+    expect(await inContext(() => performance.includes!({ performance: first.performanceId }, later.accountId))).toBe(false)
+    expect(await inContext(() => production.includes!({ production: first.productionId }, later.accountId))).toBe(true)
   })
 })
 

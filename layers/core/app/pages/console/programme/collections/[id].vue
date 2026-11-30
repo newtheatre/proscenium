@@ -6,7 +6,7 @@ import type { DropdownMenuItem } from '@nuxt/ui'
 // productions (CL1). Publishing needs a production; going back to draft, that none is published.
 type State = 'draft' | 'published' | 'archived'
 interface Member { id: string, title: string, state: string, seasonId: string | null, firstStartsAt: number | null, lastEndsAt: number | null, sort: number }
-interface Collection { id: string, slug: string, name: string, summary: string | null, description: string | null, colour: string, seasonId: string | null, season: string | null, state: State, productions: number, members: Member[] }
+interface Collection { id: string, slug: string, name: string, summary: string | null, description: string | null, colour: string, seasonId: string | null, season: string | null, state: State, productions: number, members: Member[], image: { url: string, alt: string } | null }
 interface Season { id: string, name: string, state: State }
 interface Choice { id: string, label: string }
 
@@ -365,6 +365,10 @@ const describeMember = (m: Member) => [
             />
           </template>
         </PageSection>
+        <CollectionImage
+          :collection="collection"
+          @changed="refresh()"
+        />
       </template>
     </PageRecord>
   </DataBoundary>

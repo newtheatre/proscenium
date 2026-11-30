@@ -27,6 +27,8 @@ interface Performance {
   cancelNote: string | null
   access: { termId: string, detail: string | null }[]
   effectsOff: string[]
+  videoUrl: string | null
+  videoKind: 'live' | 'recording' | null
 }
 interface Option { id: string, label: string, retired: boolean }
 interface Run { id: string, total: number, done: number, state: 'running' | 'stopped' | 'done' | 'removing' | 'removed', stopReason: string | null, scheduled: boolean }
@@ -261,6 +263,8 @@ async function cancel() {
 
 // The line-up and credits for one date (C-61)
 const lineUpFor = ref<Performance | null>(null)
+const videoFor = ref<Performance | null>(null)
+const videoOpen = computed({ get: () => !!videoFor.value, set: (v) => { if (!v) videoFor.value = null } })
 const lineUpOpen = computed({ get: () => !!lineUpFor.value, set: (v) => { if (!v) lineUpFor.value = null } })
 
 // Access features
@@ -554,6 +558,7 @@ function actions(p: Performance) {
     if (inRun) items.push({ label: 'Edit the run', icon: 'i-lucide-calendar-range', onSelect: () => startEditRun(inRun) })
   }
   items.push({ label: 'Line-up and credits', icon: 'i-lucide-list-ordered', onSelect: () => { lineUpFor.value = p } })
+  if (p.state !== 'cancelled') items.push({ label: t('core.video.menu'), icon: 'i-lucide-video', onSelect: () => { videoFor.value = p } })
   if (p.state === 'scheduled') items.push({ label: 'Cancel', icon: 'i-lucide-calendar-x', color: 'error' as const, onSelect: () => startCancel(p) })
   if (p.state === 'cancelled' && p.startsAt > Date.now()) items.push({ label: 'Reinstate', icon: 'i-lucide-undo-2', onSelect: () => reinstate(p) })
   if (p.state === 'draft') items.push({ label: 'Delete', icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => remove(p) })
@@ -1169,5 +1174,10 @@ function actions(p: Performance) {
         />
       </template>
     </USlideover>
+    <PerformanceVideoDialog
+      v-model:open="videoOpen"
+      :performance="videoFor"
+      @changed="refresh()"
+    />
   </PageSection>
 </template>
