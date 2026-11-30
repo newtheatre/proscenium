@@ -1,5 +1,5 @@
 // What the Lists screens are sent (S6, S7): the shapes the list routes answer.
-import type { Basis, JoinMode, Side } from './codes'
+import type { Basis, JoinMode, Side, SubscriptionState } from './codes'
 
 export interface ListCounts { pending: number, subscribed: number, unsubscribed: number }
 
@@ -36,4 +36,25 @@ export interface SourceOption { key: string, label: string, side: Side | null, p
 /** The bases a list may have (part 3): an open audience list is always consent-based; existing-customer comes with mailings. */
 export function basesFor(side: Side): Basis[] {
   return side === 'members' ? ['consent', 'membership'] : ['consent']
+}
+
+/** S15: what a manage link shows. Never a name or an address. */
+export interface ManageView {
+  list: string
+  side: Side
+  state: SubscriptionState
+}
+
+/** One line on the preferences page. */
+export interface PreferenceLine {
+  listId: string
+  name: string
+  description: string | null
+  wording: string | null
+  on: boolean
+}
+
+export interface PreferencesView {
+  side: Side
+  lists: PreferenceLine[]
 }
