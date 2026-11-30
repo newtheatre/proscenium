@@ -187,8 +187,8 @@ const lineDescription = (l: BillView['lines'][number]) => [
     <InvoicingBillPaymentDialog
       v-if="data?.pay"
       v-model:open="paying"
-      :bill-id="data.bill.id"
-      :name="data.bill.billToName"
+      :path="`/api/invoicing/bills/${data.bill.id}/pay`"
+      :help="t('invoicing.screens.bill-payment.help', { name: data.bill.billToName, amount: text.money(data.bill.totalMinor - data.bill.allocatedMinor, data.bill.currency) })"
       :owed-minor="data.bill.totalMinor - data.bill.allocatedMinor"
       :currency="data.bill.currency"
       :methods="data.pay.methods"

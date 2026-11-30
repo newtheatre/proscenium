@@ -1,6 +1,6 @@
-<!-- One invoice (wireframe S2). A draft opens in its editor, with Issue beside it and Delete in the
-     menu. An issued one shows who it is to, its lines, what has been paid and when, and Record a
-     payment while anything is owed. -->
+<!-- One invoice or credit note (wireframe S2). A draft opens in its editor, with Issue beside it and
+     Delete in the menu. An issued one shows who it is to, its lines, what has been paid and when, and
+     Record a payment while anything is owed; a credit note offers to give back what is left (IE-16). -->
 <script setup lang="ts">
 import type { DraftChoices } from '../../../../composables/useDraftLines'
 import type { DraftBody, SavedLine } from '../../../../composables/useInvoiceDraft'
@@ -50,6 +50,12 @@ interface InvoiceView {
   creditableMinor: number
   creditNotes: { id: string, number: string, totalMinor: number, issueOn: string }[]
   credits: { id: string, number: string } | null
+  giveBack: {
+    leftMinor: number
+    cards: { partId: string, refundableMinor: number, at: number }[]
+    methods: ('bank-transfer' | 'cheque' | 'theatre-card' | 'petty-cash' | 'parent-body')[]
+    payee: { held: boolean, initial: string | null, lastDigits: string | null } | null
+  } | null
 }
 
 const route = useRoute()
@@ -76,6 +82,22 @@ const issuing = ref(false)
 const paying = ref(false)
 const crediting = ref(false)
 const writingOff = ref(false)
+const givingBack = ref(false)
+const back = computed(() => data.value?.giveBack?.leftMinor ? data.value.giveBack : null)
+const card = computed(() => back.value?.cards[0] ?? null)
+
+async function refundCard() {
+  const amount = Math.min(back.value!.leftMinor, card.value!.refundableMinor)
+  if (!await confirm({ verb: t('invoicing.screens.give-back.refund'), thing: money(amount), consequence: t('invoicing.screens.give-back.refund-consequence') })) return
+  try {
+    const asked = await $api<{ state: 'requested' | 'approved' }>(`/api/invoicing/invoices/${id.value}/refund`, { method: 'POST', headers: { 'idempotency-key': crypto.randomUUID() }, body: { partId: card.value!.partId, amountMinor: amount } })
+    await done(t(`invoicing.screens.give-back.refund-${asked.state}`))
+  }
+  catch (e) {
+    const refusal = toRefusal(e)
+    toast.add({ title: refusal.reason, description: refusal.remedy, color: 'error' })
+  }
+}
 
 async function save(body: DraftBody) {
   await $api(`/api/invoicing/invoices/${id.value}`, { method: 'PUT', body: { ...body, version: invoice.value!.version } })
@@ -117,6 +139,8 @@ const actions = computed(() => [
   ...(data.value?.canIssue ? [{ label: t('invoicing.screens.issue.title'), icon: 'i-lucide-send', onSelect: () => { issuing.value = true } }] : []),
   ...(data.value?.canRecordPayment ? [{ label: t('invoicing.screens.payment.title'), icon: 'i-lucide-banknote', onSelect: () => { paying.value = true } }] : []),
   ...(data.value?.canCredit ? [{ label: t('invoicing.screens.credit.title'), icon: 'i-lucide-receipt', onSelect: () => { crediting.value = true } }] : []),
+  ...(card.value ? [{ label: t('invoicing.screens.give-back.refund'), icon: 'i-lucide-credit-card', onSelect: refundCard }] : []),
+  ...(back.value?.methods.length ? [{ label: t('invoicing.screens.give-back.title'), icon: 'i-lucide-banknote', onSelect: () => { givingBack.value = true } }] : []),
 ])
 const everSent = computed(() => !!data.value?.sends.some(s => s.step === 'sent'))
 const menu = computed(() => [
@@ -278,6 +302,17 @@ const lineDescription = (l: InvoiceView['lines'][number]) => [
       :creditable-minor="data.creditableMinor"
       :currency="invoice.currency"
       @credited="made => done(t('invoicing.screens.credit.done', { number: made.number }))"
+    />
+    <InvoicingBillPaymentDialog
+      v-if="invoice && back?.methods.length"
+      v-model:open="givingBack"
+      :path="`/api/invoicing/invoices/${invoice.id}/give-back`"
+      :help="t('invoicing.screens.give-back.help', { name: invoice.billToName, amount: money(back.leftMinor) })"
+      :owed-minor="back.leftMinor"
+      :currency="invoice.currency"
+      :methods="back.methods"
+      :payee="back.payee"
+      @recorded="done(t('invoicing.screens.give-back.done'))"
     />
     <InvoicingWriteOffDialog
       v-if="invoice && data?.canWriteOff"
