@@ -1,5 +1,5 @@
 <!-- FE-26: the festival on a festival act's engagement page, for the act's contacts and for staff:
-     the festival's days, the act's own slots, the visitor information and the public timetable. -->
+     the festival's days, the act's own slots, the visitor information, the map and the public timetable. -->
 <script setup lang="ts">
 import type { EngagementInformation } from '../../shared/information'
 
@@ -47,6 +47,10 @@ const days = computed(() => (props.data?.days ?? []).map(d => d.label ? t('festi
     <MarkdownText
       v-if="data.info"
       :text="data.info"
+    />
+    <FestivalMapImage
+      v-if="data.map"
+      :map="data.map"
     />
     <UButton
       v-if="data.announced"
