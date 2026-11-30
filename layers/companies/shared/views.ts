@@ -203,6 +203,10 @@ export interface SettlementVersion {
   lines: SettlementLineRow[]
   payments: SettlementPaymentRow[]
   outstandingMinor: number
+  /** What is left goes to the company (true) or comes from it (false), counting payments against earlier versions (S10). */
+  paysOut: boolean
+  /** The approved version this one corrects (S10), if it is a correction. */
+  corrects: number | null
   canApprove: boolean
   canRecordPayment: boolean
 }
