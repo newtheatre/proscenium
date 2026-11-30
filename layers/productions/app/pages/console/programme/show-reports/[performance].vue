@@ -1,4 +1,5 @@
-<!-- A performance's show report in the console (S6). Core has no performance page, so the report has its own. -->
+<!-- A performance's show report in the console (S6), reached from the Show reports lists; the performance's
+     own page shows the same report in its Show report tab. -->
 <script setup lang="ts">
 const { t } = useT()
 const route = useRoute()

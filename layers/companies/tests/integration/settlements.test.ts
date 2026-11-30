@@ -196,3 +196,70 @@ describe('paying (CO-34, M4, S9)', () => {
     expect(await rows('SELECT state FROM companies_settlements WHERE id = ?', settlementId)).toEqual([{ state: 'paid' }])
   })
 })
+
+describe('correcting (CO-36, S10)', () => {
+  const approve = async (s: Awaited<ReturnType<typeof stage>>, settlementId: string, balanceMinor: number) => {
+    await req(preparer, 'POST', `${s.base}/${settlementId}/propose`, {})
+    await req(s.contact, 'POST', `${s.base}/${settlementId}/answer`, { answer: 'agreed', balanceMinor })
+    expect((await req(approver, 'POST', `/api/companies/settlements/${settlementId}/approve`, { balanceMinor })).status).toBe(200)
+  }
+  const pay = (id: string, amountMinor: number, outstandingMinor: number) => req(approver, 'POST', `/api/companies/settlements/${id}/payments`, { amountMinor, method: 'bank-transfer', reference: 'BACS', outstandingMinor })
+  const postings = (ids: string[]) => rows<{ source_id: string, kind: string, account: string, n: number }>(`SELECT p.source_id, p.kind, a.system_key AS account, sum(e.amount_minor) AS n
+    FROM finance_postings p JOIN finance_entries e ON e.posting_id = p.id JOIN finance_accounts a ON a.id = e.account_id
+    WHERE p.source_id IN (SELECT value FROM json_each(?)) AND p.kind <> 'payout' GROUP BY p.id, a.system_key ORDER BY p.posted_at, p.reverses_id IS NOT NULL, a.system_key`, JSON.stringify(ids))
+
+  it('reverses the old posting and posts the new, the payments made counting towards it (correction-reverses)', async () => {
+    const s = await stage({ dealType: 'guarantee', guaranteeMinor: 30_000 })
+    const first = (await prepared(s)).settlementId
+    await approve(s, first, 30_000)
+    expect((await pay(first, 10_000, 30_000)).status).toBe(200)
+    expect((await req(preparer, 'POST', s.base, {})).body.code).toBe('companies.settlement.final')
+
+    const second = (await prepared(s, { correctionReason: 'The guarantee was agreed lower', adjustments: [{ label: 'Agreed reduction', amountMinor: -5000 }] })).settlementId
+    const page = (await req(approver, 'GET', s.base)).body
+    expect(page.versions.map((v: { version: number, state: string, corrects: number | null }) => [v.version, v.state, v.corrects])).toEqual([[2, 'draft', 1], [1, 'superseded', null]])
+    await approve(s, second, 25_000)
+
+    const ledger = await postings([first, second])
+    expect(ledger.filter(r => r.source_id === first).map(r => [r.kind, r.account, r.n])).toEqual([
+      ['recognition', 'companies.company-share', 30_000], ['recognition', 'companies.payable', -30_000],
+      ['correction', 'companies.company-share', -30_000], ['correction', 'companies.payable', 30_000],
+    ])
+    const net = new Map<string, number>()
+    for (const r of ledger) net.set(r.account, (net.get(r.account) ?? 0) + r.n)
+    expect(Object.fromEntries(net)).toEqual(Object.fromEntries(ledger.filter(r => r.source_id === second).map(r => [r.account, r.n])))
+
+    const live = (await req(approver, 'GET', s.base)).body.versions[0]
+    expect(live).toMatchObject({ version: 2, state: 'approved', outstandingMinor: 15_000, paysOut: true, payments: [{ amountMinor: 10_000 }] })
+    expect((await pay(second, 15_000, 15_000)).body.paid).toBe(true)
+    expect(await rows('SELECT state FROM companies_engagements WHERE id = ?', s.engagementId)).toEqual([{ state: 'settled' }])
+  })
+
+  it('reopens a settled engagement, and the company pays back what it was overpaid', async () => {
+    const s = await stage({ dealType: 'guarantee', guaranteeMinor: 30_000 })
+    const first = (await prepared(s)).settlementId
+    await approve(s, first, 30_000)
+    expect((await pay(first, 30_000, 30_000)).body.paid).toBe(true)
+    const second = (await prepared(s, { correctionReason: 'Overpaid', adjustments: [{ label: 'Overpaid', amountMinor: -5000 }] })).settlementId
+    expect(await rows('SELECT state FROM companies_engagements WHERE id = ?', s.engagementId)).toEqual([{ state: 'completed' }])
+    await approve(s, second, 25_000)
+    expect((await req(approver, 'GET', s.base)).body.versions[0]).toMatchObject({ outstandingMinor: 5000, paysOut: false })
+    const back = await pay(second, 5000, 5000)
+    expect(back.body.paid).toBe(true)
+    expect(await rows('SELECT direction FROM companies_settlement_payments WHERE id = ?', back.body.paymentId)).toEqual([{ direction: 'in' }])
+    expect(await rows('SELECT state FROM companies_engagements WHERE id = ?', s.engagementId)).toEqual([{ state: 'settled' }])
+  })
+
+  it('leaves a correction to Invoices while it is on', async () => {
+    const s = await stage({ dealType: 'none' })
+    const first = (await prepared(s)).settlementId
+    await approve(s, first, 0)
+    await setModule('invoicing', true)
+    try {
+      expect((await req(preparer, 'POST', s.base, { correctionReason: 'Wrong' })).body.code).toBe('companies.settlement.invoiced')
+    }
+    finally {
+      await setModule('invoicing', false)
+    }
+  })
+})
