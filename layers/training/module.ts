@@ -116,6 +116,12 @@ export default defineModule({
     'practice-open': factDecl({ on: 'core.practice-scenario', defaults: ['core.practice.use'] }),
   }),
 
+  // Part 6's preset mappings: members, and anyone on a rota (TR-53), may take courses and book places.
+  factOffers: {
+    'core.member': ['training.course.view', 'training.place.book'],
+    'front-of-house.rostered': ['training.course.view', 'training.place.book'],
+  },
+
   tables,
 
   jobs: {

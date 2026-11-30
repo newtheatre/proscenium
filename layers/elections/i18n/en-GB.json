@@ -295,6 +295,7 @@
   "elections.results.title": "Results",
   "elections.results.state": "Results",
   "elections.results.turnout": "Voted",
+  "elections.results.former-candidate": "Former candidate",
   "elections.results.eligible": "Entitled to vote",
   "elections.results.carried": "Carried",
   "elections.results.not-carried": "Not carried",
@@ -466,5 +467,7 @@
   "elections.mine.voted": "Where you have voted",
   "elections.mine.voted-help": "Which elections you voted in, never how.",
   "elections.mine.voted-online": "Voted online",
-  "elections.mine.voted-in-person": "Voted in person"
+  "elections.mine.voted-in-person": "Voted in person",
+  "elections.on-register.staff": "This person is on the register of an election that is not yet final. Their erasure runs once it is final, so turnout cannot change under the count.",
+  "elections.on-register.person": "You are on the register of an election that is not yet final. Your account will be erased once its results are final."
 }

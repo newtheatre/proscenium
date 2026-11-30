@@ -40,6 +40,7 @@ Defaults are proposals for the workshops; none is NNT policy until confirmed (pa
 | `companies.settlement.prepare` | `companies.engagement` | normal |  | `settlement.view`; `finance.ledger.view` on the production | Make, change and propose settlement drafts; answer queries | `finance-officer` |
 | `companies.settlement.approve` | `companies.settlement` | privileged | refuses | `settlement.view` | Approve a settlement; never one you prepared (S7) | `finance-officer`, `owner` |
 | `companies.settlement.record-payment` | `companies.settlement` | privileged |  | `settlement.view` | Record money paid or received against a settlement while Invoices is off | `finance-officer` |
+| `companies.deposit.manage` | `companies.engagement` | privileged |  | `settlement.view` | Take a hire deposit, and give it back or keep it (M2, M3) | `finance-officer` |
 | `companies.settings.manage` | site-wide | privileged |  |  | Change the settings above | `administrator` (and `owner`, which holds everything) |
 | `companies.engagement.view-own` | `companies.engagement` | normal |  |  | A contact's view of their engagement | Fact `companies.contact-of` |
 | `companies.guest.name` | `companies.engagement` | normal |  | `engagement.view-own` | Name and withdraw guests before the deadline | Fact `companies.contact-of` |
