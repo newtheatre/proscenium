@@ -206,3 +206,9 @@ Training contributes `core.calendar-feed` as `training.sessions` (`server/contri
 - **Deviation.** The location is the space's name: spaces have no separate public name.
 
 `tests/integration/calendar-feed.test.ts` covers places, trainers, the waiting list, the window and both kinds of cancelling.
+
+## Quiz notices (TR-44, TR-45), 30 November 2026
+
+- **`training.quiz-locked`** (topic `training.records`, can be switched off) goes once, with the failed attempt that uses the last try, and says when the next try opens: the oldest failure counted plus `retry_after`, in the theatre's time zone.
+- **`training.quiz-allowance`** (cannot be switched off) goes when a trainer allows another try.
+- The quiz's state now also carries `oldestFailAt`, the time of the oldest failure still counted.

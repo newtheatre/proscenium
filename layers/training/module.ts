@@ -261,6 +261,37 @@ export default defineModule({
           action: 'See my training',
         },
       },
+    }, {
+      // TR-44: once, on the failure that uses the last try.
+      id: 'training.quiz-locked',
+      category: 'optional' as const,
+      side: 'members' as const,
+      channels: ['email' as const, 'inbox' as const],
+      topic: 'training.records',
+      link: '/members/training',
+      variables: { course: 'text' as const, quiz: 'text' as const, when: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: 'You can try {{ quiz }} again from {{ when }}',
+          body: 'You have used the tries **{{ quiz }}** on **{{ course }}** allows for now. You can try again from {{ when }}, or ask a trainer of the course for another try sooner.',
+          action: 'See my training',
+        },
+      },
+    }, {
+      // TR-45: the answer to the person's own request, so it cannot be switched off.
+      id: 'training.quiz-allowance',
+      category: 'transactional' as const,
+      side: 'members' as const,
+      channels: ['email' as const, 'inbox' as const],
+      link: '/members/training',
+      variables: { course: 'text' as const, quiz: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: 'You can try {{ quiz }} again now',
+          body: 'A trainer has given you another try at **{{ quiz }}** on **{{ course }}**. You can take it now.',
+          action: 'See my training',
+        },
+      },
     }, ...SESSION_NOTICES],
     'core.requirement': [{ id: 'training', file: 'training' }],
     'core.record-tab': [{ id: 'training.account', record: 'core.account', ability: 'training.record.view', component: 'TrainingAccountTab', order: 40 }],
