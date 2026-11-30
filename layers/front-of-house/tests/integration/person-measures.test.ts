@@ -17,7 +17,7 @@ const read = (id: string, query: PersonMeasureQuery, who: Actor = reader) => {
 const assign = (shiftId: string, accountId: string, state: string, minutes: number | null = null) =>
   rows('INSERT INTO front_of_house_assignments (id, shift_id, account_id, state, source, minutes_worked, created_at, updated_at) VALUES (?, ?, ?, ?, \'assigned\', ?, 0, 0)', newId('asg'), shiftId, accountId, state, minutes)
 const ours = (people: string[]) => (answer: Awaited<ReturnType<typeof read>>) =>
-  answer.state === 'ok' ? answer.rows.filter(r => people.includes(r.person)).sort((a, b) => a.value - b.value) : answer
+  answer.state === 'ok' ? answer.rows.filter(r => people.includes(r.person)).sort((a, b) => a.value - b.value || a.person.localeCompare(b.person)) : answer
 
 beforeAll(async () => {
   await ready()
@@ -45,9 +45,9 @@ describe('minutes and shifts worked per person (FH-54)', () => {
     setClock(show.startsAt)
     expect(people(await read('front-of-house.minutes-worked', { from: day, to: day }))).toEqual([{ person: ann, value: 150 }])
     setClock((row.ends_at as number) + MINUTE)
-    expect(people(await read('front-of-house.minutes-worked', { from: day, to: day }))).toEqual([{ person: ann, value: 150 }, { person: ben, value: length }].sort((a, b) => a.value - b.value))
+    expect(people(await read('front-of-house.minutes-worked', { from: day, to: day }))).toEqual([{ person: ann, value: 150 }, { person: ben, value: length }].sort((a, b) => a.value - b.value || a.person.localeCompare(b.person)))
     expect(people(await read('front-of-house.shifts-worked', { from: day, to: day, by: 'performance' })))
-      .toEqual([{ person: ann, value: 1, keys: { performance: show.id } }, { person: ben, value: 1, keys: { performance: show.id } }])
+      .toEqual([{ person: ann, value: 1, keys: { performance: show.id } }, { person: ben, value: 1, keys: { performance: show.id } }].sort((a, b) => a.person.localeCompare(b.person)))
     const [audit] = await rows<{ ability: string }>('SELECT ability FROM core_audit WHERE actor_account_id = ? AND action = \'read\'', reader.accountId!)
     expect(audit).toEqual({ ability: 'front-of-house.person-hours.read' })
 
