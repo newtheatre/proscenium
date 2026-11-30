@@ -80,6 +80,17 @@ describe('purposes (SP-07, SP-08)', () => {
     expect(await rows('SELECT state FROM spaces_purposes WHERE id = ?', p)).toEqual([{ state: 'retired' }])
   })
 
+  it('offers requirements to choose from, keeps those chosen, and names one its source no longer offers (rule P13)', async () => {
+    const roleId = newId('rol')
+    await rows('INSERT INTO core_roles (id, key, name, expiry_rule, created_at) VALUES (?, ?, ?, \'none\', 0)', roleId, `workshop-${roleId.slice(-6).toLowerCase()}`, 'Workshop crew')
+    const p = (await req('POST', '/api/spaces/purposes', { ...newPurpose, name: 'Set build', requirements: [`core.role:${roleId}`, 'training:gone'] })).body.purposeId
+    const listed = (await req('GET', '/api/spaces/purposes')).body
+    expect(listed.purposes.find((x: { id: string }) => x.id === p).requirements).toEqual([`core.role:${roleId}`, 'training:gone'])
+    expect(listed.requirementChoices.options).toContainEqual({ value: `core.role:${roleId}`, label: 'Holds the role Workshop crew' })
+    expect(listed.requirementChoices.options.every((o: { value: string }) => !o.value.startsWith('core.access-scheme'))).toBe(true)
+    expect(listed.requirementChoices.labels[`core.role:${roleId}`]).toBe('Holds the role Workshop crew')
+  })
+
   it('orders purposes inside a tier', async () => {
     const a = (await req('POST', '/api/spaces/purposes', { ...newPurpose, name: 'Order A', tier: 8 })).body.purposeId
     const b = (await req('POST', '/api/spaces/purposes', { ...newPurpose, name: 'Order B', tier: 8 })).body.purposeId

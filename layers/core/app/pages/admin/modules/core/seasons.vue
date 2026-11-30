@@ -77,6 +77,7 @@ async function remove(s: Season) {
   await run(() => destroy(s.id), t('core.seasons.deleted'), () => create(fields(s)))
 }
 const actions = (s: Season) => [[
+  { label: t('core.seasons.open'), icon: 'i-lucide-arrow-right', to: `/console/programme/seasons/${s.id}` },
   { label: t('core.seasons.edit'), icon: 'i-lucide-pencil', onSelect: () => open(s) },
   ...(s.state === 'draft' ? [{ label: t('core.seasons.publish'), icon: 'i-lucide-globe', onSelect: () => move(s, 'published', t('core.seasons.published')) }] : []),
   ...(s.state === 'published' ? [{ label: t('core.seasons.archive'), icon: 'i-lucide-archive', onSelect: () => move(s, 'archived', t('core.seasons.archived')) }, { label: t('core.seasons.to-draft'), icon: 'i-lucide-undo-2', onSelect: () => move(s, 'draft', t('core.seasons.back-to-draft')) }] : []),

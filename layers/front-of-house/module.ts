@@ -19,7 +19,7 @@ export default defineModule({
   // into each person's one calendar feed (C-70).
   requires: ['forms', 'calendar-feed'],
   // A shadowed shift counts as a Training step when Training is on (FH-51).
-  uses: ['training', 'festival'],
+  uses: ['training', 'festival', 'reports'],
 
   settings: defineSettings('front-of-house', {
     // Read when a shift is made or its times change; a later change does not move shifts that exist.
@@ -165,6 +165,13 @@ export default defineModule({
     'core.person-busy': [{ id: 'front-of-house' }],
     // FH-54 (R3-27): per-person figures, read only by Reports.
     'core.person-measure': [{ id: 'front-of-house.minutes-worked', file: 'minutes-worked' }, { id: 'front-of-house.shifts-worked', file: 'shifts-worked' }],
+    // REP-19: figures for Reports, the keys they break down by, and the Volunteers and Incidents reports.
+    'core.measure': ['shifts', 'shifts-filled', 'shifts-unfilled', 'no-shows', 'time-worked', 'volunteers', 'incidents'].map(file => ({ id: `front-of-house.${file}`, file })),
+    'reports.key': ['duty', 'incident-kind', 'severity', 'incident-category'].map(file => ({ id: `front-of-house.${file}`, file })),
+    'reports.report': [
+      { id: 'front-of-house.volunteers', label: 'front-of-house.ready-made.volunteers', description: 'front-of-house.ready-made.volunteers.description', area: 'front-of-house', scope: 'season', period: 'scope', breakdown: 'month', figures: ['front-of-house.shifts', 'front-of-house.shifts-filled', 'front-of-house.shifts-unfilled', 'front-of-house.no-shows', 'front-of-house.time-worked', 'front-of-house.volunteers'], chart: 'bar', ability: 'front-of-house.shift.view', order: 10 },
+      { id: 'front-of-house.incidents', label: 'front-of-house.ready-made.incidents', description: 'front-of-house.ready-made.incidents.description', area: 'front-of-house', scope: 'none', period: 'committee-year', breakdown: 'month', figures: ['front-of-house.incidents'], chart: 'line', ability: 'front-of-house.night-report.view', order: 20 },
+    ],
     // Practice mode (FH-55). In a store the on-shift fact grants nothing, as the theatre's fact mappings
     // are not copied, so each scenario lists what being on shift tonight gives for real.
     'core.practice-scenario': [

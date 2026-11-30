@@ -99,6 +99,22 @@ export default defineModule({
     'elections.method': ['stv', 'plurality', 'approval', 'motion'].map(file => ({ id: `elections.${file}`, file })),
     'core.record-resolver': ['election', 'contest', 'nomination', 'result'].map(file => ({ id: `elections.${file}`, file })),
     'core.count': [{ id: 'elections.mine', file: 'mine' }],
+    // Part 5: all transactional, to members by email and inbox; more types land with their stories.
+    'core.notification-type': [{
+      id: 'elections.voting-extended',
+      category: 'transactional' as const,
+      side: 'members' as const,
+      channels: ['email' as const, 'inbox' as const],
+      link: '/elections/{{ id }}',
+      variables: { id: 'text' as const, title: 'text' as const, closes: 'text' as const, reason: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: 'Voting in {{ title }} now closes on {{ closes }}',
+          body: 'The returning officer has extended voting in **{{ title }}**. It now closes on {{ closes }}.\n\n{{ reason }}',
+          action: 'See the election',
+        },
+      },
+    }],
     'core.navigation': [
       { id: 'elections.elections', menu: 'console', group: 'people', section: 'everyday', to: '/console/elections', match: '/console/elections', icon: 'i-lucide-vote', ability: 'elections.election.view', order: 50 },
       { id: 'elections.mine', menu: 'account', group: 'theatre', to: '/account/elections', icon: 'i-lucide-vote', ability: 'signed-in', order: 41, count: 'elections.mine', hideEmpty: true },
