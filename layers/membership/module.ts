@@ -238,6 +238,8 @@ export default defineModule({
     }],
     // On the audience side, so anyone can find how to join.
     'core.requirement': [{ id: 'membership', file: 'membership' }],
+    // Practice mode: three practice people who are members, for the desk's member price (BO-77).
+    'core.practice-sample': [{ id: 'membership.members', file: 'members' }],
     // Members in the command palette, by name, address or number, shown by scheme and number (tab 4).
     'core.search-source': [{ id: 'membership.members', record: 'membership.membership', ability: 'membership.membership.view', route: '/api/membership/search', shells: ['console'] }],
     'core.record-resolver': [
