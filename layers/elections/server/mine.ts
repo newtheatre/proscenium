@@ -55,6 +55,12 @@ export function nominationsWaiting(actor: Actor): Promise<number> {
     JOIN elections_elections e ON e.id = c.election_id WHERE n.state = 'submitted' AND e.state IN ('nominations', 'candidates')`)
 }
 
+/** Contests in elections the person runs whose count waits for a lot (C5). */
+export function tiesWaiting(actor: Actor): Promise<number> {
+  return officerCount(actor, `SELECT count(*) AS n FROM elections_contests c JOIN elections_elections e ON e.id = c.election_id
+    WHERE c.tie_waiting_at IS NOT NULL AND c.withdrawn_at IS NULL AND e.state IN ('closed', 'declared')`)
+}
+
 /** Elections the person runs that have closed and wait for their results to be declared. */
 export function readyToDeclare(actor: Actor): Promise<number> {
   return officerCount(actor, 'SELECT count(*) AS n FROM elections_elections e WHERE e.state = \'closed\'')

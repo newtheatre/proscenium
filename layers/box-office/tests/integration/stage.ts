@@ -84,6 +84,9 @@ import tillDiscountsGet from '../../../payments/server/api/payments/till/discoun
 import homeGet from '../../../core/server/api/core/home.get'
 import orderCancelPost from '../../server/api/box-office/orders/link/cancel.post'
 import orderAccountPost from '../../server/api/box-office/orders/link/account.post'
+import orderExchangePost from '../../server/api/box-office/orders/link/exchange/index.post'
+import orderExchangePayPost from '../../server/api/box-office/orders/link/exchange/pay.post'
+import orderExchangeCheckPost from '../../server/api/box-office/orders/link/exchange/check.post'
 import exchangePost from '../../server/api/box-office/orders/[id]/exchange.post'
 import reportsSalesGet from '../../server/api/box-office/reports/sales.get'
 import reportsSalesCsv from '../../server/api/box-office/reports/sales.csv.get'
@@ -167,6 +170,9 @@ export const handle = server({
   'POST /api/box-office/orders/:id/keep': keepPost,
   'POST /api/box-office/orders/link/cancel': orderCancelPost,
   'POST /api/box-office/orders/link/account': orderAccountPost,
+  'POST /api/box-office/orders/link/exchange': orderExchangePost,
+  'POST /api/box-office/orders/link/exchange/pay': orderExchangePayPost,
+  'POST /api/box-office/orders/link/exchange/check': orderExchangeCheckPost,
   'POST /api/box-office/orders/:id/cancel': cancelPost,
   'POST /api/box-office/orders/:id/assign': assignPost,
   'POST /api/box-office/orders/:id/comp-lines': compLinesPost,
