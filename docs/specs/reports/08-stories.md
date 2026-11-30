@@ -83,11 +83,12 @@ See `layers/core/tests/integration/programme-figures.test.ts`.
 REP-24's room use is built in Spaces (30 November 2026) on its `roomUse` read: `spaces.time-open` (minutes
 each bookable room is open, less closures; a space nobody books is left out), `spaces.time-booked`
 (minutes Confirmed and completed bookings hold it) and `spaces.room-use` (booked over open), under the
-new ability `spaces.report.view`, by space, venue, operating day, month or committee year and narrowed
+new ability `spaces.report.view` (in the technical manager and committee member presets), by space, venue, operating day, month or committee year and narrowed
 by space or venue. Spaces contributes the ready-made Room use report (area Rooms): last month by space,
 with core's `core.minutes-performing` beside them. Deviation: the figures are Spaces' rather than
 `core.room-use`, because core never reads an optional module, and room use is booked time over open
-time; performing time sits beside it rather than inside it. See
+time, which passes 100% for a room booked outside its opening hours; performing time sits beside it
+rather than inside it. See
 `layers/spaces/tests/integration/room-use-figures.test.ts`.
 
 REP-41 is built in core: the point `core.person-measure`, `definePersonMeasure` in the kit and

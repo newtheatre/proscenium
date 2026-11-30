@@ -240,8 +240,8 @@ export default defineModule({
     'core.record-check': [{ id: 'spaces.inventory-item', file: 'inventory-item' }],
     // The room manager and read-only oversight of part 6's presets; a theatre's own role of the same key is kept.
     'core.role-preset': [
-      { id: 'spaces.technical-manager', key: 'technical-manager', name: 'Technical manager', description: 'Looks after the rooms: sets them up, decides booking requests and manages anyone\'s booking.', abilities: ['spaces.booking.view', 'spaces.booking.decide', 'spaces.booking.manage', 'spaces.bookable.manage'], opensMembersArea: true },
-      { id: 'spaces.committee-member', key: 'committee-member', name: 'Committee member', description: 'Sees every room booking in full.', abilities: ['spaces.booking.view'], opensMembersArea: true },
+      { id: 'spaces.technical-manager', key: 'technical-manager', name: 'Technical manager', description: 'Looks after the rooms: sets them up, decides booking requests and manages anyone\'s booking.', abilities: ['spaces.booking.view', 'spaces.booking.decide', 'spaces.booking.manage', 'spaces.bookable.manage', 'spaces.report.view'], opensMembersArea: true },
+      { id: 'spaces.committee-member', key: 'committee-member', name: 'Committee member', description: 'Sees every room booking in full, and how much the rooms are used.', abilities: ['spaces.booking.view', 'spaces.report.view'], opensMembersArea: true },
     ],
     'core.record-resolver': [
       { id: 'spaces.bookable', file: 'bookable' },
