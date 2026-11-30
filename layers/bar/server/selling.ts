@@ -10,6 +10,7 @@ import { ageCheckSettings, recordSaleCheck } from './age-checks'
 import { priceLists, pricesFor } from './catalogue'
 import { choiceGroups, groupsByProduct, pickInput, priceGroups, resolvePicks, type Picked } from './choices'
 import { ensureOpening } from './openings'
+import type { SoldLine, SoldPick } from './stock'
 import { ID_TYPES, saleLineChoices, saleLines } from './db/schema'
 
 const MAX_LINES = 50 // not-policy: one basket's lines, far beyond a round of drinks
@@ -138,13 +139,24 @@ const ITEM_KIND = 'bar.item'
 
 const SALE_GONE = { code: 'bar.sale.not-open', reason: 'This bar sale is already being paid for, or has finished.', remedy: 'Start a new sale.' }
 
+/** A basket written as a sale in the batch: what the charge to a tab, or the payment, then moves on. */
+export interface WrittenBasket {
+  saleId: string
+  outletId: string
+  totalMinor: number
+  /** The first line that needs the age check, when the check is asked and answered. */
+  checked: { variantId: string, outcome: 'not_needed' | 'id_checked', idType: string | null } | null
+  lines: SoldLine[]
+  picks: SoldPick[]
+}
+
 /**
- * Writes the basket as a bar sale awaiting payment, in the batch that makes the intent: the outlet's
- * opening first if it is not trading, then the sale (or the same sale again, after a payment that did
- * not complete), its lines and the move to awaiting payment. The total must be the one the seller saw.
+ * Writes the basket as an open bar sale with its lines: the outlet's opening first if it is not
+ * trading, then the sale (or the same sale again, after a payment that did not complete). Checks the
+ * seller, the list, the total the seller saw and the age answer. The caller moves it on.
  */
-export async function deskPrepare(unit: UnitView, context: DeskContext): Promise<{ owner: { module: string, record: string }, amountMinor: number }> {
-  const input = parse(context.input)
+export async function writeBasket(unit: UnitView, value: unknown, how: { priced?: PricedSale, channel: 'desk' | 'till' }): Promise<WrittenBasket> {
+  const input = parse(value)
   const { actor } = useContext()
   await requireAbility(actor, 'bar.sale.sell', ['bar.outlet', input.outletId])
   const { outlet, priceListId, lines, totalMinor: listMinor } = await priced(input)
@@ -154,7 +166,7 @@ export async function deskPrepare(unit: UnitView, context: DeskContext): Promise
   // The panel knows its lines at their prices; what the till took off them is the till's to show.
   if (listMinor !== input.expectedTotalMinor)
     refuse('bar.sale.total-changed', `The total is ${listMinor} now, not ${input.expectedTotalMinor}.`, { status: 409, remedy: 'Check the basket and take payment again.' })
-  const discounts = discountsOf(lines, context.priced)
+  const discounts = discountsOf(lines, how.priced)
   const totalMinor = listMinor - discounts.reduce((s, d) => s + d, 0)
   if (totalMinor <= 0) refuse('bar.sale.zero', 'There is nothing to pay for in the bar basket.', { status: 422 })
   const restricted = lines.find(l => l.ageRestricted)
@@ -180,8 +192,8 @@ export async function deskPrepare(unit: UnitView, context: DeskContext): Promise
     await ensureOpening(unit, outlet.id, actor.accountId ?? null, at)
     unit.add({
       sql: `INSERT INTO bar_sales (id, reference, opening_id, price_list_id, state, total_minor, currency, channel, sold_by, client_key, created_at, updated_at)
-            SELECT ?, ?, o.id, ?, 'open', 0, ?, 'desk', ?, ?, ?, ? FROM bar_openings o WHERE o.outlet_id = ? AND o.state = 'open'`,
-      params: [saleId, await reference(), priceListId, await useSetting('core.locale.currency') as string, actor.accountId, input.clientKey, at, at, outlet.id],
+            SELECT ?, ?, o.id, ?, 'open', 0, ?, ?, ?, ?, ?, ? FROM bar_openings o WHERE o.outlet_id = ? AND o.state = 'open'`,
+      params: [saleId, await reference(), priceListId, await useSetting('core.locale.currency') as string, how.channel, actor.accountId, input.clientKey, at, at, outlet.id],
     }).expect(1, SALE_GONE)
   }
   // The line ids are made here so each saving can name its line before the lines are written.
@@ -190,18 +202,34 @@ export async function deskPrepare(unit: UnitView, context: DeskContext): Promise
   discounts.forEach((d, i) => {
     if (d > 0) refs[String(i)] = ids[i]!
   })
-  const kept = context.priced ? await redeemSale(unit, context.priced, { kind: ITEM_KIND, saleRef: saleId, refs }) : {}
+  const kept = how.priced ? await redeemSale(unit, how.priced, { kind: ITEM_KIND, saleRef: saleId, refs }) : {}
   const lineIds = unit.insertSet(saleLines, lines.map((l, i) => ({ id: ids[i]!, saleId, variantId: l.variantId, priceId: l.priceId, quantity: l.quantity, unitMinor: l.unitMinor, discountMinor: discounts[i]!, amountMinor: l.amountMinor - discounts[i]!, promotionRedemptionId: kept[String(i)] ?? null })))
-  const picks = lines.flatMap((l, i) => l.choices.map(c => ({ saleLineId: lineIds[i]!, groupId: c.groupId, optionId: c.optionId, mixerVariantId: c.mixerVariantId, label: c.label, deltaMinor: c.deltaMinor })))
+  const picks = lines.flatMap((l, i) => l.choices.map(c => ({ id: newId('bslc'), saleLineId: lineIds[i]!, groupId: c.groupId, optionId: c.optionId, mixerVariantId: c.mixerVariantId, label: c.label, deltaMinor: c.deltaMinor })))
   if (picks.length) unit.insertSet(saleLineChoices, picks)
+  return {
+    saleId, outletId: outlet.id, totalMinor,
+    checked: restricted && checks.enabled ? { variantId: restricted.variantId, outcome: input.ageCheck!, idType: input.ageCheck === 'id_checked' ? input.idType ?? null : null } : null,
+    lines: lines.map((l, i) => ({ id: lineIds[i]!, variant_id: l.variantId, quantity: l.quantity })),
+    picks: picks.map(p => ({ id: p.id, sale_line_id: p.saleLineId, group_id: p.groupId, option_id: p.optionId, mixer_variant_id: p.mixerVariantId })),
+  }
+}
+
+/** Once per sale: a payment tried again for the same basket does not log a second check. */
+export function recordChecked(unit: UnitView, basket: WrittenBasket, by: string | null, at: number): void {
+  if (basket.checked) recordSaleCheck(unit, basket.saleId, basket.checked.outcome, basket.checked.variantId, by, at, basket.checked.idType)
+}
+
+/** The basket written as a bar sale awaiting payment, in the batch that makes the intent. */
+export async function deskPrepare(unit: UnitView, context: DeskContext): Promise<{ owner: { module: string, record: string }, amountMinor: number }> {
+  const basket = await writeBasket(unit, context.input, { priced: context.priced, channel: 'desk' })
+  const at = nowMs()
   unit.add({
     sql: "UPDATE bar_sales SET state = 'awaiting_payment', updated_at = ? WHERE id = ? AND state = 'open' AND total_minor = ?",
-    params: [at, saleId, totalMinor],
+    params: [at, basket.saleId, basket.totalMinor],
   }).expect(1, SALE_GONE)
-  // Once per sale: a payment tried again for the same basket does not log a second check.
-  if (restricted && checks.enabled) recordSaleCheck(unit, saleId, input.ageCheck!, restricted.variantId, actor.accountId ?? null, at, input.ageCheck === 'id_checked' ? input.idType ?? null : null)
-  unit.audit({ action: 'create', record: ['bar.sale', saleId], detail: { outletId: outlet.id, totalMinor } })
-  return { owner: { module: 'bar', record: saleId }, amountMinor: totalMinor }
+  recordChecked(unit, basket, useContext().actor.accountId ?? null, at)
+  unit.audit({ action: 'create', record: ['bar.sale', basket.saleId], detail: { outletId: basket.outletId, totalMinor: basket.totalMinor } })
+  return { owner: { module: 'bar', record: basket.saleId }, amountMinor: basket.totalMinor }
 }
 
 /** Puts the till's payment on the sale, so settling and releasing know it. */

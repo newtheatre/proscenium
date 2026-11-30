@@ -237,6 +237,10 @@ export const outlets = defineTable('bar_outlets', {
   stockLocationId: col.ref('bar_stock_locations', { nullable: true }),
   // Checked by the input, not a CHECK, so adding it does not rebuild a table sales point at.
   tillLayout: col.internal(text('till_layout', { enum: TILL_LAYOUTS }).notNull().default('chips')),
+  // Staff tab holders may serve themselves here, from "My bar tab" (BAR-27).
+  selfService: col.internal(integer('self_service', { mode: 'boolean' }).notNull().default(false)),
+  // What a seller must meet to sell here (BAR-23): a requirement reference the bar never reads inside.
+  sellRequirement: col.internal(text('sell_requirement')),
   active: col.internal(integer('active', { mode: 'boolean' }).notNull().default(true)),
   createdAt: col.createdAt(),
   updatedAt: col.updatedAt(),
@@ -293,6 +297,23 @@ export const openings = defineTable('bar_openings', {
   ],
 })
 
+/** A seller allowed to sell for one opening without meeting the outlet's requirement (BAR-23); never by themselves. */
+export const sellOverrides = defineTable('bar_sell_overrides', {
+  id: col.id(),
+  openingId: col.ref('bar_openings'),
+  accountId: col.account('account_id', { role: 'actor', onMerge: 'alias' }),
+  allowedBy: col.account('allowed_by', { role: 'actor', onMerge: 'alias' }),
+  createdAt: col.createdAt(),
+}, {
+  id: 'bsov',
+  realm: 'operational',
+  subject: 'none',
+  extra: t => [
+    uniqueIndex('bar_sell_overrides_one').on(t.openingId, t.accountId),
+    check('bar_sell_overrides_not_self', sql`${t.allowedBy} <> ${t.accountId}`),
+  ],
+})
+
 /**
  * One customer's basket and its payment. Anonymous: no account, no name. Its total is kept by a
  * trigger from its lines; paid and void are final; it leaves open only with a line.
@@ -307,6 +328,11 @@ export const sales = defineTable('bar_sales', {
   currency: col.currency('currency').notNull(),
   intentId: col.internal(text('intent_id')),
   partId: col.internal(text('part_id')),
+  // The bar tab it was charged to, set once. A charged sale is awaiting_payment with no intent: the
+  // tab holds the payment (docs/specs/bar/12-as-built.md, "Bar tabs").
+  tabId: col.internal(text('tab_id')),
+  // Charged by the tab's holder from "My bar tab", not by a seller.
+  selfServed: col.internal(integer('self_served', { mode: 'boolean' }).notNull().default(false)),
   channel: col.internal(text('channel', { enum: CHANNELS }).notNull()),
   soldBy: col.account('sold_by', { role: 'actor', onMerge: 'alias' }),
   // Made on the device, so a repeated request makes one sale.
@@ -324,6 +350,7 @@ export const sales = defineTable('bar_sales', {
     uniqueIndex('bar_sales_client_key').on(t.clientKey),
     index('bar_sales_opening').on(t.openingId, t.state),
     index('bar_sales_intent').on(t.intentId),
+    index('bar_sales_tab').on(t.tabId),
     check('bar_sales_state', sql`${t.state} IN (${inList(SALE_STATES)})`),
     check('bar_sales_channel', sql`${t.channel} IN (${inList(CHANNELS)})`),
     check('bar_sales_total', sql`${t.totalMinor} >= 0`),
@@ -413,6 +440,65 @@ export const saleReversals = defineTable('bar_sale_reversals', {
     check('bar_sale_reversals_stock', sql`${t.stockOutcome} IN (${inList(STOCK_OUTCOMES)})`),
     check('bar_sale_reversals_quantity', sql`${t.quantity} >= 0`),
     check('bar_sale_reversals_amount', sql`${t.amountMinor} > 0`),
+  ],
+})
+
+export const TAB_KINDS = ['staff', 'floating'] as const
+export const TAB_STATES = ['open', 'settling', 'settled', 'written_off', 'joined'] as const
+
+/**
+ * A running bill under a name (tab 3, "Bar tabs"), paid whole once or written off. A staff tab is a
+ * holder's across nights; a floating tab belongs to one outlet's opening. Its total is the trigger-kept
+ * sum of the sales charged to it and of the tabs joined to it.
+ */
+export const tabs = defineTable('bar_tabs', {
+  id: col.id(),
+  kind: col.internal(text('kind', { enum: TAB_KINDS }).notNull()),
+  realm: col.internal(text('realm').notNull()),
+  outletId: col.ref('bar_outlets', { nullable: true }),
+  openingId: col.ref('bar_openings', { nullable: true }),
+  holderName: col.personal(text('holder_name'), { erase: 'clear' }),
+  holderAccount: col.account('holder_account', { role: 'subject', onMerge: 'move', nullable: true, reason: 'One live staff tab per holder is a unique rule on the stored id' }),
+  holderEmail: col.email('holder_email', { erase: 'clear' }),
+  holderEmailDigest: col.personal(text('holder_email_digest'), { erase: 'clear' }),
+  receiptSentAt: col.timestamp('receipt_sent_at'),
+  state: col.internal(text('state', { enum: TAB_STATES }).notNull()),
+  limitMinor: col.minor('limit_minor'),
+  totalMinor: col.minor('total_minor').notNull().default(0),
+  currency: col.currency('currency').notNull(),
+  intentId: col.internal(text('intent_id')),
+  partId: col.internal(text('part_id')),
+  openedBy: col.account('opened_by', { role: 'actor', onMerge: 'alias' }),
+  closedBy: col.account('closed_by', { role: 'actor', onMerge: 'alias', nullable: true }),
+  joinedTo: col.ref('bar_tabs', { nullable: true }),
+  // The account merge that joined this tab, so undoing that merge finds it again.
+  joinedByMerge: col.internal(text('joined_by_merge')),
+  writeOffReasonTerm: col.ref('core_terms', { nullable: true }),
+  openedAt: col.timestamp('opened_at').notNull(),
+  closedAt: col.timestamp('closed_at'),
+  createdAt: col.createdAt(),
+  updatedAt: col.updatedAt(),
+}, {
+  id: 'btab',
+  realm: { column: 'realm' },
+  subject: { account: 'holder_account', unlinked: 'staff' },
+  extra: t => [
+    uniqueIndex('bar_tabs_one_staff').on(t.holderAccount).where(sql`kind = 'staff' AND state IN ('open', 'settling')`),
+    uniqueIndex('bar_tabs_one_name').on(t.outletId, sql`lower(${t.holderName})`).where(sql`kind = 'floating' AND state IN ('open', 'settling')`),
+    index('bar_tabs_state').on(t.state, t.kind),
+    index('bar_tabs_opening').on(t.openingId),
+    index('bar_tabs_digest').on(t.holderEmailDigest),
+    index('bar_tabs_intent').on(t.intentId),
+    check('bar_tabs_kind', sql`${t.kind} IN (${inList(TAB_KINDS)})`),
+    check('bar_tabs_state', sql`${t.state} IN (${inList(TAB_STATES)})`),
+    check('bar_tabs_realm', sql`(${t.kind} = 'staff' AND ${t.realm} = 'members') OR (${t.kind} = 'floating' AND ${t.realm} = 'audience')`),
+    check('bar_tabs_place', sql`(${t.kind} = 'floating') = (${t.outletId} IS NOT NULL AND ${t.openingId} IS NOT NULL)`),
+    check('bar_tabs_staff_email', sql`${t.kind} = 'floating' OR (${t.holderEmail} IS NULL AND ${t.holderEmailDigest} IS NULL)`),
+    check('bar_tabs_name', sql`${t.holderName} IS NULL OR length(${t.holderName}) BETWEEN 1 AND 80`),
+    check('bar_tabs_limit', sql`${t.limitMinor} IS NULL OR ${t.limitMinor} > 0`),
+    check('bar_tabs_total', sql`${t.totalMinor} >= 0`),
+    check('bar_tabs_joined', sql`(${t.state} = 'joined') = (${t.joinedTo} IS NOT NULL) AND (${t.joinedByMerge} IS NULL OR ${t.state} = 'joined')`),
+    check('bar_tabs_written_off', sql`${t.state} <> 'written_off' OR (${t.writeOffReasonTerm} IS NOT NULL AND ${t.closedBy} IS NOT NULL AND ${t.closedBy} <> ${t.openedBy} AND ${t.closedBy} IS NOT ${t.holderAccount})`),
   ],
 })
 
@@ -803,4 +889,4 @@ export const stocktakeLines = defineTable('bar_stocktake_lines', {
   ],
 })
 
-export const tables = { priceLists, categories, products, variants, choiceGroups, choiceOptions, productChoiceGroups, productPresets, prices, outlets, outletFavourites, openings, sales, saleLines, saleLineChoices, saleReversals, ageChecks, registerReviews, allergenEntries, allergenChecks, stockItemAllergenChecks, stockItems, stockLocations, recipeLines, stockMovements, stockLevels, deliveries, deliveryLines, stocktakes, stocktakeLines }
+export const tables = { priceLists, categories, products, variants, choiceGroups, choiceOptions, productChoiceGroups, productPresets, prices, outlets, outletFavourites, openings, sellOverrides, sales, saleLines, saleLineChoices, saleReversals, tabs, ageChecks, registerReviews, allergenEntries, allergenChecks, stockItemAllergenChecks, stockItems, stockLocations, recipeLines, stockMovements, stockLevels, deliveries, deliveryLines, stocktakes, stocktakeLines }
