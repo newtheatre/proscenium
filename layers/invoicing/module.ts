@@ -125,6 +125,10 @@ export default defineModule({
     ],
     // I-40: the receivable and payable agree with what is outstanding; and no profile leaves an account with entries uncoded.
     'core.health-check': [{ id: 'invoicing.ledger-agrees', file: 'ledger-agrees' }, { id: 'invoicing.unmapped-accounts', file: 'unmapped-accounts' }],
+    // Figures for Reports (spec 05): owed and overdue as a level, invoiced net of VAT as a sum.
+    'core.measure': ['outstanding', 'overdue', 'invoiced'].map(file => ({ id: `invoicing.${file}`, file })),
+    // A person's draft invoices go when they are erased (spec 05).
+    'core.erasure-handler': [{ id: 'invoicing', file: 'invoicing' }],
     'core.record-resolver': [{ id: 'invoicing.export-profile', file: 'export-profile' }, { id: 'invoicing.invoice', file: 'invoice' }, { id: 'invoicing.series', file: 'series' }],
     // Money received against an invoice: the receivable is credited and the payment allocated (I-20, I-21).
     'payments.settlement': [{ id: 'invoicing' }],
