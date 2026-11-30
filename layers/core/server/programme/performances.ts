@@ -118,12 +118,12 @@ export async function performanceRow(id: string): Promise<PerformanceRow> {
 // ---------------------------------------------------------------------------------------------
 // Reads (part 4, services)
 
-export async function getPerformance(id: string): Promise<Performance & { access: AccessFeature[], effectsOff: string[], productionTitle: string, venueName: string, spaceName: string }> {
-  const row = await first<PerformanceRow & { production_title: string, venue_name: string, space_name: string }>(`SELECT f.*, p.title AS production_title, v.name AS venue_name, s.name AS space_name, s.managed AS space_managed
+export async function getPerformance(id: string): Promise<Performance & { access: AccessFeature[], effectsOff: string[], productionTitle: string, creditsPublic: boolean, venueName: string, spaceName: string }> {
+  const row = await first<PerformanceRow & { production_title: string, credits_public: number, venue_name: string, space_name: string }>(`SELECT f.*, p.title AS production_title, p.credits_public, v.name AS venue_name, s.name AS space_name, s.managed AS space_managed
     FROM core_performances f JOIN core_productions p ON p.id = f.production_id JOIN core_venues v ON v.id = f.venue_id JOIN core_spaces s ON s.id = f.space_id
     WHERE f.id = ?`, id)
   if (!row) refuse('core.performance.not-found', 'There is no such performance.', { status: 404 })
-  return { ...toPerformance(row), access: await accessOf(id), effectsOff: await effectsOffOf(id), productionTitle: row.production_title, venueName: row.venue_name, spaceName: row.space_name }
+  return { ...toPerformance(row), access: await accessOf(id), effectsOff: await effectsOffOf(id), productionTitle: row.production_title, creditsPublic: !!row.credits_public, venueName: row.venue_name, spaceName: row.space_name }
 }
 
 async function accessOf(id: string): Promise<AccessFeature[]> {

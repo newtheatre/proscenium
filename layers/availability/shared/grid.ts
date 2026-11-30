@@ -21,6 +21,21 @@ export const rowStarts = (step: number) => Array.from({ length: Math.ceil(DAY_MI
 /** The piece a cell starting at `minute` falls in. */
 export const pieceAt = (pieces: Piece[], minute: number): Piece | undefined => pieces.find(p => p.start <= minute && minute < p.end)
 
+/** A stretch from the person's own calendar (I6), for "Mark free instead" on S1. */
+export interface ImportedBlock { date: string, start: number, end: number, label: string }
+
+/** The imported stretch under a time: touching pieces from the same calendar, joined. */
+export function importedAt(day: Day, minute: number): ImportedBlock | null {
+  const i = day.pieces.findIndex(p => p.start <= minute && minute < p.end)
+  const label = day.pieces[i]?.imported
+  if (!label) return null
+  const same = (j: number, edge: number, side: 'start' | 'end') => day.pieces[j]?.imported === label && day.pieces[j]![side] === edge
+  let [a, b] = [i, i]
+  while (same(a - 1, day.pieces[a]!.start, 'end')) a--
+  while (same(b + 1, day.pieces[b]!.end, 'start')) b++
+  return { date: day.date, start: day.pieces[a]!.start, end: day.pieces[b]!.end, label }
+}
+
 export function addDays(date: string, days: number): string {
   return new Date(Date.parse(`${date}T12:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10) // not-policy: midday, clear of any zone's edge
 }

@@ -91,7 +91,7 @@ Integration tests: `layers/communications/tests/integration/health.test.ts`.
 
 ## Automatic lists in My account (COM-29, S12, S13), 30 November 2026
 
-- **The question a source answers about one account.** The audience-source contract gains an optional `includes(params, accountId)`. Sources built with `accountsSource` (members, role holders, ability holders, a production's team) answer it from the same list they page; a list's subscribers and Box office's two ticket-holder sources answer it with one query. A source without it, such as Fundraising's donors today, is walked page by page, at most 40 pages (20,000 people); past that the list is not shown.
+- **The question a source answers about one account.** The audience-source contract gains an optional `includes(params, accountId)`. Sources built with `accountsSource` (members, role holders, ability holders, a production's team) answer it from the same list they page; a list's subscribers, Box office's two ticket-holder sources and Fundraising's donors answer it with one query. A source without it is walked page by page, at most 40 pages (20,000 people); past that the list is not shown.
 - **What My account shows.** Each active automatic list on a side the person has, whose source is on and chooses them, appears among their lists with "You are on this list because of who you are, not because you joined. Turn it off to stop receiving it." and a switch. A list whose source is gone, or that does not choose them, is not shown.
 - **Opting out and back in.** Off writes the unsubscribed row and a withdrawn record, as before. On, for an automatic list, removes that row and writes a granted record from the account, so the source alone decides again. Joining an automatic list any other way is still refused.
 - **Still to come.** The image block (the next section).
@@ -106,4 +106,10 @@ Integration tests: `layers/communications/tests/integration/mine.test.ts` (autom
 - **Still to come.** Nothing from this slice's list. Production card, performance list and before-you-come come with mailings.
 
 Integration tests: `layers/communications/tests/integration/campaigns.test.ts` (the image block). Unit tests: `layers/communications/tests/unit/content.test.ts`, `layers/core/tests/unit/domain.test.ts` (the renderer).
+
+## Switching the module off (COM-24), 30 November 2026
+
+- **Proved, nothing new built.** With Communications off its routes answer "not found", its tasks are not queued (so a scheduled notice does not start) and its rows stay. Switched back on, the notice is there, still scheduled, and the next run of `communications.start-due` picks it up. The kit does all of this for every module; the test pins it for this one.
+
+Integration test: `layers/communications/tests/integration/campaigns.test.ts` (COM-24).
 

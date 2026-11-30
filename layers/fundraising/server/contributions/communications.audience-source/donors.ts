@@ -1,5 +1,5 @@
 // Everyone who gave, for an appeal (FR-35). Communications applies consent; Fundraising never sends.
-import { donorCount, donorPage, type AudienceSource } from '../../donor-audience'
+import { donorCount, donorIncludes, donorPage, type AudienceSource } from '../../donor-audience'
 
 export default {
   label: 'fundraising.audience.donors',
@@ -13,4 +13,5 @@ export default {
   ability: 'fundraising.donation.view',
   count: donorCount,
   page: (params, cursor) => donorPage(params, cursor),
+  includes: donorIncludes,
 } satisfies AudienceSource
