@@ -32,6 +32,8 @@ export default defineModule({
     'pay.bank-details': setting.text({ unset: true, maxLength: 400, multiline: true, change, audience: 'staff' }),
     // How long the link on an invoice and its reminders works; a send after it lapses makes a new one.
     'pay.link-valid-for': setting.duration({ default: '180d', min: '30d', max: '730d', change, audience: 'staff' }),
+    // IE-12: the invoice page takes a card through Payments' online provider. Off by default, even with one set up.
+    'pay.online': setting.boolean({ default: false, change, audience: 'staff' }),
     // Off stops every scheduled reminder; one sent by hand still goes.
     'reminders.enabled': setting.boolean({ default: true, change, audience: 'staff' }),
     // Before the due date; nothing before it when 0d.
