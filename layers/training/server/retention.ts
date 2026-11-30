@@ -1,5 +1,5 @@
-// Retention (part 2): past training.retention.records an ended record and the sign-offs it lists move to
-// the one anonymous account with their notes gone, so counts hold; evidence goes once its training ends.
+// Retention (part 2): past its period an ended record, the sign-offs it lists, and old places and quiz
+// attempts move to the one anonymous account with their notes gone, so counts hold; evidence goes once its training ends.
 import { all, nowMs, useSetting, type UnitView } from '#kit'
 import { ANONYMOUS_ACCOUNT, ERASED } from '#kit/db'
 
@@ -77,8 +77,47 @@ export async function sweepEvidence(unit: UnitView, at: number): Promise<number>
   return both.length
 }
 
+// ?1 is the cut. A place or attempt that a sign-off still with its person points to stays with them.
+const KEPT = (column: string, id: string) => `EXISTS (SELECT 1 FROM training_sign_offs k WHERE k.${column} = ${id} AND k.account_id <> ${ANON})` // exact-account: the one anonymous account, never merged
+const DUE_PLACES = `SELECT p.id, p.session_id AS sessionId FROM training_session_places p JOIN training_sessions s ON s.id = p.session_id
+  WHERE s.ends_at <= ?1 AND p.account_id <> ${ANON} AND NOT ${KEPT('place_id', 'p.id')} ORDER BY p.id LIMIT ${BATCH}` // exact-account: the one anonymous account, never merged
+const DUE_ATTEMPTS = `SELECT a.id, a.course_id AS courseId FROM training_quiz_attempts a
+  WHERE a.created_at <= ?1 AND a.account_id <> ${ANON} AND NOT ${KEPT('attempt_id', 'a.id')} ORDER BY a.id LIMIT ${BATCH}` // exact-account: the one anonymous account, never merged
+// Who ran a session and where someone got to in a lesson say nothing once the person is gone, so they go.
+const DUE_TRAINERS = `SELECT t.rowid AS id, t.session_id AS sessionId FROM training_session_trainers t JOIN training_sessions s ON s.id = t.session_id
+  WHERE s.ends_at <= ?1 ORDER BY t.rowid LIMIT ${BATCH}`
+const DUE_PROGRESS = `SELECT rowid AS id FROM training_lesson_progress WHERE reached_at <= ?1 ORDER BY rowid LIMIT ${BATCH}`
+
+function counted(rows: Record<string, string>[], key: string): { id: string, n: number }[] {
+  const by = new Map<string, number>()
+  for (const row of rows) by.set(row[key]!, (by.get(row[key]!) ?? 0) + 1)
+  return [...by].map(([id, n]) => ({ id, n }))
+}
+
+/** Detaches a share of the places and quiz attempts past training.retention.attendance; drops trainers and lesson progress. */
+export async function sweepAttendance(unit: UnitView, at: number): Promise<number> {
+  const cut = at - (await useSetting('training.retention.attendance') as number) * SECOND
+  const places = await all<{ id: string, sessionId: string }>(DUE_PLACES, cut)
+  const attempts = await all<{ id: string, courseId: string }>(DUE_ATTEMPTS, cut)
+  const trainers = await all<{ id: string, sessionId: string }>(DUE_TRAINERS, cut)
+  const progress = await all<{ id: string }>(DUE_PROGRESS, cut)
+  const ids = (list: { id: string }[]) => share(list.map(r => r.id))
+  if (places.length) unit.add({ sql: `UPDATE training_session_places SET account_id = ${ANON}, ${redacted('note')}, updated_at = ?1 WHERE id IN ${IN_SHARE('?2')}`, params: [at, ids(places)] })
+  if (attempts.length) unit.add({ sql: `UPDATE training_quiz_attempts SET account_id = ${ANON}, ${redacted('note')} WHERE id IN ${IN_SHARE('?1')}`, params: [ids(attempts)] })
+  if (trainers.length) unit.add({ sql: `DELETE FROM training_session_trainers WHERE rowid IN ${IN_SHARE('?1')}`, params: [ids(trainers)] })
+  if (progress.length) unit.add({ sql: `DELETE FROM training_lesson_progress WHERE rowid IN ${IN_SHARE('?1')}`, params: [ids(progress)] })
+  unit.audit([
+    ...counted(places, 'sessionId').map(({ id, n }) => ({ action: 'update' as const, record: ['training.session', id] as const, detail: { retention: 'anonymised', places: n } })),
+    ...counted(trainers, 'sessionId').map(({ id, n }) => ({ action: 'delete' as const, record: ['training.session', id] as const, detail: { retention: 'deleted', trainers: n } })),
+    ...counted(attempts, 'courseId').map(({ id, n }) => ({ action: 'update' as const, record: ['training.course', id] as const, detail: { retention: 'anonymised', attempts: n } })),
+    ...progress.length ? [{ action: 'delete' as const, detail: { retention: 'deleted', lessonProgress: progress.length } }] : [],
+  ])
+  return places.length + attempts.length + trainers.length + progress.length
+}
+
 /** The daily sweep's whole work, for the task. */
 export async function sweepRetention(unit: UnitView, at = nowMs()): Promise<void> {
   await sweepRecords(unit, at)
   await sweepEvidence(unit, at)
+  await sweepAttendance(unit, at)
 }

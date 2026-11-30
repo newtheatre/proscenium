@@ -323,7 +323,8 @@ export const places = defineTable('training_session_places', {
   realm: 'members',
   retention: 'training.retention.attendance',
   extra: t => [
-    uniqueIndex('training_session_places_once').on(t.sessionId, t.accountId).where(sql`state != 'cancelled'`),
+    // Old places all move to the one anonymous account (retention), so it is exempt.
+    uniqueIndex('training_session_places_once_person').on(t.sessionId, t.accountId).where(sql`state != 'cancelled' AND account_id <> ${sql.raw(`'${ANONYMOUS_ACCOUNT}'`)}`),
     index('training_session_places_account').on(t.accountId),
     index('training_session_places_waiting').on(t.sessionId, t.state, t.waitingSince),
     check('training_session_places_state', sql`${t.state} IN (${inList(PLACE_STATES)})`),
