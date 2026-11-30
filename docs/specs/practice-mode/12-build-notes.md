@@ -77,7 +77,7 @@ Three scenarios with their sample sets and checks, tested in
 | `payments.float` | The practice card reader account (provider `practice-reader`, `practiceOnly`, never offered to a real site), its card clearing account, the till's place at tonight's space and a £50 float where the theatre set none. Returns `cash` when the theatre's own cash account came across |
 | `payments.till` | Opens `/live/till`. Tasks: a card declined then one taken, cash with change (only with `cash`), the till closed with the right count |
 | The practice card reader | `payments.start-payment` answers `'ask-trainee'` in practice; the trainee's answer on the card reader is recorded as the reader's (`applyAnswer`), so the till carries on as it would for real |
-| Practice codes | A store starts with no signing keys, so tickets it issues are signed with keys it makes itself (PM-11): the real door answers "bad signature" to one |
+| Practice codes | A store starts with no signing keys, so tickets it issues are signed with keys it makes itself (PM-11): the real door refuses one as "Not a ticket for this theatre", the wording it gives any code its keys did not sign |
 | Copied | Box office's ticket types, seating layouts, pass types and pass prices; Finance's accounts; Payments' provider accounts (`replace`) |
 
 ### Departures from the wording
