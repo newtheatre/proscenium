@@ -10,14 +10,13 @@ export async function useSeasonView(planId: () => string | undefined, key: Ref<s
   const view = computed(() => route.query.view === 'season' ? 'season' : 'day')
   const views = computed(() => [{ value: 'day', label: t('programme-planning.season.day-view') }, { value: 'season', label: t('programme-planning.season.season-view') }])
   const showView = (to: string) => router.push({ query: { ...route.query, view: to === 'season' ? 'season' : undefined } })
-  const { data: season, status: seasonStatus, error: seasonError, refresh: refreshSeason } = await useAPI<SeasonAnswer>(() => `/api/programme-planning/plans/${planId()}/season`, {
-    key: `programme-planning:season-view:${key.value}`,
-    immediate: !!planId(),
-  })
-  const { data: offered, refresh: refreshSlots } = await useAPI<{ slots: OfferedSlot[] }>(() => `/api/programme-planning/plans/${planId()}/slots`, {
-    key: `programme-planning:slots:${key.value}`,
-    immediate: !!planId(),
-  })
+  // Both reads start before either is awaited: a composable called after an await has lost the Nuxt instance.
+  const [seasonRead, slotsRead] = await Promise.all([
+    useAPI<SeasonAnswer>(() => `/api/programme-planning/plans/${planId()}/season`, { key: `programme-planning:season-view:${key.value}`, immediate: !!planId() }),
+    useAPI<{ slots: OfferedSlot[] }>(() => `/api/programme-planning/plans/${planId()}/slots`, { key: `programme-planning:slots:${key.value}`, immediate: !!planId() }),
+  ])
+  const { data: season, status: seasonStatus, error: seasonError, refresh: refreshSeason } = seasonRead
+  const { data: offered, refresh: refreshSlots } = slotsRead
   const slots = computed(() => offered.value?.slots ?? [])
   const slotting = ref(false)
   const slotEntry = ref<{ id: string, title: string } | null>(null)
