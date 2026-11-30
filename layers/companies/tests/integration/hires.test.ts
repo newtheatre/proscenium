@@ -84,12 +84,14 @@ describe('a hire\'s booking in Spaces (CO-14)', () => {
     const production = await coreReq('POST', '/api/core/productions', { title: 'In the way', kind: 'own' })
     const show = await coreReq('POST', `/api/core/productions/${production.body.id}/performances`, { venueId: room.venueId, spaceId: room.spaceId, startsAt: at(19) })
     expect(show.status, JSON.stringify(show.body)).toBe(200)
-    const lines = await inContext(async () => {
+    const impact = (change: Parameters<ChangeImpact['impact']>[0]) => inContext(async () => {
       const out: string[] = []
-      for (const { value } of await usePoint<ChangeImpact>('core.change-impact')) out.push(...await value.impact({ record: { type: 'core.performance', id: show.body.id }, kind: 'reschedule', to: { startsAt: at(19), endsAt: at(21) } }, manager))
+      for (const { value } of await usePoint<ChangeImpact>('core.change-impact')) out.push(...await value.impact(change, manager))
       return out
     })
-    expect(lines).toContain(`One of them is for ${company}'s hire (${title}), already confirmed: tell them before you go ahead.`)
+    const warning = `A booking for ${company}'s hire (${title}) is already confirmed: tell them before you go ahead.`
+    expect(await impact({ record: { type: 'core.performance', id: show.body.id }, kind: 'reschedule', to: { startsAt: at(19), endsAt: at(21) } })).toContain(warning)
+    expect(await impact({ record: { type: 'core.space', id: room.spaceId }, kind: 'space.managed', to: { managed: false } })).toContain(warning)
   })
 })
 

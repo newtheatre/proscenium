@@ -1,7 +1,7 @@
 <!-- Staff cancelling someone else's booking (SP-18): they say why, and the booker is sent the note.
      A booking held for something already agreed, such as a confirmed hire, says so first. -->
 <script setup lang="ts">
-import type { BookingLink } from './SpacesBookingLinks.vue'
+import type { BookingLink } from '../../shared/booking-link'
 
 const props = defineProps<{ booking: { id: string, bookedForName: string, links: BookingLink[] } }>()
 const open = defineModel<boolean>('open', { required: true })

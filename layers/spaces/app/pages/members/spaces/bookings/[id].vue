@@ -4,7 +4,7 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
 import type { BookingState } from '../../../../../shared/states'
-import type { BookingLink } from '../../../../components/SpacesBookingLinks.vue'
+import type { BookingLink } from '../../../../../shared/booking-link'
 
 interface Brief { id: string, bookableName: string, startsAt: number, endsAt: number }
 interface Booking {
@@ -74,7 +74,7 @@ const cancelling = ref(false)
 const detailsEl = useFormRef('detailsEl')
 const byStaff = computed(() => !data.value?.own)
 // A booking held for something already agreed, such as a confirmed hire, says so before it goes.
-const agreed = computed(() => (b.value?.links ?? []).filter(l => l.agreed).map(l => t('spaces.booking-page.linked-agreed', { what: l.what })))
+const agreed = computed(() => (b.value?.links ?? []).filter(l => l.agreed).map(l => t('spaces.booking-page.linked-agreed-own', { what: l.what })))
 async function cancel() {
   refusal.value = null
   if (byStaff.value) {
@@ -209,7 +209,10 @@ const HISTORY_KINDS = ['requested', 'confirmed', 'declined', 'withdrawn', 'expir
               icon="i-lucide-link"
               :title="t('spaces.booking-page.elsewhere')"
             />
-            <SpacesBookingLinks :links="b.links" />
+            <SpacesBookingLinks
+              :links="b.links"
+              :own="data?.own"
+            />
             <UAlert
               v-if="b.change"
               color="warning"
@@ -275,6 +278,7 @@ const HISTORY_KINDS = ['requested', 'confirmed', 'declined', 'withdrawn', 'expir
       v-if="b"
       v-model:open="moving"
       :booking="b"
+      :own="data?.own"
       @moved="moved"
     />
 

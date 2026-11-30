@@ -4,13 +4,13 @@
 <script setup lang="ts">
 import { parseDate, parseDateTime, parseTime, toZoned } from '@internationalized/date'
 import { watchDebounced } from '@vueuse/core'
-import type { BookingLink } from './SpacesBookingLinks.vue'
+import type { BookingLink } from '../../shared/booking-link'
 
 interface Moving { id: string, bookableId: string, purposeId: string, startsAt: number, endsAt: number, links?: BookingLink[] }
 interface Option { id: string, name: string, venueName: string | null, kind: 'space' | 'resource', external: boolean, override: boolean, purposes: string[] }
 interface Check { outcome: 'confirm' | 'request' | 'refused', rule: string | null, reason: string | null, remedy: string | null, external: boolean, blockers: { kind: string, startsAt: number, endsAt: number, label?: string }[], nearest: { startsAt: number, endsAt: number } | null, overridden: string[], bumps: boolean }
 
-const props = defineProps<{ booking: Moving }>()
+const props = defineProps<{ booking: Moving, own?: boolean }>()
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ moved: [result: { bookingId: string, state: string }] }>()
 
@@ -113,6 +113,7 @@ async function save() {
       >
         <SpacesBookingLinks
           :links="booking.links ?? []"
+          :own="own"
           agreed-only
         />
         <UFormField
