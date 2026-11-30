@@ -1,12 +1,13 @@
 // Engagements (spec part 3, rules E1, E3, E5, E6): opening one, and every move as one guarded update
 // written in the batch with its history row and its event, so of two people acting at once one wins (CO-02).
 import { z } from 'zod'
-import { first, newId, nowMs, refuse, useSetting } from '#kit'
+import { all, first, newId, nowMs, refuse, useSetting } from '#kit'
 import type { Actor, UnitOfWork } from '#kit'
 import { setProductionCompanyName } from '#modules/core'
 import { ENGAGEMENT_KINDS, LIMITS, MOVES } from '../shared/companies'
 import type { EngagementKind, EngagementState, Move } from '../shared/companies'
 import type { Company } from './companies'
+import { releaseHolds } from './guests'
 import { hireBookings, hireSource } from './hires'
 
 export interface Engagement {
@@ -98,9 +99,11 @@ export async function linkProduction(unit: UnitOfWork, actor: Actor, engagement:
   await setProductionCompanyName(unit, productionId, engagement.companyPublicName)
 }
 
-/** Rule E5: cancelling releases the guest places and withdraws an agreement waiting for an answer; the production is left alone. */
-function cancelEffects(unit: UnitOfWork, engagementId: string, at: number): void {
-  unit.add({ sql: 'UPDATE companies_allocations SET state = \'released\', updated_at = ? WHERE engagement_id = ? AND state = \'open\'', params: [at, engagementId] })
+/** Rule E5: cancelling releases the guest places, held ones back on sale, and withdraws an agreement waiting for an answer; the production is left alone. */
+async function cancelEffects(unit: UnitOfWork, engagementId: string, at: number): Promise<void> {
+  const held = await all<{ holdRef: string | null }>('SELECT hold_ref AS holdRef FROM companies_allocations WHERE engagement_id = ? AND state IN (\'open\', \'closed\')', engagementId)
+  unit.add({ sql: 'UPDATE companies_allocations SET state = \'released\', updated_at = ? WHERE engagement_id = ? AND state IN (\'open\', \'closed\')', params: [at, engagementId] })
+  await releaseHolds(unit, held.map(h => h.holdRef))
   unit.add({ sql: 'UPDATE companies_agreements SET state = \'withdrawn\' WHERE engagement_id = ? AND state = \'sent\'', params: [engagementId] })
 }
 
@@ -142,7 +145,7 @@ export async function moveEngagement(unit: UnitOfWork, actor: Actor, engagement:
   }).expect(1, move === 'confirm' && extra
     ? { code: 'companies.engagement.not-ready', reason: 'This engagement cannot be confirmed yet, or someone changed it just now.', remedy: 'Check its agreement and calls, then reload and try again.' }
     : { code: 'companies.engagement.changed-elsewhere', reason: 'Someone changed this engagement just now.', remedy: 'Reload the page to see where it is now.' })
-  if (move === 'cancel') cancelEffects(unit, engagement.id, at)
+  if (move === 'cancel') await cancelEffects(unit, engagement.id, at)
   history(unit, actor, { engagementId: engagement.id, kind: move === 'cancel' ? 'cancelled' : 'moved', from: engagement.state, to, at })
   unit.audit({ action: 'state', record: ['companies.engagement', engagement.id], detail: { from: engagement.state, to } })
   unit.announce('companies.engagement.changed', { engagementId: engagement.id, from: engagement.state, to }, { record: ['companies.engagement', engagement.id] })

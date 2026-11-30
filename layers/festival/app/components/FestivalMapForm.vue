@@ -1,7 +1,7 @@
 <!-- The festival map (part 3) on the festival page: the map in use, a new image described before it
      is used, and taking the map down. -->
 <script setup lang="ts">
-import { FESTIVAL_IMAGE_WORDS, LIMITS } from '../../shared/festival'
+import { LIMITS } from '../../shared/festival'
 import type { FestivalView } from '../../shared/festival'
 
 const props = defineProps<{ festival: FestivalView, disabled: boolean }>()
@@ -10,7 +10,7 @@ const { t } = useT()
 const { $api } = useNuxtApp()
 const toast = useToast()
 const { toRefusal } = useRefusal()
-const { upload } = useImageUpload(FESTIVAL_IMAGE_WORDS)
+const { upload } = useDescribedUpload()
 const form = reactive<{ file: File | null, altText: string }>({ file: null, altText: '' })
 const busy = ref(false)
 const base = computed(() => `/api/festival/festivals/${props.festival.id}/map`)

@@ -29,6 +29,8 @@ interface Performance {
   lineUp?: { id: string, name: string, note: string | null, startsAt: number | null, production: { slug: string, title: string } | null }[]
   /** Credits for this date only; an act's carry its lineUpId. */
   credits?: { id: string, creditedName: string, role: string, lineUpId?: string | null }[]
+  /** C-64, while it shows (VL2). Absent from an answer cached before video was added. */
+  video?: { kind: 'live' | 'recording', host: 'youtube' | 'vimeo' | 'stream', videoId: string, watchUrl: string, playable: boolean, origin: string } | null
 }
 interface VenueSummary {
   id: string
@@ -94,6 +96,9 @@ const prefix = here ? (here.base || (here.past ? 'shows' : 'whats-on')) : props.
 if (moved || prefix !== props.prefix) await navigateTo(`/${prefix}/${moved ?? props.slug}`, { replace: true, redirectCode: 302 })
 const production = computed(() => (data.value && !('moved' in data.value) ? data.value : null))
 const { word } = usePublicWords(() => production.value?.wording)
+// VL5: a page with a player lets frames come only from those players' origins; other pages add nothing.
+const frames = [...new Set((production.value?.performances ?? []).flatMap(p => p.video?.playable ? [p.video.origin] : []))]
+if (import.meta.server && frames.length) useResponseHeader('content-security-policy').value = `frame-src 'self' ${frames.join(' ')}`
 const creditLines = computed(() => production.value?.lines?.some(l => l.placement === 'credits') ?? false)
 const priceLine = computed(() => production.value?.price ? priceSummary(production.value.price, t) : '')
 
@@ -591,6 +596,15 @@ useHead(() => {
                         class="text-sm text-muted"
                       >{{ priceLine }}</span>
                     </div>
+                    <VideoPlayer
+                      v-if="p.video && p.state !== 'cancelled'"
+                      class="col-span-2 mt-2"
+                      :host="p.video.host"
+                      :video-id="p.video.videoId"
+                      :watch-url="p.video.watchUrl"
+                      :playable="p.video.playable"
+                      :title="t('core.video.title', { production: production.title, date: dayNamed(p.startsAt) })"
+                    />
                   </li>
                 </ul>
               </section>

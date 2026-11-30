@@ -99,9 +99,10 @@ Finance's new service `performanceTotals` (sealed postings only): gross is sale 
 refund postings, net every kind (so recognition and fee transfers between Box office's accounts net
 to nothing) and net of VAT that less the tax within it. Every figure keys to its performance's
 operating day (M8). Core's `measuredPerformances(query, keys)` gives the performances in the period
-and scope as a subquery with each shared key (performance, production, season, venue, space, day,
-month), so no module hands round a list of ids (M9); a collection scope answers unsupported until
-collections reach this branch. Deviations: `capacity` combines by sum, not level, because a run's
+and scope as a subquery with each shared key (performance, production, season, collection, venue,
+space, day, month), so no module hands round a list of ids (M9). Asked by collection, a performance
+has a row for each collection its production is in (collections overlap, so their rows can add to
+more than the total, which is read separately) and one keyed `none` if it is in none. Deviations: `capacity` combines by sum, not level, because a run's
 seats add up across its performances; `orders` and `bookers` are in, as the interface tab lists them.
 `layers/box-office/tests/integration/figures.test.ts` proves the money matches `productionStatement`
 to the penny.

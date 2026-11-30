@@ -1,7 +1,9 @@
 // The rota grid's shapes as the server sends them (FH-48), and the time-of-day field's conversions.
 import { parseTime } from '@internationalized/date'
 
-export interface GridShift { id: string, title: string | null, callAt: number, endsAt: number, places: number, placesTaken: number, state: string, batchId: string | null, crewCallId: string | null, urgent: boolean }
+export interface GridShift { id: string, title: string | null, callAt: number, endsAt: number, places: number, placesTaken: number, state: string, batchId: string | null, crewCallId: string | null, urgent: boolean, people: GridPerson[] }
+/** Someone on an occasion shift and how available they said they are then (FH-48), null where unread. */
+export interface GridPerson { name: string, level: 'free' | 'maybe' | 'busy' | 'unknown' | null }
 export interface GridRow { venueId: string | null, venueName: string, dutyId: string, dutyName: string, cells: Record<string, GridShift[]> }
 export interface GridPerformances { venueId: string, venueName: string, day: string, shifts: number, performanceIds: string[] }
 export interface RotaGrid { days: string[], rows: GridRow[], performances: GridPerformances[], can: { manage: boolean } }

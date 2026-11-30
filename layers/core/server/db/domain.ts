@@ -809,6 +809,10 @@ export const performances = defineTable('core_performances', {
   // Timed, or drop-in: open from starts_at until ends_at, no doors or intervals (C-62, DI1 to DI6).
   // Bounded by the route's input and the service, not a CHECK, so adding it rebuilds nothing.
   shape: col.public(text('shape').notNull().default('timed')),
+  // A livestream or recording on a player host (C-64, VL1): https, at most 500 characters, and a kind
+  // with it; bounded by the route's input and the service, not a CHECK, so adding it rebuilds nothing.
+  videoUrl: col.public(text('video_url')),
+  videoKind: col.public(text('video_kind')),
   // The programme import that made it and the source's own id (C-63); bounded by the import, not a CHECK.
   importId: col.internal(text('import_id').references((): AnySQLiteColumn => imports.id, { onDelete: 'set null' })),
   externalRef: col.internal(text('external_ref')),

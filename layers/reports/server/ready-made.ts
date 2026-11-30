@@ -5,8 +5,7 @@ import { getProduction, getVenue, listMeasures, listPerformances, listSeasons, o
 import { keyLabels, nameable } from './keys'
 import type { FigureColumn, PeriodRule, ReadyMade, ReportColumn, ReportView, ScopeKind } from '../shared/reports'
 import { previousDate } from '#kit/clock'
-
-const WEEK_STARTS = { monday: 1, sunday: 0, saturday: 6 } as const // not-policy: days of the week
+import { lastPeriod, weekStart } from '#kit/cadence'
 
 /** Every ready-made report from a module that is on, whose figures are declared and whose author may present them (K3). */
 export async function readyMadeReports(): Promise<{ report: ReadyMade, module: string }[]> {
@@ -105,17 +104,7 @@ export async function periodOf(rule: PeriodRule, query: ViewQuery): Promise<{ fr
     return { from: query.from!, to: query.to! }
   }
   if (rule === 'scope') return await scopeDates(query.scope, today)
-  if (rule === 'last-month') {
-    const first = `${today.slice(0, 7)}-01` // not-policy: the first of this month
-    const end = previousDate(first)
-    return { from: `${end.slice(0, 7)}-01`, to: end } // not-policy: the first of last month
-  }
-  if (rule === 'last-week') {
-    const start = WEEK_STARTS[await useSetting('core.organisation.week-start') as keyof typeof WEEK_STARTS] ?? 1
-    const weekday = new Date(`${today}T12:00:00Z`).getUTCDay()
-    const thisWeek = previousDate(today, (weekday - start + 7) % 7) // not-policy: days in a week
-    return { from: previousDate(thisWeek, 7), to: previousDate(thisWeek) } // not-policy: days in a week
-  }
+  if (rule === 'last-month' || rule === 'last-week') return lastPeriod(rule, today, await weekStart())
   return committeeYear(today, rule === 'last-committee-year')
 }
 
