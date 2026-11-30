@@ -72,6 +72,8 @@ export default defineModule({
     // FS-4: archiving a season archives its festival.
     listens: {
       'core.season.archived': 'season-archived',
+      // FS-2: a with-plan festival opens when its season's programme is published.
+      'programme-planning.plan.published': 'open-with-plan',
       // PL-5: planners told of a change to a starred performance.
       'core.performance.rescheduled': 'tell-planners',
       'core.performance.moved': 'tell-planners',
