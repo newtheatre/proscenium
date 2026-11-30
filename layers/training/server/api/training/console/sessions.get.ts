@@ -1,5 +1,5 @@
 // K3 Sessions: every session with its course, places taken of capacity, those waiting and its state.
-import { getQuery } from 'h3'
+import { getQuery } from 'nuxt/server'
 import { can, defineRoute, readListQuery, refuse } from '#kit'
 import { sessionRows } from '../../../console-sessions'
 import source from '../../../lists/sessions'

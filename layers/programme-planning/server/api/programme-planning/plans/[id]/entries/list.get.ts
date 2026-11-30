@@ -1,13 +1,13 @@
 // Screen 5: a plan's entries as a list, with state, kind, where each came from and placed against wanted.
 import { and, count, eq, sql } from 'drizzle-orm'
-import { getQuery, getRouterParam } from 'h3'
+import { getQuery, getRouterParam } from 'nuxt/server'
 import { defineRoute, readListQuery, useDb } from '#kit'
 import { entries } from '../../../../../db/schema'
 import source, { placedCount } from '../../../../../lists/entries'
 
 export default defineRoute({
   ability: 'programme-planning.entry.view',
-  record: event => ['programme-planning.plan', getRouterParam(event, 'id')],
+  record: event => ['programme-planning.plan', getRouterParam(event, 'id', { decode: true })],
   rateLimit: 'default',
 }, async (event, { record }) => {
   const read = await readListQuery(getQuery(event) as Record<string, string | string[] | undefined>, source)

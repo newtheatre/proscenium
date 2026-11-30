@@ -4,7 +4,7 @@
     "@iconify-json/lucide",
     "drizzle-kit",
     "ofetch",
-    "nitropack"
+    "lru-cache"
   ],
   "ignoreExportsUsedInFile": true,
   "workspaces": {

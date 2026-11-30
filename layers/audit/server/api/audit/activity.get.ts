@@ -2,7 +2,7 @@
 // filtered by person, module, what did it and when. Search finds a change by the route, job or
 // ability behind it. Reading the log is itself audited, since core.audit.view is audited on read.
 import { count } from 'drizzle-orm'
-import { getQuery } from 'h3'
+import { getQuery } from 'nuxt/server'
 import { defineRoute, useDb } from '#kit'
 import { auditUnits } from '#modules/core'
 import { describeUnits, readActivity } from '../../activity'

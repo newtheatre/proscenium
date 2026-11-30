@@ -1,5 +1,6 @@
 // PL-9: the festival's public calendar feed; also answered at /festival/<slug>.ics.
-import { getRouterParam, setResponseHeaders } from 'h3'
+import { setResponseHeaders } from '#kit/headers'
+import { getRouterParam } from 'nuxt/server'
 import { defineRoute } from '#kit'
 import { festivalFeed } from '../../../../feed'
 

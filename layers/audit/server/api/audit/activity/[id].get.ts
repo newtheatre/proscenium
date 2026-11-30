@@ -1,7 +1,7 @@
 // One change in the audit log: who made it and under what, each audit entry with its detail, the
 // tables it wrote, the chain of changes that led to it and the background work it caused.
 import { desc, eq } from 'drizzle-orm'
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { defineRoute, refuse, useDb } from '#kit'
 import { auditUnits } from '#modules/core'
 import { describeUnits } from '../../../activity'
@@ -11,7 +11,7 @@ const MOST_CAUSED = 50 // not-policy: one page of background work
 
 export default defineRoute({
   ability: 'core.audit.view',
-  record: event => ['core.change', getRouterParam(event, 'id')],
+  record: event => ['core.change', getRouterParam(event, 'id', { decode: true })],
   rateLimit: 'default',
 }, async (_event, { record }) => {
   const db = useDb()

@@ -1,6 +1,6 @@
 // A collection's public page (C-60): a published or archived collection and its published productions,
 // current first. An old address answers { moved }; an archived one is not found while past shows are private.
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { defineRoute, refuse, useSetting } from '#kit'
 import { publicCollection } from '#modules/core'
 

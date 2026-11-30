@@ -1,5 +1,5 @@
 // EL-02 to EL-04: one election for the console: its timetable, contests, officials and what happens next.
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { can, defineRoute } from '#kit'
 import { accountLabel } from '#modules/core'
 import { contestsOf } from '../../contests'
@@ -12,7 +12,7 @@ import { turnoutOf } from '../../voting'
 
 export default defineRoute({
   ability: 'elections.election.view',
-  record: event => ['elections.election', getRouterParam(event, 'id')],
+  record: event => ['elections.election', getRouterParam(event, 'id', { decode: true })],
   rateLimit: 'default',
 }, async (_event, { actor, record }) => {
   const election = await requireElection(record!.id)

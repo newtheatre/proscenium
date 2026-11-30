@@ -1,5 +1,5 @@
 // S7: every licence across productions, by state or with a return outstanding.
-import { getQuery } from 'h3'
+import { getQuery } from 'nuxt/server'
 import { z } from 'zod'
 import { defineRoute } from '#kit'
 import { LICENCE_STATES } from '../../../../shared/rights'

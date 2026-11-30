@@ -1,5 +1,5 @@
 // A person's progress on a course's practical steps, for the trainer signing them off (M9, TR-05).
-import { getQuery } from 'h3'
+import { getQuery } from 'nuxt/server'
 import { z } from 'zod'
 import { defineRoute } from '#kit'
 import { practicalProgress } from '../../../teaching'

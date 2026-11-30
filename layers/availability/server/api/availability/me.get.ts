@@ -1,6 +1,6 @@
 // My availability (S1): my patterns with their lines, my entries, each day's levels over the dates
 // asked for, and the requests asking me. A person sees everything of their own, labels and reasons too.
-import { getQuery } from 'h3'
+import { getQuery } from 'nuxt/server'
 import { sql } from 'drizzle-orm'
 import { defineRoute, inAccountScope, refuse, theatreTimeZone, useDb, useSetting } from '#kit'
 import type { Unmarked } from '../../../shared/levels'

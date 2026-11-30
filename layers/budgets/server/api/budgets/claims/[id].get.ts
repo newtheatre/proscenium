@@ -1,7 +1,7 @@
 // One claim (BC-21): for its claimant, an approver of its lines, or view-all, whose read is audited.
 // An approver also gets what they may decide, how far over budget it would go, and the marks; a claim
 // against an award carries the award, whose line its items charge (BC-39).
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { can, defineRoute, refuse } from '#kit'
 import { accountLabel } from '#modules/core'
 import { eventsOf, heldBudgets, budgetsOf, isClaimant, itemsOf, mayView, requireClaim } from '../../../claims'
@@ -9,7 +9,7 @@ import { reviewOf } from '../../../claim-decisions'
 import { awardCompanyName, requireAward } from '../../../awards'
 
 export default defineRoute({ ability: 'signed-in', rateLimit: 'default' }, async (event, { actor, unit }) => {
-  const claim = await requireClaim(getRouterParam(event, 'id'))
+  const claim = await requireClaim(getRouterParam(event, 'id', { decode: true }))
   const items = await itemsOf(claim.id)
   if (!(await mayView(actor, claim, items))) refuse('core.not-found', 'There is no such claim.', { status: 404 })
   const mine = await isClaimant(claim, actor)

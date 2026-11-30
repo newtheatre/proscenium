@@ -1,5 +1,5 @@
 // K5 People: one row per person and course, the latest training record with its standing and dates.
-import { getQuery } from 'h3'
+import { getQuery } from 'nuxt/server'
 import { defineRoute, readListQuery } from '#kit'
 import { recordRows } from '../../../../console-people'
 import { personSearch, typedOf } from '../../../../people-search'

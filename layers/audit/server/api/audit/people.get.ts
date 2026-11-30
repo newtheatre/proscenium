@@ -1,6 +1,6 @@
 // People for the audit log's person filter: found by name or address (?q=) or turned from ids into
 // names (?ids=). Erased and merged accounts are named as everywhere else.
-import { getQuery } from 'h3'
+import { getQuery } from 'nuxt/server'
 import { defineRoute } from '#kit'
 import { accountLabel, searchAccounts } from '#modules/core'
 

@@ -1,6 +1,6 @@
 // The evidence queue (K9; TR-47): certificates and declarations waiting, oldest first, on the
 // courses where the signed-in person checks evidence.
-import { getQuery } from 'h3'
+import { getQuery } from 'nuxt/server'
 import { z } from 'zod'
 import { defineRoute } from '#kit'
 import { evidenceQueue } from '../../../evidence'

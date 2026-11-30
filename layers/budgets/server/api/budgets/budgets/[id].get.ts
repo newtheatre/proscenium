@@ -1,14 +1,14 @@
 // One budget (BC-10, BC-12): its lines with budgeted, committed, pending, spent and remaining, the
 // budgets it funds, its approved amounts' history, its holders (BC-14), whether it is offered for
 // closing, and what the viewer may do to it.
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { can, defineRoute, first } from '#kit'
 import { requireBudget } from '../../../budgets'
 import { budgetView } from '../../../changes'
 import { holdersOn } from '../../../holders'
 import { closeDue } from '../../../production'
 
-export default defineRoute({ ability: 'budgets.budget.view', record: event => ['budgets.budget', getRouterParam(event, 'id')], rateLimit: 'default' }, async (_event, { actor, record }) => {
+export default defineRoute({ ability: 'budgets.budget.view', record: event => ['budgets.budget', getRouterParam(event, 'id', { decode: true })], rateLimit: 'default' }, async (_event, { actor, record }) => {
   const budget = await requireBudget(record!.id)
   const subject = budget.productionId
     ? await first<{ label: string, to: string }>('SELECT title AS label, \'/console/productions/\' || id AS "to" FROM core_productions WHERE id = ?', budget.productionId)

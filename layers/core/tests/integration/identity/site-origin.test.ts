@@ -2,14 +2,14 @@
 // reads on another host are redirected and changes there refused; siteUrl answers from it in a job;
 // the Worker variable CORE_SITE_ORIGIN prevails.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { createApp, createRouter, toWebHandler } from 'h3'
+import { H3 } from 'h3'
 import { createUnit, runInContext, siteUrl } from '#kit'
 import { runJob } from '#kit/jobs'
 import siteOriginRedirect from '../../../server/middleware/00.site-origin'
 import health from '../../../server/contributions/core.health-check/site-origin'
 import { Authenticator } from './authenticator'
 import { Browser, clearSetting, env, leaveIdentity, reset, setSetting, setUpOwner, signInByEmail, useIdentity } from './helpers'
-import { inContext, rows } from '../../../../../tests/integration/helpers'
+import { inContext, rows, testRuntime } from '../../../../../tests/integration/helpers'
 
 beforeAll(useIdentity)
 afterAll(leaveIdentity)
@@ -44,13 +44,11 @@ describe('the site\'s one origin', () => {
   })
 
   it('redirects a read on another host to the same address on the origin, but not the health probe or a webhook', async () => {
-    const app = createApp({ onRequest(event) { event.context.cloudflare = { env } } })
+    const app = new H3({ onRequest(event) { testRuntime(event) } })
     app.use(siteOriginRedirect)
-    const router = createRouter()
-    router.get('/**', () => 'page')
-    router.post('/**', () => 'changed')
-    app.use(router)
-    const handle = toWebHandler(app)
+    app.get('/**', () => 'page')
+    app.post('/**', () => 'changed')
+    const handle = (request: Request) => Promise.resolve(app.fetch(request))
     const get = (url: string, method = 'GET') => handle(new Request(url, { method, redirect: 'manual' }))
     expect((await get('https://other.workers.dev/shows/hamlet?x=1')).status).toBe(200)
     await setSetting('core.site.origin', 'https://tickets.example.org')

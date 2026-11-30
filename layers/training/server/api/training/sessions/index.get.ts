@@ -1,5 +1,5 @@
 // Sessions not yet over: published ones for anyone who may see courses, unpublished too for those who manage sessions.
-import { getQuery } from 'h3'
+import { getQuery } from 'nuxt/server'
 import { can, defineRoute, nowMs } from '#kit'
 import { listSessions } from '../../../sessions'
 

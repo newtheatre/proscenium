@@ -1,11 +1,11 @@
 // C8 Claim: its totals, the schedule's rows as HMRC will see them, and who may move it on.
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { can, defineRoute, useSetting } from '#kit'
 import { outsideAccounts } from '#modules/payments'
 import { requireClaim } from '../../../../claims'
 import { scheduleOf } from '../../../../schedule'
 
-export default defineRoute({ ability: 'fundraising.claim.prepare', record: event => ['fundraising.claim', getRouterParam(event, 'id')], rateLimit: 'default' }, async (_event, { actor, record }) => {
+export default defineRoute({ ability: 'fundraising.claim.prepare', record: event => ['fundraising.claim', getRouterParam(event, 'id', { decode: true })], rateLimit: 'default' }, async (_event, { actor, record }) => {
   const claim = await requireClaim(record!.id)
   const canSubmit = (await can(actor, 'fundraising.claim.submit')).allowed
   return {

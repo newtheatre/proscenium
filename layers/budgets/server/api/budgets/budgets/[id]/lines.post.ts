@@ -1,7 +1,7 @@
 // Adds a line to a budget (BC-07): an expense line names its category, an income line the ledger
 // accounts it reads. In a draft the amount is a draft; on an approved budget it needs the approver
 // and a reason, and is approved at once.
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { z } from 'zod'
 import { defineRoute, first, newId, nowMs, refuse, requireAbility } from '#kit'
 import { requireCategory } from '../../../../categories'
@@ -17,7 +17,7 @@ const input = z.object({
 })
 
 export default defineRoute({ ability: 'budgets.budget.manage', rateLimit: 'write', idempotent: true, input }, async (event, { input, unit, actor }) => {
-  const budget = await requireBudget(getRouterParam(event, 'id'))
+  const budget = await requireBudget(getRouterParam(event, 'id', { decode: true }))
   if (budget.state === 'proposed' || budget.state === 'closed') refuse('budgets.budget.state', `This budget is ${budget.state}, so its lines cannot change.`, { status: 409 })
   if (budget.state === 'approved') {
     await requireAbility(actor, 'budgets.budget.approve')

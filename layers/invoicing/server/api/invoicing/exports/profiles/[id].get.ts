@@ -1,6 +1,6 @@
 // One export profile (S11): its layout, and the code map over every ledger account, grouped by module,
 // those with entries and no code first (E-05). Tax codes for the tax map (E-16).
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { defineRoute } from '#kit'
 import { ledgerAccounts, listTaxCodes } from '#modules/finance'
 import { codesOf, columnsOf, getProfile, isMoney } from '../../../../profiles'
@@ -9,9 +9,9 @@ import { currentDigest } from '../../../../build'
 export default defineRoute({
   ability: 'invoicing.export.manage',
   rateLimit: 'default',
-  record: event => ['invoicing.export-profile', getRouterParam(event, 'id')],
+  record: event => ['invoicing.export-profile', getRouterParam(event, 'id', { decode: true })],
 }, async (event) => {
-  const profile = await getProfile(getRouterParam(event, 'id')!)
+  const profile = await getProfile(getRouterParam(event, 'id', { decode: true })!)
   const [codes, accounts, taxCodes, digest] = await Promise.all([codesOf(profile.id), ledgerAccounts(), listTaxCodes(), currentDigest(profile)])
   return {
     profile: { ...profile, columns: profile.format === 'custom' ? profile.columns : columnsOf(profile) },

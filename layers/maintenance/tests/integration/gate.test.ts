@@ -2,19 +2,17 @@
 // a refusal, while staff, signing in and links modules keep open go on as usual. Off, nothing changes.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { switchOnAtSetup } from '#kit/modules-store'
-import { createApp, createRouter, defineEventHandler, toWebHandler } from 'h3'
+import { H3 } from 'h3'
 import { changeSetting, createUnit } from '#kit'
 import gate from '../../server/middleware/10.maintenance'
 import state from '../../server/api/maintenance/state.get'
-import { env, inContext, person, rows, setModule } from '../../../../tests/integration/helpers'
+import { env, inContext, person, rows, setModule, testRuntime } from '../../../../tests/integration/helpers'
 
-const app = createApp({ onRequest(event) { event.context.cloudflare = { env } } })
+const app = new H3({ onRequest(event) { testRuntime(event) } })
 app.use(gate)
-const router = createRouter()
-router.get('/api/maintenance/state', state)
-router.use('/**', defineEventHandler(() => 'the page'))
-app.use(router)
-const handle = toWebHandler(app)
+app.get('/api/maintenance/state', state)
+app.all('/**', () => 'the page')
+const handle = (request: Request) => Promise.resolve(app.fetch(request))
 
 const staff = person(['core.account.read'])
 const visitor = person([])

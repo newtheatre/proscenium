@@ -1,6 +1,6 @@
 // Cancels a loan that is not yet out, releasing its lines (L16); a production cancels its own draft
 // pull list, a member their own request.
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { defineRoute, refuse } from '#kit'
 import { z } from 'zod'
 import { loanAccess } from '../../../../loan-access'
@@ -13,7 +13,7 @@ export default defineRoute({
   idempotent: true,
   input: z.object({}).strict(),
 }, async (event, { unit, actor }) => {
-  const loan = await loanOf(getRouterParam(event, 'id')!)
+  const loan = await loanOf(getRouterParam(event, 'id', { decode: true })!)
   const access = await loanAccess(actor, loan)
   // The borrower cancels their own request (L16, INV-27); exact, as ownership is for opening it too.
   const own = loan.state === 'requested' && loan.kind === 'member' && loan.responsibleAccountId === actor.accountId

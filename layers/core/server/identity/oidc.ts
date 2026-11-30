@@ -3,7 +3,7 @@
 // parameter (`providers.ts`); nothing here is particular to one. The ID token comes straight from the
 // provider's token endpoint over TLS, so its signature is not checked again (OpenID Connect Core
 // 3.1.3.7); its issuer, audience, expiry, nonce, verified email and organisation are.
-import type { H3Event } from 'h3'
+import type { RequestEvent } from 'nuxt/server'
 import { first, newId, nowMs, refuse, useSetting, credential, siteUrl, type UnitView } from '#kit'
 import { base64url, fromBase64url, openValue, randomToken, sealValue } from './crypto'
 import { PROVIDER_COOKIE, PROVIDER_LINK_COOKIE, clearCookie, readCookie, setShortCookie } from './web'
@@ -37,7 +37,7 @@ function organisationOf(provider: SignInProvider, claims: ProviderClaims): strin
 }
 
 /** The address to send the browser to, at the provider. */
-export async function startProvider(event: H3Event, provider: SignInProvider, input: { next: string | null, loginHint?: string }): Promise<string> {
+export async function startProvider(event: RequestEvent, provider: SignInProvider, input: { next: string | null, loginHint?: string }): Promise<string> {
   const client = await clientId(provider)
   const { authoriseUrl } = await provider.endpoints()
   const flow: Flow = { provider: provider.id, state: randomToken(), nonce: randomToken(), verifier: randomToken(), next: input.next }
@@ -67,7 +67,7 @@ export function decodeClaims(label: string, idToken: string): ProviderClaims {
 }
 
 /** Swaps the code for the provider's verdict, and checks it. */
-export async function finishProvider(event: H3Event, provider: SignInProvider, input: { code: string, state: string }): Promise<{ claims: ProviderClaims, next: string | null }> {
+export async function finishProvider(event: RequestEvent, provider: SignInProvider, input: { code: string, state: string }): Promise<{ claims: ProviderClaims, next: string | null }> {
   const client = await clientId(provider)
   const label = await labelOf(provider)
   const flow = await openValue<Flow>('provider', readCookie(event, PROVIDER_COOKIE))
@@ -97,7 +97,7 @@ interface PendingLink { provider: string, subject: string, address: string }
  * holding its proven address, else a new one. An address the provider has not proven links to
  * nothing (ID-04); for Microsoft and a general provider it is proven by emailed code first (MS3).
  */
-export async function signInWithProvider(unit: UnitView, event: H3Event, provider: SignInProvider, claims: ProviderClaims): Promise<{ accountId: string }> {
+export async function signInWithProvider(unit: UnitView, event: RequestEvent, provider: SignInProvider, claims: ProviderClaims): Promise<{ accountId: string }> {
   const label = await labelOf(provider)
   const unverified = () => refuse('core.sign-in.provider-unverified', `${label} has not confirmed this account's email address.`, { status: 422, remedy: `Confirm your address with ${label}, or sign in another way.` })
   if (!claims.email) unverified()
@@ -156,7 +156,7 @@ export async function signInWithProvider(unit: UnitView, event: H3Event, provide
 }
 
 /** The address an identity is waiting on, for the sign-in page to send its code to (MS3). */
-export async function pendingLink(event: H3Event): Promise<{ address: string, provider: string } | null> {
+export async function pendingLink(event: RequestEvent): Promise<{ address: string, provider: string } | null> {
   const pending = await openValue<PendingLink>('provider-link', readCookie(event, PROVIDER_LINK_COOKIE))
   if (!pending) return null
   const provider = Object.hasOwn(PROVIDERS, pending.provider) ? PROVIDERS[pending.provider as keyof typeof PROVIDERS] : null
@@ -167,7 +167,7 @@ export async function pendingLink(event: H3Event): Promise<{ address: string, pr
  * Once an emailed code or link has proven an address, links the identity waiting on it in this
  * browser (MS3). A code for any other address links nothing, and the wait ends either way.
  */
-export async function linkPendingIdentity(unit: UnitView, event: H3Event, proof: { address: string, accountId: string, emailId: string }): Promise<void> {
+export async function linkPendingIdentity(unit: UnitView, event: RequestEvent, proof: { address: string, accountId: string, emailId: string }): Promise<void> {
   const pending = await openValue<PendingLink>('provider-link', readCookie(event, PROVIDER_LINK_COOKIE))
   if (!pending) return
   clearCookie(event, PROVIDER_LINK_COOKIE)

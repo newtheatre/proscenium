@@ -1,5 +1,5 @@
 // C6's download: the attendance tables as CSV, one line per row of each, audited (FE-23).
-import { getRouterParam, setResponseHeader } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { defineRoute, wordsFrom } from '#kit'
 import { toCsv } from '#kit/list-declaration'
 import catalogue from '../../../../../i18n/en-GB.json'
@@ -17,10 +17,10 @@ const COLUMNS = [
 ]
 
 export default defineRoute({ ability: 'festival.attendance.view', rateLimit: 'export' }, async (event, { unit }) => {
-  const view = await attendanceOf(await festivalById(getRouterParam(event, 'id')))
+  const view = await attendanceOf(await festivalById(getRouterParam(event, 'id', { decode: true })))
   const rows = [...BREAKDOWNS.flatMap(by => view.tables[by].map(r => ({ ...r, by: say(`festival.attendance.by.${by}`) }))), { ...view.total, by: view.total.label }]
   unit.audit({ action: 'export', record: ['festival.festival', view.festivalId], detail: { rows: rows.length } })
-  setResponseHeader(event, 'content-type', 'text/csv; charset=utf-8')
-  setResponseHeader(event, 'content-disposition', `attachment; filename="attendance-${view.festivalId}.csv"`)
+  event.res.headers.set('content-type', 'text/csv; charset=utf-8')
+  event.res.headers.set('content-disposition', `attachment; filename="attendance-${view.festivalId}.csv"`)
   return toCsv(rows, COLUMNS)
 })

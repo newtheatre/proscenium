@@ -2,9 +2,9 @@
 // hash; a route that carries one in its path keeps it out of the log, error reports, audit rows,
 // events and job payloads.
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createApp, createRouter, getQuery, toWebHandler } from 'h3'
+import { H3, getQuery } from 'h3'
 import { defineRoute, linkTokens, log } from '#kit'
-import { env, inContext, performance } from './helpers'
+import { inContext, performance, testRuntime } from './helpers'
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -22,24 +22,22 @@ describe('linkTokens', () => {
 
 describe('a route that declares a token in its path', () => {
   const errors: Error[] = []
-  const app = createApp({
-    onRequest(event) { event.context.cloudflare = { env } },
+  const app = new H3({
+    onRequest(event) { testRuntime(event) },
     onError(error) { errors.push(error) },
   })
-  const router = createRouter()
-  router.add('/api/seats/tickets/:token', defineRoute({ public: true, rateLimit: 'default', tokens: ['token'] }, async (event, { unit }) => {
+  app.get('/api/seats/tickets/:token', defineRoute({ public: true, rateLimit: 'default', tokens: ['token'] }, async (event, { unit }) => {
     const token = event.context.params!.token!
     const what = getQuery(event).what
-    if (what === 'log') log.info('Opened a ticket', { path: event.path, token })
+    if (what === 'log') log.info('Opened a ticket', { path: event.url.pathname, token })
     if (what === 'fail') throw new Error(`No ticket for ${token}`)
     if (what === 'audit') unit.audit({ action: 'read', detail: { token } })
     if (what === 'announce') unit.announce('seats.performance.sold', { performanceId: token, quantity: 1 })
     if (what === 'enqueue') unit.enqueue('seats.wait-a-while', { deferTimes: 0, title: `ticket ${token}` })
     if (what === 'found') unit.audit({ action: 'read', detail: { found: (await linkTokens.hash(token)).length > 0 } })
     return { ok: true }
-  }), 'get')
-  app.use(router)
-  const handle = toWebHandler(app)
+  }))
+  const handle = (request: Request) => Promise.resolve(app.fetch(request))
   const open = (token: string, what: string) => handle(new Request(`http://test/api/seats/tickets/${token}?what=${what}`, { headers: { host: 'test' } }))
   const token = 'Zm9vYmFyYmF6cXV4cXV1eGNvcmdlZ3JhdWx0Z2FycGx5'
 

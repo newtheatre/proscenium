@@ -1,12 +1,12 @@
 // PD-14: a task added by hand, owned by a position or a person.
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { defineRoute } from '#kit'
 import { getProduction } from '#modules/core'
 import { addTask, taskInput } from '../../../../tasks'
 
 export default defineRoute({
   ability: 'productions.task.manage',
-  record: event => ['core.production', getRouterParam(event, 'id')],
+  record: event => ['core.production', getRouterParam(event, 'id', { decode: true })],
   rateLimit: 'write',
   idempotent: true,
   input: taskInput,

@@ -1,12 +1,12 @@
 // The signed-in person opened the course: their activity steps are read from each source (H2).
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { z } from 'zod'
 import { defineRoute, refuse } from '#kit'
 import { readActivity } from '../../../../activity'
 
 export default defineRoute({
   ability: 'training.course.view',
-  record: event => ['training.course', getRouterParam(event, 'id')],
+  record: event => ['training.course', getRouterParam(event, 'id', { decode: true })],
   rateLimit: 'write',
   input: z.object({}).strict(),
   idempotent: true,

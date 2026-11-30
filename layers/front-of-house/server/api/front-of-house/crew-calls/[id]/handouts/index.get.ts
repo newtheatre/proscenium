@@ -1,5 +1,5 @@
 // The live handouts page (FH-50): everyone on the call with what they have earned and had.
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { defineRoute, today } from '#kit'
 import { accountLabel } from '#modules/core'
 import { requireCrewCall } from '../../../../../crew-calls'
@@ -7,7 +7,7 @@ import { handoutPeople } from '../../../../../perks'
 
 export default defineRoute({
   ability: 'front-of-house.handout.record',
-  record: event => ['front-of-house.crew-call', getRouterParam(event, 'id')],
+  record: event => ['front-of-house.crew-call', getRouterParam(event, 'id', { decode: true })],
   rateLimit: 'default',
 }, async (_event, { record }) => {
   const call = await requireCrewCall(record!.id!)

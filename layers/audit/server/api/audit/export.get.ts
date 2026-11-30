@@ -1,7 +1,7 @@
 // The audit log as CSV (Foundations part 5, core.audit.export, here audit.log.export): the rows the
 // list's address selects, one line for each audit entry of each change, times in UTC as ISO 8601.
 import { count } from 'drizzle-orm'
-import { getQuery, setResponseHeader } from 'h3'
+import { getQuery } from 'nuxt/server'
 import { defineRoute, refuse, useDb } from '#kit'
 import { toCsv } from '#kit/list-declaration'
 import { auditUnits } from '#modules/core'
@@ -28,7 +28,7 @@ export default defineRoute({ ability: 'audit.log.export', rateLimit: 'export' },
     }
     return c.entries.length ? c.entries.map(e => ({ ...common, action: e.action, recordType: e.recordType ?? '', recordId: e.recordId ?? '' })) : [{ ...common, action: '', recordType: '', recordId: '' }]
   })
-  setResponseHeader(event, 'content-type', 'text/csv; charset=utf-8')
-  setResponseHeader(event, 'content-disposition', 'attachment; filename="audit-log.csv"')
+  event.res.headers.set('content-type', 'text/csv; charset=utf-8')
+  event.res.headers.set('content-disposition', 'attachment; filename="audit-log.csv"')
   return toCsv(rows, COLUMNS)
 })

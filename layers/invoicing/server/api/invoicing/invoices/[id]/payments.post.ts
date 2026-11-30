@@ -1,13 +1,13 @@
 // Records a bank transfer or cheque received against an issued invoice (IE-13, I-21), or paid back by a
 // supplier on their credit note (I-29).
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { defineRoute, refuse } from '#kit'
 import { getInvoice } from '../../../../invoices'
 import { paymentFields, recordPayment } from '../../../../receipts'
 
 export default defineRoute({
   ability: 'invoicing.payment.record',
-  record: event => ['invoicing.invoice', getRouterParam(event, 'id')],
+  record: event => ['invoicing.invoice', getRouterParam(event, 'id', { decode: true })],
   rateLimit: 'write',
   idempotent: true,
   input: paymentFields,

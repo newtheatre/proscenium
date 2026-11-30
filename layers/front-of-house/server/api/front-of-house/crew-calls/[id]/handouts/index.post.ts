@@ -1,5 +1,5 @@
 // Records a T-shirt or a meal handed out (HO1, HO2).
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { z } from 'zod'
 import { defineRoute } from '#kit'
 import { accountLabel } from '#modules/core'
@@ -7,7 +7,7 @@ import { recordHandout } from '../../../../../perks'
 
 export default defineRoute({
   ability: 'front-of-house.handout.record',
-  record: event => ['front-of-house.crew-call', getRouterParam(event, 'id')],
+  record: event => ['front-of-house.crew-call', getRouterParam(event, 'id', { decode: true })],
   rateLimit: 'write',
   idempotent: true,
   input: z.object({

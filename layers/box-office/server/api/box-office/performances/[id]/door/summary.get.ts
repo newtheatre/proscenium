@@ -1,13 +1,13 @@
 // The door's heading in live mode (BO-40): the performance, how many of its tickets are in, when
 // latecomers are let in, and whether it was ever on sale.
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { can, defineRoute, first } from '#kit'
 import { getPerformance, latecomersAt } from '#modules/core'
 import { doorSummary } from '../../../../../door'
 
 export default defineRoute({
   ability: 'box-office.ticket.admit',
-  record: event => ['core.performance', getRouterParam(event, 'id')],
+  record: event => ['core.performance', getRouterParam(event, 'id', { decode: true })],
   rateLimit: 'default',
 }, async (_event, { record, actor }) => {
   const performance = await getPerformance(record!.id!)

@@ -1,7 +1,7 @@
 // Practice mode's seam in the kit (Practice mode, part 3): a request marked as practice runs with the
 // person's practice store as its bindings, and nothing it does leaves. Core installs the gate that
 // decides (M1 to M4); with none installed a marked request is refused, so the kit fails closed.
-import type { H3Event } from 'h3'
+import type { RequestEvent } from 'nuxt/server'
 import type { Actor, KitEnv } from '../context'
 import { currentContext } from '../context-store'
 import { Refusal } from '../refusal'
@@ -23,9 +23,9 @@ export interface PracticeEntry { env: KitEnv, actor: Actor, practice: PracticeSe
 
 export interface PracticeGate {
   /** A marked request, with its actor read from the real database: the store's bindings and actor, or a refusal. */
-  enter: (event: H3Event, actor: Actor) => Promise<PracticeEntry>
+  enter: (event: RequestEvent, actor: Actor) => Promise<PracticeEntry>
   /** An unmarked request: refuses a change sent from a practice page (M2). */
-  unmarked: (event: H3Event) => void | Promise<void>
+  unmarked: (event: RequestEvent) => void | Promise<void>
   /** After a marked change commits, inside the store: ticks the scenario's tasks (T1) and answers those ticked now. */
   changed?: (answer: PracticeAnswer) => Promise<readonly string[]>
 }

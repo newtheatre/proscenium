@@ -1,13 +1,13 @@
 // One course: what describes it, its versions, the steps of the live version and of any version in
 // preparation, its trainers, and for a manager the figures over K2's tabs.
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { can, defineRoute, refuse } from '#kit'
 import { courseOverview } from '../../../../console'
 import { courseOrRefuse, preparing, stepsOf, trainersOf, versionsOf } from '../../../../courses'
 
 export default defineRoute({
   ability: 'training.course.view',
-  record: event => ['training.course', getRouterParam(event, 'id')],
+  record: event => ['training.course', getRouterParam(event, 'id', { decode: true })],
   rateLimit: 'default',
 }, async (_event, { record, actor }) => {
   const course = await courseOrRefuse(record!.id)

@@ -1,13 +1,13 @@
 // The collections a production is in, chosen all at once on its record (C-60). Each change needs
 // core.collection.manage on that collection as well as edit on the production.
-import { getRouterParam } from 'h3'
+import { getRouterParam } from 'nuxt/server'
 import { defineRoute, requireAbility } from '#kit'
 import { setProductionCollections } from '../../../../programme/collections'
 import { productionCollections } from '../../../../programme/input'
 
 export default defineRoute({
   ability: 'core.production.edit',
-  record: event => ['core.production', getRouterParam(event, 'id')],
+  record: event => ['core.production', getRouterParam(event, 'id', { decode: true })],
   rateLimit: 'write',
   input: productionCollections,
 }, async (_event, { input, unit, record, actor }) => {
