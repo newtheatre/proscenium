@@ -1,7 +1,7 @@
 // A settlement through Invoices (rules S8 to S10, M2; IE-25): a bill when the company is owed, an invoice
 // when it owes, from every line that posts but a deposit kept, which stays with Payments and posts here.
 import { all, first, newId, nowMs, type Actor, type UnitView } from '#kit'
-import type { EntryInput } from '#modules/finance'
+import { reversePosting, type EntryInput } from '#modules/finance'
 import { markPaid, moneyWords, requireSettlement } from './settlements'
 
 const SYSTEM: Actor = { kind: 'system' }
@@ -65,16 +65,24 @@ export async function settlementEntries(posting: { sourceId: string, key: string
 
 /** I-39 and S9: the document issued is noted; paid in full, the settlement is paid and the engagement settled. */
 export async function documentMoved(unit: UnitView, settlementId: string, p: { invoiceId: string, step: 'issued' | 'paid' | 'credited', inFull?: boolean }): Promise<void> {
-  const at = nowMs()
-  unit.add({ sql: 'UPDATE companies_settlements SET invoice_ref = ?, updated_at = ? WHERE id = ? AND invoice_ref IS NULL', params: [p.invoiceId, at, settlementId] })
   const settlement = await requireSettlement(settlementId)
-  if (p.step === 'paid' && settlement.state === 'approved') markPaid(unit, SYSTEM, settlement)
-  if (p.step === 'credited' && p.inFull && ['approved', 'paid'].includes(settlement.state)) reopen(unit, settlement)
+  const noted = await first<{ invoiceRef: string | null }>('SELECT invoice_ref AS invoiceRef FROM companies_settlements WHERE id = ?', settlementId)
+  if (!noted?.invoiceRef) {
+    unit.add({ sql: 'UPDATE companies_settlements SET invoice_ref = ?, updated_at = ? WHERE id = ? AND invoice_ref IS NULL', params: [p.invoiceId, nowMs(), settlementId] })
+    unit.audit({ action: 'update', record: ['companies.settlement', settlementId], detail: { invoiceRef: p.invoiceId } })
+  }
+  if (p.step === 'paid' && settlement.state === 'approved') {
+    markPaid(unit, SYSTEM, settlement)
+    unit.audit({ action: 'state', record: ['companies.settlement', settlementId], detail: { from: 'approved', to: 'paid', invoiceId: p.invoiceId } })
+  }
+  if (p.step === 'credited' && p.inFull && ['approved', 'paid'].includes(settlement.state)) await reopen(unit, settlement)
 }
 
-/** S10: credited in full, the settlement is void and its engagement waits for a new version. */
-function reopen(unit: UnitView, settlement: { id: string, engagementId: string, state: string }): void {
+/** S10: credited in full, the settlement is void, what it posted itself (a deposit kept) reversed, and its engagement waits for a new version. */
+async function reopen(unit: UnitView, settlement: { id: string, engagementId: string, state: string }): Promise<void> {
   const at = nowMs()
+  const posted = await first<{ postingId: string | null }>('SELECT posting_id AS postingId FROM companies_settlements WHERE id = ?', settlement.id)
+  if (posted?.postingId) await reversePosting(unit, posted.postingId, { occurredAt: at })
   unit.add({ sql: 'UPDATE companies_settlements SET state = \'void\', updated_at = ? WHERE id = ? AND state = ?', params: [at, settlement.id, settlement.state] }).expect(1)
   unit.add({
     sql: `INSERT INTO companies_engagement_events (id, engagement_id, kind, from_state, to_state, detail, at, created_at)

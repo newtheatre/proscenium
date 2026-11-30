@@ -121,7 +121,8 @@ describe('a settlement the company owes becomes an invoice (IE-25)', () => {
   let id = ''
   let invoiceId = ''
   it('drafts an invoice to the company and issues it to hire income, noting it on the settlement', async () => {
-    id = await settlement([{ kind: 'hire-fee', label: 'Hire fee', amountMinor: -30000 }])
+    id = await settlement([{ kind: 'hire-fee', label: 'Hire fee', amountMinor: -30000 }, { kind: 'deposit-kept', label: 'Deposit kept', amountMinor: -50 }])
+    expect(await balance('companies.deposits-held')).toBe(70)
     const doc = (await raised(id))!
     expect(doc.direction).toBe('out')
     invoiceId = doc.id
@@ -146,6 +147,9 @@ describe('a settlement the company owes becomes an invoice (IE-25)', () => {
     expect(await balance('companies.hire-income')).toBe(0)
     await deliver()
     expect(await settlementOf(id)).toMatchObject({ state: 'void', engagement: 'completed' })
+    // Its deposit kept, posted by Companies at approval, is reversed so a new version posts it once.
+    expect([await balance('companies.deposits-held'), await balance('companies.other-income')]).toEqual([20, -520])
+    expect(await rows("SELECT action FROM core_audit WHERE record_type = 'companies.settlement' AND record_id = ? ORDER BY at, rowid", id)).toEqual([{ action: 'state' }, { action: 'update' }, { action: 'state' }, { action: 'state' }])
   })
 
   it('raises nothing for a settlement with only a deposit kept', async () => {
