@@ -118,9 +118,9 @@ A List page of memberships, one row per membership, not per person, because the 
 
 | Element | Content |
 | --- | --- |
-| Columns | Name, member number, scheme, status (derived: Current, In grace, Upcoming, Lapsed, Ended), valid until, joined. Custom fields from `membership.member-fields` can be added as columns through `fieldColumns` |
-| Saved views | Current (the default), Renewing soon (ends within 30 days, not yet renewed), In grace, Lapsed this year, Ended, Everyone |
-| Filters | Scheme, side, status, joined between, ends between |
+| Columns | Name, member number, scheme, status (derived: Current, In grace, Upcoming, Lapsed, Ended), valid until, joined. Each custom field from `membership.member-fields` follows as a column (`field:<name>`, its answer as words) for whoever holds `membership.membership.fields`; others do not see them, as on the membership's own page |
+| Saved views | Current (the default, with those in grace), Renewing soon (its renewal window is open under the scheme's `renewal_opens_days`, it has not ended and nothing renews it yet), In grace, Lapsed, Ended, Everyone. "Lapsed this year" waits on a year the theatre names; Lapsed shows every lapsed membership |
+| Filters | Scheme, kind of scheme (members' or supporters'), status. Joined between and ends between are later |
 | Row actions | Open; open the person's account page |
 | Bulk actions | Export the current view, for holders of `membership.membership.export`. Built as a bulk job and delivered through Files |
 | Empty state | "No members yet. Add a member, or open a scheme so people can join." |
@@ -188,7 +188,7 @@ The wireframe shows Length and renewal with its Lengths offered table (rule D8).
 
 New scheme asks for the name only: the key is made from the name (with a number added when it is taken) and the draft starts as a members' scheme of rolling length, all of which its page changes before it opens (Matt, 21 November 2026). Adding and importing members are on Members only, not on the scheme's page.
 
-Opening a scheme runs the checks of rule S4 and lists what is missing. Open scheme can always be pressed: with something missing it moves to that list instead of opening. Closing or archiving shows the change-impact line: "214 current members keep their membership. 3 open applications will continue."
+Opening a scheme runs the checks of rule S4 and lists what is missing. Open scheme can always be pressed: with something missing it moves to that list instead of opening. Closing or archiving asks first, and the confirmation says what the change means and who it touches, from `GET /api/membership/schemes/<id>/affected`: "Nobody new can join. Current members keep their membership and can still renew. 214 people hold it now. 3 applications are waiting on it." The applications line is left out when none wait.
 
 ### Verification lists
 
