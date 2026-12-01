@@ -4,7 +4,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { changeSetting, createUnit, newId, nowMs, setClock } from '#kit'
 import { setAccessProvider } from '#kit/access'
-import { call, deliver, env, inContext, person, rows, server, setModule, testAccess } from '../../../../tests/integration/helpers'
+import { call, deliver, env, inContext, keptOff, person, rows, server, setModule, testAccess } from '../../../../tests/integration/helpers'
 import { identityAccess } from '../../../core/server/identity/access'
 import { ensureSystemAccounts } from '../../../finance/server/services'
 import { ensureVocabularies } from '../../../core/server/vocabularies/service'
@@ -95,6 +95,8 @@ const billLine = (extra: Record<string, unknown> = {}) => ({ description: 'Timbe
 const logBill = (lines: unknown[]) => req('POST', '/api/invoicing/bills', { party: { kind: 'one-off' }, billToName: 'Trent Timber Ltd', supplierNumber: `TT-${++n}`, issueOn: '2026-11-20', lines }, logger)
 
 beforeAll(async () => {
+  // The whole file is about Invoicing's bills, so the soft-dependency run with it off skips it.
+  if (keptOff('invoicing')) return
   setAccessProvider({ ...identityAccess, actor: testAccess.actor })
   setClock(NOV_24)
   for (const id of ['finance', 'payments', 'invoicing', 'budgets']) await setModule(id, true)
@@ -125,7 +127,7 @@ beforeAll(async () => {
 })
 afterAll(() => setAccessProvider(testAccess))
 
-describe('IE-24: charging a bill line to a budget line', () => {
+describe.skipIf(keptOff('invoicing'))('IE-24: charging a bill line to a budget line', () => {
   it('offers the approved budget\'s spending lines with their open requests', async () => {
     const { choices } = await ok('GET', '/api/invoicing/bills/new', undefined, logger)
     expect(choices.budgetLines).toEqual([{ id: lineId, name: 'Set', budgetName: 'Medea', remainingMinor: 4_000, requests: [{ id: requestId, description: 'Timber for the flats', remainingMinor: 6_000 }] }])

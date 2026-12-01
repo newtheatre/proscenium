@@ -2,7 +2,7 @@
 // applicant as primary; a festival's season makes an act; an entry with no company or applicant makes none.
 import { beforeAll, describe, expect, it } from 'vitest'
 import { changeSetting, createUnit, newId } from '#kit'
-import { deliver, env, inContext, rows, setModule } from '../../../../tests/integration/helpers'
+import { deliver, env, inContext, keptOff, rows, setModule } from '../../../../tests/integration/helpers'
 
 beforeAll(async () => {
   for (const id of ['finance', 'payments', 'companies', 'programme-planning']) await setModule(id, true)
@@ -60,7 +60,7 @@ describe('an accepted entry opens an engagement (CO-13, E2)', () => {
     expect(await rows('SELECT to_state FROM companies_engagement_events WHERE engagement_id = ?', made[0]!.id)).toEqual([{ to_state: 'confirmed' }])
   })
 
-  it('uses an existing company of the same name, makes an act in a festival season, and makes nothing for the theatre\'s own entry', async () => {
+  it.skipIf(keptOff('festival'))('uses an existing company of the same name, makes an act in a festival season, and makes nothing for the theatre\'s own entry', async () => {
     await setModule('festival', true)
     const seasonId = await season(true)
     const first = await production(seasonId, 'Late Jazz')

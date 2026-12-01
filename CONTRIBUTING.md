@@ -94,6 +94,8 @@ and test coverage may not get worse than the committed baseline. Fixing one shri
 - **Integration tests** (`layers/<id>/tests/integration/`, workerd with a local D1) for anything that
   reads or writes. `tests/integration/helpers.ts` provides `inContext`, `owner`, `person`, `call`,
   `rows`, `performance` and `deliver`. Prefer a helper that builds a record to hand-written SQL.
+  A test of what a soft link adds (a module in `uses`) is marked `it.skipIf(keptOff('<module>'))`,
+  so the nightly soft-dependency run can switch that module off (`bun run test:soft-dependencies`).
 - **Browser tests** (`tests/e2e/`, Playwright with axe) for the critical journeys: booking, the door,
   the till, the register.
 - **The upgrade test** (`tests/integration/migrations-upgrade.test.ts`) applies every migration to a
