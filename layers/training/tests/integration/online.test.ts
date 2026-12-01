@@ -152,3 +152,26 @@ describe('quizzes (TR-42 to TR-45; Q1 to Q6)', () => {
     expect(passed.body).toMatchObject({ passed: true, recordId: expect.stringMatching(/^trec_/) })
   })
 })
+
+describe('a course\'s quiz results (screen K2)', () => {
+  it('counts tries and people, those who passed first time, and who has used their tries', async () => {
+    const author = await someone(AUTHOR)
+    const { courseId, stepId } = await quizCourse(author, { maxAttempts: 1 })
+    const right = { exit: 'left', alone: false }
+    const wrong = { exit: 'right', alone: true }
+    const ace = await learner('Ada Ace')
+    const later = await learner('Les Later')
+    const stuck = await learner('Sid Stuck')
+    await req(ace, 'POST', `/api/training/courses/${courseId}/steps/${stepId}/quiz`, { answers: right })
+    await req(later, 'POST', `/api/training/courses/${courseId}/steps/${stepId}/quiz`, { answers: wrong })
+    await req(author, 'POST', `/api/training/courses/${courseId}/steps/${stepId}/allowances`, { accountId: later.accountId })
+    await req(later, 'POST', `/api/training/courses/${courseId}/steps/${stepId}/quiz`, { answers: right })
+    await req(stuck, 'POST', `/api/training/courses/${courseId}/steps/${stepId}/quiz`, { answers: wrong })
+
+    const seen = await req(author, 'GET', `/api/training/courses/${courseId}/results`)
+    expect(seen.status, JSON.stringify(seen.body)).toBe(200)
+    expect(seen.body.quizzes).toEqual([expect.objectContaining({ stepId, title: 'Fire quiz', attempts: 4, people: 3, firstPassed: 1 })])
+    expect(seen.body.quizzes[0].lockedOut).toEqual([expect.objectContaining({ accountId: stuck.accountId, name: 'Sid Stuck', nextTryAt: expect.any(Number) })])
+    expect((await req(ace, 'GET', `/api/training/courses/${courseId}/results`)).status).toBe(403)
+  })
+})
