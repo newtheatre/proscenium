@@ -26,6 +26,15 @@ export async function getRefund(id: string): Promise<RefundRow | null> {
   return first<RefundRow>('SELECT * FROM payments_refunds WHERE id = ?', id)
 }
 
+/** What refunds waiting for approval hold of a part or an attempt. */
+async function waitingOn(column: 'part_id' | 'attempt_id', id: string): Promise<number> {
+  return (await first<{ n: number }>(`SELECT coalesce(sum(amount_minor), 0) AS n FROM payments_refunds WHERE ${column} = ? AND state = 'requested'`, id))!.n
+}
+
+// The same sum on the statement, so two requests at once cannot both take the last of a part (0001).
+const LEFT_ON_PART = `(SELECT amount_minor - refunded_minor FROM payments_intent_parts WHERE id = ?3)
+  - (SELECT coalesce(sum(amount_minor), 0) FROM payments_refunds WHERE part_id = ?3 AND state = 'requested')`
+
 async function partOf(id: string): Promise<PartRow | null> {
   return first<PartRow>('SELECT * FROM payments_intent_parts WHERE id = ?', id)
 }
@@ -64,8 +73,11 @@ export async function requestRefund(unit: UnitView, input: RefundRequest): Promi
   if (!part) throw new Refusal('core.not-found', 'There is no such part of a payment.', { status: 404 })
   const intent = (await getIntent(part.intent_id))!
   if (part.settled_at === null && intent.state !== 'unfulfilled') throw new Refusal('payments.refund.not-paid', 'Nothing has been paid for this yet.', { status: 409 })
-  if (input.amountMinor > part.amount_minor - part.refunded_minor) throw new Refusal('payments.refund.too-much', `At most ${part.amount_minor - part.refunded_minor} of this part can be refunded.`, { status: 422, fields: { amountMinor: 'payments.refund.too-much' } })
+  // A request holds its money from the moment it is made, so two cannot ask for the same money.
+  const partLeft = part.amount_minor - part.refunded_minor - await waitingOn('part_id', part.id)
+  if (input.amountMinor > partLeft) throw new Refusal('payments.refund.too-much', `At most ${partLeft} of this part can be refunded.`, { status: 422, fields: { amountMinor: 'payments.refund.too-much' } })
   const attempts = await all<AttemptRow & { refunded_minor: number, answered_at: number | null }>("SELECT * FROM payments_attempts WHERE intent_id = ? AND state = 'succeeded' ORDER BY started_at", intent.id)
+  for (const a of attempts) a.refunded_minor += await waitingOn('attempt_id', a.id)
   const attempt = input.attemptId ? attempts.find(a => a.id === input.attemptId) : attempts.find(a => a.amount_minor - a.refunded_minor >= input.amountMinor)
   if (!attempt) throw new Refusal('payments.refund.no-payment', 'No payment for this has enough left to refund that amount.', { status: 422 })
   if (input.requestedBy) {
@@ -78,9 +90,9 @@ export async function requestRefund(unit: UnitView, input: RefundRequest): Promi
   const at = nowMs()
   unit.add({
     sql: `INSERT INTO payments_refunds (id, attempt_id, part_id, amount_minor, state, idempotency_key, requested_by, self_approve_limit_minor, approved_by, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${LEFT_ON_PART} >= ?4`,
     params: [id, attempt.id, part.id, input.amountMinor, oneStep ? 'approved' : 'requested', `payments:refund:${id}`, input.requestedBy, limit, oneStep ? input.requestedBy : null, at, at],
-  })
+  }).expect(1, { code: 'payments.refund.too-much', reason: 'Another refund of this payment has just been asked for.', remedy: 'Reload it and see what is left to refund.' })
   unit.announce('payments.refund.requested', { refundId: id, partId: part.id, owner: ownerOf(part) }, { record: ['payments.refund', id] })
   unit.audit({ action: 'create', record: ['payments.refund', id], detail: { attemptId: attempt.id, amountMinor: input.amountMinor, approved: oneStep } })
   if (oneStep && await integrated(attempt)) unit.enqueue('payments.send-refund', { refundId: id })
@@ -96,7 +108,7 @@ export async function approveRefund(unit: UnitView, refundId: string, approver: 
     if (await first(`SELECT 1 FROM payments_refunds WHERE id = ?1 AND requested_by IN (${accountScopeSql('?2')})`, refund.id, approver))
       throw new Refusal('payments.refund.own', 'You cannot approve a refund you asked for.', { status: 403, remedy: 'Ask someone else who may approve refunds.' })
   }
-  // Requests are not counted until approved, so another may have taken what this one asked for.
+  // Requests hold their money when made; this guards a refund asked for before that rule.
   const { room, currency } = (await first<{ room: number, currency: string }>(`SELECT min((SELECT amount_minor - refunded_minor FROM payments_intent_parts WHERE id = ?1), (SELECT amount_minor - refunded_minor FROM payments_attempts WHERE id = ?2)) AS room,
     (SELECT i.currency FROM payments_intents i JOIN payments_intent_parts p ON p.intent_id = i.id WHERE p.id = ?1) AS currency`, refund.part_id, refund.attempt_id))!
   if (refund.amount_minor > room) {
