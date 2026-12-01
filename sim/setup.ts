@@ -3,7 +3,7 @@
 import { chromium } from 'playwright'
 import { BASE, accessHeaders } from './lib/env'
 
-const browser = await chromium.launch()
+const browser = await chromium.launch(process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY } } : {})
 const context = await browser.newContext({ extraHTTPHeaders: accessHeaders() })
 const page = await context.newPage()
 const cdp = await context.newCDPSession(page)

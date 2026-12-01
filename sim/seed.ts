@@ -1,0 +1,93 @@
+// Builds the simulation's starting state through the app's own API, step by step and safe to re-run:
+// bun sim/seed.ts [step ...]. Steps record what they made in sim/out/seed-state.json.
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { api, ownerClient } from './lib/client'
+
+const STATE = 'sim/out/seed-state.json'
+const state: Record<string, any> = existsSync(STATE) ? JSON.parse(readFileSync(STATE, 'utf8')) : {}
+const save = () => writeFileSync(STATE, JSON.stringify(state, null, 1))
+const client = await ownerClient()
+
+const MODULES_ON = ['public-site', 'festival', 'box-office', 'front-of-house', 'programme-planning', 'companies', 'productions', 'communications', 'reports', 'spaces', 'availability', 'rehearsals', 'inventory', 'budgets', 'training']
+
+const steps: Record<string, () => Promise<void>> = {
+  async modules() {
+    const { modules: list } = await api<{ modules: { id: string, on: boolean }[] }>(client, 'GET', '/api/core/modules')
+    for (const id of MODULES_ON) {
+      if (list.find(m => m.id === id)?.on) continue
+      await api(client, 'PUT', `/api/core/modules/${id}`, { on: true, withRequired: true })
+      console.log('on', id)
+    }
+    if (list.find(m => m.id === 'maintenance')?.on) await api(client, 'PUT', '/api/core/modules/maintenance', { on: false })
+  },
+  async branding() {
+    if (!state.logoId) {
+      const bytes = readFileSync('/mnt/project-files/wsaf-simulation/wsaf-logo.png')
+      const r = await client.fetch('/api/core/files?slot=core.brand-logo&owner=site&name=wsaf-logo.png', { method: 'POST', data: bytes, headers: { 'content-type': 'image/png', 'idempotency-key': crypto.randomUUID() } })
+      if (!r.ok()) throw new Error(`logo ${r.status()} ${await r.text()}`)
+      const made = await r.json()
+      state.logoId = made.id ?? made.file?.id
+      save()
+      await api(client, 'PATCH', `/api/core/files/${state.logoId}`, { title: 'WSAF logo', altText: 'Warwick Student Arts Festival' })
+    }
+    await new Promise(r => setTimeout(r, 5000))
+    await api(client, 'PUT', '/api/core/branding', { accent: '#4f1d75', displayFont: 'figtree', bodyFont: 'figtree', logo: state.logoId })
+  },
+
+  async shape() {
+    await api(client, 'PUT', '/api/core/settings/festival.site.shape', { value: 'festival', confirm: true })
+  },
+
+  async venues() {
+    const kinds = await api<{ terms: { id: string, label: string }[] }>(client, 'GET', '/api/core/vocabularies/core.space-kind')
+    const kind = (label: string) => kinds.terms.find(t => t.label === label)!.id
+    const campus = { locality: 'Coventry', postcode: 'CV4 7AL', country: 'GB' }
+    const plan = [
+      { venue: { name: 'Wolf Stage', addressLines: 'Benefactors Place, University of Warwick', description: 'The outdoor main stage. Walk up, no ticket needed.', ...campus }, spaces: [{ name: 'Wolf Stage', kind: 'Auditorium', defaultCapacity: 200, performable: true }] },
+      { venue: { name: 'Ramphal Building', addressLines: 'Ramphal Building, University of Warwick', ...campus }, spaces: [
+        { name: 'Spears Theatre', kind: 'Auditorium', defaultCapacity: 65, performable: true },
+        { name: 'Atlas Theatre', kind: 'Studio', defaultCapacity: 46, performable: true },
+        { name: 'Gallery', kind: 'Other', defaultCapacity: null, performable: true },
+        { name: 'Cinema', kind: 'Studio', defaultCapacity: 40, performable: true },
+        { name: 'Avon', kind: 'Rehearsal room', defaultCapacity: 30, performable: false },
+        { name: 'Milburn', kind: 'Rehearsal room', defaultCapacity: 30, performable: false },
+        { name: 'WSAF office', kind: 'Front of house', defaultCapacity: null, performable: false },
+      ] },
+      { venue: { name: 'Faculty of Arts', addressLines: 'Faculty of Arts Building, University of Warwick', ...campus }, spaces: [{ name: 'FAB Terrace', kind: 'Studio', defaultCapacity: 50, performable: true }] },
+      { venue: { name: 'The Graduate', addressLines: 'University of Warwick', ...campus }, spaces: [{ name: 'The Graduate', kind: 'Other', defaultCapacity: 60, performable: true }] },
+    ]
+    state.venues ??= {}
+    state.spaces ??= {}
+    const existing = await api<{ rows: { id: string, name: string, spaces: { id: string, name: string }[] }[] }>(client, 'GET', '/api/core/venues')
+    for (const { venue, spaces } of plan) {
+      let row = existing.rows.find(v => v.name === venue.name)
+      if (!row) {
+        const made = await api<{ venueId: string, spaceId: string }>(client, 'POST', '/api/core/venues', venue)
+        row = { id: made.venueId, name: venue.name, spaces: [{ id: made.spaceId, name: venue.name }] }
+      }
+      state.venues[venue.name] = row.id
+      const fallback = row.spaces.find(s => s.name === venue.name)
+      for (const space of spaces) {
+        const body = { name: space.name, kindTermId: kind(space.kind), defaultCapacity: space.defaultCapacity, performable: space.performable }
+        const found = row.spaces.find(s => s.name === space.name)
+        if (found) {
+          await api(client, 'PATCH', `/api/core/venues/${row.id}/spaces/${found.id}`, body)
+          state.spaces[space.name] = found.id
+        }
+        else {
+          const made = await api(client, 'POST', `/api/core/venues/${row.id}/spaces`, body)
+          state.spaces[space.name] = made.spaceId ?? made.id ?? made.space?.id
+        }
+        save()
+      }
+      if (fallback && !spaces.some(s => s.name === venue.name)) await api(client, 'POST', `/api/core/venues/${row.id}/spaces/${fallback.id}/archive`, {})
+    }
+  }
+}
+
+for (const name of process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(steps)) {
+  console.log(`== ${name}`)
+  await steps[name]!()
+  state.done = [...new Set([...(state.done ?? []), name])]
+  save()
+}
