@@ -5,6 +5,7 @@ import { inAccountScope, refuse, useDb, type Actor, type UnitView } from '#kit'
 import { accountLabel, notify } from '#modules/core'
 import { createException, entryDates, type ExceptionInput } from './entries'
 import { plannable } from './planning'
+import { dayWords } from './words'
 
 export interface OnBehalfEntry { id: string, firstDate: string, lastDate: string, weekdays: number[] | null, from: string | null, until: string | null, level: string, reason: string | null }
 
@@ -19,9 +20,7 @@ export async function createOnBehalf(unit: UnitView, actor: Actor, accountId: st
   if (e.level === 'free') refuse('availability.on-behalf.level', 'Only busy or maybe can be entered for someone else.', { status: 422 })
   await plansFor(actor, accountId)
   const id = await createException(unit, accountId, actor.accountId!, { ...e, reasonShared: false })
-  const dates = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' }) // not-policy: wording of the notice
-  const at = (d: string) => dates.format(Date.parse(`${d}T12:00:00Z`))
-  const period = e.firstDate === e.lastDate ? at(e.firstDate) : `${at(e.firstDate)} to ${at(e.lastDate)}`
+  const period = e.firstDate === e.lastDate ? await dayWords(e.firstDate) : `${await dayWords(e.firstDate)} to ${await dayWords(e.lastDate)}`
   await notify(unit, 'availability.entry-added-for-you', { to: [{ accountId, variables: { planner: await accountLabel(actor.accountId!), period, level: e.level }, dedupeKey: `on-behalf:${id}` }] })
   return id
 }
