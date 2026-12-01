@@ -187,7 +187,7 @@ test('a buyer cancels paid tickets from their link when the theatre allows it, a
   await dialog.getByRole('button', { name: 'Cancel 1 ticket' }).click()
   await expect(page.getByText('1 ticket cancelled. Its seat is back on sale.')).toBeVisible()
   await expect(page.getByText('A refund of £8.50 is on its way to the card you paid with.', { exact: false })).toBeVisible()
-  expect(asked).toEqual({ lineIds: ['orl_e2e1'] })
+  expect(asked).toEqual({ lineIds: ['orl_e2e1'], expectedRefundMinor: 850 })
   await expect(dialog).toBeHidden()
   await noViolations(page)
 })
