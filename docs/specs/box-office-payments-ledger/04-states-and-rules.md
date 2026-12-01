@@ -224,6 +224,7 @@ flowchart LR
   started -->|"sent"| pending
   pending -->|"paid"| succeeded
   pending -->|"timed out"| unknown
+  started -->|"start never answered"| unknown
   pending -->|"declined"| failed
   unknown -->|"reconciled as paid"| succeeded
   unknown -->|"reconciled as not paid"| failed
@@ -240,7 +241,7 @@ flowchart LR
 | Intent transition | Guard |
 | --- | --- |
 | open to succeeded | Succeeded attempts sum to exactly the intent amount. In the same batch every part's settle handler runs (below) |
-| open to cancelled | No attempt is pending, unknown or succeeded |
+| open to cancelled | No attempt has succeeded. Attempts still started, pending or unknown are returned to the caller to stop; one that succeeds after all is handled as a late success |
 | open to expired | `expires_at` passed and no attempt is pending or unknown |
 | open to unfulfilled | An attempt succeeded but an owner could not settle its part (below) |
 
