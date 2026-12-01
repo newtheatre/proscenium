@@ -9,7 +9,7 @@ import { refuse, today, type Actor, type UnitView } from '#kit'
 import { answerApplication } from './application'
 import { requireCharger } from './charge'
 import { listSetsEnd, schemeList } from './lists'
-import { chooseLength, pendingOf, writePaying } from './joining'
+import { chooseLength, expiryFromNow, NEEDS_ADDRESS, pendingOf, writePaying } from './joining'
 import { holdsScheme, writeActive, writePending } from './memberships'
 import { recordOutcome, recordPass, runVerifier } from './verify'
 import type { Scheme } from './schemes'
@@ -18,6 +18,8 @@ export interface JoinInput {
   lengthOptionId?: string | null
   reference?: string | null
   askStaff?: boolean
+  /** A check by address the applicant cannot pass yet waits for them to verify one (MEM-19). */
+  awaitAddress?: boolean
   form?: { formId: string, answers: Record<string, unknown> } | null
   /** A promotion's code for the fee, typed on joining. */
   promoCode?: string | null
@@ -36,18 +38,20 @@ export async function joinScheme(unit: UnitView, actor: Actor, scheme: Scheme, i
   // J4. Renewing inside the window is a later slice.
   if (await holdsScheme(accountId, scheme.id)) refuse('membership.join.already-held', 'You already hold this membership.', { status: 409 })
   const day = await today()
-  const checked = await runVerifier(scheme, accountId, input.reference, day, input.askStaff)
+  const checked = await runVerifier(scheme, accountId, input.reference, day, { askStaff: input.askStaff, awaitAddress: input.awaitAddress })
   // After the check, so a refused check sends nothing (it refuses rather than returning).
   const responseId = await answerApplication(unit, scheme, actor, input.form)
   const approving = scheme.needsApproval
   // D9: where the list sets the end date, no length is asked for.
   const endsByList = await listSetsEnd(await schemeList(scheme))
-  // V2: waiting for staff is an application, pending until they pass or decline it.
-  if (checked?.outcome === 'needs-staff') {
+  // V2: waiting for staff is an application, pending until they pass or decline it. One waiting for
+  // the applicant's address is theirs to finish, so it expires (J5).
+  const awaitingAddress = checked?.outcome === 'failed' && checked.reason === NEEDS_ADDRESS
+  if (checked?.outcome === 'needs-staff' || awaitingAddress) {
     const option = await chooseLength(scheme, input.lengthOptionId, false, endsByList)
     const membershipId = scheme.requiresPayment
-      ? (await writePaying(unit, { scheme, accountId, lengthOptionId: option?.id ?? null, verified: false, approving, responseId, day, promoCode: input.promoCode })).membershipId
-      : writePending(unit, { scheme, accountId, lengthOptionId: option?.id ?? null, approving, responseId })
+      ? (await writePaying(unit, { scheme, accountId, lengthOptionId: option?.id ?? null, verified: false, awaitingAddress, approving, responseId, day, promoCode: input.promoCode })).membershipId
+      : writePending(unit, { scheme, accountId, lengthOptionId: option?.id ?? null, approving, responseId, expiresAt: awaitingAddress && !approving ? await expiryFromNow() : null })
     recordOutcome(unit, membershipId, checked)
     unit.audit({ action: 'create', record: ['membership.membership', membershipId], detail: { origin: 'applied', waiting: checked.reason } })
     return { membershipId, pending: true, waiting: checked.reason }

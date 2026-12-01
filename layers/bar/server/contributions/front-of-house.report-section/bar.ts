@@ -1,6 +1,6 @@
 // The bar's section of the night report: what each outlet took for the performance, less refunds, and
-// how many sales were refused. Amounts are minor units with the currency code as their unit.
-import { refusals, takingsByOutlet } from '../../takings'
+// how many sales were refused, and any floating tabs written off. Amounts are minor units with the currency code as their unit.
+import { refusals, takingsByOutlet, writtenOffTabs } from '../../takings'
 
 export default {
   label: 'bar.report.section',
@@ -13,6 +13,7 @@ export default {
     }
     for (const o of outlets) lines.push({ label: o.outlet, value: o.amountMinor, unit: o.currency })
     lines.push({ label: 'bar.report.refusals', value: await refusals({ performance: performanceId }) })
+    for (const w of await writtenOffTabs({ performance: performanceId })) lines.push({ label: 'bar.report.written-off', value: w.amountMinor, unit: w.currency })
     return lines
   },
 }

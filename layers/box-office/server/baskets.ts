@@ -10,7 +10,7 @@ import { orderLines } from './db/schema'
 import { claimSeats } from './capacity'
 import { hashOf, newReference, randomToken } from './codes'
 import { pricesFor, type Price } from './prices'
-import { poolsOf, salesOf } from './setup'
+import { poolsOf, salesOf, type SalesRecord } from './setup'
 import { entitle, type Buyer, type Requirement } from './entitlement'
 import { describeSavings, priceTickets, redeemTickets, unpriced, type PassToPrice, type PricedTickets } from './promotions'
 import { sellableTypes, soldOn } from './ticket-types'
@@ -21,6 +21,7 @@ import { WHEELCHAIR_TYPE } from './prices'
 import { offSaleAt } from './sales-close'
 import { extrasOn, type ExtraLine } from './extras'
 import { extensionOffered } from './basket-extension'
+import { addFeeLine, bookingFee, feeMinorOf } from './fees'
 
 /**
  * `references`, one for each ticket in turn, are typed in place of signing in, such as student IDs
@@ -169,7 +170,9 @@ export interface OrderPlan {
   /** Tickets already held that the passes bought here will cover once this order is reserved or paid. */
   covers: PlannedCover[]
   requests: { poolId: string, quantity: number }[]
-  /** Tickets and passes together. */
+  /** The booking fee (BO-15), on the paid tickets bought; nothing when the theatre charges none. */
+  feeMinor: number
+  /** Tickets, passes and the booking fee together. */
   totalMinor: number
 }
 
@@ -212,8 +215,9 @@ export async function planOrder(input: Omit<BasketInput, 'performanceId'> & { pe
   const requests = [...asked.map(l => ({ poolId: pool.get(l.bandId)!.id, quantity: l.quantity })), ...ordinary.map(e => ({ poolId: pool.get(e.bandId)!.id, quantity: 1 }))]
   const owed = await owedHere(used, at)
   const covers = await planCovers(input.cover ?? [], planned, { id: input.performanceId, productionId: performance.productionId }, at)
-  const totalMinor = charged.reduce((sum, amount) => sum + amount, 0) + planned.reduce((sum, p) => sum + p.amountMinor - p.creditMinor, 0) + owed.reduce((sum, o) => sum + o.pass.owedMinor, 0)
-  return { performanceId: input.performanceId, productionId: performance.productionId, currency, pool, guard, lines, entryOf, tickets, discounts, charged, bought, used, planned, owed, covers, requests, totalMinor }
+  const feeMinor = await bookingFee(buyer.channel, charged.slice(0, bought).filter(amount => amount > 0).length)
+  const totalMinor = charged.reduce((sum, amount) => sum + amount, 0) + planned.reduce((sum, p) => sum + p.amountMinor - p.creditMinor, 0) + owed.reduce((sum, o) => sum + o.pass.owedMinor, 0) + feeMinor
+  return { performanceId: input.performanceId, productionId: performance.productionId, currency, pool, guard, lines, entryOf, tickets, discounts, charged, bought, used, planned, owed, covers, requests, feeMinor, totalMinor }
 }
 
 /**
@@ -234,6 +238,7 @@ export async function writeOrder(unit: UnitView, plan: OrderPlan, order: { order
   for (const [i, id] of redemptions.passes.entries())
     if (id) unit.add({ sql: 'UPDATE box_office_order_lines SET promo_redemption_id = ? WHERE id = ?', params: [id, passLines[i]!] })
   const entries = redeemPasses(unit, orderId, plan.performanceId, plan.productionId, plan.entryOf.flatMap((pass, i) => pass ? [{ pass, claimId: claimed[i]! }] : []))
+  addFeeLine(unit, orderId, plan.performanceId, plan.feeMinor)
   if (!plan.lines.length) return []
   let entry = 0
   const lineIds = unit.insertSet(orderLines, plan.lines.map((l, i) => ({
@@ -246,15 +251,23 @@ export async function writeOrder(unit: UnitView, plan: OrderPlan, order: { order
   return lineIds
 }
 
-/** Adds an online basket to the unit: every ticket asked for is held together, or nothing is. */
-export async function createBasket(unit: UnitView, input: BasketInput): Promise<Basket> {
-  const sales = await salesOf(input.performanceId)
+/** The performance's sales, refusing unless it is on sale online now; the unit's guard keeps it so as the batch runs. */
+export async function onSaleOnline(performanceId: string, at = nowMs()): Promise<{ sales: SalesRecord, performance: Awaited<ReturnType<typeof getPerformance>>, guard: (unit: UnitView) => void }> {
+  const sales = await salesOf(performanceId)
   if (!sales) refuse('box-office.sales.none', 'This performance is not sold here.', { status: 404 })
-  const performance = await getPerformance(input.performanceId)
-  const at = nowMs()
+  const performance = await getPerformance(performanceId)
   const closes = await offSaleAt(sales, performance.startsAt)
   if (performance.state !== 'scheduled' || at >= closes) refuse(NOT_ON_SALE.closed!.code, NOT_ON_SALE.closed!.reason)
   if (sales.state !== 'on_sale') refuse(NOT_ON_SALE[sales.state]!.code, NOT_ON_SALE[sales.state]!.reason)
+  const guard = (unit: UnitView) => unit.add({ sql: "UPDATE box_office_performance_sales SET updated_at = updated_at WHERE id = ? AND state = 'on_sale' AND (off_sale_at IS NULL OR off_sale_at > ?)", params: [sales.id, at] })
+    .expect(1, NOT_ON_SALE.paused)
+  return { sales, performance, guard }
+}
+
+/** Adds an online basket to the unit: every ticket asked for is held together, or nothing is. */
+export async function createBasket(unit: UnitView, input: BasketInput): Promise<Basket> {
+  const at = nowMs()
+  const { sales, performance, guard: onSale } = await onSaleOnline(input.performanceId, at)
 
   const quantity = input.lines.reduce((sum, l) => sum + l.quantity, 0) + (input.passes ?? []).length + (input.buy ?? []).length
   const cap = sales.maxPerOrder ?? await useSetting('box-office.orders.seat-cap') as number
@@ -264,8 +277,7 @@ export async function createBasket(unit: UnitView, input: BasketInput): Promise<
   // Online, a pass is always bought with a booking, and gives its first entry there.
   const plan = await planOrder({ ...input, buy: (input.buy ?? []).map(({ entry: _, accountId: __, ...b }) => b) }, { channel: 'online', account }, at, performance)
 
-  unit.add({ sql: "UPDATE box_office_performance_sales SET updated_at = updated_at WHERE id = ? AND state = 'on_sale' AND (off_sale_at IS NULL OR off_sale_at > ?)", params: [sales.id, at] })
-    .expect(1, NOT_ON_SALE.paused)
+  onSale(unit)
 
   const orderId = newId('ord')
   const holdId = newId('hold')
@@ -298,6 +310,8 @@ export interface BasketView {
   lines: { id: string, performanceId: string, bandId: string, ticketTypeId: string, amountMinor: number, listMinor: number, /** The pass this ticket is an entry of, by its name (the passes ruling). */ pass?: string }[]
   /** The promo code the basket was held with and what it takes off, or null (BO-17). */
   promo: { code: string, savingMinor: number } | null
+  /** The booking fee in the total (BO-15); 0 for none. */
+  bookingFeeMinor: number
   /** Passes paid for with this booking: bought here, or an earlier one still owed. Each must be paid now when `reserveUnpaid` is false. */
   passSales: { name: string, priceName: string, amountMinor: number, fresh: boolean, reserveUnpaid: boolean }[]
   /** What rides in its payment beside the tickets, once checkout has begun, such as a gift. */
@@ -332,6 +346,7 @@ export async function basketByToken(orderId: string, token: string): Promise<Bas
     totalMinor: lapsed ? 0 : order.total_minor,
     lines: lines.map(l => ({ id: l.id, performanceId: l.performance_id, bandId: l.band_id, ticketTypeId: l.ticket_type_id, amountMinor: l.amount_minor, listMinor: l.list_minor, ...(l.pass ? { pass: l.pass } : {}) })),
     promo: code && saving > 0 ? { code, savingMinor: saving } : null,
+    bookingFeeMinor: lapsed ? 0 : await feeMinorOf(order.id),
     passSales: lapsed ? [] : (await passSalesOn(order.id)).map(s => ({ name: s.name, priceName: s.priceName, amountMinor: s.amountMinor, fresh: s.fresh, reserveUnpaid: s.reserveUnpaid })),
     extras: await extrasOn(order.intent_id),
     extendBy: lapsed ? null : await extensionOffered(order),

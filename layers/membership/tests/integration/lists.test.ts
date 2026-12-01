@@ -117,6 +117,32 @@ describe('joining against a list', () => {
     expect(other.body).toMatchObject({ pending: true, waiting: 'entry-already-used' })
   })
 
+  it('finds entries by name to remove one without its reference, keeping a used one as its record (V19)', async () => {
+    const { id, listId } = await listScheme()
+    const joined = await req('POST', `/api/membership/schemes/${id}/join`, { reference: '20123456' }, person([]))
+    expect(joined.status, JSON.stringify(joined.body)).toBe(200)
+    const find = async (name: string) => (await req('POST', `/api/membership/lists/${listId}/entries/search`, { name })).body.entries
+    expect(await find('LOVE ada')).toEqual([{ id: expect.any(String), name: 'Ada Lovelace', endsOn: '2027-07-31', claimed: true }])
+    expect(await find('nobody')).toEqual([])
+    expect((await req('POST', `/api/membership/lists/${listId}/entries/search`, { name: 'a' })).status).toBe(422)
+    expect((await req('POST', `/api/membership/lists/${listId}/entries/search`, { name: 'ada' }, person(['membership.verification-list.check']))).status).toBe(403)
+    // The search is audited as a read, with no name in the detail.
+    const audited = await inContext(() => first<{ detail: string }>('SELECT detail FROM core_audit WHERE action = ? AND record_id = ? ORDER BY at DESC LIMIT 1', 'read', listId))
+    expect(audited!.detail).not.toMatch(/ada/i)
+
+    const [alan] = await find('turing')
+    expect((await req('POST', `/api/membership/lists/${listId}/entries/${alan.id}/remove`, {})).status).toBe(200)
+    expect((await check(listId, '20654321')).body).toEqual({ found: false })
+    expect((await req('POST', `/api/membership/lists/${listId}/entries/${alan.id}/remove`, {})).body.code).toBe('membership.list.not-found')
+
+    const [ada] = await find('ada')
+    expect((await req('POST', `/api/membership/lists/${listId}/entries/${ada.id}/remove`, {})).status).toBe(200)
+    expect(await find('ada')).toEqual([])
+    const kept = await inContext(() => first<{ holder_name: string | null, used_by: string }>('SELECT holder_name, used_by FROM membership_verification_entries WHERE id = ?', ada.id))
+    expect(kept).toEqual({ holder_name: null, used_by: joined.body.membershipId })
+    expect((await check(listId, '20123456')).body).toMatchObject({ found: true, current: false })
+  })
+
   it('asks for no length where the list sets the end date (D9)', async () => {
     const { id } = await listScheme({}, [12, 36])
     const offered = (await req('GET', '/api/membership/schemes', undefined, person([]))).body.schemes.find((s: { id: string }) => s.id === id)

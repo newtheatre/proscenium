@@ -128,8 +128,8 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **Reminders (GR1, GR6).** The daily task tells the lead once, by email and in their inbox, when a planned or drafting application's deadline is within `grants.deadline-notice`, and when an award's report is within `grants.report-notice` of its day. The deadline is an instant, so the notice holds across a clock change. Screen 27 lists reports still due (overdue ones marked) and coming deadlines at the top; the health check warns while any report is overdue, naming the oldest.
 - **Private (GR7).** No public page, search source or audience source reads either table.
 - **Retention.** `fundraising.sweep-retention` also anonymises the contact's name and email on a declined, withdrawn or closed application once `retention.grants` has passed after it ended (`ended_on`, set by the step that finished it). The funder, amounts and dates stay.
-- **Deviations.** `ended_on`, `reason` and `funder_told` are added to part 2's table, to count the retention and keep GR3's facts. Attached files and the Companies picker came later (below). Conditions are shown on the application but not yet on its fund.
-- **Not yet built:** attached files, Companies' merge repointing and showing conditions on the fund.
+- **Deviations.** `ended_on`, `reason` and `funder_told` are added to part 2's table, to count the retention and keep GR3's facts. Attached files and the Companies picker came later (below). Conditions are shown on the application and, from 1 December 2026, on its fund (below).
+- **Not yet built:** attached files and Companies' merge repointing (both came later, below).
 
 ## Slice 14: payments from a funder, FR-50, GR5 and M7 (29 November 2026)
 
@@ -242,7 +242,14 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **Payments (PAY-09).** A provider's succeeded answer may say how the card was presented: `contactless`, `chip` or `other`, kept on the attempt as `card_entry`. SumUp's reader reads it from the transaction's `entry_mode`; Apple Pay and Google Pay count as contactless. Each owner's `settle` is told `paidWith`: `cash`, `contactless`, `chip-and-pin`, `card` (nobody said how), `online`, `other`, or `mixed` when the payment was taken more than one way.
 - **Which gifts count (SD2).** With the scheme on, a till gift of at most `small-donations.limit`, paid in cash or contactless, that no declaration covers, is received with `sds_status` eligible. Chip and PIN, a card nobody reported on, a split payment and anything over the limit stay out.
 - **Never both.** A declaration that later covers the gift makes it Gift Aid eligible and takes it out of the scheme; one already claimed under the scheme is left alone and never becomes Gift Aid (SD4). A refund before any claim makes it `excluded`.
-- **Deviations.** An attested card machine and the SumUp app hand-off report no presentation, so a card gift through them never counts; only cash and the reader through SumUp's API do. A seller saying "contactless" at the till would need a choice on the card machine's answer, not built.
+- **Deviations.** An attested card machine and the SumUp app hand-off report no presentation, so a card gift through them never counts; only cash and the reader through SumUp's API do. A seller saying "contactless" at the till would need a choice on the card machine's answer, not built. Superseded on 1 December 2026, below.
+
+## The seller's contactless tick: PAY-09 (1 December 2026)
+
+- **The tick.** On the till, a payment on an attested card machine or through the SumUp app hand-off shows a "Contactless" checkbox. It starts unticked for every payment and every change of way to pay, and is cleared once a payment is sent. The till's methods say which ways ask (`askContactless`): a card method on a provider the seller vouches for (`attested`).
+- **What it records.** `contactless: true` on `POST /api/payments/intents/<id>/attest` (card machine) or `/start` (SumUp app, given before the hand-off) writes `card_entry = 'contactless'` on the new attempt, and the attempt's audit entry carries `cardEntry` in the seller's name. A provider's own answer still wins where it reports one. The owner is told `paidWith: contactless`, so a small till gift paid this way counts for the scheme (SD2) like a reader's.
+- **Refused.** The tick on cash, an "other" payment, or a reader that reports for itself refuses with `payments.attempt.contactless-not-asked`.
+- **Ruling.** Decided on 1 December 2026, lifting the deviation above. A declined machine payment sends no tick.
 
 ## The small donations top-up in a claim: FR-46 (29 November 2026)
 
@@ -275,3 +282,8 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 ## Search (30 November 2026)
 
 - **Sources.** Four `core.search-source` entries, console only, as part 5: gifts by reference or donor (`fundraising.donation.view`), campaigns by title or slug (`fundraising.campaign.manage`), sponsorships by sponsor (`fundraising.sponsorship.view`) and grant applications by title or funder (`fundraising.grant.view`). Each answers up to 20 ids, newest first, for the record resolvers to show.
+
+## A grant's conditions on its fund: GR4 (1 December 2026)
+
+- **Where.** Admin > Modules > Funds lists, under each fund, the conditions of every grant credited to it that is awarded or closed: the funder, the application's title and the conditions as written, newest decision first. Whoever manages funds sees them there; a closed grant's conditions stay, since its money may still be being spent.
+- **Reading.** `GET /api/fundraising/funds` gives each fund `conditions: [{ grantId, title, funderName, conditions }]`, empty when none.

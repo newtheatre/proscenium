@@ -8,7 +8,7 @@ import { doorList } from '../../../../../../shared/lists'
 
 definePageMeta({ layout: 'console' })
 
-interface Row { id: string, reference: string, buyer: string | null, channel?: string, at?: number, tickets: number, admitted: number, unpaid?: { amountDueMinor: number, currency: string }, released?: true }
+interface Row { id: string, reference: string, buyer: string | null, channel?: string, at?: number, tickets: number, admitted: number, unpaid?: { amountDueMinor: number, currency: string }, released?: true, access?: true }
 
 const { t } = useT()
 const route = useRoute()
@@ -104,7 +104,10 @@ const trail = computed(() => [
       />
     </template>
     <template #cell-buyer="{ row }">
-      {{ nameOf(row) }}
+      <span class="inline-flex flex-wrap items-center gap-2">
+        {{ nameOf(row) }}
+        <BoxOfficeAccessMark v-if="row.access" />
+      </span>
     </template>
     <template #cell-reference="{ row }">
       <span class="font-mono">{{ row.reference }}</span>

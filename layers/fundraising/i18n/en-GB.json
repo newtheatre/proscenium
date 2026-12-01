@@ -97,6 +97,8 @@
   "fundraising.funds.saved": "Fund saved",
   "fundraising.funds.default": "Default",
   "fundraising.funds.restricted": "Restricted",
+  "fundraising.funds.conditions": "Grant conditions on {name}",
+  "fundraising.funds.condition": "{funder}, {title}: {conditions}",
   "fundraising.funds.not-offered": "Not offered to donors",
   "fundraising.funds.make-default": "Make default",
   "fundraising.funds.archive": "Archive",
