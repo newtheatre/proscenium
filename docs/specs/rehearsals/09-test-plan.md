@@ -53,6 +53,7 @@ Run before anything else is built, against Spaces' real services (or its gate bu
 | I-17 erasure | Erasing a cast member removes future call rows, anonymises past rows and keeps the call counts | part 2 |
 | I-18 milestones | Publishing a technical call announces `rehearsals.call.published` with kind `technical`; cancelling it announces `cancelled` | part 4 |
 | I-19 availability request | Asking the team opens one Availability request with sourceRef rehearsals.schedule:\<id>; closing the schedule closes it; a team member can still enter availability after it closes | F1, L5 |
+| I-19a availability grid | Four weeks of the period from a day: each planned person's cell is busy, maybe, unknown or free over the usual call time, worded, with a reason only where shared; a day outside the period is refused; asking twice while open is refused; closing and asking again opens a new request | F1, F2, P4 |
 | I-20 one report per call | A report can be started only once the call has started, and a second report for the same call is refused; each note names a core.department term | R1 |
 | I-21 sending a report | Sending marks it sent and gives each recipient chosen by rehearsals.reports.send-to one message with the whole report; a department's actions reach its lead's home card, or the production's leads when it has no lead | R2 |
 | I-22 after sending | The summary and sent notes cannot be edited; a new note is marked added_after_send and sent to the same recipients as a short addition; an action can be ticked by its department or a manager only | R3 |
