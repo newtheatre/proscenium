@@ -71,6 +71,17 @@ export function closeByRule(unit: UnitView, productionId: string, ref: string, s
   unit.audit({ action: 'update', record: ['core.production', productionId], detail: { tasks: 'closed-by-rule' } })
 }
 
+/** A task given a reference by hand closes at once if it already holds, as a template's do; only that task. */
+export async function closeIfHolds(unit: UnitView, productionId: string, taskId: string, ref: string | null | undefined): Promise<void> {
+  if (!ref || !await ruleAvailable(ref)) return
+  const now = await ruleHoldsNow(productionId, ref)
+  if (!now?.holds) return
+  unit.add({
+    sql: 'UPDATE productions_tasks SET state = \'done\', closed_by_rule = 1, rule_source_id = ?, done_at = ?, done_by = NULL WHERE id = ? AND state = \'open\'',
+    params: [now.sourceId, nowMs(), taskId],
+  })
+}
+
 /** Reopens only the tasks this reference closed, once it stops holding. */
 export function reopenByRule(unit: UnitView, productionId: string, ref: string): void {
   unit.add({
