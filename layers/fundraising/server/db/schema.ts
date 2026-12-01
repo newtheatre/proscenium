@@ -132,6 +132,8 @@ export const donations = defineTable('fundraising_donations', {
   linkHash: col.internal(text('link_hash')),
   // G6: the Add Gift Aid link a till or guest thanks email carries, single-use; its keyed hash only.
   giftAidLinkHash: col.internal(text('gift_aid_link_hash')),
+  // The Gift Aid declaration given with a gift not yet paid for, as JSON: made only once it is received.
+  giftAidDeclaring: col.personal(text('gift_aid_declaring'), { erase: 'clear' }),
   recordedBy: col.account('recorded_by', { role: 'actor', onMerge: 'alias', nullable: true }),
   postingId: col.internal(text('posting_id')),
   createdAt: col.createdAt(),

@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "5b878f85-7815-4c48-b801-4a478af8a079",
+  "id": "8291557d-a39f-4e72-a7e4-b87763bbea70",
   "prevIds": [
     "4ec6f77e-3cb3-4f3a-8b6b-4661b3013ddb"
   ],
@@ -28931,6 +28931,16 @@
     {
       "table": "fundraising_donations",
       "name": "gift_aid_link_hash",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_donations",
+      "name": "gift_aid_declaring",
       "type": "text",
       "notNull": false,
       "autoincrement": false,
