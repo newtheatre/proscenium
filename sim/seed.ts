@@ -104,6 +104,17 @@ const steps: Record<string, () => Promise<void>> = {
     save()
     console.log(JSON.stringify(preview, null, 1).slice(0, 4000))
   },
+
+  // Maps the pretalx rooms to the venues' spaces, previews again, and applies with APPLY=1.
+  async mapping() {
+    const rooms = { 'Main Stage': state.spaces['Wolf Stage'], 'Ramphal Theatre 1': state.spaces['Spears Theatre'], 'Ramphal Theatre 2': state.spaces['Atlas Theatre'], 'FAB Terrace': state.spaces['FAB Terrace'], 'The Graduate': state.spaces['The Graduate'] }
+    const view = await api(client, 'PUT', `/api/core/imports/${state.importId}/mapping`, { rooms, categories: {}, tracks: {} })
+    const { refused, ...rest } = view.summary
+    console.log(JSON.stringify({ ...rest, refused: refused.length, reasons: [...new Set(refused.map((r: { reason: string }) => r.reason))], blockers: view.blockers }))
+    if (process.env.APPLY !== '1') return
+    const applied = await api(client, 'POST', `/api/core/imports/${state.importId}/apply`, { new: rest.new, updated: rest.updated, confirmNone: true })
+    console.log(JSON.stringify({ state: applied.state, made: applied.made, failure: applied.failure }))
+  },
 }
 
 for (const name of process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(steps)) {
