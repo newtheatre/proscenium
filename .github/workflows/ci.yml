@@ -107,7 +107,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: output
-          path: .output
+          # deployConfig: the redirect in .wrangler/deploy is how wrangler finds the build's config.
+          path: |
+            .output
+            .wrangler/deploy
           include-hidden-files: true
           retention-days: 1
 
@@ -126,7 +129,6 @@ jobs:
       - uses: actions/download-artifact@v5
         with:
           name: output
-          path: .output
       # Each shard has its own Worker and database; files keep their order within a shard.
       - run: bunx playwright test --shard=${{ matrix.shard }}/4
       - uses: actions/upload-artifact@v4
