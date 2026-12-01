@@ -685,6 +685,7 @@
   "core.palette.shell.console": "Console",
   "core.palette.shell.admin": "Admin",
   "core.menu.tonight": "Tonight",
+  "core.on-shift-bar.open": "Open Tonight",
   "core.live.title": "Tonight",
   "core.live.back": "Back to Tonight",
   "core.live.leave": "Leave live mode",
