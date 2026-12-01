@@ -1,5 +1,4 @@
 // P2: takes a campaign's image off; Core keeps the file for a while in case it is wanted back.
-import { getRouterParam } from 'h3'
 import { z } from 'zod'
 import { defineRoute } from '#kit'
 import { requireCampaign } from '../../../../campaigns'

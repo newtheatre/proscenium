@@ -1,5 +1,4 @@
 // P2: puts an uploaded, checked and described image to use on a campaign.
-import { getRouterParam } from 'h3'
 import { z } from 'zod'
 import { defineRoute } from '#kit'
 import { requireCampaign } from '../../../../campaigns'
