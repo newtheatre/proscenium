@@ -141,6 +141,34 @@ describe('certificates (TR-21; E1 to E4, S4)', () => {
     expect((await req(manager, 'GET', `/api/training/evidence/${sent.body.evidenceId}`)).body.fileUrl).toBe(`/files/${up.body.fileId}`)
   })
 
+  it('sends only a file the sender uploaded, under its own evidence id, and makes a new id when no file comes (T2)', async () => {
+    const manager = await someone(VERIFIER)
+    const { courseId } = await liveCourse(manager, [CERTIFICATE])
+    const stepId = await stepOf(courseId)
+    const person = await learner()
+    const other = await learner('Someone Else')
+    const theirs = await upload(other, courseId, stepId)
+    await rows('UPDATE core_files SET state = \'ready\' WHERE id = ?', theirs.body.fileId)
+    const taken = await req(person, 'POST', `/api/training/courses/${courseId}/evidence`, { stepId, ...CERT, evidenceId: theirs.body.evidenceId, fileId: theirs.body.fileId })
+    expect(taken.body.code).toBe('core.files.not-found')
+    const first = await req(person, 'POST', `/api/training/courses/${courseId}/evidence`, { stepId, ...CERT })
+    expect(first.status).toBe(200)
+    await req(person, 'POST', `/api/training/evidence/${first.body.evidenceId}/withdraw`, {})
+    const again = await req(person, 'POST', `/api/training/courses/${courseId}/evidence`, { stepId, ...CERT, evidenceId: first.body.evidenceId })
+    expect(again.status, JSON.stringify(again.body)).toBe(200)
+    expect(again.body.evidenceId).not.toBe(first.body.evidenceId)
+  })
+
+  it('keeps one piece waiting for a step when two are sent at once (T3)', async () => {
+    const manager = await someone(VERIFIER)
+    const { courseId } = await liveCourse(manager, [CERTIFICATE])
+    const stepId = await stepOf(courseId)
+    const person = await learner()
+    const both = await Promise.all([1, 2].map(() => req(person, 'POST', `/api/training/courses/${courseId}/evidence`, { stepId, ...CERT })))
+    expect(both.map(r => r.status).sort()).toEqual([200, 409])
+    expect(await rows('SELECT id FROM training_evidence WHERE account_id = ? AND state = \'submitted\'', person.accountId)).toHaveLength(1)
+  })
+
   it('self-submit off leaves sending to a verifier, for the person', async () => {
     const manager = await someone(VERIFIER)
     const { courseId } = await liveCourse(manager, [CERTIFICATE])
