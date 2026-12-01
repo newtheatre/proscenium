@@ -2,14 +2,14 @@
 // sellers and the refusals, for whoever may read the bar's reports for the show.
 import { getRouterParam } from 'h3'
 import { defineRoute, useSetting } from '#kit'
-import { openingsOf, refusalsAt, takingsByOutlet, topSellers } from '../../../performances'
+import { openingsOf, refusals, takingsByOutlet, topSellers } from '../../../takings'
 
 export default defineRoute({
   ability: 'bar.report.view',
   record: event => ['core.performance', getRouterParam(event, 'performance')],
   rateLimit: 'default',
 }, async (_event, { record }) => {
-  const id = record!.id
-  const [outlets, top, openings, refusals] = await Promise.all([takingsByOutlet(id), topSellers(id), openingsOf(id), refusalsAt(id)])
-  return { currency: outlets[0]?.currency ?? await useSetting('core.locale.currency') as string, outlets, top, openings, refusals }
+  const scope = { performance: record!.id }
+  const [outlets, top, openings, refused] = await Promise.all([takingsByOutlet(scope), topSellers(scope), openingsOf(record!.id), refusals(scope)])
+  return { currency: outlets[0]?.currency ?? await useSetting('core.locale.currency') as string, outlets, top, openings, refusals: refused }
 })

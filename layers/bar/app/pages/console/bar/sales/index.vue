@@ -115,6 +115,7 @@ const columns = computed(() => [
         :name="closerOnly ? openingName(o) : o.outlet"
         :description="describe(o)"
         :muted="o.state === 'closed'"
+        :to="closerOnly ? undefined : `/console/bar/sales/openings/${o.id}`"
       >
         <StatusBadge
           :tone="o.state === 'open' ? 'success' : 'neutral'"
@@ -191,6 +192,13 @@ const columns = computed(() => [
       class="mb-4 text-sm text-muted"
     >
       {{ openingName(chosen) }}: {{ describe(chosen) }}
+      <ULink
+        v-if="!closerOnly"
+        :to="`/console/bar/sales/openings/${chosen.id}`"
+        class="ms-2 text-primary"
+      >
+        {{ t('bar.screens.opening.summary') }}
+      </ULink>
     </p>
     <DataBoundary
       v-if="!closerOnly"

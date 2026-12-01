@@ -89,6 +89,7 @@
   "bar.practice.till-summary": "Open the till at the bar with its float, sell a gin and tonic made by its recipe, and refuse a drink to a customer who fails the age check.",
   "bar.practice.recipe-drink": "Sell a drink made by its recipe, such as a gin and tonic",
   "bar.practice.refuse-age": "Refuse a drink after the customer fails the age check",
+  "bar.practice.tab-drink": "Open a tab under a name and add a drink to it",
   "bar.practice.category.spirits": "Spirits",
   "bar.practice.category.beer": "Beer",
   "bar.practice.category.soft": "Soft drinks and snacks",
@@ -141,5 +142,7 @@
   "bar.report.refusals": "Sales refused at the bar",
   "bar.records.product": "Bar products",
   "bar.records.stock-item": "Stock items",
-  "bar.records.sale": "Bar sales"
+  "bar.records.sale": "Bar sales",
+  "bar.ready-made.sales": "Bar sales",
+  "bar.ready-made.sales.description": "Bar takings and items sold by category for last month; choose any other bar breakdown."
 }

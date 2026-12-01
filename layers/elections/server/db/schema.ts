@@ -97,6 +97,8 @@ export const contests = defineTable('elections_contests', {
   speakingMinutes: col.internal(integer('speaking_minutes')),
   sort: col.internal(integer('sort_order').notNull().default(0)),
   withdrawnAt: col.timestamp('withdrawn_at'),
+  // EL-34: set while the count stops at a tie it cannot break, for the officials' "Ties to resolve" card.
+  tieWaitingAt: col.timestamp('tie_waiting_at'),
   createdAt: col.createdAt(),
   updatedAt: col.updatedAt(),
 }, {

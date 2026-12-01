@@ -40,11 +40,12 @@ On saving, a fresh sign-in follows the setting and not the ability, so each sett
 | `box-office.fees.booking-fee-per` | choice | order | order, ticket | BO | public | No | Whether the fee is charged once or per ticket |
 | `box-office.fees.booking-fee-at-desk` | boolean | false |  | BO | staff | No | Whether the desk charges the fee too |
 | `box-office.cancellations.by-buyer` | boolean | false |  | BO | public | Yes | Buyers may cancel their own paid tickets online. Built in the first release, shipped off (Matt, question 6) |
-| `box-office.cancellations.until-before` | duration | 24h | 0m to 30d | BO | public | Yes | Latest a buyer may cancel or exchange |
+| `box-office.cancellations.until-before` | duration | 24h | 0m to 30d | BO | public | Yes | Latest a buyer may cancel |
 | `box-office.cancellations.fee` | money | 0 | 0 to 5000 | BO | public | Yes | Fee kept per ticket on a buyer's cancellation |
 | `box-office.cancellations.refund-fee-on-cancelled-show` | boolean | true |  | BO | public | Yes | Refund the booking fee too when the theatre cancels |
-| `box-office.exchanges.by-buyer` | boolean | false |  | BO | public | Yes | Buyers may exchange their own tickets online |
-| `box-office.exchanges.fee` | money | 0 | 0 to 5000 | BO | public | Yes | Fee per ticket exchanged |
+| `box-office.exchanges.by-buyer` | boolean | false |  | BO | public | Yes | Buyers may exchange their own tickets online (BO-55). Built in the first release, shipped off (Matt, question 6) |
+| `box-office.exchanges.fee` | money | 0 | 0 to 5000 | BO | public | Yes | Fee per paid ticket a buyer exchanges; a reservation is exchanged free |
+| `box-office.exchanges.until-before` | duration | 24h | 0m to 30d | BO | public | No | Latest a buyer may exchange online, and the latest the terms say the box office takes a swap |
 | `box-office.waiting-list.enabled` | boolean | true |  | BO | public | No | Offer a waiting list when sold out |
 | `box-office.waiting-list.offer-for` | duration | 2h | 10m to 48h | BO | public | Yes | How long a waiting-list offer holds seats |
 | `box-office.waiting-list.stop-before` | duration | 2h | 0m to 7d | BO | public | No | Stop automatic offers this long before curtain |
