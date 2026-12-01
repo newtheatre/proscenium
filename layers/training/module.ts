@@ -172,6 +172,8 @@ export default defineModule({
     'core.practice-opener': [{ id: 'training' }],
     // C-70: sessions the person has a place on or trains, in their one calendar feed.
     'core.calendar-feed': [{ id: 'training.sessions', file: 'sessions', from: ['training_courses.title', 'core_spaces.name', 'core_venues.name'] }],
+    // TR-42: "Create a quiz" in the step editor starts from this template.
+    'forms.template': [{ id: 'training.quiz', file: 'quiz' }],
     // A marked form on a course, for its quiz steps (Q1).
     'forms.slot': [
       { id: 'training.quiz', subject: 'training.course', attach: 'training.course.manage', label: 'training.forms.quiz.label' },
