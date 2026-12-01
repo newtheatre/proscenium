@@ -2,7 +2,7 @@
 // whose time has passed. Each is one guarded statement with its history row and event.
 import { sql } from 'drizzle-orm'
 import { all, can, first, nowMs, refuse, useDb, useSetting, type Actor, type UnitView } from '#kit'
-import { notify } from '#modules/core'
+import { notify, standingOf } from '#modules/core'
 import { changeTime, history, insertBooking, moveBooking, requireBookable, requireBooking, type Booking, auditBookings } from './bookings'
 import { bookingEvents } from './db/schema'
 import { checkRequest, refuseVerdict, type Verdict } from './rules'
@@ -122,7 +122,9 @@ export async function sweepBookings(unit: UnitView, limit: number): Promise<{ co
   // L7: a suspended booker's open requests are withdrawn; their confirmed bookings stay for staff.
   const suspended = await all<{ id: string, bookable_id: string }>(`SELECT b.id, b.bookable_id FROM spaces_bookings b JOIN core_accounts a ON a.id = b.booked_for
     WHERE b.state = 'requested' AND b.starts_at > ? AND a.disabled_at IS NOT NULL ORDER BY b.starts_at LIMIT ?`, at, limit)
-  const sets = [[done, 'confirmed', 'completed', null], [lapsed, 'requested', 'expired', null], [suspended, 'requested', 'withdrawn', 'booker-suspended']] as const
+  const unstanding = await withoutStanding(at, limit)
+  const sets = [[done, 'confirmed', 'completed', null], [lapsed, 'requested', 'expired', null], [suspended, 'requested', 'withdrawn', 'booker-suspended'],
+    [unstanding, 'requested', 'withdrawn', 'booker-no-standing']] as const
   for (const [rows, from, to, reason] of sets) {
     if (!rows.length) continue
     const ids = JSON.stringify(rows.map(r => r.id))
@@ -134,7 +136,22 @@ export async function sweepBookings(unit: UnitView, limit: number): Promise<{ co
   }
   // A6: the booker of a request nobody decided in time is told.
   for (const r of lapsed) await notify(unit, 'spaces.request-expired', { to: r.booked_for, variables: await bookingWords(r.id), dedupeKey: `expired:${r.id}`, subject: ['spaces.booking', r.id] })
-  return { completed: done.length, expired: lapsed.length, withdrawn: suspended.length, ended: await endSpentSeries(unit, at, limit) }
+  for (const r of unstanding) await notify(unit, 'spaces.request-withdrawn', { to: r.booked_for, variables: await bookingWords(r.id), dedupeKey: `withdrawn:${r.id}`, subject: ['spaces.booking', r.id] })
+  return { completed: done.length, expired: lapsed.length, withdrawn: suspended.length + unstanding.length, ended: await endSpentSeries(unit, at, limit) }
+}
+
+// L7, as ruled on 1 December 2026: only a request its booker made themselves, with no origin, and
+// only while the members' area is on. Standing is live in core, so it is read once per booker.
+async function withoutStanding(at: number, limit: number): Promise<{ id: string, bookable_id: string, booked_for: string }[]> {
+  if (!(await useSetting('core.members-area.enabled'))) return []
+  const open = await all<{ id: string, bookable_id: string, booked_for: string }>(`SELECT b.id, b.bookable_id, b.booked_for FROM spaces_bookings b
+    JOIN core_accounts a ON a.id = b.booked_for
+    WHERE b.state = 'requested' AND b.starts_at > ? AND b.requested_by = b.booked_for AND b.origin_type IS NULL
+      AND a.first_signed_in_at IS NOT NULL AND a.disabled_at IS NULL AND a.merged_into_id IS NULL AND a.anonymised_at IS NULL
+    ORDER BY b.starts_at LIMIT ?`, at, limit)
+  const lost = new Set<string>()
+  for (const who of new Set(open.map(r => r.booked_for))) if (!(await standingOf(who)).length) lost.add(who)
+  return open.filter(r => lost.has(r.booked_for))
 }
 
 // A series with no date still to come is Ended (part 3, the sweep; I-22). Not a record, so not

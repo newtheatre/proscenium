@@ -3,8 +3,8 @@
 import { sql } from 'drizzle-orm'
 import { inAccountScope, newId, nowMs, refuse, theatreTimeZone, useDb, useSetting, type UnitView } from '#kit'
 import { localDateOf } from '#kit/clock'
+import { addDays } from '../shared/grid'
 import { minutesOf, onStep, type Level, type Unmarked } from '../shared/levels'
-import { nextDate } from './levels'
 
 const SECOND = 1000 // not-policy: settings are whole seconds
 const FOREVER = '9999-12-31' // not-policy: an open end, for comparing dates
@@ -137,39 +137,70 @@ export async function createException(unit: UnitView, accountId: string, entered
   return id
 }
 
-interface ExceptionRowSql { id: string, account_id: string, first_date: string, last_date: string }
+interface ExceptionRowSql { id: string, account_id: string, first_date: string, last_date: string, weekdays: string | null, from_local: string | null, until_local: string | null, level: Level, reason: string | null, reason_shared: number, request_id: string | null, created_at: number }
+
+/** A removed entry as it was, handed back so the removal can be undone (lane B's review, A3). */
+export interface RemovedEntry extends ExceptionInput { id: string, accountId: string, requestId: string | null, createdAt: number, endedEarly: boolean }
+
+const EXCEPTION_COLUMNS = sql`id, account_id, first_date, last_date, weekdays, from_local, until_local, level, reason, reason_shared, request_id, created_at`
 
 async function ownException(accountId: string, id: string): Promise<ExceptionRowSql> {
-  const [row] = await useDb().all<ExceptionRowSql>(sql`SELECT id, account_id, first_date, last_date FROM availability_exceptions WHERE id = ${id} AND ${inAccountScope('account_id', accountId)}`)
+  const [row] = await useDb().all<ExceptionRowSql>(sql`SELECT ${EXCEPTION_COLUMNS} FROM availability_exceptions WHERE id = ${id} AND ${inAccountScope('account_id', accountId)}`)
   return row ?? refuse('availability.exception.not-found', 'There is no such entry of yours.', { status: 404 })
 }
 
 /** Removes one of the person's own entries (A1). */
-export async function deleteException(unit: UnitView, accountId: string, id: string): Promise<void> {
-  await removeException(unit, await ownException(accountId, id))
+export async function deleteException(unit: UnitView, accountId: string, id: string): Promise<RemovedEntry> {
+  return removeException(unit, await ownException(accountId, id))
 }
 
 /** A8: a planner removes only an entry they added for someone else. */
-export async function deleteOnBehalf(unit: UnitView, plannerId: string, id: string): Promise<void> {
-  const [row] = await useDb().all<ExceptionRowSql>(sql`SELECT id, account_id, first_date, last_date FROM availability_exceptions
+export async function deleteOnBehalf(unit: UnitView, plannerId: string, id: string): Promise<RemovedEntry> {
+  const [row] = await useDb().all<ExceptionRowSql>(sql`SELECT ${EXCEPTION_COLUMNS} FROM availability_exceptions
     WHERE id = ${id} AND ${inAccountScope('entered_by', plannerId)} AND NOT ${inAccountScope('account_id', plannerId)}`)
-  await removeException(unit, row ?? refuse('availability.exception.not-found', 'There is no such entry you added.', { status: 404 }))
+  return removeException(unit, row ?? refuse('availability.exception.not-found', 'There is no such entry you added.', { status: 404 }))
 }
 
 /** One that began before today keeps its past days, ending yesterday (A3). */
-async function removeException(unit: UnitView, was: ExceptionRowSql): Promise<void> {
+async function removeException(unit: UnitView, was: ExceptionRowSql): Promise<RemovedEntry> {
   const { id, account_id: accountId } = was
   const { today } = await entryDates()
   if (was.last_date < today) refuse('availability.past', 'Days before today cannot be changed.', { status: 422 })
-  if (was.first_date < today) {
-    let yesterday = was.first_date
-    while (nextDate(yesterday) < today) yesterday = nextDate(yesterday)
-    unit.add(sql`UPDATE availability_exceptions SET last_date = ${yesterday}, updated_at = ${nowMs()} WHERE id = ${id}`).expect(1)
+  const endedEarly = was.first_date < today
+  if (endedEarly)
+    unit.add(sql`UPDATE availability_exceptions SET last_date = ${addDays(today, -1)}, updated_at = ${nowMs()} WHERE id = ${id}`).expect(1)
+  else
+    unit.add(sql`DELETE FROM availability_exceptions WHERE id = ${id}`).expect(1, { code: 'availability.exception.not-found', reason: 'That entry has gone.' })
+  touched(unit, accountId, today > was.first_date ? today : was.first_date, was.last_date)
+  return {
+    id, accountId, firstDate: was.first_date, lastDate: was.last_date, weekdays: was.weekdays ? JSON.parse(was.weekdays) as number[] : null, from: was.from_local, until: was.until_local,
+    level: was.level, reason: was.reason, reasonShared: !!was.reason_shared, requestId: was.request_id, createdAt: was.created_at, endedEarly,
+  }
+}
+
+/**
+ * Undoes a removal: gives an entry that had begun back its lost days, or puts a removed one back
+ * with its id and when it was made, so A4's newest-wins order is as before. `by` is the planner
+ * for an entry made on someone's behalf. A made time is never later than now.
+ */
+export async function restoreException(unit: UnitView, r: RemovedEntry, by: string | null): Promise<void> {
+  const { today, horizon } = await entryDates()
+  if (r.lastDate > horizon) refuse('availability.too-far', 'That is further ahead than availability can be entered.', { status: 422 })
+  const at = nowMs()
+  const again = { code: 'availability.exception.restored', reason: 'That entry is already back, or has changed since.' }
+  const whose = by ? sql`AND ${inAccountScope('entered_by', by)}` : sql``
+  if (r.endedEarly) {
+    unit.add(sql`UPDATE availability_exceptions SET last_date = ${r.lastDate}, updated_at = ${at}
+      WHERE id = ${r.id} AND ${inAccountScope('account_id', r.accountId)} ${whose} AND first_date = ${r.firstDate} AND last_date < ${today} AND last_date < ${r.lastDate}`).expect(1, again)
   }
   else {
-    unit.add(sql`DELETE FROM availability_exceptions WHERE id = ${id}`).expect(1, { code: 'availability.exception.not-found', reason: 'That entry has gone.' })
+    await checkException(r)
+    unit.add(sql`INSERT INTO availability_exceptions (id, account_id, first_date, last_date, weekdays, from_local, until_local, level, reason, reason_shared, entered_by, request_id, created_at, updated_at)
+      SELECT ${r.id}, ${r.accountId}, ${r.firstDate}, ${r.lastDate}, ${r.weekdays ? JSON.stringify([...new Set(r.weekdays)].sort()) : null}, ${r.from}, ${r.until}, ${r.level}, ${r.reason}, ${r.reasonShared ? 1 : 0},
+        ${by ?? r.accountId}, (SELECT id FROM availability_requests WHERE id = ${r.requestId}), ${Math.min(r.createdAt, at)}, ${at}
+      WHERE NOT EXISTS (SELECT 1 FROM availability_exceptions WHERE id = ${r.id})`).expect(1, again)
   }
-  touched(unit, accountId, today > was.first_date ? today : was.first_date, was.last_date)
+  touched(unit, r.accountId, today > r.firstDate ? today : r.firstDate, r.lastDate)
 }
 
 /** What the person's unmarked time means; null follows the theatre's default. */

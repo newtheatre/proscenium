@@ -1,7 +1,7 @@
 // What other modules add to the public site (C-69, C-71 to C-73, C-75), through the festive fixture:
 // sections on production and venue pages only where they apply, billing lines trimmed and ordered,
 // the front page, menu and footer while the condition holds, and production pages moved to a base.
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import createProduction from '../../../core/server/api/core/productions/index.post'
 import patchProduction from '../../../core/server/api/core/productions/[id]/index.patch'
 import publishProduction from '../../../core/server/api/core/productions/[id]/publish.post'
@@ -92,7 +92,10 @@ describe('sections and billing lines', () => {
     festive.ids.add(a.venueId)
     expect((await visit(`/api/public-site/venues/${a.venueSlug}`)).sections).toEqual([{ id: 'festive.in-festival', component: 'FestiveInFestival' }])
     festive.failing = true
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => {})
     expect((await visit(`/api/public-site/venues/${a.venueSlug}`)).sections).toEqual([])
+    expect(warned.mock.calls.map(c => String(c[0])).filter(l => l.includes('public-site.contributor-failed') && l.includes('festive.in-festival'))).toHaveLength(1)
+    warned.mockRestore()
   })
 
   it('adds nothing while the contributing module is off', async () => {

@@ -122,8 +122,6 @@
   "availability.patterns.marked-on": "Marked on {days}",
   "availability.patterns.actions": "Actions for {label}",
   "availability.patterns.remove": "Remove",
-  "availability.patterns.remove-thing": "the pattern \"{label}\"",
-  "availability.patterns.remove-help": "Its times stop showing on every week it covered. Your changes for particular dates stay.",
   "availability.patterns.removed": "Pattern removed",
   "availability.patterns.label": "Name",
   "availability.patterns.label-help": "Only you see it, such as \"Spring term\".",

@@ -73,6 +73,8 @@ interface Production {
   /** Absent from an answer cached before venues were added. */
   venues?: VenueSummary[]
   price: PriceSummaryView | null
+  /** Free, with nothing to book. Absent from an older cached answer. */
+  freeTurnUp?: boolean
   /** A season's own words (C-67); absent from an answer cached before they were added. */
   wording?: Record<string, string> | null
   /** Other modules' parts of the page (C-69, C-75) and the base it lives at while one moves it (C-73). */
@@ -326,9 +328,14 @@ useHead(() => {
               :when="dateTime(only.startsAt)"
               :company="production.companyName"
               :title="production.title"
+              :turn-up="production.freeTurnUp"
               size="lg"
               class="justify-start"
             />
+            <span
+              v-else-if="production.freeTurnUp && dates.some(d => d.state === 'scheduled' && !d.booking)"
+              class="font-medium"
+            >{{ t('public-site.booking.turn-up') }}</span>
             <UButton
               v-else-if="dates.some(d => d.state === 'scheduled')"
               to="#dates"
@@ -600,6 +607,7 @@ useHead(() => {
                         :when="dateTime(p.startsAt)"
                         :company="production.companyName"
                         :title="production.title"
+                        :turn-up="production.freeTurnUp"
                       />
                       <span
                         v-if="priceLine"

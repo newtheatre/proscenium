@@ -16,6 +16,8 @@ type Definition = FillProps['definition']
 const props = defineProps<{ scheme: OfferedScheme, formId?: string }>()
 const emit = defineEmits<{ applied: [] }>()
 const { t } = useT()
+const { money } = useMoneyText()
+const membershipMoney = (fee: { amountMinor: number, currency: string }) => money(fee.amountMinor, fee.currency)
 const { $api } = useNuxtApp()
 const { toRefusal, fieldErrors } = useRefusal()
 const toast = useToast()

@@ -746,7 +746,7 @@ the signed-out Sign in icon, which the menu repeats.
 Public-site declares five points for a module that adds to, or reshapes, the public site (spec 15,
 C-69 to C-73), and core declares one for billing lines (C-75). Each is a code contribution, a file
 under the module's `server/contributions/<point>/`, typed by the contract in the owner's
-`server/points/`. A contributor that throws counts as not applying, so the theatre's own site always shows.
+`server/points/`. A contributor that throws counts as not applying, so the theatre's own site always shows, and the failure is logged with the contributor's id.
 
 | Point | Contract | What it does |
 | --- | --- | --- |
