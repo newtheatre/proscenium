@@ -6,6 +6,7 @@
 // staff, as does a first claim whose name on the list differs from the account's. A failure refuses the request, so nothing is written and the person can try again.
 import { all, first, newId, nowMs, refuse, useSetting, type UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
+import { NEEDS_ADDRESS } from './joining'
 import { endedOn, findEntry, namesAgree, normalise, nounOf, schemeList, wellFormed, type ListRow, type Shape } from './lists'
 import { verifierConfig, type Scheme } from './schemes'
 
@@ -15,19 +16,24 @@ export type Outcome
   = | { outcome: 'passed', verifier: string, entryId?: string, endsOn?: string | null, reference?: string }
     | { outcome: 'needs-staff' | 'failed', verifier: string, reason: string, entryId?: string, reference?: string }
 
-/** Runs the scheme's verifier for somebody joining. Refuses on a failure; null when nothing is checked. */
+/** How a check may wait instead of refusing: for staff, or for the applicant to verify an address. */
+export interface CheckWaits { askStaff?: boolean, awaitAddress?: boolean }
+
 /**
- * Runs the scheme's check. With `askStaff`, a well-formed reference the list does not hold waits for
- * staff (reason `not-on-list`) instead of being refused: for somebody whose ID the issuer's file has
- * not caught up with. Passing it can add the ID to the list (Matt, 2026-11-17).
+ * Runs the scheme's check; null when nothing is checked, and a refusal on a failure. With `askStaff`,
+ * a well-formed reference the list does not hold waits for staff (`not-on-list`), for an ID the
+ * issuer's file has not caught up with; passing it can add the ID to the list (Matt, 2026-11-17).
+ * With `awaitAddress`, a check by address waits for the applicant (MEM-19), completed when they
+ * verify one it passes with.
  */
-export async function runVerifier(scheme: Scheme, accountId: string, reference: string | null | undefined, day: string, askStaff = false): Promise<Outcome | null> {
+export async function runVerifier(scheme: Scheme, accountId: string, reference: string | null | undefined, day: string, waits: CheckWaits = {}): Promise<Outcome | null> {
   if (!scheme.verifier) return null
   if (scheme.verifier === 'membership.staff') return { outcome: 'needs-staff', verifier: scheme.verifier, reason: 'staff-check' }
   if (scheme.verifier === 'membership.email-domain') {
     const domains = verifierConfig(scheme).domains ?? []
     const addresses = await verifiedAddresses(accountId)
     if (addresses.some(a => domains.includes(a.slice(a.lastIndexOf('@') + 1)))) return { outcome: 'passed', verifier: scheme.verifier }
+    if (waits.awaitAddress) return { outcome: 'failed', verifier: scheme.verifier, reason: NEEDS_ADDRESS }
     refuse('membership.join.no-address-at-domain', `This membership is for people with an address at ${domains.join(' or ')}.`, { status: 422, remedy: 'Add and verify an address at one of these domains in your account, then try again.' })
   }
   const list = await schemeList(scheme)
@@ -45,7 +51,8 @@ export async function runVerifier(scheme: Scheme, accountId: string, reference: 
   catch (error) {
     // V4: an entry somebody else claimed waits for staff rather than refusing.
     const code = (error as { code?: string }).code
-    if (code === 'membership.join.not-on-list' && askStaff && list!.keyKind === 'reference')
+    if (code === 'membership.join.not-on-list' && waits.awaitAddress && list!.keyKind === 'email') return { outcome: 'failed', verifier: 'membership.list', reason: NEEDS_ADDRESS }
+    if (code === 'membership.join.not-on-list' && waits.askStaff && list!.keyKind === 'reference')
       return { outcome: 'needs-staff', verifier: 'membership.list', reason: 'not-on-list', reference: normalise('reference', reference!) }
     if (code !== 'membership.join.entry-already-used') throw error
     const entry = await findEntry(list!, reference!, day)

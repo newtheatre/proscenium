@@ -10,7 +10,7 @@ import { orderLines } from './db/schema'
 import { claimSeats } from './capacity'
 import { hashOf, newReference, randomToken } from './codes'
 import { pricesFor, type Price } from './prices'
-import { poolsOf, salesOf } from './setup'
+import { poolsOf, salesOf, type SalesRecord } from './setup'
 import { entitle, type Buyer, type Requirement } from './entitlement'
 import { describeSavings, priceTickets, redeemTickets, unpriced, type PricedTickets } from './promotions'
 import { sellableTypes, soldOn } from './ticket-types'
@@ -236,15 +236,23 @@ export async function writeOrder(unit: UnitView, plan: OrderPlan, order: { order
   return lineIds
 }
 
-/** Adds an online basket to the unit: every ticket asked for is held together, or nothing is. */
-export async function createBasket(unit: UnitView, input: BasketInput): Promise<Basket> {
-  const sales = await salesOf(input.performanceId)
+/** The performance's sales, refusing unless it is on sale online now; the unit's guard keeps it so as the batch runs. */
+export async function onSaleOnline(performanceId: string, at = nowMs()): Promise<{ sales: SalesRecord, performance: Awaited<ReturnType<typeof getPerformance>>, guard: (unit: UnitView) => void }> {
+  const sales = await salesOf(performanceId)
   if (!sales) refuse('box-office.sales.none', 'This performance is not sold here.', { status: 404 })
-  const performance = await getPerformance(input.performanceId)
-  const at = nowMs()
+  const performance = await getPerformance(performanceId)
   const closes = await offSaleAt(sales, performance.startsAt)
   if (performance.state !== 'scheduled' || at >= closes) refuse(NOT_ON_SALE.closed!.code, NOT_ON_SALE.closed!.reason)
   if (sales.state !== 'on_sale') refuse(NOT_ON_SALE[sales.state]!.code, NOT_ON_SALE[sales.state]!.reason)
+  const guard = (unit: UnitView) => unit.add({ sql: "UPDATE box_office_performance_sales SET updated_at = updated_at WHERE id = ? AND state = 'on_sale' AND (off_sale_at IS NULL OR off_sale_at > ?)", params: [sales.id, at] })
+    .expect(1, NOT_ON_SALE.paused)
+  return { sales, performance, guard }
+}
+
+/** Adds an online basket to the unit: every ticket asked for is held together, or nothing is. */
+export async function createBasket(unit: UnitView, input: BasketInput): Promise<Basket> {
+  const at = nowMs()
+  const { sales, performance, guard: onSale } = await onSaleOnline(input.performanceId, at)
 
   const quantity = input.lines.reduce((sum, l) => sum + l.quantity, 0) + (input.passes ?? []).length + (input.buy ?? []).length
   const cap = sales.maxPerOrder ?? await useSetting('box-office.orders.seat-cap') as number
@@ -254,8 +262,7 @@ export async function createBasket(unit: UnitView, input: BasketInput): Promise<
   // Online, a pass is always bought with a booking, and gives its first entry there.
   const plan = await planOrder({ ...input, buy: (input.buy ?? []).map(({ entry: _, accountId: __, ...b }) => b) }, { channel: 'online', account }, at, performance)
 
-  unit.add({ sql: "UPDATE box_office_performance_sales SET updated_at = updated_at WHERE id = ? AND state = 'on_sale' AND (off_sale_at IS NULL OR off_sale_at > ?)", params: [sales.id, at] })
-    .expect(1, NOT_ON_SALE.paused)
+  onSale(unit)
 
   const orderId = newId('ord')
   const holdId = newId('hold')

@@ -3,7 +3,7 @@
 // posted. It names no module that provides a member price: that is a requirement reference checked
 // through the kit. This file grows with the build; it declares only what the code so far uses.
 import { z } from 'zod'
-import { ability, defineAbilities, defineModule, defineRecords, defineSettings, event, job, point, setting, task } from '#kit'
+import { ability, defineAbilities, defineModule, defineRecords, defineSettingRules, defineSettings, event, job, point, setting, task } from '#kit'
 import { tables } from './server/db/schema'
 import { bookingSchema } from './shared/import-booking'
 
@@ -76,12 +76,23 @@ export default defineModule({
     // the start, then go on general sale (show walkthrough, decision 6). Nought keeps none back.
     'wheelchair.keep-seats-before': setting.duration({ default: '24h', min: '0m', max: '7d', change, audience: 'staff' }),
     'retention.holds': setting.duration({ default: '90d', min: '0d', max: '3650d', change, audience: 'public', quotable: true, onChange: 'confirm' }),
+    // The waiting list for a sold-out performance (BO-60, BO-61): how long an offer holds seats, and
+    // when automatic offers stop before curtain, after which seats that come back simply go on sale.
+    'waiting-list.enabled': setting.boolean({ default: true, change, audience: 'public' }),
+    'waiting-list.offer-for': setting.duration({ default: '2h', min: '10m', max: '48h', change, audience: 'public', quotable: true }),
+    'waiting-list.stop-before': setting.duration({ default: '2h', min: '0m', max: '7d', change, audience: 'public' }),
+    'retention.waiting-list': setting.duration({ default: '30d', min: '0d', max: '365d', change, audience: 'public', quotable: true, onChange: 'confirm' }),
     // The door counter (BO-73): Out for timed performances too, how long a press can be undone from
     // the device, and the share of capacity at which it starts to warn.
     'door.count-out': setting.boolean({ default: false, change, audience: 'staff' }),
     'door.undo-within': setting.duration({ default: '2m', min: '0m', max: '15m', change, audience: 'staff' }),
     'door.full-warning': setting.integer({ default: 90, min: 50, max: 100, unit: 'box-office.units.percent-of-house', change, audience: 'staff' }),
   }),
+
+  // An offer may not outlive the sale (part 7, "Rules across settings"); equal is allowed, as the defaults are.
+  settingRules: defineSettingRules('box-office', [
+    { id: 'offer-inside-sale', check: s => (s['waiting-list.offer-for'] as number) <= (s['waiting-list.stop-before'] as number) + (s['sales.close-before'] as number) },
+  ]),
 
   records: defineRecords('box-office', {
     'order': { table: 'box_office_orders', owner: 'account_id' },
@@ -127,6 +138,8 @@ export default defineModule({
     'comp.approve': ability({ on: 'box-office.comp-request', risk: 'privileged', owner: 'refuses' }),
     // Setting up passes, their prices and what they cover (BO-64).
     'pass.manage': ability({ implies: ['core.account.find'] }),
+    // The waiting list's queue for a performance, and offering seats from it by hand.
+    'waitlist.manage': ability({ on: 'core.performance' }),
     'settings.manage': ability({ risk: 'privileged' }),
   }),
 
@@ -175,6 +188,9 @@ export default defineModule({
       // Once, when the people counted inside first reach the performance's capacity (BO-73).
       'box-office.headcount.full': event({ version: 1, payload: z.object({ performanceId: z.string(), inside: z.number().int(), capacity: z.number().int() }), internal: false }),
       'box-office.order.cancelled': event({ version: 1, payload: z.object({ orderId: z.string(), cancellationId: z.string() }), internal: false }),
+      // Movement on the waiting list. Its people have no account, so nothing outside needs to hear of it.
+      'box-office.waitlist-entry.offered': event({ version: 1, payload: z.object({ entryId: z.string() }), internal: true }),
+      'box-office.waitlist-entry.lapsed': event({ version: 1, payload: z.object({ entryId: z.string() }), internal: true }),
     },
     // The decision recorded for the bookings is carried out when the core's change goes through (R-11).
     listens: {
@@ -197,7 +213,8 @@ export default defineModule({
   },
 
   tasks: {
-    // Expires baskets whose hold has lapsed that no purchase cleaned up, and gives back ended staff holds.
+    // Expires lapsed baskets no purchase cleaned up, gives back ended staff holds, then moves the waiting
+    // list on: lapsed offers, the next offers, closed performances and old places.
     'box-office.sweep-holds': task({ every: '5m' }),
     // Moves ticket money from deferred to income once its performance has taken place. The one trigger for it.
     'box-office.recognise-income': task({ dailyAt: '04:10' }),
@@ -208,7 +225,7 @@ export default defineModule({
   contributes: {
     // Figures for Reports (REP-02): tickets from Box office's tables, money from its own ledger accounts.
     // Its ready-made report for Reports (REP-04), when Reports is on.
-    'reports.key': [{ id: 'box-office.ticket-type', file: 'ticket-type' }, { id: 'box-office.channel', file: 'channel' }],
+    'reports.key': [{ id: 'box-office.ticket-type', file: 'ticket-type' }, { id: 'box-office.channel', file: 'channel' }, { id: 'box-office.pass-type', file: 'pass-type' }],
     'reports.report': [{
       id: 'box-office.sales-and-attendance',
       label: 'box-office.ready-made.sales-and-attendance',
@@ -222,12 +239,14 @@ export default defineModule({
       ability: 'box-office.report.view',
       order: 10,
     }],
-    'core.measure': ['tickets-sold', 'tickets-comp', 'tickets-issued', 'admitted', 'orders', 'bookers', 'capacity', 'capacity-filled', 'gross', 'refunds', 'net', 'net-of-vat', 'headcount-in', 'walk-ups'].map(file => ({ id: `box-office.${file}`, file })),
+    'core.measure': ['tickets-sold', 'tickets-comp', 'tickets-issued', 'admitted', 'orders', 'bookers', 'capacity', 'capacity-filled', 'gross', 'refunds', 'net', 'net-of-vat', 'headcount-in', 'walk-ups', 'passes-sold', 'pass-income', 'pass-entries'].map(file => ({ id: `box-office.${file}`, file })),
     // Links already sent by email keep working while maintenance mode closes the site: a booking's
     // tickets (and cancelling from them) and confirming a reservation.
     'maintenance.open-address': [
       { id: 'box-office.order-page', prefix: '/book/order/' },
       { id: 'box-office.order-link', prefix: '/api/box-office/orders/link' },
+      { id: 'box-office.waiting-list-page', prefix: '/book/waiting-list/' },
+      { id: 'box-office.waiting-list', prefix: '/api/box-office/waiting-list/' },
       { id: 'box-office.confirm-page', prefix: '/book/confirm/' },
       { id: 'box-office.confirm', prefix: '/api/box-office/reservations/confirm' },
     ],
@@ -241,6 +260,7 @@ export default defineModule({
     'core.privacy-record': [
       { id: 'box-office.orders', holds: 'Your bookings: what you booked, what you paid, exchanges and cancellations, and when a ticket was scanned', why: 'To supply what you bought, and because the law requires records of sales', basis: 'To carry out our contract with you, and a legal duty (tax and accounting law)', keptFor: 'For as long as tax and accounting law requires', order: 100 },
       { id: 'box-office.holds', holds: 'Tickets held in a basket and never bought', why: 'To keep seats from being sold twice, and to spot misuse', basis: 'Our legitimate interests in selling tickets fairly', keptFor: 'box-office.retention.holds', order: 110 },
+      { id: 'box-office.waiting-list', holds: 'Your email address and how many seats you want, when you join the waiting list for a sold-out performance', why: 'To offer you seats that come back', basis: 'Your request to join the waiting list', keptFor: 'box-office.retention.waiting-list', order: 120 },
     ],
     // The ticket types whose rules Box office itself fixes. Companion tickets are for people on the
     // access scheme, up to the companions it allows them (core.access-scheme:companions); complimentary
@@ -340,6 +360,7 @@ export default defineModule({
     'communications.audience-source': [
       { id: 'box-office.ticket-holders-of-performance', file: 'ticket-holders-of-performance' },
       { id: 'box-office.ticket-holders-of-production', file: 'ticket-holders-of-production' },
+      { id: 'box-office.waiting-list-of-performance', file: 'waiting-list-of-performance' },
     ],
     'core.change-impact': [{ id: 'box-office' }],
     // The booking button on the public pages: on sale, a few left, sold out, not yet, or closed.
@@ -532,6 +553,34 @@ export default defineModule({
         'en-GB': {
           subject: 'Your reservation has been released: {{ show }}, {{ when }}',
           body: 'Your reservation **{{ reference }}** for **{{ show }}**, {{ when }}, was not paid for in time, so the seats have gone back on sale. Nothing was charged.\n\nWe have kept your booking. If you still come, show your booking reference at the box office: if seats are still free, we will seat you and you pay then.',
+        },
+      },
+    }, {
+      // To the address on a waiting-list place (BO-60, BO-61), through notifyAddress: a place has no account.
+      id: 'box-office.waiting-list-joined',
+      category: 'transactional' as const,
+      side: 'audience' as const,
+      channels: ['email' as const],
+      lane: 'prompt' as const,
+      variables: { show: 'text' as const, when: 'text' as const, seats: 'text' as const, offerFor: 'text' as const, leave: 'sealed' as const },
+      wording: {
+        'en-GB': {
+          subject: 'You are on the waiting list: {{ show }}, {{ when }}',
+          body: 'You are on the waiting list for **{{ show }}**, {{ when }}, for {{ seats }}.\n\nIf seats come back, we offer them to the people waiting in the order they joined. When it is your turn we email you, and the seats are held for you for {{ offerFor }}.\n\nThere is nothing to pay unless you take the seats.\n\n[Leave the waiting list]({{ leave }})',
+        },
+      },
+    }, {
+      id: 'box-office.waiting-list-offer',
+      category: 'transactional' as const,
+      side: 'audience' as const,
+      channels: ['email' as const],
+      lane: 'prompt' as const,
+      // The link holds the seats for whoever has it, so it is sealed.
+      variables: { show: 'text' as const, when: 'text' as const, seats: 'text' as const, until: 'text' as const, link: 'sealed' as const },
+      wording: {
+        'en-GB': {
+          subject: 'Seats for you: {{ show }}, {{ when }}',
+          body: 'Good news: seats have come back for **{{ show }}**, {{ when }}.\n\nWe are holding {{ seats }} for you until **{{ until }}**.\n\n[Book the seats]({{ link }})\n\nIf you do not book them by then, they go to the next person waiting. If you no longer want them, you need do nothing.',
         },
       },
     }, {

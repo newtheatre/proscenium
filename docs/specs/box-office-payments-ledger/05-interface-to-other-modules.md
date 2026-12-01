@@ -348,7 +348,7 @@ Agreed with Communications. The sources ship with the Communications module; the
 | `box-office.ticket-holders-of-performance` | Accounts with a confirmed or reserved order for the performance | Cancelled and expired orders excluded |
 | `box-office.ticket-holders-of-production` | The same across a production's performances | The same |
 | `box-office.booked-recently` | Accounts with a confirmed order in the last N months | N cannot exceed the order retention period |
-| `box-office.waiting-list-of-performance` | Waiting-list entries for the performance | Returns email subjects, since an entry has no account. Usable only for a message about that performance, never for marketing: the source declares `purpose: 'service'` |
+| `box-office.waiting-list-of-performance` | Waiting-list entries for the performance, waiting or offered | Returns email subjects, since an entry has no account. Usable only for a message about that performance, never for marketing: the source declares `notices: true`, Communications' form of `purpose: 'service'`. Needs `box-office.waitlist.manage` on the performance |
 
 An order with no account appears in no source. There is nobody to write to.
 

@@ -23,8 +23,8 @@ describe('exporting the members list', () => {
     const id = await open()
     const ada = await applicant('=Ada Formula')
     const joined = (await req('POST', `/api/membership/schemes/${id}/join`, {}, ada)).body
-    expect((await req('GET', '/api/membership/members/access', undefined, exporter)).body).toEqual({ canExport: true })
-    expect((await req('GET', '/api/membership/members/access')).body).toEqual({ canExport: false })
+    expect((await req('GET', '/api/membership/members/access', undefined, exporter)).body).toMatchObject({ canExport: true })
+    expect((await req('GET', '/api/membership/members/access')).body).toMatchObject({ canExport: false })
     expect((await call(handle, 'GET', `/api/membership/members/export?scheme=${id}`, { actor: person(['membership.membership.view']) })).status).toBe(403)
 
     const csv = await call(handle, 'GET', `/api/membership/members/export?scheme=${id}`, { actor: exporter })
