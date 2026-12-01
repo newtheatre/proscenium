@@ -49,12 +49,15 @@ async function reorder(page: Page, from: string, onto: string) {
   await page.mouse.down()
   await page.mouse.move(a.x + a.width / 2, a.y - 10, { steps: 5 })
   await page.mouse.move(x, b.y + 4, { steps: 15 })
-  for (let i = 0; i < 20 && (await order(page))[0] !== from; i++) {
+  const after = async () => (await order(page)).indexOf(from) > (await order(page)).indexOf(onto)
+  for (let i = 0; i < 20 && await after(); i++) {
     await page.mouse.move(x, b.y + 4 + (i % 2 ? 3 : -3), { steps: 3 })
     await page.waitForTimeout(100)
   }
   await page.mouse.up()
 }
+// A new form records who answers, so it starts with the built-in address question.
+const ME = 'Your email address'
 const order = (page: Page) => page.locator('[aria-label^="Drag to move"]').evaluateAll(els => els.map(e => (e.getAttribute('aria-label') ?? '').replace('Drag to move ', '')))
 const saved = (page: Page) => expect(page.locator('[aria-live=polite]').filter({ hasText: /^\s*Saved\s*$/ })).toBeVisible()
 const card = (page: Page, name: string) => page.locator('.group\\/card', { hasText: name })
@@ -95,14 +98,14 @@ test('a form is built with questions, options as rows and logic, and saves itsel
   await page.getByRole('combobox').filter({ hasText: 'Not required' }).click()
   await page.getByRole('option', { name: 'Required', exact: true }).click()
   await expect(card(page, 'Why do they deserve it?').getByText('Required')).toBeVisible()
-  expect(await order(page)).toEqual(['Who are you nominating?', 'Which award?', 'Why do they deserve it?'])
+  expect(await order(page)).toEqual([ME, 'Who are you nominating?', 'Which award?', 'Why do they deserve it?'])
   await saved(page)
   await axe(page)
 
   // What was built is still there after leaving and coming back.
   await visit(page, page.url())
   await expect(page.getByLabel('Drag to move Which award?')).toBeVisible()
-  expect(await order(page)).toEqual(['Who are you nominating?', 'Which award?', 'Why do they deserve it?'])
+  expect(await order(page)).toEqual([ME, 'Who are you nominating?', 'Which award?', 'Why do they deserve it?'])
   await page.getByRole('button', { name: /^Choose one Which award\?/ }).click()
   await expect(page.getByLabel('Option 3', { exact: true })).toHaveValue('Unsung hero')
 
@@ -110,7 +113,7 @@ test('a form is built with questions, options as rows and logic, and saves itsel
   await page.getByRole('button', { name: 'Preview' }).click()
   await expect(page.getByText('This is the form as people will see it.')).toBeVisible()
   await page.getByRole('button', { name: 'Send' }).click()
-  await expect(page.getByText('Answer this question.')).toBeVisible()
+  await expect(page.getByText('Answer this question.')).toHaveCount(2)
   await axe(page)
 })
 
@@ -119,14 +122,14 @@ test('questions move by dragging, sit side by side when dropped on an edge, and 
   await add(page, 'Short text', 'First name')
   await add(page, 'Short text', 'Last name')
   await add(page, 'Email address', 'Email')
-  expect(await order(page)).toEqual(['First name', 'Last name', 'Email'])
+  expect(await order(page)).toEqual([ME, 'First name', 'Last name', 'Email'])
   // A grip pressed in the same instant as the last keystroke is not yet ready to be dragged.
   await saved(page)
 
   await reorder(page, 'Email', 'First name')
-  await expect.poll(() => order(page)).toEqual(['Email', 'First name', 'Last name'])
+  await expect.poll(() => order(page)).toEqual([ME, 'Email', 'First name', 'Last name'])
   await page.getByRole('button', { name: 'Undo' }).click()
-  await expect.poll(() => order(page)).toEqual(['First name', 'Last name', 'Email'])
+  await expect.poll(() => order(page)).toEqual([ME, 'First name', 'Last name', 'Email'])
   await saved(page)
 
   // Dropped on the right-hand edge of another question, the two share a line.
