@@ -8,8 +8,11 @@ import indexSearch from '../../layers/core/server/api/core/settings/index-search
 import putModule from '../../layers/core/server/api/core/modules/[id].put'
 import sell from '../fixtures/modules/seats/server/api/seats/[id]/sell.post'
 import { resetRateLimits } from '#kit/ratelimit'
-import { changeSetting, createUnit } from '#kit'
-import { call, inContext, performance, person, rows, server, setModule } from './helpers'
+import storedSettings from '../../layers/core/server/contributions/core.health-check/settings'
+import { changeSetting, createUnit, useSetting, validateSettingValue } from '#kit'
+import { useRegistry } from '#kit/registry'
+import { defaultValue } from '#kit/settings'
+import { call, env, inContext, performance, person, rows, server, setModule } from './helpers'
 
 const handle = server({
   'GET /api/core/health': health,
@@ -84,6 +87,30 @@ describe('routes (F-04)', () => {
     expect(await reused.json()).toMatchObject({ code: 'core.idempotency.key-reused' })
     const missing = await call(handle, 'POST', `/api/seats/${id}/sell`, { actor, body: { quantity: 1 } })
     expect(missing.status).toBe(400)
+  })
+
+  it('reads a stored value its declaration no longer allows as the default, and flags it on health (R3)', async () => {
+    expect(await inContext(() => storedSettings.check())).toMatchObject({ state: 'ok' })
+    // As if an update had lowered the limit from 20 to 10 after a theatre chose 15.
+    await env.DB.prepare('INSERT OR REPLACE INTO core_settings (key, value, updated_at) VALUES (?, ?, ?)').bind('seats.orders.max-seats', '15', Date.now()).run()
+    try {
+      expect(await inContext(() => useSetting('seats.orders.max-seats'))).toBe(6)
+      const flagged = await inContext(() => storedSettings.check())
+      expect(flagged).toMatchObject({ state: 'warning', sentence: expect.stringContaining('seats.orders.max-seats') })
+    }
+    finally {
+      await env.DB.prepare('DELETE FROM core_settings WHERE key = ?').bind('seats.orders.max-seats').run()
+    }
+  })
+
+  it('reads every declared setting\'s stored form back unchanged, so checking it on read changes nothing', async () => {
+    const drift = await inContext(async () => [...useRegistry().settings].flatMap(([key, { entry }]) => {
+      const stored = defaultValue(entry)
+      if (stored === null) return []
+      const again = validateSettingValue(entry, stored)
+      return again.ok && JSON.stringify(again.value) === JSON.stringify(stored) ? [] : [key]
+    }))
+    expect(drift).toEqual([])
   })
 
   it('answers 404 for a switched-off module\'s routes', async () => {

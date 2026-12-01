@@ -410,7 +410,7 @@ export const contributes = {
   ],
   // The Admin overview's health card: every check that is not ok (AC-12).
   'core.home-card': [{ id: 'core.health', home: 'admin' as const, ability: 'core.health.view', component: 'CoreHealthCard', urgency: 'overdue' as const, count: 'core.health-attention' }],
-  'core.health-check': [{ id: 'core.sending-domain', file: 'sending-domain' }, { id: 'core.cloudflare-token', file: 'cloudflare-token' }, { id: 'core.email-events', file: 'email-events' }, { id: 'core.guidance', file: 'guidance' }],
+  'core.health-check': [{ id: 'core.sending-domain', file: 'sending-domain' }, { id: 'core.cloudflare-token', file: 'cloudflare-token' }, { id: 'core.email-events', file: 'email-events' }, { id: 'core.guidance', file: 'guidance' }, { id: 'core.settings', file: 'settings' }],
   'core.setup-step': [{ id: 'core.sender', required: true, to: '/admin/email', order: 20 }],
   'core.public-component': [
     { id: 'setting' },
