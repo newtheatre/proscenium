@@ -32,7 +32,12 @@ async function addToLineUp(unit: UnitOfWork, plan: Plan, entry: EntryRow, input:
   const hostId = await requireHost(plan, input.performanceId, entry.productionId!)
   touchAt(unit, plan, input.version)
   const itemId = await addLineUpItem(unit, hostId, { productionId: entry.productionId, ...(input.after === undefined ? {} : { after: input.after }) })
-  unit.add({ sql: 'INSERT INTO programme_planning_placements (performance_id, entry_id, line_up_item_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?)', params: [hostId, entry.id, itemId, nowMs(), nowMs()] })
+  // Put back before it was told it was out: the placement takes the new item and keeps what was told.
+  unit.add({
+    sql: `INSERT INTO programme_planning_placements (performance_id, entry_id, line_up_item_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?)
+          ON CONFLICT (performance_id, entry_id) DO UPDATE SET line_up_item_id = excluded.line_up_item_id, updated_at = excluded.updated_at WHERE programme_planning_placements.line_up_item_id IS NOT NULL`,
+    params: [hostId, entry.id, itemId, nowMs(), nowMs()],
+  }).expect(1)
   unit.audit({ action: 'update', record: ['programme-planning.entry', entry.id], detail: { lineUp: hostId, item: itemId } })
   return itemId
 }
@@ -65,12 +70,15 @@ export async function lineUpPencilsToActs(unit: UnitView, entry: EntryRow, produ
 /** I-12: the line-up placement and its core item go together. */
 export async function removeFromLineUp(unit: UnitOfWork, plan: Plan, itemId: string | undefined, input: z.infer<typeof lineUpRemove>): Promise<void> {
   const row = itemId
-    ? await first<{ entryId: string }>(`SELECT pl.entry_id AS entryId FROM programme_planning_placements pl JOIN programme_planning_entries e ON e.id = pl.entry_id
+    ? await first<{ entryId: string, told: string | null }>(`SELECT pl.entry_id AS entryId, pl.told_fingerprint AS told FROM programme_planning_placements pl JOIN programme_planning_entries e ON e.id = pl.entry_id
         WHERE pl.line_up_item_id = ? AND e.plan_id = ?`, itemId, plan.id)
     : null
   if (!row) refuse('core.not-found', 'There is no such act in a line-up on this plan.', { status: 404 })
   touchAt(unit, plan, input.version)
-  unit.add({ sql: 'DELETE FROM programme_planning_placements WHERE line_up_item_id = ? AND entry_id = ?', params: [itemId, row!.entryId] }).expect(1)
+  // N3, N7: an act already told keeps its placement, now pointing at no item, until it is told it is out.
+  unit.add(row!.told === null
+    ? { sql: 'DELETE FROM programme_planning_placements WHERE line_up_item_id = ? AND entry_id = ? AND told_fingerprint IS NULL', params: [itemId, row!.entryId] }
+    : { sql: 'UPDATE programme_planning_placements SET updated_at = ? WHERE line_up_item_id = ? AND entry_id = ? AND told_fingerprint IS NOT NULL', params: [nowMs(), itemId, row!.entryId] }).expect(1)
   await removeLineUpItem(unit, itemId!)
   unit.audit({ action: 'update', record: ['programme-planning.entry', row!.entryId], detail: { lineUp: 'removed', item: itemId! } })
 }

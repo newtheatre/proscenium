@@ -106,7 +106,7 @@ export async function answer(unit: UnitView, id: string, accountId: string): Pro
   unit.audit({ action: 'update', record: ['availability.request', id], subject: accountId, detail: { answered: true } })
 }
 
-export interface Status { counts: Record<AskedState, number>, people?: { accountId: string, state: AskedState, answeredAt: number | null }[] }
+export interface Status { state: 'open' | 'closed', dueOn: string, counts: Record<AskedState, number>, people?: { accountId: string, state: AskedState, answeredAt: number | null }[] }
 
 /** Counts by state, and each person's state for the organiser or a planner (part 4). */
 export async function requestStatus(sourceRefOrId: string, viewer: Actor): Promise<Status | null> {
@@ -116,7 +116,7 @@ export async function requestStatus(sourceRefOrId: string, viewer: Actor): Promi
   const counts = { asked: 0, answered: 0, lapsed: 0, withdrawn: 0 }
   rows.forEach(p => counts[p.state]++)
   const organiser = await isOrganiser(r, viewer)
-  return { counts, ...(organiser ? { people: rows.map(p => ({ accountId: p.account_id, state: p.state, answeredAt: p.answered_at })) } : {}) }
+  return { state: r.state, dueOn: r.due_on, counts, ...(organiser ? { people: rows.map(p => ({ accountId: p.account_id, state: p.state, answeredAt: p.answered_at })) } : {}) }
 }
 
 /** The requests asking this person, newest first, for their own page. */
