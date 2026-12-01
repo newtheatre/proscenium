@@ -58,6 +58,7 @@ Run before anything else is built, against Spaces' real services (or its gate bu
 | I-22 after sending | The summary and sent notes cannot be edited; a new note is marked added_after_send and sent to the same recipients as a short addition; an action can be ticked by its department or a manager only | R3 |
 | I-23 attendance changes nothing else | Marking someone absent changes no role, grant, eligibility or Productions fact; erasing them anonymises their marks and keeps the call's counts | A5, part 2 |
 | I-24 per-person hours | rehearsals.person-hours-attended sums only calls marked present or late; with attendance off it returns no rows; a read without rehearsals.person-hours.read is refused, and Reports' read writes a read audit row with its purpose key | A5, RH-51 (R3-27) |
+| I-25 the rooms' other uses | The planner's room uses for a week list what else takes the schedule's default room and the rooms the week's calls use, from Occupancy, day by day; the production's own calls and rooms it does not use are left out | P1, RH-15 |
 
 ## End-to-end
 
