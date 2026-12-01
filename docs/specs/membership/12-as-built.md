@@ -13,3 +13,7 @@ Renamed in the text above: the job `membership.build-export` is `membership.expo
 - **Jobs and tasks.** `membership.announce-lapses` was not built: `membership.send-reminders` (daily at 09:00) sends the renewal and lapsed notices, and nothing is announced. `membership.load-list` was not built as a job: a list file is read, hashed and loaded inside the import request, and the file is never stored.
 - **Identity's side.** `core.account-email.removed` was not built (only `core.account-email.verified` is announced), so a removed address is not rechecked against a list.
 - **Fees.** `membership-fees.refunds.cooling-off` was not built, so a join page makes no promise of a full refund. The refund setting the build declares is `membership-fees.refunds.end-on-full-refund`.
+
+## Review corrections (1 December 2026)
+
+- **J4 holds under a race.** Joining read whether the person already held the scheme and then wrote the active membership, so two joins at once made two. The active insert now carries the same test on the statement (an active membership of the scheme, for any of the person's merged accounts, current on the start day) and refuses the loser with `membership.join.already-held`. Only joining asks for this: a renewal starts while the old term is still in its grace days, and staff may add a membership with dates of their choosing.
