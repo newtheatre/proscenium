@@ -4,10 +4,13 @@ import { sql, type SQL } from 'drizzle-orm'
 import { can, first, inAccountScope, newId, notSetAside, nowMs, refuse, useDb, useSetting, type Actor, type UnitView } from '#kit'
 import { notify } from '#modules/core'
 import type { AskedState } from '../shared/levels'
+import { daysBetween } from '../shared/grid'
 import { requestPeople } from './db/schema'
 import { entryDates } from './entries'
 import { groupKind } from './planning'
 import { owner } from './reading'
+import { organisedBy, organises } from './organiser'
+import { dayWords } from './words'
 
 const YEAR_DAYS = 366 // not-policy: rule R1's longest period
 /** A row a merge set aside reads as gone (part 2, "Merge"). */
@@ -18,8 +21,6 @@ export interface OpenInput { sourceRef: string | null, groupIds: string[], accou
 interface RequestRow { id: string, title: string, message: string | null, from_date: string, to_date: string, due_on: string, source_ref: string | null, opened_by: string, state: 'open' | 'closed', group_refs: string, account_refs: string, reminded_at: number | null }
 
 const DAY_MS = 86_400_000 // not-policy: "Remind now" at most once a day (S11)
-
-const days = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000) // not-policy: a day
 
 /** A subquery of the live people a request asks: every member of its groups and the people named. */
 async function membersSql(groupIds: string[], accountIds: string[]): Promise<SQL> {
@@ -34,10 +35,7 @@ async function members(groupIds: string[], accountIds: string[]): Promise<string
 }
 
 async function words(r: { title: string, from: string, to: string, dueOn: string }) {
-  const locale = (await useSetting('core.locale.language') as string | null) ?? 'en-GB'
-  const date = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', timeZone: 'UTC' })
-  const at = (d: string) => date.format(Date.parse(`${d}T12:00:00Z`))
-  return { title: r.title, period: `${at(r.from)} to ${at(r.to)}`, due: at(r.dueOn) }
+  return { title: r.title, period: `${await dayWords(r.from)} to ${await dayWords(r.to)}`, due: await dayWords(r.dueOn) }
 }
 
 /**
@@ -50,7 +48,7 @@ export async function openRequest(unit: UnitView, input: OpenInput): Promise<{ r
     if (open) return { requestId: open.id, asked: 0, existing: true }
   }
   const { today } = await entryDates()
-  if (input.to < input.from || days(input.from, input.to) > YEAR_DAYS) refuse('availability.request.period', `A request covers at most ${YEAR_DAYS} days.`, { status: 422 })
+  if (input.to < input.from || daysBetween(input.from, input.to) > YEAR_DAYS) refuse('availability.request.period', `A request covers at most ${YEAR_DAYS} days.`, { status: 422 })
   if (input.dueOn < today) refuse('availability.request.due-past', 'The answer date cannot be in the past.', { status: 422 })
   const people = await members(input.groupIds, input.accountIds)
   if (!people.length) refuse('availability.request.nobody', 'Nobody would be asked.', { status: 422, remedy: 'Choose a group with people in it.' })
@@ -87,12 +85,10 @@ export async function requireRequest(id: string): Promise<RequestRow> {
   return await first<RequestRow>('SELECT * FROM availability_requests WHERE id = ?', id) ?? refuse('availability.request.not-found', 'There is no such request.', { status: 404 })
 }
 
-const isOrganiser = async (r: RequestRow, viewer: Actor) => r.opened_by === viewer.accountId || (await can(viewer, 'availability.find.anyone')).allowed
-
 /** The request, refused unless the actor opened it or may read anyone's availability. */
 async function organised(id: string, actor: Actor): Promise<RequestRow> {
   const r = await requireRequest(id)
-  if (!await isOrganiser(r, actor)) refuse('availability.request.not-yours', 'Only the person who opened it can do that.', { status: 403 })
+  await organisedBy(r, r.opened_by, actor, { code: 'availability.request.not-yours', reason: 'Only the person who opened it can do that.' })
   return r
 }
 
@@ -124,7 +120,7 @@ export async function requestStatus(sourceRefOrId: string, viewer: Actor): Promi
   const rows = await useDb().all<{ account_id: string, state: AskedState, answered_at: number | null }>(sql`SELECT ${owner('account_id')} AS account_id, state, answered_at FROM availability_request_people WHERE request_id = ${r.id} AND ${inUse('rowid')} ORDER BY created_at, id`)
   const counts = { asked: 0, answered: 0, lapsed: 0, withdrawn: 0 }
   rows.forEach(p => counts[p.state]++)
-  const organiser = await isOrganiser(r, viewer)
+  const organiser = await organises(r.opened_by, viewer)
   return { state: r.state, dueOn: r.due_on, counts, ...(organiser ? { people: rows.map(p => ({ accountId: p.account_id, state: p.state, answeredAt: p.answered_at })) } : {}) }
 }
 
@@ -238,11 +234,10 @@ export interface SentRow { id: string, title: string, from: string, to: string, 
 export async function sentRequests(accountId: string): Promise<SentRow[]> {
   const rows = await useDb().all<{ id: string, title: string, from_date: string, to_date: string, due_on: string, state: string, source_ref: string | null, asked: number, answered: number, lapsed: number, withdrawn: number }>(
     sql`SELECT r.id, r.title, r.from_date, r.to_date, r.due_on, r.state, r.source_ref,
-      (SELECT count(*) FROM availability_request_people p WHERE p.request_id = r.id AND p.state = 'asked' AND ${inUse('p.rowid')}) AS asked,
-      (SELECT count(*) FROM availability_request_people p WHERE p.request_id = r.id AND p.state = 'answered' AND ${inUse('p.rowid')}) AS answered,
-      (SELECT count(*) FROM availability_request_people p WHERE p.request_id = r.id AND p.state = 'lapsed' AND ${inUse('p.rowid')}) AS lapsed,
-      (SELECT count(*) FROM availability_request_people p WHERE p.request_id = r.id AND p.state = 'withdrawn' AND ${inUse('p.rowid')}) AS withdrawn
-      FROM availability_requests r WHERE ${inAccountScope('r.opened_by', accountId)} ORDER BY r.state = 'open' DESC, r.due_on DESC, r.id`)
+      count(CASE p.state WHEN 'asked' THEN 1 END) AS asked, count(CASE p.state WHEN 'answered' THEN 1 END) AS answered,
+      count(CASE p.state WHEN 'lapsed' THEN 1 END) AS lapsed, count(CASE p.state WHEN 'withdrawn' THEN 1 END) AS withdrawn
+      FROM availability_requests r LEFT JOIN availability_request_people p ON p.request_id = r.id AND ${inUse('p.rowid')}
+      WHERE ${inAccountScope('r.opened_by', accountId)} GROUP BY r.id ORDER BY r.state = 'open' DESC, r.due_on DESC, r.id`)
   return rows.map(r => ({ id: r.id, title: r.title, from: r.from_date, to: r.to_date, dueOn: r.due_on, open: r.state === 'open', module: !!r.source_ref,
     counts: { asked: r.asked, answered: r.answered, lapsed: r.lapsed, withdrawn: r.withdrawn } }))
 }
@@ -262,7 +257,7 @@ export interface RequestView {
 /** S5 and S11's detail: the request for someone it asks, or in full for its organiser. */
 export async function requestView(id: string, viewer: Actor): Promise<RequestView> {
   const r = await requireRequest(id)
-  const organiser = await isOrganiser(r, viewer)
+  const organiser = await organises(r.opened_by, viewer)
   const rows = await useDb().all<{ account_id: string, name: string | null, anonymised_at: number | null, state: AskedState, answered_at: number | null }>(
     sql`SELECT ${owner('p.account_id')} AS account_id, a.name, a.anonymised_at, p.state, p.answered_at FROM availability_request_people p JOIN core_accounts a ON a.id = ${owner('p.account_id')}
       WHERE p.request_id = ${id} AND ${inUse('p.rowid')} ORDER BY a.name COLLATE NOCASE, p.id`)

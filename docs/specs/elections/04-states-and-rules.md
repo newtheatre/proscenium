@@ -25,7 +25,7 @@ The task `elections.advance-elections` runs every five minutes and moves an elec
 
 **E3.** The notice is published at least `elections.notice.least` before nominations open (or before voting opens when there are no seat contests). The theatre's constitution usually sets this; the setting is its floor.
 
-**E4.** The electorate's references all resolve through `core.requirement`, and at least one is a fact with a holders resolver, so the number entitled can be counted when voting closes (R5).
+**E4.** The electorate's references all resolve through `core.requirement`, and every one is a fact with a holders resolver, so the number entitled can be counted exactly when voting closes (R5). Other requirements are refused at publishing (as built, 1 December 2026).
 
 **E5.** Once scheduled, contests, electorate and times can change only while the stage they affect has not begun, and every change is a log entry and a notice to those already told. A contest can be withdrawn until voting opens.
 

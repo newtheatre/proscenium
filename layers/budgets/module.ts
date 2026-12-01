@@ -134,6 +134,8 @@ export default defineModule({
     'finance.system-account': [
       { id: 'claims-payable', name: 'Expense claims to pay', kind: 'liability' },
       { id: 'expenses', name: 'General expenses', kind: 'expense' },
+      // Claims marked paid outside the app while Payments is off (ruling 8).
+      { id: 'paid-outside', name: 'Claims paid outside the app', kind: 'asset' },
     ],
     // The Budget tab and fact on a production's page (BC-11).
     'core.record-tab': [{ id: 'budgets.production', record: 'core.production', ability: 'budgets.budget.view', component: 'BudgetsProductionTab', order: 40 }],

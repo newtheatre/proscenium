@@ -235,12 +235,13 @@ export async function postEntries(unit: UnitView, posting: PostingInput): Promis
 
 /**
  * Adds the mirror image of a sealed posting, linked to it by `reverses_id`. A posting is reversed
- * once: a second reversal fails its batch on the unique index.
+ * once, and a reversal never (FIN-03): the owning module posts the right figures again.
  */
 export async function reversePosting(unit: UnitView, postingId: string, options: { occurredAt?: number, postedBy?: string | null } = {}): Promise<string> {
   const original = await first<{ id: string, idempotency_key: string, source_module: string, source_type: string, source_id: string, purpose: PostingPurpose | null, reverses_id: string | null }>(
     'SELECT p.* FROM finance_postings p JOIN finance_seals s ON s.posting_id = p.id WHERE p.id = ?', postingId)
   if (!original) throw new Refusal('core.not-found', 'There is no such posting.', { status: 404 })
+  if (original.reverses_id) throw new Refusal('finance.posting.is-reversal', 'This posting is itself a reversal, so it cannot be reversed.', { status: 409, remedy: 'Post the right figures again from where they came.' })
   const reversed = await first('SELECT id FROM finance_postings WHERE reverses_id = ?', postingId)
   if (reversed) throw new Refusal('finance.posting.already-reversed', 'This posting has already been reversed.', { status: 409 })
   const lines = await all<{ account_id: string, amount_minor: number, currency: string, for_module: string | null, production_id: string | null, performance_id: string | null, budget_line_id: string | null, tax_code: string, tax_minor: number }>(

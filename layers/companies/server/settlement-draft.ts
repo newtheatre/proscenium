@@ -19,6 +19,7 @@ const TICKETS = ['box-office.deferred-ticket-income', 'box-office.ticket-income'
 const FEES = ['box-office.booking-fee-income']
 const BP = 10_000 // not-policy: basis points in a whole
 const HOUR_MS = 3_600_000 // not-policy: an hour
+const hoursText = (hours: number) => String(Math.round(hours * 100) / 100) // not-policy: two decimal places on a statement line
 
 export const prepareInput = z.object({
   statementAsOf: z.number().int().optional(),
@@ -64,7 +65,7 @@ export async function dealLines(engagement: Engagement, terms: Terms, basisMinor
   }
   if (terms.dealType === 'hire') {
     const units = await hireUnits(engagement, terms.hireFeeBasis)
-    const label = terms.hireFeeBasis === 'flat' ? 'Hire fee' : terms.hireFeeBasis === 'per-performance' ? `Hire fee, ${units} performances` : `Hire fee, ${units} hours`
+    const label = terms.hireFeeBasis === 'flat' ? 'Hire fee' : terms.hireFeeBasis === 'per-performance' ? `Hire fee, ${units} performances` : `Hire fee, ${hoursText(units)} hours`
     return [{ kind: 'hire-fee', label, amountMinor: -Math.round((terms.hireFeeMinor ?? 0) * units) }]
   }
   return []

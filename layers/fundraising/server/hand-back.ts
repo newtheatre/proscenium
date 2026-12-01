@@ -19,7 +19,7 @@ const TOO_MUCH = { code: 'fundraising.refund.too-much', reason: 'More would be r
 /** Records money handed back on a recorded gift; a gift paid through the site is refunded instead. */
 export async function handBack(unit: UnitView, gift: Gift, input: z.infer<typeof handBackFields>): Promise<string> {
   if (gift.state !== 'received') refuse('fundraising.donation.not-received', 'Only a received gift can be put right.', { status: 409 }) // not-policy: HTTP status
-  if (gift.partId) refuse('fundraising.hand-back.paid-here', 'This gift was paid through the site, so refund it instead.', { status: 409 }) // not-policy: HTTP status
+  if (gift.partId || gift.intentId) refuse('fundraising.hand-back.paid-here', 'This gift was paid through the site, so refund it instead.', { status: 409 }) // not-policy: HTTP status
   if (input.amountMinor > gift.amountMinor - gift.refundedMinor) refuse(TOO_MUCH.code, 'That is more than is left of this gift.', { status: 422, fields: { amountMinor: TOO_MUCH.code } }) // not-policy: HTTP status
   return recordDisbursement(unit, {
     owner: { module: 'fundraising', record: gift.id },

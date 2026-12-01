@@ -39,7 +39,7 @@ interface One {
   changed: string[]
   stage: (Stage & { note: string | null }) | null
   moves: Move[]
-  history: { at: number, from: string | null, to: string, toKind: string, move: string, revision: number, by: string | null, note: string | null }[]
+  history: { at: number, from: string | null, to: string, toKind: string, move: string, withdrawn: boolean, revision: number, by: string | null, note: string | null }[]
   review: (ReviewResult & { stage: string, mode: 'scores' | 'vote', open: boolean, released: boolean, conflicted: number, quorum: number | null, quorate: boolean, canRelease: boolean }) | null
   decision: { at: number, reason: string | null } | null
   about: { slot: string, label: string, name: string | null } | null
@@ -307,10 +307,10 @@ const close = () => router.replace({ query: { ...route.query, open: undefined } 
 const openFrom = computed(() => data.value?.rows.find(r => r.id === openId.value)?.who || one.value?.response.respondentEmail || '')
 // The moves a response has taken, oldest first; a note sent with one reads under who made it.
 const timeline = computed(() => (one.value?.history ?? []).map(h => ({
-  title: h.from === null ? t('forms.screens.responses.arrived', { stage: h.to }) : t('forms.screens.responses.went', { move: h.move, stage: h.to }),
+  title: h.from === null ? t('forms.screens.responses.arrived', { stage: h.to }) : h.withdrawn ? t('forms.screens.responses.withdrawn-by-host', { stage: h.to }) : t('forms.screens.responses.went', { move: h.move, stage: h.to }),
   date: dateTime(h.at),
   description: [h.by ? t('forms.screens.responses.by', { who: h.by }) : '', h.note ? t('forms.screens.responses.history-note', { note: h.note }) : ''].filter(Boolean).join('\n') || undefined,
-  icon: h.from === null ? 'i-lucide-inbox' : 'i-lucide-arrow-right',
+  icon: h.from === null ? 'i-lucide-inbox' : h.withdrawn ? 'i-lucide-undo-2' : 'i-lucide-arrow-right',
 })))
 const panel = computed({ get: () => !!openId.value, set: (v: boolean) => { if (!v) close() } })
 </script>

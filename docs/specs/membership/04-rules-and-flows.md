@@ -134,7 +134,7 @@ The journey for a scheme with `join_mode` `apply`. Steps 3 to 5 exist only when 
 - **J3.** One open application per person per scheme, by unique index. A second attempt returns the first.
 - **J4.** Applying is refused, with a remedy, when the person already holds the scheme currently and is outside its renewal window (the remedy says when renewal opens), when the scheme is not open, or when it is `staff-only`.
 - **J5.** An application has an `expires_at`, set from `membership.applications.expire-after`. A daily task moves an application past it to `expired`, voids its charge and cancels its open payment intent. An application waiting on staff (verification or approval) does not expire while it waits; the clock runs only while the next step is the applicant's.
-- **J6.** A person may withdraw their own application at any time before it is active. It moves to `ended` with reason `by-holder`, and the form response is withdrawn with `withdrawResponses`.
+- **J6.** A person may withdraw their own application at any time before it is active. It moves to `ended` with reason `by-holder`, and the form response is withdrawn with Forms' `withdrawSlotResponse` in the same unit (as built, 1 December 2026).
 - **J7.** Joining never asks for a name, an address or a password. Those are the account's. The form slot's `features` forbid a payment question, because payment is the fees module's step.
 
 ## Requirements and activation

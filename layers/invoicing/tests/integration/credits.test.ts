@@ -131,6 +131,18 @@ describe('credit notes', () => {
     expect(again.body.code).toBe('invoicing.credit.over')
   })
 
+  it('never credits a line for more than it was, named twice in one or across credit notes (I-27)', async () => {
+    const { id, lines } = await issued([{ unitMinor: 5000 }, { description: 'Lighting', unitMinor: 20000 }])
+    const credit = (lineIds: string[]) => json('POST', `/api/invoicing/invoices/${id}/credit`, { lines: lineIds.map(lineId => ({ lineId, netMinor: 5000 })), expectedTotalMinor: 5000 * lineIds.length }, second)
+    const twice = await credit([lines[0]!.id, lines[0]!.id])
+    expect(twice.status, JSON.stringify(twice.body)).toBe(422)
+    expect((await credit([lines[0]!.id])).status).toBe(200)
+    const after = await credit([lines[0]!.id])
+    expect([after.status, after.body.code]).toEqual([409, 'invoicing.credit.line-over'])
+    expect((await view(id, second)).creditNotes).toHaveLength(1)
+    expect((await credit([lines[1]!.id])).status).toBe(200)
+  })
+
   it('crediting a paid invoice leaves the rest open on the credit note as money to give back (I-credit-refund)', async () => {
     const { id, lines } = await issued([{ unitMinor: 5000 }])
     expect((await json('POST', `/api/invoicing/invoices/${id}/payments`, { amountMinor: 5000, providerAccountId: bank, receivedOn: '2026-11-24', reference: 'LAKESIDE' }, second)).status).toBe(200)

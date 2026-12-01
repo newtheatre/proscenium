@@ -120,6 +120,19 @@ describe('keeping a copy (REP-44) and downloading it (REP-45)', () => {
     expect(await rows("SELECT 1 FROM core_audit WHERE record_id = ? AND action = 'export'", kept)).toHaveLength(1)
     expect(await rows('SELECT 1 FROM core_files WHERE owner_id = ?', kept)).toHaveLength(0)
   })
+
+  it('starts a name a spreadsheet would run as a formula with a quote mark', async () => {
+    const id = await saved()
+    const kept = (await send('POST', '/api/reports/people/runs', manager, { report: id, period: 'chosen', from: '2026-08-01', to: '2026-11-30' })).body.id as string
+    await env.DB.prepare('UPDATE core_accounts SET name = ? WHERE id = ?').bind('=HYPERLINK("https://example.com")', sam).run()
+    try {
+      const lines = ((await send('GET', `/api/reports/people/runs/${kept}/csv`)).body as string).split('\r\n')
+      expect(lines).toContain('"\'=HYPERLINK(""https://example.com"")",300')
+    }
+    finally {
+      await env.DB.prepare('UPDATE core_accounts SET name = ? WHERE id = ?').bind('Sam Steward', sam).run()
+    }
+  })
 })
 
 describe('merges, erasure and expiry (P5 to P7)', () => {

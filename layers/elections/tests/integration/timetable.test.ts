@@ -128,11 +128,13 @@ describe('who may vote (EL-19, E4)', () => {
     const values = r.body.options.map((o: { value: string }) => o.value)
     expect(values).toContain('fact:membership.voter')
     expect(values).not.toContain('fact:core.access-scheme')
+    // E1: only countable facts, so the electorate can be counted exactly.
+    expect(values.every((v: string) => v.startsWith('fact:'))).toBe(true)
     expect(r.body.defaults).toEqual(['fact:membership.voter'])
     expect((await req('GET', '/api/elections/electorate-options', undefined, person([], { accountId: await account('Member') }))).status).toBe(403)
   })
 
-  it('takes any requirement for voting, but publishes only with a fact whose holders can be counted', async () => {
+  it('takes any requirement in a draft, but publishes only when every one is a fact whose holders can be counted (E1)', async () => {
     const id = (await req('POST', '/api/elections', { ...timetable(), electorateRefs: ['fact:core.access-scheme'] })).body.id as string
     expect((await req('GET', `/api/elections/${id}`)).body.election.electorateRefs).toEqual(['fact:core.access-scheme'])
     await req('POST', `/api/elections/${id}/contests`, { kind: 'seats', title: 'Publicity officer', seats: 1 })
@@ -141,6 +143,12 @@ describe('who may vote (EL-19, E4)', () => {
     expect((await req('PATCH', `/api/elections/${id}`, { ...timetable(), electorateRefs: ['fact:nobody.declares-this'] })).status).toBe(200)
     expect((await req('POST', `/api/elections/${id}/publish`, {}, officer)).body.code).toBe('elections.election.electorate-unknown')
     expect((await req('PATCH', `/api/elections/${id}`, { ...timetable(), electorateRefs: ['fact:membership.voter', 'fact:core.access-scheme'] })).status).toBe(200)
+    expect((await req('POST', `/api/elections/${id}/publish`, {}, officer)).body).toMatchObject({ code: 'elections.election.electorate-uncountable' })
+    if (!keptOff('membership')) {
+      expect((await req('PATCH', `/api/elections/${id}`, { ...timetable(), electorateRefs: ['fact:membership.voter', 'membership:any'] })).status).toBe(200)
+      expect((await req('POST', `/api/elections/${id}/publish`, {}, officer)).body).toMatchObject({ code: 'elections.election.electorate-uncountable' })
+    }
+    expect((await req('PATCH', `/api/elections/${id}`, { ...timetable(), electorateRefs: ['fact:membership.voter'] })).status).toBe(200)
     expect((await req('POST', `/api/elections/${id}/publish`, {}, officer)).status).toBe(200)
     expect(await state(id)).toBe('scheduled')
   })
