@@ -1,12 +1,13 @@
 // Rules E3 to E7 (PP-07, PP-10, PP-11): deciding an entry, by a programmer or by a call's review. Accepting makes the draft
 // production in the same unit as the entry's change, guarded on its state, so pressing twice makes one.
 import { all, nowMs, refuse } from '#kit'
+import { accountScopeSql } from '#kit/accounts'
 import type { UnitView } from '#kit'
 import { createProduction, deletePerformance } from '#modules/core'
 import type { CreditInput } from '#modules/core'
 import { pencilsToDrafts, rubOut } from './pencils'
 import { clearLineUp, leaveLineUps, lineUpPencilsToActs } from './line-ups'
-import { touchAt } from './plans'
+import { raiseVersion, touchAt } from './plans'
 import type { EntryRow, Plan } from './plans'
 
 const CANDIDATE = { code: 'programme-planning.entry.decided', reason: 'This entry has already been decided.', remedy: 'Reload the page to see what was decided.' }
@@ -69,4 +70,31 @@ export async function withdraw(unit: UnitView, plan: Plan, entry: EntryRow, how:
     .expect(1, CANDIDATE)
   unit.audit({ action: 'state', record: ['programme-planning.entry', entry.id], detail: { from: entry.state, to: 'withdrawn' } })
   unit.announce('programme-planning.entry.withdrawn', { entryId: entry.id, reason }, { record: ['programme-planning.entry', entry.id] })
+}
+
+const ERASED_CANDIDATES = `SELECT id FROM programme_planning_entries WHERE state = 'candidate' AND applicant_account_id IN (${accountScopeSql('?1')})`
+
+/** E6: an erased applicant's candidates withdrawn, pencils first, in the erasure's unit. A closed plan's are left as they are. */
+export async function withdrawErased(unit: UnitView, accountId: string): Promise<void> {
+  const entries = await all<{ id: string, planId: string }>(`SELECT e.id, e.plan_id AS planId FROM programme_planning_entries e JOIN programme_planning_plans p ON p.id = e.plan_id
+    WHERE e.id IN (${ERASED_CANDIDATES}) AND p.state <> 'closed'`, accountId)
+  for (const planId of new Set(entries.map(e => e.planId))) raiseVersion(unit, planId)
+  for (const { id } of entries) {
+    rubOut(unit, id)
+    unit.add({ sql: 'UPDATE programme_planning_entries SET state = \'withdrawn\', withdrawn_reason = \'applicant\', decided_at = ?, updated_at = ? WHERE id = ? AND state = \'candidate\'', params: [nowMs(), nowMs(), id] })
+    unit.audit({ action: 'state', record: ['programme-planning.entry', id], detail: { from: 'candidate', to: 'withdrawn', reason: 'applicant' } })
+    unit.announce('programme-planning.entry.withdrawn', { entryId: id, reason: 'applicant' }, { record: ['programme-planning.entry', id] })
+  }
+}
+
+/** E8: the accepted entry of a production core cancelled is withdrawn; its placements stay as history. */
+export async function productionCancelled(unit: UnitView, productionId: string): Promise<void> {
+  const entries = await all<{ id: string, planId: string }>(`SELECT e.id, e.plan_id AS planId FROM programme_planning_entries e JOIN programme_planning_plans p ON p.id = e.plan_id
+    WHERE e.production_id = ? AND e.state = 'accepted' AND p.state <> 'closed'`, productionId)
+  for (const { id, planId } of entries) {
+    raiseVersion(unit, planId)
+    unit.add({ sql: 'UPDATE programme_planning_entries SET state = \'withdrawn\', withdrawn_reason = \'production-cancelled\', updated_at = ? WHERE id = ? AND state = \'accepted\'', params: [nowMs(), id] })
+    unit.audit({ action: 'state', record: ['programme-planning.entry', id], detail: { from: 'accepted', to: 'withdrawn', reason: 'production-cancelled' } })
+    unit.announce('programme-planning.entry.withdrawn', { entryId: id, reason: 'production-cancelled' }, { record: ['programme-planning.entry', id] })
+  }
 }

@@ -110,6 +110,8 @@ export default defineModule({
     ],
     'core.count': [{ id: 'programme-planning.mine', file: 'mine' }],
     'core.merge-handler': [{ id: 'programme-planning.settle-people', file: 'people' }],
+    // E6: an erased applicant's candidates leave the board in the erasure.
+    'core.erasure-handler': [{ id: 'programme-planning.applicants', file: 'applicants' }],
     // C1 to C3: one form per season; forms has no payment, so none can be taken.
     'forms.slot': [{ id: 'programme-planning.call', subject: 'core.season', attach: 'programme-planning.plan.manage', label: 'programme-planning.forms.call.label', limit: 1 }],
     'forms.outcome-action': [{ id: 'programme-planning.make-entry', file: 'make-entry' }, { id: 'programme-planning.accept-entry', file: 'accept-entry' }],
@@ -134,6 +136,8 @@ export default defineModule({
       'core.performance.cancelled': 'performance-changed',
       // N7: an act's place in a host's line-up is part of what it was told.
       'core.line-up.changed': 'performance-changed',
+      // E8: a cancelled production's entry is withdrawn.
+      'core.production.cancelled': 'production-cancelled',
       // PP-11: a proposal declined in review or withdrawn by its proposer leaves the board.
       'forms.response.decided': 'response-decided',
       'forms.response.withdrawn': 'response-withdrawn',
