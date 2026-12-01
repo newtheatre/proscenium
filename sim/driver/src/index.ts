@@ -2,7 +2,7 @@
 import { DurableObject } from 'cloudflare:workers'
 import { HANDLERS, type Action, type Ctx, type Outcome } from './actions'
 
-interface Env { APP: Fetcher, STORE: R2Bucket, CLOCK: DurableObjectNamespace<Clock>, SIM_KEY: string }
+interface Env { APP: Fetcher, STORE: R2Bucket, CLOCK: DurableObjectNamespace<Clock> }
 
 const minuteKey = (ms: number) => new Date(ms).toISOString().slice(0, 16)
 const PARALLEL = 24
@@ -37,11 +37,10 @@ export class Clock extends DurableObject<Env> {
     if (this.get('running') !== '1') return
     const now = Date.now()
     const minute = minuteKey(now - 60_000)
-    if (this.get('last') !== minute) {
-      this.set('last', minute)
-      this.ctx.waitUntil(this.play(minute))
-    }
     await this.ctx.storage.setAlarm(Math.floor(now / 60_000) * 60_000 + 60_000 + 500)
+    if (this.get('last') === minute) return
+    this.set('last', minute)
+    await this.play(minute)
   }
 
   private async play(minute: string) {
@@ -64,7 +63,7 @@ export class Clock extends DurableObject<Env> {
     const row = this.sql.exec('SELECT cookie FROM jar WHERE person = ?', action.person).toArray()[0]
     const ctx: Ctx = {
       app: this.env.APP,
-      simKey: this.env.SIM_KEY,
+      store: this.env.STORE,
       ip: ipFor(action.person),
       cookie: (row?.cookie as string) ?? null,
       setCookie: c => this.sql.exec('INSERT INTO jar (person, cookie) VALUES (?, ?) ON CONFLICT (person) DO UPDATE SET cookie = excluded.cookie', action.person, c),

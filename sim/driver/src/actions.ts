@@ -21,7 +21,7 @@ export interface Outcome {
 
 export interface Ctx {
   app: Fetcher
-  simKey: string
+  store: R2Bucket
   ip: string
   cookie: string | null
   setCookie: (cookie: string) => void
@@ -58,13 +58,20 @@ function mergeCookies(current: string | null, set: string[]): string {
   return [...jar].map(([k, v]) => `${k}=${v}`).join('; ')
 }
 
+// The app's simulation mailer writes each message to the shared bucket, newest key last.
+async function latestCode(store: R2Bucket, email: string): Promise<string | undefined> {
+  const listed = await store.list({ prefix: `sim/mail/${email.toLowerCase()}/` })
+  const newest = listed.objects.map(o => o.key).sort().at(-1)
+  if (!newest || Date.now() - Number(newest.split('/').at(-1)!.slice(0, 14)) > 120_000) return undefined
+  const mail = await store.get(newest).then(o => o?.json<{ text?: string }>())
+  return mail?.text?.match(/\b(\d{6})\b/)?.[1]
+}
+
 async function signIn(ctx: Ctx, email: string): Promise<{ status: number, ms: number, detail?: string }> {
   const asked = await call(ctx, 'POST', '/api/core/sign-in/email', { address: email })
   if (asked.status >= 300) return { status: asked.status, ms: asked.ms, detail: JSON.stringify(asked.json).slice(0, 300) }
   for (let i = 0; i < 10; i++) {
-    const mail = await ctx.app.fetch(`${ORIGIN}/api/x-sim/mail?to=${encodeURIComponent(email)}`, { headers: { 'x-sim-key': ctx.simKey } })
-    const list = await mail.json() as { at: number, text: string }[]
-    const code = list.find(m => Date.now() - m.at < 120_000)?.text.match(/\b(\d{6})\b/)?.[1]
+    const code = await latestCode(ctx.store, email)
     if (code) {
       const used = await call(ctx, 'POST', '/api/core/sign-in/code', { address: email, code })
       return { status: used.status, ms: asked.ms + used.ms, detail: used.status >= 300 ? JSON.stringify(used.json).slice(0, 300) : undefined }
