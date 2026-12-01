@@ -101,6 +101,9 @@ export default defineModule({
     'tab.open': ability({ on: 'bar.outlet' }),
     // Void another person's unpaid sale, or take a sale off a bar tab.
     'sale.void-any': ability({ on: 'bar.sale', owner: 'refuses', implies: ['sale.view'] }),
+    // The Bar tabs screen and the names on tabs; writing a tab off or raising its limit, never your own or one you opened.
+    'tab.view': ability({ on: 'bar.tab' }),
+    'tab.write-off': ability({ on: 'bar.tab', risk: 'privileged', owner: 'refuses', implies: ['tab.view'] }),
     'age-check.view': ability(),
     'age-check.review': ability({ implies: ['age-check.view'] }),
     // Record and check allergens against labels. Everyone who sells reads them on the till.
@@ -185,6 +188,7 @@ export default defineModule({
     }],
     // The bar's line of the privacy notice's "what we hold" table (/policies/privacy).
     'core.privacy-record': [
+      { id: 'bar.tabs', holds: 'The name a bar tab is kept under, and who holds a staff tab', why: 'To know whose tab it is and who owes it', basis: 'Our legitimate interests in being paid for what we sell', keptFor: 'bar.retention.tab-names', order: 310 },
       { id: 'bar.age-checks', holds: 'That a sale at the bar was refused because of age', why: 'Licensing good practice expects a record of refusals', basis: 'Our legitimate interests in selling alcohol responsibly', keptFor: 'bar.retention.age-checks', order: 300 },
     ],
     'core.vocabulary': [{
@@ -196,6 +200,16 @@ export default defineModule({
         { slug: 'spilled', label: 'Spilled' },
         { slug: 'changed-mind', label: 'Customer changed their mind' },
         { slug: 'goodwill', label: 'Goodwill' },
+        { slug: 'other', label: 'Other' },
+      ],
+    }, {
+      id: 'bar.write-off-reason',
+      label: 'Reasons for writing off a bar tab',
+      terms: [
+        { slug: 'left-unpaid', label: 'Left without paying' },
+        { slug: 'cannot-reach', label: 'Cannot reach the holder' },
+        { slug: 'hospitality', label: 'Hospitality we decided to cover' },
+        { slug: 'mistake', label: 'Opened by mistake' },
         { slug: 'other', label: 'Other' },
       ],
     }, {
@@ -274,6 +288,8 @@ export default defineModule({
       { id: 'bar.price-lists', required: false, to: '/admin/modules/bar/outlets#price-lists', order: 62 },
       { id: 'bar.sellers', required: false, to: '/console/people/grants', order: 63 },
     ],
+    // An unpaid bar tab holds its holder's erasure: a debt is not erased.
+    'core.erasure-hold': [{ id: 'bar.tabs', file: 'tabs' }],
     'core.record-resolver': [
       { id: 'bar.outlet', file: 'outlet' },
       { id: 'bar.product', file: 'product' },
@@ -314,6 +330,7 @@ export default defineModule({
       { id: 'bar.sell', menu: 'console', group: 'bar', section: 'everyday', to: '/console/bar/sell', icon: 'i-lucide-shopping-basket', ability: 'bar.sale.sell', order: 10 },
       // Bar sales also closes an outlet's opening (S5), so whoever may do either finds it.
       { id: 'bar.sales', menu: 'console', group: 'bar', section: 'everyday', to: '/console/bar/sales', match: '/console/bar/sales', icon: 'i-lucide-receipt', ability: ['bar.sale.view', 'bar.opening.manage'], order: 15 },
+      { id: 'bar.tabs', menu: 'console', group: 'bar', section: 'everyday', to: '/console/bar/tabs', match: '/console/bar/tabs', icon: 'i-lucide-notebook-pen', ability: 'bar.tab.view', order: 17 },
       // Stock is one screen with tabs: levels, deliveries and counts, each for whoever may open it.
       // Takings by payment method against the ledger (BAR-42), for whoever reads the bar's reports.
       { id: 'bar.takings', menu: 'console', group: 'bar', section: 'everyday', to: '/console/bar/takings', icon: 'i-lucide-scale', ability: 'bar.report.view', order: 20 },
