@@ -94,8 +94,9 @@ export async function migrate(db: D1Database): Promise<void> {
 }
 
 type ModuleNode = { promise?: unknown, exports?: unknown, evaluated: boolean, importers: Set<string> }
+// Packages keep no state a test depends on, and evaluating them again was most of each file's setup.
 // Vitest's own modules, and the Worker entry: a Durable Object built from it breaks if its class changes.
-const KEEP = [/\/vitest\/dist\//, /vitest-virtual-\w+\/dist/, /@vitest\/dist/, /^mock:/, /\/tests\/integration\/worker\.ts$/]
+const KEEP = [/\/node_modules\//, /\/vitest\/dist\//, /vitest-virtual-\w+\/dist/, /@vitest\/dist/, /^mock:/, /\/tests\/integration\/worker\.ts$/]
 
 /** What vi.resetModules does, keeping the Worker entry and so the Durable Object classes it exports. */
 export function reloadModules(): void {
