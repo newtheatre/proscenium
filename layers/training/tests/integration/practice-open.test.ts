@@ -25,9 +25,10 @@ async function practiceCourse(manager: Actor): Promise<{ courseId: string, stepI
   return { courseId: made.body.courseId, stepId: saved.body.stepIds[0] }
 }
 
-/** A live course called `title` whose lesson at `at` (from 1) has a practice section naming `scenario`. */
-async function teaching(manager: Actor, title: string, scenario: string, at: number): Promise<string> {
-  const steps = Array.from({ length: at }, (_, i) => ({ kind: 'lesson', title: `Lesson ${i + 1}` }))
+/** A live course called `title` with steps of these kinds, whose last step (a lesson) has a practice section naming `scenario`. */
+async function teaching(manager: Actor, title: string, scenario: string, kinds: string[]): Promise<string> {
+  const at = kinds.length
+  const steps = kinds.map((kind, i) => ({ kind, title: `Step ${i + 1}` }))
   const made = await req(manager, 'POST', '/api/training/courses', { title, expires: false })
   const saved = await req(manager, 'PUT', `/api/training/courses/${made.body.courseId}/steps`, { steps })
   await req(manager, 'PUT', `/api/training/courses/${made.body.courseId}/steps/${saved.body.stepIds[at - 1]}/sections`, { sections: [{ kind: 'practice', title: 'Try it', scenarioId: scenario }] })
@@ -97,8 +98,9 @@ describe('the course that opens a scenario (PM-12, PM-S1)', () => {
     const manager = await someone(MANAGER)
     const anyone = `A course ${tag()}`
     const theirs = `Z course ${tag()}`
-    await teaching(manager, anyone, SCENARIO, 1)
-    const own = await teaching(manager, theirs, SCENARIO, 3)
+    await teaching(manager, anyone, SCENARIO, ['lesson'])
+    // A practical step before the lessons is not a lesson, so the practice is in lesson 2, not step 3.
+    const own = await teaching(manager, theirs, SCENARIO, ['practical', 'lesson', 'lesson'])
     const viewer = await someone(['training.course.view'], 'Vic Viewer')
     const holder = await someone(['training.course.view'], 'Hana Holder')
     const outsider = await someone([], 'Owen Outside')
@@ -106,14 +108,14 @@ describe('the course that opens a scenario (PM-12, PM-S1)', () => {
 
     const firstFor = async (actor: Actor) => (await inContext(() => opener.openedBy(actor))).find(o => o.scenarioId === SCENARIO)
     expect(await firstFor(viewer)).toEqual({ scenarioId: SCENARIO, course: anyone, lesson: 1 })
-    expect(await firstFor(holder)).toEqual({ scenarioId: SCENARIO, course: theirs, lesson: 3 })
+    expect(await firstFor(holder)).toEqual({ scenarioId: SCENARIO, course: theirs, lesson: 2 })
     expect(await firstFor(outsider)).toBeUndefined()
   })
 
   it('puts it on the scenario\'s card in the practice list', async () => {
     const manager = await someone(MANAGER)
     const title = `Box office volunteer ${tag()}`
-    const courseId = await teaching(manager, title, 'box-office.desk-sale', 2)
+    const courseId = await teaching(manager, title, 'box-office.desk-sale', ['lesson', 'lesson'])
     for (const id of ['finance', 'payments', 'box-office']) await setModule(id, true)
     // An administrator sees every card, so the one no course opens shows beside it.
     const holder = await someone(['core.practice.manage'], 'Hana Holder')

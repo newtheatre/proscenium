@@ -41,7 +41,7 @@ The course and lesson through which a person reaches each scenario, for PM-S1's 
 
 | Field | Meaning |
 | --- | --- |
-| `openedBy(actor)` | Every `{ scenarioId, course, lesson }` that opens a scenario to the person, best first: their own record's or trained course's before any live course they may only view. The card names the first for each scenario; `lesson` counts the course's steps from 1 |
+| `openedBy(actor)` | Every `{ scenarioId, course, lesson }` that opens a scenario to the person, best first: their own record's or trained course's before any live course they may only view. The card names the first for each scenario; `lesson` is its number among the version's lessons, from 1, so a session or quiz before it is not counted |
 
 ### Record type and the fact that opens practice
 

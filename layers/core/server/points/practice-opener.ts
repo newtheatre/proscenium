@@ -6,7 +6,7 @@ export interface PracticeOpening {
   scenarioId: string
   /** The course's title, as its learners see it. */
   course: string
-  /** The lesson's place in the course, counted from 1. */
+  /** Its number among the course's lessons, from 1; other kinds of step are not counted. */
   lesson: number
 }
 
