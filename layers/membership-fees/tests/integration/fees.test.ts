@@ -113,7 +113,11 @@ describe('a staff check before paying', () => {
     expect((await fees('POST', `/api/membership-fees/mine/${m}/checkout`, {}, who)).body.code).toBe('membership-fees.pay.not-yet')
     expect((await fees('GET', `/api/membership-fees/mine/${m}`, undefined, who)).body.state).toBe('checking')
 
-    const passed = await req('POST', `/api/membership/applications/${m}/decide`, { outcome: 'pass' }, person(['membership.membership.verify'], { reassertedAt: NOV_17 }))
+    const verifier = person(['membership.membership.verify'], { reassertedAt: NOV_17 })
+    // D10: the fee was charged for the length chosen, so staff cannot change it on passing.
+    const other = await req('POST', `/api/membership/applications/${m}/decide`, { outcome: 'pass', lengthOptionId: 'mlo_any' }, verifier)
+    expect(other.body.code).toBe('membership.application.length-paid')
+    const passed = await req('POST', `/api/membership/applications/${m}/decide`, { outcome: 'pass' }, verifier)
     expect(passed.body, JSON.stringify(passed.body)).toEqual({ state: 'pending', waiting: 'payment' })
     expect((await membership(m)).expires_at).toBe(NOV_17 + 14 * 86_400_000)
     expect((await pay(m, who)).answer).toMatchObject({ settled: true })
