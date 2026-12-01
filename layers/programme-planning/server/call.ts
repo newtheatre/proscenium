@@ -7,7 +7,7 @@ import { accountScopeSql } from '#kit/accounts'
 import { listTerms } from '#modules/core'
 import { ENTRY_LIMITS, SLOT_CHOICES, TECH_NEED } from '../shared/plans'
 import { accept, decline, withdraw } from './decisions'
-import { planOfSeason, requireEntry, requirePlan, seasonByKey, startPlan } from './plans'
+import { planOfSeason, raiseVersion, requireEntry, requirePlan, seasonByKey, startPlan } from './plans'
 import type { EntryRow, Plan } from './plans'
 
 export const CALL_SLOT = 'programme-planning.call'
@@ -77,10 +77,7 @@ function writeChoices(unit: UnitView, entry: { id: string, planId: string }, slo
   })
 }
 
-function bump(unit: UnitView, planId: string, at: number): void {
-  unit.add({ sql: 'UPDATE programme_planning_plans SET version = version + 1, updated_at = ? WHERE id = ? AND state <> \'closed\'', params: [at, planId] })
-    .expect(1, { code: 'programme-planning.plan.closed', reason: 'This plan is closed.', remedy: 'Reopen the plan to take proposals.' })
-}
+const bump = (unit: UnitView, planId: string, at: number) => raiseVersion(unit, planId, at, 'Reopen the plan to take proposals.')
 
 /** C4 and C5: the response's entry made, or brought up to date while it is a candidate. */
 export async function makeEntry(unit: UnitView, call: CallAnswers): Promise<{ skipped: string } | { record: [string, string] }> {

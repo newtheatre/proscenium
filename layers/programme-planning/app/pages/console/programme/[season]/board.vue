@@ -2,7 +2,7 @@
      tray beside it; or the Season view (screen 4), spaces against every day with the offered slots. The days come fourteen at a time in one read; the tabs pick a day within them and
      Earlier and Later move to the next fourteen. Entries are decided from the tray and dragged onto a
      space, or placed from their menu; a draft placement is dragged, or moved and removed from the
-     day's list (PP-04, PP-07). Publish opens the review (PP-06). -->
+     day's list (PP-04, PP-07). Publish opens the review (PP-06). Someone else's change reads the board again (P8). -->
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
 import { DragDropProvider, PointerSensor } from '@dnd-kit/vue'
@@ -45,6 +45,7 @@ const go = (to: string | null) => { if (to) router.push({ query: { ...route.quer
 
 const reload = () => Promise.all([refresh(), refreshEntries(), refreshSeason(), refreshSlots()])
 const writes = usePlanBoard(() => planId.value, () => board.value?.plan.version, reload)
+useBoardLive(() => planId.value, reload)
 const { decide, remove, rubOut, leave } = writes
 const { placed: placedToday, words: placedWords, targetOf, hostsFor } = usePlacedToday(() => board.value, () => day.value, () => tray.value)
 const { onDragEnd } = useBoardDrag(() => day.value, targetOf, writes, (e, host) => {

@@ -8,6 +8,7 @@ import { ENTRY_KINDS, ENTRY_LIMITS, ENTRY_SHAPES, NEED_LEVELS, RIGHTS, TECH_NEED
 import type { EntryDetail } from '../shared/entry'
 import { entryWindows } from './db/schema'
 import { peopleOf } from './people'
+import { raiseVersion } from './plans'
 import { STANDING } from './standing'
 
 export const entryPatch = z.object({
@@ -68,11 +69,7 @@ function open(found: Found): void {
   if (found.state !== 'candidate' && found.state !== 'accepted') refuse('programme-planning.entry.closed', 'This entry has been declined or withdrawn.', { status: 409 })
 }
 
-/** The plan's version goes up so open boards reload; a closed plan refuses. */
-function touchPlan(unit: UnitView, planId: string): void {
-  unit.add({ sql: 'UPDATE programme_planning_plans SET version = version + 1, updated_at = ? WHERE id = ? AND state <> \'closed\'', params: [nowMs(), planId] })
-    .expect(1, { code: 'programme-planning.plan.closed', reason: 'This plan is closed.', remedy: 'Reopen the plan to change it.' })
-}
+const touchPlan = (unit: UnitView, planId: string) => raiseVersion(unit, planId)
 
 /** The fields given, changed; an accepted entry's title and running time are its production's. */
 export async function updateEntry(unit: UnitView, id: string | undefined, input: z.infer<typeof entryPatch>): Promise<void> {
