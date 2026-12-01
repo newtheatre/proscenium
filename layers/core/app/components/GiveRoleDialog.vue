@@ -8,7 +8,7 @@
 import { parseDate } from '@internationalized/date'
 
 export interface GrantRoleOption { id: string, name: string, owner: boolean, expiryRule: 'year_end' | 'days' | 'none', expiryDays: number | null, modules: string[] }
-export interface GrantOptions { roles: GrantRoleOption[], modules: string[], manage: boolean, invite?: boolean, yearEnd: number | null, allowNoExpiry: boolean }
+export interface GrantOptions { roles: GrantRoleOption[], modules: string[], manage: boolean, invite?: boolean, yearEnd: number | null, latestYearEnd?: number | null, allowNoExpiry: boolean }
 
 const props = defineProps<{
   options: GrantOptions
@@ -79,6 +79,8 @@ const endItems = computed(() => [
   { value: 'date', label: t('core.grants.give.ends-on-date') },
 ])
 const tomorrow = computed(() => toLocal(Date.now() + 86_400_000).slice(0, 10)) // not-policy: a day ahead; the length of a date
+// A role that ends at the year end is never given past it, or past the next one during the handover.
+const latestDay = computed(() => role.value?.expiryRule === 'year_end' && props.options.latestYearEnd ? toLocal(props.options.latestYearEnd).slice(0, 10) : undefined) // not-policy: the length of a date
 
 const check = () => needs({
   accountId: props.invite ? true : form.accountId,
@@ -244,6 +246,7 @@ async function give() {
           <FieldDate
             v-model="form.expiresOn"
             :min="tomorrow"
+            :max="latestDay"
           />
         </UFormField>
       </UForm>
