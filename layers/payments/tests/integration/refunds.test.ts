@@ -166,7 +166,7 @@ describe('double-refund-refused and declined-refund-moves-no-counter', () => {
     const first = await commit(unit => requestRefund(unit.view(), { partId: paid.ticketsPart, amountMinor: 1500, requestedBy: 'acc_c' }))
     const second = await commit(unit => requestRefund(unit.view(), { partId: paid.ticketsPart, amountMinor: 1500, requestedBy: 'acc_d' }))
     await commit(unit => approveRefund(unit.view(), first.refundId, 'acc_e'))
-    await expect(commit(unit => approveRefund(unit.view(), second.refundId, 'acc_e'))).rejects.toThrow(/refunded|CHECK/)
+    await expect(commit(unit => approveRefund(unit.view(), second.refundId, 'acc_e'))).rejects.toMatchObject({ code: 'payments.refund.too-much', status: 409, message: expect.stringContaining('is left to refund') })
     expect(await counters(paid.ticketsPart, paid.attemptId)).toEqual({ part: 1500, attempt: 1500 })
   })
 

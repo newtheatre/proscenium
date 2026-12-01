@@ -96,6 +96,13 @@ export async function approveRefund(unit: UnitView, refundId: string, approver: 
     if (await first(`SELECT 1 FROM payments_refunds WHERE id = ?1 AND requested_by IN (${accountScopeSql('?2')})`, refund.id, approver))
       throw new Refusal('payments.refund.own', 'You cannot approve a refund you asked for.', { status: 403, remedy: 'Ask someone else who may approve refunds.' })
   }
+  // Requests are not counted until approved, so another may have taken what this one asked for.
+  const { room, currency } = (await first<{ room: number, currency: string }>(`SELECT min((SELECT amount_minor - refunded_minor FROM payments_intent_parts WHERE id = ?1), (SELECT amount_minor - refunded_minor FROM payments_attempts WHERE id = ?2)) AS room,
+    (SELECT i.currency FROM payments_intents i JOIN payments_intent_parts p ON p.intent_id = i.id WHERE p.id = ?1) AS currency`, refund.part_id, refund.attempt_id))!
+  if (refund.amount_minor > room) {
+    const say = new Intl.NumberFormat((await useSetting('core.locale.language') as string | null) ?? 'en-GB', { style: 'currency', currency })
+    throw new Refusal('payments.refund.too-much', `Only ${say.format(room / 100)} of this payment is left to refund, and this refund is for ${say.format(refund.amount_minor / 100)}.`, { status: 409, remedy: 'Decline it, and ask again for what is left if anything is owed.' }) // not-policy: minor units to units
+  }
   unit.add({ sql: "UPDATE payments_refunds SET state = 'approved', approved_by = ?, updated_at = ? WHERE id = ? AND state = 'requested'", params: [approver, nowMs(), refund.id] })
     .expect(1, { code: 'payments.refund.not-requested', reason: 'This refund is no longer waiting for approval.' })
   unit.audit({ action: 'state', record: ['payments.refund', refund.id], detail: { to: 'approved' } })
