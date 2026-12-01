@@ -11,8 +11,7 @@ const route = useRoute()
 const path = computed(() => `/api/festival/sheet/${encodeURIComponent(String(route.params.id))}/${encodeURIComponent(String(route.params.space))}/${encodeURIComponent(String(route.params.date))}`)
 const { data, status, error, refresh } = await useAPI<Sheet>(() => path.value, { key: `festival:sheet:${path.value}` })
 const description = computed(() => data.value ? [dayNamed(data.value.operatingDay), data.value.venue === data.value.space ? null : data.value.venue, data.value.festival].filter(Boolean).join(' · ') : undefined)
-const { printedAt, print } = usePrint(() => data.value ? `${data.value.space}, ${dayNamed(data.value.operatingDay)}` : t('festival.sheets.title'))
-const actions = computed(() => [{ label: t('festival.sheet.print'), icon: 'i-lucide-printer', onSelect: print }])
+const { printedAt, actions } = usePrint(() => data.value ? `${data.value.space}, ${dayNamed(data.value.operatingDay)}` : t('festival.sheets.title'))
 
 useSeoMeta({ title: () => data.value ? `${data.value.space}, ${dayNamed(data.value.operatingDay)}` : t('festival.sheets.title') })
 </script>

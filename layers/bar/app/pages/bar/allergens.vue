@@ -61,7 +61,7 @@ function rowsOf(rows: Row[]): MatrixRow[] {
 }
 const sectionsOf = (outlet: Chart['outlets'][number]): MatrixSection[] =>
   outlet.categories.map(c => ({ key: c.name, heading: c.name, rows: rowsOf(c.rows) }))
-const { printedAt, print } = usePrint(() => t('bar.chart.title'))
+const { printedAt, print, download, downloading, canDownload } = usePrint(() => t('bar.chart.title'))
 </script>
 
 <template>
@@ -80,6 +80,16 @@ const { printedAt, print } = usePrint(() => t('bar.chart.title'))
             :label="t('bar.chart.print')"
             class="print:hidden"
             @click="print"
+          />
+          <UButton
+            v-if="canDownload"
+            icon="i-lucide-file-down"
+            color="neutral"
+            variant="outline"
+            :loading="downloading"
+            :label="t('core.print.download')"
+            class="print:hidden"
+            @click="download"
           />
         </template>
       </UPageHeader>

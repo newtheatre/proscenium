@@ -16,7 +16,7 @@ const own = (p: PrintedCall['people'][number]) => p.fromAt && p.untilAt
   : p.fromAt ? t('rehearsals.print.own-from', { time: time(p.fromAt) }) : p.untilAt ? t('rehearsals.print.own-until', { time: time(p.untilAt) }) : ''
 const heading = (c: PrintedCall) => c.title ? `${c.kind}: ${c.title}` : c.kind
 useHead({ title: () => t('rehearsals.print.title', { number: data.value?.sheet.number ?? '' }) })
-const { printedAt, print } = usePrint(() => [t('rehearsals.print.title', { number: data.value?.sheet.number ?? '' }), data.value?.production.title].filter(Boolean).join(' - '))
+const { printedAt, print, download, downloading, canDownload } = usePrint(() => [t('rehearsals.print.title', { number: data.value?.sheet.number ?? '' }), data.value?.production.title].filter(Boolean).join(' - '))
 </script>
 
 <template>
@@ -40,6 +40,16 @@ const { printedAt, print } = usePrint(() => [t('rehearsals.print.title', { numbe
             icon="i-lucide-printer"
             :label="t('rehearsals.print.print')"
             @click="print"
+          />
+          <UButton
+            v-if="canDownload"
+            icon="i-lucide-file-down"
+            color="neutral"
+            variant="outline"
+            :loading="downloading"
+            :label="t('core.print.download')"
+            class="print:hidden"
+            @click="download"
           />
         </div>
         <PrintSheet

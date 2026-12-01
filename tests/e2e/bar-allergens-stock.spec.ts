@@ -1,5 +1,6 @@
 // Allergens on stock items in a real browser: a stock item's label is checked on the Stock tab, and a
 // product whose recipe uses it answers with the item's allergens on its own page.
+import { readFile } from 'node:fs/promises'
 import { test, expect, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
@@ -96,5 +97,12 @@ test.describe('the public chart', () => {
     await expect(page.getByRole('heading', { name: 'Allergens at the bar', level: 1 })).toHaveCount(1)
     await expect(page.getByRole('button', { name: 'Print' })).toBeHidden()
     await expect(row.getByRole('cell').nth(11)).toHaveText('May contain')
+  })
+  test('downloads the chart as a PDF made on the server, the same branded sheet', async ({ page }) => {
+    await visit(page, '/bar/allergens')
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download PDF' }).click()])
+    expect(download.suggestedFilename()).toMatch(/^Allergens at the bar.*\.pdf$/)
+    const bytes = await readFile((await download.path())!)
+    expect(bytes.subarray(0, 5).toString()).toBe('%PDF-')
   })
 })

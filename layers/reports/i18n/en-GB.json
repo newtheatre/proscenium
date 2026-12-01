@@ -323,6 +323,5 @@
   "reports.ready-made.season.description": "Each production in the season: its performances and seats, with tickets, attendance, money, bar takings and spending where those modules are on.",
   "reports.ready-made.year": "Committee year in numbers",
   "reports.ready-made.year.description": "The committee year by month: performances and seats, with tickets, money, bar takings and members where those modules are on.",
-  "reports.record-tabs.season.label": "Numbers",
-  "reports.print": "Print"
+  "reports.record-tabs.season.label": "Numbers"
 }

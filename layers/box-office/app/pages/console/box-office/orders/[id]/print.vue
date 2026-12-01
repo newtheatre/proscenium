@@ -13,7 +13,7 @@ const { time, dayNamed } = useDates()
 const route = useRoute()
 const id = computed(() => String(route.params.id))
 const { data, status, error, refresh } = await useAPI<Printed>(() => `/api/box-office/desk/orders/${encodeURIComponent(id.value)}/tickets`, { key: `box-office:print-tickets:${id.value}` })
-const { printedAt, print } = usePrint(() => t('box-office.print-tickets.title', { reference: data.value?.reference ?? '' }))
+const { printedAt, print, download, downloading, canDownload } = usePrint(() => t('box-office.print-tickets.title', { reference: data.value?.reference ?? '' }))
 const when = (at: number) => `${dayNamed(at)} ${time(at)}`
 useHead({ title: () => t('box-office.print-tickets.title', { reference: data.value?.reference ?? '' }) })
 // A booking not yet paid for has no tickets to print: it says so and leads to the till instead.
@@ -81,6 +81,17 @@ watch(unpaid, async (is) => {
               size="xl"
               :label="t('box-office.print-tickets.print')"
               @click="print"
+            />
+            <UButton
+              v-if="canDownload"
+              icon="i-lucide-file-down"
+              color="neutral"
+              variant="outline"
+              size="xl"
+              :loading="downloading"
+              :label="t('core.print.download')"
+              class="print:hidden"
+              @click="download"
             />
           </div>
         </div>
