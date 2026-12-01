@@ -210,7 +210,6 @@
   "festival.sheets.empty.description": "A sheet appears for each festival day and each space with a timetable column or a performance that day.",
   "festival.sheets.performances.one": "{count} performance",
   "festival.sheets.performances.other": "{count} performances",
-  "festival.sheet.print": "Print",
   "festival.sheet.printed": "Printed at {time}. The live sheet has any later changes.",
   "festival.sheet.running.title": "Running order",
   "festival.sheet.running.empty": "Nothing is on in this space today.",

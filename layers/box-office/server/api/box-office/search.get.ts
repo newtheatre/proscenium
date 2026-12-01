@@ -6,6 +6,7 @@ import { defineRoute, searchWords, useDb } from '#kit'
 import { findAccounts } from '#modules/core'
 import { orders } from '../../db/schema'
 import { ordersList } from '../../../shared/lists'
+import { ordersReached, performancesReached } from '../../reach'
 
 const REFERENCE = /^[A-Z0-9-]{4,20}$/ // not-policy: the shape a booking reference can take
 const MOST = 20 // not-policy: one page of palette results
@@ -19,6 +20,6 @@ export default defineRoute({ ability: 'box-office.order.view', rateLimit: 'defau
   const byBuyer = words.length ? sql`${orders.accountId} IN (${await findAccounts(unit.view(), actor, typed, ordersList.id)})` : undefined
   const matched = or(byReference, byBuyer)
   if (!matched) return { ids: [] }
-  const found = await useDb().select({ id: orders.id }).from(orders).where(and(ne(orders.state, 'basket'), matched)).orderBy(desc(orders.createdAt)).limit(MOST)
+  const found = await useDb().select({ id: orders.id }).from(orders).where(and(ne(orders.state, 'basket'), matched, ordersReached(await performancesReached(actor)))).orderBy(desc(orders.createdAt)).limit(MOST)
   return { ids: found.map(o => o.id) }
 })

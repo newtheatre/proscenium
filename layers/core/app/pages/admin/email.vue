@@ -75,6 +75,8 @@ const ways = [
 const choosing = computed(() => !data.value?.verified || changing.value)
 const highlight = computed(() => typeof route.query.setting === 'string' ? route.query.setting : undefined)
 const KEYS = { domain: 'core.notifications.sending-domain', verified: 'core.notifications.verified-domain', footer: 'core.notifications.email-footer', label: 'core.notifications.sending-label' }
+// C-33: when round-ups go, in a section of their own.
+const DIGESTS = ['core.notifications.digest-time', 'core.notifications.digest-day']
 // Settings search lands on a setting: open the way that holds it.
 watch(highlight, (key) => {
   if (key !== KEYS.domain && key !== KEYS.label) return
@@ -206,7 +208,7 @@ async function setUp() {
       v-if="data && choosing && way === 'automatic' && (data.automatic.unavailable === null || data.automatic.unavailable === 'no-token')"
       screen="/admin/email"
       :heading="t('core.email.heading.label')"
-      :omit="[KEYS.verified, KEYS.domain, KEYS.footer]"
+      :omit="[KEYS.verified, KEYS.domain, KEYS.footer, ...DIGESTS]"
       :highlight="highlight"
       @saved="refresh()"
     >
@@ -224,14 +226,14 @@ async function setUp() {
       v-if="data && choosing && way === 'own'"
       screen="/admin/email"
       :heading="t('core.email.heading.own')"
-      :omit="[KEYS.verified, KEYS.label, KEYS.footer]"
+      :omit="[KEYS.verified, KEYS.label, KEYS.footer, ...DIGESTS]"
       :highlight="highlight"
       @saved="refresh()"
     />
     <SettingsSections
       screen="/admin/email"
       :heading="t('core.email.heading.footer')"
-      :omit="[KEYS.verified, KEYS.domain, KEYS.label]"
+      :omit="[KEYS.verified, KEYS.domain, KEYS.label, ...DIGESTS]"
       :highlight="highlight"
       @saved="refresh()"
     >
@@ -269,5 +271,12 @@ async function setUp() {
         </figure>
       </template>
     </SettingsSections>
+    <SettingsSections
+      screen="/admin/email"
+      :heading="t('core.email.heading.digests')"
+      :omit="[KEYS.verified, KEYS.domain, KEYS.label, KEYS.footer]"
+      :highlight="highlight"
+      @saved="refresh()"
+    />
   </PageFrame>
 </template>

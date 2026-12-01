@@ -9,6 +9,7 @@ import { orders } from '../../../db/schema'
 import { passOf } from '../../../orders'
 import source from '../../../lists/orders'
 import { ordersList } from '../../../../shared/lists'
+import { ordersReached, performancesReached } from '../../../reach'
 
 const REFERENCE = /^[A-Z0-9-]{4,20}$/ // not-policy: the shape a booking reference can take
 
@@ -20,7 +21,7 @@ export default defineRoute({ ability: 'box-office.order.view', rateLimit: 'defau
   const reference = typed.toUpperCase()
   const byReference = REFERENCE.test(reference) ? eq(orders.reference, reference) : undefined
   const byBuyer = words.length ? sql`${orders.accountId} IN (${await findAccounts(unit.view(), actor, typed, ordersList.id)})` : undefined
-  const where = and(read.where(), ne(orders.state, 'basket'), typed ? (or(byReference, byBuyer) ?? sql`0`) : undefined)
+  const where = and(read.where(), ne(orders.state, 'basket'), typed ? (or(byReference, byBuyer) ?? sql`0`) : undefined, ordersReached(await performancesReached(actor)))
 
   const db = useDb()
   const found = await db.select({

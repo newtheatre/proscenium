@@ -7,7 +7,7 @@ definePageMeta({ layout: 'console' })
 
 const { t } = useT()
 const { language } = useDates()
-const { data, status, error, refresh, printed, price, actions, back } = await usePrintedWorks()
+const { data, status, error, refresh, printed, price, actions, back, printedAt } = await usePrintedWorks(() => t('festival.works.price-list'))
 const byLocation = computed(() => {
   const out = new Map<string, Work[]>()
   for (const w of printed.value) out.set(w.location ?? '', [...out.get(w.location ?? '') ?? [], w])
@@ -37,8 +37,11 @@ useSeoMeta({ title: () => t('festival.works.price-list') })
         icon="i-lucide-list"
         :title="t('festival.works.none')"
       />
-      <div
+      <PrintSheet
         v-else
+        :title="t('festival.works.price-list')"
+        :subtitle="data?.title"
+        :printed-at="printedAt"
         class="space-y-6"
       >
         <PageSection
@@ -82,7 +85,7 @@ useSeoMeta({ title: () => t('festival.works.price-list') })
             </tbody>
           </table>
         </PageSection>
-      </div>
+      </PrintSheet>
     </DataBoundary>
   </PageFrame>
 </template>
