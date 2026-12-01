@@ -227,6 +227,14 @@ Any module may import core's services without listing core: `import { notifyAddr
   Core calls it when each email is sent and when an inbox item is written, so the payload carries
   ids only. A throw is a failed attempt, retried like the mailer's, and the values it adds are plain
   text. The Markdown also draws a paragraph of `---` as a rule and a lone link as a button.
+- **A theatre's own wording (C-31).** Every type with `wording` can be reworded in the console
+  (Communications > Message wording, `core.template.edit`). A draft is checked at save: a variable
+  the type does not declare is refused (`core.template.unknown-variable`). Publishing makes a new
+  version in `core_notification_templates`, and every later send uses it, on every channel the type
+  has, and records it in the delivery's `template_id` (null for the shipped words). Going back to the
+  shipped words is a version too. The theatre edits the locale of `core.locale.language` when the type
+  is written in it, else en-GB. A module needs to do nothing: declare the variables your words use
+  and they are offered in the editor.
 - `emailReachability(accountIds, side)` answers, for each account, null when an email on that
   side would go, or `'no-address'` or `'suppressed'`. `deliveryCounts(record, channel = 'email')`
   counts the deliveries of every notification whose subject is that record, by state.
@@ -961,6 +969,10 @@ in the specification's "As built" list; this guide is the reference from here on
   `rolled_into_id` naming it. A topic switched off since drops what it held; one set back to "As it
   happens" sends it on the next run. Both settings are on the Email screen under "Round-ups". Types
   that join so far: `core.credit.added`.
+- **Message wording (C-31).** One wording covers both channels, as the shipped wording does, so the
+  drafts and versions have no `channel` column. The editor also sets the button's words (`action`).
+  "Send me a test" uses its own type, `core.template.test`, whose words a content resolver reads
+  from the draft, so the test carries no button to the type's link.
 - On a merge, a notification preference moves to the survivor unless the survivor has one for the
   same topic and channel, which stands; it is not restored by undoing the merge.
 - Vocabulary terms keep `slug`, `label`, `description` and `icon` as public columns rather than per-row

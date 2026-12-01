@@ -145,6 +145,7 @@ export const records = defineRecords('core', {
   'closure': record({ table: 'core_closures' }),
   'run-preset': record({ table: 'core_run_presets' }),
   'webhook': record({ table: 'core_webhooks' }),
+  'template': record({ table: 'core_notification_templates' }),
 })
 
 export const abilities = defineAbilities('core', {
@@ -390,8 +391,17 @@ export const contributes = {
     link: side === 'members' ? '/members/inbox' : '/account/inbox',
     variables: { items: 'text' as const },
     content: 'digest',
-  }))],
-  'core.notification-content': [{ id: 'digest', file: 'digest' }],
+  })), {
+    // C-31: "send me a test" from the message editor, to the person pressing it only.
+    id: 'core.template.test',
+    category: 'transactional' as const,
+    side: 'members' as const,
+    channels: ['email' as const],
+    lane: 'prompt' as const,
+    variables: { type: 'text' as const },
+    content: 'template-test',
+  }],
+  'core.notification-content': [{ id: 'digest', file: 'digest' }, { id: 'template-test', file: 'template-test' }],
   // "My credits" on the members' side (part 5): shown to a person with at least one linked credit.
   'core.count': [{ id: 'core.upcoming', file: 'upcoming' }, { id: 'core.health-attention', file: 'health-attention' }, { id: 'core.my-credits', file: 'my-credits' }, { id: 'core.inbox-unread', file: 'inbox-unread' }],
   'core.account-section': [

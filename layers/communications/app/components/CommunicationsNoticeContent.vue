@@ -7,7 +7,7 @@ const { data } = await useAPI<NoticePreview>(() => `/api/communications/campaign
 </script>
 
 <template>
-  <CommunicationsNoticePreview
+  <MessagePreview
     :preview="data ?? null"
     :inbox="inbox"
   />

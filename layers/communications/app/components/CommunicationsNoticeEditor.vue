@@ -131,7 +131,7 @@ async function next() {
       @added="addImage"
     />
     <PageSection :title="t('communications.editor.preview')">
-      <CommunicationsNoticePreview
+      <MessagePreview
         :preview="preview"
         :inbox="campaign.side === 'members'"
       />
