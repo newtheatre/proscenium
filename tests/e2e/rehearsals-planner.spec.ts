@@ -78,6 +78,12 @@ test('makes a call on a day, sees it as a draft, and issues the week\'s call she
   await expect(page.getByText('The studio')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Print' })).toBeVisible()
   await noViolations(page)
+  // On paper the branded sheet heads the page once, with when it was printed, and the buttons go.
+  await page.emulateMedia({ media: 'print' })
+  await expect(page.getByText(/^Printed /)).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Call sheet 1', level: 1 })).toHaveCount(1)
+  await expect(page.getByRole('button', { name: 'Print' })).toBeHidden()
+  await expect(page.getByRole('heading', { name: 'Rehearsal: Act 1 blocking' })).toBeVisible()
 })
 
 test('lists the call in the console\'s Rehearsals this week, and opens it in the planner', async ({ page }) => {

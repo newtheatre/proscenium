@@ -11,8 +11,6 @@ const router = useRouter()
 const id = computed(() => String(route.params.id))
 const query = computed(() => Object.fromEntries(['scope', 'period', 'from', 'to'].map(k => [k, route.query[k]]).filter(([, v]) => typeof v === 'string' && v)))
 const { data: view, status, error, refresh } = await useAPI<ReportView>(() => `/api/reports/definitions/${id.value}`, { query, key: `reports:definition:${id.value}` })
-const { data: brand } = await useBrand()
-const day = useDates().dayLong
 const { words, keyName } = useReportWords()
 
 const set = (changes: Record<string, string | undefined>) => router.replace({ query: { ...route.query, ...changes } })
@@ -45,12 +43,6 @@ const { keep, download } = useReportCopy(view, by)
 const { archive } = useReportArchive()
 const scheduling = ref(false)
 const pinning = ref(false)
-// REP-27: an A4 page for a meeting, headed with the theatre, the question and the day it was printed.
-const printedAt = ref(Date.now())
-function print() {
-  printedAt.value = Date.now()
-  void nextTick(() => window.print())
-}
 const scheduled = computed(() => view.value ? { id: view.value.id, scope: view.value.scope.id ? `${view.value.scope.kind}:${view.value.scope.id}` : null, scoped: view.value.scopeKind !== 'none' } : undefined)
 const copyActions = (v: ReportView) => ready.value || (people.value && (v.scopeKind === 'none' || v.scope.id))
   ? [
@@ -76,6 +68,8 @@ const menu = computed(() => view.value?.saved?.editable && !view.value.saved.arc
   : [])
 
 const title = computed(() => view.value ? words(view.value.name) : t('reports.title'))
+// REP-27: an A4 page for a meeting, headed with the theatre, the report, its question and when it was printed.
+const { printedAt, print } = usePrint(title)
 const questionText = useQuestionText()
 const question = computed(() => {
   const v = view.value
@@ -116,16 +110,12 @@ const question = computed(() => {
       @retry="refresh()"
     >
       <template #default="{ data: loaded }">
-        <div class="space-y-8 print:space-y-4">
-          <header class="hidden space-y-1 print:block">
-            <p class="font-semibold">
-              {{ brand?.name }}
-            </p>
-            <p>{{ question }}</p>
-            <p class="text-sm">
-              {{ t('reports.printed', { day: day(printedAt) }) }}
-            </p>
-          </header>
+        <PrintSheet
+          :title="title"
+          :subtitle="question"
+          :printed-at="printedAt"
+          class="space-y-8 print:space-y-4"
+        >
           <ReportControls
             v-model:scope-id="scopeId"
             v-model:period="period"
@@ -166,7 +156,7 @@ const question = computed(() => {
             :by="by"
             :question="question"
           />
-        </div>
+        </PrintSheet>
       </template>
     </DataBoundary>
     <ReportScheduleDialog
@@ -181,10 +171,3 @@ const question = computed(() => {
     />
   </PageFrame>
 </template>
-
-<style>
-@page {
-  size: A4;
-  margin: 15mm;
-}
-</style>
