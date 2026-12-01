@@ -6,6 +6,7 @@ import { defineRoute, refuse } from '#kit'
 import { accept, decline, withdraw } from '../../../../../../decisions'
 import { decideCall } from '../../../../../../call'
 import { requireEntry, requirePlan } from '../../../../../../plans'
+import { onEntry } from '../../../../../../people'
 
 const DECISIONS = ['accept', 'decline', 'withdraw'] as const
 
@@ -20,6 +21,9 @@ export default defineRoute({
   if (!DECISIONS.includes(decision)) refuse('core.not-found', 'There is no such decision.', { status: 404 })
   const plan = await requirePlan(getRouterParam(event, 'id') ?? '')
   const entry = await requireEntry(plan, getRouterParam(event, 'entry'))
+  // The ability's owner rule refuses the applicant; somebody on the entry's people is refused the same way.
+  if (actor.accountId && await onEntry(entry.id, actor.accountId))
+    refuse('programme-planning.entry.on-it', 'You are on this entry, so somebody else decides it.', { status: 403 })
   if (decision !== 'withdraw') await decideCall(unit, entry, decision === 'accept' ? 'approved' : 'declined', actor)
   if (decision === 'accept') return { productionId: await accept(unit, plan, entry, { version: input.version }) }
   if (decision === 'decline') decline(unit, plan, entry, { version: input.version })

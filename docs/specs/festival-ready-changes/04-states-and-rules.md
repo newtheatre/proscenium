@@ -30,6 +30,7 @@ The chart shows the moves in the table above; the guards on each move are in the
 - **DI4.** Everything keyed to a performance works unchanged: Box office may sell or reserve timed-entry tickets for it, Front of house may rota it, the door counts it. What changes is wording: public pages say "Open 10:00 to 17:00", never "Starts 10:00"; booking emails say "Come any time between".
 - **DI5.** The calendar feed (C-44) writes a drop-in as an event spanning its hours, marked transparent so it does not block a subscriber's diary.
 - **DI6.** `listing-grace` does not apply to a drop-in: it stays on what's on until it closes.
+- **DI7.** A timed performance can be scheduled, or reinstated, only before it starts; a drop-in until it closes, so a pop-up added during the day can still go up (ruling R5, 1 December 2026).
 
 ## Line-ups and credits for one performance
 

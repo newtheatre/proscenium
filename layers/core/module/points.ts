@@ -169,6 +169,8 @@ export const points = {
   // What the person has coming (a performance they hold tickets for, a shift they are on), for My
   // account's Upcoming card, so core lists other modules' things without importing them.
   'core.upcoming': point({ kind: 'code', contract: 'upcoming' }),
+  // The bar on public and members' pages while the person is on shift (UI-05); the first answer wins.
+  'core.on-shift-bar': point({ kind: 'code', contract: 'on-shift-bar' }),
   // Short billing lines on a production's public page, such as "By arrangement with" (C-75). Public data only.
   'core.public-lines': point({ kind: 'code', contract: 'public-lines' }),
   // A short note under a field on one of core's records, such as a company name another module keeps in step.

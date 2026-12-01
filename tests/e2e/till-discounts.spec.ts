@@ -1,6 +1,6 @@
 // Codes and discounts at the till, on a phone: the sale sits in a sheet at the foot of the screen,
 // a code is typed into its box and takes its saving off, and the sheet is swiped down to close.
-import { test, expect, devices, type APIRequestContext, type Page } from '@playwright/test'
+import { test, expect, devices, type APIRequestContext, type Locator, type Page } from '@playwright/test'
 
 const grant = (ability: string) => ({ ability, via: 'test' })
 const person = (accountId: string, name: string, abilities: string[]) => ({ kind: 'person', accountId, name, assurance: 'strong', reassertedAt: Date.now(), grants: abilities.map(grant) })
@@ -48,6 +48,11 @@ async function addJuice(page: Page) {
   await product.click()
 }
 
+// The drawer refuses a drag for 500 ms after opening, as long as its slide in: wait for the slide to end.
+async function settled(sheet: Locator) {
+  await sheet.evaluate(e => Promise.all((e.closest('[data-vaul-drawer]') ?? e).getAnimations({ subtree: true }).map(a => a.finished)))
+}
+
 // A finger dragging down from a point, as a phone sends it (touch, not a mouse).
 async function swipeDown(page: Page, x: number, y: number, distance: number) {
   const cdp = await page.context().newCDPSession(page)
@@ -80,7 +85,7 @@ test('the sale sheet closes when swiped down', async ({ page }) => {
   await page.getByRole('button', { name: /^Sale/ }).click()
   const sheet = page.getByRole('dialog', { name: /^Sale/ })
   await expect(sheet).toBeVisible()
-  await page.waitForTimeout(1000) // the sheet's opening slide, after which it takes a drag
+  await settled(sheet)
   const box = (await sheet.getByText('Total', { exact: true }).boundingBox())!
   await swipeDown(page, box.x + 10, box.y + box.height / 2, 400)
   await expect(sheet).toHaveCount(0)
@@ -96,7 +101,7 @@ test('a sale too long for the sheet scrolls, and the sheet still swipes closed f
   const body = sheet.locator('[data-slot="body"]')
   await expect.poll(() => body.evaluate(e => getComputedStyle(e).overflowY)).toBe('auto')
   expect(await body.evaluate(e => e.scrollHeight > e.clientHeight)).toBe(true)
-  await page.waitForTimeout(1000)
+  await settled(sheet)
   const title = (await sheet.locator('[data-slot="title"]').boundingBox())!
   await swipeDown(page, title.x + 10, title.y + title.height / 2, 400)
   await expect(sheet).toHaveCount(0)

@@ -160,3 +160,13 @@ FE-26 (29 November 2026). Companies now declares `companies.engagement-panel` an
 ## The whole journey in the browser (1 December 2026)
 
 - **`tests/e2e/festival.spec.ts`.** One festival from start to finish as a festival-first site: the programme imported from a sheet with Venue and Duration columns (C-63), brought onto the board and published (PP-06), the festival announced by FS-2, a visitor reading a day and starring an event (TT-1, PL-1), `/events` and the `/shows` redirect on the festival site (TT-11), twelve people counted in while the doors are open showing on control (AT-1), and the attendance page (C6). Each page is checked with axe. The findings of the walk that wrote it are in the festival end-to-end audit in project files.
+
+## Review corrections (1 December 2026)
+
+- **Works on the console.** Withdrawing a shown work and showing a withdrawn one again offer Undo on
+  the toast, since each is the other's way back; a first showing has none (a work never goes back to
+  draft, WK-2). Deleting a draft work asks first, naming it, since the work and its image go for good.
+- **The takedown notice to staff** says what the artist did in the catalogue's words
+  (`festival.notice.took-down.*`) rather than English written into the code.
+- **Festival control** logs a door-count contributor that fails (`festival.headcount-failed`); it still
+  adds nothing to the tile, as AT-1 says.

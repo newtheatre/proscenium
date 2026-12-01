@@ -37,6 +37,7 @@
   "membership.screens.schemes.help": "The memberships the theatre offers. A scheme starts as a draft and opens once it is ready.",
   "membership.screens.schemes.add": "New scheme",
   "membership.screens.schemes.add-help": "It starts as a draft. Who it is for, how long it lasts and how people join are set on the page that opens.",
+  "membership.screens.schemes.archived": "Archived schemes",
   "membership.screens.schemes.create": "Create draft",
   "membership.screens.schemes.empty": "No schemes yet",
   "membership.screens.schemes.empty-help": "Create a scheme for your members, or for Friends and supporters.",
