@@ -78,6 +78,7 @@ export default defineModule({
       { id: 'core.grants', menu: 'console', group: 'people', section: 'everyday', to: '/console/people/grants', icon: 'i-lucide-key-round', ability: 'core.grant.read', order: 20 },
       { id: 'core.data-requests', menu: 'console', group: 'people', section: 'everyday', to: '/console/people/data-requests', icon: 'i-lucide-file-lock', ability: 'core.data-request.manage', order: 40, count: 'core.data-requests-waiting' },
       { id: 'core.merges', menu: 'console', group: 'people', section: 'everyday', to: '/console/people/merges', match: '/console/people/merge', icon: 'i-lucide-merge', ability: 'core.account.merge', order: 50, unlisted: true },
+      { id: 'core.merge-suggestions', menu: 'console', group: 'people', section: 'everyday', to: '/console/people/merge-suggestions', icon: 'i-lucide-users', ability: 'core.account.merge', order: 51, unlisted: true },
       { id: 'core.access-scheme-queue', menu: 'console', group: 'people', section: 'everyday', to: '/console/people/access-scheme', icon: 'i-lucide-accessibility', ability: 'core.access-scheme.read', order: 60, count: 'core.access-scheme-waiting' },
       { id: 'core.productions', menu: 'console', group: 'programme', section: 'everyday', to: '/console/programme/productions', icon: 'i-lucide-drama', ability: 'core.production.view', order: 10 },
       // A performance's own page (UI-12), reached from a production; without this the Programme entry would claim it.
