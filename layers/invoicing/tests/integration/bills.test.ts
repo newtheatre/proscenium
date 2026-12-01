@@ -379,6 +379,9 @@ describe('credit notes from suppliers (IE-15; I-10, I-27 to I-29)', () => {
     const note = await bill(made.body.creditNoteId)
     expect(note.bill).toMatchObject({ kind: 'credit_note', state: 'submitted', totalMinor: 2000, number: 'CN-1' })
     expect(note.credits.id).toBe(billId)
+    const shown = (await bill(made.body.creditNoteId)).bill
+    const differs = await json('POST', `/api/invoicing/bills/${made.body.creditNoteId}/approve`, { version: shown.version, expectedTotalMinor: 1999 }, approver)
+    expect([differs.body.code, differs.body.reason]).toEqual(['invoicing.bill.total-differs', 'The total shown was £19.99 but the credit note comes to £20.00.'])
     const own = await approve(made.body.creditNoteId, treasurer)
     expect([own.status, own.body.code]).toEqual([403, 'invoicing.bill.own'])
     expect((await approve(made.body.creditNoteId)).status).toBe(200)

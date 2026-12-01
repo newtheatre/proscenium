@@ -10,6 +10,7 @@ import { defaultTaxCode } from '#modules/finance'
 import { requestRefund } from '#modules/payments'
 import type { OwnerEntry } from '#modules/payments'
 import { STOCK_OUTCOMES } from './db/schema'
+import { sayMoney } from './money'
 import { returnForRefund } from './stock'
 
 export const REASONS = 'bar.refund-reason'
@@ -157,7 +158,7 @@ export async function refundSale(unit: UnitView, reference: string, input: Refun
   })
   const total = reversals.reduce((s, r) => s + r.amountMinor, 0)
   if (total !== input.expectedTotalMinor)
-    refuse('bar.refund.total-changed', `The refund comes to ${total}, not ${input.expectedTotalMinor}.`, { status: 409, remedy: 'Check the lines and try again.' })
+    refuse('bar.refund.total-changed', `The refund comes to ${await sayMoney(total)}, not ${await sayMoney(input.expectedTotalMinor)}.`, { status: 409, remedy: 'Check the lines and try again.' })
 
   const asked = await requestRefund(unit, { partId: part!.part_id!, amountMinor: total, requestedBy: by })
   const at = nowMs()
