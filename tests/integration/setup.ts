@@ -23,7 +23,7 @@ await runInContext({ env: env as unknown as KitEnv, actor: SYSTEM, cache: {} }, 
 await env.DB.batch(['seats', 'notify'].map(id => env.DB.prepare('INSERT INTO core_modules (module_id, enabled) VALUES (?, 1) ON CONFLICT (module_id) DO UPDATE SET enabled = 1').bind(id)))
 // The soft-dependency run (M3): a module named in TEST_MODULES_OFF stays off, however a test switches it on.
 const off = JSON.stringify(modulesKeptOff())
-await env.DB.batch(['INSERT', 'UPDATE OF enabled'].map(on => env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS test_modules_off_${on.split(' ')[0]!.toLowerCase()} AFTER ${on} ON core_modules
+if (off !== '[]') await env.DB.batch(['INSERT', 'UPDATE OF enabled'].map(on => env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS test_modules_off_${on.split(' ')[0]!.toLowerCase()} AFTER ${on} ON core_modules
   WHEN NEW.enabled = 1 AND NEW.module_id IN (SELECT value FROM json_each('${off}')) BEGIN UPDATE core_modules SET enabled = 0 WHERE module_id = NEW.module_id; END`)))
 // Keys a theatre saves in the app: the challenge is on, and lists can be hashed, unless a test removes them.
 await runInContext({ env: env as unknown as KitEnv, actor: SYSTEM, cache: {} }, async () => {
