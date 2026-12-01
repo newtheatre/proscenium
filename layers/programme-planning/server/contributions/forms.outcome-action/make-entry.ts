@@ -28,6 +28,15 @@ export default {
         { key: 'to', label: 'programme-planning.forms.make-entry.window-to', required: true, types: ['datetime'] },
       ],
     },
+    {
+      key: 'team',
+      label: 'programme-planning.forms.make-entry.team',
+      fields: [
+        { key: 'name', label: 'programme-planning.forms.accept-entry.team-name', required: true, types: ['text.short'] },
+        { key: 'role', label: 'programme-planning.forms.accept-entry.team-role', required: true, types: ['text.short'] },
+        { key: 'email', label: 'programme-planning.forms.make-entry.team-email', types: ['email'] },
+      ],
+    },
   ],
 
   async preview(call: Omit<CallAnswers, 'runId'>) {
