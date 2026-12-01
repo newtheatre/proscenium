@@ -48,7 +48,10 @@ const summary = computed(() => {
   const facts: { label: string, value: string, to?: string }[] = [{ label: t('core.imports.season'), value: i.season.name, to: `/console/programme/productions?seasonId=${i.season.id}` }]
   if (i.collection) facts.push({ label: t('core.imports.collection'), value: i.collection.name })
   if (i.state === 'previewed')
-    return [...facts, ...(['new', 'updated', 'unchanged'] as const).map(k => ({ label: t(`core.imports.facts.${k}`), value: String(i.summary[k]) })), { label: t('core.imports.facts.refused'), value: String(i.summary.refused.length) }]
+    return [
+      ...facts, ...(['new', 'updated', 'unchanged'] as const).map(k => ({ label: t(`core.imports.facts.${k}`), value: String(i.summary[k]) })), { label: t('core.imports.facts.refused'), value: String(i.summary.refused.length) },
+      ...(i.summary.unscheduled ? [{ label: t('core.imports.facts.unscheduled'), value: String(i.summary.unscheduled) }] : []),
+    ]
   return [...facts, { label: t('core.imports.facts.productions'), value: String(i.made.productions) }, { label: t('core.imports.facts.performances'), value: String(i.made.performances) }]
 })
 const tabs = computed(() => [{ id: 'import', label: t('core.imports.tab') }])
