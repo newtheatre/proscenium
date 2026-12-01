@@ -65,6 +65,7 @@ const recording = ref(false)
 const exchangeable = computed(() => (data.value?.lines ?? []).filter(l => l.kind === 'ticket' && l.state === 'live' && !l.admittedAt))
 // What can be cancelled: live tickets. Those used at the door start unticked in the dialogue and stay admitted.
 const cancellable = computed(() => (data.value?.lines ?? []).filter(l => l.kind === 'ticket' && l.state === 'live'))
+const bookingFeeMinor = computed(() => (data.value?.lines ?? []).filter(l => l.kind === 'booking_fee' && l.state === 'live').reduce((sum, l) => sum + l.amountMinor, 0))
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 const at = (action: string): string => `/api/box-office/orders/${encodeURIComponent(id.value)}/${action}`
 
@@ -321,6 +322,7 @@ const refundDetail = (o: Order, r: Refund) => {
         :can-refund="d.can.refund"
         :currency="d.currency"
         :fee-minor="d.cancellationFeeMinor"
+        :booking-fee-minor="bookingFeeMinor"
         :lines="cancellable"
         :has-buyer="!!d.buyer"
         @cancelled="refresh()"

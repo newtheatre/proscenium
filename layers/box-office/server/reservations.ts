@@ -23,7 +23,7 @@ import { hashOf, newDeskCode, randomToken } from './codes'
 import { confirmOrder, type Confirmed } from './confirm'
 import { siteUrl } from './links'
 import { lineKey, unnamedLines, withSections } from './line-names'
-import { assertAgeConfirmed, liveLines, ORDER, RAN_OUT, visitFor, wordsFor, type LineRow, type OrderRow } from './orders'
+import { assertAgeConfirmed, liveLines, ORDER, RAN_OUT, sayMoney, visitFor, wordsFor, type LineRow, type OrderRow } from './orders'
 import { orderFor, type OrderKey } from './order-key'
 import { buyerExchangeTerms, type BuyerExchangeTerms } from './buyer-exchange'
 import { releaseTime, salesOf } from './setup'
@@ -144,7 +144,7 @@ async function checkBasket(order: OrderRow, expectedTotalMinor: number): Promise
       refuse('box-office.reservation.not-offered', 'These tickets are paid for when you book.', { status: 409, remedy: 'Go on to payment.' })
   }
   if (order.total_minor !== expectedTotalMinor)
-    refuse('box-office.order.total-changed', 'The total has changed since you last saw it.', { status: 409, remedy: 'Check the basket and try again.' })
+    refuse('box-office.order.total-changed', `The total is now ${await sayMoney(order.total_minor, order.currency)}, not ${await sayMoney(expectedTotalMinor, order.currency)}.`, { status: 409, remedy: 'Check the basket and try again.' })
   const most = await useSetting('box-office.reservations.max-tickets-per-order') as number
   if (lines.length > most) refuse('box-office.reservation.too-many', `At most ${most} tickets can be reserved in one booking.`, { status: 422, remedy: 'Reserve fewer, or ask the box office about a group.' })
   return lines
@@ -379,11 +379,11 @@ export async function sendPassFromLink(unit: UnitView, key: OrderKey, passId: st
  * refunded. A paid booking can be cancelled here only on the terms of buyerCancelTerms, and the
  * price less the cancellation fee goes back the way it was paid.
  */
-export async function cancelFromLink(unit: UnitView, key: OrderKey, lineIds?: string[]): Promise<OrderView> {
+export async function cancelFromLink(unit: UnitView, key: OrderKey, lineIds?: string[], expectedRefundMinor?: number): Promise<OrderView> {
   const order = await orderFor(key)
   if (!order) refuse('box-office.order.not-found', 'This link does not open a booking.', { status: 404 })
   if (order.state === 'confirmed' && await buyerCancelTerms(order, await liveLines(order.id))) {
-    const done = await cancelLines(unit, order.id, { lineIds, refund: 'less-fee', by: null, kind: 'customer' })
+    const done = await cancelLines(unit, order.id, { lineIds, refund: 'less-fee', by: null, kind: 'customer', expectedRefundMinor })
     const kept = (await liveLines(order.id)).filter(l => !lineIds || !lineIds.includes(l.id))
     return {
       orderId: order.id,

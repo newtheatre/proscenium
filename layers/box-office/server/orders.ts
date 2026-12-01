@@ -39,6 +39,12 @@ export function liveLines(orderId: string): Promise<LineRow[]> {
       WHERE l.order_id = ? AND l.kind = 'ticket' AND l.state = 'live' ORDER BY l.id`, orderId)
 }
 
+/** An amount as the theatre's language writes it, for a refusal that quotes figures (decision 0004). */
+export async function sayMoney(minor: number, currency: string): Promise<string> {
+  const locale = (await useSetting('core.locale.language') as string | null) ?? 'en-GB'
+  return new Intl.NumberFormat(locale, { style: 'currency', currency }).format(minor / 100) // not-policy: minor units to units
+}
+
 // What a message says about an order: the show, when, what is booked and what is owed.
 /** DI4: a drop-in's opening and closing times, as its booking messages say them. */
 function openHours(performance: { startsAt: number, endsAt: number }, locale: string, timeZone: string): { opens: string, closes: string } {
