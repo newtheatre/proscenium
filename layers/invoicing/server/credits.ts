@@ -20,8 +20,13 @@ const REASONS = 'invoicing.write-off-reason'
 const DAY = 86_400 // not-policy: seconds in a day
 const changed = { code: 'invoicing.invoice.changed', reason: 'Someone else changed this invoice a moment ago.', remedy: 'Reload it and try again.' }
 
+const lineOver = { code: 'invoicing.credit.line-over', reason: 'A line cannot be credited for more than it was, counting earlier credit notes.', remedy: 'Credit less of that line.' }
+
+export const creditLineFields = z.array(z.object({ lineId: z.string().min(1), netMinor: z.number().int().min(1) }).strict()).min(1).max(200) // not-policy: lines an invoice or bill holds
+  .refine(lines => new Set(lines.map(l => l.lineId)).size === lines.length, { message: 'Name each line once.' })
+
 export const creditFields = z.object({
-  lines: z.array(z.object({ lineId: z.string().min(1), netMinor: z.number().int().min(1) }).strict()).min(1).max(200), // not-policy: lines one invoice holds
+  lines: creditLineFields,
   expectedTotalMinor: z.number().int().min(1),
 }).strict()
 
@@ -118,7 +123,7 @@ export async function creditInvoice(unit: UnitView, actor: Actor, invoice: Invoi
 
 export interface CreditRow { id: string, direction: 'out' | 'in', seriesId: string | null, number: string, issueOn: string, worked: Worked, allocated: number, by: string | null, at: number }
 
-/** Writes a credit note as a draft with its lines; the predicate keeps credit notes together within the original's total (I-27). */
+/** Writes a credit note as a draft with its lines; predicates keep credit notes together within the original's total and each line's net (I-27). */
 export function insertCredit(unit: UnitView, original: Invoice, c: CreditRow, over: { code: string, reason: string, remedy?: string }): void {
   const total = c.worked.netMinor + c.worked.taxMinor
   unit.add(sql`INSERT INTO invoicing_invoices (id, direction, kind, credits_id, series_id, number, party_module, party_id, party_account_id, bill_to_name, bill_to_address, bill_to_email,
@@ -128,6 +133,13 @@ export function insertCredit(unit: UnitView, original: Invoice, c: CreditRow, ov
     FROM invoicing_invoices o WHERE o.id = ${original.id}
       AND o.total_minor - (SELECT coalesce(sum(n.total_minor), 0) FROM invoicing_invoices n WHERE n.credits_id = o.id AND n.kind = 'credit_note') >= ${total}`).expect(1, over)
   writeLines(unit, c.id, c.worked)
+  // Lines have no link to the line they credit, so lines alike in every column the books and the reader see count as one.
+  unit.add(sql`UPDATE invoicing_invoices SET updated_at = updated_at WHERE id = ${c.id} AND NOT EXISTS (
+    SELECT 1 FROM invoicing_lines o WHERE o.invoice_id = ${original.id}
+    GROUP BY o.description, o.account_id, o.owner_key, o.tax_code, o.tax_rate_bp, o.production_id, o.budget_line_id
+    HAVING sum(o.net_minor) < (SELECT coalesce(sum(l.net_minor), 0) FROM invoicing_lines l JOIN invoicing_invoices n ON n.id = l.invoice_id
+      WHERE n.credits_id = ${original.id} AND n.kind = 'credit_note' AND l.description = o.description AND l.account_id IS o.account_id AND l.owner_key IS o.owner_key
+        AND l.tax_code = o.tax_code AND l.tax_rate_bp = o.tax_rate_bp AND l.production_id IS o.production_id AND l.budget_line_id IS o.budget_line_id))`).expect(1, lineOver)
 }
 
 /** The reverse of issue (I-44): Dr each line's account its net with its code and VAT, Dr output VAT, Cr Debtors. */
