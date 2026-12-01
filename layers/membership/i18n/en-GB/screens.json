@@ -169,6 +169,7 @@
   "membership.screens.mine.join": "Join",
   "membership.screens.mine.joined": "You have joined: {scheme}",
   "membership.screens.mine.free": "Free",
+  "membership.public.schemes": "Memberships you can join",
   "membership.screens.mine.join-scheme": "Join {scheme}",
   "membership.screens.mine.apply": "Apply",
   "membership.screens.mine.apply-scheme": "Apply to join {scheme}",
