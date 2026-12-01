@@ -229,7 +229,7 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 
 - **Has warnings.** Yes lists the entries with a draft placement that will not publish or asks for a look (a hard warning, or a soft one not acknowledged), worked out as the publish review does from the board's occupancy; No lists the rest. The warnings are only read when the filter is on, since they are not stored.
 - **Collection.** An entry is in a collection when its own collections name it or its production is in it. The choices are the collections of the plan's season and those of no season, not archived (`GET /api/programme-planning/plans/<id>/collections`).
-- **Not yet:** setting an entry's own collections from its page; until then they come from its production.
+- **Its own collections (1 December 2026).** On the entry page, "Collections" sets them from the same choices, replaced as a set (`PUT .../entries/<id>/collections`), checked on the statement so a collection of another season, an archived one or an unknown one is refused (`programme-planning.entry.collection`). Accepting puts the production in them (E4); from then they are the production's, shown read-only and changed on the production (`programme-planning.entry.production-owns`).
 
 ## As built: an entry's people, title search and company merges (30 November 2026)
 
