@@ -26,7 +26,7 @@ An accepted entry from Programme planning starts at Confirmed; every other engag
 
 **E3.** `confirmed` needs: for `visiting` and `act`, a linked production; for `hire`, at least one confirmed Spaces booking carrying the engagement's reference, or calls in a space when Spaces is off. Where `companies.agreements.required` is on, it also needs an accepted agreement.
 
-**E4.** The daily task moves `confirmed` to `completed` once the last of the production's performances, the engagement's calls and its hire bookings has ended. It opens a draft settlement where the deal type is not `none`, or moves the engagement straight to `settled` where it is, or where it has no accepted agreement (an act from a call needs none, E2), since there is nothing to settle.
+**E4.** The daily task moves `confirmed` to `completed` once the last of the production's performances, the engagement's calls and its hire bookings has ended. It opens a draft settlement where the deal type is not `none`, or moves the engagement straight to `settled` where it is, or where it has no accepted agreement (an act from a call needs none, E2), since there is nothing to settle. Each engagement completes in a unit of its own, so one that cannot settle stays `confirmed` and leaves the rest to complete.
 
 **E5.** Cancelling releases every open guest allocation (L5), withdraws any sent agreement, and leaves a held deposit for a person to return or keep (M3). A production linked to a cancelled engagement is not touched: cancelling a show is core's act.
 
