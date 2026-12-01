@@ -189,7 +189,7 @@ export async function answerRefund(refundId: string, answer: RefundAnswer): Prom
   else if (answer.state === 'pending') {
     if (refund.state === 'sent' && (refund.provider_ref || !answer.providerRef)) return
     view.add({ sql: "UPDATE payments_refunds SET state = 'sent', provider_ref = coalesce(provider_ref, ?), updated_at = ? WHERE id = ? AND state IN ('approved', 'sent')", params: [answer.providerRef ?? null, at, refund.id] })
-    if (refund.state === 'approved') view.audit({ action: 'state', record: ['payments.refund', refund.id], detail: { to: 'sent' } })
+    view.audit({ action: 'state', record: ['payments.refund', refund.id], detail: { to: 'sent' } })
   }
   else {
     const part = (await partOf(refund.part_id))!
