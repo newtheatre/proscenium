@@ -72,7 +72,7 @@ export class Clock extends DurableObject<Env> {
       const r = await handler(ctx, action)
       const wanted = action.expect ?? 'ok'
       const ok = wanted === 'ok' ? r.status >= 200 && r.status < 400 : r.status >= 400 && r.status < 500
-      return { at: started, person: action.person, kind: action.kind, ok, status: r.status, ms: r.ms, detail: r.detail }
+      return { at: started, person: action.person, kind: action.kind, ok, status: r.status, ms: r.ms, waited: (r as { waited?: number }).waited, detail: r.detail }
     }
     catch (error) {
       return { at: started, person: action.person, kind: action.kind, ok: false, status: 0, ms: Date.now() - started, detail: String(error).slice(0, 300) }

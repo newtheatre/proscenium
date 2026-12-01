@@ -59,10 +59,10 @@ function mergeCookies(current: string | null, set: string[]): string {
 }
 
 // The app's simulation mailer writes each message to the shared bucket, newest key last.
-async function latestCode(store: R2Bucket, email: string): Promise<string | undefined> {
+async function latestCode(store: R2Bucket, email: string, since: number): Promise<string | undefined> {
   const listed = await store.list({ prefix: `sim/mail/${email.toLowerCase()}/` })
   const newest = listed.objects.map(o => o.key).sort().at(-1)
-  if (!newest || Date.now() - Number(newest.split('/').at(-1)!.slice(0, 14)) > 120_000) return undefined
+  if (!newest || Number(newest.split('/').at(-1)!.slice(0, 14)) < since) return undefined
   const mail = await store.get(newest).then(o => o?.json<{ text?: string }>())
   return mail?.text?.match(/\b(\d{6})\b/)?.[1]
 }
@@ -70,16 +70,17 @@ async function latestCode(store: R2Bucket, email: string): Promise<string | unde
 // The instance uses Turnstile's always-pass test secret, which accepts any token.
 const TEST_TOKEN = 'XXXX.DUMMY.TOKEN.XXXX'
 
-async function signIn(ctx: Ctx, email: string): Promise<{ status: number, ms: number, detail?: string }> {
+async function signIn(ctx: Ctx, email: string): Promise<{ status: number, ms: number, waited?: number, detail?: string }> {
+  const since = Date.now()
   const asked = await call(ctx, 'POST', '/api/core/sign-in/email', { address: email }, { 'cf-turnstile-response': TEST_TOKEN })
   if (asked.status >= 300) return { status: asked.status, ms: asked.ms, detail: JSON.stringify(asked.json).slice(0, 300) }
-  for (let i = 0; i < 10; i++) {
-    const code = await latestCode(ctx.store, email)
+  for (let i = 0; i < 40; i++) {
+    const code = await latestCode(ctx.store, email, since)
     if (code) {
       const used = await call(ctx, 'POST', '/api/core/sign-in/code', { address: email, code })
-      return { status: used.status, ms: asked.ms + used.ms, detail: used.status >= 300 ? JSON.stringify(used.json).slice(0, 300) : undefined }
+      return { status: used.status, ms: asked.ms + used.ms, waited: Date.now() - since, detail: used.status >= 300 ? JSON.stringify(used.json).slice(0, 300) : undefined }
     }
-    await new Promise(r => setTimeout(r, 1000))
+    await new Promise(r => setTimeout(r, 3000))
   }
   return { status: 0, ms: asked.ms, detail: 'no sign-in email arrived' }
 }
