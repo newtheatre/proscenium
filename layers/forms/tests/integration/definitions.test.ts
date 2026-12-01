@@ -13,7 +13,7 @@ describe('starting a form', () => {
     const id = await form('Auditions')
     const { body } = await req('GET', `/api/forms/forms/${id}`)
     expect(body.form).toMatchObject({ slug: 'auditions', title: 'Auditions', status: 'draft', mode: 'submission', liveVersion: null })
-    expect(body.draft).toMatchObject({ editRevision: 0, editedBy: 'Ada Author', definition: { format: 1, pages: [{ id: 'page-1', items: [] }] } })
+    expect(body.draft).toMatchObject({ editRevision: 0, editedBy: 'Ada Author', definition: { format: 1, pages: [{ id: 'page-1', items: [{ kind: 'respondent', id: 'respondent' }] }] } })
     expect(body.versions).toEqual([])
   })
 
@@ -38,7 +38,8 @@ describe('saving the draft', () => {
     const id = await form()
     expect(await save(id, definition(question('name')))).toBe(1)
     const { body } = await req('GET', `/api/forms/forms/${id}`)
-    expect(body.draft.definition.pages[0].items[0]).toMatchObject({ id: 'name', key: 'name' })
+    // The form records who answers, so the builder is sent the respondent item first (respondent.ts).
+    expect(body.draft.definition.pages[0].items).toMatchObject([{ kind: 'respondent', id: 'respondent' }, { id: 'name', key: 'name' }])
     expect(body.draft.editRevision).toBe(1)
   })
 
@@ -51,7 +52,7 @@ describe('saving the draft', () => {
     expect(late.status).toBe(409)
     expect(late.body.code).toBe('forms.draft.stale')
     expect(late.body.reason).toContain('Bo Builder')
-    expect((await req('GET', `/api/forms/forms/${id}`)).body.draft.definition.pages[0].items[0].id).toBe('name')
+    expect((await req('GET', `/api/forms/forms/${id}`)).body.draft.definition.pages[0].items[1].id).toBe('name')
   })
 
   it('refuses a definition that does not match the format, and one over a limit', async () => {

@@ -62,7 +62,7 @@ One row per form.
 | `mode` | text, check `submission` or `record` | Internal | Kept |
 | `status` | text, check `draft`, `live`, `paused`, `closed`, `archived` | Internal | Kept |
 | `live_version_id` | text, references forms\_versions, null until first publish | Internal | Kept |
-| `anonymous` | integer boolean, not null, default 0; fixed after first publish | Internal | Kept |
+| `anonymous` | integer boolean, not null, default 0; fixed after first publish. The builder shows it the other way up, as "Record who answers", and a form that records who answers asks a guest's address by its respondent item ([part 15](15-changes-2026-12-01.md)) | Internal | Kept |
 | `retention_days` | integer, null means the module default | Internal | Kept |
 | `retention_declined_days` | integer, null means same as `retention_days` | Internal | Kept |
 | `template_key` | text, null; the template it began from | Internal | Kept |
@@ -151,7 +151,7 @@ One row per response. The id is made by the client before the first save, so a r
 | `subject_type`, `subject_id` | text, null; the record this response is about | Internal | Kept |
 | realm | text, check audience or members; the side the response was answered on, fixed when it is created. The registry reads the row's realm from this column | Internal | Kept |
 | `person_id` | text, references core.account; null for an anonymous form or a response made while signed out | Personal | Set to null |
-| respondent\_email | text, null; the address given by a respondent who is not signed in, declared with the email subject. Forms writes it only when there is no account, and adds no check constraint: foundations withdrew the rule that a row never carries both, and where both are present the account wins | Personal | Set to null |
+| respondent\_email | text, null; the address given by a respondent who is not signed in, as the answer to the form's respondent item ([part 15](15-changes-2026-12-01.md)), declared with the email subject. Forms writes it only when there is no account, and adds no check constraint: foundations withdrew the rule that a row never carries both, and where both are present the account wins | Personal | Set to null |
 | `entered_by` | text, references a person; set when staff answer on someone's behalf | Personal | Set to the anonymised person |
 | `state` | text, check `draft`, `awaiting_payment`, `submitted`, `withdrawn` | Internal | Kept |
 | `stage_key` | text, null until submitted; the workflow stage | Internal | Kept |

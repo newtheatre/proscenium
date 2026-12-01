@@ -21,11 +21,12 @@ interface Open {
   remedy?: string
   definition: Definition | null
   today: string | null
-  asksEmail: boolean
+  /** Signed out on a form that records who answers: asked for their address by the form's respondent item. */
+  guest: boolean
   draft: { responseId: string, answers: Answers, pageId: string | null } | null
   about: { slot: string, label: string, name: string | null } | null
 }
-interface Kept { responseId: string, answers: Answers, pageId: string | null, email: string, at: number }
+interface Kept { responseId: string, answers: Answers, pageId: string | null, at: number }
 
 definePageMeta({ key: 'forms-answer' })
 const { t } = useT()
@@ -52,9 +53,6 @@ const responseId = ref(form.value.draft?.responseId ?? newResponseId())
 provideFormsUploads(slug, responseId, place)
 const answers = ref<Answers>(form.value.draft?.answers ?? {})
 const pageId = ref<string | null>(form.value.draft?.pageId ?? null)
-const email = ref('')
-const emailError = ref<string>()
-const emailBox = useTemplateRef<HTMLElement>('emailBox')
 const challenge = ref('')
 const failure = ref<{ reason: string, remedy?: string } | null>(null)
 const reference = ref('')
@@ -76,7 +74,6 @@ onMounted(() => {
     responseId.value = kept.responseId
     answers.value = kept.answers
     pageId.value = kept.pageId
-    email.value = kept.email
   }
   catch {
     // Storage is off or what it holds is not ours: start afresh.
@@ -88,7 +85,7 @@ async function keep() {
   if (reference.value) return
   if (keeping.value === 'device') {
     try {
-      localStorage.setItem(storageKey.value, JSON.stringify({ responseId: responseId.value, answers: answers.value, pageId: pageId.value, email: email.value, at: Date.now() } satisfies Kept))
+      localStorage.setItem(storageKey.value, JSON.stringify({ responseId: responseId.value, answers: answers.value, pageId: pageId.value, at: Date.now() } satisfies Kept))
     }
     catch {
       // Storage is full or off: the answers stay on the page.
@@ -106,29 +103,20 @@ async function keep() {
     saved.value = 'failed'
   }
 }
-watch([answers, pageId, email], () => {
+watch([answers, pageId], () => {
   clearTimeout(timer)
   timer = setTimeout(keep, 1200) // not-policy: a pause in typing
 }, { deep: true })
 onBeforeUnmount(() => clearTimeout(timer))
 
 // ---- sending ----
-/** The address is asked for beside the form, so it is checked with each page rather than only at the end. */
-function emailGiven(): boolean {
-  emailError.value = undefined
-  if (!form.value.asksEmail || /^\S+@\S+\.\S+$/.test(email.value.trim())) return true
-  emailError.value = t('forms.screens.answer.email-needed')
-  nextTick(() => emailBox.value?.querySelector('input')?.focus())
-  return false
-}
 async function send(kept: Answers): Promise<boolean> {
   failure.value = null
-  if (!emailGiven()) return false
   clearTimeout(timer)
   try {
     const sent = await $api<{ reference: string, marking: ShownMarking | null }>(`/api/forms/open/${encodeURIComponent(slug.value)}/responses${at.value}` as string, {
       method: 'POST',
-      body: { responseId: responseId.value, answers: kept, ...(form.value.asksEmail ? { email: email.value.trim() } : {}) },
+      body: { responseId: responseId.value, answers: kept },
       headers: challenge.value ? { 'cf-turnstile-response': challenge.value } : {},
     })
     reference.value = sent.reference
@@ -144,7 +132,6 @@ async function send(kept: Answers): Promise<boolean> {
   catch (e) {
     const refusal = toRefusal(e)
     failure.value = { reason: refusal.reason, remedy: refusal.remedy }
-    if (refusal.fields?.email) emailError.value = refusal.reason
     // The form closed or filled while they were answering: show the page as it now stands.
     if (refusal.code.startsWith('forms.link.')) await refresh()
     return false
@@ -203,23 +190,6 @@ async function send(kept: Answers): Promise<boolean> {
           {{ t('forms.screens.answer.closes', { when: dateTime(form.closesAt) }) }}
         </template>
       </p>
-      <div
-        v-if="form.asksEmail && !reference"
-        ref="emailBox"
-      >
-        <UFormField
-          :label="t('forms.screens.answer.email')"
-          :help="t('forms.screens.answer.email-help')"
-          :error="emailError"
-          required
-        >
-          <UInput
-            v-model="email"
-            type="email"
-            autocomplete="email"
-          />
-        </UFormField>
-      </div>
       <UAlert
         v-if="failure"
         color="error"
@@ -231,9 +201,8 @@ async function send(kept: Answers): Promise<boolean> {
       <FormsFill
         v-model="answers"
         :definition="form.definition"
-        :context="{ today: form.today ?? '' }"
+        :context="{ today: form.today ?? '', guest: form.guest }"
         :send="send"
-        :check="emailGiven"
         :start="pageId"
         @page="pageId = $event"
       >

@@ -2,7 +2,7 @@
 <script setup lang="ts">
 import { find } from '../../shared/builder/edit'
 import { FORM_BUILDER, useFormBuilder, type BuilderData } from '../composables/useFormBuilder'
-import { questionsOf, type Answers } from '../../shared/engine'
+import { questionsOf, withRespondent, type Answers } from '../../shared/engine'
 
 const props = defineProps<{ data: BuilderData }>()
 const emit = defineEmits<{ changed: [] }>()
@@ -10,13 +10,18 @@ const { t } = useT()
 const toast = useToast()
 const { $api } = useNuxtApp()
 const { toRefusal } = useRefusal()
-const builder = useFormBuilder(props.data, () => props.data.fields)
+const asksWho = () => props.data.form.mode === 'submission' && !props.data.form.anonymous
+const builder = useFormBuilder(props.data, () => props.data.fields, asksWho)
 provide(FORM_BUILDER, builder)
 const form = computed(() => props.data.form)
+// Switching "Record who answers" puts the respondent item on the draft, or takes it away.
+watch(asksWho, asks => builder.apply(withRespondent(builder.definition.value, asks)))
 
 const view = ref<'build' | 'preview'>('build')
 const width = ref<'phone' | 'desktop'>('desktop')
 const answers = ref<Answers>({})
+// The preview answers as somebody signed out, who is asked their address; switched off, as somebody signed in.
+const guest = ref(true)
 const fill = useTemplateRef<{ restart: () => void }>('fill')
 const publishing = ref(false)
 const json = ref(false)
@@ -24,6 +29,7 @@ const settings = ref(false)
 const sharing = ref(false)
 const stages = ref(false)
 const templating = ref(false)
+provide(FORMS_SETTINGS, () => { settings.value = true })
 
 // Beside the canvas on a laptop; a panel that slides over it on anything narrower.
 const wide = useScreenQuery('(min-width: 1280px)')
@@ -320,6 +326,12 @@ const reload = () => window.location.reload()
           :aria-label="t('forms.screens.preview.width')"
           @update:model-value="$event && (width = $event as 'phone' | 'desktop')"
         />
+        <USwitch
+          v-if="asksWho()"
+          v-model="guest"
+          size="sm"
+          :label="t('forms.screens.preview.signed-out')"
+        />
         <UButton
           :label="t('forms.screens.preview.restart')"
           icon="i-lucide-rotate-ccw"
@@ -340,7 +352,7 @@ const reload = () => window.location.reload()
           ref="fill"
           v-model="answers"
           :definition="builder.definition.value"
-          :context="{ today: data.today ?? '2000-01-01' }"
+          :context="{ today: data.today ?? '2000-01-01', guest: asksWho() && guest }"
         >
           <template #ended>
             <UButton
