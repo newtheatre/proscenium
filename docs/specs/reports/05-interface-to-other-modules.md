@@ -31,7 +31,7 @@ defineModule({
 | `filters on core.measure` | contract change | Each figure declares the keys it honours as a filter in its manifest entry; core refuses any other (R3-27). Every contributing spec is affected, and a figure that declares none simply cannot be filtered |
 | `core.measures.read-budget` | setting, advanced group | How long one read may take. Proposed 10 seconds, the same on a page and in a job |
 | Shared breakdowns | core | Answered from core's tables: performance, production, season, collection (Festival-ready's collections), venue, space, day, week, month, committee year |
-| `core.room-use`, `core.performances-count`, `core.capacity-scheduled` | core's own figures | Room use from the occupancy read (story C-65), agreed with Programme planning |
+| `core.performances-count`, `core.capacity-scheduled` | core's own figures | Counts from core's own tables. Room use is Spaces' own figure, `spaces.room-use`, booked time over open time |
 
 ## The figures each module contributes
 
@@ -66,9 +66,9 @@ The first contributors to `core.person-measure`. Each is the module's own story;
 
 | Figure | Module | Unit and combine | Ability (privileged, audit read) | Purpose key | Story |
 | --- | --- | --- | --- | --- | --- |
-| `front-of-house.minutes-worked` | Front of house | minutes, sum | `front-of-house.rota.view-people` | `front-of-house.volunteer-recognition` | FH-54 |
-| `front-of-house.shifts-worked` | Front of house | count, sum | `front-of-house.rota.view-people` | `front-of-house.volunteer-recognition` | FH-54 |
-| `rehearsals.person-hours-attended` | Rehearsals | minutes, sum | the module's own | `rehearsals.attendance-record` | Numbered by Rehearsals |
+| `front-of-house.minutes-worked` | Front of house | minutes, sum | `front-of-house.person-hours.read` | `front-of-house.assignments` | FH-54 |
+| `front-of-house.shifts-worked` | Front of house | count, sum | `front-of-house.person-hours.read` | `front-of-house.assignments` | FH-54 |
+| `rehearsals.person-hours-attended` | Rehearsals | minutes, sum | `rehearsals.person-hours.read` | `rehearsals.calls` | Numbered by Rehearsals |
 
 The ability and purpose names are proposals for those specs to confirm. Training, Membership and Productions may contribute later (hours trained, roles held), each meeting the point's entry rule in tab 2: members-side, no special-category data, a purpose in the privacy record.
 

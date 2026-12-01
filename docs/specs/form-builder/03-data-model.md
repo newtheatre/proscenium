@@ -320,8 +320,8 @@ The tables above give a class and an erasure behaviour per column. The registry 
 | `forms_responses` | By row, from its `realm` column | `person_id` with `unlinked: 'staff'`, or the email subject on `respondent_email` | No | The form's `retention_days`, counted from `retention_due_at` |
 | `forms_response_drafts` | As its response | Through `forms_responses` | No | `forms.drafts.keep-for` |
 | `forms_answers` | As its response | Through `forms_responses` | Yes, with erasable value columns | With its response |
-| `forms_stage_history`, `forms_messages` | As its response | Through `forms_responses`; `actor_id` and `author_id` are actors, merged by alias | Yes, with erasable free text | With its response |
-| `forms_review_assignments`, `forms_reviews` | operational | Through `forms_responses` for the submitter; `reviewer_id` is an actor | `forms_reviews` only | With its response |
+| `forms_stage_history`, `forms_stage_notes` | As its response | Through `forms_responses`; `actor_id` and `author_id` are actors, merged by alias | Yes, with erasable free text | With its response |
+| `forms_review_assignments` | operational | Through `forms_responses` for the submitter; `reviewer_id` is an actor | `forms_review_assignments` only | With its response |
 | `forms_participation` | By row, as the response it stands for | `person_id` | No | Deleted when the placement ends |
 | `forms_action_runs` | operational | Through `forms_responses` | No | With its response |
 | `forms_response_authors` (later) | As its response | `person_id` | No | Deleted on submission |
@@ -370,8 +370,7 @@ Foundations amended the id format on 16 November 2026: every id is a prefix, an 
 | `forms_responses` | `fres` | No |
 | `forms_stage_history` | `fstg` | No |
 | `forms_review_assignments` | `fasg` | No |
-| `forms_reviews` | `frev` | No |
-| `forms_messages` | `fmsg` | No |
+| `forms_stage_notes` | `fsn` | No |
 | `forms_action_runs` | `frun` | No |
 | `forms_templates` | `ftpl` | No |
 | forms\_response\_authors (after the first release) | fcoa | No |

@@ -57,7 +57,7 @@ Thirteen tables, all prefixed `core_`. None holds a theatre's content; they hold
 | --- | --- |
 | `id` |  |
 | `kind` | `job`, `listener` or `task` |
-| `name` | The manifest name, for example `box-office.send-tickets` |
+| `name` | The manifest name, for example `box-office.cancel-order` |
 | `module_id` | So a module's jobs stop being run when it is switched off |
 | `lane` | `prompt` or `bulk` |
 | `payload` | JSON, ids only |

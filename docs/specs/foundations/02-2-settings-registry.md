@@ -158,7 +158,7 @@ settingPages: {
 | `screen` | The address of a bespoke screen that manages the group. The group is then left off every generated page. One setting may carry `screen` where only part of a group is bespoke |
 | `change` | The ability for the whole group. A setting may still name its own |
 
-A page is declared once in `settingPages`, which also makes its navigation entry (in place of the generated `core.site-settings` and `<module>.settings` entries); its `group` is one of the navigation groups of its place.
+A page is declared once in `settingPages`, which also makes its navigation entry, `<page>-settings`; its `group` is one of the navigation groups of its place.
 
 Rules, each held by a check at declaration and in the conformance run:
 

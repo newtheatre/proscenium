@@ -29,7 +29,7 @@ Reports puts figures from several modules side by side, keeps copies, sends them
 
 | Module | Assumed |
 | --- | --- |
-| Core | Declares `core.measure` and `readMeasure`; answers the shared breakdowns (performance, production, season, collection, venue, space, day, week, month, committee year) from its own tables; contributes `core.room-use` from the occupancy read (story C-65, agreed with Programme planning); `core.organisation.year-end` gives the committee year; files in R2 through a server file slot; `notify()` for schedule emails |
+| Core | Declares `core.measure` and `readMeasure`; answers the shared breakdowns (performance, production, season, collection, venue, space, day, week, month, committee year) from its own tables; `core.organisation.year-end` gives the committee year; files in R2 through a server file slot; `notify()` for schedule emails |
 | Box office | Contributes tickets sold, comps, admitted, capacity, gross, refunds, net and net of VAT, by performance and ticket type |
 | Payments and Finance | Finance contributes income by account kind from sealed postings, by production and performance |
 | Front of house | Contributes shifts filled, hours worked, no-shows and incidents by kind |
