@@ -6,6 +6,7 @@ const { t } = useT()
 const dates = useDates()
 const { $api } = useNuxtApp()
 const toast = useToast()
+const { offer } = useUndo()
 const { toRefusal, phrase } = useRefusal()
 
 interface Added { id: string, firstDate: string, lastDate: string, from: string | null, until: string | null, level: 'busy' | 'maybe', reason: string | null }
@@ -21,8 +22,11 @@ function when(e: Added): string {
 
 async function remove(id: string) {
   try {
-    await $api(`/api/availability/on-behalf/${id}`, { method: 'DELETE', body: {} })
-    toast.add({ title: t('availability.mine.entry-removed'), color: 'success' })
+    const { restore } = await $api<{ restore: Record<string, unknown> }>(`/api/availability/on-behalf/${id}`, { method: 'DELETE', body: {} })
+    offer(t('availability.mine.entry-removed'), async () => {
+      await $api('/api/availability/on-behalf/restore', { method: 'POST', body: restore })
+      await refresh()
+    })
     await refresh()
   }
   catch (e) {

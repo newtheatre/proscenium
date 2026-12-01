@@ -219,6 +219,28 @@ export async function runScheduler(at = nowMs()): Promise<string[]> {
   return queued
 }
 
+/** A job that stops the Worker on every attempt never reaches fail(), so the sweep ends it once its attempts are spent. */
+async function endSpentJobs(at: number, startedBefore: number): Promise<void> {
+  const { env } = useContext()
+  const spent = (await env.DB.prepare("SELECT id, name FROM core_jobs WHERE state = 'running' AND started_at < ? AND attempts >= max_attempts LIMIT 100").bind(startedBefore).all<{ id: string, name: string }>()).results // not-policy: a batch per minute
+  if (!spent.length) return
+  const ids = JSON.stringify(spent.map(j => j.id))
+  const unit = createUnit()
+  unit.add({ sql: "UPDATE core_jobs SET state = 'dead', finished_at = ?1, last_error = 'Stopped without finishing on every attempt' WHERE id IN (SELECT value FROM json_each(?2)) AND state = 'running'", params: [at, ids] })
+    .expect(spent.length, { code: 'core.job.lost', reason: 'A spent job finished while the sweep ended it.' })
+  unit.add({ sql: "UPDATE core_task_runs SET finished_at = ?1, outcome = 'failed' WHERE job_id IN (SELECT value FROM json_each(?2)) AND finished_at IS NULL", params: [at, ids] })
+  unit.announce('core.job.died', spent.map(j => ({ payload: { jobId: j.id, name: j.name } })))
+  try {
+    await unit.commit()
+  }
+  catch (error) {
+    // One finished meanwhile: the next minute's sweep ends the rest, and none is announced wrongly.
+    if (isRefusal(error) && error.code === 'core.job.lost') return
+    throw error
+  }
+  for (const j of spent) log.error('core.jobs.died', { jobId: j.id, job: j.name, error: 'Stopped without finishing on every attempt' })
+}
+
 /**
  * Recovers what a lost message or a crashed run left behind: a job running for longer than the
  * timeout goes back to the queue, and a queued job overdue by more than a minute is sent again.
@@ -226,7 +248,8 @@ export async function runScheduler(at = nowMs()): Promise<string[]> {
 export async function sweepJobs(at = nowMs()): Promise<{ reset: number, resent: number }> {
   const { env } = useContext()
   const timeout = await useSetting('core.jobs.timeout') as number
-  const reset = await env.DB.prepare("UPDATE core_jobs SET state = 'queued', run_after = ?, last_error = 'Stopped without finishing; queued again' WHERE state = 'running' AND started_at < ?").bind(at, at - timeout * 1000).run() // not-policy: seconds to milliseconds // outside-unit: the job runner's own bookkeeping
+  await endSpentJobs(at, at - timeout * 1000) // not-policy: seconds to milliseconds
+  const reset = await env.DB.prepare("UPDATE core_jobs SET state = 'queued', run_after = ?, last_error = 'Stopped without finishing; queued again' WHERE state = 'running' AND started_at < ? AND attempts < max_attempts").bind(at, at - timeout * 1000).run() // not-policy: seconds to milliseconds // outside-unit: the job runner's own bookkeeping
   const overdue = await env.DB.prepare("SELECT id, lane, module_id FROM core_jobs WHERE state = 'queued' AND run_after <= ? ORDER BY run_after LIMIT 100").bind(at - MINUTE).all<{ id: string, lane: Lane, module_id: string | null }>() // not-policy: a batch per minute
   const on = await enabledModules()
   const messages = overdue.results.filter(j => !j.module_id || on.has(j.module_id)).map(j => ({ jobId: j.id, lane: j.lane }))

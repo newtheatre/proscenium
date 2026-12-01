@@ -70,6 +70,16 @@ async function recipientsOf(entryId: string): Promise<{ accountId: string, name:
     ORDER BY lower(a.name), a.id`, entryId)
 }
 
+/** U2: how many people the given accepted entries' notices reach, each person once, as recipientsOf counts them. */
+export async function peopleToTell(entryIds: string[]): Promise<number> {
+  if (!entryIds.length) return 0
+  const row = await first<{ n: number }>(`SELECT count(*) AS n FROM core_accounts a WHERE a.anonymised_at IS NULL AND a.id IN (
+      SELECT e.applicant_account_id FROM programme_planning_entries e WHERE e.state = 'accepted' AND e.id IN (SELECT value FROM json_each(?1))
+      UNION SELECT ep.account_id FROM programme_planning_entry_people ep JOIN programme_planning_entries e ON e.id = ep.entry_id
+        WHERE e.state = 'accepted' AND ep.entry_id IN (SELECT value FROM json_each(?1)) AND ep.role = 'contact' AND ep.told = 1 AND ${inUse('ep')})`, JSON.stringify(entryIds))
+  return row?.n ?? 0
+}
+
 /** N1, N3: every accepted entry of the plan owed a notice, with what it would say. */
 export async function dueNotices(planId: string): Promise<DueNotice[]> {
   const slots = await slotsOf(planId)

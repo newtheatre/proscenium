@@ -41,6 +41,16 @@ async function twoAccounts() {
 const mergeOf = async (mergedAccountId: string) => (await rows<{ id: string, completed_at: number | null }>('SELECT id, completed_at FROM core_account_merges WHERE merged_account_id = ?', mergedAccountId))[0]!
 
 describe('stage two of a merge', () => {
+  it('completes when both accounts hold a row a person has once per account, such as a calendar feed address', async () => {
+    const { admin, survivorId, mergedAccountId } = await twoAccounts()
+    for (const a of [survivorId, mergedAccountId])
+      await env.DB.prepare('INSERT INTO calendar_feed_tokens (account_id, token_hash, generation, created_at) VALUES (?, ?, 1, 0)').bind(a, `hash-${a}`).run()
+    expect((await admin.browser.post('/api/core/accounts/merge', { survivorId, mergedAccountId })).status).toBe(200)
+    await deliver()
+    expect((await mergeOf(mergedAccountId)).completed_at).not.toBeNull()
+    expect(await rows('SELECT count(*) AS n FROM calendar_feed_tokens WHERE account_id IN (?, ?)', survivorId, mergedAccountId)).toEqual([{ n: 2 }])
+  })
+
   it('moves another module\'s rows in the background; readers find them through the scope meanwhile', async () => {
     const { admin, survivorId, mergedAccountId } = await twoAccounts()
     const till = await tillSession(mergedAccountId)

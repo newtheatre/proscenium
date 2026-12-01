@@ -3,9 +3,10 @@
 // feedback; and the four level figures on core.measure, answered for today only.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { changeSetting, createUnit, newId, setClock } from '#kit'
-import type { MeasureQuery } from '#kit'
+import type { Actor, MeasureQuery } from '#kit'
 import { resetRateLimits } from '#kit/ratelimit'
 import { env, inContext, person, server, setModule } from '../../../../tests/integration/helpers'
+import { members } from '../../../../tests/fixtures/modules/seats/server/contributions/core.requirement/seats'
 import bodiesPost from '../../server/api/governance/bodies/index.post'
 import postsPost from '../../server/api/governance/bodies/[id]/posts.post'
 import termsPost from '../../server/api/governance/posts/[id]/terms.post'
@@ -79,8 +80,8 @@ async function feedbackRow(state: 'new' | 'acknowledged' | 'done'): Promise<void
 }
 
 /** How many a health sentence counts: "One post ..." or "3 posts ...", nought when all is well. */
-async function counted(check: { check: () => Promise<{ state: string, sentence: string }> }): Promise<number> {
-  const r = await inContext(() => check.check())
+async function counted(check: { check: () => Promise<{ state: string, sentence: string }> }, actor?: Actor): Promise<number> {
+  const r = await inContext(() => check.check(), actor)
   return r.state === 'ok' ? 0 : r.sentence.startsWith('One') ? 1 : Number.parseInt(r.sentence)
 }
 const today = (by: MeasureQuery['by'] = []): MeasureQuery => ({ from: '2026-08-01', to: '2026-08-01', by })
@@ -147,6 +148,20 @@ describe('health (GV-20)', () => {
     expect(await counted(unmetHealth)).toBe(before)
     setClock(AUG_1 + 2 * DAY)
     expect(await counted(unmetHealth)).toBe(before + 1)
+  })
+
+  it('counts a holder only when the person looking may ask about them', async () => {
+    const seat = await post(await body(), { seats: 2 })
+    const member = await account('Member')
+    members.add(member)
+    await record(seat, member)
+    await record(seat, await account('Lapsed'))
+    const looker = person(['seats.members.look-up'])
+    const other = person(['governance.term.view'])
+    const [lookerBefore, otherBefore] = [await counted(unmetHealth, looker), await counted(unmetHealth, other)]
+    await env.DB.prepare('UPDATE governance_posts SET requirements = ? WHERE id = ?').bind(JSON.stringify(['seats:member']), seat).run()
+    expect(await counted(unmetHealth, looker)).toBe(lookerBefore + 1)
+    expect(await counted(unmetHealth, other)).toBe(otherBefore)
   })
 })
 
