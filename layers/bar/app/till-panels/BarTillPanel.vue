@@ -35,7 +35,7 @@ interface Category { id: string, name: string, colour: string | null, parentId?:
 // asks only whether ID was checked, and a refusal says nothing of its scope.
 // `priceListStandard`, `priceListRestricted` and `priceListAllowed` say which list the till sells from
 // and whether this seller may; `ageCheck.minimumAge` is the legal age, where the server sends it.
-interface Menu { outletId: string, outlet: string, priceListId: string, priceList: string, priceListStandard?: boolean, priceListRestricted?: boolean, priceListAllowed?: boolean, tillLayout?: 'chips' | 'folders' | 'rail', favourites?: string[], allergenStatement?: string | null, categories: Category[], groups?: Group[], ageCheck: { enabled: boolean, challengeAge: number, minimumAge?: number, description: boolean, idTypes?: string[], refusalScope?: boolean }, seller?: SellerVerdict, discount?: { allowed: boolean, maxPercent: number } }
+interface Menu { outletId: string, outlet: string, priceListId: string, priceList: string, priceListStandard?: boolean, priceListRestricted?: boolean, priceListAllowed?: boolean, tillLayout?: 'chips' | 'folders' | 'rail', favourites?: string[], allergenStatement?: string | null, categories: Category[], groups?: Group[], stock?: Record<string, 'low' | 'out'>, ageCheck: { enabled: boolean, challengeAge: number, minimumAge?: number, description: boolean, idTypes?: string[], refusalScope?: boolean }, seller?: SellerVerdict, discount?: { allowed: boolean, maxPercent: number } }
 /** A product as one tile: its sizes, cheapest first as the server lists them. */
 interface Tile { key: string, productId: string, name: string, items: Item[], ageRestricted: boolean, fromMinor: number, choices: boolean, colour: string | null }
 interface Outlet { id: string, name: string, kind: string }
@@ -486,6 +486,13 @@ const tiles = (c: Category): Tile[] => {
 const inSale = (tile: Tile) => lines.value.reduce((n, l) => n + (l.item.productId === tile.productId ? l.quantity : 0), 0)
 const sizing = ref<Tile | null>(null)
 /** A product that is age-restricted in every size cannot be added while a refusal stands. */
+// Low or Out as a word (BAR-38): out when no size can be made from the stock here, low when any is short.
+// Stock never stops a sale, so the tile stays pressable.
+function stockOf(tile: Tile): 'low' | 'out' | null {
+  const states = tile.items.map(i => menu.value?.stock?.[i.variantId])
+  if (states.every(s => s === 'out')) return 'out'
+  return states.some(Boolean) ? 'low' : null
+}
 const barred = (tile: Tile) => !!refused.value && tile.items.every(i => i.ageRestricted)
 
 // The choice window. The usual choice is picked already, so the common order is one more press.
@@ -881,6 +888,11 @@ watch([avoid, refused], keep, { deep: true })
                 />{{ t('bar.desk.refused.tile') }}
               </span>
               <template v-else>
+                <span
+                  v-if="stockOf(tile)"
+                  class="shrink-0 text-xs font-semibold"
+                  :class="stockOf(tile) === 'out' ? 'text-error' : 'text-warning'"
+                >{{ stockOf(tile) === 'out' ? t('bar.desk.stock.out') : t('bar.desk.stock.low') }}</span>
                 <UIcon
                   v-if="tile.items.length > 1 || tile.choices"
                   name="i-lucide-ellipsis"

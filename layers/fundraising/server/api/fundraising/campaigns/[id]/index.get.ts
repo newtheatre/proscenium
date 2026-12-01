@@ -3,8 +3,9 @@
 import { getRouterParam } from 'h3'
 import { can, defineRoute, useSetting } from '#kit'
 import { requireCampaign } from '../../../../campaigns'
+import { campaignRecord } from '../../../../campaign-access'
 
-export default defineRoute({ ability: 'fundraising.campaign.manage', rateLimit: 'default' }, async (event, { actor }) => {
+export default defineRoute({ ability: 'fundraising.campaign.manage', record: campaignRecord, rateLimit: 'default' }, async (event, { actor }) => {
   const campaign = await requireCampaign(getRouterParam(event, 'id')!)
   return {
     campaign,
