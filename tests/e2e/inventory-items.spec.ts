@@ -1,6 +1,6 @@
 // Inventory's catalogue in a real browser (S1 to S3; INV-10, INV-14 to INV-16): an item added from
-// the form gets its tag and shows in the list, its page answers where it is and what it needs, and
-// it moves to another store. Each screen has no accessibility violations.
+// the form with a photo gets its tag and shows in the list, its page shows the photo and where it is,
+// and it moves to another store. Each screen has no accessibility violations.
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
@@ -15,6 +15,7 @@ const lead = {
 }
 const as = (actor: object) => ({ extraHTTPHeaders: { 'x-test-actor': JSON.stringify(actor) } })
 const stamp = Date.now() % 1_000_000
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
 const write = (api: APIRequestContext, path: string, data: object) => api.post(path, { data, headers: { 'idempotency-key': `e2e-${path}-${stamp}-${JSON.stringify(data)}` } })
 
 test.beforeAll(async ({ playwright }) => {
@@ -45,24 +46,27 @@ async function choose(page: Page, label: string, option: string) {
 
 test.describe.configure({ mode: 'serial' })
 
-test('an item added from the form gets its tag and shows in the list', async ({ page }) => {
+test('an item added from the form with a photo gets its tag and shows in the list', async ({ page }) => {
   await visit(page, '/console/inventory/items/new')
   await expect(page.getByRole('heading', { name: 'Add item', level: 1 })).toBeVisible()
   await noViolations(page)
   await choose(page, 'Category', `Lanterns ${stamp}`)
   await page.getByLabel('Name', { exact: true }).fill(`Fresnel ${stamp}`)
   await choose(page, 'Home', `Lantern store ${stamp}`)
+  await page.locator('input[type=file]').setInputFiles({ name: 'front.png', mimeType: 'image/png', buffer: PNG })
+  await expect(page.getByText('front.png')).toBeVisible()
   await page.getByRole('button', { name: 'Add item' }).last().click()
   await expect(page).toHaveURL(/\/console\/inventory$/)
   await expect(page.getByText(`Fresnel ${stamp}`).first()).toBeVisible()
   await noViolations(page)
 })
 
-test('the item page says where it is, and it moves to another store', async ({ page }) => {
+test('the item page shows its photo and where it is, and it moves to another store', async ({ page }) => {
   await visit(page, '/console/inventory')
   await page.getByText(`Fresnel ${stamp}`).first().click()
   await expect(page.getByRole('heading', { level: 1 })).toContainText(`Fresnel ${stamp}`)
   await expect(page.getByText(`Lantern store ${stamp}`).first()).toBeVisible()
+  await expect(page.getByRole('list', { name: 'Photos' }).getByRole('listitem')).toHaveCount(1)
   await noViolations(page)
   await page.getByRole('button', { name: /^More actions/ }).click()
   await page.getByRole('menuitem', { name: 'Move' }).click()

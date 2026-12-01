@@ -15,8 +15,9 @@ export interface FormField {
   label: string
   /** date holds "2027-09-01"; daterange { start, end } of those; datetime an instant in milliseconds, entered in
    *  the theatre's time zone; money an amount in the currency's minor unit (pence); requirements a list
-   *  of requirement references, chosen from `options`. */
-  kind: 'text' | 'email' | 'textarea' | 'number' | 'money' | 'date' | 'daterange' | 'datetime' | 'select' | 'checkbox' | 'radio' | 'ticks' | 'requirements'
+   *  of requirement references, chosen from `options`; files the File objects chosen, which the form's
+   *  `submit` sends once the record exists. */
+  kind: 'text' | 'email' | 'textarea' | 'number' | 'money' | 'date' | 'daterange' | 'datetime' | 'select' | 'checkbox' | 'radio' | 'ticks' | 'requirements' | 'files'
   help?: string
   optional?: boolean
   placeholder?: string
@@ -32,6 +33,8 @@ export interface FormField {
   showIf?: (values: Record<string, any>) => boolean
   /** radio and ticks: the question is the heading of its part of a long form, drawn at heading size. */
   heading?: boolean
+  /** files only: the media types the picker offers, as an input's `accept`. */
+  accept?: string
   /** Starts a new part of a long form: a divider, then this heading, above the field. */
   section?: string
   /** Sits beside the next field: only when the two are one thought (start and end). */
@@ -495,6 +498,14 @@ useLeaveGuard(() => dirty.value && !saved.value)
                   v-else-if="g.kind === 'requirements'"
                   v-model="state[g.name]"
                   :choices="(g.options ?? []).map(o => ({ value: String(o.value), label: o.label }))"
+                />
+                <UFileUpload
+                  v-else-if="g.kind === 'files'"
+                  v-model="state[g.name]"
+                  multiple
+                  :accept="g.accept"
+                  :label="g.placeholder"
+                  layout="list"
                 />
                 <UCheckbox
                   v-else-if="g.kind === 'checkbox'"
