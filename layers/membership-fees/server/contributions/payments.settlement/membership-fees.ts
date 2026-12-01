@@ -41,6 +41,12 @@ export default {
     return [{ account: INCOME, amountMinor: refund.amountMinor }]
   },
 
+  // The member whose fee it was.
+  async payer(record: string) {
+    const member = await first<{ account_id: string }>('SELECT m.account_id FROM membership_fees_charges c JOIN membership_memberships m ON m.id = c.membership_id WHERE c.id = ?', record)
+    return member ? { accountId: member.account_id } : null
+  },
+
   // The payment did not complete: the charge stays open, with no payment, so "Pay now" or the till opens a fresh one.
   release(unit: UnitView, part: Part) {
     unit.add({ sql: "UPDATE membership_fees_charges SET intent_id = NULL, channel = NULL, updated_at = ? WHERE id = ? AND state = 'open' AND intent_id = ?", params: [nowMs(), part.record, part.intentId] })

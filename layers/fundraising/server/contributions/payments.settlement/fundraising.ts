@@ -48,4 +48,12 @@ export default {
     const row = await first<{ reference: string | null, donor: string | null }>('SELECT reference, coalesce(donor_name, acknowledge_as) AS donor FROM fundraising_donations WHERE id = ?', record)
     return row ? { reference: row.reference ?? 'Gift', buyer: row.donor, to: `/console/fundraising/donations/${record}` } : null
   },
+
+  // A donor, by account or the address they gave; money that came by bank has nobody to tell.
+  async payer(record: string) {
+    if (byBank(record)) return null
+    const gift = await first<{ account_id: string | null, contact_email: string | null }>('SELECT account_id, contact_email FROM fundraising_donations WHERE id = ?', record)
+    if (gift?.account_id) return { accountId: gift.account_id }
+    return gift?.contact_email ? { address: gift.contact_email } : null
+  },
 } satisfies Settlement
