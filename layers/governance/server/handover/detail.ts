@@ -1,10 +1,11 @@
-// A pack's page (GV-13, GV-14): its checklist, notes, the post's documents now and the sections, with
+// A pack's page (GV-13, GV-14): its checklist, notes, attachments, the post's documents now and the sections, with
 // who is handing over to whom and what the reader may do.
 import { all } from '#kit'
 import type { Actor } from '#kit'
 import { accountLabel } from '#modules/core'
 import { listDocuments } from '../register/documents'
-import { graceEnds, packAccess, requireAccess } from './packs'
+import { attachmentsOf, type PackAttachment } from './attachments'
+import { graceEnds, incomingHolder, packAccess, requireAccess } from './packs'
 import type { PackAccess, PackRow } from './packs'
 import { sectionsFor } from './sections'
 import type { SectionView } from './sections'
@@ -18,6 +19,7 @@ export interface PackDetail extends PackListRow {
   receivedAt: number | null
   items: PackItem[]
   notes: PackNote[]
+  attachments: PackAttachment[]
   documents: { id: string, title: string, state: string }[]
   sections: SectionView[]
   access: PackAccess
@@ -39,9 +41,14 @@ async function notes(packId: string): Promise<PackNote[]> {
   return Promise.all(rows.map(async ({ authorId, ...r }) => ({ ...r, author: await accountLabel(authorId) })))
 }
 
+/** Who received it: the holder of the term recorded on receiving. */
+async function receiver(pack: PackRow): Promise<string | null> {
+  const [row] = await all<{ id: string }>('SELECT account_id AS id FROM governance_terms WHERE id = ?', pack.incomingTermId)
+  return row?.id ?? null
+}
+
 async function incoming(pack: PackRow): Promise<string | null> {
-  const [row] = await all<{ id: string }>('SELECT account_id AS id FROM governance_terms WHERE id = ?1 OR (?1 IS NULL AND post_id = ?2 AND starts_on >= ?3) ORDER BY starts_on LIMIT 1', pack.incomingTermId, pack.postId, pack.yearFrom)
-  return label(row?.id ?? null)
+  return label(pack.state === 'received' ? await receiver(pack) : await incomingHolder(pack))
 }
 
 export async function packDetail(actor: Actor, pack: PackRow): Promise<PackDetail> {
@@ -54,6 +61,7 @@ export async function packDetail(actor: Actor, pack: PackRow): Promise<PackDetai
     receivedAt: pack.receivedAt,
     items: await items(pack.id),
     notes: await notes(pack.id),
+    attachments: await attachmentsOf(pack.id),
     documents,
     sections: await sectionsFor(actor, pack),
     access: await packAccess(actor, pack),

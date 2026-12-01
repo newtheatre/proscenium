@@ -14,7 +14,7 @@ Workstream 2 of the detailed-design stage. One person has one account; the audie
 | What lets staff do things? | Abilities, reached three ways: a role somebody granted, a fact that is true now (tonight's shift), or owning the record. Roles are data the theatre edits; only Owner is fixed. |
 | What protects sensitive work? | A session is basic or strong. Privileged abilities need a strong session (a passkey). One that changes something also needs a fresh check, asked in place; one that only reads is audited instead. |
 | What stops access piling up? | Grants carry an end date and are never edited; facts end by themselves; nobody grants themselves or gives what they lack; the theatre always keeps an Owner. |
-| What about duplicates? | Staff merge two accounts. The person is one account at once; their rows follow in the background, module by module, from a declaration on each column, and a test built from the registry proves none was missed. A merge can be undone for 30 days. |
+| What about duplicates? | Identity suggests pairs that may be one person, with its reasons (ID-49), and staff merge two accounts. The person is one account at once; their rows follow in the background, module by module, from a declaration on each column, and a test built from the registry proves none was missed. A merge can be undone for 30 days. |
 | What about leaving? | A person downloads their data or asks for erasure. Erasure waits a cooling-off, respects holds a module declares, then clears every personal value, in stages that lock the person out first. |
 
 Three choices carry most of the weight. **States are read, not stored**, so an account cannot be "pending" in one table and "active" in another. **An account exists only after a proof or a real record**, so there are no half-made sign-ups to clean. **Completeness is tested from registries**, so merge, erasure and the members' area boundary stay whole as modules are added.
@@ -42,4 +42,4 @@ Names follow the foundations formats as amended on 16 November 2026. The data mo
 - The audit log, which the foundations thread specifies; identity supplies the actor, session and assurance level to it.
 - Membership, shifts and training: they declare the facts identity reads, and are specified with their own modules.
 
-* Guessing duplicates by name. Identity offers a merge only when an address somebody proves is already held by another account, and staff can merge by hand. It does not match people by name or by similar addresses.
+* Merging by guesswork. Identity merges by itself only when an address somebody proves is already held by an unclaimed account. Since 1 December 2026 it also *suggests* pairs that may be one person, from names, phone numbers and addresses (ID-49), but a suggestion never merges: staff review it on the ordinary merge screen.

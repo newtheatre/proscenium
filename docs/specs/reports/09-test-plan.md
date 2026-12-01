@@ -65,7 +65,7 @@ If a read is too slow, the fallback is a daily summary table owned by the module
 | `archiving a report pauses its schedules` |  |
 | `saved report keeps a switched-off module's figure as unavailable` |  |
 | `erasure deletes recipient rows and pauses an emptied schedule` | Yes |
-| `merge moves and de-duplicates recipients` |  |
+| `merge moves and de-duplicates recipients` | Yes |
 | `handover section runs pinned reports for the committee year` |  |
 | `ready-made report from another module's figures only accepted from reports (K3)` |  |
 | An extra figure is left out when not offered, never narrows the breakdowns, and is blank with a reason on rows it does not break down by (K4) | Yes |

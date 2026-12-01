@@ -62,7 +62,7 @@ export interface TrainingGap { ref: string, label: string, reason: string | null
 export interface CreditedRow { creditId: string, accountId: string, name: string, role: string, positionId: string | null }
 
 /** PD-08: the team's contact sheet as drawn now; my own switch, and whether the theatre shows one at all. */
-export interface ContactSheet { enabled: boolean, onTeam: boolean, sharing: boolean, contacts: { accountId: string, name: string, positions: string[], email: string | null, phone: string | null }[] }
+export interface ContactSheet { enabled: boolean, onTeam: boolean, sharing: boolean, contacts: { accountId: string, name: string, positions: string[], email: string | null, phone: string | null }[], underEighteen: string[] }
 
 export interface TeamPage {
   production: { id: string, title: string, slug: string }
@@ -75,6 +75,8 @@ export interface TeamPage {
   credited: CreditedRow[]
   /** PD-42: for leads, what each current member's position needs that they lack, by team member id. */
   training: Record<string, TrainingGap[]>
+  /** PD-46: for leads, the accounts under 18 today; empty for anyone else. */
+  underEighteen: string[]
 }
 
 export interface MyProduction { id: string, slug: string, title: string, firstStartsAt: number | null, lastEndsAt: number | null, positions: string[] }
@@ -85,10 +87,21 @@ export interface Workspace {
   canSchedule: boolean
   canRights: boolean
   canReports: boolean
+  /** PD-46: for leads, the accounts under 18 today; empty for anyone else. */
+  underEighteen: string[]
   tabs: { id: string, labelKey: string, component: string, order: number }[]
 }
 
-export interface ScheduleEntry { source: string, at: number, endsAt?: number, title: string, kind: string, to?: string }
+export interface ScheduleEntry {
+  source: string
+  at: number
+  endsAt?: number
+  title: string
+  kind: string
+  to?: string
+  /** PD-46, for leads: who on the team is under 18 on a performance ending after core's latest finish. */
+  underEighteen?: string[]
+}
 export interface ScheduleUnavailable { source: string, label: string }
 
 export interface TemplateItemRow {

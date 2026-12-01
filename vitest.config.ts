@@ -37,7 +37,8 @@ export default defineConfig({
       },
       {
         resolve: { alias },
-        plugins: [cloudflareTest({ wrangler: { configPath: './wrangler.test.jsonc' } })],
+        // TEST_MODULES_OFF keeps the listed modules off whoever switches them on (M3: scripts/soft-dependencies.ts).
+        plugins: [cloudflareTest({ wrangler: { configPath: './wrangler.test.jsonc' }, miniflare: { bindings: { TEST_MODULES_OFF: process.env.TEST_MODULES_OFF ?? '' } } })],
         test: {
           name: 'integration',
           include: ['tests/integration/**/*.test.ts', 'layers/*/tests/integration/**/*.test.ts'],
@@ -46,6 +47,8 @@ export default defineConfig({
           testTimeout: 20_000, // not-policy: a test runner limit
           // Off because the pool inlines every cached module into one message, past workerd's 32 MiB limit.
           fsModuleCache: false,
+          // One runtime per worker, not per file: setup.ts reloads the modules and empties storage.
+          isolate: false,
         },
       },
     ],

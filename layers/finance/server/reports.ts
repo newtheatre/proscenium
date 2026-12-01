@@ -184,12 +184,13 @@ export interface PerformanceTotal { performanceId: string, currency: string, kin
 
 /**
  * A module's money by performance (Reports' figures, REP-02): credits less debits on its own accounts
- * for each kind of sealed posting, and the tax within them. `performances` is a subquery of ids (M9).
+ * for each kind of sealed posting, net of VAT, and the VAT split out of them, signed the same way.
+ * `performances` is a subquery of ids (M9).
  */
 export async function performanceTotals(module: string, performances: SQL): Promise<PerformanceTotal[]> {
   const rows = await useDb().all<{ performance_id: string, currency: string, kind: string, credits: number, tax: number }>(sql`
     SELECT e.performance_id, e.currency, p.kind, -sum(e.amount_minor) AS credits,
-      sum(CASE WHEN e.amount_minor < 0 THEN e.tax_minor ELSE -e.tax_minor END) AS tax
+      -sum(e.tax_minor) AS tax
     FROM finance_entries e JOIN finance_postings p ON p.id = e.posting_id JOIN finance_accounts a ON a.id = e.account_id
     WHERE a.module = ${module} AND e.performance_id IN (${performances}) AND ${sql.raw(SEALED)}
     GROUP BY e.performance_id, e.currency, p.kind`)
@@ -203,6 +204,15 @@ export async function moduleTakings(module: string, from: number, to: number): P
       FROM finance_entries e JOIN finance_postings p ON p.id = e.posting_id JOIN finance_accounts a ON a.id = e.account_id
       WHERE a.module = ? AND p.occurred_at >= ? AND p.occurred_at < ? AND ${SEALED} GROUP BY e.currency ORDER BY e.currency`, module, from, to)
   return rows.map(r => ({ currency: r.currency, grossMinor: Number(r.gross) }))
+}
+
+/** Credits less debits on one of a module's accounts, posting by posting, in a window of instants: for a figure by day that no performance carries. */
+export async function accountMovements(module: string, systemKey: string, from: number, to: number): Promise<{ occurredAt: number, currency: string, creditsMinor: number }[]> {
+  const rows = await all<{ occurred_at: number, currency: string, credits: number }>(
+    `SELECT p.occurred_at, e.currency, -sum(e.amount_minor) AS credits
+      FROM finance_entries e JOIN finance_postings p ON p.id = e.posting_id JOIN finance_accounts a ON a.id = e.account_id
+      WHERE a.module = ? AND a.system_key = ? AND p.occurred_at >= ? AND p.occurred_at < ? AND ${SEALED} GROUP BY p.id, e.currency`, module, systemKey, from, to)
+  return rows.map(r => ({ occurredAt: r.occurred_at, currency: r.currency, creditsMinor: Number(r.credits) }))
 }
 
 export interface Taking { module: string, systemKey: string | null, postingKind: string, currency: string, creditsMinor: number }

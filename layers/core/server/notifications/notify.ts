@@ -128,13 +128,18 @@ export async function notify(unit: UnitView, typeKey: string, options: NotifyOpt
   const wantsInbox = type.channels.includes('inbox')
 
   // What the person chose for this topic. A transactional type has no topic, so nothing mutes it.
+  // A type that may join a digest waits for it when the person takes the topic daily or weekly (C-33).
   const muted = new Set<string>()
+  const digested = new Set<string>()
   if (type.category !== 'transactional' && type.topic && accountIds.length) {
-    const rows = await all<{ account_id: string, channel: string }>(
-      'SELECT account_id, channel FROM core_notification_preferences WHERE topic_key = ? AND enabled = 0 AND account_id IN (SELECT value FROM json_each(?))', // exact-account: a preference is moved to the survivor by the merge handler; to become set-wise scope
+    const rows = await all<{ account_id: string, channel: string, enabled: number, digest: string }>(
+      'SELECT account_id, channel, enabled, digest FROM core_notification_preferences WHERE topic_key = ? AND (enabled = 0 OR digest <> \'immediate\') AND account_id IN (SELECT value FROM json_each(?))', // exact-account: a preference is moved to the survivor by the merge handler; to become set-wise scope
       type.topic, JSON.stringify(accountIds),
     )
-    for (const row of rows) muted.add(`${row.account_id}\u0000${row.channel}`)
+    for (const row of rows) {
+      if (!row.enabled) muted.add(`${row.account_id}\u0000${row.channel}`)
+      else if (type.digest && row.channel === 'email') digested.add(row.account_id)
+    }
   }
   const addresses = wantsEmail && moduleOn ? await addressesFor(accountIds, type.side) : new Map<string, string | null>()
   const suppressed = await suppressedAddresses([...addresses.values(), ...fresh.map(r => r.address)].filter((a): a is string => !!a))
@@ -178,7 +183,7 @@ export async function notify(unit: UnitView, typeKey: string, options: NotifyOpt
     // invitation): queue it, and the send job, which reads the address again, decides.
     if (!address) return { state: 'queued', reason: null }
     if (suppressed.has(address.toLowerCase())) return { state: 'skipped', reason: 'suppressed_address' }
-    return { state: 'queued', reason: null }
+    return { state: digested.has(accountId) ? 'held' : 'queued', reason: null }
   }
 
   const queued: string[] = []
@@ -193,13 +198,14 @@ export async function notify(unit: UnitView, typeKey: string, options: NotifyOpt
       const { state, reason } = stateFor(r.accountId, 'inbox')
       return { notificationId: ids[i]!, side: type.side, channel: 'inbox', state, reason, sentAt: state === 'sent' ? at : null }
     })
-    const made = unit.insertSet(deliveries, rows)
     const delivered = fresh.map((r, i) => ({ r, i })).filter(({ i }) => rows[i]!.state === 'sent')
+    const worded = await Promise.all(delivered.map(async d => ({ ...d, words: await wordsFor(type, module, { payload: d.r.values, accountId: d.r.accountId, locale: localeOf(d.r.accountId) }) })))
+    const templateOf = new Map(worded.map(({ i, words }) => [i, words?.templateId ?? null]))
+    const made = unit.insertSet(deliveries, rows.map((row, i) => ({ ...row, templateId: templateOf.get(i) ?? null })))
     if (delivered.length) {
       const brand = await brandTokens()
       const theatre = await theatreName('The theatre')
       const keepFor = await useSetting('core.delivery.inbox-retention') as number
-      const worded = await Promise.all(delivered.map(async d => ({ ...d, words: await wordsFor(type, module, { payload: d.r.values, accountId: d.r.accountId, locale: localeOf(d.r.accountId) }) })))
       unit.insertSet(inboxItems, worded.filter(d => d.words).map(({ r, i, words }) => {
         const message = render(words!.wording, { values: words!.values, kinds: words!.kinds, accent: brand.light.link, theatre, images: words!.images })
         return {

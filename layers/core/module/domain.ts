@@ -100,6 +100,9 @@ export const settings = defineSettings('core', {
   'delivery.inbox-retention': setting.duration({ replaces: 'core.notifications.inbox-retention', default: '180d', min: '30d', max: '730d', change: notificationConfigure, audience: 'signed-in', onChange: 'confirm' }),
   // C-52: the label put before the site's host when the sending domain is set up automatically.
   'notifications.sending-label': setting.text({ default: 'mail', maxLength: 63, change: sender, onChange: 'confirm' }),
+  // C-33: when daily digests go, and the day weekly ones go, in the theatre's time zone.
+  'notifications.digest-time': setting.time({ default: '08:00', change: sender, audience: 'signed-in' }),
+  'notifications.digest-day': setting.choice({ default: 'monday', options: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'], change: sender, audience: 'signed-in' }),
 
   // Webhooks (group 6; C-49 to C-51). Each retry waits four times as long as the one before.
   'webhooks.max-attempts': setting.integer({ default: 8, min: 1, max: 15, change: 'core.webhook.manage' }),
@@ -142,6 +145,7 @@ export const records = defineRecords('core', {
   'closure': record({ table: 'core_closures' }),
   'run-preset': record({ table: 'core_run_presets' }),
   'webhook': record({ table: 'core_webhooks' }),
+  'template': record({ table: 'core_notification_templates' }),
 })
 
 export const abilities = defineAbilities('core', {
@@ -201,9 +205,12 @@ export const points = {
       wording: z.record(z.string(), wording).refine(w => 'en-GB' in w, 'wording needs en-GB').optional(),
       // N1: a person wrote the words; this module's core.notification-content contribution reads them at send time.
       content: z.string().optional(),
+      // C-33: it may wait for the person's daily or weekly digest. Only for an optional type sent by email.
+      digest: z.boolean().optional(),
     }).strict()
       .refine(t => !!t.content !== !!t.wording, { message: 'a type has shipped wording or content, not both', path: ['wording'] })
-      .refine(t => !Object.values(t.variables).includes('sealed') || (t.channels.length === 1 && t.channels[0] === 'email'), { message: 'a type with a sealed variable is sent by email only', path: ['channels'] }),
+      .refine(t => !Object.values(t.variables).includes('sealed') || (t.channels.length === 1 && t.channels[0] === 'email'), { message: 'a type with a sealed variable is sent by email only', path: ['channels'] })
+      .refine(t => !t.digest || (t.category === 'optional' && !!t.topic && t.channels.includes('email') && !Object.values(t.variables).includes('sealed')), { message: 'only an optional type with a topic, sent by email, may join a digest', path: ['digest'] }),
   }),
   /** The words of a type that declares `content`, keyed by the contribution file the type names. */
   'core.notification-content': point({ kind: 'code', contract: 'notification-content' }),
@@ -344,7 +351,7 @@ export const contributes = {
     // A programme import's source (C-63), kept for core.import.keep-files and never served.
     { id: 'core.programme-import', owner: 'core.import', ability: 'core.programme.import', accepts: ['csv', 'zip', 'json'], limit: 'core.files.document-limit', access: 'record', textClass: 'internal', clean: false, source: 'server' },
   ],
-  'core.erasure-handler': [{ id: 'core.files', file: 'files' }, { id: 'core.credits', file: 'credits' }],
+  'core.erasure-handler': [{ id: 'core.files', file: 'files' }, { id: 'core.credits', file: 'credits' }, { id: 'core.tokens', file: 'tokens' }, { id: 'core.mentions', file: 'mentions' }],
   // A person told their credit is linked (question 5). Optional, so they can switch it off.
   'core.notification-topic': [{ id: 'core.credits', side: 'members' as const, order: 50 }],
   'core.notification-type': [{
@@ -366,6 +373,7 @@ export const contributes = {
     side: 'members' as const,
     channels: ['email' as const, 'inbox' as const],
     topic: 'core.credits',
+    digest: true,
     link: '/account/credits',
     variables: { production: 'text' as const, role: 'text' as const, link: 'url' as const },
     wording: {
@@ -374,7 +382,26 @@ export const contributes = {
         body: '{{ theatre }} has credited you as {{ role }} on {{ production }}.\n\nCredits are public unless you choose otherwise. You can make yours members only, or hide it, at any time.\n\n[See your credits]({{ link }})',
       },
     },
+  }, ...(['members', 'audience'] as const).map(side => ({
+    // C-33: one email that lists the messages a person chose to have once a day or once a week.
+    id: `core.digest.${side}`,
+    category: 'transactional' as const,
+    side,
+    channels: ['email' as const],
+    link: side === 'members' ? '/members/inbox' : '/account/inbox',
+    variables: { items: 'text' as const },
+    content: 'digest',
+  })), {
+    // C-31: "send me a test" from the message editor, to the person pressing it only.
+    id: 'core.template.test',
+    category: 'transactional' as const,
+    side: 'members' as const,
+    channels: ['email' as const],
+    lane: 'prompt' as const,
+    variables: { type: 'text' as const },
+    content: 'template-test',
   }],
+  'core.notification-content': [{ id: 'digest', file: 'digest' }, { id: 'template-test', file: 'template-test' }],
   // "My credits" on the members' side (part 5): shown to a person with at least one linked credit.
   'core.count': [{ id: 'core.upcoming', file: 'upcoming' }, { id: 'core.health-attention', file: 'health-attention' }, { id: 'core.my-credits', file: 'my-credits' }, { id: 'core.inbox-unread', file: 'inbox-unread' }],
   'core.account-section': [
@@ -538,7 +565,7 @@ function terms(...list: [slug: string, label: string, icon?: string][]) {
 }
 
 /** The public fields of a production, as core.production.updated names them. */
-export const PRODUCTION_PUBLIC_FIELDS = ['title', 'subtitle', 'summary', 'description', 'categoryTermId', 'seasonId', 'companyName', 'ageMin', 'ageRestricted', 'effectsConfirmedNone', 'advisoriesConfirmedNone', 'contentNote', 'runningMinutes', 'intervalCount', 'intervalMinutes', 'doorsBeforeMinutes', 'externalBookingUrl', 'latecomers', 'creditsPublic', 'listed', 'slug', 'advisories', 'effects', 'credits'] as const
+export const PRODUCTION_PUBLIC_FIELDS = ['title', 'subtitle', 'summary', 'description', 'categoryTermId', 'seasonId', 'companyName', 'ageMin', 'ageRestricted', 'effectsConfirmedNone', 'advisoriesConfirmedNone', 'contentNote', 'runningMinutes', 'intervalCount', 'intervalMinutes', 'doorsBeforeMinutes', 'externalBookingUrl', 'freeTurnUp', 'latecomers', 'creditsPublic', 'listed', 'slug', 'advisories', 'effects', 'credits'] as const
 
 export const announces = {
   'core.branding.changed': event({ version: 1, payload: z.object({ revision: z.number().int() }), internal: true }),
@@ -617,5 +644,7 @@ export const calls = {
 export const tasks = {
   'core.sweep-files': task({ every: '1h' }),
   'core.sweep-notifications': task({ every: '5m' }),
+  // C-33: each hour, the digests whose time has come in the theatre's time zone.
+  'core.send-digests': task({ every: '1h' }),
   'core.complete-performances': task({ every: '5m' }),
 }

@@ -114,7 +114,7 @@ Named image sizes: `thumb` 320, `card` 640, `page` 1280, `full` 1920 pixels wide
 | `notify(typeKey, { to, subject, variables, dedupeKey, senderKey })` | Statements that record one notification for each account in `to` and its deliveries. `senderKey` is optional. |
 | `notifyAddress(typeKey, { address, locale, subject, variables, dedupeKey })` | The same for an address that has no account yet. Email only. |
 | `notifyHolders(typeKey, { ability, record, ... })` | Sends to everyone who holds an ability on a record, resolved by the identity module's `holdersOf`. "Tell whoever runs front of house" without naming a role. |
-| `previewNotification(typeKey, channel, variables)` | The rendered subject and body, for the template screen and for tests. |
+| `previewMessage(words, values, locale)` | The rendered subject, email, plain text and inbox text in the brand, for a screen where a person writes words: Communications' notice editor, and core's own template editor. |
 | `emailReachability(accountIds, side)`, `deliveryCounts(subjectType, subjectId)` | For the Communications module. See "Agreed for the Communications module". |
 
 **When `notifyAddress` is right.** The identity specification rules that every person a module records is an account, and that someone who books as a guest is an unclaimed account, reached by `notify`. So `notifyAddress` is only for a send before any account exists: a sign-in link to an address not yet known, or the confirmation of a mailing-list sign-up. A desk sale with no account sends nothing.
@@ -234,7 +234,7 @@ Workstream 6 asked that one workstream own the shape of public components, and p
 
 By the foundations thread's ruling, each of these is a data point that core owns and a module contributes entries to: `core.vocabulary`, `core.file-slot`, `core.notification-type` and `core.notification-topic`. The rule for everyone is that anything one module lets others declare is a point.
 
-**Lane.** A notification type may declare its lane: `prompt`, which is the default, or `bulk`. The job `core.send-notification` queues each send on its type's lane, so a mailing to many people never delays a receipt or a sign-in email. This is a foundations ruling of 16 November 2026, raised by the communications specification.
+**Lane.** A notification type may declare its lane: `prompt`, which is the default, or `bulk`. The job `core.send-notifications` queues each send on its type's lane, so a mailing to many people never delays a receipt or a sign-in email. This is a foundations ruling of 16 November 2026, raised by the communications specification.
 
 ### Core's own file slots
 
@@ -257,7 +257,7 @@ By the foundations thread's ruling, each of these is a data point that core owns
 | `core.delivery.failed` | Transactional | Members | A transactional delivery fails for good. Sent to holders of `core.delivery.read`. |
 | `core.webhook.paused` | Transactional | Members | The system pauses a failing webhook. Sent to holders of `core.webhook.manage`. |
 | `core.digest` | Follows its contents | Both | A digest is due |
-| `core.test` | Transactional | Members | Someone presses "send me a test" on a template |
+| `core.template.test` | Transactional | Members | Someone presses "send me a test" on a template. Email only, to that person, with the subject marked "Test:". |
 
 Core deliberately sends nothing to audiences about cancelled, rescheduled or moved performances. Only Box office knows who holds a ticket, so those messages are Box office's types, sent with `notify`.
 
@@ -282,17 +282,17 @@ All under `/api/core/` or `/api/public-site/`, written with `defineRoute`.
 
 | Name | Kind | Does |
 | --- | --- | --- |
-| `core.send-notification` | Job, on its type's lane | Sends one delivery |
+| `core.send-notifications` | Job, on its type's lane | Sends one delivery |
 | `core.send-webhook` | Job, bulk lane | Sends one webhook delivery, through the kit's fetch wrapper |
 | `core.check-file` | Job | Checks and cleans one upload |
 | `core.purge-file` | Job | Removes one file's stored bytes |
 | `core.recompute-days` | Job | Recomputes operating days after a settings change |
 | `core.create-run` | Job | Creates a long run of performances in chunks. See C-04. |
 | `core.email-events` | Consumer of the queue `EMAIL_EVENTS` | Records what Cloudflare reports about each email |
-| `core.sweep-deliveries` | Task, every 5 minutes | Re-queues stuck notification and webhook deliveries, releases stuck sends |
+| `core.sweep-notifications` | Task, every 5 minutes | Re-queues stuck notification and webhook deliveries, releases stuck sends |
 | `core.complete-performances` | Task, every 5 minutes | Marks ended performances complete |
 | `core.send-digests` | Task, hourly | Sends digests due at this hour in the theatre's time zone |
-| `core.sweep-files` | Task, daily at 03:00 | Rejects stale uploads, purges files past their date |
+| `core.sweep-files` | Task, hourly | Rejects stale uploads, purges files past their date |
 | `core.reconcile-files` | Task, weekly | Finds stored bytes with no row |
 | `core.import-holidays` | Task, weekly | Refreshes public holidays from the feed |
 | `core.archive-seasons` | Task, daily at 03:00 | Archives ended seasons, if the setting allows |
@@ -343,7 +343,7 @@ News posts add `date`, `author` (a free name, the theatre's choice to give) and 
 
 | Alias in content | Component | Properties | Shows |
 | --- | --- | --- | --- |
-| `whats-on` | `PublicSiteWhatsOn` | `limit`, `category`, `season`, `venue`, `layout` | Upcoming published productions |
+| `whats-on` | `PublicSiteWhatsOn` | `limit`, `category`, `season`, `collection`, `venue`, `layout` | Upcoming published productions |
 | `season-grid` | `PublicSiteSeasonGrid` | `season` (slug or `current`) | One season's productions |
 | `production-card` | `PublicSiteProductionCard` | `slug` | One production |
 | `performance-list` | `PublicSitePerformanceList` | `production` | Dates, times, access features and a booking action for each |

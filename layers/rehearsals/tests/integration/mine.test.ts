@@ -1,5 +1,5 @@
 // A person's own calls and the sweep (I-14, I-16; rules V1, V4, A1, A2, N4, part 3's sweep): a cast
-// member with no grant sees and answers only their own calls, and the sweep finishes, expires and reminds.
+// member with no grant sees and answers only their own calls, and the sweep finishes, expires, reminds and forgets.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { changeSetting, createUnit, newId, setAccessProvider, setClock } from '#kit'
 import { call, inContext, person, rows, server, testAccess } from '../../../../tests/integration/helpers'
@@ -7,6 +7,7 @@ import myCalls from '../../server/api/rehearsals/me/calls/index.get'
 import respond from '../../server/api/rehearsals/me/calls/[id]/response.post'
 import others from '../../server/api/rehearsals/me/calls/[id]/others.get'
 import feed from '../../server/contributions/core.calendar-feed/calls'
+import thisWeek from '../../server/contributions/core.count/this-week'
 import { sweep } from '../../server/sweep'
 import { DAY, NOV_24, at, castMember, code, grantedManager, kind, manager, ok, positions, production, ready, req } from './stage'
 
@@ -47,6 +48,24 @@ afterAll(() => {
 })
 
 describe('my rehearsals (I-14; V1, A1)', () => {
+  it('counts the published calls a person is called to in the next seven days, for the home card (M4)', async () => {
+    setClock(NOV_24)
+    const { productionId } = await production()
+    const [ann, ben] = [await castMember(productionId, 'Ann'), await castMember(productionId, 'Ben')]
+    const kindId = await kind()
+    for (const day of [1, 2, 9]) {
+      const id = ok(await req(sm, 'POST', '/api/rehearsals/calls', { ...callBody(productionId, kindId, day), people: named(ann) })).callId
+      ok(await req(sm, 'POST', `/api/rehearsals/calls/${id}/publish`, {}))
+    }
+    ok(await req(sm, 'POST', '/api/rehearsals/calls', { ...callBody(productionId, kindId, 3), people: named(ann) }))
+    setClock(at(0, 9))
+    expect(await inContext(() => thisWeek.value(as(ann)))).toBe(2)
+    expect(await inContext(() => thisWeek.value(as(ben)))).toBe(0)
+    setClock(at(1, 23))
+    expect(await inContext(() => thisWeek.value(as(ann)))).toBe(1)
+    setClock(NOV_24)
+  })
+
   it('shows a cast member with no grant only their own published calls, and takes their answer', async () => {
     setClock(NOV_24)
     const { productionId } = await production()
@@ -133,6 +152,26 @@ describe('the sweep (part 3; N4, A2)', () => {
     expect(await rows('SELECT 1 FROM rehearsals_calls WHERE id = ?', stale)).toEqual([])
     expect(code(await me(ann, 'POST', `/api/rehearsals/me/calls/${soon}/response`, { response: 'seen' }))).toBe('rehearsals.closed')
     await setting('rehearsals.calls.ask-to-confirm', false)
+    setClock(NOV_24)
+  })
+
+  it('forgets who was called once rehearsals.attendance.keep-for has passed since the call ended, keeping the call', async () => {
+    setClock(NOV_24)
+    const { productionId } = await production()
+    const ann = await castMember(productionId, 'Ann')
+    const kindId = await kind()
+    const old = ok(await req(sm, 'POST', '/api/rehearsals/calls', { ...callBody(productionId, kindId, 1), people: named(ann) })).callId
+    ok(await req(sm, 'POST', `/api/rehearsals/calls/${old}/publish`, {}))
+    const called = () => rows('SELECT account_id FROM rehearsals_call_people WHERE call_id = ?', old)
+
+    setClock(at(1, 22) + 700 * DAY)
+    await sweepNow()
+    expect(await called()).toEqual([{ account_id: ann }])
+    setClock(at(1, 22) + 740 * DAY)
+    expect((await sweepNow()).forgotten).toBeGreaterThan(0)
+    expect(await called()).toEqual([])
+    expect(await rows('SELECT state FROM rehearsals_calls WHERE id = ?', old)).toEqual([{ state: 'done' }])
+    expect(await sweepNow()).toMatchObject({ forgotten: 0 })
     setClock(NOV_24)
   })
 })

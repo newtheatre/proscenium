@@ -113,8 +113,16 @@ import editProduction from '../../../core/server/api/core/productions/[id]/index
 import copyToRunPost from '../../server/api/box-office/performances/[id]/sales/copy-to-run.post'
 import runSeatsPut from '../../server/api/box-office/productions/[id]/sales/seats.put'
 import openRunPost from '../../server/api/box-office/productions/[id]/sales/open.post'
+import waitingListJoin from '../../server/api/box-office/book/performances/[id]/waiting-list.post'
+import waitingListOpenGet from '../../server/api/box-office/book/performances/[id]/waiting-list.get'
+import waitingOfferPost from '../../server/api/box-office/waiting-list/offer/index.post'
+import waitingAcceptPost from '../../server/api/box-office/waiting-list/offer/accept.post'
+import waitingPlacePost from '../../server/api/box-office/waiting-list/place.post'
+import waitingLeavePost from '../../server/api/box-office/waiting-list/leave.post'
+import waitingQueueGet from '../../server/api/box-office/performances/[id]/waiting-list.get'
+import waitingOfferByHand from '../../server/api/box-office/performances/[id]/waiting-list/[entryId]/offer.post'
 import { createBasket, type Basket, type BasketLineInput } from '../../server/baskets'
-import { call, env, inContext, person, saveKey, server, setModule } from '../../../../tests/integration/helpers'
+import { call, env, inContext, person, rows, saveKey, server, setModule } from '../../../../tests/integration/helpers'
 
 export const NOV_16 = Date.UTC(2026, 10, 16, 12)
 
@@ -228,6 +236,14 @@ export const handle = server({
   'POST /api/payments/till/summary': tillSummaryPost,
   'GET /api/payments/till/discounts': tillDiscountsGet,
   'GET /api/core/home': homeGet,
+  'POST /api/box-office/book/performances/:id/waiting-list': waitingListJoin,
+  'GET /api/box-office/book/performances/:id/waiting-list': waitingListOpenGet,
+  'POST /api/box-office/waiting-list/offer': waitingOfferPost,
+  'POST /api/box-office/waiting-list/offer/accept': waitingAcceptPost,
+  'POST /api/box-office/waiting-list/place': waitingPlacePost,
+  'POST /api/box-office/waiting-list/leave': waitingLeavePost,
+  'GET /api/box-office/performances/:id/waiting-list': waitingQueueGet,
+  'POST /api/box-office/performances/:id/waiting-list/:entryId/offer': waitingOfferByHand,
   'POST /api/box-office/baskets/:id/extend': extendPost,
 })
 
@@ -262,6 +278,16 @@ let types: { fullId: string, concessionId: string } | undefined
  * A scheduled performance with one band of `capacity` seats, priced, and (unless told not to) on
  * sale. With `of`, another performance of that house's show, in the same band at the same prices.
  */
+const publisher = person(['core.production.edit', 'core.production.publish'])
+/** Gives the production what publishing asks for, then publishes it: the public booking page shows only a published one. */
+export async function publish(h: Pick<House, 'productionId'>): Promise<{ status: number, body: any }> {
+  await inContext(async () => (await import('../../../core/server/vocabularies/service')).ensureVocabularies())
+  const category = (await rows<{ id: string }>("SELECT id FROM core_terms WHERE vocabulary_key = 'core.production-category' AND slug = 'play'"))[0]!.id
+  const edited = await req('PATCH', `/api/core/productions/${h.productionId}`, { summary: 'A play to book for.', categoryTermId: category, effectsConfirmedNone: true, advisoriesConfirmedNone: true }, publisher)
+  expect(edited.status, JSON.stringify(edited.body)).toBe(200)
+  return req('POST', `/api/core/productions/${h.productionId}/publish`, {}, publisher)
+}
+
 export async function house(capacity: number, options: { open?: boolean, houseCapacity?: number, startsAt?: number, of?: House } = {}): Promise<House> {
   n++
   resetRateLimits()

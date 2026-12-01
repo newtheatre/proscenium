@@ -31,16 +31,17 @@ defineModule({
 | `filters on core.measure` | contract change | Each figure declares the keys it honours as a filter in its manifest entry; core refuses any other (R3-27). Every contributing spec is affected, and a figure that declares none simply cannot be filtered |
 | `core.measures.read-budget` | setting, advanced group | How long one read may take. Proposed 10 seconds, the same on a page and in a job |
 | Shared breakdowns | core | Answered from core's tables: performance, production, season, collection (Festival-ready's collections), venue, space, day, week, month, committee year |
-| `core.room-use`, `core.performances-count`, `core.capacity-scheduled` | core's own figures | Room use from the occupancy read (story C-65), agreed with Programme planning |
+| `core.performances-count`, `core.capacity-scheduled` | core's own figures | Counts from core's own tables. Room use is Spaces' own figure, `spaces.room-use`, booked time over open time |
 
 ## The figures each module contributes
 
 | Module | Figures (all `core.measure`) | Status |
 | --- | --- | --- |
-| Box office | `tickets-sold`, `tickets-comp`, `tickets-issued`, `admitted`, `capacity` (level), `capacity-filled` (ratio of issued over capacity), `gross`, `refunds`, `net`, `net-of-vat`, `orders`, `bookers` (distinct); by performance, production, season, venue, day, month, `box-office.ticket-type`, `box-office.channel` | One Box office amendment story, BO-76 (Integration ruling R3-19); door headcount figures are BO-74; Productions reads `gross`, `net-of-vat` and `tickets-sold` for royalty returns |
+| Box office | `tickets-sold`, `tickets-comp`, `tickets-issued`, `admitted`, `capacity` (level), `capacity-filled` (ratio of issued over capacity), `gross`, `refunds`, `net`, `net-of-vat`, `orders`, `bookers` (distinct), `pass-entries`; by performance, production, season, venue, day, month, `box-office.ticket-type` (a pass's entries under `pass:<pass type>`, named "<pass> (pass entry)"), `box-office.channel`; and `passes-sold` (by day, month, `box-office.pass-type`) and `pass-income` (by day, month, from the Pass income account), which no performance carries | One Box office amendment story, BO-76 (Integration ruling R3-19); door headcount figures are BO-74; Productions reads `gross`, `net-of-vat` and `tickets-sold` for royalty returns |
 | Payments | `takings` by `payments.method-account` and till; `refunds-paid` | Built (REP-20): ledger spec part 13 |
 | Finance | `income` and `deferred-income` from sealed postings, by production, performance and `finance.account-kind` | Built (REP-20), with the ready-made Per-show finance: ledger spec part 13; Finance's statement screen stays |
-| Bar | `bar.takings`, `bar.items-sold`, `bar.wastage-value`, `bar.tabs-owed` (level); by performance, day, month, `bar.category`, `bar.price-list`, `bar.outlet` | Replaces the later point `bar.report` (change to the Bar spec, below) |
+| Bar | `bar.takings`, `bar.items-sold`, `bar.wastage-value`, `bar.tabs-owed` (level); by performance, day, month, `bar.category`, `bar.price-list`, `bar.outlet` | Replaces the later point `bar.report` (change to the Bar spec, below). `bar.tabs-owed` is built (30 November 2026): money, a level, with no breakdowns yet |
+| Promotions | `promotions.uses` and `promotions.given` (money taken off prices), counting only savings whose item still stands; by day, month and `promotions.promotion`; no scope, since a promotion knows no performance | Built (unified promotions design, slice 6) |
 | Front of house | `shifts`, `shifts-filled`, `shifts-unfilled`, `time-worked` (from `minutes_worked`), `no-shows`, `incidents` by `front-of-house.incident-kind`, `front-of-house.severity` and `front-of-house.incident-category`, `volunteers` (distinct); ready-made Volunteers and Incidents | Built (REP-19); absorbs FH-45 |
 | Training | `training.holders` (level, by competency), `training.lapsing`, `training.completions` (by `training.route-kind`), `training.session-attendance` (by `training.place-outcome`), `training.quiz-first-attempts`, `training.quiz-first-passes`, ratio `training.quiz-pass-rate` | Agreed with the Training (amended) thread |
 | Membership | `membership.holders` (level, by scheme), `membership.joiners`, `membership.renewals`, `membership.lapsed` | Through Integration; absorbs MEM-50 |
@@ -65,9 +66,9 @@ The first contributors to `core.person-measure`. Each is the module's own story;
 
 | Figure | Module | Unit and combine | Ability (privileged, audit read) | Purpose key | Story |
 | --- | --- | --- | --- | --- | --- |
-| `front-of-house.minutes-worked` | Front of house | minutes, sum | `front-of-house.rota.view-people` | `front-of-house.volunteer-recognition` | FH-54 |
-| `front-of-house.shifts-worked` | Front of house | count, sum | `front-of-house.rota.view-people` | `front-of-house.volunteer-recognition` | FH-54 |
-| `rehearsals.person-hours-attended` | Rehearsals | minutes, sum | the module's own | `rehearsals.attendance-record` | Numbered by Rehearsals |
+| `front-of-house.minutes-worked` | Front of house | minutes, sum | `front-of-house.person-hours.read` | `front-of-house.assignments` | FH-54 |
+| `front-of-house.shifts-worked` | Front of house | count, sum | `front-of-house.person-hours.read` | `front-of-house.assignments` | FH-54 |
+| `rehearsals.person-hours-attended` | Rehearsals | minutes, sum | `rehearsals.person-hours.read` | `rehearsals.calls` | Numbered by Rehearsals |
 
 The ability and purpose names are proposals for those specs to confirm. Training, Membership and Productions may contribute later (hours trained, roles held), each meeting the point's entry rule in tab 2: members-side, no special-category data, a purpose in the privacy record.
 
@@ -89,7 +90,7 @@ The ability and purpose names are proposals for those specs to confirm. Training
 | `core.notification-type` | `reports.scheduled-sent` (optional, members side, topic `reports`), `reports.schedule-paused` and `reports.recipient-skipped` to the owner, `reports.run-ready` when a person's own copy finishes |
 | `core.search-source`, `core.quick-action` | Saved reports in the palette; "New report" |
 | `core.health-check` | `reports.schedules`: warning while a schedule has failed three times or a run has been queued for over an hour |
-| `core.erasure-handler`, merge handler | Recipient rows (tab 2) |
+| `core.erasure-handler`, merge handler | Recipient rows (tab 2): erasure deletes them and pauses an emptied schedule; a merge moves them (built, REP-28) |
 | `core.privacy-record` | One line for schedule recipients |
 | `core.role-preset` | Not a point (Integration ruling R3-11): abilities join existing preset role keys through the manifest's presets role mappings (tab 6) |
 | `governance.handover-section` | `reports.pinned`: for a post and committee year, runs each pinned report and returns `{ kind: 'figures' }` blocks of its totals and a `links` block to each report. Declared by Governance with `render({ postId, committeeYear })`; Governance snapshots it when the pack is marked ready |

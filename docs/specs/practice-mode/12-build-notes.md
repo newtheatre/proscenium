@@ -56,12 +56,18 @@ The screens PM-S1 to PM-S9 in core's app, with the browser test `tests/e2e/pract
 
 - **The card reader sheet** does not show the amount: an external call's attempt keeps no amount,
   and the till behind the sheet shows it.
-- **PM-S1** lists scenarios in one list, not grouped under the live screen each opens, and names no
-  course: it does not yet ask Training which course opens each one.
+- **PM-S1** lists scenarios in one list, not grouped under the live screen each opens. Each card
+  names the course and lesson that open it ("Opened by Box office volunteer, lesson 3"), from the
+  code point `core.practice-opener` that Training contributes; an administrator's card for a
+  scenario no course opens names none.
 - **PM-S9** is a generated settings page: the scenarios switched off are the `core.practice.scenarios-off`
   list, not a switch on each scenario.
-- **Printing** carries "Practice: not valid" at the head of the first page. Signing practice codes
-  with the store's keys (PM-11) comes with the door's scenario (PM-20).
+- **Printing** carries "Practice: not valid" at the head of the first page.
+- **Door codes (PM-11, T-PM-14).** `core_signing_keys` is not copied into a store, so a store makes
+  its own keys the first time it signs, and every code it shows is signed with them. The real door
+  answers `bad_signature` to a practice code, its offline key list never holds a store's key, and
+  the practice door answers `bad_signature` to a code the real theatre signed
+  (`layers/box-office/tests/integration/practice-door-codes.test.ts`).
 
 ## Slice 3, part 1: the door, the till and a desk sale (BO-77, PAY-10, C-76)
 
@@ -156,3 +162,8 @@ Two scenarios and their sample set, tested in
 `bun run check:conformance` reports "Every live page can be practised" (`scripts/checks/practice.ts`):
 any page under `/live`, other than the live home, that no `core.practice-scenario` lists in its
 `routes` fails the build. A route covers its own address and every page below it.
+
+## Names in the stories the build does not have (1 December 2026)
+
+- **`box-office.refund`** (PM-21) was not built. Box office ships the scenarios `box-office.door-scan` and `box-office.desk-sale`; the refund and exchange practice is still to come.
+- **`core.practice.report-completion`** and **`core.practice.scenario-completed`** (PM-22) were not built. The setting arrives with PM-22, as the settings row in slice 1 says, and nothing is announced into the real database from a session yet.

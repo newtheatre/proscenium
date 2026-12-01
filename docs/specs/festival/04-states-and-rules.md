@@ -9,7 +9,7 @@ Stored states are `draft`, `announced` and `archived`. Two more are worked out, 
 | From | To | Who | Rule guarding it |
 | --- | --- | --- | --- |
 | (none) | draft | `festival.festival.manage` | **FS-1.** The season exists and is not archived, and has no festival yet (unique `season_id`). A season keeps its own state; being a festival changes only how it is shown |
-| draft | announced | `festival.festival.manage`, or the system | **FS-2.** The season is published and the festival has at least one day. By hand when `opens` is `manual`; on `programme-planning.plan.published` for the season when `with-plan`; by task `festival.open-timetables` when `at-time` and `opens_at` has passed. `announced_at` is set once and never cleared |
+| draft | announced | `festival.festival.manage`, or the system | **FS-2.** The season is published and the festival has at least one day. By hand when `opens` is `manual`; on `programme-planning.plan.published` for the season when `with-plan`, or on `core.season.published` if the programme went up first (a published production in the season has a scheduled date); by task `festival.open-timetables` when `at-time` and `opens_at` has passed. `announced_at` is set once and never cleared |
 | announced | draft | `festival.festival.manage`, confirmed | **FS-3.** Only before the first festival day begins. Plans are kept; feeds drop the festival until it is announced again |
 | announced, draft | archived | the system, or `festival.festival.manage` | **FS-4.** On `core.season.archived`, or by hand once over. An archived festival's timetable stays public as its record, starring is switched off and feeds drop it |
 | archived | announced | `festival.festival.manage` | **FS-5.** Only while the season itself is not archived |
@@ -84,7 +84,7 @@ _Diagram in the [planning doc](https://claude.ai/artifact/1uokAvLAVL6rF1umi1GMBm
 
 ## Attendance
 
-- **AT-1. Inside now.** For a column, the sum of `inside` from `festival.headcount` over the performances on now, against the performance's capacity (core's `capacityOf`). At or above `festival.control.warn-at` of capacity the tile turns amber; at capacity, red.
+- **AT-1. Inside now.** For a column, the sum of `inside` from `festival.headcount` over the performances on now (on now as TT-5 says, from its doors, so people counted in before the start show), against the performance's capacity (core's `capacityOf`). At or above `festival.control.warn-at` of capacity the tile turns amber; at capacity, red.
 - **AT-2. Periods.** Attendance by day, column, collection and production is read through core's `readMeasure` from Box office's figures. Festival stores no count.
 - **AT-3. Without counts.** With Box office off, or no contributor to `festival.headcount`, the control screen and attendance page say "No door counts are being taken" instead of showing zeros.
 - **AT-4. Refresh.** The control screen reads again every `festival.control.refresh`, and on returning to the tab; it never shows a figure older than twice that without saying how old it is.

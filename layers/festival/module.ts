@@ -72,8 +72,9 @@ export default defineModule({
     // FS-4: archiving a season archives its festival.
     listens: {
       'core.season.archived': 'season-archived',
-      // FS-2: a with-plan festival opens when its season's programme is published.
+      // FS-2: a with-plan festival opens when its season's programme is published, or its season after it.
       'programme-planning.plan.published': 'open-with-plan',
+      'core.season.published': 'season-published',
       // PL-5: planners told of a change to a starred performance.
       'core.performance.rescheduled': 'tell-planners',
       'core.performance.moved': 'tell-planners',
@@ -105,6 +106,7 @@ export default defineModule({
   contributes: {
     'core.navigation': [
       { id: 'festival.festivals', menu: 'console', group: 'programme', section: 'everyday', to: '/console/festival', match: '/console/festival', icon: 'i-lucide-tent', ability: ['festival.festival.manage', 'festival.timetable.preview'], order: 15 },
+      { id: 'festival.plans-mine', menu: 'account', group: 'theatre', to: '/account/plan', icon: 'i-lucide-star', ability: 'signed-in', order: 44, count: 'festival.plans-mine', hideEmpty: true },
       { id: 'festival.works-mine', menu: 'account', group: 'theatre', to: '/account/works', icon: 'i-lucide-frame', ability: 'signed-in', order: 38, count: 'festival.works-mine', hideEmpty: true },
       { id: 'festival.control', menu: 'live', to: '/live/festival', icon: 'i-lucide-layout-grid', ability: 'festival.control.view', order: 30 },
     ],
@@ -122,9 +124,11 @@ export default defineModule({
     'public-site.venue-mark': [{ id: 'festival.site', file: 'site' }],
     // A2: My works, only for an artist with a linked work; erasure keeps the name and drops the link (WK-9).
     'core.account-section': [
+      // A1: My plan across every festival, only for someone who has starred in one.
+      { id: 'festival.plans-mine', target: 'account' as const, side: 'audience' as const, ability: 'signed-in', component: 'FestivalMyPlans', order: 44, to: '/account/plan', icon: 'i-lucide-star', count: 'festival.plans-mine', hideEmpty: true },
       { id: 'festival.works-mine', target: 'account' as const, side: 'members' as const, ability: 'signed-in', component: 'FestivalMyWorks', order: 38, to: '/account/works', icon: 'i-lucide-frame', count: 'festival.works-mine', hideEmpty: true },
     ],
-    'core.count': [{ id: 'festival.works-mine', file: 'works-mine' }],
+    'core.count': [{ id: 'festival.works-mine', file: 'works-mine' }, { id: 'festival.plans-mine', file: 'plans-mine' }],
     'core.erasure-handler': [{ id: 'festival.works', file: 'works' }],
     'core.public-wording': [{ id: 'festival.wording', file: 'wording' }],
     'core.calendar-feed': [{ id: 'festival.plan', file: 'plan', from: ['core_productions.title', 'core_spaces.name', 'core_venues.name'] }],
@@ -163,6 +167,7 @@ export default defineModule({
       side: 'audience' as const,
       channels: ['email' as const, 'inbox' as const],
       topic: 'festival.plan',
+      digest: true,
       link: '/festival/{{ slug }}/plan',
       variables: { title: 'text' as const, what: 'text' as const, now: 'text' as const, festival: 'text' as const, slug: 'text' as const },
       wording: {

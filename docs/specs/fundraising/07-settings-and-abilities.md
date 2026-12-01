@@ -1,6 +1,6 @@
 # 6. Settings and abilities
 
-Thirty-three settings and twenty abilities. Settings are on the module's console page, reached from the cog on the Fundraising overview, except the retention group, which is advanced. Every number is a proposed default that a theatre can change; Gift Aid's legal figures are settings too, so a change in tax law is a settings change, not a release.
+Thirty-two settings and eighteen abilities. Settings are on the module's console page, reached from the cog on the Fundraising overview, except the retention group, which is advanced. Every number is a proposed default that a theatre can change; Gift Aid's legal figures are settings too, so a change in tax law is a settings change, not a release.
 
 ## Settings
 
@@ -20,7 +20,6 @@ Thirty-three settings and twenty abilities. Settings are on the module's console
 | `fundraising.gift-aid.enabled` | boolean | false | needs the three below and GBP (G11) | `fundraising.settings.manage`, with confirmation | public | No | Gift Aid on or off |
 | `fundraising.gift-aid.charity-name` | text | unset | 1 to 120 characters | `fundraising.settings.manage`, with confirmation | public | Yes | The charity named in every declaration |
 | `fundraising.gift-aid.hmrc-reference` | text | unset | HMRC's charity reference format | `fundraising.settings.manage`, with confirmation | staff | No | Shown on the claim screen for submission |
-| `fundraising.gift-aid.year-end` | month and day | unset | a valid date | `fundraising.settings.manage`, with confirmation | staff | No | End of the charity's accounting period, for the claim deadline (G5) and aggregation (C2) |
 | `fundraising.gift-aid.rate-percent` | integer (percent) | 25 | 1 to 100 | `fundraising.settings.manage`, with a reason | staff | Yes | Gift Aid as a share of the gift: 25 at a basic rate of 20% (C4) |
 | `fundraising.gift-aid.aggregate` | boolean | true |  | `fundraising.settings.manage` | staff | No | Aggregate gifts of £20 or less on the schedule (C2) |
 | `fundraising.gift-aid.deadline-warning` | duration | 90d | 7d to 365d | `fundraising.settings.manage` | staff | No | When to warn of an approaching claim deadline (C6) |
@@ -53,17 +52,14 @@ Rules checked together: Gift Aid on needs the charity name, HMRC reference, year
 | `fundraising.donation.record` | site | privileged | ignored | `donation.view` | Record a gift that arrived by cheque, transfer or elsewhere | Treasurer |
 | `fundraising.donation.refund` | `fundraising.donation` | privileged | refuses | `donation.view` | Ask Payments to refund a gift | Treasurer |
 | `fundraising.donation.correct` | `fundraising.donation` | privileged | refuses | `donation.view` | Move a gift to another fund or campaign (D7) | Treasurer |
-| `fundraising.donation.redact` | `fundraising.donation` | privileged | ignored | `donation.view` | Search unlinked donor rows for erasure | Data protection lead |
 | `fundraising.campaign.manage` | `fundraising.campaign` | normal | grants |  | Create, edit, publish and close campaigns | Fundraising lead; a production's marketing lead, granted on the production |
 | `fundraising.fund.manage` | site | privileged | ignored |  | Create, edit and archive funds, choose the default | Treasurer |
 | `fundraising.declaration.view` | `fundraising.declaration` | privileged | ignored |  | See Gift Aid declarations with names and addresses; `fresh: false`, `audit: 'read'` | Treasurer, Gift Aid officer |
 | `fundraising.declaration.manage` | `fundraising.declaration` | privileged | refuses | `declaration.view` | Enter a paper declaration, end or supersede one | Gift Aid officer |
-| `fundraising.declaration.redact` | `fundraising.declaration` | privileged | ignored | `declaration.view` | Search unlinked declarations for erasure | Data protection lead |
 | `fundraising.claim.prepare` | `fundraising.claim` | privileged | ignored | `declaration.view` | Make and refresh claims, download the schedule (audited) | Gift Aid officer |
 | `fundraising.claim.submit` | `fundraising.claim` | privileged | refuses | `claim.prepare` | Record submission and payment; posts to the ledger. Refused to the person who made the claim ready, unless an Owner | Treasurer |
 | `fundraising.sponsorship.view` | `fundraising.sponsorship` | normal | grants |  | See sponsorships and benefits | Committee |
 | `fundraising.sponsorship.manage` | `fundraising.sponsorship` | normal | grants | `sponsorship.view` | Create and change sponsorships, tick benefits, renew | Sponsorship officer |
-| `fundraising.sponsorship.redact` | `fundraising.sponsorship` | privileged | ignored | `sponsorship.view` | Search sponsorship contacts for erasure | Data protection lead |
 | `fundraising.settings.manage` | site | privileged | ignored |  | Change Fundraising's settings and vocabularies | Treasurer |
 | `fundraising.collection.record` | `fundraising.collection` | normal | grants |  | Count, check and bank collections, and record collections for another charity and their hand-over (SD8); the second counter needs it too | Treasurer; front of house managers |
 | `fundraising.collection.correct` | `fundraising.collection` | privileged | ignored | `collection.record` | Correct a collection for another charity once it is handed over, with a reason (SD8) | Fundraising lead; treasurer |

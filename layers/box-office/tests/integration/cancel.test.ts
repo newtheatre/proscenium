@@ -102,6 +102,11 @@ describe('cancelling tickets on a paid order', () => {
     await deliver()
     expect(await rows('SELECT state, amount_minor FROM payments_refunds WHERE id = ?', done.body.refund.id)).toEqual([{ state: 'succeeded', amount_minor: 1200 }])
     expect(await balance('box-office.deferred-ticket-income', h.performanceId)).toBe(-2400)
+    // The buyer is told the money has gone back, naming the booking.
+    const buyer = await order(o.orderId)
+    const [refunded] = await rows<{ account_id: string | null, payload: string }>("SELECT account_id, payload FROM core_notifications WHERE type_key = 'payments.refund-sent' AND subject_id = ?", done.body.refund.id)
+    expect(refunded?.account_id).toBe(buyer.account_id)
+    expect(JSON.parse(refunded!.payload)).toMatchObject({ amount: '£12.00', what: `your payment for ${buyer.reference}`, how: 'to the card you paid with' })
 
     // The same line cannot be cancelled again, and a used ticket cannot be cancelled at all.
     expect((await cancel(o.orderId, { lineIds: [o.lines[0]], refund: 'full' })).body).toMatchObject({ code: 'box-office.order.lines-changed' })

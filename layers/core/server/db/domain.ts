@@ -222,6 +222,56 @@ export const deliveries = defineTable('core_notification_deliveries', {
   ],
 })
 
+/** A theatre's own wording for a type while it is being written (C-31). The shipped wording is not a row. */
+export const templateDrafts = defineTable('core_notification_template_drafts', {
+  id: col.id(),
+  typeKey: col.internal(text('type_key').notNull()),
+  locale: col.internal(text('locale').notNull()),
+  subject: col.internal(text('subject').notNull()),
+  body: col.internal(text('body').notNull()),
+  action: col.internal(text('action')),
+  updatedBy: col.account('updated_by', { role: 'actor', onMerge: 'alias', nullable: true }),
+  updatedAt: col.timestamp('updated_at').notNull(),
+}, {
+  id: 'ntd',
+  audit: { housekeeping: 'a draft changes nothing anyone receives; publishing it is audited' },
+  realm: 'operational',
+  subject: 'none',
+  extra: t => [
+    uniqueIndex('core_notification_template_drafts_type').on(t.typeKey, t.locale),
+    check('core_notification_template_drafts_subject', sql`length(${t.subject}) BETWEEN 1 AND 200`),
+    check('core_notification_template_drafts_body', sql`length(${t.body}) BETWEEN 1 AND 10000`),
+    check('core_notification_template_drafts_action', sql`${t.action} IS NULL OR length(${t.action}) BETWEEN 1 AND 60`),
+  ],
+})
+
+/**
+ * The published versions of a theatre's wording (C-31). The newest for a type and locale is in use;
+ * no row changes, so a delivery's template_id always names the words it was sent with.
+ */
+export const templates = defineTable('core_notification_templates', {
+  id: col.id(),
+  typeKey: col.internal(text('type_key').notNull()),
+  locale: col.internal(text('locale').notNull()),
+  version: col.internal(integer('version').notNull()),
+  useShipped: col.internal(integer('use_shipped', { mode: 'boolean' }).notNull().default(false)),
+  subject: col.internal(text('subject')),
+  body: col.internal(text('body')),
+  action: col.internal(text('action')),
+  publishedBy: col.account('published_by', { role: 'actor', onMerge: 'alias', nullable: true }),
+  createdAt: col.createdAt(),
+}, {
+  id: 'ntt',
+  realm: 'operational',
+  subject: 'none',
+  appendOnly: true,
+  extra: t => [
+    uniqueIndex('core_notification_templates_version').on(t.typeKey, t.locale, t.version),
+    check('core_notification_templates_version_positive', sql`${t.version} > 0`),
+    check('core_notification_templates_words', sql`${t.useShipped} = 1 OR (${t.subject} IS NOT NULL AND ${t.body} IS NOT NULL)`),
+  ],
+})
+
 /** A message in a person's inbox on one side. The unread count reads the account index. */
 export const inboxItems = defineTable('core_inbox_items', {
   id: col.id(),
@@ -338,6 +388,8 @@ export const productions = defineTable('core_productions', {
   // The space it usually plays in: what adding a run or a performance offers first. Each date keeps its own.
   usualSpaceId: col.internal(text('usual_space_id').references(() => spaces.id, { onDelete: 'set null' })),
   externalBookingUrl: col.public(text('external_booking_url')),
+  // Free, with nothing to book: people just turn up. Stands in for a booking link while nothing here sells tickets.
+  freeTurnUp: col.public(integer('free_turn_up', { mode: 'boolean' }).notNull().default(false)),
   // When latecomers are let in (any-time, suitable-point, interval, not-admitted); null takes the
   // theatre's usual practice (core.visiting.latecomers). Bounded by the route's input.
   latecomers: col.public(text('latecomers')),
@@ -971,4 +1023,4 @@ export const policyVersions = defineTable('core_policy_versions', {
   ],
 })
 
-export const tables = { policyVersions, webhooks, webhookDeliveries, performanceLineUps, collections, imports, collectionProductions, collectionSlugs, venues, spaces, placeAccess, closures, seasons, productions, productionSlugs, productionAdvisories, productionEffects, termGroups, productionCredits, runPresets, performanceRuns, performances, performanceAccess, performanceEffectExceptions, files, senderIdentities, notificationRouting, vocabularies, terms, notifications, deliveries, inboxItems, notificationPreferences, emailSuppressions, emailEventsSetAside }
+export const tables = { policyVersions, webhooks, webhookDeliveries, performanceLineUps, collections, imports, collectionProductions, collectionSlugs, venues, spaces, placeAccess, closures, seasons, productions, productionSlugs, productionAdvisories, productionEffects, termGroups, productionCredits, runPresets, performanceRuns, performances, performanceAccess, performanceEffectExceptions, files, senderIdentities, notificationRouting, vocabularies, terms, notifications, deliveries, templateDrafts, templates, inboxItems, notificationPreferences, emailSuppressions, emailEventsSetAside }

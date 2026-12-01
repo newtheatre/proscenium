@@ -62,7 +62,7 @@ One row per form.
 | `mode` | text, check `submission` or `record` | Internal | Kept |
 | `status` | text, check `draft`, `live`, `paused`, `closed`, `archived` | Internal | Kept |
 | `live_version_id` | text, references forms\_versions, null until first publish | Internal | Kept |
-| `anonymous` | integer boolean, not null, default 0; fixed after first publish | Internal | Kept |
+| `anonymous` | integer boolean, not null, default 0; fixed after first publish. The builder shows it the other way up, as "Record who answers", and a form that records who answers asks a guest's address by its respondent item ([part 15](15-changes-2026-12-01.md)) | Internal | Kept |
 | `retention_days` | integer, null means the module default | Internal | Kept |
 | `retention_declined_days` | integer, null means same as `retention_days` | Internal | Kept |
 | `template_key` | text, null; the template it began from | Internal | Kept |
@@ -151,7 +151,7 @@ One row per response. The id is made by the client before the first save, so a r
 | `subject_type`, `subject_id` | text, null; the record this response is about | Internal | Kept |
 | realm | text, check audience or members; the side the response was answered on, fixed when it is created. The registry reads the row's realm from this column | Internal | Kept |
 | `person_id` | text, references core.account; null for an anonymous form or a response made while signed out | Personal | Set to null |
-| respondent\_email | text, null; the address given by a respondent who is not signed in, declared with the email subject. Forms writes it only when there is no account, and adds no check constraint: foundations withdrew the rule that a row never carries both, and where both are present the account wins | Personal | Set to null |
+| respondent\_email | text, null; the address given by a respondent who is not signed in, as the answer to the form's respondent item ([part 15](15-changes-2026-12-01.md)), declared with the email subject. Forms writes it only when there is no account, and adds no check constraint: foundations withdrew the rule that a row never carries both, and where both are present the account wins | Personal | Set to null |
 | `entered_by` | text, references a person; set when staff answer on someone's behalf | Personal | Set to the anonymised person |
 | `state` | text, check `draft`, `awaiting_payment`, `submitted`, `withdrawn` | Internal | Kept |
 | `stage_key` | text, null until submitted; the workflow stage | Internal | Kept |
@@ -320,8 +320,8 @@ The tables above give a class and an erasure behaviour per column. The registry 
 | `forms_responses` | By row, from its `realm` column | `person_id` with `unlinked: 'staff'`, or the email subject on `respondent_email` | No | The form's `retention_days`, counted from `retention_due_at` |
 | `forms_response_drafts` | As its response | Through `forms_responses` | No | `forms.drafts.keep-for` |
 | `forms_answers` | As its response | Through `forms_responses` | Yes, with erasable value columns | With its response |
-| `forms_stage_history`, `forms_messages` | As its response | Through `forms_responses`; `actor_id` and `author_id` are actors, merged by alias | Yes, with erasable free text | With its response |
-| `forms_review_assignments`, `forms_reviews` | operational | Through `forms_responses` for the submitter; `reviewer_id` is an actor | `forms_reviews` only | With its response |
+| `forms_stage_history`, `forms_stage_notes` | As its response | Through `forms_responses`; `actor_id` and `author_id` are actors, merged by alias | Yes, with erasable free text | With its response |
+| `forms_review_assignments` | operational | Through `forms_responses` for the submitter; `reviewer_id` is an actor | `forms_review_assignments` only | With its response |
 | `forms_participation` | By row, as the response it stands for | `person_id` | No | Deleted when the placement ends |
 | `forms_action_runs` | operational | Through `forms_responses` | No | With its response |
 | `forms_response_authors` (later) | As its response | `person_id` | No | Deleted on submission |
@@ -370,8 +370,7 @@ Foundations amended the id format on 16 November 2026: every id is a prefix, an 
 | `forms_responses` | `fres` | No |
 | `forms_stage_history` | `fstg` | No |
 | `forms_review_assignments` | `fasg` | No |
-| `forms_reviews` | `frev` | No |
-| `forms_messages` | `fmsg` | No |
+| `forms_stage_notes` | `fsn` | No |
 | `forms_action_runs` | `frun` | No |
 | `forms_templates` | `ftpl` | No |
 | forms\_response\_authors (after the first release) | fcoa | No |

@@ -31,6 +31,7 @@ The foundations layout gives every table a heading line. Realm is `audience`, `m
 | `core_grants` | operational | `account_id`; `granted_by` is an actor | Yes | Ended rows are kept as the record of who held what |
 | `core_account_merges` | operational | `survivor_id` | No | Kept |
 | `core_account_merge_items` | operational | none (reached through the merge) | No | Deleted when the undo window closes |
+| `core_merge_dismissals` | operational | `account_a_id`, `account_b_id`; `dismissed_by` is an actor | No | With either account |
 | `core_data_requests` | operational | `account_id` | No | Kept as the record that the request was met; it holds no personal content after erasure |
 | `core_emergency_contacts` | members | `account_id` | No | With the account, and deleted `core.emergency-contacts.keep-after-standing` after the last standing ends |
 | `core_access_profiles` | audience | `account_id` | No | With the account; a special column under `CORE_ENCRYPTION_KEY` |
@@ -55,6 +56,7 @@ Every id is a prefix, an underscore and 26 characters, in the foundations format
 | `core_grants` | `gra` | No |
 | `core_account_merges` | `mrg` | No |
 | `core_account_merge_items` | `mrgi` | No |
+| `core_merge_dismissals` | none (keyed by the pair) | No |
 | `core_data_requests` | `dreq` | No |
 | `core_emergency_contacts` | `emc` | No |
 | `core_access_profiles` | none | No |
@@ -351,6 +353,10 @@ A request to download or erase a person's data, by them or by staff for them.
 ## core\_grant\_warnings
 
 That a grant's coming end has been announced, so nobody is told twice. `core_grants` is append-only and cannot carry the mark itself. Columns: `grant_id` (id, primary key, so one row per grant and no id or prefix of its own) and `warned_at` (timestamp, not null). Both Internal. It has no account column and no free text, so merge and erasure do not touch it. Realm operational, append-only: no. It is an ordinary table whose rows are simply never updated, and the daily sweep may delete a row once its grant has lapsed or ended.
+
+## core\_merge\_dismissals
+
+A pair of accounts staff said are two people (ID-49), so merge suggestions leave the pair out. Keyed by the pair, `account_a_id` sorting before `account_b_id` (a check holds it), so saying it twice writes nothing. Columns: `account_a_id` and `account_b_id` (subjects, `alias` on merge), `dismissed_by` (actor, `alias`) and `dismissed_at` (timestamp). All Internal. Undo deletes the row. On erasure of either account the row is deleted. When either account is later merged into a third, the row stays with its old ids and the new pair is judged afresh.
 
 ## core\_emergency\_contacts
 

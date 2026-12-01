@@ -350,6 +350,18 @@ export const accountMergeItems = defineTable('core_account_merge_items', {
  * first found the account without a standing; the rows go `core.emergency-contacts.keep-after-standing`
  * after that, and it is cleared if a standing returns first.
  */
+/** Staff said these two accounts are not one person (ID-49), so the pair is no longer suggested. `account_a_id` sorts first. */
+export const mergeDismissals = defineTable('core_merge_dismissals', {
+  accountAId: col.account('account_a_id', { role: 'subject', onMerge: 'alias' }),
+  accountBId: col.account('account_b_id', { role: 'subject', onMerge: 'alias' }),
+  dismissedBy: col.account('dismissed_by', { role: 'actor', onMerge: 'alias' }),
+  dismissedAt: col.timestamp('dismissed_at').notNull(),
+}, {
+  realm: 'operational',
+  onErasure: 'delete-row',
+  extra: t => [primaryKey({ columns: [t.accountAId, t.accountBId] }), check('core_merge_dismissals_ordered', sql`account_a_id < account_b_id`)],
+})
+
 export const emergencyContacts = defineTable('core_emergency_contacts', {
   id: col.id(),
   accountId: col.account('account_id', { role: 'subject', onMerge: 'move', reason: 'a member holds at most three, counted by this id' }),
@@ -475,5 +487,5 @@ export const ageMarkers = defineTable('core_age_markers', {
 
 export const identityTables = {
   accounts, accountEmails, passkeys, authenticators, federatedIdentities, recoveryCodes, accountTokens, passkeyChallenges, sessions,
-  roles, roleAbilities, factAbilities, moduleDefaults, grants, grantEnds, grantWarnings, accountMerges, accountMergeItems, emergencyContacts, dataRequests, dataRequestChecks, accessProfiles, accessShares, ageMarkers,
+  roles, roleAbilities, factAbilities, moduleDefaults, grants, grantEnds, grantWarnings, accountMerges, accountMergeItems, mergeDismissals, emergencyContacts, dataRequests, dataRequestChecks, accessProfiles, accessShares, ageMarkers,
 }

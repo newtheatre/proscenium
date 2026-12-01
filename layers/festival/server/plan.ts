@@ -3,6 +3,7 @@
 import { all, first, nowMs, refuse, useSetting } from '#kit'
 import type { Actor, UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
+import type { MyPlan } from '../shared/plan'
 
 const SCOPE = accountScopeSql('?1')
 const MINE = `e.account_id IN (${SCOPE})`
@@ -79,4 +80,34 @@ export async function prunePlans(unit: UnitView, today: string, keepForDays: num
     params: [today, keepForDays],
   })
   unit.audit({ action: 'delete', detail: { pruned: 'plans', keepForDays } })
+}
+
+/** A1: each festival a person has starred in, the ones with something still to come first, soonest first; then the rest, latest first. */
+export async function myPlans(actor: Actor): Promise<MyPlan[]> {
+  if (!actor.accountId) return []
+  const at = nowMs()
+  const [plans, next] = await Promise.all([
+    all<Omit<MyPlan, 'next'>>(`SELECT f.id AS festivalId, s.slug, s.name, f.state,
+        (SELECT min(d.operating_day) FROM festival_days d WHERE d.festival_id = f.id) AS firstDay,
+        (SELECT max(d.operating_day) FROM festival_days d WHERE d.festival_id = f.id) AS lastDay,
+        count(DISTINCT e.performance_id) AS events,
+        count(DISTINCT CASE WHEN p.state = 'scheduled' AND p.ends_at > ?2 THEN e.performance_id END) AS toCome
+      FROM festival_plan_entries e JOIN festival_festivals f ON f.id = e.festival_id JOIN core_seasons s ON s.id = f.season_id
+        JOIN core_performances p ON p.id = e.performance_id
+      WHERE ${MINE} AND f.state <> 'draft' GROUP BY f.id`, actor.accountId, at),
+    all<{ festivalId: string, title: string, startsAt: number }>(`SELECT e.festival_id AS festivalId, pr.title, min(p.starts_at) AS startsAt
+      FROM festival_plan_entries e JOIN core_performances p ON p.id = e.performance_id JOIN core_productions pr ON pr.id = p.production_id
+      WHERE ${MINE} AND p.state = 'scheduled' AND p.ends_at > ?2 GROUP BY e.festival_id`, actor.accountId, at),
+  ])
+  const soonest = new Map(next.map(n => [n.festivalId, { title: n.title, startsAt: n.startsAt }]))
+  const coming = plans.filter(p => p.toCome).sort((a, b) => (a.firstDay ?? '').localeCompare(b.firstDay ?? ''))
+  const past = plans.filter(p => !p.toCome).sort((a, b) => (b.lastDay ?? '').localeCompare(a.lastDay ?? ''))
+  return [...coming, ...past].map(p => ({ ...p, next: soonest.get(p.festivalId) ?? null }))
+}
+
+/** A1's entry on My account: how many festivals the person has a plan in. */
+export async function myPlanCount(actor: Actor): Promise<number> {
+  if (!actor.accountId) return 0
+  return (await first<{ n: number }>(`SELECT count(DISTINCT e.festival_id) AS n FROM festival_plan_entries e JOIN festival_festivals f ON f.id = e.festival_id
+    WHERE ${MINE} AND f.state <> 'draft'`, actor.accountId))!.n
 }

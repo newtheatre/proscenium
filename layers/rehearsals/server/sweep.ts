@@ -1,13 +1,15 @@
-// The sweep (part 3, "Sweeps and reminders"), every 15 minutes: finished calls become Done, long-past
-// drafts go, the people called are reminded (N4) and nudged (A2), and unconfirmed rooms flagged (B6). Each step is safe to repeat.
+// The sweep (part 3, "Sweeps and reminders"), every 15 minutes: finished calls become Done, long-past drafts go, people
+// are reminded (N4) and nudged (A2), unconfirmed rooms flagged (B6) and old calls' people forgotten. Each is safe to repeat.
 import { sql } from 'drizzle-orm'
-import { all, nowMs, useSetting, type UnitView } from '#kit'
+import { all, nowMs, retentionSeconds, useDb, useSetting, type UnitView } from '#kit'
 import { holdersOf, notify } from '#modules/core'
+import { callPeople } from './db/schema'
 import { giveUpRoom } from './rooms'
 import { callTexts, lineFor, type Person } from './telling'
 import { callWords } from './words'
 
 const NUDGE_BEFORE = 48 * 3_600_000 // not-policy: rule A2's 48 hours
+const FORGET_BATCH = 50 // not-policy: a sweep's batch of calls, within one unit
 
 /** Published calls whose end has passed become Done. */
 async function finish(unit: UnitView, at: number): Promise<number> {
@@ -83,7 +85,19 @@ async function unconfirmed(unit: UnitView, at: number): Promise<number> {
   return due.length
 }
 
-export async function sweep(unit: UnitView): Promise<{ done: number, expired: number, reminded: number, nudged: number, unconfirmed: number }> {
+/** Part 3's retention: a call that ended over rehearsals.attendance.keep-for ago loses its people rows; the call stays. */
+async function forget(unit: UnitView, at: number): Promise<number> {
+  const cut = at - (await retentionSeconds(callPeople))! * 1000 // not-policy: seconds to milliseconds
+  const due = sql`SELECT c.id FROM rehearsals_calls c WHERE c.state <> 'draft' AND c.ends_at < ${cut}
+    AND EXISTS (SELECT 1 FROM rehearsals_call_people p WHERE p.call_id = c.id) ORDER BY c.ends_at, c.id LIMIT ${FORGET_BATCH}`
+  const calls = await useDb().all<{ id: string }>(due)
+  if (!calls.length) return 0
+  unit.add(sql`DELETE FROM rehearsals_call_people WHERE call_id IN (${due})`)
+  unit.audit(calls.map(c => ({ action: 'delete' as const, record: ['rehearsals.call', c.id] as [string, string], detail: { people: 'forgotten' } })))
+  return calls.length
+}
+
+export async function sweep(unit: UnitView): Promise<{ done: number, expired: number, reminded: number, nudged: number, unconfirmed: number, forgotten: number }> {
   const at = nowMs()
-  return { done: await finish(unit, at), expired: await expire(unit, at), reminded: await remind(unit, at), nudged: await nudge(unit, at), unconfirmed: await unconfirmed(unit, at) }
+  return { done: await finish(unit, at), expired: await expire(unit, at), reminded: await remind(unit, at), nudged: await nudge(unit, at), unconfirmed: await unconfirmed(unit, at), forgotten: await forget(unit, at) }
 }

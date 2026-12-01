@@ -8,6 +8,7 @@ import { inAccountScope } from '#kit/accounts'
 import { addressesFor, phonesFor } from '#modules/core'
 import type { ContactSheet } from '../shared/productions'
 import { teamOf } from './team'
+import { seesAges, underEighteen } from './under-18'
 
 export const sharingInput = z.object({ share: z.boolean() }).strict()
 
@@ -25,7 +26,7 @@ export async function contactSheet(actor: Actor, productionId: string): Promise<
   const team = await teamOf(productionId)
   const me = actor.accountId ? team.find(m => m.accountId === actor.accountId) : undefined
   const sharing = actor.accountId ? !!await useDb().get(sql`SELECT 1 FROM productions_team_members WHERE ${mine(productionId, actor.accountId)} AND share_contact = 1`) : false
-  if (!enabled) return { enabled, onTeam: !!me, sharing, contacts: [] }
+  if (!enabled) return { enabled, onTeam: !!me, sharing, contacts: [], underEighteen: [] }
   const shared = await useDb().all<{ accountId: string }>(sql`SELECT DISTINCT account_id AS accountId FROM productions_team_members WHERE production_id = ${productionId} AND left_on IS NULL AND share_contact = 1`)
   const ids = new Set(team.filter(m => shared.some(s => s.accountId === m.accountId)).map(m => m.accountId))
   const [emails, phones] = await Promise.all([addressesFor([...ids], 'members'), phonesFor([...ids])])
@@ -33,5 +34,6 @@ export async function contactSheet(actor: Actor, productionId: string): Promise<
     const rows = team.filter(m => m.accountId === id)
     return { accountId: id, name: rows[0]!.name, positions: rows.map(m => m.characterName ?? m.positionName), email: emails.get(id) ?? null, phone: phones.get(id) ?? null }
   })
-  return { enabled, onTeam: !!me, sharing, contacts }
+  const young = await seesAges(actor, productionId) ? await underEighteen(team) : []
+  return { enabled, onTeam: !!me, sharing, contacts, underEighteen: young.filter(id => ids.has(id)) }
 }

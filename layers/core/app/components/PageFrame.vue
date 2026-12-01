@@ -108,60 +108,67 @@ const [DefineBody, ReuseBody] = createReusableTemplate()
 
   <UDashboardPanel
     v-else-if="dashboard"
-    :ui="{ root: 'h-svh print:h-auto', body: 'print:overflow-visible' }"
+    :ui="{ root: 'h-svh print:h-auto' }"
   >
-    <template #header>
-      <UDashboardNavbar
-        :title="title"
-        :ui="titleBelow ? { ...navbarUi, title: 'max-sm:sr-only' } : navbarUi"
-      >
-        <template #leading>
-          <UDashboardSidebarCollapse class="print:hidden" />
-          <UBadge
-            v-if="admin"
-            icon="i-lucide-shield-check"
-            :label="t('core.admin.mark')"
-            color="neutral"
-            variant="subtle"
-            :ui="{ label: 'max-sm:sr-only' }"
+    <UDashboardNavbar
+      :title="title"
+      :ui="titleBelow ? { ...navbarUi, title: 'max-sm:sr-only' } : navbarUi"
+      class="print-frame-head"
+    >
+      <template #leading>
+        <UDashboardSidebarCollapse class="print:hidden" />
+        <UBadge
+          v-if="admin"
+          icon="i-lucide-shield-check"
+          :label="t('core.admin.mark')"
+          color="neutral"
+          variant="subtle"
+          :ui="{ label: 'max-sm:sr-only' }"
+        />
+        <template v-if="nearest">
+          <UBreadcrumb
+            :items="parents"
+            :aria-label="t('core.trail.label')"
+            class="max-sm:hidden"
           />
-          <template v-if="nearest">
-            <UBreadcrumb
-              :items="parents"
-              :aria-label="t('core.trail.label')"
-              class="max-sm:hidden"
-            />
-            <UIcon
-              name="i-lucide-chevron-right"
-              aria-hidden="true"
-              class="size-4 shrink-0 text-muted max-sm:hidden"
-            />
-            <IconButton
-              :to="nearest.to"
-              icon="i-lucide-chevron-left"
-              class="sm:hidden"
-              :label="t('core.trail.back-to', { where: nearest.label })"
-            />
-          </template>
+          <UIcon
+            name="i-lucide-chevron-right"
+            aria-hidden="true"
+            class="size-4 shrink-0 text-muted max-sm:hidden"
+          />
+          <IconButton
+            :to="nearest.to"
+            icon="i-lucide-chevron-left"
+            class="sm:hidden"
+            :label="t('core.trail.back-to', { where: nearest.label })"
+          />
         </template>
-        <template #trailing>
-          <slot name="status" />
-        </template>
-        <template #right>
-          <slot name="primary" />
-          <ShellTools />
-        </template>
-      </UDashboardNavbar>
-      <UDashboardToolbar
-        v-if="$slots.toolbar"
-        :ui="{ root: 'max-sm:py-2' }"
-      >
-        <template #left>
-          <slot name="toolbar" />
-        </template>
-      </UDashboardToolbar>
-    </template>
-    <template #body>
+      </template>
+      <template #trailing>
+        <slot name="status" />
+      </template>
+      <template #right>
+        <slot name="primary" />
+        <ShellTools />
+      </template>
+    </UDashboardNavbar>
+    <UDashboardToolbar
+      v-if="$slots.toolbar"
+      class="print-frame-head"
+      :ui="{ root: 'max-sm:py-2' }"
+    >
+      <template #left>
+        <slot name="toolbar" />
+      </template>
+    </UDashboardToolbar>
+    <!-- The body scrolls on its own, so it takes focus itself for a keyboard to scroll a page that
+         holds no control (axe's scrollable-region-focusable). Nuxt UI's #body cannot carry these. -->
+    <div
+      tabindex="0"
+      role="region"
+      :aria-label="title"
+      class="flex flex-1 flex-col gap-4 overflow-y-auto p-4 sm:gap-6 sm:p-6 print:overflow-visible"
+    >
       <div
         class="space-y-4"
         :class="widths[width]"
@@ -192,15 +199,13 @@ const [DefineBody, ReuseBody] = createReusableTemplate()
         <StrongerSignInNotice />
         <slot />
       </div>
-    </template>
-    <template
+    </div>
+    <div
       v-if="$slots.footer"
-      #footer
+      class="flex shrink-0 justify-end gap-2 border-t border-default px-4 py-3 sm:px-6"
     >
-      <div class="flex shrink-0 justify-end gap-2 border-t border-default px-4 py-3 sm:px-6">
-        <slot name="footer" />
-      </div>
-    </template>
+      <slot name="footer" />
+    </div>
   </UDashboardPanel>
 
   <template v-else>

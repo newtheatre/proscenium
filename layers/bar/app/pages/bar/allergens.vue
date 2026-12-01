@@ -1,7 +1,7 @@
 <!-- The public allergen chart (Bar specification, tab 10; allergens step 3): what each outlet sells and
      what the labels say, the same answers as the till's Allergens sheet. Picking what someone avoids
      marks each drink: contains, may contain, not checked (ask at the bar), or none of those listed. It
-     never says "free from". It prints for the bar on A4 landscape, one outlet to a page. -->
+     never says "free from". It prints for the bar on a branded A4 landscape sheet, one outlet to a page. -->
 <script setup lang="ts">
 import { answerVerdict, itemVerdict, type Verdict } from '../../../shared/allergen-verdict'
 import type { MatrixRow, MatrixSection } from '../../../shared/allergen-matrix'
@@ -61,15 +61,14 @@ function rowsOf(rows: Row[]): MatrixRow[] {
 }
 const sectionsOf = (outlet: Chart['outlets'][number]): MatrixSection[] =>
   outlet.categories.map(c => ({ key: c.name, heading: c.name, rows: rowsOf(c.rows) }))
-function print() {
-  window.print()
-}
+const { printedAt, print, download, downloading, canDownload } = usePrint(() => t('bar.chart.title'))
 </script>
 
 <template>
   <UContainer v-if="data">
     <UPage>
       <UPageHeader
+        class="print:hidden"
         :title="t('bar.chart.title')"
         :description="t('bar.chart.description')"
       >
@@ -82,10 +81,26 @@ function print() {
             class="print:hidden"
             @click="print"
           />
+          <UButton
+            v-if="canDownload"
+            icon="i-lucide-file-down"
+            color="neutral"
+            variant="outline"
+            :loading="downloading"
+            :label="t('core.print.download')"
+            class="print:hidden"
+            @click="download"
+          />
         </template>
       </UPageHeader>
       <UPageBody>
-        <div class="space-y-8">
+        <PrintSheet
+          :title="t('bar.chart.title')"
+          :subtitle="t('bar.chart.description')"
+          :printed-at="printedAt"
+          orientation="landscape"
+          class="space-y-8"
+        >
           <UAlert
             v-if="!data.complete"
             color="warning"
@@ -128,19 +143,16 @@ function print() {
           <p class="text-sm text-muted">
             {{ t('bar.chart.footer') }}
           </p>
-        </div>
+        </PrintSheet>
       </UPageBody>
     </UPage>
   </UContainer>
 </template>
 
 <style>
-/* Printed for the bar: A4 landscape, the chart only, and nothing that depends on what one person ticked. */
-@page {
-  size: A4 landscape;
-}
+/* Printed for the bar: the chart on its sheet only, without the site's own header and footer. */
 @media print {
-  header,
+  header:not(.print-sheet header),
   footer {
     display: none !important;
   }

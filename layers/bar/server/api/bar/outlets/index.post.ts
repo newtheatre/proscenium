@@ -2,5 +2,9 @@
 import { defineRoute } from '#kit'
 import { addOutlet } from '../../../catalogue'
 import { outletInput } from '../../../input'
+import { knownRequirement } from '../../../sell-requirement'
 
-export default defineRoute({ ability: 'bar.outlet.manage', rateLimit: 'write', input: outletInput }, async (_event, { input, unit }) => ({ outletId: addOutlet(unit, input) }))
+export default defineRoute({ ability: 'bar.outlet.manage', rateLimit: 'write', input: outletInput }, async (_event, { input, unit }) => {
+  await knownRequirement(input.sellRequirement)
+  return { outletId: addOutlet(unit, input) }
+})

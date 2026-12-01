@@ -49,7 +49,7 @@ describe('pencils (PP-12, P1, P2, E4 to E7)', () => {
 
     const board = await ask(programmer, 'GET', `${base}/board?day=2027-01-19`)
     const items = board.body.occupancy.find((o: { spaceId: string }) => o.spaceId === hall.spaceId).items
-    expect(items).toEqual([expect.objectContaining({ kind: 'pencil', yields: true, pencil: { entryId, title: 'Maybe Musical', option: 1 }, placement: null })])
+    expect(items).toEqual([expect.objectContaining({ kind: 'pencil', yields: true, pencil: { entryId, title: 'Maybe Musical', option: 1, warnings: [] }, placement: null })])
     const seen = await inContext(() => occupancy({ spaceIds: [hall.spaceId], from: JAN_19, to: JAN_19 + 24 * HOUR }, null))
     expect(seen[0]!.items.map(i => [i.kind, i.yields, i.label])).toEqual([['pencil', true, null]])
 

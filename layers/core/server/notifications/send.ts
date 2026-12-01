@@ -23,6 +23,8 @@ export interface NotificationType {
   wording?: Record<string, { subject: string, body: string, action?: string }>
   /** A core.notification-content contribution of the same module, for words a person wrote (N1). */
   content?: string
+  /** It may wait for the person's daily or weekly digest (C-33). */
+  digest?: boolean
 }
 
 export interface NotifyAddressOptions {

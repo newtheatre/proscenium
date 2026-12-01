@@ -80,7 +80,7 @@ function grantingAbilities(ability: string): Set<string> {
 }
 
 /** The record and its ancestors, nearest first, through the parent each record type's resolver gives. */
-async function lineage(record: Ref): Promise<Ref[]> {
+export async function lineage(record: Ref): Promise<Ref[]> {
   const chain: Ref[] = [record]
   const { usePoint } = await import('./points')
   let current: Ref | undefined = record
@@ -98,6 +98,10 @@ async function lineage(record: Ref): Promise<Ref[]> {
 async function ownerOf(record: Ref): Promise<string | null> {
   const registry = useRegistry()
   const decl = registry.records.get(record.type)?.decl
+  if (decl?.ownerVia && decl.parent) {
+    const via = await first<{ parent: string | null }>(`SELECT "${decl.ownerVia}" AS parent FROM "${decl.table}" WHERE id = ?`, record.id)
+    return via?.parent ? ownerOf({ type: decl.parent, id: via.parent }) : null
+  }
   if (!decl?.owner) return null
   const row = await first<{ owner: string | null }>(`SELECT "${decl.owner}" AS owner FROM "${decl.table}" WHERE id = ?`, record.id)
   return row?.owner ?? null
@@ -247,6 +251,20 @@ export async function factHolders(name: string, record?: Ref | readonly [string,
   if (!(await isEnabled(declared.module))) return []
   const r = Array.isArray(record) ? { type: record[0], id: record[1] } : record as Ref | undefined
   return resolver.holders(r)
+}
+
+/**
+ * How far a check made with no record reaches, when a fact on a record type allowed it (0009): the
+ * records of that type it holds on now, for a search to keep to. Null when a grant or the owner did.
+ */
+export async function factReach(actor: Actor, by: string | undefined = currentContext()?.allowedBy): Promise<{ type: string, ids: string[] } | null> {
+  if (!by?.startsWith('fact:')) return null
+  const [, name, pinned] = by.split(':')
+  const declared = useRegistry().facts.get(name!)
+  if (!declared?.decl.on) return null
+  if (pinned) return { type: declared.decl.on, ids: [pinned] }
+  const resolver = useRegistry().modules.get(declared.module)!.handlers.facts?.[name!]
+  return { type: declared.decl.on, ids: actor.accountId && resolver?.records ? await resolver.records(actor) : [] }
 }
 
 // A menu asks about dozens of abilities that share a few facts, so a request asks each fact once.

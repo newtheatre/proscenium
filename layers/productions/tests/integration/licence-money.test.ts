@@ -10,7 +10,7 @@ import addPerformance from '../../../core/server/api/core/productions/[id]/perfo
 import schedulePerformance from '../../../core/server/api/core/performances/[id]/schedule.post'
 import createVenue from '../../../core/server/api/core/venues/index.post'
 import { readMeasure } from '#modules/core'
-import { call, inContext, person, rows, server, setModule, testAccess } from '../../../../tests/integration/helpers'
+import { call, inContext, keptOff, person, rows, server, setModule, testAccess } from '../../../../tests/integration/helpers'
 import billing from '../../server/contributions/core.public-lines/billing'
 import materialsSource from '../../server/contributions/productions.schedule-entry/materials'
 import { estimateRoyalties } from '../../server/licence-return'
@@ -101,6 +101,18 @@ describe('fees (PD-24)', () => {
     expect(after.find(f => f.id === deposit.body.id)!.withdrawn).toBe(false)
     expect(await announced('productions.licence.fee-withdrawn', flat!.id)).toHaveLength(1)
   })
+
+  it('withdraws one fee from its row, audited and announced, and refuses changing it after', async () => {
+    const p = await production()
+    const id = await granted(p, { feeBasis: 'flat', flatMinor: 30_000 })
+    const [flat] = await fees(p)
+    const path = `/api/productions/${p}/licences/${id}/fees/${flat!.id}`
+    expect((await req('PATCH', path, { withdrawn: true })).status).toBe(200)
+    expect((await fees(p))[0]!.withdrawn).toBe(true)
+    expect(await announced('productions.licence.fee-withdrawn', flat!.id)).toHaveLength(1)
+    expect(await rows('SELECT id FROM core_audit WHERE record_type = ? AND record_id = ? AND detail LIKE ?', 'productions.licence', id, `%${flat!.id}%withdrawn%`)).toHaveLength(1)
+    expect((await req('PATCH', path, { settledOn: '2027-01-15' })).body.code).toBe('productions.fee.withdrawn')
+  })
 })
 
 describe('materials (PD-25)', () => {
@@ -135,7 +147,7 @@ describe('the royalty return (PD-26)', () => {
     expect((await req('POST', `/api/productions/${p}/licences/${id}/return`, { figures: {} })).status).toBe(409)
   })
 
-  it('gives each performance\'s figure and royalty to Reports, from the sent return or the live terms', async () => {
+  it.skipIf(keptOff('box-office') || keptOff('reports'))('gives each performance\'s figure and royalty to Reports, from the sent return or the live terms', async () => {
     const reader = person(['productions.licence.view'])
     const read = (id: string, p: string) => inContext(() => readMeasure(`productions.${id}`, { from: '2027-02-01', to: '2027-03-31', by: ['performance'], scope: { production: p } }, reader), reader)
     const byPerformance = (answer: { state: string, rows?: { keys: { performance?: string }, value: number }[] }) =>

@@ -11,7 +11,7 @@ import pinsGet from '../../server/api/reports/pins/index.get'
 import pinsPost from '../../server/api/reports/pins/index.post'
 import pinDelete from '../../server/api/reports/pins/[id].delete'
 import pinned from '../../server/contributions/governance.handover-section/pinned'
-import { call, env, inContext, person, server, setModule, testAccess } from '../../../../tests/integration/helpers'
+import { call, env, inContext, keptOff, person, server, setModule, testAccess } from '../../../../tests/integration/helpers'
 import { house, NOV_16, ready } from '../../../box-office/tests/integration/stage'
 
 const handle = server({
@@ -59,7 +59,7 @@ beforeAll(async () => {
 afterAll(() => setAccessProvider(testAccess))
 
 describe('pinning a report to a post (REP-26, D5)', () => {
-  it('pins a report about the whole theatre once, and refuses one about a production', async () => {
+  it.skipIf(keptOff('governance'))('pins a report about the whole theatre once, and refuses one about a production', async () => {
     const id = await save('Seats this year', 'none', 'committee-year')
     expect((await send('GET', `/api/reports/definitions/${id}`)).body.mayPin).toBe(true)
     expect((await send('GET', `/api/reports/pins?report=${id}`)).body).toEqual({ pins: [], posts: [{ id: postId, title: 'Treasurer (Committee)' }] })
@@ -74,7 +74,7 @@ describe('pinning a report to a post (REP-26, D5)', () => {
     expect((await send('POST', '/api/reports/pins', { report: id, postId }, person(['reports.report.create']))).status).toBe(403)
   })
 
-  it('gives the handover pack each pinned report\'s totals for the year and a link, until it is archived', async () => {
+  it.skipIf(keptOff('governance'))('gives the handover pack each pinned report\'s totals for the year and a link, until it is archived', async () => {
     const id = await save('Capacity in the year', 'none', 'committee-year')
     const { body: pin } = await send('POST', '/api/reports/pins', { report: id, postId })
     const section = await render()

@@ -179,7 +179,7 @@ All under `/api/spaces/`, written with `defineRoute`. None is public.
 | `POST /api/spaces/bookings/<id>/decide` | `spaces.booking.decide` | Confirm or decline. Idempotent |
 | `POST /api/spaces/bookings/<id>/external-placed` | `spaces.booking.decide` | Rule E2 |
 | `POST /api/spaces/bookings/<id>/no-show` | `spaces.booking.manage` | Set or clear |
-| `POST /api/spaces/series/<id>/decide`, `/cancel`, `PATCH /api/spaces/series/<id>` | As for a booking | Rules A7, R6, R7 |
+| `POST /api/spaces/series/<id>/confirm`, `/decline`, `/cancel`, `/change`, `/change/check` | As for a booking | Rules A7, R6, R7 |
 | `GET /api/spaces/requests` | `spaces.booking.decide` | The approval queue, each with its clashes |
 | `GET /api/spaces/origins?type=&id=` | `spaces.bookable.manage` | Another module's record described for "Make bookable", and its bookable if it has one (SP-49) |
 | Everything under `/api/spaces/bookables/`, `/purposes/` that writes | `spaces.bookable.manage`, `spaces.purpose.manage` | Setup |

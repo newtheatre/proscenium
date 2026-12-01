@@ -1,9 +1,10 @@
 // Opens, closes and archives a scheme (MEM-02; tab 3, "States of a scheme"). Opening is refused
-// while anything on the checklist is missing (S4); closing and archiving say how many are affected.
+// while anything on the checklist is missing (S4); closing and archiving say how many are affected,
+// as the confirmation before them did (affected.get.ts).
 import { getRouterParam } from 'h3'
 import { z } from 'zod'
-import { all, defineRoute, nowMs, refuse } from '#kit'
-import { todayOrNull } from '../../../../memberships'
+import { defineRoute, nowMs, refuse } from '#kit'
+import { schemeAffected } from '../../../../scheme-affected'
 import { openChecklist, requireScheme } from '../../../../schemes'
 
 const MAY_GO = { draft: ['open'], open: ['closed'], closed: ['open', 'archived'], archived: ['closed'] } as const
@@ -26,12 +27,5 @@ export default defineRoute({
   unit.audit({ action: 'state', record: ['membership.scheme', scheme.id], detail: { from: scheme.state, to: input.to } })
   if (input.to === 'open') unit.announce('membership.scheme.opened', { schemeId: scheme.id }, { record: ['membership.scheme', scheme.id] })
   if (input.to === 'closed' && scheme.state === 'open') unit.announce('membership.scheme.closed', { schemeId: scheme.id }, { record: ['membership.scheme', scheme.id] })
-  const day = await todayOrNull()
-  const [affected] = await all<{ holders: number, pending: number }>(
-    `SELECT count(DISTINCT CASE WHEN m.state = 'active' AND (m.ends_on IS NULL OR m.ends_on >= ?2) THEN m.account_id END) AS holders,
-            count(CASE WHEN m.state = 'pending' THEN 1 END) AS pending
-       FROM membership_memberships m WHERE m.scheme_id = ?1`,
-    scheme.id, day ?? '9999-12-31',
-  )
-  return { state: input.to, holders: affected?.holders ?? 0, pending: affected?.pending ?? 0 }
+  return { state: input.to, ...(await schemeAffected(scheme.id)) }
 })

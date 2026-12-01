@@ -35,11 +35,11 @@ Forty-five stories, REP-01 to REP-45 (a new prefix, REP, unused elsewhere): 5 ga
 | REP-21 | The bar manager sees bar takings beside ticket sales | Bar contributes; `bar.report` is withdrawn from the Bar spec; Bar's own screen is unchanged |
 | REP-22 | The secretary sees joiners, renewals and lapses by year | Membership contributes; ready-made Membership report; meets MEM-50 |
 | REP-23 | The technical manager sees training held and lapsing | Training contributes; ready-made Training report by competency and route |
-| REP-24 | We see how much each room is used | Core contributes `core.room-use` from the occupancy read (C-65); ready-made Room use report |
+| REP-24 | We see how much each room is used | Spaces contributes `spaces.room-use` (C-65); ready-made Room use report |
 | REP-25 | The committee sees the season and the year at a glance | Ready-made Season at a glance and Committee year in numbers, contributed by Reports only (K3) |
 | REP-26 | An incoming officer finds last year's numbers in their handover pack | Pins by `reports.report.manage`; the `governance.handover-section` contribution runs each pinned report for the post's committee year; Governance's snapshot keeps it |
 | REP-27 | I print a report for a meeting | A4 print stylesheet with the question, the theatre's name and the date |
-| REP-28 | Erasing or merging a person keeps schedules right | Erasure deletes recipient rows and pauses an emptied schedule; merge moves and de-duplicates; privacy record line present |
+| REP-28 | Erasing or merging a person keeps schedules right | Erasure deletes recipient rows and pauses an emptied schedule; merge moves and de-duplicates; privacy record line present. Built: pause reason `no-recipients`, owner told |
 | REP-29 | Problems with schedules are visible | Health check warns on a schedule paused by failures or a run queued for over an hour |
 | REP-30 | Every contributing module's figures appear as it is switched on | A module switched off hides its ready-made reports and shows its figures unavailable in saved ones; switching it on restores both with no migration |
 | REP-33 | I split by two things at once | A pivot: a shared key across the top, each column repeated under each value, where every figure allows both keys; refused past reports.builder.max-columns cells across, naming the count (rule B2). Totals row and column both right for sum, distinct and level figures |
@@ -283,7 +283,10 @@ report). Printed, the page is A4 with the theatre's name, the question in words 
 printed above the figures; the console's sidebar, the report's controls and its actions are left
 off, and the console's panels print at full length rather than their scrolled height (a change in
 core's console layout and `PageFrame`, so every printed console page gains it). See the REP-27 test
-in `tests/e2e/reports-numbers.spec.ts`.
+in `tests/e2e/reports-numbers.spec.ts`. Since 1 December 2026 the page prints through the kit's
+`PrintSheet` (docs/kit/interface.md, Printing): the theatre's logo, the report's name in the brand's
+heading font with the question beneath, when it was printed, and the theatre and page numbers in the
+foot of every page.
 
 The `committee-year` breakdown has a key (30 November 2026): the committee year's first day, worked out from
 `core.organisation.year-end` by `committeeYearKey`, or `committeeYearKeySql` inside a query, both in the kit. A
@@ -318,7 +321,9 @@ REP-25 is built in Reports, which alone may present other modules' figures (K3):
 committee year, by month), both in the area year under `reports.report.view`. Each rests on core's
 performances and seats scheduled (REP-24), always there, and names Box office's, the Bar's and
 Membership's figures as extra figures (K4), which join only where their module is on and the reader
-may see them.
+may see them. Season at a glance also names Budgets' spent, beside Box office's net, within K4's six
+extras; budgeted and committed stay on Per-show finance. The year report names no budget figure, as
+budgets do not break down by month.
 
 REP-22 is built in Membership, absorbing MEM-50: figures `membership.holders`, `membership.joiners`,
 `membership.renewals` and `membership.lapsed` under `membership.membership.view`, which the members'

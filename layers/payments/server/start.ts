@@ -8,7 +8,8 @@ import { addAttempt, recordAnswer, type AttemptRow } from './answers'
 import { paysForSales, testMoneyTakesSales } from './test-money'
 import { getIntent, intentStatus, type IntentStatus } from './intents'
 import { reconcileAttempt } from './tasks/reconcile-attempts'
-import { forProvider, providerAccount, providers } from './providers'
+import { asksContactless, forProvider, providerAccount, providers } from './providers'
+import { contactlessNotAsked } from './attest'
 import type { Method, NextStep, ProviderAnswer } from './points/provider'
 import { amountFor, claimSplit, setReceipt } from './splits'
 import type { Destination } from './points/settlement'
@@ -27,6 +28,8 @@ export interface StartInput {
   origin?: string
   /** The screen that started the payment, for a provider that sends the person back (RETURN_PATH). */
   returnTo?: string
+  /** The seller says it will be tapped, for a hand-off whose app does not say (PAY-09). */
+  contactless?: boolean
 }
 
 /** A screen of this site's console or live mode a hand-off may return to: a plain path, never another site. */
@@ -103,6 +106,7 @@ export async function startAttempt(intentId: string, input: StartInput): Promise
   const channels = account ? JSON.parse(account.channels) as string[] : []
   if (!account?.active || !provider?.start || !channels.includes(intent.channel) || !provider.methods.some(m => m.method === input.method && m.channels.includes(intent.channel)))
     throw new Refusal('payments.attempt.method-unavailable', 'That way of paying is not set up here.', { status: 409 })
+  if (input.contactless && !asksContactless(provider, input.method)) throw contactlessNotAsked()
   if (account.mode === 'test' && !(await testMoneyTakesSales()) && await paysForSales(intent.id))
     throw new Refusal('payments.attempt.test-mode', 'This provider account is in test mode, so it cannot take payment for a real sale.', { status: 409, remedy: 'Use a live account, or on a test instance turn on "Test accounts take real sales" in the payments settings.' })
   if (input.readerId && !(await first('SELECT 1 FROM payments_readers WHERE id = ? AND provider_account_id = ? AND active = 1', input.readerId, account.id)))
@@ -122,7 +126,7 @@ export async function startAttempt(intentId: string, input: StartInput): Promise
   // The attempt is committed before the provider is asked. The busy-reader index refuses a second
   // payment on a reader still waiting for one.
   const unit = createUnit()
-  const added = addAttempt(unit.view(), { intentId: intent.id, providerAccountId: account.id, method: input.method, amountMinor: amount, readerId: input.readerId ?? null })
+  const added = addAttempt(unit.view(), { intentId: intent.id, providerAccountId: account.id, method: input.method, amountMinor: amount, readerId: input.readerId ?? null, ...(input.contactless ? { cardEntry: 'contactless' as const } : {}) })
   if (split) claimSplit(unit.view(), split, added.id, input.receipt)
   if (whole && input.receipt) setReceipt(unit.view(), whole, input.receipt)
   await unit.commit()

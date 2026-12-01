@@ -1,5 +1,6 @@
 // The console's works list and every change to it, with Nuxt's auto-imports stood in for.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed, ref } from 'vue'
 import { stubApp } from '../../../../tests/unit/app-stubs'
 import { useDescribedUpload } from '../../../core/app/composables/useDescribedUpload'
 import type { ExhibitionSettings, Work, WorkFields, WorksView } from '../../shared/works'
@@ -7,8 +8,11 @@ import { useFestivalWorks } from '../../app/composables/useFestivalWorks'
 import { usePrintedWorks } from '../../app/composables/usePrintedWorks'
 
 // The kit's composable, auto-imported in the app.
+let confirmed = true
 beforeEach(() => {
   vi.stubGlobal('useDescribedUpload', useDescribedUpload)
+  confirmed = true
+  vi.stubGlobal('useConfirm', () => ({ confirm: async () => confirmed }))
 })
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -25,7 +29,7 @@ describe('useFestivalWorks', () => {
     await w.add({ title: 'New' } as WorkFields, 'k1')
     await w.update('a', { title: 'A' }, 'k2')
     await w.saveExhibition({} as ExhibitionSettings, 'k3')
-    expect(await w.move(work('a'), 'ready' as Work['state'])).toBe(true)
+    expect(await w.move(work('a'), 'shown')).toBe(true)
     expect(await w.remove(work('b'))).toBe(false)
     expect(app.calls.map(c => `${c.options?.method ?? 'GET'} ${c.path}`)).toEqual([
       'POST /api/festival/productions/prd_1/works',
@@ -34,8 +38,22 @@ describe('useFestivalWorks', () => {
       'POST /api/festival/works/a/state',
       'DELETE /api/festival/works/b',
     ])
-    expect(app.toasts.map(x => x.color)).toEqual([undefined, 'error'])
+    expect(app.offers.map(x => x.message.split(' ')[0])).toEqual(['festival.works.moved.shown'])
+    expect(app.toasts.map(x => x.color)).toEqual(['error'])
     expect(w.busy.value).toBe(false)
+  })
+
+  it('offers Undo where the move has a way back, and deletes a draft only once confirmed', async () => {
+    const app = stubApp(view())
+    const w = await useFestivalWorks('prd_1')
+    await w.move(work('a'), 'shown')
+    expect(app.offers[0]!.undo).toBeUndefined()
+    await w.move({ ...work('b'), state: 'shown' } as Work, 'withdrawn')
+    await app.offers[1]!.undo()
+    expect(app.calls.at(-1)).toMatchObject({ path: '/api/festival/works/b/state', options: { body: { to: 'shown' } } })
+    confirmed = false
+    expect(await w.remove(work('c'))).toBe(false)
+    expect(app.calls.some(c => c.options?.method === 'DELETE')).toBe(false)
   })
 
   it('reorders the list at once and saves the whole order, ignoring a place with no work', async () => {
@@ -64,7 +82,7 @@ describe('useFestivalWorks', () => {
     expect(await done).toBe(true)
     expect(app.calls.at(-1)).toMatchObject({ path: '/api/festival/works/a/image', options: { method: 'PUT', body: { fileId: 'f1' } } })
     expect(await w.removeImage(work('a'))).toBe(true)
-    expect(app.toasts.map(x => x.title?.split(' ')[0])).toEqual(['festival.works.image-used', 'festival.works.image-removed'])
+    expect(app.offers.map(x => x.message.split(' ')[0])).toEqual(['festival.works.image-used', 'festival.works.image-removed'])
   })
 
   it('says when a file is refused or takes too long to check', async () => {
@@ -90,13 +108,15 @@ describe('usePrintedWorks', () => {
     const works = [{ ...work('a'), sale: 'for-sale', price: 4500 }, { ...work('b'), sale: 'not-for-sale', price: null }, { ...work('c'), state: 'withdrawn' }]
     stubApp({ title: 'Open Studios', currency: 'GBP', works } as unknown as WorksView)
     vi.stubGlobal('useRoute', () => ({ params: { production: 'prd_1' } }))
-    const p = await usePrintedWorks()
+    const titles: string[] = []
+    const print = vi.fn((count: number) => count)
+    vi.stubGlobal('usePrint', (title: () => string) => ({ printedAt: ref(0), actions: computed(() => [{ label: 'Print', onSelect: () => print(titles.push(title())) }]) }))
+    const p = await usePrintedWorks(() => 'Labels')
     expect(p.printed.value.map(w => w.id)).toEqual(['a', 'b'])
     expect(p.printed.value.map(w => p.price(w))).toEqual(['GBP 45.00', 'festival.works.sale.not-for-sale'])
     expect(p.back.value[0]).toEqual({ label: 'Open Studios', to: '/console/programme/productions/prd_1?tab=festival.works' })
-    const print = vi.fn()
-    vi.stubGlobal('window', { print })
     p.actions.value[0]!.onSelect()
     expect(print).toHaveBeenCalled()
+    expect(titles).toEqual(['Labels - Open Studios'])
   })
 })

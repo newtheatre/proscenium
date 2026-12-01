@@ -127,7 +127,9 @@ contributes: {
 ## Page types
 
 - **PageList**: filters, sort and page live in the address; table on a laptop, cards on a phone;
-  export of what is filtered; bulk actions once rows are selected.
+  export of what is filtered; bulk actions once rows are selected. With `export-queued`, Export sends
+  the list's query to the export route by POST and says the file will follow, for an export made by a
+  job and delivered through Files (the members list does this).
 - **PageForm**: validates with the schema the server validates with; a panel up to six fields, a
   page beyond; a stale save shows both versions and asks which to keep; leaving with changes asks once.
 - **PageSettings**: the generated page for a module's settings, one section at a time with a stated
@@ -146,7 +148,10 @@ console it is the page's own dashboard panel: the title in the top bar, with the
 account menu (**ShellTools**) beside it; elsewhere it is a page header in a container. Its slots are
 the same in both: `status` beside the title, `primary` for the page's main action, `toolbar` for
 filters under the top bar, the default slot for the body and `footer` for the buttons that act on
-the whole page, which stay in view while the body scrolls. `width` is `reading`, `standard` or `full`.
+the whole page, which stay in view while the body scrolls. In the console the body is a region named
+for the page that takes keyboard focus, so a page with no control in it still scrolls from the
+keyboard (axe's `scrollable-region-focusable`); a page needs to add nothing for it. `width` is
+`reading`, `standard` or `full`.
 On a phone a page below another shows its parent's name above its own title (the last entry of `trail`),
 so "Responses" says whose. The console body scrolls inside its own padding: something that sticks to
 the top of it uses `top-0`, not `top-4`.
@@ -552,6 +557,13 @@ PageForm's `radio` takes `options: [{ value, label }]` (values may be numbers) a
 with the field's label as its legend. `ticks` takes `options` and, if short notes are allowed,
 `notes: { max, label }`; its value is an array of `{ value, note? }` for the ticked options, in the
 order of the options, and a note box opens under a tick only when `notes` is given.
+`requirements` takes `options` as the requirement references on offer (a source's labels may be
+translation keys) and draws `FieldRequirements`, a searchable multiple choice; its value is the array
+of chosen references. Inventory's item form passes `requirementItems(choices, stored)`, so a stored
+reference no source offers now is kept.
+`files` draws a file picker (`UFileUpload`, several at once) taking the media types in `accept`; its
+value is the chosen `File` objects, which the form's `submit` sends once the record exists, as
+Inventory's add item form does with photos.
 
 A `checkbox` shows its `help` under its own label. A field with `showIf` is a follow-up and is set in
 under the question it follows. A long form can be divided into parts: `heading: true` on a `radio` or
@@ -580,6 +592,55 @@ that starts "Admin". A page uses it with `definePageMeta({ layout: 'admin' })`.
 - Moving a screen from the console's System group: give it an admin entry (`menu: 'admin'`, a group
   from `ADMIN_GROUP_ORDER`), move its page under `pages/admin/`, and add a redirect from its old address
   in `layers/core/nuxt.config.ts` `routeRules`.
+
+## Printing
+
+Every Print button prints a branded sheet, and a "Save as PDF" in the browser's dialog gives the
+same page as a file. A page that prints wraps what it prints in `PrintSheet` and prints through
+`usePrint(title)`; the conformance check refuses `window.print()` anywhere else.
+
+```vue
+<script setup lang="ts">
+const { printedAt, print } = usePrint(() => t('rehearsals.print.title', { number }))
+</script>
+
+<template>
+  <PrintSheet :title="t('rehearsals.print.title', { number })" :subtitle="range" :printed-at="printedAt">
+    <template #head><p>{{ message }}</p></template>
+    ...what prints...
+  </PrintSheet>
+</template>
+```
+
+- **The head** (paper only): the theatre's logo in its light version (`BrandMark paper`), or its
+  name; when it was printed; the title in the brand's heading font with an optional subtitle and a
+  `#head` slot; and a rule in the brand's colour. The page's own on-screen heading and buttons take
+  `print:hidden`, so the title appears once. Inside `PageFrame`, the console's bar and toolbar leave
+  the paper by themselves.
+- **The foot**, on every page: the theatre and when it was printed on the left, "Page 1 of 3" on
+  the right. Both are `@page` margin boxes (`app/utils/print.ts`), which replace the browser's own
+  address and date.
+- **Paper is light.** Under `@media print` the colour tokens are reset to near-black text, firmer
+  greys and `--brand-ink` (the brand's light-mode primary, written by `themeCss` for both modes), so
+  a page printed from live mode's dark screens is not a dark page.
+- **Page shape.** A4 portrait by default. `orientation="landscape"` and `variant="labels"` (8 mm
+  margins, no head or foot) use named pages, so one page's shape never leaks into another's
+  printout. A label sheet brands each label itself, since labels are cut apart; printed tickets do
+  the same.
+- **`usePrint`** sets `printedAt` once mounted (so the server and the browser draw the same page),
+  titles the document "title - theatre" for the PDF's file name, waits for the logo, then prints.
+  It also answers `download`, `downloading`, `canDownload` and `actions` (Print, then Download PDF
+  where the site can make one) for a page's `PageActions`.
+- **Download PDF.** Where the Worker has a Browser Run binding named `BROWSER` (declared in
+  `nuxt.config.ts`; `GET /api/core/print` says whether it is there), every print page offers
+  Download PDF beside Print. `POST /api/core/print/pdf` with the page's path and title asks Browser
+  Run to open that page on this site, as the person asking (their session cookie goes with it and
+  nothing else), wait for `.print-sheet`, and print it at the sheet's own page size, so the file is
+  the same branded sheet as the paper. It refuses an API address or another site
+  (`core.print.not-a-page`), says so without the binding (`core.print.pdf-unavailable`, 404) and
+  when Browser Run fails (`core.print.pdf-failed`, 502). It is rate limited as an export. Under
+  `nuxt dev` there is no binding, so pages offer Print alone; `bun run preview` and the browser
+  tests run a local Chrome for it.
 
 ## Live mode
 
@@ -685,7 +746,7 @@ the signed-out Sign in icon, which the menu repeats.
 Public-site declares five points for a module that adds to, or reshapes, the public site (spec 15,
 C-69 to C-73), and core declares one for billing lines (C-75). Each is a code contribution, a file
 under the module's `server/contributions/<point>/`, typed by the contract in the owner's
-`server/points/`. A contributor that throws counts as not applying, so the theatre's own site always shows.
+`server/points/`. A contributor that throws counts as not applying, so the theatre's own site always shows, and the failure is logged with the contributor's id.
 
 | Point | Contract | What it does |
 | --- | --- | --- |

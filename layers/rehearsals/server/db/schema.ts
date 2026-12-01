@@ -201,6 +201,7 @@ export const callPeople = defineTable('rehearsals_call_people', {
   id: 'rhcp',
   realm: 'members',
   subject: 'account_id',
+  retention: 'rehearsals.attendance.keep-for',
   extra: t => [
     uniqueIndex('rehearsals_call_people_called').on(t.callId, t.accountId),
     index('rehearsals_call_people_account').on(t.accountId, t.callId),

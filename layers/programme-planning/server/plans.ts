@@ -5,6 +5,8 @@ import { all, can, first, newId, nowMs, refuse, requireAbility, useSetting } fro
 import type { Actor, UnitOfWork, UnitView } from '#kit'
 import { ENTRY_KINDS, ENTRY_LIMITS, ENTRY_SHAPES } from '../shared/plans'
 import type { EntryKind, EntryShape, EntryState, PlanState } from '../shared/plans'
+import { STANDING } from './standing'
+import { tellBoards } from './live'
 
 export interface Season { id: string, slug: string, name: string, startsOn: string, endsOn: string, state: string }
 export interface Plan { id: string, seasonId: string, state: PlanState, boardFrom: string, boardTo: string, dayStarts: string, dayEnds: string, publishProductions: boolean, publishedAt: number | null, version: number }
@@ -76,7 +78,7 @@ export async function startPlan(unit: UnitView, season: Season): Promise<{ planI
 }
 
 const PLACED = `(SELECT count(*) FROM programme_planning_placements pl JOIN core_performances cp ON cp.id = pl.performance_id
-  WHERE pl.entry_id = e.id AND cp.state <> 'cancelled')`
+  WHERE pl.entry_id = e.id AND cp.state <> 'cancelled' AND ${STANDING})`
 
 /** Rule W9: an accepted or candidate entry with fewer placements than it wants stays in the tray, accepted first. */
 export async function entriesOf(planId: string): Promise<Entry[]> {
@@ -116,11 +118,13 @@ export async function mayOn(actor: Actor, seasonId: string, planId: string | nul
   }
 }
 
-/** Every board write raises the version, so other open boards reload. A closed plan takes none. */
-function touch(unit: UnitView, plan: Plan, at: number): void {
-  unit.add({ sql: 'UPDATE programme_planning_plans SET version = version + 1, updated_at = ? WHERE id = ? AND state <> \'closed\'', params: [at, plan.id] })
-    .expect(1, { code: 'programme-planning.plan.closed', reason: 'This plan is closed.', remedy: 'Reopen the plan to change it.' })
+/** Every write to what the board shows raises the version and tells open boards (P8). A closed plan takes none. */
+export function raiseVersion(unit: UnitView, planId: string, at = nowMs(), remedy = 'Reopen the plan to change it.'): void {
+  unit.add({ sql: 'UPDATE programme_planning_plans SET version = version + 1, updated_at = ? WHERE id = ? AND state <> \'closed\'', params: [at, planId] })
+    .expect(1, { code: 'programme-planning.plan.closed', reason: 'This plan is closed.', remedy })
+  tellBoards(unit, planId)
 }
+const touch = (unit: UnitView, plan: Plan, at: number) => raiseVersion(unit, plan.id, at)
 
 const STALE = { code: 'programme-planning.plan.changed', reason: 'Someone else changed the plan just now.', remedy: 'The board has been reloaded; try again.' }
 
@@ -130,15 +134,16 @@ export function touchAt(unit: UnitView, plan: Plan, version: number, at = nowMs(
   if (plan.version !== version) refuse(STALE.code, STALE.reason, { status: 409, remedy: STALE.remedy })
   unit.add({ sql: 'UPDATE programme_planning_plans SET version = version + 1, updated_at = ? WHERE id = ? AND version = ? AND state <> \'closed\'', params: [at, plan.id, version] })
     .expect(1, STALE)
+  tellBoards(unit, plan.id)
 }
 
-export interface EntryRow { id: string, planId: string, state: EntryState, title: string, kind: EntryKind, categoryTermId: string | null, productionId: string | null, minutes: number | null, shape: 'timed' | 'drop-in', collectionIds: string, rightsStatus: string, applicantAccountId: string | null, companyId: string | null }
+export interface EntryRow { id: string, planId: string, state: EntryState, title: string, kind: EntryKind, categoryTermId: string | null, productionId: string | null, minutes: number | null, shape: 'timed' | 'drop-in', collectionIds: string, rightsStatus: string, applicantAccountId: string | null, companyId: string | null, sourceRef: string | null }
 
 /** One of the plan's entries, or a 404. */
 export async function requireEntry(plan: Plan, id: string | undefined): Promise<EntryRow> {
   const entry = id
     ? await first<EntryRow>(`SELECT id, plan_id AS planId, state, title, kind, category_term_id AS categoryTermId, production_id AS productionId, minutes, shape,
-      collection_ids AS collectionIds, rights_status AS rightsStatus, applicant_account_id AS applicantAccountId, company_id AS companyId
+      collection_ids AS collectionIds, rights_status AS rightsStatus, applicant_account_id AS applicantAccountId, company_id AS companyId, source_ref AS sourceRef
     FROM programme_planning_entries WHERE id = ? AND plan_id = ?`, id, plan.id)
     : null
   if (!entry) refuse('core.not-found', 'There is no such entry.', { status: 404 })
@@ -185,6 +190,9 @@ export function bringable(plan: Plan): Promise<Bringable[]> {
     ORDER BY lower(p.title)`, plan.seasonId)
 }
 
+const ADOPTABLE = `f.production_id = p.id AND f.state IN ('draft', 'scheduled')
+  AND NOT EXISTS (SELECT 1 FROM programme_planning_placements x WHERE x.performance_id = f.id)`
+
 export const bringInput = z.object({
   productionId: z.string(),
   performancesWanted: z.number().int().min(1).max(ENTRY_LIMITS.wanted).default(1),
@@ -204,12 +212,50 @@ export async function bringProduction(unit: UnitOfWork, plan: Plan, input: z.inf
   unit.add({
     sql: `INSERT INTO programme_planning_entries (id, plan_id, source, title, kind, category_term_id, state, production_id, minutes,
             performances_wanted, decided_at, created_at, updated_at)
-          SELECT ?, ?, 'manual', p.title, p.kind, p.category_term_id, 'accepted', p.id, p.running_minutes, ?, ?, ?, ?
+          SELECT ?, ?, 'manual', p.title, p.kind, p.category_term_id, 'accepted', p.id, p.running_minutes,
+            max(?, (SELECT count(*) FROM core_performances f WHERE ${ADOPTABLE})), ?, ?, ?
           FROM core_productions p WHERE p.id = ? AND p.state = 'draft'
             AND NOT EXISTS (SELECT 1 FROM programme_planning_entries e WHERE e.production_id = p.id)`,
     params: [id, plan.id, input.performancesWanted, at, at, at, input.productionId],
   }).expect(1, { code: 'programme-planning.entry.already-on-board', reason: `${production!.title} is already on the board.` })
+  // Dates it already has (an import's, or made on its page) become its placements, so publishing schedules them.
+  unit.add({
+    sql: `INSERT INTO programme_planning_placements (performance_id, entry_id, created_at, updated_at)
+          SELECT f.id, ?, ?, ? FROM core_performances f JOIN core_productions p ON p.id = f.production_id WHERE p.id = ? AND ${ADOPTABLE}`,
+    params: [id, at, at, input.productionId],
+  })
   unit.audit({ action: 'create', record: ['programme-planning.entry', id], detail: { source: 'production', productionId: input.productionId } })
   unit.announce('programme-planning.entry.added', { entryId: id, planId: plan.id }, { record: ['programme-planning.entry', id] })
   return id
+}
+
+const MOST_AT_ONCE = 200 // not-policy: one bring-all is one batch, and a json_each set this size stays well inside D1's limits
+
+/** R2: every draft production of the season not yet on the board comes on at once, as bringProduction brings one. */
+export async function bringAll(unit: UnitOfWork, plan: Plan): Promise<number> {
+  const drafts = (await bringable(plan)).slice(0, MOST_AT_ONCE)
+  if (!drafts.length) return 0
+  const at = nowMs()
+  touch(unit, plan, at)
+  const set = drafts.map(p => ({ id: newId('ppen'), productionId: p.id }))
+  const json = JSON.stringify(set)
+  unit.add({
+    sql: `INSERT INTO programme_planning_entries (id, plan_id, source, title, kind, category_term_id, state, production_id, minutes,
+            performances_wanted, decided_at, created_at, updated_at)
+          SELECT json_extract(j.value, '$.id'), ?, 'manual', p.title, p.kind, p.category_term_id, 'accepted', p.id, p.running_minutes,
+            max(1, (SELECT count(*) FROM core_performances f WHERE ${ADOPTABLE})), ?, ?, ?
+          FROM json_each(?) j JOIN core_productions p ON p.id = json_extract(j.value, '$.productionId')
+          WHERE p.state = 'draft' AND p.season_id = ? AND NOT EXISTS (SELECT 1 FROM programme_planning_entries e WHERE e.production_id = p.id)`,
+    params: [plan.id, at, at, at, json, plan.seasonId],
+  }).expect(set.length, { code: 'programme-planning.entry.changed', reason: 'The season\'s drafts changed while you were bringing them.', remedy: 'Open the list again and bring what is left.' })
+  unit.add({
+    sql: `INSERT INTO programme_planning_placements (performance_id, entry_id, created_at, updated_at)
+          SELECT f.id, e.id, ?, ? FROM programme_planning_entries e JOIN core_productions p ON p.id = e.production_id
+            JOIN core_performances f ON ${ADOPTABLE}
+          WHERE e.id IN (SELECT json_extract(value, '$.id') FROM json_each(?))`,
+    params: [at, at, json],
+  })
+  unit.audit(set.map(r => ({ action: 'create' as const, record: ['programme-planning.entry', r.id] as const, detail: { source: 'production', productionId: r.productionId } })))
+  unit.announce('programme-planning.entry.added', set.map(r => ({ payload: { entryId: r.id, planId: plan.id }, record: ['programme-planning.entry', r.id] as const })))
+  return set.length
 }

@@ -109,16 +109,22 @@ async function saveDetails() {
 
 // Pressed before the scheme is ready, Open scheme leads to the list of what it still needs.
 const notReady = useTemplateRef<{ $el: HTMLElement }>('notReady')
+/** MEM-02: closing or archiving says, before it is confirmed, who holds the scheme and what waits on it. */
+async function confirmMove(to: 'closed' | 'archived'): Promise<boolean> {
+  const affected = await $api<{ holders: number, pending: number }>(`/api/membership/schemes/${id.value}/affected` as string)
+  const counts = [t('membership.screens.scheme.affected', { count: affected.holders }), ...(affected.pending ? [t('membership.screens.scheme.affected-pending', { count: affected.pending })] : [])]
+  return await confirm({ verb: t(`membership.screens.scheme.verb-${to}`), thing: scheme.value!.name, consequence: [t(`membership.screens.scheme.confirm-${to}`), ...counts].join(' '), button: t(`membership.screens.scheme.to-${to}`) })
+}
 async function move(to: 'open' | 'closed' | 'archived') {
   if (to === 'open' && missing.value.length) {
     notReady.value?.$el.scrollIntoView({ block: 'center' })
     notReady.value?.$el.focus()
     return
   }
-  if (to !== 'open' && !(await confirm({ verb: t(`membership.screens.scheme.verb-${to}`), thing: scheme.value!.name, consequence: t(`membership.screens.scheme.confirm-${to}`), button: t(`membership.screens.scheme.to-${to}`) }))) return
+  if (to !== 'open' && !(await confirmMove(to))) return
   try {
-    const result = await $api<{ holders: number, pending: number }>(`/api/membership/schemes/${id.value}/state` as string, { method: 'POST', body: { to } })
-    toast.add({ title: t(`membership.screens.scheme.moved-${to}`), description: to === 'open' ? undefined : t('membership.screens.scheme.affected', { count: result.holders }), color: 'success' })
+    await $api(`/api/membership/schemes/${id.value}/state` as string, { method: 'POST', body: { to } })
+    toast.add({ title: t(`membership.screens.scheme.moved-${to}`), color: 'success' })
     await refresh()
   }
   catch (e) {
@@ -157,7 +163,9 @@ async function copyJoinLink() {
 async function downloadPoster() {
   const s = scheme.value!
   try {
-    await downloadMembershipPoster(membershipPosterSvg({ theatre: brand.value?.name ?? t('core.public.default-name'), title: t('membership.join.title', { scheme: s.name }), summary: s.summary, url: joinLink.value, scan: t('membership.join.poster-scan') }), `${s.key}-join-poster.png`)
+    const logo = await posterLogo(brand.value?.logo?.url)
+    const ink = getComputedStyle(document.documentElement).getPropertyValue('--brand-ink').trim() || null
+    await downloadMembershipPoster(membershipPosterSvg({ theatre: brand.value?.name ?? t('core.public.default-name'), title: t('membership.join.title', { scheme: s.name }), summary: s.summary, url: joinLink.value, scan: t('membership.join.poster-scan'), logo, ink }), `${s.key}-join-poster.png`)
   }
   catch (e) {
     toast.add({ title: t('membership.join.poster-failed'), description: (e as Error).message, color: 'error' })

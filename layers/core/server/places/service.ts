@@ -7,6 +7,8 @@
 import { sql, type SQL } from 'drizzle-orm'
 import { all, first, newId, nowMs, refuse } from '#kit'
 import type { UnitView } from '#kit'
+import type { TableMeta } from '#kit/db'
+import { useRegistry } from '#kit/registry'
 import { venues } from '../db/domain'
 import { assertTerm, ensureVocabularies } from '../vocabularies/service'
 import { neverPerformedIn, noFuturePerformancesIn } from '../programme/performances'
@@ -103,6 +105,20 @@ const SPACE_NAME_TAKEN = { code: 'core.space.name-taken', reason: 'Another space
 const KIND_REFUSED = { code: 'core.space.kind-unknown', reason: 'Choose a kind of space from the list.' }
 const FUTURE_PERFORMANCES = { code: 'core.place.in-use', reason: 'A scheduled performance still to come uses it.', remedy: 'Move or cancel those performances first.' }
 const PERFORMED = { code: 'core.space.performed', reason: 'This space has had performances, so it is kept for their history.', remedy: 'Archive it instead.' }
+const IN_USE = { code: 'core.space.in-use', reason: 'Other records name this space, such as training sessions or room bookings, so it is kept for their history.', remedy: 'Archive it instead.' }
+
+/** Every module's columns that name a space by `col.ref`, whose foreign key would stop a delete (TR-09). */
+function spaceReferences(): { table: string, column: string }[] {
+  const out: { table: string, column: string }[] = []
+  for (const { meta } of (useRegistry().tables as Map<string, { meta: TableMeta }>).values()) {
+    for (const c of Object.values(meta.columns)) if (c.meta.ref?.table === 'core_spaces') out.push({ table: meta.name, column: c.sql })
+  }
+  return out
+}
+const unnamedBy = (refs: { table: string, column: string }[]) => refs.map(r => `NOT EXISTS (SELECT 1 FROM "${r.table}" WHERE "${r.column}" = ?1)`).join(' AND ') || '1'
+const unnamedBySql = (refs: { table: string, column: string }[], id: string): SQL => refs.length
+  ? sql.join(refs.map(r => sql`NOT EXISTS (SELECT 1 FROM ${sql.identifier(r.table)} WHERE ${sql.identifier(r.column)} = ${id})`), sql` AND `)
+  : sql`1`
 
 function slugFrom(name: string): string {
   return name.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'place' // not-policy: a slug's pattern and length
@@ -260,7 +276,10 @@ export async function deleteSpace(unit: UnitView, venueId: string, id: string): 
   await spaceRow(venueId, id)
   // A space that has ever had a performance is kept for its history (part 3).
   if (await first('SELECT 1 FROM core_performances WHERE space_id = ? LIMIT 1', id)) refuse(PERFORMED.code, PERFORMED.reason, { remedy: PERFORMED.remedy })
-  unit.add(sql`DELETE FROM core_spaces WHERE id = ${id} AND venue_id = ${venueId} AND (SELECT count(*) FROM core_spaces WHERE venue_id = ${venueId}) > 1 AND ${neverPerformedIn('space_id', id)}`)
+  const refs = spaceReferences()
+  if (await first(`SELECT 1 WHERE NOT (${unnamedBy(refs)})`, id)) refuse(IN_USE.code, IN_USE.reason, { status: 409, remedy: IN_USE.remedy })
+  unit.add(sql`DELETE FROM core_spaces WHERE id = ${id} AND venue_id = ${venueId} AND (SELECT count(*) FROM core_spaces WHERE venue_id = ${venueId}) > 1 AND ${neverPerformedIn('space_id', id)}
+    AND ${unnamedBySql(refs, id)}`)
     .expect(1, { code: 'core.space.last', reason: 'A venue needs at least one space, so its last space cannot be deleted.', remedy: 'Rename it, or archive the venue.' })
   unit.audit({ action: 'delete', record: ['core.space', id], detail: { venueId } })
 }

@@ -147,6 +147,11 @@ Before the handler runs the kit checks, in order: the module is on (else 404), t
 naming the fields), so a caller without the ability learns nothing about the input. Every refusal has the body `{ code, reason, remedy?, fields?, detail? }`. `detail` holds facts a screen may link to or act on (the id of the record in the way), never prose. The kit commits the unit
 of work after the handler returns, with an audit entry when the ability is audited.
 
+A link a route stores is shown to other people as something to open, so limit it to web addresses:
+`z.string().url()` alone takes `javascript:` and `data:`. Add `.startsWith('https://')` or
+`.regex(/^https?:\/\//i, ...)` on the same line; the conformance check ("Stored links are web
+addresses") refuses a `url()` without one.
+
 A route outside `/api/<module>/` (the calendar feed's `/calendar/<token>.ics`) lives in the layer's
 `server/routes/` and names its module with `module: '<id>'`, so the same checks run.
 
@@ -202,7 +207,9 @@ Any module may import core's services without listing core: `import { notifyAddr
   the same type and account writes nothing and returns the earlier id. A channel the person
   switched off for an optional type's topic is recorded as suppressed; no address, an address on
   the suppression list or the type's module being off as skipped. Declare `channels: ['email',
-  'inbox']` and, for the inbox, `link: '/path/{{ variable }}'`. The variables are cleared once no
+  'inbox']` and, for the inbox, `link: '/path/{{ variable }}'`. An optional type with a topic may
+  declare `digest: true` when it can wait (not a reminder or a call for cover): for a person who
+  takes that topic once a day or once a week, its email is held and goes in their round-up (C-33). The variables are cleared once no
   delivery needs them. A variable of kind `sealed` (a link that signs someone in, say) is kept
   encrypted in its own column, never in the payload, and cleared in the same unit that moves the
   email to a final state, or after seven days at most. A type with a sealed variable is email only;
@@ -225,6 +232,14 @@ Any module may import core's services without listing core: `import { notifyAddr
   Core calls it when each email is sent and when an inbox item is written, so the payload carries
   ids only. A throw is a failed attempt, retried like the mailer's, and the values it adds are plain
   text. The Markdown also draws a paragraph of `---` as a rule and a lone link as a button.
+- **A theatre's own wording (C-31).** Every type with `wording` can be reworded in the console
+  (Communications > Message wording, `core.template.edit`). A draft is checked at save: a variable
+  the type does not declare is refused (`core.template.unknown-variable`). Publishing makes a new
+  version in `core_notification_templates`, and every later send uses it, on every channel the type
+  has, and records it in the delivery's `template_id` (null for the shipped words). Going back to the
+  shipped words is a version too. The theatre edits the locale of `core.locale.language` when the type
+  is written in it, else en-GB. A module needs to do nothing: declare the variables your words use
+  and they are offered in the editor.
 - `emailReachability(accountIds, side)` answers, for each account, null when an email on that
   side would go, or `'no-address'` or `'suppressed'`. `deliveryCounts(record, channel = 'email')`
   counts the deliveries of every notification whose subject is that record, by state.
@@ -288,8 +303,9 @@ Any module may import core's services without listing core: `import { notifyAddr
 - `getBrand()`: the theatre's name, logos and colour tokens for light and dark.
 - Vocabularies, the shared lists of options such as production categories and advisories. Declare
   yours, with its starting terms, as a contribution to `core.vocabulary` (`id` is
-  `<module>.<name>`); it is made the first time the module is on and from then on its terms are the
-  theatre's. A record stores the term's id in a `col.ref('core_terms')` column, never the label.
+  `<module>.<name>`); it is made the first time the module is on, each vocabulary in a unit of its
+  own so a new site with every module on stays under the statement limit, and from then on its
+  terms are the theatre's. A record stores the term's id in a `col.ref('core_terms')` column, never the label.
   `listTerms(key, { includeRetired?, group? })` gives a picker's options in order; `group` narrows
   to the terms under one declared heading by its slug (made from the declared label, and kept when
   the theatre renames the heading), which is how `core.department`'s kinds, `production` and
@@ -377,15 +393,35 @@ or off, `core.module.enabled` or `.disabled` is announced for it too. Its migrat
 module's. Admin > Modules lists it under "Comes on with other modules", with its state and the
 modules that need it, and no switch.
 
+Switching a module off asks first. The confirmation also says how many people would lose the
+members' area: holders of a `standing: true` fact of the modules going off whom no role and no
+other module's standing keeps (`GET /api/core/modules/:id/impact`). A module adds nothing for this;
+it declares its standing fact's `holders`. When the going modules' holders cannot all be listed
+the count says "at least"; when another module's cannot, no count is shown, since it would be too high.
+
 `uses` may name a module that is not written yet if the design has reserved its id
 (`RESERVED_MODULE_IDS` in the registry); listening to it or contributing to its points then does
 nothing. A record type may have no table and a fixed list of ids (`record({ ids: ['site'] })`). A
+record type's owner, for an ability's `owner: 'refuses'`, is a column of its table (`owner`), or
+`ownerVia`, the column holding its `parent`'s id, so the parent's owner counts: a membership fee
+is its membership's holder's. A
 fact resolver may give the accounts that hold it, `defineFact(resolve, { holders })`, read with
-`factHolders(name, record?)`; without it the fact cannot be enumerated. A fact on a record type may
+`factHolders(name, record?)`; without it the fact cannot be enumerated. It may also give `records(actor)`,
+the ids of its record type it holds on for that person now. A check made with no record and allowed by
+such a fact reaches every record, so a search it opens asks `factReach(actor)`: null when a grant or
+the owner allowed it, otherwise the fact's type and the ids to keep to (none when the fact gives no
+`records`). Box office's searches keep to the performances a steward is on shift for this way (0009). A fact on a record type may
 say `pin: true`: the theatre can then map it to abilities for one named record of that type (Admin >
 Roles > Automatic access, "For one post only"), and the fact is judged against that record whatever
 record the ability is used on. The type's `core.record-resolver` offers the records to pick from
 with `choices(limit)`. A pinned mapping whose record has gone grants nothing and shows as broken.
+`lineage(record)` gives a record and its ancestors, nearest first, through each type's resolver `parent`;
+access checks walk the same chain.
+
+Within one request, `can` asks each fact once (for one person and record) and enumerates each fact's
+holders once, so a menu that checks dozens of abilities sharing a few facts costs a few queries, not
+one per entry; the menus also ask their entries together rather than one after another. A fact read
+after a write in the same request is read again only through `fact()` or `factHolders()`.
 A fact's `defaults` name its own module's or core's abilities. A module may also offer its own
 abilities to another module's fact with `factOffers: { '<fact>': ['<own ability>'] }` (R3-28), such
 as Rehearsals giving `productions.team-lead` its `rehearsals.schedule.manage`. The fact must belong
@@ -709,8 +745,10 @@ components use `usePublicSettings()`, which sees only public settings. A value o
 cannot be saved. A quotable public setting can be quoted in content as
 `:setting{name="box-office.fees.booking"}`. `onChange: 'reason'` makes a change need a written
 reason and `onChange: 'confirm'` a second confirmation; the `change` ability still decides who may.
-A confirmed choice may name `confirmNotes`, a GET route answering `{ notes: { [option]: sentence } }`:
-the confirmation adds the sentence for the value chosen, such as what the public will then see.
+A confirmed choice or duration may name `confirmNotes`, a GET route asked with `?value=` (the new value,
+seconds for a duration) and answering `{ notes: { [value]: sentence } }`: the confirmation adds the
+sentence for the value chosen, such as what the public will then see or how many records a shorter
+retention period deletes.
 Saving a setting asks for a fresh sign-in (`core.access.fresh-within`) only when it declares
 `onChange`, whatever the ability's own `fresh` says (Matt, 16 November); `can(..., { fresh })`
 is the override, and only the kit's settings code may pass it (the conformance run checks). It
@@ -849,6 +887,16 @@ modules in `tests/fixtures/modules` (their migrations are in `tests/fixtures/mig
 written with `bun run db:generate -- --name <what> --owner fixtures`). Browser tests run the built
 Worker under wrangler. Everything runs on Linux.
 
+Integration files share one workerd runtime per test worker rather than starting one each, which
+is most of what made the suite slow. Each file still starts as if alone: `setup.ts` reloads every
+module after the file (so module-level state in a helper or fixture never carries over), and
+`tests/integration/fresh.ts` empties D1, R2, KV and the rate-limit counters before it. The first
+file in a runtime applies the migrations with the kit's runner; later files replay the schema it
+left in one batch. A Durable Object other than the rate-limit counter keeps its storage between
+files, so a test that uses one names its objects with fresh ids. On CI the unit and integration
+tests run in four shards and the browser tests in four more, against one shared build; coverage
+thresholds and the audit ratchet judge the merged report.
+
 In an integration test that calls a route, send a `Host` header (the `call()` helper does): h3
 builds the request URL from it, and without one origin checks see `localhost`.
 
@@ -914,8 +962,25 @@ in the specification's "As built" list; this guide is the reference from here on
   is not a form the kit allows, and the `address` column is used only once `notifyAddress` joins
   the pipeline. Phase 1's `notifyAddress` still sends at once and records nothing.
 - The suppression list's keyed hash uses `CORE_SESSION_KEY`, so rotating that secret empties
-  the list in effect.
-- Digests are not built yet: a preference of `daily` or `weekly` is treated as `immediate`.
+  the list in effect, and orphans every module's address digests (`addressDigest`, such as the
+  bar's receipt addresses on tabs), which then match no verified address.
+- **Round-ups (C-33).** My notifications offers "As it happens", "Once a day" or "Once a week"
+  for a topic with at least one type declaring `digest: true`, kept on the email channel's
+  preference row; other types in the topic still come at once, and the inbox copy always arrives at
+  once. The hourly task `core.send-digests` sends what was held before the latest
+  `core.notifications.digest-time` (daily) or that time on `core.notifications.digest-day` (weekly),
+  in the theatre's time zone, as one `core.digest.members` or `core.digest.audience` email per
+  person and side listing each held message's subject once; each held delivery becomes sent with
+  `rolled_into_id` naming it. A topic switched off since drops what it held; one set back to "As it
+  happens" sends it on the next run. Both settings are on the Email screen under "Round-ups". Types
+  that join: `core.credit.added`, `training.record-awarded`, `training.record-expiring`,
+  `training.evidence-submitted`, `front-of-house.rota-published`,
+  `front-of-house.night-report-ready`, `reports.scheduled-sent`, `bar.stock-item-low` and
+  `festival.plan-changed` (`layers/core/tests/unit/digests.test.ts` holds the list).
+- **Message wording (C-31).** One wording covers both channels, as the shipped wording does, so the
+  drafts and versions have no `channel` column. The editor also sets the button's words (`action`).
+  "Send me a test" uses its own type, `core.template.test`, whose words a content resolver reads
+  from the draft, so the test carries no button to the type's link.
 - On a merge, a notification preference moves to the survivor unless the survivor has one for the
   same topic and channel, which stands; it is not restored by undoing the merge.
 - Vocabulary terms keep `slug`, `label`, `description` and `icon` as public columns rather than per-row
@@ -930,8 +995,23 @@ in the specification's "As built" list; this guide is the reference from here on
   record. `insertSet` has no conflict clause: a caller that must skip rows already written (a
   notification's dedupe key) reads them before building the unit and guards the set with
   `expect(n)` (U2, U4), so a duplicate written meanwhile rolls the unit back and the job retries.
-- Not yet checked by `bun run check`: the erasure scan, soft-dependency switching and navigation
-  coverage, which need the modules they check.
+- The erasure scan runs after every integration test file (`tests/integration/erasure-scan.ts`):
+  for each person the file erased, no column of any registry table may still hold their name (six
+  letters or more) or one of their addresses, unless the column is declared `retain` or
+  `col.public` (a printed credit stays), or a live account still uses the same name or address. A
+  finding fails the file and names `table.column`. An erasure the registry cannot express, such as a
+  row that holds an address but no account, is a `core.erasure-handler` contribution; core's own
+  delete sign-in links by address. Another person's inbox message or notification that names the
+  person erased (such as an approver's "claim to approve") keeps its words with each whole-word
+  mention of the name or an address replaced by "a former member" (`core.mentions`; see "Mentions of
+  a person erased" in the decisions).
+- The soft-dependency run (foundations M3), `bun run test:soft-dependencies [module]`, nightly in
+  CI: for each module and each module in its `uses`, the module's integration files that name that
+  module run again with it kept off (`TEST_MODULES_OFF`; a trigger in the test database turns it
+  straight back off, however a test switches it on). A test of what the link adds, which sets up
+  through the other module, skips itself with `it.skipIf(keptOff('<module>'))` from
+  `tests/integration/helpers`; anything else that fails means the module breaks without its soft
+  dependency, and the module is fixed.
 
 ### Content warnings, staging effects and age
 

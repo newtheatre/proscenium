@@ -18,5 +18,6 @@ export default defineRoute({
     receipt: receiptTo.optional(),
     // The screen to come back to after a hand-off to another app, such as the till.
     returnTo: z.string().max(200).regex(RETURN_PATH).optional(), // not-policy: a path's bound
+    contactless: z.boolean().optional(),
   }).strict(),
 }, async (event, { input }) => startAttempt(getRouterParam(event, 'id') ?? '', { ...input, receipt: await resolveReceipt(input.receipt), origin: await siteOrigin() }))

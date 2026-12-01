@@ -155,6 +155,8 @@ export default defineModule({
     'front-of-house.tonight-needs': point({ kind: 'code', contract: 'tonight-needs' }),
     // FH-48: volunteers' availability for the rota grid and Add a person; Availability gives it.
     'front-of-house.person-levels': point({ kind: 'code', contract: 'person-levels' }),
+    // Where another module's record is worked, so on-shift answers on a bar outlet or a booking (0009).
+    'front-of-house.worked-at': point({ kind: 'code', contract: 'worked-at' }),
   },
 
   contributes: {
@@ -283,6 +285,8 @@ export default defineModule({
     ],
     'core.merge-handler': [{ id: 'front-of-house.assignments', file: 'assignments' }],
     'core.upcoming': [{ id: 'front-of-house.shifts', file: 'shifts' }, { id: 'front-of-house.crew-questions', file: 'crew-questions' }],
+    // FH-18: the on-shift bar (UI-05).
+    'core.on-shift-bar': [{ id: 'front-of-house.on-shift', file: 'on-shift' }],
     'core.erasure-hold': [{ id: 'front-of-house.incident-open', file: 'incident-open' }],
     'core.export-contributor': [{ id: 'front-of-house.reported-incidents', file: 'reported-incidents' }],
     'core.health-check': [{ id: 'front-of-house.emergency-cards', file: 'emergency-cards' }, { id: 'front-of-house.incidents-unopened', file: 'incidents-unopened' }],
@@ -457,6 +461,7 @@ export default defineModule({
       channels: ['email' as const, 'inbox' as const],
       lane: 'bulk' as const,
       topic: 'front-of-house.rota-published',
+      digest: true,
       link: '/members/front-of-house?view=open',
       variables: { count: 'text' as const, shifts: 'text' as const },
       wording: {
@@ -520,6 +525,7 @@ export default defineModule({
       channels: ['email' as const, 'inbox' as const],
       lane: 'bulk' as const,
       topic: 'front-of-house.night-reports',
+      digest: true,
       link: '/console/front-of-house/night-reports/{{ performance }}',
       variables: { show: 'text' as const, worked: 'text' as const, incidents: 'text' as const, performance: 'text' as const, date: 'text' as const, link: 'url' as const },
       wording: {

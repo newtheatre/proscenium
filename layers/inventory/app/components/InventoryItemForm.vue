@@ -1,5 +1,5 @@
-<!-- Adding an item, or several alike, and changing one (S3, INV-10, INV-11). Validated with the
-     schema the server uses; a counted item is one row with a quantity. -->
+<!-- Adding an item, or several alike, with photos, and changing one (S3, INV-10, INV-11). Validated
+     with the schema the server uses; a counted item is one row with a quantity. -->
 <script setup lang="ts">
 import { itemForm } from '../../shared/item-input'
 import type { ItemDetail, ItemOptions } from '../../shared/items'
@@ -8,7 +8,7 @@ const props = defineProps<{ item: ItemDetail | null }>()
 
 const { t } = useT()
 const { $api } = useNuxtApp()
-const { data: options } = await useAPI<ItemOptions>('/api/inventory/items/options', { key: 'inventory:item-options' })
+const { data: options } = await useAPI<ItemOptions>('/api/inventory/items/options', { key: `inventory:item-options:${props.item?.id ?? 'new'}`, query: props.item ? { item: props.item.id } : {} })
 const { fields, initial, body } = useItemForm(options, props.item)
 const title = computed(() => props.item ? t('inventory.setup.edit-title', { name: `${props.item.tag} · ${props.item.name}` }) : t('inventory.items.add'))
 const trail = computed(() => [
@@ -16,10 +16,16 @@ const trail = computed(() => [
   ...props.item ? [{ label: props.item.tag, to: `/console/inventory/items/${props.item.id}` }] : [],
 ])
 
+const sendPhotos = useNewItemPhotos()
+const toast = useToast()
+
 async function submit(values: Record<string, unknown>) {
-  const { categoryId, request } = body(values)
+  const { categoryId, request, photos } = body(values)
   if (props.item) return $api(`/api/inventory/items/${props.item.id}`, { method: 'PUT', body: request })
-  return $api(`/api/inventory/categories/${categoryId}/items`, { method: 'POST', body: request })
+  const added = await $api<{ itemIds: string[] }>(`/api/inventory/categories/${categoryId}/items`, { method: 'POST', body: request })
+  const failed = photos.length ? await sendPhotos(added.itemIds, photos) : 0
+  if (failed) toast.add({ title: t('inventory.item-form.photos-failed', { count: failed }), color: 'warning' })
+  return added
 }
 </script>
 

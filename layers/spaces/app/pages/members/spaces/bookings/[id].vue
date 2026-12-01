@@ -42,7 +42,7 @@ const toast = useToast()
 const { confirm } = useConfirm()
 const id = computed(() => String(route.params.id))
 
-const { data, status, error, refresh } = await useAPI<{ booking: Booking, own: boolean, manage: boolean }>(() => `/api/spaces/bookings/${id.value}`, { key: `spaces:booking:${id.value}` })
+const { data, status, error, refresh } = await useAPI<{ booking: Booking, own: boolean, manage: boolean, bookerFlag: 'suspended' | 'no-standing' | null }>(() => `/api/spaces/bookings/${id.value}`, { key: `spaces:booking:${id.value}` })
 
 const b = computed(() => data.value?.booking)
 const live = computed(() => !!b.value && (b.value.state === 'confirmed' || b.value.state === 'requested') && b.value.endsAt > Date.now())
@@ -78,6 +78,7 @@ const agreed = computed(() => (b.value?.links ?? []).filter(l => l.agreed).map(l
 async function cancel() {
   refusal.value = null
   if (byStaff.value) {
+    cancellingSeries.value = null
     cancelling.value = true
     return
   }
@@ -107,8 +108,14 @@ async function withdraw() {
 }
 
 // R6: the dates of a series from this one on, or all those not yet started.
+const cancellingSeries = ref<{ id: string, from: string | null } | null>(null)
 async function cancelSeries(fromHere: boolean) {
   refusal.value = null
+  if (byStaff.value) {
+    cancellingSeries.value = { id: b.value!.seriesId!, from: fromHere ? id.value : null }
+    cancelling.value = true
+    return
+  }
   const ok = await confirm({
     verb: t(fromHere ? 'spaces.booking-page.cancel-later' : 'spaces.booking-page.cancel-all'),
     thing: b.value!.title,
@@ -118,15 +125,25 @@ async function cancelSeries(fromHere: boolean) {
   if (!ok) return
   try {
     const { cancelled } = await $api<{ cancelled: number }>(`/api/spaces/series/${b.value!.seriesId}/cancel`, { method: 'POST', body: { from: fromHere ? id.value : null } })
-    toast.add({ title: t('spaces.booking-page.cancelled-dates', { count: cancelled }), color: 'success' })
-    await refresh()
+    await cancelledDates(cancelled)
   }
   catch (e) { refusal.value = toRefusal(e) }
+}
+async function cancelledDates(count: number) {
+  toast.add({ title: t('spaces.booking-page.cancelled-dates', { count }), color: 'success' })
+  await refresh()
 }
 
 // X2 and X3: a confirmed booking not yet started may move, unless a change is already waiting.
 const moving = ref(false)
 const mayMove = computed(() => !!b.value && b.value.state === 'confirmed' && b.value.startsAt > Date.now() && !elsewhere.value && !b.value.change && (!!data.value?.own || !!data.value?.manage))
+// R6: the dates of a series from this one on, or every one to come, to another time or room.
+const movingSeries = ref<'later' | 'all' | null>(null)
+const maySeriesMove = computed(() => !!b.value?.seriesId && ['confirmed', 'requested'].includes(b.value.state) && b.value.startsAt > Date.now() && !elsewhere.value && !b.value.change && (!!data.value?.own || !!data.value?.manage))
+async function seriesMoved(result: { changed: number, requested: number }) {
+  toast.add({ title: result.requested ? t('spaces.move.requested') : t('spaces.move-series.moved', { count: result.changed }), color: 'success' })
+  await refresh()
+}
 async function moved(result: { bookingId: string, state: string }) {
   toast.add({ title: t(result.state === 'confirmed' ? 'spaces.move.moved' : 'spaces.move.requested'), color: 'success' })
   if (result.bookingId !== id.value) await navigateTo(`/members/spaces/bookings/${result.bookingId}`)
@@ -144,6 +161,13 @@ async function markNoShow(noShow: boolean) {
   catch (e) { refusal.value = toRefusal(e) }
 }
 
+const moveItems = computed<DropdownMenuItem[]>(() => [
+  ...(mayMove.value ? [{ label: t(b.value?.seriesId ? 'spaces.booking-page.change-this' : 'spaces.move.title'), icon: 'i-lucide-calendar-clock', onSelect: () => { moving.value = true } }] : []),
+  ...(maySeriesMove.value
+    ? [{ label: t('spaces.booking-page.change-later'), icon: 'i-lucide-calendar-range', onSelect: () => { movingSeries.value = 'later' } },
+        { label: t('spaces.booking-page.change-all'), icon: 'i-lucide-calendar-sync', onSelect: () => { movingSeries.value = 'all' } }]
+    : []),
+])
 const primary = computed(() => live.value && !elsewhere.value ? { label: t('spaces.booking-page.edit'), icon: 'i-lucide-pencil' } : undefined)
 const actions = computed<DropdownMenuItem[][]>(() => {
   if (b.value?.state === 'completed' && data.value?.manage) {
@@ -152,7 +176,7 @@ const actions = computed<DropdownMenuItem[][]>(() => {
       : { label: t('spaces.booking-page.mark-no-show'), icon: 'i-lucide-user-x', onSelect: () => markNoShow(true) }]]
   }
   if (!live.value || elsewhere.value || !b.value) return []
-  const move: DropdownMenuItem[] = mayMove.value ? [{ label: t('spaces.move.title'), icon: 'i-lucide-calendar-clock', onSelect: () => { moving.value = true } }] : []
+  const move = moveItems.value
   const one: DropdownMenuItem = b.value.state === 'requested'
     ? { label: t(b.value.seriesId ? 'spaces.booking-page.withdraw-this' : 'spaces.booking-page.withdraw'), icon: 'i-lucide-undo-2', color: 'error', onSelect: withdraw }
     : { label: t(b.value.seriesId ? 'spaces.booking-page.cancel-this' : 'spaces.booking-page.cancel'), icon: 'i-lucide-x', color: 'error', onSelect: cancel }
@@ -208,6 +232,14 @@ const HISTORY_KINDS = ['requested', 'confirmed', 'declined', 'withdrawn', 'expir
               variant="subtle"
               icon="i-lucide-link"
               :title="t('spaces.booking-page.elsewhere')"
+            />
+            <UAlert
+              v-if="data?.bookerFlag"
+              color="warning"
+              variant="subtle"
+              icon="i-lucide-user-x"
+              :title="t(`spaces.booking-page.booker-${data.bookerFlag}`)"
+              :description="t('spaces.booking-page.booker-decide')"
             />
             <SpacesBookingLinks
               :links="b.links"
@@ -281,6 +313,14 @@ const HISTORY_KINDS = ['requested', 'confirmed', 'declined', 'withdrawn', 'expir
       :own="data?.own"
       @moved="moved"
     />
+    <SpacesMoveSeries
+      v-if="b?.seriesId"
+      :open="!!movingSeries"
+      :booking="b"
+      :from-here="movingSeries === 'later'"
+      @update:open="movingSeries = $event ? movingSeries : null"
+      @changed="seriesMoved"
+    />
 
     <UModal
       v-model:open="editing"
@@ -343,7 +383,9 @@ const HISTORY_KINDS = ['requested', 'confirmed', 'declined', 'withdrawn', 'expir
       v-if="b"
       v-model:open="cancelling"
       :booking="b"
+      :series="cancellingSeries"
       @cancelled="cancelled"
+      @cancelled-dates="cancelledDates"
     />
   </div>
 </template>

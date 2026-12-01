@@ -1,10 +1,10 @@
 // Certificates and declarations (second-round part 3, E1 to E4; amended part 3, E5 to E9; TR-21,
 // TR-46 to TR-48, TR-52). Evidence signs nothing off until a verifier other than its subject checks
 // it; verifying writes the `evidence` sign-off and evaluates the award in the same unit (E1).
-import { all, can, createUnit, files as store, first, newId, nowMs, refuse, useSetting, type Actor, type UnitView } from '#kit'
+import { all, can, createUnit, first, newId, nowMs, refuse, useSetting, type Actor, type UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
-import { canonicalAccount, holdersOf, notify } from '#modules/core'
-import { addResponse } from '#modules/forms'
+import { canonicalAccount, holdersOf, notify, stageUpload } from '#modules/core'
+import { addResponse, slotFormVersion, slotQuiz, slotResponseAnswers } from '#modules/forms'
 import { courseOrRefuse, getStep, type Step } from './courses'
 import { theatreDay } from './days'
 import type { EvidenceInput, SeenInput } from './inputs'
@@ -96,18 +96,8 @@ export async function uploadEvidenceFile(unit: UnitView, actor: Actor, { courseI
   if (step.evidenceFile === 'forbidden') refuse('training.evidence-forbidden', 'This step records only that somebody saw the original, so no file is kept.', { status: 422, fields: { file: 'forbidden' } })
   if (input.bytes.length === 0) refuse('core.files.empty', 'The file is empty.', { status: 422, fields: { file: 'empty' } })
   const evidenceId = newId('tevd')
-  const id = newId('fil', { random: true })
-  const objectKey = `files/${crypto.randomUUID()}`
-  await store.put(objectKey, input.bytes)
-  const digest = await crypto.subtle.digest('SHA-256', input.bytes as Uint8Array<ArrayBuffer>)
-  const sha = [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('') // not-policy: hexadecimal
-  unit.add({
-    sql: "INSERT INTO core_files (id, object_key, owner_type, owner_id, slot, original_name, text_class, media_type, byte_size, sha256, access, state, uploaded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, 'personal', 'application/octet-stream', ?, ?, 'record', 'pending', ?, ?)",
-    params: [id, objectKey, EVIDENCE_OWNER, evidenceId, EVIDENCE_SLOT, input.name ?? null, input.bytes.length, sha, actor.accountId ?? null, nowMs()],
-  })
-  unit.enqueue('core.check-file', { fileId: id })
-  unit.audit({ action: 'create', record: ['core.file', id], detail: { slot: EVIDENCE_SLOT } })
-  return { evidenceId, fileId: id, state: 'pending' }
+  const fileId = await stageUpload(unit, { ownerType: EVIDENCE_OWNER, ownerId: evidenceId, slot: EVIDENCE_SLOT, name: input.name ?? null, bytes: input.bytes, by: actor.accountId ?? null })
+  return { evidenceId, fileId, state: 'pending' }
 }
 
 /** What the step says about a file or a reference number: forbidden, required or optional (E2). */
@@ -139,9 +129,10 @@ async function checkDates(input: EvidenceInput): Promise<void> {
   if (input.expiresOn && input.expiresOn < today) refuse('training.evidence.expired', 'This has already expired, so it cannot count.', { status: 422, fields: { expiresOn: 'It has expired.' } })
 }
 
-/** The uploaded file belongs to this evidence, is not used yet, and core has passed it (E4). */
-async function checkFile(evidenceId: string, fileId: string): Promise<void> {
-  const file = await first<{ state: string }>('SELECT state FROM core_files WHERE id = ? AND owner_type = ? AND owner_id = ? AND slot = ? AND attached_at IS NULL', fileId, EVIDENCE_OWNER, evidenceId, EVIDENCE_SLOT)
+/** The uploaded file belongs to this evidence, was uploaded by the sender, is not used yet, and core has passed it (E4). */
+async function checkFile(evidenceId: string, fileId: string, sender: string | null): Promise<void> {
+  const file = await first<{ state: string }>(`SELECT state FROM core_files WHERE id = ?1 AND owner_type = ?2 AND owner_id = ?3 AND slot = ?4 AND attached_at IS NULL
+    AND uploaded_by IN (${accountScopeSql('?5')})`, fileId, EVIDENCE_OWNER, evidenceId, EVIDENCE_SLOT, sender)
   if (!file) refuse('core.files.not-found', 'There is no such file for this evidence.', { status: 404 })
   if (file.state === 'pending') refuse('core.files.not-ready', 'The file is still being checked. Try again in a moment.', { status: 409 })
   if (file.state !== 'ready') refuse('core.files.not-ready', 'This file was refused, so it cannot be used.', { status: 409, remedy: 'Upload it again as a PDF or a photo.' })
@@ -156,16 +147,20 @@ async function declarationAnswers(unit: UnitView, actor: Actor, { courseId, step
 
 interface NewEvidence { id: string, person: string, courseId: string, step: Step, input: EvidenceInput, responseId: string | null, by: string | null, at: number }
 
+const WAITING = { code: 'training.evidence.waiting', reason: 'Evidence for this step is already waiting to be checked.', remedy: 'Withdraw it first to send another.' }
+
+/** One piece waiting per person and step: the rule is on the insert, so two sent at once leave one (T3). */
 function insertEvidence(unit: UnitView, { id, person, courseId, step, input, responseId, by, at }: NewEvidence): void {
   const optional = (v: string | null | undefined) => v ?? null
   unit.add({
     sql: `INSERT INTO training_evidence (id, account_id, course_id, step_id, kind, issuer, reference, issued_on, expires_on, qualification, statement, organisation, done_from, done_to,
         link_url, referee, response_id, file_id, seen_only, state, submitted_by, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'submitted', ?, ?, ?)`,
+      SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, 0, 'submitted', ?19, ?20, ?20
+      WHERE NOT EXISTS (SELECT 1 FROM training_evidence w WHERE w.step_id = ?4 AND w.state = 'submitted' AND w.account_id IN (${accountScopeSql('?2')}))`,
     params: [id, person, courseId, step.id, step.kind, ...[input.issuer, input.reference, input.issuedOn, input.expiresOn].map(optional),
       step.kind === 'certificate' ? optional(input.qualification) : null, ...[input.statement, input.organisation, input.doneFrom, input.doneTo, input.linkUrl, input.referee].map(optional),
-      responseId, optional(input.fileId), by, at, at],
-  })
+      responseId, optional(input.fileId), by, at],
+  }).expect(1, WAITING)
 }
 
 /**
@@ -182,9 +177,10 @@ export async function submitEvidence(unit: UnitView, actor: Actor, courseId: str
   else if (!input.statement) refuse('training.evidence.incomplete', 'Say what you did.', { status: 422, fields: { statement: 'Required.' } })
   await checkDates(input)
   if (await first(`SELECT 1 FROM training_evidence WHERE step_id = ?1 AND state = 'submitted' AND account_id IN (${accountScopeSql('?2')})`, step.id, person))
-    refuse('training.evidence.waiting', 'Evidence for this step is already waiting to be checked.', { status: 409, remedy: 'Withdraw it first to send another.' })
-  const id = input.evidenceId ?? newId('tevd')
-  if (input.fileId) await checkFile(id, input.fileId)
+    refuse(WAITING.code, WAITING.reason, { status: 409, remedy: WAITING.remedy })
+  // The evidence id is the one its file was uploaded under; with no file there is nothing to match, so it is new.
+  const id = input.fileId && input.evidenceId ? input.evidenceId : newId('tevd')
+  if (input.fileId) await checkFile(id, input.fileId, actor.accountId ?? null)
   const responseId = certificate ? null : await declarationAnswers(unit, actor, { courseId, step, input })
   const at = nowMs()
   insertEvidence(unit, { id, person, courseId, step, input, responseId, by: actor.accountId ?? null, at })
@@ -281,31 +277,38 @@ export interface EvidenceView extends Evidence {
   fileUrl: string | null
 }
 
-async function view(rows: Evidence[]): Promise<EvidenceView[]> {
+type Named = Evidence & { personName: string | null, courseTitle: string | null }
+
+/** Evidence with its person's and course's names, read in the one statement (T4). */
+async function named(where: string, order: string, ...params: unknown[]): Promise<Named[]> {
+  const rows = await all<EvidenceRow & { personName: string | null, courseTitle: string | null }>(`SELECT v.*, a.name AS personName, c.title AS courseTitle FROM (${EVIDENCE} ${where}) v
+    LEFT JOIN core_accounts a ON a.id = v.accountId LEFT JOIN training_courses c ON c.id = v.courseId ${order}`, ...params)
+  return rows.map(r => ({ ...row(r), personName: r.personName, courseTitle: r.courseTitle }))
+}
+
+/** Each distinct step is read once, however many rows share it. */
+async function view(rows: Named[]): Promise<EvidenceView[]> {
   const chase = await useSetting('training.evidence.chase-after') as number * SECOND
   const at = nowMs()
-  const out: EvidenceView[] = []
-  for (const e of rows) {
-    const step = await getStep(e.stepId)
-    const course = await first<{ title: string }>('SELECT title FROM training_courses WHERE id = ?', e.courseId)
-    const person = await first<{ name: string | null }>('SELECT name FROM core_accounts WHERE id = ?', e.accountId)
+  const steps = new Map(await Promise.all([...new Set(rows.map(r => r.stepId))].map(async id => [id, await getStep(id)] as const)))
+  return rows.map(({ personName, courseTitle, ...e }) => {
+    const step = steps.get(e.stepId)
     const listed = step?.qualifications ?? []
-    out.push({
+    return {
       ...e,
-      person: person?.name ?? null,
-      course: course?.title ?? '',
+      person: personName,
+      course: courseTitle ?? '',
       step: step?.title ?? '',
       notOnList: e.kind === 'certificate' && !!e.qualification && listed.length > 0 && !listed.some(q => q.title === e.qualification),
       overdue: e.state === 'submitted' && at - e.createdAt > chase,
       fileUrl: e.fileId ? `/files/${e.fileId}` : null,
-    })
-  }
-  return out
+    }
+  })
 }
 
 /** The queue (K9): evidence waiting, oldest first, on courses where the actor checks evidence. */
 export async function evidenceQueue(actor: Actor, filter: { kind?: 'certificate' | 'declaration', courseId?: string } = {}): Promise<EvidenceView[]> {
-  const rows = (await all<EvidenceRow>(`${EVIDENCE} WHERE state = 'submitted' AND (?1 IS NULL OR kind = ?1) AND (?2 IS NULL OR course_id = ?2) ORDER BY created_at, id`, filter.kind ?? null, filter.courseId ?? null)).map(row) // not-policy: bound parameters
+  const rows = await named('WHERE state = \'submitted\' AND (?1 IS NULL OR kind = ?1) AND (?2 IS NULL OR course_id = ?2)', 'ORDER BY v.createdAt, v.id', filter.kind ?? null, filter.courseId ?? null)
   const allowed = new Map<string, boolean>()
   for (const courseId of new Set(rows.map(r => r.courseId))) allowed.set(courseId, (await can(actor, VERIFY, ['training.course', courseId])).allowed)
   return view(rows.filter(r => allowed.get(r.courseId)))
@@ -313,7 +316,7 @@ export async function evidenceQueue(actor: Actor, filter: { kind?: 'certificate'
 
 /** The person's own evidence, newest first, each with the last reason it was not accepted (E6). */
 export async function myEvidence(accountId: string): Promise<EvidenceView[]> {
-  return view((await all<EvidenceRow>(`${EVIDENCE} WHERE anonymised_at IS NULL AND account_id IN (${accountScopeSql('?1')}) ORDER BY created_at DESC, id DESC`, accountId)).map(row))
+  return view(await named(`WHERE anonymised_at IS NULL AND account_id IN (${accountScopeSql('?1')})`, 'ORDER BY v.createdAt DESC, v.id DESC', accountId))
 }
 
 /** One piece of evidence, for its subject or a verifier at its course; a verifier's opening is audited (E4). */
@@ -323,7 +326,25 @@ export async function evidenceFor(actor: Actor, evidenceId: string): Promise<Evi
     if (!(await can(actor, VERIFY, ['training.course', evidence.courseId])).allowed) refuse('training.evidence.not-found', 'There is no such evidence.', { status: 404 })
     await auditRead(evidence.id)
   }
-  return (await view([evidence]))[0]!
+  return (await view(await named('WHERE id = ?1', '', evidence.id)))[0]!
+}
+
+/** A declaration step's own questions, as the person is sent them beside the statement (E5, M12). */
+export async function declarationFormFor(courseId: string, stepId: string) {
+  const step = await getStep(stepId)
+  if (!step || step.courseId !== courseId || step.kind !== 'declaration' || !step.formId || !step.formVersionId) refuse('training.step.not-found', 'This step has no questions to answer.', { status: 404 })
+  if (step.versionStatus !== 'live') refuse('training.step.not-live', 'That step is not on the version of the course people take now.', { status: 409, remedy: 'Reload the course.' })
+  const form = await slotQuiz(DECLARATION_SLOT, courseId, step.formId)
+  if (!form) refuse('training.declaration.form-unavailable', 'The questions for this step are not available just now.', { status: 409, remedy: 'Tell whoever runs training.' })
+  const { definition } = await slotFormVersion(form.placementId, step.formVersionId)
+  return { definition, today: await theatreDay(nowMs()) }
+}
+
+/** A declaration's answers to its step's questions, for its subject or a verifier at its course (E5, K9). */
+export async function declarationAnswersFor(actor: Actor, evidenceId: string) {
+  const evidence = await evidenceFor(actor, evidenceId)
+  const read = evidence.responseId ? await slotResponseAnswers(DECLARATION_SLOT, evidence.responseId) : null
+  return read ?? { definition: null, answers: [] }
 }
 
 /** Whether the actor may open an evidence file (E4): its subject, or a verifier at its course, whose opening is audited. */

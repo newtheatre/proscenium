@@ -2,6 +2,8 @@
 // sign off, their sessions to mark and to come, and the people part-way through those courses.
 import { all, can, nowMs } from '#kit'
 import { canonicalAccount } from '#modules/core'
+import { previousDate } from '#kit/clock'
+import { weekStart } from '#kit/cadence'
 import { courseOrRefuse, listCourses, stepsOf, type Course, type Step } from './courses'
 import { theatreDay } from './days'
 import { progressOn } from './progress'
@@ -14,6 +16,7 @@ const PART_WAY_SHOWN = 30 // not-policy: how many part-way people a teaching pag
 export interface TeachingCourse { id: string, slug: string, title: string, steps: { id: string, title: string, timesRequired: number }[] }
 export interface SessionToMark extends Session { unmarked: number }
 export interface TriesUsed { accountId: string, name: string | null, courseId: string, courseTitle: string, stepId: string, stepTitle: string, nextTryAt: number }
+export interface Shadowed { id: string, accountId: string, name: string | null, courseTitle: string, stepTitle: string, occurredOn: string }
 export interface PartWay { accountId: string, name: string | null, courseId: string, courseTitle: string, slug: string, done: number, of: number }
 
 /** Live courses the actor may sign people off on, by grant or as one of the course's trainers (TR-04). */
@@ -45,7 +48,7 @@ async function partWayOn(course: Course): Promise<PartWay[]> {
 }
 
 /** People whose failed tries at a quiz now reach its limit (Q3, TR-45), each confirmed by their quiz state. */
-async function triesUsedOn(course: Course, step: Step): Promise<TriesUsed[]> {
+export async function triesUsedOn(course: Course, step: Step): Promise<TriesUsed[]> {
   if (step.maxAttempts === null) return []
   const from = nowMs() - (step.retryAfter ?? 0) * 1000 // not-policy: settings are whole seconds
   const people = await all<{ accountId: string, name: string | null }>(
@@ -64,6 +67,24 @@ async function triesUsedOn(course: Course, step: Step): Promise<TriesUsed[]> {
   return out
 }
 
+/** Shadowed shifts and other activities signed off on a course since `from`, for information (screen M7). */
+async function shadowedOn(course: Course, from: string): Promise<Shadowed[]> {
+  return all<Shadowed>(
+    `SELECT s.id, s.account_id AS accountId, a.name, ?3 AS courseTitle, st.title AS stepTitle, s.occurred_on AS occurredOn
+      FROM training_sign_offs s JOIN core_accounts a ON a.id = s.account_id JOIN training_course_steps st ON st.id = s.step_id
+      WHERE s.course_id = ?1 AND s.kind = 'activity' AND s.occurred_on >= ?2 AND a.anonymised_at IS NULL
+        AND NOT EXISTS (SELECT 1 FROM training_sign_offs v WHERE v.voids_id = s.id)
+      ORDER BY s.occurred_on DESC, s.created_at DESC LIMIT ?4` /* not-policy: bound parameters */,
+    course.id, from, course.title, PART_WAY_SHOWN,
+  )
+}
+
+/** The first day of the theatre's week holding `today`. */
+async function weekFrom(today: string): Promise<string> {
+  const weekday = new Date(`${today}T12:00:00Z`).getUTCDay() // not-policy: midday avoids a day's edge
+  return previousDate(today, (weekday - await weekStart() + 7) % 7) // not-policy: days in a week
+}
+
 /** M9: a person's progress on the practical steps of a course the reader signs off on. */
 export async function practicalProgress(courseId: string, accountId: string) {
   const progress = await progressOn(await courseOrRefuse(courseId), await canonicalAccount(accountId))
@@ -73,13 +94,14 @@ export async function practicalProgress(courseId: string, accountId: string) {
   }
 }
 
-export interface Teaching { today: string, courses: TeachingCourse[], toMark: SessionToMark[], upcoming: Session[], partWay: PartWay[], triesUsed: TriesUsed[] }
+export interface Teaching { today: string, courses: TeachingCourse[], toMark: SessionToMark[], upcoming: Session[], partWay: PartWay[], triesUsed: TriesUsed[], shadowed: Shadowed[] }
 
-/** M7: the trainer's courses with their practical steps (for M9), sessions to mark and to come, people part-way, and tries used up. */
+/** M7: the trainer's courses with their practical steps (for M9), sessions to mark and to come, people part-way, tries used up and this week's shadowed shifts. */
 export async function myTeaching(actor: Actor): Promise<Teaching> {
   const at = nowMs()
   const courses = await coursesITeach(actor)
-  const out: Teaching = { today: await theatreDay(at), courses: [], toMark: [], upcoming: [], partWay: [], triesUsed: [] }
+  const out: Teaching = { today: await theatreDay(at), courses: [], toMark: [], upcoming: [], partWay: [], triesUsed: [], shadowed: [] }
+  const from = await weekFrom(out.today)
   for (const course of courses) {
     const steps = await stepsOf(course.liveVersionId!)
     const practical = steps.filter(s => s.kind === 'practical')
@@ -91,7 +113,9 @@ export async function myTeaching(actor: Actor): Promise<Teaching> {
       else out.toMark.push({ ...session, unmarked: await unmarkedOn(session.id) })
     }
     out.partWay.push(...await partWayOn(course))
+    out.shadowed.push(...await shadowedOn(course, from))
   }
+  out.shadowed.sort((a, b) => b.occurredOn.localeCompare(a.occurredOn))
   out.toMark.sort((a, b) => a.startsAt - b.startsAt)
   out.upcoming.sort((a, b) => a.startsAt - b.startsAt)
   return out

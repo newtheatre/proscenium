@@ -8,7 +8,7 @@ const dates = useDates()
 const { $api } = useNuxtApp()
 const toast = useToast()
 const { toRefusal, phrase } = useRefusal()
-const { confirm } = useConfirm()
+const { offer } = useUndo()
 const { data, status, error, refresh } = await usePatterns()
 const adding = ref(false)
 
@@ -26,11 +26,14 @@ async function opened(id: string) {
   await navigateTo(`/members/availability/patterns/${id}`)
 }
 
+// Patterns never overlap, so one put back by Undo takes its old place whatever its new id.
 async function remove(p: PatternRow) {
-  if (!await confirm({ verb: t('availability.patterns.remove'), thing: t('availability.patterns.remove-thing', { label: p.label }), consequence: t('availability.patterns.remove-help') })) return
   try {
     await $api(`/api/availability/patterns/${p.id}`, { method: 'DELETE', body: {} })
-    toast.add({ title: t('availability.patterns.removed'), color: 'success' })
+    offer(t('availability.patterns.removed'), async () => {
+      await $api('/api/availability/patterns', { method: 'POST', body: { label: p.label, startsOn: p.startsOn, endsOn: p.endsOn, lines: p.lines } })
+      await refresh()
+    })
     await refresh()
   }
   catch (e) {

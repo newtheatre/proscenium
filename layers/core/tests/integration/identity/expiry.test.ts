@@ -9,6 +9,7 @@ import { holdersOf, holdersOfRole } from '../../../server/identity/holders'
 
 let owner: { browser: Browser, device: Authenticator, accountId: string }
 const ZONE = 'Europe/London'
+const DAY = 86_400_000 // not-policy: milliseconds in a day
 
 beforeAll(async () => {
   useIdentity()
@@ -59,6 +60,29 @@ describe('the year end (ID-24)', () => {
     const refused = await owner.browser.post('/api/core/grants', { accountId: holder, roleId: made.body.id })
     expect(refused.body.code).toBe('core.grant.year-end-unset')
     expect((await owner.browser.post('/api/core/grants', { accountId: holder, roleId: made.body.id, expiresAt: Date.now() + 86_400_000 })).status).toBe(200)
+  })
+
+  it('refuses an end date past the year end for a year-end role, and past the next one during the handover (0009)', async () => {
+    // A year end two days away, so today is inside a week's handover look-ahead and outside none.
+    const local = (at: number) => new Intl.DateTimeFormat('en-CA', { timeZone: ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(at))
+    let ahead = 2
+    while (local(Date.now() + ahead * DAY).slice(5) === '02-29') ahead++
+    const yearEnd = local(Date.now() + ahead * DAY).slice(5)
+    await setSetting('core.organisation.year-end', yearEnd)
+    await setSetting('core.grants.handover-before', 0)
+    const next = yearEndAfter(local(Date.now()), yearEnd, ZONE)
+    const following = yearEndAfter(local(next), yearEnd, ZONE)
+    const made = await owner.browser.post('/api/core/roles', role({ expiryRule: 'year_end' }))
+    const give = async (expiresAt: number) => owner.browser.post('/api/core/grants', { accountId: await signInByEmail(new Browser()), roleId: made.body.id, expiresAt })
+    expect((await give(next + DAY)).body.code).toBe('core.grant.after-year-end')
+    const given = await give(next)
+    expect(given.status).toBe(200)
+    expect((await owner.browser.put(`/api/core/grants/${given.body.id}`, { expiresAt: next + DAY })).body.code).toBe('core.grant.after-year-end')
+    await setSetting('core.grants.handover-before', 7 * 86_400)
+    expect((await give(following)).status).toBe(200)
+    expect((await give(following + DAY)).body.code).toBe('core.grant.after-year-end')
+    expect((await owner.browser.get('/api/core/grants/options')).body.latestYearEnd).toBe(following)
+    await clearSetting('core.grants.handover-before')
   })
 
   it('a new role cannot default to the year end until the year end is set', async () => {

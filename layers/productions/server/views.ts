@@ -6,6 +6,7 @@ import type { CreditedRow, PositionRow, TeamPage, TeamRow } from '../shared/prod
 import { listPositions } from './positions'
 import { teamOf } from './team'
 import { teamGaps } from './training'
+import { underEighteen } from './under-18'
 
 const words = (s: string) => s.trim().toLowerCase()
 
@@ -43,5 +44,6 @@ export async function teamPage(actor: Actor, productionId: string): Promise<Team
     canManage,
     offerCredits,
     noLead: !current.some(m => m.lead),
+    underEighteen: canManage ? await underEighteen(current) : [],
   }
 }

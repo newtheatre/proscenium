@@ -7,7 +7,9 @@ import { find } from '../../shared/builder/edit'
 
 export interface BuilderForm { id: string, slug: string, title: string, mode: string, status: string, anonymous: boolean, allowEdits: boolean, retentionDays: number | null, retentionDeclinedDays: number | null, liveVersion: number | null, archivedAt: number | null }
 export interface PublishedField { questionId: string, key: string, type: string, dataClass: string, retired: boolean }
-export interface BuilderAction { key: string, label: string, slot: string | null, inputs: { key: string, label: string, required: boolean, types?: string[] }[] }
+interface BuilderInput { key: string, label: string, required: boolean, types?: string[] }
+/** An input with `fields` is filled by a repeating group, each field by a question inside it. */
+export interface BuilderAction { key: string, label: string, slot: string | null, inputs: (BuilderInput & { fields?: BuilderInput[] })[] }
 export interface BuilderData {
   today: string | null
   requireRetention?: boolean
@@ -64,7 +66,8 @@ export interface FormBuilder {
 export const FORM_BUILDER: InjectionKey<FormBuilder> = Symbol('forms.builder')
 export const useBuilder = (): FormBuilder => inject(FORM_BUILDER)!
 
-export function useFormBuilder(data: BuilderData, fields: () => PublishedField[]): FormBuilder {
+/** `asks`: whether the form records who answers now, so its draft must ask a guest's address once. */
+export function useFormBuilder(data: BuilderData, fields: () => PublishedField[], asks: () => boolean): FormBuilder {
   const { $api } = useNuxtApp()
   const { toRefusal } = useRefusal()
   const definition = shallowRef<Definition>(data.draft.definition)
@@ -149,7 +152,7 @@ export function useFormBuilder(data: BuilderData, fields: () => PublishedField[]
     if (shownOn && definition.value.pages.some(p => p.id === shownOn)) pageId.value = shownOn
   }
 
-  const problems = computed(() => checkDefinition(definition.value, { ...(data.sources ? { sources: data.sources.map(s => s.key) } : {}), ...(data.actions ? { actions: data.actions } : {}) }))
+  const problems = computed(() => checkDefinition(definition.value, { respondent: asks(), ...(data.sources ? { sources: data.sources.map(s => s.key) } : {}), ...(data.actions ? { actions: data.actions } : {}) }))
   const problemsAt = computed(() => {
     const map = new Map<string, Problem[]>()
     for (const p of problems.value) map.set(p.at, [...(map.get(p.at) ?? []), p])

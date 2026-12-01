@@ -4,6 +4,7 @@ import { advanceClock, type Actor } from '#kit'
 import { rows } from '../../../../tests/integration/helpers'
 import { DAY, MANAGER, ready, req, someone } from './stage'
 import { AUTHOR, quizCourse, quizForm } from './quiz-stage'
+import { req as formsReq } from '../../../forms/tests/integration/stage'
 
 beforeEach(ready)
 
@@ -122,6 +123,24 @@ describe('quizzes (TR-42 to TR-45; Q1 to Q6)', () => {
     expect((await req(person, 'POST', `/api/training/courses/${courseId}/steps/${stepId}/quiz`, { answers: { exit: 'left', alone: false } })).body.code).toBe('training.quiz.passed')
   })
 
+  it('creates a quiz from Training\'s template that a course can pin as it stands (TR-42)', async () => {
+    const author = await someone(AUTHOR)
+    const offered = (await formsReq('GET', '/api/forms/templates', undefined, author as any)).body.templates as any[]
+    expect(offered.find(x => x.key === 'training.quiz')).toMatchObject({ slots: ['training.quiz'], mode: 'submission' })
+
+    const made = await req(author, 'POST', '/api/training/courses', { title: 'Front of house basics', expires: false })
+    const courseId = made.body.courseId
+    // What the step editor's "Create a quiz" does: start from the template, publish, attach.
+    const { formId } = (await formsReq('POST', '/api/forms/forms', { title: 'Front of house basics quiz', template: 'training.quiz' }, author as any)).body
+    const { body } = await formsReq('GET', `/api/forms/forms/${formId}`, undefined, author as any)
+    expect((await formsReq('POST', `/api/forms/forms/${formId}/publish`, { editRevision: body.draft.editRevision }, author as any)).status).toBe(200)
+    const attached = await formsReq('PUT', `/api/forms/slots/training.quiz/${courseId}/${formId}`, { audience: 'signed_in', opensAt: null, closesAt: null, responseCap: null, onePerPerson: false, status: 'active' }, author as any)
+    expect(attached.status, JSON.stringify(attached.body)).toBe(200)
+    expect((await req(author, 'PUT', `/api/training/courses/${courseId}/steps`, { steps: [{ kind: 'quiz', title: 'Basics quiz', formId }] })).status).toBe(200)
+    const published = await req(author, 'POST', `/api/training/courses/${courseId}/publish`, {})
+    expect(published.status, JSON.stringify(published.body)).toBe(200)
+  })
+
   it('opens another try once retry_after has passed', async () => {
     const author = await someone(AUTHOR)
     const { courseId, stepId } = await quizCourse(author, { maxAttempts: 1 })
@@ -131,5 +150,55 @@ describe('quizzes (TR-42 to TR-45; Q1 to Q6)', () => {
     advanceClock(DAY + 1000)
     const passed = await req(person, 'POST', `/api/training/courses/${courseId}/steps/${stepId}/quiz`, { answers: { exit: 'left', alone: false } })
     expect(passed.body).toMatchObject({ passed: true, recordId: expect.stringMatching(/^trec_/) })
+  })
+})
+
+describe('cards on my training (screen M1)', () => {
+  it('names a lesson part-way through with its sections reached, and a quiz shut until the next try', async () => {
+    const manager = await someone(MANAGER)
+    const { courseId, stepIds } = await draftCourse(manager, [{ kind: 'lesson', title: 'Fire safety online' }])
+    const saved = await req(manager, 'PUT', `/api/training/courses/${courseId}/steps/${stepIds[0]}/sections`, {
+      sections: [1, 2, 3].map(n => ({ kind: 'content', title: `Part ${n}`, body: 'Read this.' })),
+    })
+    expect((await req(manager, 'POST', `/api/training/courses/${courseId}/publish`, {})).status).toBe(200)
+    const person = await learner()
+    expect((await req(person, 'GET', '/api/training/me')).body.inProgress).toEqual([])
+    await req(person, 'POST', `/api/training/courses/${courseId}/steps/${stepIds[0]}/sections/${saved.body.sectionIds[0]}/reached`, {})
+    await req(person, 'POST', `/api/training/courses/${courseId}/steps/${stepIds[0]}/sections/${saved.body.sectionIds[1]}/reached`, {})
+    let mine = (await req(person, 'GET', '/api/training/me')).body
+    expect(mine.inProgress).toEqual([expect.objectContaining({ courseId, done: 0, of: 1, lesson: { stepId: stepIds[0], title: 'Fire safety online', reached: 2, sections: 3 }, quiz: null })])
+
+    const author = await someone(AUTHOR)
+    const quiz = await quizCourse(author, { maxAttempts: 1 })
+    await req(person, 'POST', `/api/training/courses/${quiz.courseId}/steps/${quiz.stepId}/quiz`, { answers: { exit: 'right', alone: true } })
+    mine = (await req(person, 'GET', '/api/training/me')).body
+    const shut = mine.inProgress.find((c: any) => c.courseId === quiz.courseId)
+    expect(shut).toMatchObject({ lesson: null, quiz: { stepId: quiz.stepId, title: 'Fire quiz', from: expect.any(Number) } })
+    advanceClock(DAY + 1000)
+    mine = (await req(person, 'GET', '/api/training/me')).body
+    expect(mine.inProgress.find((c: any) => c.courseId === quiz.courseId)?.quiz ?? null).toBeNull()
+  })
+})
+
+describe('a course\'s quiz results (screen K2)', () => {
+  it('counts tries and people, those who passed first time, and who has used their tries', async () => {
+    const author = await someone(AUTHOR)
+    const { courseId, stepId } = await quizCourse(author, { maxAttempts: 1 })
+    const right = { exit: 'left', alone: false }
+    const wrong = { exit: 'right', alone: true }
+    const ace = await learner('Ada Ace')
+    const later = await learner('Les Later')
+    const stuck = await learner('Sid Stuck')
+    await req(ace, 'POST', `/api/training/courses/${courseId}/steps/${stepId}/quiz`, { answers: right })
+    await req(later, 'POST', `/api/training/courses/${courseId}/steps/${stepId}/quiz`, { answers: wrong })
+    await req(author, 'POST', `/api/training/courses/${courseId}/steps/${stepId}/allowances`, { accountId: later.accountId })
+    await req(later, 'POST', `/api/training/courses/${courseId}/steps/${stepId}/quiz`, { answers: right })
+    await req(stuck, 'POST', `/api/training/courses/${courseId}/steps/${stepId}/quiz`, { answers: wrong })
+
+    const seen = await req(author, 'GET', `/api/training/courses/${courseId}/results`)
+    expect(seen.status, JSON.stringify(seen.body)).toBe(200)
+    expect(seen.body.quizzes).toEqual([expect.objectContaining({ stepId, title: 'Fire quiz', attempts: 4, people: 3, firstPassed: 1 })])
+    expect(seen.body.quizzes[0].lockedOut).toEqual([expect.objectContaining({ accountId: stuck.accountId, name: 'Sid Stuck', nextTryAt: expect.any(Number) })])
+    expect((await req(ace, 'GET', `/api/training/courses/${courseId}/results`)).status).toBe(403)
   })
 })

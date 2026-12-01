@@ -20,6 +20,9 @@ import itemsPost from '../../server/api/governance/handover/[id]/items.post'
 import tickPost from '../../server/api/governance/handover/[id]/items/[itemId]/tick.post'
 import readyPost from '../../server/api/governance/handover/[id]/ready.post'
 import receivePost from '../../server/api/governance/handover/[id]/receive.post'
+import attachPost from '../../server/api/governance/handover/[id]/attachments.post'
+import attachmentDelete from '../../server/api/governance/handover/[id]/attachments/[fileId].delete'
+import packFiles from '../../server/contributions/core.file-access/handover-pack'
 import incomingTerm from '../../server/listeners/incoming-term'
 import openHandovers from '../../server/tasks/open-handovers'
 import mineGet from '../../server/api/governance/mine.get'
@@ -42,6 +45,8 @@ const handle = server({
   'POST /api/governance/handover/:id/items/:itemId/tick': tickPost,
   'POST /api/governance/handover/:id/ready': readyPost,
   'POST /api/governance/handover/:id/receive': receivePost,
+  'POST /api/governance/handover/:id/attachments': attachPost,
+  'DELETE /api/governance/handover/:id/attachments/:fileId': attachmentDelete,
   'GET /api/governance/mine': mineGet,
 })
 const MANAGE = ['governance.body.manage', 'governance.post.manage', 'governance.term.view', 'governance.term.manage', 'governance.handover.manage']
@@ -201,6 +206,42 @@ describe('writing and ready (GV-13, H2, H3)', () => {
   })
 })
 
+describe('attachments (part 5, the slot governance.handover-pack / attachments)', () => {
+  async function uploaded(packId: string, name: string, slot = 'governance.handover-attachment', state = 'ready'): Promise<string> {
+    const id = newId('fil', { random: true })
+    await rows(`INSERT INTO core_files (id, object_key, owner_type, owner_id, slot, original_name, text_class, media_type, byte_size, sha256, access, state, created_at)
+      VALUES (?, ?, 'governance.handover-pack', ?, ?, ?, 'internal', 'application/pdf', 2048, 'x', 'record', ?, ?)`, id, `files/${id}`, packId, slot, name, state, JUNE_25)
+    return id
+  }
+
+  it('puts a checked file in the pack for its holders, takes it out again, and stops both once received', async () => {
+    const outgoing = await someone([], 'Fay Files')
+    const incoming = await someone([], 'Ian Incoming')
+    const stranger = await someone([], 'Sid Stranger')
+    const { postId, packId } = await openedFor(outgoing)
+    const contract = await uploaded(packId, 'Printer contract.pdf')
+    const keys = await uploaded(packId, 'Keys.pdf')
+
+    expect((await req('POST', `/api/governance/handover/${packId}/attachments`, { fileId: contract }, stranger)).body.code).toBe('core.access.denied')
+    expect((await req('POST', `/api/governance/handover/${packId}/attachments`, { fileId: await uploaded(packId, 'Slow.pdf', undefined, 'pending') }, outgoing)).body.code).toBe('core.files.not-ready')
+    expect((await req('POST', `/api/governance/handover/${packId}/attachments`, { fileId: await uploaded(packId, 'Elsewhere.pdf', 'governance.document-version') }, outgoing)).body.code).toBe('core.files.not-found')
+    expect((await req('POST', `/api/governance/handover/${packId}/attachments`, { fileId: contract }, outgoing)).status).toBe(200)
+    expect((await req('POST', `/api/governance/handover/${packId}/attachments`, { fileId: keys }, outgoing)).status).toBe(200)
+    expect((await req('DELETE', `/api/governance/handover/${packId}/attachments/${keys}`, undefined, outgoing)).status).toBe(200)
+    const pack = (await req('GET', `/api/governance/handover/${packId}`, undefined, outgoing)).body
+    expect(pack.attachments).toEqual([{ id: contract, name: 'Printer contract.pdf', url: `/files/${contract}`, mediaType: 'application/pdf', byteSize: 2048 }])
+
+    await req('POST', `/api/governance/handover/${packId}/ready`, {}, outgoing)
+    await term(postId, incoming, '2027-08-01')
+    const canRead = (actor: Actor) => inContext(() => packFiles.canRead(actor as never, { type: 'governance.handover-pack', id: packId }, { id: contract, slot: 'governance.handover-attachment' }))
+    expect(await canRead(incoming)).toBe(true)
+    expect(await canRead(stranger)).toBe(false)
+    expect((await req('POST', `/api/governance/handover/${packId}/receive`, {}, incoming)).status).toBe(200)
+    expect((await req('POST', `/api/governance/handover/${packId}/attachments`, { fileId: keys }, outgoing)).body.code).toBe('governance.handover.received')
+    expect((await req('DELETE', `/api/governance/handover/${packId}/attachments/${contract}`, undefined, outgoing)).body.code).toBe('governance.handover.received')
+  })
+})
+
 describe('receiving (GV-14, H4, H5)', () => {
   it('is for the incoming holder only, who is told when their term is recorded after ready (only-incoming-holder-receives)', async () => {
     const outgoing = await someone([], 'Otto Out')
@@ -227,6 +268,30 @@ describe('receiving (GV-14, H4, H5)', () => {
     expect(pack).toMatchObject({ state: 'received', incoming: 'Ines In', outgoing: 'Otto Out' })
     expect((await req('POST', `/api/governance/handover/${packId}/notes`, { heading: 'Late', body: 'Too late' }, outgoing)).body.code).toBe('governance.handover.received')
     expect((await req('POST', `/api/governance/handover/${packId}/items/${item}/tick`, { done: true }, incoming)).status).toBe(200)
+  })
+
+  it('tells and lets in only the holder of the next live term (G2, G3)', async () => {
+    const outgoing = await someone([], 'Olga Out')
+    const mistaken = await someone([], 'Mo Mistake')
+    const next = await someone([], 'Nia Next')
+    const later = await someone([], 'Lou Later')
+    const { postId, packId } = await openedFor(outgoing)
+    const wrong = await term(postId, mistaken, '2027-08-01')
+    await deliver()
+    const ended = await req('POST', `/api/governance/terms/${wrong}/end`, { endedOn: '2027-08-01', reason: 'recorded-in-error' }, { ...manager, reassertedAt: JUNE_25 } as Actor)
+    expect(ended.status, JSON.stringify(ended.body)).toBe(200)
+    await term(postId, later, '2028-08-01')
+    await deliver()
+    await req('POST', `/api/governance/handover/${packId}/ready`, {}, outgoing)
+    expect(await notices('governance.handover-ready', mistaken.accountId!)).toHaveLength(0)
+    expect(await notices('governance.handover-ready', later.accountId!)).toHaveLength(0)
+    expect((await req('POST', `/api/governance/handover/${packId}/receive`, {}, mistaken)).body.code).toBe('core.access.denied')
+    const nextTerm = await term(postId, next, '2027-08-01')
+    await deliver()
+    expect(await notices('governance.handover-ready', next.accountId!)).toHaveLength(1)
+    expect((await req('POST', `/api/governance/handover/${packId}/receive`, {}, later)).body.code).toBe('core.access.denied')
+    expect((await req('POST', `/api/governance/handover/${packId}/receive`, {}, next)).status).toBe(200)
+    expect((await packsOf(postId))[0]!.incoming).toBe(nextTerm)
   })
 
   it('reaches an incoming holder with nothing else in the console through Your posts', async () => {

@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createUnit, newId, setAccessProvider, setClock } from '#kit'
 import type { Actor } from '#kit'
 import { postEntries } from '../../../finance/server/services'
-import { call, inContext, person, rows, server, setModule, testAccess } from '../../../../tests/integration/helpers'
+import { call, inContext, keptOff, person, rows, server, setModule, testAccess } from '../../../../tests/integration/helpers'
 import { house, NOV_16, ready } from '../../../box-office/tests/integration/stage'
 import settlementsGet from '../../server/api/companies/engagements/[id]/settlements.get'
 import settlementsPost from '../../server/api/companies/engagements/[id]/settlements.post'
@@ -277,13 +277,23 @@ describe('correcting (CO-36, S10)', () => {
     expect(await rows('SELECT state FROM companies_engagements WHERE id = ?', s.engagementId)).toEqual([{ state: 'settled' }])
   })
 
-  it('leaves a correction to Invoices while it is on', async () => {
-    const s = await stage({ dealType: 'none' })
-    const first = (await prepared(s)).settlementId
-    await approve(s, first, 0)
+  it.skipIf(keptOff('invoicing'))('with Invoices on, withdraws an approved version whose document is not issued yet, and leaves an issued one to be credited', async () => {
     await setModule('invoicing', true)
     try {
-      expect((await req(preparer, 'POST', s.base, { correctionReason: 'Wrong' })).body.code).toBe('companies.settlement.invoiced')
+      const s = await stage({ dealType: 'guarantee', guaranteeMinor: 30_000 })
+      const first = (await prepared(s)).settlementId
+      await approve(s, first, 30_000)
+      const second = (await prepared(s, { correctionReason: 'The guarantee was agreed lower', adjustments: [{ label: 'Agreed reduction', amountMinor: -5000 }] })).settlementId
+      expect(await rows('SELECT state FROM companies_settlements WHERE id = ?', first)).toEqual([{ state: 'superseded' }])
+      const withdrawn = await rows<{ payload: string }>('SELECT payload FROM core_events WHERE name = \'companies.settlement.withdrawn\' AND record_id = ?', first)
+      expect(withdrawn.map(e => JSON.parse(e.payload))).toEqual([{ settlementId: first }])
+      expect((await req(approver, 'GET', s.base)).body.versions.map((v: { version: number, invoiced: boolean }) => [v.version, v.invoiced])).toEqual([[2, false], [1, false]])
+
+      await approve(s, second, 25_000)
+      await rows('UPDATE companies_settlements SET invoice_ref = ? WHERE id = ?', newId('inv'), second)
+      expect((await req(approver, 'GET', s.base)).body.versions[0]).toMatchObject({ version: 2, invoiced: true })
+      expect((await req(preparer, 'POST', s.base, { correctionReason: 'Wrong again' })).body.code).toBe('companies.settlement.invoiced')
+      expect(await rows('SELECT name FROM core_events WHERE name = \'companies.settlement.withdrawn\' AND record_id = ?', second)).toEqual([])
     }
     finally {
       await setModule('invoicing', false)

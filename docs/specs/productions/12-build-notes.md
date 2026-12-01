@@ -180,7 +180,8 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
   the snapshot: the house count (Box office's `admitted`, or typed), each act's running time less
   holds, and each interval. Each action note becomes a task for its department with no owner, due on
   the next performance's show day or the day after the last, pointing back at its note.
-  `reports:all-submitted` closes once every performance is over and each has a submitted report.
+  `reports:all-submitted` closes once every performance is over and each has a submitted report;
+  a cancelled performance, or a draft date that was never scheduled, does not count.
 - **Sending round.** On submit when `productions.reports.auto-distribute` is on, else by hand once.
   Everyone holding `productions.report.view` on the performance is told, each with their own
   departments' notes first; with `visible-to-team` set to leads and stage management, plain team
@@ -311,6 +312,24 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
   notes stay on the production's own pages.
 - **Tests.** `layers/productions/tests/integration/engagement-panel.test.ts`.
 
+## Under 18s (PD-46, R3-25), 1 December 2026
+
+- **Who is under 18** comes only from core's `ageStatuses` (Identity's C-74), asked for today. Productions stores nothing about age.
+- **Who sees it.** Only someone with `productions.team.manage` on the production, the same narrowing Rehearsals (W6) and Availability (A9) use. The team (`GET /api/productions/<id>/team`), the workspace and the contact sheet answer `underEighteen`, the account ids, and it is empty for anyone else. The screens show an "Under 18" chip beside those people; the contact sheet only beside people who share. It never reaches a credit, the public site or an export.
+- **Late finishes.** Once core's `core.under-18.latest-finish` is set (it ships unset), the schedule gives leads `underEighteen` on each of the production's performances that ends after that time on its day, naming the team members under 18 that day, and S3 and S17 show "Late finish for under 18s". Calls and meetings on the schedule are left to Rehearsals (W7) and Availability (A9), which already warn for the people involved. A milestone carries a date and no time, so there is no finish to compare. Nothing is ever refused.
+- **Tests.** `layers/productions/tests/integration/under-18.test.ts`.
+
 ## Not built yet
 
 - Nothing from the first release is waiting.
+
+## Review corrections (1 December 2026)
+
+- **`reports:all-submitted` ignores drafts.** A draft performance left on a production after its run
+  (a date added and never scheduled) has no report, so the milestone never closed. Part 3 counts
+  completed performances only; drafts are now left out, as cancelled ones were.
+- **Audited.** Withdrawing a single fee line from its row menu, and sending a show report round,
+  each write an audit row; before, only withdrawing the whole licence did.
+- **Row menus on the Rights tab.** Marking a fee settled or not settled, and marking materials
+  returned, offer Undo on the toast. Withdrawing a fee and removing materials ask first, naming
+  the line, since neither can be brought back.

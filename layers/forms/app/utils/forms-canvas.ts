@@ -4,6 +4,9 @@ import type { Item } from '../../shared/engine'
 
 export const FORMS_CANVAS: InjectionKey<{ board: Ref<Record<string, Item[]>>, dragging: Ref<{ id: string, type: string } | null> }> = Symbol('forms.canvas')
 
+// Opens the form's settings, where the respondent item is switched on and off.
+export const FORMS_SETTINGS: InjectionKey<() => void> = Symbol('forms.settings')
+
 // The two ends of a form on the canvas: what is read before the first page and after sending.
 export const FORMS_START = 'form:start'
 export const FORMS_END = 'form:end'

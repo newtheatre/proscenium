@@ -8,9 +8,9 @@
 import { all, first, newId, nowMs, refuse, today, type Actor, type UnitView } from '#kit'
 import { ERASED } from '#kit/db'
 import type { Answers, DataClass, Definition, QuestionType, Value, Marked } from '../shared/engine'
-import { hasAnswerKey, publicDefinition, questionsOf, withoutWorkflow } from '../shared/engine'
-import { VERSION, getForm, getVersion, type VersionRow } from './forms'
-import { PLACE, draftOf, readAnswers, sendResponse, shut, words, type LinkRow, type Shut, type StoredPlace } from './responses'
+import { hasAnswerKey, publicDefinition, questionsOf, withRespondent, withoutWorkflow } from '../shared/engine'
+import { VERSION, answeredDefinition, asksWho, getForm, getVersion, type VersionRow } from './forms'
+import { PLACE, draftOf, readAnswers, sendResponse, shut, words, type LinkRow, type Shut, type StoredAnswer, type StoredPlace } from './responses'
 import { EVERY, attachedTo, modeOf, slotOf, type FormsSlot } from './slots'
 import { arrive } from './stages'
 
@@ -33,8 +33,8 @@ export interface SlotForm {
   /** The published definition without its stages, which name reviewers. Null unless open. */
   definition: Definition | null
   version: number
-  /** Whether somebody signed out must give an email address. */
-  asksEmail: boolean
+  /** Whether this person is asked for their address (the respondent item): they are signed out and the form records who answers. Pass it as the engine's `guest`. */
+  guest: boolean
   /** This person's unsent working copy, if they keep one there. */
   draft: { responseId: string, answers: Answers } | null
 }
@@ -60,9 +60,9 @@ export async function slotForms(slotId: string, subjectId: string, actor: Actor)
       title: form.title,
       anonymous: form.anonymous,
       state: why ?? 'open',
-      definition: why ? null : publicDefinition(withoutWorkflow(JSON.parse(version.definition) as Definition)),
+      definition: why ? null : publicDefinition(withoutWorkflow(answeredDefinition(form, version.definition))),
       version: version.number,
-      asksEmail: !form.anonymous && !actor.accountId,
+      guest: asksWho(form) && !actor.accountId,
       draft: draft ? { responseId: draft.response.id, answers: draft.answers } : null,
     })
   }
@@ -193,7 +193,7 @@ export async function slotAnswers(slotId: string, subjectId: string, keys: strin
  * go in the same unit. Give `responseId` (a `fres_` id made before the first try) so a retry stores
  * one response; one is made when left out. Never commits.
  */
-export async function addResponse(unit: UnitView, input: { slot: string, subject: string, formId: string, actor: Actor, answers: Answers, email?: string | null, responseId?: string, versionId?: string }): Promise<{ responseId: string, reference: string, marking?: Marked }> {
+export async function addResponse(unit: UnitView, input: { slot: string, subject: string, formId: string, actor: Actor, answers: Answers, responseId?: string, versionId?: string }): Promise<{ responseId: string, reference: string, marking?: Marked }> {
   const slot = await slotIn(input.slot, 'submission')
   const row = await first<StoredPlace>(`SELECT ${PLACE} FROM forms_placements WHERE slot_key = ? AND subject_type = ? AND subject_id = ? AND form_id = ? AND status <> 'ended'`, slot.id, slot.subject, input.subject, input.formId)
   const form = row ? await getForm(row.formId) : null
@@ -204,7 +204,7 @@ export async function addResponse(unit: UnitView, input: { slot: string, subject
   if (input.responseId !== undefined && !/^fres_[0-9A-Za-z]{26}$/.test(input.responseId)) return refuse('forms.response.not-found', 'There is no response here.', { status: 404 }) // not-policy: HTTP status; an id is its prefix and 26 characters
   const link: LinkRow = { ...row, onePerPerson: !!row.onePerPerson }
   const at = nowMs()
-  const sent = await sendResponse(unit, { form, version, link, actor: input.actor, responseId: input.responseId ?? newId('fres'), answers: input.answers, email: input.email?.trim().toLowerCase() || null, at })
+  const sent = await sendResponse(unit, { form, version, link, actor: input.actor, responseId: input.responseId ?? newId('fres'), answers: input.answers, at })
   await arrive(unit, form, sent, at)
   return { responseId: sent.responseId, reference: sent.reference, ...(sent.marking ? { marking: sent.marking } : {}) }
 }
@@ -217,7 +217,25 @@ export async function slotFormVersion(placementId: string, versionId: string): P
   const place = await first<{ formId: string }>('SELECT form_id AS formId FROM forms_placements WHERE id = ?', placementId)
   const version = place ? await versionOf(place.formId, versionId) : null
   if (!version) return refuse('forms.version-not-of-form', 'That version is not one of this form\'s.', { status: 404 }) // not-policy: HTTP status
-  return { version: version.number, definition: publicDefinition(withoutWorkflow(JSON.parse(version.definition) as Definition)) }
+  // A host's person is signed in, so the address question is never theirs to see.
+  return { version: version.number, definition: publicDefinition(withoutWorkflow(withRespondent(JSON.parse(version.definition) as Definition, false))) }
+}
+
+/**
+ * One response sent in a submission slot, read back against the version it was given on, for the
+ * host to show beside its own record. Special-category answers come back restricted.
+ */
+export async function slotResponseAnswers(slotId: string, responseId: string): Promise<{ definition: Definition, answers: StoredAnswer[] } | null> {
+  const slot = await slotIn(slotId, 'submission')
+  const row = await first<{ versionId: string }>(
+    `SELECT r.version_id AS versionId FROM forms_responses r JOIN forms_placements p ON p.id = r.placement_id
+      WHERE r.id = ? AND p.slot_key = ? AND p.subject_type = ? AND r.anonymised_at IS NULL`, responseId, slot.id, slot.subject)
+  const version = row ? await getVersion(row.versionId) : null
+  if (!version) return null
+  // The address question's answer is the response's, never stored as an answer, so it is not read back.
+  const definition = publicDefinition(withoutWorkflow(withRespondent(JSON.parse(version.definition) as Definition, false)))
+  const types = new Map(questionsOf(definition).map(q => [q.question.id, q.question.type]))
+  return { definition, answers: (await readAnswers([responseId], types, false)).get(responseId) ?? [] }
 }
 
 /**

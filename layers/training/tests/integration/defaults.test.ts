@@ -1,7 +1,7 @@
 // What Training maps by default when it is switched on (part 6, preset mappings; TR-53, TR-58).
 import { beforeAll, describe, expect, it } from 'vitest'
 import { ensureModuleDefaults } from '../../../core/server/identity/defaults'
-import { inContext, rows, setModule } from '../../../../tests/integration/helpers'
+import { inContext, keptOff, rows, setModule } from '../../../../tests/integration/helpers'
 
 beforeAll(async () => {
   await setModule('forms', true)
@@ -19,7 +19,7 @@ describe('Training\'s default mappings', () => {
     expect(await mapped('core.member')).toEqual(['training.course.view', 'training.place.book'])
   })
 
-  it('lets anyone on a rota take courses without being a member (TR-53)', async () => {
+  it.skipIf(keptOff('front-of-house'))('lets anyone on a rota take courses without being a member (TR-53)', async () => {
     expect(await mapped('front-of-house.rostered')).toEqual(['training.course.view', 'training.place.book'])
   })
 

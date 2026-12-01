@@ -3,6 +3,7 @@ import type { Condition, ItemState, OWNERSHIP, Tracking } from './states'
 import type { InspectionRow } from './inspections'
 import type { ItemDisposal } from './disposals'
 import type { FaultRow } from './faults'
+import type { ItemFiles } from './item-files'
 
 export interface ItemRow {
   id: string
@@ -70,6 +71,8 @@ export interface ItemPage extends DueWindow {
   managing: boolean
   faults: FaultRow[]
   disposal: ItemDisposal | null
+  /** INV-10: photos and documents, pending and refused ones too, so an editor sees what happened. */
+  files: ItemFiles
 }
 
 export interface ItemOptions {
@@ -77,4 +80,6 @@ export interface ItemOptions {
   categories: (Named & { departmentId: string, kinds: string[], requirements: string[] })[]
   locations: Place[]
   tags: { id: string, label: string }[]
+  /** K1: what the switched-on sources offer, and labels for the item's own references. */
+  requirementChoices: { options: { value: string, label: string }[], labels: Record<string, string> }
 }

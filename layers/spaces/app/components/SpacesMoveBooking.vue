@@ -2,7 +2,7 @@
      page. The same live check as Book a room, leaving the booking's own time out; a move that needs
      a decision is sent as a request and the booking keeps its time until then. -->
 <script setup lang="ts">
-import { parseDate, parseDateTime, parseTime, toZoned } from '@internationalized/date'
+import { parseDate, parseDateTime, toZoned } from '@internationalized/date'
 import { watchDebounced } from '@vueuse/core'
 import type { BookingLink } from '../../shared/booking-link'
 
@@ -38,11 +38,6 @@ const rooms = computed(() => options.value.filter(b => b.purposes.includes(props
   .map(b => ({ value: b.id, label: b.venueName && b.kind === 'space' ? `${b.name} (${b.venueName})` : b.name })))
 const room = computed(() => options.value.find(b => b.id === form.bookableId))
 
-function timeOf(value: string) {
-  try { return value ? parseTime(value) : undefined }
-  catch { return undefined }
-}
-const clockOf = (value: unknown) => value ? String(value).slice(0, 5) : '' // not-policy: HH:MM
 const span = computed(() => {
   if (!form.day || !form.start || !form.end) return null
   try {
@@ -127,37 +122,12 @@ async function save() {
             class="min-w-64"
           />
         </UFormField>
-        <div class="flex flex-wrap items-end gap-4">
-          <UFormField
-            :label="t('spaces.book.day')"
-            name="day"
-            required
-          >
-            <FieldDate v-model="form.day" />
-          </UFormField>
-          <UFormField
-            :label="t('spaces.book.from')"
-            name="start"
-            required
-          >
-            <UInputTime
-              :model-value="timeOf(form.start)"
-              :hour-cycle="24"
-              @update:model-value="form.start = clockOf($event)"
-            />
-          </UFormField>
-          <UFormField
-            :label="t('spaces.book.to')"
-            name="end"
-            required
-          >
-            <UInputTime
-              :model-value="timeOf(form.end)"
-              :hour-cycle="24"
-              @update:model-value="form.end = clockOf($event)"
-            />
-          </UFormField>
-        </div>
+        <SpacesWhenFields
+          v-model:day="form.day"
+          v-model:start="form.start"
+          v-model:end="form.end"
+          with-day
+        />
         <div aria-live="polite">
           <UAlert
             v-if="verdict"

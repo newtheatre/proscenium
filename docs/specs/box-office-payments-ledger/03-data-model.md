@@ -223,7 +223,7 @@ Enforced in the database:
 | `state` | text | `basket`, `reserved`, `awaiting_payment`, `confirmed`, `cancelled`, `expired` | Internal | keep |
 | `account_id` | account (subject) | required to confirm or reserve an online or phone order; null for a basket not yet checked out and for an anonymous desk sale. Declared `unlinked: 'staff'` | Personal | keep reference |
 | `signed_in` | boolean | false when the order was made without signing in | Internal | keep |
-| `access_note` | text, encrypted | optional; a list of `{ term, note? }` whose terms come from the core vocabulary `core.access-need`, as the buyer gave them for this booking (part 4, "Access needs"). Never set on an order with no account | Special category | clear |
+| `access_note` | text, encrypted | optional; a list of `{ term, note? }` whose terms come from the core vocabulary `core.access-need`, as the buyer gave them for this booking (part 4, "Access needs"). Never set on an order with no account | Special category | clear Not built: see part 5, "Access needs", as built (BO-19). |
 | `currency` | currency | not null | Internal | keep |
 | `total_minor` | minor units | at least 0; the sum of live lines, rewritten in the same batch as any line change | Internal | keep |
 | `sold_by` | account (actor) | desk and phone orders | Personal | keep reference |
@@ -428,11 +428,14 @@ A ticket someone already held that a pass now covers (part 4, "Using a pass for 
 | `contact_email` | email | not null; stored trimmed and lower-cased; the row's subject | Personal | delete row |
 | `state` | text | `waiting`, `offered`, `accepted`, `lapsed`, `left`, `closed` | Internal | keep |
 | `offer_hold_id` | ref | the hold that keeps the seats while the offer is open | Internal | keep |
-| `offer_token_hash` | text | opens the offer from its email | Internal | clear |
+| `offer_token_hash` | text | opens the offer from its email; kept once the offer is taken or lapses, so its page can say so | Internal | clear |
 | `offer_expires_at` | timestamp |  | Internal | keep |
+| `leave_token_hash` | text | opens the place from the joining email, to see it and leave | Internal | clear |
 | `joined_at` | timestamp | the order of the queue | Internal | keep |
 
-A waiting-list entry is only an address and a party size, so it creates no account. It has no financial meaning, so erasure deletes the row outright. Accepting an offer goes through the ordinary checkout, which is where an account is found or created.
+One place for an address at a performance while it is waiting or offered (a partial unique index). A waiting-list entry is only an address and a party size, so it creates no account. It has no financial meaning, so erasure deletes the row outright. Accepting an offer goes through the ordinary checkout, which is where an account is found or created.
+
+As built (BO-60, BO-61): the hold of kind `waitlist_offer` belongs to an order, as every hold but a staff one must (`box_office_holds_owner`). An offer therefore writes an order of its own in `basket` state with no lines, no account and no basket token, expiring with the offer. The basket sweep leaves such an order to the waiting list. Taking the offer turns that hold into the basket's (kind `basket`) and writes the lines on that order; an offer that lapses, closes or is given up expires the order. `leave_token_hash` is not in the table above as first specified: the joining email needs a link to leave by.
 
 ## Box office: seating plans (designed now, built in the allocated-seating phase)
 
@@ -570,7 +573,7 @@ One try at collecting an intent by one method. A split payment is several attemp
 | `fee_minor` | integer | the provider's fee once known; null until then | Internal | keep |
 | `refunded_minor` | integer | default 0; **CHECK (refunded\_minor >= 0 AND refunded\_minor <= amount\_minor)**; trigger-kept | Internal | keep |
 | `tendered_minor` | integer | cash only, for the change calculation | Internal | keep |
-| `card_entry` | text | `contactless`, `chip` or `other`, as the provider reported how the card was presented (PAY-09); null when it did not say | Internal | keep |
+| `card_entry` | text | `contactless`, `chip` or `other`, as the provider reported how the card was presented, or `contactless` when the seller ticked it on a card machine or SumUp app payment (PAY-09); null when nobody said | Internal | keep |
 | `answered_by` | text | account; who attested, for attested methods | Personal | keep reference |
 | `failure_code` | text | a code from a fixed list, never the provider's free text | Internal | keep |
 | `started_at`, `answered_at` | integer |  | Internal | keep |
@@ -773,11 +776,11 @@ VAT on sales (FIN-07, stories BO-78 and BAR-60). Till and ticket prices include 
 
 | Design choice | Source |
 | --- | --- |
-| Capacity as a constraint, not a check in code | Proscenium [decision 0006](https://github.com/newtheatre/proscenium/blob/main/docs/decisions/0006-capacity-is-a-database-constraint.md); taken further here, from a conditional write to a CHECK |
-| Append-only money in integer minor units | Proscenium [decision 0004](https://github.com/newtheatre/proscenium/blob/main/docs/decisions/0004-append-only-ledger-in-pence.md); changed here from a single-entry list to double entry |
-| A period close is an appended row | Proscenium [decision 0064](https://github.com/newtheatre/proscenium/blob/main/docs/decisions/0064-a-period-close-is-a-row-appended-never-a-flag-on-the-ledger.md) |
-| Every charge is an attempt with a recorded answer | Proscenium [decision 0096](https://github.com/newtheatre/proscenium/blob/main/docs/decisions/0096-every-till-charge-is-an-attempt-answered-by-sumup-or-by-the-person-at-the-reader.md) |
-| Raising capacity above the venue is confirmed by a person | Proscenium [decision 0124](https://github.com/newtheatre/proscenium/blob/main/docs/decisions/0124-selling-a-performance-above-its-venue-is-confirmed-not-typed.md) |
+| Capacity as a constraint, not a check in code | Proscenium [decision 0006](https://github.com/newtheatre/proscenium-old/blob/main/docs/decisions/0006-capacity-is-a-database-constraint.md); taken further here, from a conditional write to a CHECK |
+| Append-only money in integer minor units | Proscenium [decision 0004](https://github.com/newtheatre/proscenium-old/blob/main/docs/decisions/0004-append-only-ledger-in-pence.md); changed here from a single-entry list to double entry |
+| A period close is an appended row | Proscenium [decision 0064](https://github.com/newtheatre/proscenium-old/blob/main/docs/decisions/0064-a-period-close-is-a-row-appended-never-a-flag-on-the-ledger.md) |
+| Every charge is an attempt with a recorded answer | Proscenium [decision 0096](https://github.com/newtheatre/proscenium-old/blob/main/docs/decisions/0096-every-till-charge-is-an-attempt-answered-by-sumup-or-by-the-person-at-the-reader.md) |
+| Raising capacity above the venue is confirmed by a person | Proscenium [decision 0124](https://github.com/newtheatre/proscenium-old/blob/main/docs/decisions/0124-selling-a-performance-above-its-venue-is-confirmed-not-typed.md) |
 | Baskets and waiting-list places count against capacity while they last | pretix counts paid and pending orders, unexpired cart positions, blocking vouchers and the waiting list against a quota ([pretix concepts](https://docs.pretix.eu/dev/development/concepts.html)) |
 | An idempotency key on every call to a provider | Stripe: retries with the same key return the saved result, and keys may be pruned after 24 hours ([Stripe idempotent requests](https://docs.stripe.com/api/idempotent_requests)) |
 | Webhook events stored by provider event id and never trusted for order | Stripe: endpoints "might occasionally receive the same event more than once" and delivery order is not guaranteed ([Stripe webhooks](https://docs.stripe.com/webhooks)) |

@@ -30,9 +30,10 @@ import { attachExchange, exchangeDifference, isExchangeRecord, prepareExchange }
 import { liveLines, ORDER, type LineRow, type OrderRow } from './orders'
 import { withSections } from './line-names'
 import { pricesFor } from './prices'
-import { moveTicketSavings, pricedTickets, ticketItems, unpriced, type PricedTickets } from './promotions'
+import { moveTicketSavings, passItems, pricedTickets, ticketItems, unpriced, type PricedTickets } from './promotions'
 import { availability } from './availability'
 import { salesOf } from './setup'
+import { feeMinorOf } from './fees'
 
 const DESK_HOLD = 30 * 60_000 // not-policy: as long as the till keeps a payment open; Payments ends the hold, not this time
 
@@ -115,7 +116,7 @@ async function deskSale(input: SaleInput, at: number, priced?: PricedSale): Prom
     const cap = await useSetting('box-office.orders.desk-seat-cap') as number
     if (quantity > cap) refuse('box-office.order.too-many', `At most ${cap} tickets in one desk order.`, { status: 422 })
   }
-  const plan = await planOrder({ performanceId: input.performanceId, lines: input.lines, passes: input.passes, buy: input.buy, cover: input.cover }, { channel: 'desk', account: null }, at, undefined, lines => deskDiscounts(lines, priced))
+  const plan = await planOrder({ performanceId: input.performanceId, lines: input.lines, passes: input.passes, buy: input.buy, cover: input.cover }, { channel: 'desk', account: null }, at, undefined, (lines, passes) => deskDiscounts(lines, priced, passes.length))
   // A pass paid for on its own: what it owes is collected here, unless a live booking already waits to.
   const collecting = await owedHere(await Promise.all((input.collect ?? []).map(code => passOwing(code))), at)
   const owed = [...plan.owed]
@@ -142,12 +143,14 @@ function saleLines(plan: OrderPlan, names: Map<string, string>): SummaryLine[] {
   // Each pass sold is a line of its own with a key, so a split sale says who paid for it: it is theirs.
   const sold = plan.planned.map((p, i) => ({ label: `${p.judged.name}, ${p.judged.priceName}`, amountMinor: p.amountMinor - p.creditMinor, key: `pass:${i}` }))
   const owed = plan.owed.map(o => ({ label: `${o.pass.name}, ${o.pass.priceName} (owed)`, amountMinor: o.pass.owedMinor, key: `owed:${o.pass.passId}` }))
-  return [...tickets, ...sold, ...owed]
+  return [...tickets, ...sold, ...owed, ...(plan.feeMinor ? [{ label: BOOKING_FEE, amountMinor: plan.feeMinor }] : [])]
 }
 
+const BOOKING_FEE = 'Booking fee'
+
 /** The sale's tickets as the till priced them with its other panels (payments.pricing); at list prices when it did not. */
-function deskDiscounts(lines: readonly unknown[], priced: PricedSale | undefined): PricedTickets {
-  return priced ? pricedTickets(lines, priced) : unpriced(lines.length)
+function deskDiscounts(lines: readonly unknown[], priced: PricedSale | undefined, passes: number): PricedTickets {
+  return priced ? pricedTickets(lines, priced, passes) : unpriced(lines.length, passes)
 }
 
 /** The panel's tickets for the till to price with the rest of the sale: a sale's only, since a reservation and an exchange are priced already. Reads only. */
@@ -155,8 +158,9 @@ export async function deskItems(context: Pick<DeskContext, 'input'>): Promise<Pr
   const input = panelInput(context.input)
   if (!('sale' in input)) return []
   const plan = await deskSale(input.sale, nowMs())
-  // Only the tickets bought: a pass's entry is never discounted.
-  return ticketItems(input.sale.performanceId, plan.lines.slice(0, plan.bought))
+  // The tickets bought and the passes sold: a pass's entry is never discounted.
+  const passes = plan.planned.map(p => ({ passTypeId: p.judged.passTypeId, passPriceId: p.buy.passPriceId, listMinor: p.listMinor, reduced: p.reduced }))
+  return [...await ticketItems(input.sale.performanceId, plan.lines.slice(0, plan.bought)), ...passItems(passes)]
 }
 
 /**
@@ -186,6 +190,8 @@ export async function deskSummary(context: Pick<DeskContext, 'input' | 'priced'>
   let lines: SummaryLine[]
   if ('reservation' in input) {
     lines = (await reservation(input.reservation.orderId)).lines.map(l => ({ label: l.type_name, amountMinor: l.amount_minor, key: l.id }))
+    const fee = await feeMinorOf(input.reservation.orderId)
+    if (fee) lines.push({ label: BOOKING_FEE, amountMinor: fee })
   }
   else {
     const names = new Map((await all<{ id: string, name: string }>('SELECT id, name FROM box_office_ticket_types')).map(t => [t.id, t.name]))
@@ -590,7 +596,7 @@ export async function amendReservation(unit: UnitView, orderId: string, input: A
     })))
     unit.expect(added.lines.length)
   }
-  const totalMinor = after.reduce((sum, l) => sum + l.amountMinor, 0) + await passSalesMinor(order.id)
+  const totalMinor = after.reduce((sum, l) => sum + l.amountMinor, 0) + await passSalesMinor(order.id) + await feeMinorOf(order.id)
   unit.add(sql`UPDATE box_office_orders SET total_minor = ${totalMinor}, updated_at = ${at} WHERE id = ${order.id} AND state = 'reserved' AND total_minor = ${order.total_minor}`).expect(1, CHANGED)
   unit.audit({ action: 'update', record: ['box-office.order', order.id], detail: { totalMinor } })
   return { orderId: order.id, totalMinor, amountDueMinor: totalMinor }

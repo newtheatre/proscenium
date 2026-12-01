@@ -65,10 +65,11 @@ async function undo(merge: Merge) {
     :trail="trail"
   >
     <template #primary>
-      <UButton
-        icon="i-lucide-merge"
-        to="/console/people/merge"
-        :label="t('core.merges.merge-accounts')"
+      <PageActions
+        :actions="[
+          { label: t('core.merges.merge-accounts'), icon: 'i-lucide-merge', to: '/console/people/merge' },
+          { label: t('core.merges.suggestions'), icon: 'i-lucide-users', to: '/console/people/merge-suggestions' },
+        ]"
       />
     </template>
     <div class="space-y-6">

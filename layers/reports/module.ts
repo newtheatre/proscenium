@@ -116,6 +116,7 @@ export default defineModule({
       side: 'members' as const,
       channels: ['email' as const],
       topic: 'reports.scheduled',
+      digest: true,
       lane: 'bulk' as const,
       link: '/console/reports/runs/{{ run }}',
       variables: { report: 'text' as const, period: 'text' as const, figures: 'text' as const, run: 'text' as const },
@@ -190,7 +191,7 @@ export default defineModule({
         period: 'scope',
         breakdown: 'production',
         figures: ['core.performances-count', 'core.capacity-scheduled'],
-        extraFigures: ['box-office.tickets-sold', 'box-office.admitted', 'box-office.capacity-filled', 'box-office.net', 'bar.takings'],
+        extraFigures: ['box-office.tickets-sold', 'box-office.admitted', 'box-office.capacity-filled', 'box-office.net', 'bar.takings', 'budgets.spent'],
         chart: 'bar',
         ability: 'reports.report.view',
         order: 10,
@@ -212,6 +213,8 @@ export default defineModule({
     ],
     // A merge moves a copy's rows to the survivor and marks the copy stale (rule P7).
     'core.merge-handler': [{ id: 'reports.person-rows', file: 'person-rows' }],
+    // REP-28: erasure takes the person off schedules and pauses one left with nobody to send to.
+    'core.erasure-handler': [{ id: 'reports.schedules', file: 'schedules' }],
     'core.health-check': [{ id: 'reports.schedules', file: 'schedules' }],
     'core.record-resolver': [{ id: 'reports.run', file: 'run' }, { id: 'reports.definition', file: 'definition' }, { id: 'reports.schedule', file: 'schedule' }],
     // REP-26: each report pinned to a post, in that post's handover pack for the year it hands over.

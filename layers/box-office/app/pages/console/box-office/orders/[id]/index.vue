@@ -65,6 +65,7 @@ const recording = ref(false)
 const exchangeable = computed(() => (data.value?.lines ?? []).filter(l => l.kind === 'ticket' && l.state === 'live' && !l.admittedAt))
 // What can be cancelled: live tickets. Those used at the door start unticked in the dialogue and stay admitted.
 const cancellable = computed(() => (data.value?.lines ?? []).filter(l => l.kind === 'ticket' && l.state === 'live'))
+const bookingFeeMinor = computed(() => (data.value?.lines ?? []).filter(l => l.kind === 'booking_fee' && l.state === 'live').reduce((sum, l) => sum + l.amountMinor, 0))
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 const at = (action: string): string => `/api/box-office/orders/${encodeURIComponent(id.value)}/${action}`
 
@@ -132,6 +133,7 @@ const summary = computed(() => {
     { label: t('box-office.order.buyer'), value: o.buyer?.name ?? t('box-office.orders.no-buyer') },
     ...(o.buyer?.email ? [{ label: t('box-office.order.email'), value: o.buyer.email, to: `mailto:${o.buyer.email}` }] : []),
     { label: t('box-office.order.total'), value: money(o.totalMinor, o.currency) },
+    ...(fee(o) ? [{ label: t('box-office.basket.booking-fee'), value: money(fee(o), o.currency) }] : []),
     ...(o.pass ? [{ label: t('box-office.order.pass'), value: t(o.pass.paid ? 'box-office.order.pass-paid' : 'box-office.order.pass-unpaid', { name: o.pass.name }) }] : []),
     { label: t('box-office.order.sold'), value: sold(o) },
     { label: t('box-office.order.made'), value: dateTime(o.createdAt) },
@@ -145,6 +147,7 @@ const passDetail = (p: Order['passes'][number]) => [
   p.holder ? t('box-office.order.passes.holder', { name: p.holder }) : t('box-office.order.passes.no-holder'),
   p.state === 'void' ? t('box-office.order.passes.void') : p.paid ? null : t('box-office.order.passes.unpaid'),
 ].filter(Boolean).join(' · ')
+const fee = (o: { lines: Line[] }) => o.lines.filter(l => l.kind === 'booking_fee' && l.state === 'live').reduce((sum, l) => sum + l.amountMinor, 0)
 const trail = computed(() => [{ label: t('box-office.navigation.orders.label'), to: '/console/box-office/orders' }])
 
 // Alike tickets are one row: the same seats, type, price and state, and each used at the door or not.
@@ -319,6 +322,7 @@ const refundDetail = (o: Order, r: Refund) => {
         :can-refund="d.can.refund"
         :currency="d.currency"
         :fee-minor="d.cancellationFeeMinor"
+        :booking-fee-minor="bookingFeeMinor"
         :lines="cancellable"
         :has-buyer="!!d.buyer"
         @cancelled="refresh()"

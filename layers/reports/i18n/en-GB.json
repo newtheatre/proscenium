@@ -229,6 +229,7 @@
   "reports.schedules.paused-because.owner-lost-ability": "its owner can no longer see the report",
   "reports.schedules.paused-because.failed-three-times": "it failed three times in a row",
   "reports.schedules.paused-because.report-archived": "its report was archived",
+  "reports.schedules.paused-because.no-recipients": "nobody is left to send it to",
   "reports.schedules.someone": "Someone",
   "reports.schedules.no-figures": "None of its figures could be read this time.",
   "reports.schedules.description": "Reports that run themselves and are emailed to the people who need them.",
@@ -274,6 +275,7 @@
   "reports.schedules.paused.owner-lost-ability": "Paused: owner cannot see it",
   "reports.schedules.paused.failed-three-times": "Paused: failed three times",
   "reports.schedules.paused.report-archived": "Paused: report archived",
+  "reports.schedules.paused.no-recipients": "Paused: nobody to send to",
   "reports.schedules.to": "To {names}",
   "reports.schedules.owned-by": "Owned by {name}",
   "reports.schedules.next": "Next {when}",
@@ -310,7 +312,7 @@
   "reports.figures.filters": "Narrowed by {keys}",
   "reports.figures.per-person": "Counted per person",
   "reports.by.week": "Week",
-  "reports.by.collection": "Collection",
+  "reports.by.collection": "Collection (rows can overlap)",
   "reports.by.committee-year": "Committee year",
   "reports.record-tabs.production.label": "Numbers",
   "reports.numbers.open": "Open in Reports",
@@ -318,10 +320,8 @@
   "reports.numbers.none-description": "Ticket sales and attendance show here when Box office is on.",
   "reports.unavailable.not-broken-down": "This figure is not broken down this way; its total is in the Total row.",
   "reports.ready-made.season": "Season at a glance",
-  "reports.ready-made.season.description": "Each production in the season: its performances and seats, with tickets, attendance, money and bar takings where those modules are on.",
+  "reports.ready-made.season.description": "Each production in the season: its performances and seats, with tickets, attendance, money, bar takings and spending where those modules are on.",
   "reports.ready-made.year": "Committee year in numbers",
   "reports.ready-made.year.description": "The committee year by month: performances and seats, with tickets, money, bar takings and members where those modules are on.",
-  "reports.record-tabs.season.label": "Numbers",
-  "reports.print": "Print",
-  "reports.printed": "Printed {day}"
+  "reports.record-tabs.season.label": "Numbers"
 }

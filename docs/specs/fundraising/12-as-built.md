@@ -43,7 +43,7 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **One unit.** The gift is written pending with channel `recorded`, then `recordReceived` settles it through slice 1's handler, which receives it on the day it arrived and takes the next reference. The handler reads the gift before the unit commits, so the row being recorded is handed to it in memory; the receive statement is predicated on a pending recorded row with no intent. A refusal anywhere leaves nothing behind. `intent_id` and `part_id` stay null, as part 2 says of a recorded gift.
 - **Periods (M6).** The posting is dated the day the money arrived; Finance moves it to the earliest open period when that day's is closed, and `received_on` keeps the true day.
 - **Thanks.** A recorded gift is thanked like any other, once, to the account or the address given; with neither, no thanks is sent.
-- **Refunds.** A recorded gift was not paid through the site, so the gift's page offers no refund and the service refuses one (slice 3): it is handed back the way it came. Recording that hand-back is not built.
+- **Refunds.** A recorded gift was not paid through the site, so the gift's page offers no refund and the service refuses one (slice 3): it is handed back the way it came, and recorded as below (1 December 2026).
 - **Paper declarations** on the form come with Gift Aid.
 - **Not yet built:** the campaign image, a production's public section (`campaignSummary`, `openCampaignsFor`), a grant of `campaign.manage` scoped to a production, search, Reports figures, checkout and till gifts, recording a hand-back, Gift Aid, sponsorships, small donations and collections, grants, erasure holds and the record tabs.
 
@@ -62,8 +62,9 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **Module.** Adds `fundraising.declaration.view` (privileged, `fresh: false`, reads audited) and `fundraising.declaration.manage` (privileged; a person cannot manage their own), both in the treasurer's role template, and Console > Money > Gift Aid. No new table: slice 5's declarations and endings are enough.
 - **Declarations (C9, C10).** Newest first, searched by name or postcode, each in force or ended. A declaration's page shows the donor, house and postcode, what it covers and from when, how it was made and by whom, the wording version agreed to (linked to that version of the policy), the gifts it covers, and what it replaced or what replaced it.
 - **Ending (G8).** A declaration stops covering gifts from the day it ends, tomorrow at the earliest, so a gift given today stays covered; reasons are the donor cancelled, no longer pays enough tax, or entered in error. One entered in error ends where it began and covers nothing; that is the only way a single declaration ends. The donor's open gifts are settled again and the donor is emailed (`fundraising.declaration-ended`).
-- **Replacing (G7).** "New name or address" makes a new enduring declaration covering from the same day as the old, which ends today with reason `superseded`; its gifts move to the new one. Gifts are re-pointed whenever the declaration covering them changes, so a claim names the newest details.
+- **Replacing (G7).** "New name or address" makes a new enduring declaration covering from the same day as the old, which ends today with reason `superseded`; its gifts move to the new one. Gifts are re-pointed whenever the declaration covering them changes, so a claim names the newest details. This holds wherever a declaration is made: on the Give page, at checkout, on the thanks page or emailed link, on paper, or by replacing one; each settles the donor's received gifts again, so an enduring declaration covers their earlier gifts at once.
 - **Paper forms (FR-24).** Staff enter a signed form for a person with an account, an email address, or neither, dated the day it was signed (not after today). It is always enduring, covers from 6 April four tax years before it was signed, supersedes the donor's declaration in force, and records who entered it. The donor gets the same written record as online. The scanned form is attached as below.
+- **Not your own (1 December 2026).** `declaration.manage` refuses its owner, and a new paper form has no record for the kit to ask about, so entering one refuses `core.access.own-record` when the person named is the officer: their account (or one merged into it), or an address they have verified. The theatre's Owners stand above the rule, as everywhere. Test: `declarations.test.ts`, "refuses a paper form an officer enters for themselves".
 - **Not yet built:** the scanned form, My account's declarations (FR-23), claims and the schedule (FR-25 to FR-29), adjustments and the erasure hold.
 
 ## Slice 7: Your giving on My account, A1, A2, FR-23, FR-48 (28 November 2026)
@@ -128,8 +129,8 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **Reminders (GR1, GR6).** The daily task tells the lead once, by email and in their inbox, when a planned or drafting application's deadline is within `grants.deadline-notice`, and when an award's report is within `grants.report-notice` of its day. The deadline is an instant, so the notice holds across a clock change. Screen 27 lists reports still due (overdue ones marked) and coming deadlines at the top; the health check warns while any report is overdue, naming the oldest.
 - **Private (GR7).** No public page, search source or audience source reads either table.
 - **Retention.** `fundraising.sweep-retention` also anonymises the contact's name and email on a declined, withdrawn or closed application once `retention.grants` has passed after it ended (`ended_on`, set by the step that finished it). The funder, amounts and dates stay.
-- **Deviations.** `ended_on`, `reason` and `funder_told` are added to part 2's table, to count the retention and keep GR3's facts. Attached files and the Companies picker came later (below). Conditions are shown on the application but not yet on its fund.
-- **Not yet built:** attached files, Companies' merge repointing and showing conditions on the fund.
+- **Deviations.** `ended_on`, `reason` and `funder_told` are added to part 2's table, to count the retention and keep GR3's facts. Attached files and the Companies picker came later (below). Conditions are shown on the application and, from 1 December 2026, on its fund (below).
+- **Not yet built:** attached files and Companies' merge repointing (both came later, below).
 
 ## Slice 14: payments from a funder, FR-50, GR5 and M7 (29 November 2026)
 
@@ -242,7 +243,14 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **Payments (PAY-09).** A provider's succeeded answer may say how the card was presented: `contactless`, `chip` or `other`, kept on the attempt as `card_entry`. SumUp's reader reads it from the transaction's `entry_mode`; Apple Pay and Google Pay count as contactless. Each owner's `settle` is told `paidWith`: `cash`, `contactless`, `chip-and-pin`, `card` (nobody said how), `online`, `other`, or `mixed` when the payment was taken more than one way.
 - **Which gifts count (SD2).** With the scheme on, a till gift of at most `small-donations.limit`, paid in cash or contactless, that no declaration covers, is received with `sds_status` eligible. Chip and PIN, a card nobody reported on, a split payment and anything over the limit stay out.
 - **Never both.** A declaration that later covers the gift makes it Gift Aid eligible and takes it out of the scheme; one already claimed under the scheme is left alone and never becomes Gift Aid (SD4). A refund before any claim makes it `excluded`.
-- **Deviations.** An attested card machine and the SumUp app hand-off report no presentation, so a card gift through them never counts; only cash and the reader through SumUp's API do. A seller saying "contactless" at the till would need a choice on the card machine's answer, not built.
+- **Deviations.** An attested card machine and the SumUp app hand-off report no presentation, so a card gift through them never counts; only cash and the reader through SumUp's API do. A seller saying "contactless" at the till would need a choice on the card machine's answer, not built. Superseded on 1 December 2026, below.
+
+## The seller's contactless tick: PAY-09 (1 December 2026)
+
+- **The tick.** On the till, a payment on an attested card machine or through the SumUp app hand-off shows a "Contactless" checkbox. It starts unticked for every payment and every change of way to pay, and is cleared once a payment is sent. The till's methods say which ways ask (`askContactless`): a card method on a provider the seller vouches for (`attested`).
+- **What it records.** `contactless: true` on `POST /api/payments/intents/<id>/attest` (card machine) or `/start` (SumUp app, given before the hand-off) writes `card_entry = 'contactless'` on the new attempt, and the attempt's audit entry carries `cardEntry` in the seller's name. A provider's own answer still wins where it reports one. The owner is told `paidWith: contactless`, so a small till gift paid this way counts for the scheme (SD2) like a reader's.
+- **Refused.** The tick on cash, an "other" payment, or a reader that reports for itself refuses with `payments.attempt.contactless-not-asked`.
+- **Ruling.** Decided on 1 December 2026, lifting the deviation above. A declined machine payment sends no tick.
 
 ## The small donations top-up in a claim: FR-46 (29 November 2026)
 
@@ -275,3 +283,42 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 ## Search (30 November 2026)
 
 - **Sources.** Four `core.search-source` entries, console only, as part 5: gifts by reference or donor (`fundraising.donation.view`), campaigns by title or slug (`fundraising.campaign.manage`), sponsorships by sponsor (`fundraising.sponsorship.view`) and grant applications by title or funder (`fundraising.grant.view`). Each answers up to 20 ids, newest first, for the record resolvers to show.
+
+## A grant's conditions on its fund: GR4 (1 December 2026)
+
+- **Where.** Admin > Modules > Funds lists, under each fund, the conditions of every grant credited to it that is awarded or closed: the funder, the application's title and the conditions as written, newest decision first. Whoever manages funds sees them there; a closed grant's conditions stay, since its money may still be being spent.
+- **Reading.** `GET /api/fundraising/funds` gives each fund `conditions: [{ grantId, title, funderName, conditions }]`, empty when none.
+
+## Campaign managers for one production: part 7 (1 December 2026)
+
+- **The grant.** A campaign tied to a show has its production as its parent record, so a grant of `fundraising.campaign.manage` on a production covers that production's campaigns and nothing else. A site-wide or module grant covers every campaign, as before.
+- **What it allows.** Such a manager sees only those campaigns in Console > Money > Campaigns, opens and changes them, and sees the production's Fundraising tab. A new campaign, or moving one to another show, needs the ability on that production; a campaign tied to no show needs it site-wide. Choosing the checkout campaign stays with `fundraising.settings.manage`, and campaign search stays site-wide.
+
+## Handing back a recorded gift: FR-18 (1 December 2026)
+
+- **Recording it.** A recorded gift's page offers Record a hand-back, to whoever may refund gifts (D6: never their own): how much (up to what is left), bank transfer or cheque, the day it went (not after today) and the bank's reference or cheque number. It is recorded through Payments' disbursement (P-A1): Payments credits the bank, and Fundraising's `payments.disbursement` handler debits the fund's donations account (with the show, as a refund does), raises `refunded_minor`, marks the gift refunded once nothing is left and announces `fundraising.donation.refunded`, exactly as a refund through Payments does. A gift paid through the site is refused (`fundraising.hand-back.paid-here`) and is refunded instead.
+- **Mistakes.** Reversing the disbursement in Payments takes the amount off `refunded_minor` and makes the gift received again, audited on the gift.
+- **Gift Aid.** A claimed gift handed back is adjusted in the next claim, as any refund is (FR-28).
+
+## A campaign's image: P2 (1 December 2026)
+
+- **Uploading.** A campaign's page tab in the console has an Image section, for whoever manages the campaign: upload a PNG, JPEG or WebP through Core's files (slot `fundraising.campaign-image`, public, within `core.files.image-limit`), describe it (the description is required, read out to people who cannot see it), then use it. Replace and Remove follow; an archived campaign's image cannot change. Each change is audited on the campaign.
+- **Where it shows.** At the top of the campaign's public page (P2) and on its card on Support us and on a production's page. `image_file_id` on `fundraising_campaigns` came with this, in the migration shared with Budgets' company moves.
+- **One component.** The sponsor's logo and the campaign's image share `FundraisingPicture` and the server's `pictures.ts`; a logo sits whole on white, an image fills a wide frame.
+
+## Donations against the ledger (1 December 2026)
+
+- **Health check `fundraising.ledger-agrees`**, as Invoices' `invoicing.ledger-agrees`. It compares the gifts received, less what went back (`amount_minor - refunded_minor` of gifts received or refunded), with the balance of every fund's Donations account in the ledger, by currency. A difference fails the check, naming both figures; a correction posted to a Donations account is the usual cause.
+
+## Parts 1 to 10 against the build (1 December 2026)
+
+A documentation check found these names in parts 1 to 10 that the build does not have. Parts 2, 3, 4 and 6 now use the built names; the rest stand here.
+
+- **The accounting year.** There is no `fundraising.gift-aid.year-end`: the claim deadline (G5), aggregation (C2) and retention read Finance's financial year (`finance.year.starts`, through `financeYearOf`). Switching Gift Aid on needs the charity's name and HMRC reference only (G11).
+- **Redaction.** There are no `fundraising.donation.redact`, `fundraising.declaration.redact` or `fundraising.sponsorship.redact` abilities: the tables declare `unlinked: 'staff'`, so staff find a person's unlinked rows by search, as for every module (docs/kit/README.md).
+- **Corrections.** There is no `fundraising.correction-reason` vocabulary: a correction's reason is one of three fixed values (entered in error, donor asked, campaign ended).
+- **Events not built.** `fundraising.declaration.made` and `fundraising.declaration.ended`. Making or ending a declaration sets the Gift Aid status of the gifts it covers in the same save, so there is no `fundraising.recheck-gift-aid` job.
+- **Thanks.** There is no `fundraising.send-thanks` job: the receipt sends one of `fundraising.donation-thanks`, `fundraising.donation-thanks-gift-aid` or `fundraising.donation-thanks-add-gift-aid` as a notification in the same unit.
+- **Figures and notices.** `fundraising.small-donations-topup` is not a `core.measure` figure; the top-up is in the claim (FR-46, above). `fundraising.collection-to-check` is not built: collections waiting for a second counter show in the health check `fundraising.collections-held`.
+- **Invoices.** There is no `invoicing.raise` service: sponsorships are invoiced through the point `invoicing.line-owner` (slice 17).
+- **Later.** `fundraising_regular_gifts` waits for recurring payments (R3-18).

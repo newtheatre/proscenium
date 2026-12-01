@@ -4,7 +4,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { changeSetting, createUnit, newId, setClock } from '#kit'
 import { setAccessProvider } from '#kit/access'
-import { call, env, inContext, person, rows, server, setModule, testAccess } from '../../../../tests/integration/helpers'
+import { call, env, inContext, keptOff, person, rows, server, setModule, testAccess } from '../../../../tests/integration/helpers'
 import { identityAccess } from '../../../core/server/identity/access'
 import { ensureSystemAccounts } from '../../../finance/server/services'
 import { ensureVocabularies } from '../../../core/server/vocabularies/service'
@@ -36,6 +36,7 @@ import receiptsPost from '../../server/api/budgets/claims/[id]/items/[itemId]/re
 import submitPost from '../../server/api/budgets/claims/[id]/submit.post'
 import claimApprovePost from '../../server/api/budgets/claims/[id]/approve.post'
 import settlementsGet from '../../../companies/server/api/companies/engagements/[id]/settlements.get'
+import companyMerged from '../../server/listeners/company-merged'
 
 const handle = server({
   'POST /api/budgets/budgets': budgetsPost,
@@ -134,7 +135,7 @@ beforeAll(async () => {
 })
 
 describe('BC-38: drafting and offering an award', () => {
-  it('drafts from a spending line of an approved budget, for a company that is there', async () => {
+  it.skipIf(keptOff('companies'))('drafts from a spending line of an approved budget, for a company that is there', async () => {
     const { lineId } = await approvedBudget()
     const choices = await ok('GET', '/api/budgets/awards', undefined, manager)
     expect(choices.companies).toEqual([{ id: company, title: 'Lantern Theatre Company' }])
@@ -147,7 +148,7 @@ describe('BC-38: drafting and offering an award', () => {
     expect((await req('GET', '/api/budgets/awards', undefined, person(['budgets.budget.view']))).status).toBe(403)
   })
 
-  it('offers with a day to answer by, fixes the terms, and is withdrawn only with a note', async () => {
+  it.skipIf(keptOff('companies'))('offers with a day to answer by, fixes the terms, and is withdrawn only with a note', async () => {
     const { lineId } = await approvedBudget()
     const { awardId } = await ok('POST', '/api/budgets/awards', fields(lineId), manager)
     expect((await step(awardId, 'offer')).status).toBe(200)
@@ -162,7 +163,7 @@ describe('BC-38: drafting and offering an award', () => {
 })
 
 describe('BC-38: an accepted award is committed', () => {
-  it('counts on its line once accepted, keeps the budget open, and closes after its last day to claim', async () => {
+  it.skipIf(keptOff('companies'))('counts on its line once accepted, keeps the budget open, and closes after its last day to claim', async () => {
     const { budgetId, lineId } = await approvedBudget()
     const { awardId } = await ok('POST', '/api/budgets/awards', fields(lineId), manager)
     await step(awardId, 'offer')
@@ -182,7 +183,7 @@ describe('BC-38: an accepted award is committed', () => {
     expect(await rows("SELECT action FROM core_audit WHERE record_type = 'budgets.award' AND record_id = ? ORDER BY at", awardId)).toEqual([{ action: 'create' }, { action: 'state' }, { action: 'state' }, { action: 'state' }])
   })
 
-  it('records a decline, and deletes a draft', async () => {
+  it.skipIf(keptOff('companies'))('records a decline, and deletes a draft', async () => {
     const { lineId } = await approvedBudget()
     const declined = (await ok('POST', '/api/budgets/awards', fields(lineId), manager)).awardId
     await step(declined, 'offer')
@@ -195,7 +196,7 @@ describe('BC-38: an accepted award is committed', () => {
 })
 
 describe('BC-41: awards on the company\'s settlement', () => {
-  it('notes each live award for the engagement\'s company and production, and leaves drafts and declined ones out', async () => {
+  it.skipIf(keptOff('companies'))('notes each live award for the engagement\'s company and production, and leaves drafts and declined ones out', async () => {
     const { lineId } = await approvedBudget()
     const engagementId = newId('eng')
     await rows("INSERT INTO companies_engagements (id, company_id, kind, production_id, title, state, currency, created_at, updated_at) VALUES (?, ?, 'visiting', ?, 'Visiting Act', 'confirmed', 'GBP', 0, 0)", engagementId, company, production)
@@ -228,7 +229,7 @@ describe('BC-40: a lump sum paid as one claim', () => {
     return { budgetId, lineId, awardId }
   }
 
-  it('claims the whole sum on acceptance, approved and owed to the company, spent on the line rather than committed', async () => {
+  it.skipIf(keptOff('companies'))('claims the whole sum on acceptance, approved and owed to the company, spent on the line rather than committed', async () => {
     const { budgetId, lineId, awardId } = await acceptedLumpSum()
     const [claim, ...more] = await claimOf(awardId)
     expect(more).toEqual([])
@@ -243,7 +244,7 @@ describe('BC-40: a lump sum paid as one claim', () => {
     expect(owed).toMatchObject({ claimant: 'Lantern Theatre Company', owedMinor: 30_000, awardId })
   })
 
-  it('closes the award once its claim is paid in full', async () => {
+  it.skipIf(keptOff('companies') || keptOff('payments'))('closes the award once its claim is paid in full', async () => {
     const { awardId } = await acceptedLumpSum()
     const [claim] = await claimOf(awardId)
     const paid = await req('POST', '/api/payments/disbursements', { owner: 'budgets', parts: [{ record: claim!.id, amountMinor: 30_000 }], method: 'bank-transfer', paidOn: '2026-11-29', reference: 'GRANT' }, payer)
@@ -252,7 +253,7 @@ describe('BC-40: a lump sum paid as one claim', () => {
     expect((await ok('GET', `/api/budgets/awards/${awardId}`, undefined, manager)).award.state).toBe('closed')
   })
 
-  it('gives the sum back to the award when its claim is voided, so it counts as committed again', async () => {
+  it.skipIf(keptOff('companies'))('gives the sum back to the award when its claim is voided, so it counts as committed again', async () => {
     const { budgetId, lineId, awardId } = await acceptedLumpSum()
     const [claim] = await claimOf(awardId)
     expect((await req('POST', `/api/budgets/claims/${claim!.id}/void`, { version: 0, note: 'Paid by the parent body instead' }, treasurer)).status).toBe(200)
@@ -271,7 +272,7 @@ describe('BC-39: the company\'s contacts answer an offer', () => {
   })
   const told = async (awardId: string) => rows<{ account_id: string }>("SELECT account_id FROM core_notifications WHERE type_key = 'budgets.award-offered' AND subject_id = ?", awardId)
 
-  it('tells the contacts of an offer, shows it to them and to nobody else, and never shows a draft', async () => {
+  it.skipIf(keptOff('companies'))('tells the contacts of an offer, shows it to them and to nobody else, and never shows a draft', async () => {
     const { lineId } = await approvedBudget()
     const { awardId } = await ok('POST', '/api/budgets/awards', fields(lineId, { title: 'Costume grant' }), manager)
     expect((await req('GET', `/api/budgets/funding/${awardId}`, undefined, contact)).status).toBe(404)
@@ -284,7 +285,7 @@ describe('BC-39: the company\'s contacts answer an offer', () => {
     expect((await req('POST', `/api/budgets/funding/${awardId}/answer`, { answer: 'accept', note: null }, stranger)).status).toBe(404)
   })
 
-  it('lets a contact accept, recording who answered, and refuses a second answer', async () => {
+  it.skipIf(keptOff('companies'))('lets a contact accept, recording who answered, and refuses a second answer', async () => {
     const { budgetId, lineId } = await approvedBudget()
     const { awardId } = await ok('POST', '/api/budgets/awards', fields(lineId), manager)
     await step(awardId, 'offer')
@@ -294,7 +295,7 @@ describe('BC-39: the company\'s contacts answer an offer', () => {
     expect((await req('POST', `/api/budgets/funding/${awardId}/answer`, { answer: 'decline', note: null }, contact)).body.code).toBe('budgets.award.wrong-state')
   })
 
-  it('takes a decline with a note, and refuses an answer once the day to answer by has passed', async () => {
+  it.skipIf(keptOff('companies'))('takes a decline with a note, and refuses an answer once the day to answer by has passed', async () => {
     const { lineId } = await approvedBudget()
     const declined = (await ok('POST', '/api/budgets/awards', fields(lineId), manager)).awardId
     await step(declined, 'offer')
@@ -308,7 +309,7 @@ describe('BC-39: the company\'s contacts answer an offer', () => {
     expect(refused.body.code).toBe('budgets.award.too-late')
   })
 
-  it('reminds the contacts once of an offer still unanswered as its day to answer by nears', async () => {
+  it.skipIf(keptOff('companies'))('reminds the contacts once of an offer still unanswered as its day to answer by nears', async () => {
     const { lineId } = await approvedBudget()
     const { awardId } = await ok('POST', '/api/budgets/awards', fields(lineId, { title: 'Lighting grant' }), manager)
     await step(awardId, 'offer')
@@ -349,7 +350,7 @@ describe('BC-39: the company\'s contacts answer an offer', () => {
       return req('POST', `/api/budgets/claims/${claimId}/approve`, { version: claim.version, items: [{ id: itemId, lineId, approvedMinor }] }, manager)
     }
 
-    it('lets a contact claim on the award\'s line with a receipt, decided by the award\'s manager and paid to the company', async () => {
+    it.skipIf(keptOff('companies'))('lets a contact claim on the award\'s line with a receipt, decided by the award\'s manager and paid to the company', async () => {
       const { lineId, awardId } = await acceptedAward()
       expect((await req('POST', `/api/budgets/funding/${awardId}/claims`, { title: 'Set build' }, stranger)).status).toBe(404)
       const { claimId } = await ok('POST', `/api/budgets/funding/${awardId}/claims`, { title: 'Set build' }, contact)
@@ -372,7 +373,7 @@ describe('BC-39: the company\'s contacts answer an offer', () => {
       expect(shown.claims).toMatchObject([{ id: claimId, state: 'approved', approvedMinor: 12_000, mine: true }])
     })
 
-    it('never claims more than is left: refused at submission, and the second of two approvals that would overrun', async () => {
+    it.skipIf(keptOff('companies'))('never claims more than is left: refused at submission, and the second of two approvals that would overrun', async () => {
       const { lineId, awardId } = await acceptedAward()
       const { claimId: tooMuch } = await ok('POST', `/api/budgets/funding/${awardId}/claims`, { title: 'Everything' }, contact)
       await ok('POST', `/api/budgets/claims/${tooMuch}/items`, { ...item(31_000), noReceiptReason: 'Lost' }, contact)
@@ -384,7 +385,7 @@ describe('BC-39: the company\'s contacts answer an offer', () => {
       expect((await ok('GET', `/api/budgets/awards/${awardId}`, undefined, manager)).award.claimedMinor).toBe(20_000)
     })
 
-    it('takes claims only against an accepted award paid against receipts', async () => {
+    it.skipIf(keptOff('companies'))('takes claims only against an accepted award paid against receipts', async () => {
       const { lineId } = await approvedBudget()
       const offered = (await ok('POST', '/api/budgets/awards', fields(lineId), manager)).awardId
       await step(offered, 'offer')
@@ -392,5 +393,33 @@ describe('BC-39: the company\'s contacts answer an offer', () => {
       const { awardId: lump } = await acceptedAward({ paidAs: 'lump-sum' })
       expect((await req('POST', `/api/budgets/funding/${lump}/claims`, { title: 'Twice' }, contact)).body.code).toBe('budgets.award.wrong-state')
     })
+  })
+})
+
+describe('a company merge (Companies G5)', () => {
+  const merged = (mergeId: string, from: string, to: string, undone: boolean) => inContext(async () => {
+    const unit = createUnit()
+    await companyMerged({ name: 'companies.company.merged', payload: { mergeId, survivorId: to, mergedId: from, undone } } as never, unit.view())
+    await unit.commit()
+  })
+  const companyOf = async (id: string) => (await rows<{ company_id: string }>('SELECT company_id FROM budgets_awards WHERE id = ?', id))[0]!.company_id
+
+  it.skipIf(keptOff('companies'))('moves the merged company\'s awards to the company kept, and its undo moves back exactly those', async () => {
+    const duplicate = newId('com')
+    await rows('INSERT INTO companies_companies (id, name, created_at, updated_at) VALUES (?, ?, 0, 0)', duplicate, 'Lantern Theatre Co')
+    const { lineId } = await approvedBudget()
+    const { awardId: moved } = await ok('POST', '/api/budgets/awards', fields(lineId, { companyId: duplicate }), manager)
+    const { awardId: stays } = await ok('POST', '/api/budgets/awards', fields(lineId), manager)
+    await merged('cpm_awards', duplicate, company, false)
+    expect(await rows("SELECT 1 FROM core_audit WHERE record_id = ? AND detail LIKE '%cpm_awards%'", company)).toHaveLength(1)
+    // Delivered twice, it moves nothing more.
+    await merged('cpm_awards', duplicate, company, false)
+    expect(await companyOf(moved)).toBe(company)
+    expect(await companyOf(stays)).toBe(company)
+    expect((await ok('GET', `/api/budgets/awards/${moved}`, undefined, manager)).award.companyName).toBe('Lantern Theatre Company')
+
+    await merged('cpm_awards', duplicate, company, true)
+    expect(await companyOf(moved)).toBe(duplicate)
+    expect(await companyOf(stays)).toBe(company)
   })
 })

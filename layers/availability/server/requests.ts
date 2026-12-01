@@ -66,9 +66,21 @@ export async function openRequest(unit: UnitView, input: OpenInput): Promise<{ r
   return { requestId: id, asked: people.length, existing: false }
 }
 
+/** R7: closes the open requests the predicate picks, each announced and audited, whoever closes it. */
+async function closeWhere(unit: UnitView, where: SQL): Promise<number> {
+  const ids = (await useDb().all<{ id: string }>(sql`SELECT id FROM availability_requests WHERE state = 'open' AND ${where}`)).map(r => r.id)
+  if (!ids.length) return 0
+  const at = nowMs()
+  unit.add(sql`UPDATE availability_requests SET state = 'closed', closed_at = ${at}, updated_at = ${at} WHERE id IN (SELECT value FROM json_each(${JSON.stringify(ids)})) AND state = 'open'`)
+    .expect(ids.length, { code: 'availability.request.closed', reason: 'This request is already closed.' })
+  unit.announce('availability.request.closed', ids.map(id => ({ payload: { requestId: id }, record: ['availability.request', id] as const })))
+  unit.audit(ids.map(id => ({ action: 'state' as const, record: ['availability.request', id] as [string, string], detail: { to: 'closed' } })))
+  return ids.length
+}
+
 /** R7: closes the open request for a source. Closing a closed one does nothing. */
-export function closeRequest(unit: UnitView, sourceRef: string): void {
-  unit.add(sql`UPDATE availability_requests SET state = 'closed', closed_at = ${nowMs()}, updated_at = ${nowMs()} WHERE source_ref = ${sourceRef} AND state = 'open'`)
+export async function closeRequest(unit: UnitView, sourceRef: string): Promise<void> {
+  await closeWhere(unit, sql`source_ref = ${sourceRef}`)
 }
 
 export async function requireRequest(id: string): Promise<RequestRow> {
@@ -88,10 +100,7 @@ async function organised(id: string, actor: Actor): Promise<RequestRow> {
 export async function closeByHand(unit: UnitView, id: string, actor: Actor): Promise<void> {
   const r = await organised(id, actor)
   if (r.source_ref) refuse('availability.request.module', 'This request closes with the schedule it belongs to.', { status: 409 })
-  unit.add(sql`UPDATE availability_requests SET state = 'closed', closed_at = ${nowMs()}, updated_at = ${nowMs()} WHERE id = ${id} AND state = 'open'`)
-    .expect(1, { code: 'availability.request.closed', reason: 'This request is already closed.' })
-  unit.announce('availability.request.closed', { requestId: id }, { record: ['availability.request', id] })
-  unit.audit({ action: 'state', record: ['availability.request', id], detail: { to: 'closed' } })
+  if (!await closeWhere(unit, sql`id = ${id}`)) refuse('availability.request.closed', 'This request is already closed.', { status: 409 })
 }
 
 /** R4: "This is right". Answers the request, changed or not, and moves checked_to to its last date at least. */
@@ -106,7 +115,7 @@ export async function answer(unit: UnitView, id: string, accountId: string): Pro
   unit.audit({ action: 'update', record: ['availability.request', id], subject: accountId, detail: { answered: true } })
 }
 
-export interface Status { counts: Record<AskedState, number>, people?: { accountId: string, state: AskedState, answeredAt: number | null }[] }
+export interface Status { state: 'open' | 'closed', dueOn: string, counts: Record<AskedState, number>, people?: { accountId: string, state: AskedState, answeredAt: number | null }[] }
 
 /** Counts by state, and each person's state for the organiser or a planner (part 4). */
 export async function requestStatus(sourceRefOrId: string, viewer: Actor): Promise<Status | null> {
@@ -116,7 +125,7 @@ export async function requestStatus(sourceRefOrId: string, viewer: Actor): Promi
   const counts = { asked: 0, answered: 0, lapsed: 0, withdrawn: 0 }
   rows.forEach(p => counts[p.state]++)
   const organiser = await isOrganiser(r, viewer)
-  return { counts, ...(organiser ? { people: rows.map(p => ({ accountId: p.account_id, state: p.state, answeredAt: p.answered_at })) } : {}) }
+  return { state: r.state, dueOn: r.due_on, counts, ...(organiser ? { people: rows.map(p => ({ accountId: p.account_id, state: p.state, answeredAt: p.answered_at })) } : {}) }
 }
 
 /** The requests asking this person, newest first, for their own page. */
@@ -134,7 +143,7 @@ export async function sweepRequests(unit: UnitView): Promise<void> {
   const at = nowMs()
   unit.add(sql`UPDATE availability_request_people SET state = 'lapsed', updated_at = ${at}
     WHERE state = 'asked' AND request_id IN (SELECT id FROM availability_requests WHERE state = 'open' AND due_on < ${today})`)
-  unit.add(sql`UPDATE availability_requests SET state = 'closed', closed_at = ${at}, updated_at = ${at} WHERE state = 'open' AND to_date < ${today}`)
+  await closeWhere(unit, sql`to_date < ${today}`)
   await sweepOldRequests(unit)
 }
 

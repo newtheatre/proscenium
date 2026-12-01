@@ -13,7 +13,14 @@ export const ABILITY = 'box-office.report.view'
 /** A key with no value, such as the season of a production in none. */
 export const NONE = 'none'
 
-const OWN: Record<string, SQL> = { 'box-office.ticket-type': sql`l.ticket_type_id`, 'box-office.channel': sql`o.channel` }
+/** The pass whose entry a line is, by subquery, or null for any other line. */
+export const PASS_OF_LINE = sql`(SELECT p.pass_type_id FROM box_office_pass_redemptions d JOIN box_office_passes p ON p.id = d.pass_id WHERE d.id = l.pass_redemption_id)`
+// A pass's entries sit on one hidden ticket type, so they are named by their pass instead: `pass:<pass type>`.
+const OWN: Record<string, SQL> = {
+  'box-office.ticket-type': sql`CASE WHEN l.pass_redemption_id IS NULL THEN l.ticket_type_id ELSE 'pass:' || ${PASS_OF_LINE} END`,
+  'box-office.channel': sql`o.channel`,
+  'box-office.pass-type': PASS_OF_LINE,
+}
 const keySql = (key: Breakdown): SQL => isPerformanceBreakdown(key) ? sql.raw(`mp.${keyColumn(key)}`) : OWN[key]!
 const performanceKeys = (by: Breakdown[]) => by.filter(isPerformanceBreakdown)
 const groupAs = (i: number) => sql.raw(`g${i}`)
@@ -21,11 +28,13 @@ const keysOf = (by: Breakdown[], row: Record<string, unknown>) => Object.fromEnt
 
 /** Only the tables a read needs, so a count of tickets reads tickets alone (P-REP-1). */
 export const COMPLIMENTARY = sql`l.ticket_type_id IN (SELECT id FROM box_office_ticket_types WHERE kind = 'complimentary')`
+/** A ticket that is a pass's entry. */
+export const PASS_ENTRY = sql`l.pass_redemption_id IS NOT NULL`
 
 function joins(query: MeasureQuery, uses: ('line' | 'order')[]): SQL {
   const keys = [...query.by, ...(query.filter ? [query.filter.key] : [])]
   const order = uses.includes('order') || keys.includes('box-office.channel')
-  const line = order || uses.includes('line') || keys.includes('box-office.ticket-type')
+  const line = order || uses.includes('line') || keys.includes('box-office.ticket-type') || keys.includes('box-office.pass-type')
   return sql.join([
     line ? sql` JOIN box_office_order_lines l ON l.id = t.order_line_id` : sql``,
     order ? sql` JOIN box_office_orders o ON o.id = l.order_id` : sql``,
@@ -93,7 +102,8 @@ export async function sumMoney(query: MeasureQuery, pick: (totals: PerformanceTo
   return { rows: [...out.values()] }
 }
 
-const credits = (totals: PerformanceTotal[], kind?: string) => totals.filter(t => !kind || t.kind === kind).reduce((sum, t) => sum + t.creditsMinor, 0)
+// Box office's accounts hold money net of VAT; the VAT split out at posting is added back for a price paid.
+const credits = (totals: PerformanceTotal[], kind?: string) => totals.filter(t => !kind || t.kind === kind).reduce((sum, t) => sum + t.creditsMinor + t.taxMinor, 0)
 
 /** What was paid for tickets and everything sold with them. */
 export const gross = (totals: PerformanceTotal[]) => credits(totals, 'sale')
@@ -101,8 +111,8 @@ export const gross = (totals: PerformanceTotal[]) => credits(totals, 'sale')
 export const refunds = (totals: PerformanceTotal[]) => -credits(totals, 'refund')
 /** What was kept: every kind of posting, so a move between Box office's own accounts nets to nothing. */
 export const net = (totals: PerformanceTotal[]) => credits(totals)
-/** What was kept, less the tax within it. */
-export const netOfVat = (totals: PerformanceTotal[]) => credits(totals) - totals.reduce((sum, t) => sum + t.taxMinor, 0)
+/** What was kept, less the VAT within it. */
+export const netOfVat = (totals: PerformanceTotal[]) => totals.reduce((sum, t) => sum + t.creditsMinor, 0)
 
 /**
  * People counted in with the door counter (BO-73), less presses undone, on performances in the

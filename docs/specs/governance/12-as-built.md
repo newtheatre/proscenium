@@ -236,7 +236,9 @@ the moves its state allows; Forward asks for a link.
 `tests/e2e/governance-feedback.spec.ts` sends a report from the console's bar (refused empty first)
 and acknowledges it then marks it done in the queue, with axe on each screen.
 
-**Not yet:** a home card for new reports, and the members' area is off until a theatre adds it.
+A console home card, "Feedback waiting", counts new reports for whoever may triage them.
+
+**Not yet:** the members' area is off until a theatre adds it.
 
 
 ## Handover packs, server side (GV-12 to GV-14; H1 to H5)
@@ -268,8 +270,16 @@ post's terms in the year handed over, by dates and capacity. The incoming holder
 (`governance.handover-ready`) if their term is recorded; otherwise the listener on
 `governance.term.started` records them as incoming and tells them then.
 
-**Received.** `POST .../receive` is refused to anyone but the holder of a term of the post starting in
-the pack's year, and tells the outgoing holder (`governance.handover-received`). `governance.handing-over`
+**Who is incoming** (corrected 1 December 2026, G2 and G3). The incoming holder is the holder of the
+post's next live term: the first to start within the year the pack hands over into, leaving out a
+term recorded in error or one that has already ended. Telling them, the listener, the pack's
+"incoming" name, Your posts and the home card's count all use that one rule (`nextTerms` in
+`handover/packs.ts`), so someone whose term was recorded in error, or who holds a term a year or
+more further off, is neither told nor let in. A term the listener recorded as incoming gives way if
+it stops being live.
+
+**Received.** `POST .../receive` is refused to anyone but the holder of the post's next live term,
+records that term on the pack, and tells the outgoing holder (`governance.handover-received`). `governance.handing-over`
 ends `governance.handover.grace` (1 month) after the outgoing term's last day; the task then makes any
 pack still open ready, so the incoming holder still gets it.
 
@@ -277,7 +287,7 @@ pack still open ready, so the incoming holder still gets it.
 register a redaction search, so erasing the author redacts their notes and a named third party waits
 for staff redaction tooling. Governance's "open feedback the holder sent" section is left out, since a
 report is about a person. A section stored as not available has null blocks. Attachments
-(`governance.handover-pack` / attachments) come with the screens.
+(`governance.handover-pack` / attachments) came on 1 December 2026 (below, under the screens).
 
 ## Handover screens (screens, "Handover pack"; GV-12 to GV-14)
 
@@ -314,7 +324,17 @@ with no abilities.
 handover" (`governance.incoming-handover`, counted by the count of the same name) on the members' home.
 It opens the pack when there is one, and Your posts when there are more. It stops once they receive it.
 
-**Not yet:** attachments are not built.
+**Files (1 December 2026).** A pack holds up to 20 files (PDF, PNG, JPEG or WebP, up to
+`core.files.document-limit` each) in the slot `governance.handover-attachment`, owner
+`governance.handover-pack`, ability `governance.handover.write`, access `record`. A file goes up to
+core's upload route, is waited for until its check passes, then is put in the pack with
+`POST /api/governance/handover/[id]/attachments` (`{ fileId }`) and taken out with
+`DELETE .../attachments/[fileId]`; both need the same access as notes and are refused once the pack is
+received, with the guard on its own statement in the same batch. The pack's page lists them under
+"Files", each opened in a new tab, and `GET /api/governance/handover/[id]` returns them as
+`attachments`. Governance's `core.file-access` contribution for `governance.handover-pack` serves them
+to whoever may open the pack: its holders, the incoming holder and whoever manages handover. The
+upload helper is shared with a document's next version (`useCheckedUpload`).
 
 ## Meetings, server side (GV-23; M1 to M8)
 
@@ -578,3 +598,15 @@ Both are on the members' side, send no notices of their own, and need `governanc
 - **Deviation.** A committee is small, so holders are paged from a list held in memory, in id order, rather than read by a subquery per page. Communications is a soft dependency, so the source's contract is typed in `server/audiences.ts`.
 
 `tests/integration/audiences.test.ts` covers both sources and a term that has ended.
+
+## Privacy notice lines, 1 December 2026
+
+Governance contributes two lines to `core.privacy-record`, so the privacy notice's "what we hold" table names them (data model, "Privacy record"): the public committee listing (the name, photo and line shown with a role; basis the holder's agreement; kept while they hold the role and agree to be shown) and feedback reports (basis legitimate interests; kept for `governance.feedback.keep-for`). That setting is now public and quotable, so the notice shows its live value. `tests/integration/feedback.test.ts` reads both lines from the notice's table.
+
+## Names checked against the build, 1 December 2026
+
+From the documentation correctness pass; parts 5 and 6 were corrected to match.
+
+- **No `governance.check-holders` task and no `governance.terms.check-requirements` setting.** Holders who no longer meet a post's requirements are found when the health check `governance.holders-unmet` runs (above), which cannot be switched off.
+- **GV-30, reporting bugs upstream, is not built.** The setting `governance.feedback.upstream`, the queue consumer and the reporter's tick box wait for Matt's decision on how reports should reach the project (1 December 2026); until then nothing leaves the theatre's own feedback queue.
+

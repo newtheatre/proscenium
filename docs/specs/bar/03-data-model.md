@@ -213,7 +213,9 @@ Unique on (`opening_id`, `account_id`).
 | `state` | text | one of open, awaiting\_payment, on\_tab, paid, void | internal | keep | Part 3. `on_tab`: charged to a bar tab and not yet paid |
 | `tab_id` | ref `bar_tabs` | nullable; set once, when the sale is charged | internal | keep | The bar tab it was charged to |
 | `self_served` | boolean | not null, default false | internal | keep | Charged by the tab's holder from "My bar tab", not by a seller |
-| `label` | text | nullable; a term of `bar.park-label` or a number | internal | keep | Set when parked. Not free text: "Table 4", "Interval 2" come from a list or a counter |
+| `parked_at` | timestamp | nullable | internal | keep | Set when parked, cleared when recalled (BAR-15) |
+| `park_label_term` | text | nullable; vocabulary `bar.park-label` | internal | keep | Not free text: "Table 4" comes from a list |
+| `park_number` | integer | nullable | internal | keep | The opening's next number, when no term is chosen |
 | `total_minor` | minor units | not null, at least 0; trigger-kept sum of live lines | internal | keep |  |
 | `currency` | currency | not null | internal | keep |  |
 | `intent_id` | text | nullable; a Payments intent id (`pay_`) | internal | keep | Set when payment starts. A sale paid through a bar tab has none: the tab holds the intent |
@@ -238,7 +240,7 @@ Triggers: paid and void are final; a sale leaves open only with at least one lin
 | `quantity` | integer | at least 1 | internal | keep |  |
 | `unit_minor` | minor units | at least 0 | internal | keep | Copied from the price |
 | `discount_minor` | minor units | at least 0, at most `unit_minor * quantity` | internal | keep |  |
-| `discount_reason_term` | text | vocabulary `bar.discount-reason`; required when the discount is above 0 | internal | keep |  |
+| `discount_reason_term` | text | vocabulary `bar.discount-reason`; required for a seller's discount (BAR-17), absent for a promotion's alone | internal | keep |  |
 | `amount_minor` | minor units | CHECK equals `unit_minor * quantity - discount_minor` | internal | keep |  |
 | `reversed_quantity` | integer | default 0; CHECK between 0 and `quantity`; trigger-kept | internal | keep |  |
 | `reversed_minor` | minor units | default 0; CHECK between 0 and `amount_minor`; trigger-kept | internal | keep |  |

@@ -10,8 +10,8 @@ const trainer = { kind: 'person', accountId: `acc_trainingteach_${stamp}`, name:
 const as = (actor: object) => ({ 'x-test-actor': JSON.stringify(actor) })
 const title = `Fly floor ${stamp}`
 const walkIn = `Wendy Walkin ${stamp}`
-// The session starts a few seconds after it is made, since only a started session can be marked.
-const startsAt = stamp + 20_000
+// Set just before the session is made: publishing needs a future start, marking needs a started one.
+let startsAt = 0
 
 async function ok(api: APIRequestContext, method: 'post' | 'put', url: string, data: object) {
   const response = await api[method](url, { data, headers: { 'idempotency-key': crypto.randomUUID() } })
@@ -36,6 +36,7 @@ test.beforeAll(async ({ playwright }) => {
   const { courseId } = await ok(api, 'post', '/api/training/courses', { title, summary: 'Working the fly floor safely.', expires: false })
   await ok(api, 'put', `/api/training/courses/${courseId}/steps`, { steps: [{ kind: 'session', title: 'Come to a fly floor session' }, { kind: 'practical', title: 'Fly a piece under supervision' }] })
   await ok(api, 'post', `/api/training/courses/${courseId}/publish`, {})
+  startsAt = Date.now() + 5_000
   const { sessionId } = await ok(api, 'post', `/api/training/courses/${courseId}/sessions`, { startsAt, endsAt: startsAt + 3_600_000, capacity: 4 })
   await ok(api, 'post', `/api/training/sessions/${sessionId}/publish`, {})
   await api.dispose()

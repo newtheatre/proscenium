@@ -69,7 +69,7 @@ Each fund has its own ledger accounts, made in the unit that creates the fund wi
 
 ## Donations
 
-**`fundraising_donations`**: id prefix `gdn`; realm audience; subject `account_id`, or `contact_email` where there is no account, unlinked rows for staff (redact ability `fundraising.donation.redact`); retention `fundraising.retention.donations`; not append-only, but a guard trigger refuses any change to `amount_minor`, `currency`, `fund_id`, `channel` or `received_on` once the state is `received`.
+**`fundraising_donations`**: id prefix `gdn`; realm audience; subject `account_id`, or `contact_email` where there is no account, unlinked rows for staff (`unlinked: 'staff'`: staff find them by search); retention `fundraising.retention.donations`; not append-only, but a guard trigger refuses any change to `amount_minor`, `currency`, `fund_id`, `channel` or `received_on` once the state is `received`.
 
 | Column | Type | Constraints | Class | On erasure | Notes |
 | --- | --- | --- | --- | --- | --- |
@@ -109,7 +109,7 @@ A donation's money record lives in Payments and Finance; this row is what a char
 
 ## Gift Aid declarations
 
-**`fundraising_declarations`**: id prefix `gdc`; realm audience; subject `account_id`, or `contact_email` where there is no account, unlinked rows for staff (redact ability `fundraising.declaration.redact`); retention `fundraising.retention.gift-aid`, counted from the last claimed donation it covers (rule E2); append-only.
+**`fundraising_declarations`**: id prefix `gdc`; realm audience; subject `account_id`, or `contact_email` where there is no account, unlinked rows for staff (`unlinked: 'staff'`: staff find them by search); retention `fundraising.retention.gift-aid`, counted from the last claimed donation it covers (rule E2); append-only.
 
 | Column | Type | Constraints | Class | On erasure | Notes |
 | --- | --- | --- | --- | --- | --- |
@@ -202,7 +202,7 @@ A donation appears on at most one `claim` line across claims that are not cancel
 
 ## Sponsorships
 
-**`fundraising_sponsorships`**: id prefix `gsp`; realm operational; subject `contact_email`, unlinked rows for staff (redact ability `fundraising.sponsorship.redact`); retention `fundraising.retention.sponsorships`, counted from the end of the term; not append-only.
+**`fundraising_sponsorships`**: id prefix `gsp`; realm operational; subject `contact_email`, unlinked rows for staff (`unlinked: 'staff'`: staff find them by search); retention `fundraising.retention.sponsorships`, counted from the end of the term; not append-only.
 
 | Column | Type | Constraints | Class | On erasure | Notes |
 | --- | --- | --- | --- | --- | --- |

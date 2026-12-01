@@ -1,8 +1,8 @@
 // Openings (tab 3, "An opening"): an outlet trades from its first sale until it is closed. Closing
 // voids the sales still open or parked, and is refused while one is waiting for its payment, because
 // that payment may still succeed.
-import { all, first, newId, nowMs, refuse, type UnitView } from '#kit'
-import { operatingDayOf } from '#modules/core'
+import { all, first, newId, nowMs, refuse, useSetting, type UnitView } from '#kit'
+import { notify, operatingDayOf } from '#modules/core'
 
 // The day's performance an opening trades for: the first not yet over, else the last; at the outlet's
 // venue when it has a space. Null on a day with none, as for a social.
@@ -11,21 +11,27 @@ const PERFORMANCE = `(SELECT p.id FROM core_performances p
      AND p.venue_id = coalesce((SELECT c.venue_id FROM bar_outlets t JOIN core_spaces c ON c.id = t.space_id WHERE t.id = ?2), p.venue_id)
    ORDER BY p.ends_at <= ?3, CASE WHEN p.ends_at > ?3 THEN p.starts_at ELSE -p.ends_at END, p.id LIMIT 1)`
 
-/** Starts the outlet's opening in the batch, unless one is already trading: an outlet opens with its first sale or refusal. */
-export async function ensureOpening(unit: UnitView, outletId: string, by: string | null, at: number): Promise<void> {
+/**
+ * Starts the outlet's opening in the batch, unless one is already trading: an outlet opens with its
+ * first sale or refusal. Answers the opening's id, the one trading now or the one this batch starts.
+ */
+export async function ensureOpening(unit: UnitView, outletId: string, by: string | null, at: number): Promise<string> {
+  const trading = await first<{ id: string }>("SELECT id FROM bar_openings WHERE outlet_id = ? AND state = 'open'", outletId)
+  const id = trading?.id ?? newId('bopn')
   unit.add({
     sql: `INSERT INTO bar_openings (id, outlet_id, performance_id, operating_day, state, opened_by, opened_at, created_at, updated_at)
           SELECT ?4, ?2, ${PERFORMANCE}, ?1, 'open', ?5, ?3, ?3, ?3 WHERE NOT EXISTS (SELECT 1 FROM bar_openings WHERE outlet_id = ?2 AND state = 'open')`,
-    params: [await operatingDayOf(at), outletId, at, newId('bopn'), by],
+    params: [await operatingDayOf(at), outletId, at, id, by],
   })
+  return id
 }
 
-export interface OpeningRow { id: string, outletId: string, outlet: string, operatingDay: string, state: 'open' | 'closed', openedAt: number, closedAt: number | null, paidMinor: number, sales: number, waiting: number, unpaid: number }
+export interface OpeningRow { id: string, outletId: string, outlet: string, operatingDay: string, state: 'open' | 'closed', openedAt: number, closedAt: number | null, paidMinor: number, sales: number, waiting: number, unpaid: number, required: number }
 
 /** Openings, newest first: those still trading, then the last fortnight's closed ones. */
 export async function listOpenings(limit = 50): Promise<OpeningRow[]> { // not-policy: a screen's page of openings
   return await all<OpeningRow>(
-    `SELECT o.id, o.outlet_id AS outletId, t.name AS outlet, o.operating_day AS operatingDay, o.state, o.opened_at AS openedAt, o.closed_at AS closedAt,
+    `SELECT o.id, o.outlet_id AS outletId, t.name AS outlet, o.operating_day AS operatingDay, o.state, o.opened_at AS openedAt, o.closed_at AS closedAt, t.sell_requirement IS NOT NULL AS required,
             coalesce((SELECT sum(total_minor) FROM bar_sales WHERE opening_id = o.id AND state = 'paid'), 0) AS paidMinor,
             (SELECT count(*) FROM bar_sales WHERE opening_id = o.id AND state = 'paid') AS sales,
             (SELECT count(*) FROM bar_sales WHERE opening_id = o.id AND state = 'awaiting_payment' AND tab_id IS NULL) AS waiting,
@@ -52,6 +58,32 @@ export async function closeOpening(unit: UnitView, openingId: string, by: string
   }).expect(1, WAITING)
   unit.add({ sql: "UPDATE bar_sales SET state = 'void', voided_at = ?, updated_at = ? WHERE opening_id = ? AND state = 'open'", params: [at, at, openingId] })
   unit.audit({ action: 'state', record: ['bar.opening', openingId], detail: { to: 'closed' } })
+}
+
+// An opening is stale once it is older than bar.openings.close-after and has had no sale for this long (part 3).
+const QUIET_MS = 3_600_000 // not-policy: part 3's fixed quiet hour
+
+export interface StaleOpening { id: string, outlet: string, openedBy: string | null, held: number }
+
+/** Openings left open (BAR-21): `held` when a payment in hand or a floating tab keeps one from closing. */
+export async function staleOpenings(): Promise<StaleOpening[]> {
+  const now = nowMs()
+  const after = await useSetting('bar.openings.close-after') as number
+  return await all<StaleOpening>(
+    `SELECT o.id, t.name AS outlet, o.opened_by AS openedBy,
+            (EXISTS (SELECT 1 FROM bar_sales WHERE opening_id = o.id AND state = 'awaiting_payment' AND tab_id IS NULL)
+              OR EXISTS (SELECT 1 FROM bar_tabs WHERE opening_id = o.id AND kind = 'floating' AND state IN ('open', 'settling'))) AS held
+       FROM bar_openings o JOIN bar_outlets t ON t.id = o.outlet_id
+      WHERE o.state = 'open' AND o.opened_at < ? AND coalesce((SELECT max(updated_at) FROM bar_sales WHERE opening_id = o.id), o.opened_at) < ?
+      ORDER BY o.opened_at, o.id`,
+    now - after * 1000, now - QUIET_MS, // not-policy: seconds to milliseconds
+  )
+}
+
+/** Closes a stale opening as the task, and tells the person who started it. */
+export async function closeStale(unit: UnitView, opening: StaleOpening): Promise<void> {
+  await closeOpening(unit, opening.id, null)
+  if (opening.openedBy) await notify(unit, 'bar.opening-closed', { to: opening.openedBy, variables: { outlet: opening.outlet }, dedupeKey: opening.id, subject: ['bar.opening', opening.id] })
 }
 
 export function refuseUnknown(): never {

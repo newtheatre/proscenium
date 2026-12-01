@@ -138,8 +138,10 @@ differs from the parts above:
 - `invoicing_reminders` records the first send as step `sent` as well as the reminder steps, each
   unique per invoice, so a retried job never sends twice. Only an invoice whose first email went is
   chased; one marked to send by hand waits for a person, who can send it from S2.
-- Reminders run hourly and send once the theatre's local time passes `reminders.send-at`. Core has
-  no closed days yet, so I-33's closed-day rule waits for it.
+- Reminders run hourly and send once the theatre's local time passes `reminders.send-at`. None go
+  while a closure of the whole theatre in Core covers the moment (I-33, from 1 December 2026); a
+  venue's closure or a public holiday stops nothing, so those days send as usual. A day missed is
+  caught up on the next open day, since each step is sent once it is due.
 - Ageing adds a "Not yet due" band before I-34's four. S5's creditors tab follows with bills.
 - `/invoice` joins the reserved address prefixes.
 
@@ -344,8 +346,11 @@ Where the build differs from the parts above:
   entries must reach, and the action `approve`.
 - **Events.** A bill paid in full announces `invoicing.invoice.paid` with its source, as an invoice does.
   `invoicing.invoice.credited` gains `inFull`, true when nothing is left to credit.
-- **Deferred.** `companies.settlement.withdrawn` (Companies part 5) is not built: Companies cannot yet
-  supersede an approved settlement, so there is no draft to withdraw.
+- **Withdrawn (1 December 2026).** When Companies supersedes an approved settlement whose document is
+  not issued yet, it announces `companies.settlement.withdrawn`, and Invoices deletes what it raised
+  from it: a draft invoice, or a raised bill still a draft or waiting for approval (neither has posted
+  anything). Each deletion is audited on the document. An issued invoice or approved bill is left alone,
+  since Companies refuses to supersede once its document is issued; it is credited by a person.
 
 ## As built: a party's standing terms (IE-29)
 
@@ -392,3 +397,14 @@ Where the build differs from the parts above:
 - Either way the credit note gains a `payment` allocation and Debtors is debited; it closes when nothing
   is left. Under cash accounting the VAT report takes each such payment's share of the credit note's
   VAT off, as a payment on an invoice adds its share.
+
+## As built: names in parts 1 to 9 (1 December 2026)
+
+A documentation check found these names in parts 1 to 9 that the build does not have. Parts 3 to 6 now use the built names; the rest stand here.
+
+- Settings: `invoicing.pay-online` is `invoicing.pay.online`. There is no `invoicing.tax.default-code` (see slice 1): a line starts from its party's code, then its owner's, then Finance's `finance.tax.default-code`.
+- Notification types: `invoicing.invoice-sent` is `invoicing.invoice`, and `invoicing.export-ready` is `invoicing.export-scheduled`.
+- Events: there is no `invoicing.invoice.settled`. An invoice or bill that closes with every allocation a payment announces `invoicing.invoice.paid`; one closed by credit or write-off announces `invoicing.invoice.credited` or `invoicing.invoice.written-off` and nothing more. The built payloads name the source as `sourceModule`, `sourceType` and `sourceId` rather than one `source`, and `invoicing.invoice.paid` carries no `direction` or `amountMinor`.
+- Abilities: there is no `invoicing.invoice.redact`. Invoices declare `subject: { account: 'party_account_id', unlinked: 'staff' }`, so staff find a person's unlinked rows by search as for every module (docs/kit/README.md). `invoicing.vat.claim` (slice 5) is added to part 6.
+- Services: there is no `invoicing.raise` service. Fundraising and Companies raise invoices through the point `invoicing.line-owner` and Invoices' own routes (slices 9 and the settlements slice).
+

@@ -202,6 +202,20 @@ export default defineModule({
         },
       },
     }, {
+      id: 'spaces.request-withdrawn',
+      category: 'transactional' as const,
+      side: 'members' as const,
+      channels: ['email' as const, 'inbox' as const],
+      link: '/members/spaces/book',
+      variables: { room: 'text' as const, date: 'text' as const, when: 'text' as const, title: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: 'Your room request has been withdrawn: {{ room }}, {{ date }}',
+          body: 'Your request for **{{ room }}** on {{ date }}, {{ when }}, for {{ title }}, has been withdrawn, because your account no longer has a place on the members\' side.\n\nIf you think this is a mistake, please contact the theatre.',
+          action: 'Book a room',
+        },
+      },
+    }, {
       id: 'spaces.request-new',
       category: 'transactional' as const,
       side: 'members' as const,

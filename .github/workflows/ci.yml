@@ -1,5 +1,5 @@
-# Every pull request and every push to next and main: lint, types, conformance, the three test
-# tiers and a production build. Linux only, the supported system for tests. No secrets are used.
+# Every pull request and push to next and main: lint, types, conformance, tests in four shards, and a
+# build whose browser tests run in four shards. Linux only, the supported system for tests; no secrets.
 name: CI
 
 on:
@@ -7,30 +7,47 @@ on:
   push:
     branches: [next, main]
 
-# A pull request's newer push cancels its older run. Each push to next or main is its own group, so
-# every merge commit gets a full run: a shared group with no cancelling would still drop queued ones.
+# A pull request's newer push cancels its older run. On next or main a running run finishes, and only
+# the newest waiting one is kept: it tests every merge before it, so the queue cannot pile up.
 concurrency:
-  group: ci-${{ github.event_name == 'push' && github.sha || github.ref }}
+  group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
-  check:
-    name: Lint, types and conformance
+  lint:
+    name: Lint
     # Pinned: Playwright's --with-deps names font packages the 26.04 image does not have.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup
+      # ESLint re-reads only files whose content changed since the cached run (the same cache as check:changed).
+      - uses: actions/cache@v4
+        with:
+          path: node_modules/.cache/eslint
+          key: eslint-${{ hashFiles('bun.lock', 'eslint.config.*', 'eslint-suppressions.json') }}-${{ github.sha }}
+          restore-keys: eslint-${{ hashFiles('bun.lock', 'eslint.config.*', 'eslint-suppressions.json') }}-
+      - run: bunx eslint . --pass-on-unpruned-suppressions --cache --cache-location node_modules/.cache/eslint --cache-strategy content
+
+  typecheck:
+    name: Types
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup
+      - run: bun run typecheck
+
+  conformance:
+    name: Conformance, metrics and unused code
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0 # the migration check compares with the newest release tag
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: package.json
-      - run: bun install --frozen-lockfile
-      - run: bun run lint
-      - run: bun run typecheck
+      - uses: ./.github/actions/setup
       - run: bun run check:conformance
       # Import cycles, duplication, type coverage and ignore comments may not get worse than metrics.json.
       - run: bun run metrics
@@ -38,37 +55,94 @@ jobs:
       - run: bun run check:unused
 
   test:
-    name: Unit and integration tests
+    name: Unit and integration tests (${{ matrix.shard }}/4)
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v5
-      - uses: oven-sh/setup-bun@v2
+      - uses: ./.github/actions/setup
+      # Thresholds and the audit ratchet judge the whole run, so they wait for the merged report.
+      - run: >-
+          bunx vitest run --coverage --shard=${{ matrix.shard }}/4 --reporter=default --reporter=blob
+          --coverage.thresholds.lines=0 --coverage.thresholds.functions=0 --coverage.thresholds.branches=0
+      - uses: actions/upload-artifact@v4
         with:
-          bun-version-file: package.json
-      - run: bun install --frozen-lockfile
-      # Coverage may not fall below the thresholds in vitest.config.ts.
-      - run: bun run test:coverage
+          name: vitest-blob-${{ matrix.shard }}
+          path: .vitest/blob
+          include-hidden-files: true
+          retention-days: 1
 
-  browser:
-    name: Build and browser tests
+  coverage:
+    name: Coverage and audit ratchets
+    needs: test
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
-      - uses: oven-sh/setup-bun@v2
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v5
         with:
-          bun-version-file: package.json
-      - run: bun install --frozen-lockfile
-      - run: bunx playwright install --with-deps chromium
+          pattern: vitest-blob-*
+          path: .vitest/blob
+          merge-multiple: true
+      # Coverage may not fall below the thresholds in vitest.config.ts.
+      - run: bunx vitest run --merge-reports --coverage
+
+  build:
+    name: Build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup
       # The interface's browser tests need the gallery fixture module, which only this build includes.
-      - run: bun run build
+      # The gallery build gets more heap than package.json's limit, which Workers Builds keeps.
+      - run: bun run generate && bunx nuxt build
         env:
           PROSCENIUM_GALLERY: '1'
+          NODE_OPTIONS: --max-old-space-size=12288
       # The Worker and browser bundles, compared with metrics.json (5% growth allowed per change).
       - run: bun run metrics worker
-      - run: bunx playwright test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: output
+          # deployConfig: the redirect in .wrangler/deploy is how wrangler finds the build's config.
+          path: |
+            .output
+            .wrangler/deploy
+          include-hidden-files: true
+          retention-days: 1
+
+  browser:
+    name: Browser tests (${{ matrix.shard }}/4)
+    needs: build
+    runs-on: ubuntu-24.04
+    # Chromium and its system packages come ready in Playwright's image (match @playwright/test's
+    # version), rather than from apt on every run, whose mirrors time out.
+    container: mcr.microsoft.com/playwright:v1.63.0-noble
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-container-${{ hashFiles('bun.lock') }}
+          restore-keys: bun-container-
+      - run: npm install --global bun@$(node -p "require('./package.json').packageManager.split('@')[1]")
+      # Only Playwright, axe and wrangler are needed here: no registry, no Nuxt types.
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - uses: actions/download-artifact@v5
+        with:
+          name: output
+      # Each shard has its own Worker and database; files keep their order within a shard.
+      - run: bunx playwright test --shard=${{ matrix.shard }}/4
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: test-results
           retention-days: 7

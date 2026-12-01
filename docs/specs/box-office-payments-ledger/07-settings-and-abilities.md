@@ -65,7 +65,7 @@ On saving, a fresh sign-in follows the setting and not the ability, so each sett
 
 When scanning opens is not a setting here: it is the core's `doors_at` for the performance, which the core defaults from its own setting.
 
-**Rules across settings.** `baskets.hold-for` and `baskets.pay-within` are independent; neither limits the other. Two rules are checked when a setting is saved. `waiting-list.offer-for` must be shorter than `waiting-list.stop-before` plus `sales.close-before`, or an offer could outlive the sale. `checkout.payment-timing` may be `pay-now` or `buyer-chooses` only while an online provider is connected.
+**Rules across settings.** `baskets.hold-for` and `baskets.pay-within` are independent; neither limits the other. Two rules are checked when a setting is saved. `waiting-list.offer-for` must be no longer than `waiting-list.stop-before` plus `sales.close-before`, or an offer could outlive the sale (as built: "shorter than" would refuse the defaults, two hours and two hours plus nothing, so equal is allowed). `checkout.payment-timing` may be `pay-now` or `buyer-chooses` only while an online provider is connected.
 
 ## Settings: payments
 
@@ -129,7 +129,7 @@ A grant on a production covers its performances and so their orders: a visiting 
 | Ability | Acts on | Risk | Owner | Implies | Purpose | Suggested holders |
 | --- | --- | --- | --- | --- | --- | --- |
 | `box-office.order.view` | `box-office.order` | normal | grants | `core.account.find` (Identity's, for search by name or email) | See an order and its tickets | `box-office-staff`; fact `front-of-house.on-shift` |
-| `box-office.order.view-access-note` | `box-office.order` | privileged | grants | `order.view` | Read access needs: the order's copy, the access list for a performance, and a check of the access scheme on a customer's behalf. Declared with audit 'read', and the ability of the purpose box-office.booking | `box-office-manager`, `front-of-house-manager` |
+| `box-office.order.view-access-note` | `box-office.order` | privileged | grants | `order.view` | Read access needs: the order's copy, the access list for a performance, and a check of the access scheme on a customer's behalf. Declared with audit 'read', and the ability of the purpose box-office.booking | `box-office-manager`, `front-of-house-manager` Not built: see part 5, "Access needs", as built (BO-19). |
 | `box-office.order.sell` | `core.performance` | normal |  | `order.view` | Sell at the desk and by phone | `box-office-staff` |
 | `box-office.order.reserve` | `core.performance` | normal |  | `order.view` | Reserve for a customer at the desk or by phone | `box-office-staff` |
 | `box-office.order.take-payment` | `box-office.order` | normal |  | `order.view` | Take payment for a reserved order, and adjust it first | `box-office-staff` |
@@ -189,6 +189,8 @@ The holders are keys of Identity's fifteen preset roles (integration ruling R-03
 ## Facts
 
 These modules declare **no facts**. They rely on one from another module: `front-of-house.on-shift` (holds for an account on a performance during its confirmed shift). A theatre maps `box-office.ticket.admit` and `box-office.order.view` to it, so tonight's stewards can scan tonight's show and nobody needs a standing grant. Because it is a `uses` link, the box office works without it: with Front of house switched off, admission needs an ordinary grant.
+
+The box office tells Front of house where a booking is worked (`front-of-house.worked-at`): at its own performances. So with `box-office.order.view` mapped to on-shift, a steward opens a booking for the performance they work now and no other. The searches that ability opens (the Orders list, the desk's find box, the command palette, a person's Box office tab and what a till payment bought) keep, when the fact allowed them, to the bookings for the performances the steward works now; a person's tab then shows no passes. A grant reaches every booking (0009, Warwick's ruling of 1 December 2026).
 
 ## Secrets and credentials
 

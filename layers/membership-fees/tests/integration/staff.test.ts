@@ -4,7 +4,7 @@
 // membership.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { changeSetting, createUnit, setClock } from '#kit'
-import { deliver, inContext, person, rows } from '../../../../tests/integration/helpers'
+import { deliver, inContext, owner, person, rows } from '../../../../tests/integration/helpers'
 import { world } from '../../../../tests/fixtures/modules/cardco/server/contributions/payments.provider/cardco'
 import { NOV_17, applicant, req } from '../../../membership/tests/integration/stage'
 import { charge, fees, income, membership, paid, pay, ready } from './stage'
@@ -71,6 +71,21 @@ describe('waiving an applicant\'s fee', () => {
     expect(await rows('SELECT note FROM membership_memberships WHERE id = ?', m)).toEqual([{ note: 'Hardship' }])
     expect(await charge(m)).toMatchObject({ state: 'void' })
   })
+
+  it('is refused for the waiver\'s own fee, and not offered to them, unless they are an Owner (MEM-40)', async () => {
+    const id = await paid()
+    const who = await applicant('Waives Their Own')
+    const m = (await req('POST', `/api/membership/schemes/${id}/join`, {}, who)).body.membershipId as string
+    const self = person(['membership-fees.charge.waive', 'membership-fees.payment.take'], { accountId: who.accountId, reassertedAt: NOV_17 })
+    const shown = await fees('GET', `/api/membership-fees/memberships/${m}/charge`, undefined, self)
+    expect(shown.body).toMatchObject({ canWaive: false })
+    const chargeId = shown.body.charge.id as string
+    const refused = await fees('POST', `/api/membership-fees/charges/${chargeId}/waive`, { note: 'Mine' }, self)
+    expect(refused.body.code).toBe('core.access.own-record')
+    expect(await charge(m)).toMatchObject({ state: 'open' })
+    const theOwner = owner(['membership-fees.charge.waive'], { accountId: who.accountId, reassertedAt: NOV_17 })
+    expect((await fees('POST', `/api/membership-fees/charges/${chargeId}/waive`, { note: 'Owner' }, theOwner)).body).toEqual({ membershipState: 'active' })
+  })
 })
 
 describe('refunding a fee', () => {
@@ -95,5 +110,8 @@ describe('refunding a fee', () => {
     expect(await rows('SELECT state, refunded_minor FROM membership_fees_charges WHERE id = ?', chargeId)).toEqual([{ state: 'refunded', refunded_minor: 1000 }])
     expect(await income()).toBe(before + 1000)
     expect(await rows('SELECT state, end_reason FROM membership_memberships WHERE id = ?', m)).toEqual([{ state: 'ended', end_reason: 'refunded' }])
+    // The member is told of each refund once it has gone back.
+    expect(await rows("SELECT account_id, json_extract(payload, '$.amount') AS amount FROM core_notifications WHERE type_key = 'payments.refund-sent' AND account_id = ? ORDER BY amount", who.accountId))
+      .toEqual([{ account_id: who.accountId, amount: '£4.00' }, { account_id: who.accountId, amount: '£6.00' }])
   })
 })

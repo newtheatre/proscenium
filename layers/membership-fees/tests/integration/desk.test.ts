@@ -62,7 +62,8 @@ describe('finding a fee to take', () => {
 describe('taking a fee in the till', () => {
   it('activates the membership when the cash is taken, and posts the fee as income', async () => {
     const a = await applied('Pays At Desk')
-    expect((await till({ chargeId: a.chargeId, expectedAmountMinor: 900 })).body.code).toBe('membership-fees.desk.amount-changed')
+    const changed = (await till({ chargeId: a.chargeId, expectedAmountMinor: 900 })).body
+    expect([changed.code, changed.reason]).toEqual(['membership-fees.desk.amount-changed', 'The fee for this membership is now £10.00, not £9.00.'])
     expect((await till({ chargeId: a.chargeId, expectedAmountMinor: 1000 }, onlooker)).status).toBe(403)
 
     const before = await income()
@@ -77,6 +78,14 @@ describe('taking a fee in the till', () => {
     expect(await rows('SELECT state, channel FROM membership_fees_charges WHERE id = ?', a.chargeId)).toEqual([{ state: 'paid', channel: 'desk' }])
     expect(await income()).toBe(before - 1000)
     expect((await till({ chargeId: a.chargeId, expectedAmountMinor: 1000 })).body.code).toBe('membership-fees.desk.not-waiting')
+  })
+
+  it('is refused for the seller\'s own fee (MEM-40)', async () => {
+    const a = await applied('Sells To Themselves')
+    const self = { ...seller, accountId: a.who.accountId }
+    await commit(unit => openSession(unit.view(), { accountId: self.accountId!, pointLabel: 'Desk', floatMinor: 0 }))
+    expect((await till({ chargeId: a.chargeId, expectedAmountMinor: 1000 }, self)).body.code).toBe('core.access.own-record')
+    expect(await rows('SELECT intent_id FROM membership_fees_charges WHERE id = ?', a.chargeId)).toEqual([{ intent_id: null }])
   })
 
   it('leaves the fee open when the payment is cancelled, to be paid online instead', async () => {

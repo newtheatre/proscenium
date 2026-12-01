@@ -232,14 +232,14 @@ describe("core's settings", () => {
     type Window = { name: string, tabs: { id: string, to: string }[] }
     const window = async (scope: string, actor: ReturnType<typeof person>) => (await (await call(handle, 'GET', `/api/core/settings-window?for=${scope}`, { actor })).json()) as Window
     const everything = person(['core.programme.configure', 'core.identity-settings.manage', 'core.season.manage', 'core.closure.manage', 'core.venue.manage'])
-    // Productions: the programme's settings, seasons, run presets and venues; the calendar: the programme's settings, venues and closures.
-    expect(await window('core.productions', everything)).toEqual({ name: 'core.navigation.groups.programme.label', tabs: [expect.objectContaining({ to: '/admin/modules/core' }), expect.objectContaining({ to: '/admin/modules/core/seasons' }), expect.objectContaining({ to: '/admin/modules/core/run-presets' }), expect.objectContaining({ to: '/admin/modules/core/venues' })] })
+    // Productions: the programme's settings, run presets and venues (seasons are a console list); the calendar: the programme's settings, venues and closures.
+    expect(await window('core.productions', everything)).toEqual({ name: 'core.navigation.groups.programme.label', tabs: [expect.objectContaining({ to: '/admin/modules/core' }), expect.objectContaining({ to: '/admin/modules/core/run-presets' }), expect.objectContaining({ to: '/admin/modules/core/venues' })] })
     expect((await window('core.calendar', everything)).tabs.map(t => t.to)).toEqual(['/admin/modules/core', '/admin/modules/core/venues', '/admin/modules/core/closures'])
     expect((await window('core.people', everything)).tabs.map(t => t.to)).toEqual(['/admin/modules/core/people'])
     // A module that names nowhere shows all its tabs on its own pages, and is named after itself.
     expect(await window('gallery.list', staff())).toEqual({ name: 'gallery.module.name', tabs: [expect.objectContaining({ to: '/admin/modules/gallery' })] })
     // A module id is every tab of that module, for an Admin address opened from the console.
-    expect((await window('core', everything)).tabs.map(t => t.to)).toEqual(['/admin/modules/core', '/admin/modules/core/people', '/admin/modules/core/seasons', '/admin/modules/core/run-presets', '/admin/modules/core/venues', '/admin/modules/core/closures'])
+    expect((await window('core', everything)).tabs.map(t => t.to)).toEqual(['/admin/modules/core', '/admin/modules/core/people', '/admin/modules/core/run-presets', '/admin/modules/core/venues', '/admin/modules/core/closures'])
     expect((await call(handle, 'GET', '/api/core/settings-window?for=nothing.here', { actor: everything })).status).toBe(404)
     // A producer who may change none of it gets no tabs, so the console shows no cog (L39).
     const producer = person(['core.production.create', 'core.production.publish', 'core.performance.schedule'])
@@ -304,7 +304,7 @@ describe('Admin (R-33)', () => {
     expect(advanced.settings.map(s => s.key)).toEqual(expect.arrayContaining(['core.units.set-rows-limit', 'core.rate-limits.sign-in', 'core.delivery.stuck-after']))
     expect(new Set(advanced.settings.map(s => s.page))).toEqual(new Set(['core.advanced']))
     const email = await (await settings('screen=/admin/email', person(['core.sender.manage']))).json() as Settings
-    expect(email.settings.map(s => s.key).sort()).toEqual(['core.notifications.email-footer', 'core.notifications.sending-domain', 'core.notifications.sending-label', 'core.notifications.verified-domain'])
+    expect(email.settings.map(s => s.key).sort()).toEqual(['core.notifications.digest-day', 'core.notifications.digest-time', 'core.notifications.email-footer', 'core.notifications.sending-domain', 'core.notifications.sending-label', 'core.notifications.verified-domain'])
     // The Email screen draws all of them (C-59), so none is left on the Theatre page.
     const theatre = await (await settings('page=core.theatre', person(['core.settings.manage', 'core.sender.manage']))).json() as Settings
     expect(theatre.settings.map(s => s.key).filter(k => k.startsWith('core.notifications.'))).toEqual([])

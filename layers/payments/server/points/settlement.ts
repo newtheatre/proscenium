@@ -31,6 +31,9 @@ export interface Part {
 /** Where a till receipt goes: a person the seller found, or an address they typed. */
 export type Destination = { accountId: string, email?: undefined } | { email: string, accountId?: undefined }
 
+/** Who paid for an owner's record: an account, with the address they booked with if it differs, or an address alone. */
+export type Payer = { accountId: string, address?: string } | { address: string, accountId?: undefined }
+
 /** A link an owner puts on a till receipt, such as to the buyer's tickets. */
 export interface ReceiptLink { label: string, url: string }
 
@@ -69,8 +72,8 @@ export interface Settlement {
    * add. Each receipt has a unit of its own, so this may write as much as one person needs.
    */
   receiptLink?: (unit: UnitView, part: Part, person: ReceiptPerson) => Promise<ReceiptLink | null>
-  /** A refund of this part succeeded: return the entries that undo the income it refunds. */
-  refunded: (unit: UnitView, part: Part, refund: { id: string, amountMinor: number }) => Promise<OwnerEntry[]> | OwnerEntry[]
+  /** A refund of this part succeeded: return the entries that undo the income it refunds. `by` asked for it, or approved it. */
+  refunded: (unit: UnitView, part: Part, refund: { id: string, amountMinor: number, by: string | null }) => Promise<OwnerEntry[]> | OwnerEntry[]
   /**
    * The payment was cancelled, expired or could not be completed: undo what was prepared for this
    * part (seats, stock). Safe to call twice.
@@ -88,6 +91,8 @@ export interface Settlement {
    * alone without it.
    */
   describe?: (record: string) => Promise<OwnerRecord | null> | OwnerRecord | null
+  /** Who paid for the record, to be told when a refund of it succeeds. Null when nobody can be. Reads only. */
+  payer?: (record: string) => Promise<Payer | null> | Payer | null
 }
 
 /** The owner's record behind a part, as money screens name it. */

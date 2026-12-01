@@ -1,11 +1,11 @@
 // Festival control (L1, FE-22, AT-1 to AT-4): every shown column at once, with what is on, inside
 // against capacity from other modules' door counts, and what starts next. Nothing here writes.
-import { all, first, localDate, nowMs, usePoint, useSetting } from '#kit'
+import { all, first, localDate, log, nowMs, usePoint, useSetting } from '#kit'
 import { capacityOf, dayRule, operatingDayAt } from '#modules/core'
 import { festivalById, seasonById } from './festivals'
 import { columnsShown } from './timetable'
 import type { Headcount } from './points/headcount'
-import { nowAndNextOf, tileState } from '../shared/control'
+import { isOnAt, nowAndNextOf, tileState } from '../shared/control'
 import type { ControlTile, ControlView, TileItem } from '../shared/control'
 import { OTHER } from '../shared/timetable'
 
@@ -38,7 +38,7 @@ async function chosen(id: string, today: string): Promise<Chosen | null> {
 
 /** The day's scheduled performances in the festival's shown columns, by space. */
 async function itemsOn(f: Chosen, day: string): Promise<Map<string, TileItem[]>> {
-  const rows = await all<Omit<TileItem, 'dropIn'> & { spaceId: string, dropIn: number }>(`SELECT p.id, p.space_id AS spaceId, pr.title, p.starts_at AS startsAt, p.ends_at AS endsAt, p.shape = 'drop-in' AS dropIn
+  const rows = await all<Omit<TileItem, 'dropIn'> & { spaceId: string, dropIn: number }>(`SELECT p.id, p.space_id AS spaceId, pr.title, p.starts_at AS startsAt, p.ends_at AS endsAt, p.doors_at AS doorsAt, p.shape = 'drop-in' AS dropIn
     FROM core_performances p JOIN core_productions pr ON pr.id = p.production_id
     WHERE pr.season_id = ?1 AND p.operating_day = ?2 AND p.state = 'scheduled'
       AND p.space_id IN (SELECT space_id FROM festival_columns WHERE festival_id = ?3 AND shown = 1)
@@ -48,13 +48,16 @@ async function itemsOn(f: Chosen, day: string): Promise<Map<string, TileItem[]>>
   return by
 }
 
-/** AT-1: inside, summed over every contributor, for each performance; a failing contributor adds nothing. */
-async function insideOf(sources: readonly Headcount[], ids: readonly string[]): Promise<Map<string, number>> {
+/** AT-1: inside, summed over every contributor, for each performance; a failing contributor adds nothing and is logged. */
+async function insideOf(sources: readonly { id: string, value: Headcount }[], ids: readonly string[]): Promise<Map<string, number>> {
   const inside = new Map<string, number>()
   for (let i = 0; i < ids.length; i += CHUNK) {
     const chunk = ids.slice(i, i + CHUNK)
     for (const source of sources) {
-      const counts = await source.counts(chunk).catch(() => ({}) as Awaited<ReturnType<Headcount['counts']>>)
+      const counts = await source.value.counts(chunk).catch((error: unknown) => {
+        log.warn('festival.headcount-failed', { contributor: source.id, error: error instanceof Error ? error.message : String(error) })
+        return {} as Awaited<ReturnType<Headcount['counts']>>
+      })
       for (const [id, figures] of Object.entries(counts)) inside.set(id, (inside.get(id) ?? 0) + figures.inside)
     }
   }
@@ -88,10 +91,10 @@ export async function controlOf(id: string): Promise<ControlView> {
   const base = { readAt: at, refreshMs: Number(refresh) * SECOND, warnAt: Number(warnAt) }
   const f = await chosen(id, today)
   const day = f ? await dayFrom(f, today) : null
-  const sources = (await usePoint<Headcount>('festival.headcount')).map(c => c.value)
+  const sources = await usePoint<Headcount>('festival.headcount')
   if (!f || !day) return { ...base, festival: f && { id: f.id, name: f.name, slug: f.slug }, day: null, running: false, counting: sources.length > 0, tiles: [] }
   const [columns, items] = await Promise.all([columnsShown(f.id), itemsOn(f, day)])
-  const onNow = [...items.values()].flat().filter(i => i.startsAt <= at && at < i.endsAt).map(i => i.id)
+  const onNow = [...items.values()].flat().filter(i => isOnAt(i, at)).map(i => i.id)
   const reading: Reading = { at, warnAt: base.warnAt, counting: sources.length > 0, inside: await insideOf(sources, onNow) }
   const tiles = await Promise.all(columns.filter(c => c.id !== OTHER).map(c => tileOf(c, items.get(c.id) ?? [], reading)))
   return { ...base, festival: { id: f.id, name: f.name, slug: f.slug }, day, running: day === today, counting: reading.counting, tiles }

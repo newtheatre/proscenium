@@ -126,6 +126,14 @@ describe('counts of changed rows', () => {
 })
 
 describe('the interface check', () => {
+  it('sends every print through usePrint, so the printout carries the theatre\'s brand', async () => {
+    const { interfaceProblems } = await import('../../scripts/checks/interface')
+    expect(interfaceProblems('page.vue', 'const print = () => window.print()').map(p => p.line)).toEqual([1])
+    expect(interfaceProblems('page.vue', '  void nextTick(() => window.print())').map(p => p.line)).toEqual([1])
+    expect(interfaceProblems('usePrint.ts', 'window.print()')).toEqual([])
+    expect(interfaceProblems('page.vue', 'const { print } = usePrint(title)')).toEqual([])
+  })
+
   it('flags what the kit replaces, and leaves the kit\'s own components alone', async () => {
     const { interfaceProblems } = await import('../../scripts/checks/interface')
     const source = [
@@ -314,5 +322,17 @@ describe('the deploy button check', () => {
   it('notices a listed name no module needs', () => {
     expect(deployButtonProblems(['CORE_SESSION_KEY'], 'CORE_SESSION_KEY=\nSTRAY=\n', described))
       .toEqual(['.dev.vars.example: STRAY is not a secret any module needs; remove it, or declare it in a module\'s secrets'])
+  })
+})
+
+describe('links taken with url()', () => {
+  it('must limit the scheme on the same line', async () => {
+    const { anySchemeUrls } = await import('../../scripts/checks/source')
+    expect(anySchemeUrls([
+      'linkUrl: z.string().trim().url().max(500),',
+      "videoUrl: z.string().trim().url().startsWith('https://').max(500),",
+      'ref: z.string().url().regex(/^https?:\\/\\//i, \'Paste a web address.\'),',
+      '// a comment about z.string().url()',
+    ].join('\n'))).toEqual([1])
   })
 })

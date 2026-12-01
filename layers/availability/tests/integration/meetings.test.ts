@@ -125,7 +125,7 @@ describe('moving, changing and cancelling (M3, M4, T-AV-24)', () => {
 })
 
 describe('from a decided poll (M1)', () => {
-  it('invites the poll\'s people and links the poll to the meeting', async () => {
+  it('invites the poll\'s people, links the poll to the meeting and makes only one (F9)', async () => {
     const { body: { pollId } } = await req(organiser, 'POST', '/api/availability/polls', { title: 'Read-through', groupIds: ['crews:meet'], accountIds: [], must: [], spaceIds: [], length: 60, slots: [{ date: TUESDAY, start: 1080 }, { date: TUESDAY, start: 1200 }], answersBy: '2026-12-01' })
     const { body: { slots } } = await req(organiser, 'GET', `/api/availability/polls/${pollId}`)
     await req(organiser, 'POST', `/api/availability/polls/${pollId}/decide`, { slotId: slots[1].id })
@@ -133,6 +133,32 @@ describe('from a decided poll (M1)', () => {
     expect(made.body.invited).toBe(2)
     expect((await req(organiser, 'GET', `/api/availability/polls/${pollId}`)).body.poll.meetingId).toBe(made.body.meetingId)
     expect((await req(person(['availability.meeting.arrange']), 'POST', '/api/availability/meetings', meeting({ groupIds: [], findId: pollId }))).status).toBe(404)
+    expect((await req(organiser, 'POST', '/api/availability/meetings', meeting({ title: 'Again', start: 1200, end: 1260, groupIds: [], findId: pollId }))).body.code).toBe('availability.poll.turned')
+    expect(await rows('SELECT count(*) AS n FROM availability_meetings WHERE find_id = ?', pollId)).toEqual([{ n: 1 }])
+  })
+})
+
+describe('review fixes (lane B, A4 and A6)', () => {
+  it('refuses a meeting from a poll still polling', async () => {
+    const { body: { pollId } } = await req(organiser, 'POST', '/api/availability/polls', { title: 'Undecided', groupIds: ['crews:meet'], accountIds: [], must: [], spaceIds: [], length: 60, slots: [{ date: TUESDAY, start: 1080 }, { date: TUESDAY, start: 1200 }], answersBy: '2026-12-01' })
+    const refused = await req(organiser, 'POST', '/api/availability/meetings', meeting({ groupIds: [], findId: pollId }))
+    expect(refused.body.code).toBe('availability.poll.undecided')
+    expect((await req(organiser, 'GET', `/api/availability/polls/${pollId}`)).body.poll.meetingId ?? null).toBe(null)
+  })
+
+  it('corrects the place and notes of a meeting under way, and refuses moving it into the past', async () => {
+    const { body: { meetingId: id } } = await req(organiser, 'POST', '/api/availability/meetings', meeting({ title: 'Under way' }))
+    setClock(at(18) + 10 * 60_000)
+    try {
+      const fixed = await req(organiser, 'PUT', `/api/availability/meetings/${id}`, { title: 'Under way', date: TUESDAY, start: 1080, end: 1170, place: 'Studio', notes: 'Moved rooms', tell: true })
+      expect(fixed.body).toEqual({ moved: false })
+      expect((await req(organiser, 'GET', `/api/availability/meetings/${id}`)).body.meeting).toMatchObject({ place: 'Studio', notes: 'Moved rooms' })
+      const back = await req(organiser, 'PUT', `/api/availability/meetings/${id}`, { title: 'Under way', date: TUESDAY, start: 1020, end: 1170, place: 'Studio', notes: null, tell: false })
+      expect(back.body.code).toBe('availability.meeting.past')
+    }
+    finally {
+      setClock(NOV_24)
+    }
   })
 })
 

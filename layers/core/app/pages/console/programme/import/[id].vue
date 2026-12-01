@@ -7,7 +7,7 @@ const { t } = useT()
 const dates = useDates()
 const route = useRoute()
 const id = computed(() => String(route.params.id))
-const { confirm } = useConfirm()
+const { confirm, confirmTicked } = useConfirm()
 const toast = useToast()
 const { data, status, error, refresh, refusal, working, map, apply, undo } = await useProgrammeImport(id)
 const TONES = { previewed: 'info', applying: 'warning', applied: 'success', undoing: 'warning', undone: 'neutral', failed: 'danger' } as const
@@ -33,8 +33,11 @@ async function onPrimary() {
   if (!i || primary.value?.hint) return
   if (i.state === 'previewed') {
     const consequence = t('core.imports.apply-consequence', { made: i.summary.new, updated: i.summary.updated })
-    if (!await confirm({ verb: t('core.imports.apply'), thing: t('core.imports.this-import'), consequence, button: t('core.imports.apply-button'), tone: 'primary' })) return
-    if (await apply()) toast.add({ title: t('core.imports.applying-toast'), color: 'success' })
+    const request = { verb: t('core.imports.apply'), thing: t('core.imports.this-import'), consequence, button: t('core.imports.apply-button'), tone: 'primary' as const }
+    // Ruling R3: one explicit answer, never ticked for them, covers every production the import makes.
+    const answer = i.summary.new ? await confirmTicked({ ...request, tick: { label: t('core.imports.confirm-none'), ticked: false } }) : await confirm(request) && { ticked: false }
+    if (!answer) return
+    if (await apply(answer.ticked)) toast.add({ title: t('core.imports.applying-toast'), color: 'success' })
     return
   }
   const consequence = t('core.imports.undo-consequence', { productions: i.made.productions, performances: i.made.performances })
@@ -48,7 +51,10 @@ const summary = computed(() => {
   const facts: { label: string, value: string, to?: string }[] = [{ label: t('core.imports.season'), value: i.season.name, to: `/console/programme/productions?seasonId=${i.season.id}` }]
   if (i.collection) facts.push({ label: t('core.imports.collection'), value: i.collection.name })
   if (i.state === 'previewed')
-    return [...facts, ...(['new', 'updated', 'unchanged'] as const).map(k => ({ label: t(`core.imports.facts.${k}`), value: String(i.summary[k]) })), { label: t('core.imports.facts.refused'), value: String(i.summary.refused.length) }]
+    return [
+      ...facts, ...(['new', 'updated', 'unchanged'] as const).map(k => ({ label: t(`core.imports.facts.${k}`), value: String(i.summary[k]) })), { label: t('core.imports.facts.refused'), value: String(i.summary.refused.length) },
+      ...(i.summary.unscheduled ? [{ label: t('core.imports.facts.unscheduled'), value: String(i.summary.unscheduled) }] : []),
+    ]
   return [...facts, { label: t('core.imports.facts.productions'), value: String(i.made.productions) }, { label: t('core.imports.facts.performances'), value: String(i.made.performances) }]
 })
 const tabs = computed(() => [{ id: 'import', label: t('core.imports.tab') }])

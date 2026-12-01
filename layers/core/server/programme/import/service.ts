@@ -150,7 +150,7 @@ export async function previewOf(source: ReadSource, mapping: ImportMapping): Pro
     else if (date.startsAt !== item.startsAt || date.endsAt !== item.endsAt || date.spaceId !== item.spaceId || production?.title !== item.title || (item.description !== null && production?.description !== item.description)) updated++
   }
   return {
-    total: source.items.length + source.refused.length, new: made, updated, unchanged: placed.length - made - updated, skipped,
+    total: source.items.length + source.refused.length + source.unscheduled, new: made, updated, unchanged: placed.length - made - updated, skipped, unscheduled: source.unscheduled,
     refused: refused.sort((a, b) => a.line - b.line), clashes: await clashesOf(placed, spaces),
     rooms: distinct(source.items.map(i => i.room)), categories: distinct(source.items.map(i => i.category)), tracks: distinct(source.items.map(i => i.track)),
   }

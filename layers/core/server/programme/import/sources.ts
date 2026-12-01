@@ -21,7 +21,8 @@ export interface ImportItem {
   people: string[]
 }
 
-export interface ReadSource { items: ImportItem[], refused: { line: number, reason: ItemRefusal }[] }
+/** `unscheduled` counts pretalx sessions with no date yet, which are left out rather than refused (R1). */
+export interface ReadSource { items: ImportItem[], refused: { line: number, reason: ItemRefusal }[], unscheduled: number }
 
 const TITLE_MAX = 200 // not-policy: core_productions' bound on a title
 const SUMMARY_MAX = 300 // not-policy: core_productions' bound on a summary
@@ -36,7 +37,8 @@ export const COLUMNS = {
   date: ['date', 'day'],
   starts: ['starts', 'start', 'start time', 'time', 'from'],
   ends: ['ends', 'end', 'end time', 'until', 'to'],
-  room: ['room', 'space', 'location'],
+  duration: ['duration', 'duration minutes', 'minutes', 'length', 'running time'],
+  room: ['room', 'space', 'location', 'venue'],
   category: ['category', 'type'],
   track: ['track', 'strand', 'collection'],
   summary: ['summary'],
@@ -93,7 +95,7 @@ export function readTime(text: string): string | null {
 
 const clip = (text: string | undefined, max: number) => (text ?? '').trim().slice(0, max) || null
 const names = (text: string | undefined) => (text ?? '').split(/[,;]/).map(n => n.trim()).filter(Boolean)
-const keyOf = (text: string) => text.trim().toLowerCase().replace(/\s+/g, ' ')
+const keyOf = (text: string) => text.trim().toLowerCase().replace(/[\s_]+/g, ' ')
 
 function headings(row: string[]): Partial<Record<Field, number>> {
   const found: Partial<Record<Field, number>> = {}
@@ -103,6 +105,19 @@ function headings(row: string[]): Partial<Record<Field, number>> {
     if (field && found[field] === undefined) found[field] = i
   })
   return found
+}
+
+/** A length as minutes (90) or hours and minutes (1:30), as a festival's own sheet writes it. */
+function readMinutes(text: string): number | null {
+  const m = /^(?:(\d{1,2}):)?(\d{1,4})$/.exec(text.trim()) // not-policy: a duration's digits
+  const minutes = m ? Number(m[1] ?? 0) * HOUR + Number(m[2]) : 0
+  return minutes > 0 ? minutes : null
+}
+
+/** An end time on the start's day, or the next day when it is earlier than the start. */
+function endOf(date: string, starts: string, ends: string, zone: string): number | 'no-such-time' {
+  const endDate = ends <= starts ? new Date(Date.parse(date) + DAY).toISOString().slice(0, 10) : date // not-policy: YYYY-MM-DD
+  return placeLocal(endDate, ends, zone)
 }
 
 interface SheetContext { zone: string, importId: string, at: Partial<Record<Field, number>> }
@@ -116,11 +131,10 @@ function sheetItem(row: string[], line: number, ctx: SheetContext): ImportItem |
   if (!date) return 'bad-date'
   const starts = readTime(cell('starts'))
   const ends = readTime(cell('ends'))
-  if (!starts || !ends) return 'bad-time'
+  const minutes = ends ? null : readMinutes(cell('duration'))
+  if (!starts || (!ends && !minutes)) return 'bad-time'
   const startsAt = placeLocal(date, starts, ctx.zone)
-  // An end earlier in the day than the start is after midnight.
-  const endDate = ends <= starts ? new Date(Date.parse(date) + DAY).toISOString().slice(0, 10) : date // not-policy: YYYY-MM-DD
-  const endsAt = placeLocal(endDate, ends, ctx.zone)
+  const endsAt = ends ? endOf(date, starts, ends, ctx.zone) : typeof startsAt === 'number' ? startsAt + minutes! * MINUTE : startsAt
   if (startsAt === 'no-such-time' || endsAt === 'no-such-time') return 'no-such-time'
   if (endsAt <= startsAt) return 'ends-first'
   const room = cell('room')
@@ -151,14 +165,14 @@ export function readSheet(rows: string[][], zone: string, importId: string): Rea
     seen.add(item.performanceRef)
     items.push(item)
   })
-  return { items, refused }
+  return { items, refused, unscheduled: 0 }
 }
 
 interface PretalxSession {
   code?: string
   guid?: string
   title?: string
-  date?: string
+  date?: string | null
   duration?: string
   room?: string
   type?: string
@@ -169,7 +183,7 @@ interface PretalxSession {
 }
 
 function minutesOf(duration: string | undefined): number | null {
-  const m = /^(\d{1,3}):(\d{2})$/.exec(duration ?? '') // not-policy: a date's or time's digits
+  const m = /^(\d{1,3}):(\d{2})(?::00)?$/.exec(duration ?? '') // not-policy: a date's or time's digits
   return m ? Number(m[1]) * HOUR + Number(m[2]) : null
 }
 
@@ -207,13 +221,15 @@ export function readPretalx(json: unknown): ReadSource & { event: string } {
   const items: ImportItem[] = []
   const refused: ReadSource['refused'] = []
   const seen = new Set<string>()
+  let unscheduled = 0
   sessions.forEach((s, i) => {
     const line = i + 1
+    if ((s.date ?? '') === '') return void unscheduled++
     const item = sessionItem(s, line, event)
     if (typeof item === 'string') return void refused.push({ line, reason: item })
     if (seen.has(item.performanceRef)) return void refused.push({ line, reason: 'repeated' })
     seen.add(item.performanceRef)
     items.push(item)
   })
-  return { event, items, refused }
+  return { event, items, refused, unscheduled }
 }

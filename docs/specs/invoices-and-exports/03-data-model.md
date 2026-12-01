@@ -51,7 +51,7 @@ All ten checked free against Foundations' index (tab 4 of Foundations) and the p
 | `note` | text | 0 to 500 characters | free text | redact | Staff only. Retention: `invoicing.records.keep-for` |
 | `created_at`, `updated_at` | timestamp | not null | internal | keep |  |
 
-****: id prefix `ivc`; realm operational; subject `{ account: 'party_account_id', email: 'bill_to_email' }`, unlinked rows for staff (redact ability `invoicing.invoice.redact`); retention `invoicing.records.keep-for`, counted from the end of the finance year the invoice was issued in; not append-only, but a trigger freezes every column below marked **frozen** once `state` leaves `draft` (rule I-14).
+**`invoicing_invoices`**: id prefix `ivc`; realm operational; subject `{ account: 'party_account_id', email: 'bill_to_email' }`, unlinked rows for staff (`unlinked: 'staff'`: staff find them by search; there is no redact ability); retention `invoicing.records.keep-for`, counted from the end of the finance year the invoice was issued in; not append-only, but a trigger freezes every column below marked **frozen** once `state` leaves `draft` (rule I-14).
 
 | Column | Type | Constraints | Class | On erasure | Notes |
 | --- | --- | --- | --- | --- | --- |

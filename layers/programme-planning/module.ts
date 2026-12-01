@@ -15,9 +15,10 @@ export default defineModule({
   since: '0.1.0',
   stability: 'experimental',
   // Occupancy is the board's one read of a space's time (OC-01); person-busy its read of people's (W7).
-  requires: ['occupancy', 'person-busy'],
-  // The call (PP-08): a form in the season's slot, read through forms' points only. Companies' merges move entries (G5).
-  uses: ['forms', 'companies'],
+  // The call (PP-08) is a form in the season's slot; the board's decisions move its response through forms.
+  requires: ['occupancy', 'person-busy', 'forms'],
+  // Companies' merges move entries (G5).
+  uses: ['companies'],
 
   // Part 6. Every number is a proposed default for the workshops.
   settings: defineSettings('programme-planning', {
@@ -29,7 +30,7 @@ export default defineModule({
     'notices.send': setting.choice({ default: 'automatic', options: ['automatic', 'manual'], change, audience: 'staff' }),
     'notices.gather': setting.duration({ default: '30m', min: '0m', max: '24h', change, audience: 'staff' }),
     'plans.close-after': setting.duration({ default: '1d', min: '0d', max: '90d', change, audience: 'staff' }),
-    'retention.unsuccessful': setting.duration({ default: '730d', min: '182d', max: '2555d', change, audience: 'staff', onChange: 'confirm' }),
+    'retention.unsuccessful': setting.duration({ default: '730d', min: '182d', max: '2555d', change, audience: 'staff', onChange: 'confirm', confirmNotes: '/api/programme-planning/retention/notes' }),
   }),
 
   records: defineRecords('programme-planning', {
@@ -59,6 +60,8 @@ export default defineModule({
   // PP-24: unsuccessful entries past the retention period go, so a shortened period bites within a week.
   tasks: {
     'programme-planning.sweep-unsuccessful': task({ weeklyOn: { day: 'monday', at: '04:20' } }),
+    // U8: a plan closes once its season is over by `plans.close-after`.
+    'programme-planning.close-plans': task({ dailyAt: '04:25' }),
   },
 
   // PP-29: a season's board days from another module, such as a festival's own days.
@@ -109,12 +112,14 @@ export default defineModule({
     ],
     'core.count': [{ id: 'programme-planning.mine', file: 'mine' }],
     'core.merge-handler': [{ id: 'programme-planning.settle-people', file: 'people' }],
+    // E6: an erased applicant's candidates leave the board in the erasure.
+    'core.erasure-handler': [{ id: 'programme-planning.applicants', file: 'applicants' }],
     // C1 to C3: one form per season; forms has no payment, so none can be taken.
     'forms.slot': [{ id: 'programme-planning.call', subject: 'core.season', attach: 'programme-planning.plan.manage', label: 'programme-planning.forms.call.label', limit: 1 }],
     'forms.outcome-action': [{ id: 'programme-planning.make-entry', file: 'make-entry' }, { id: 'programme-planning.accept-entry', file: 'accept-entry' }],
     'forms.template': [{ id: 'programme-planning.call', file: 'call' }, { id: 'programme-planning.festival-call', file: 'festival-call' }],
     // PP-17: a call can ask which offered slots a proposer would like.
-    'forms.source': [{ id: 'programme-planning.offered-slot', file: 'offered-slot' }],
+    'forms.source': [{ id: 'programme-planning.offered-slot', file: 'offered-slot' }, { id: 'programme-planning.collection', file: 'collection' }],
     'core.record-resolver': [
       { id: 'programme-planning.plan', file: 'plan' },
       { id: 'programme-planning.entry', file: 'entry' },
@@ -133,6 +138,8 @@ export default defineModule({
       'core.performance.cancelled': 'performance-changed',
       // N7: an act's place in a host's line-up is part of what it was told.
       'core.line-up.changed': 'performance-changed',
+      // E8: a cancelled production's entry is withdrawn.
+      'core.production.cancelled': 'production-cancelled',
       // PP-11: a proposal declined in review or withdrawn by its proposer leaves the board.
       'forms.response.decided': 'response-decided',
       'forms.response.withdrawn': 'response-withdrawn',

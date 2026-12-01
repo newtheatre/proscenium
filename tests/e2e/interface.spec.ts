@@ -132,6 +132,14 @@ for (const scheme of ['light', 'dark'] as const) {
       await noViolations(page)
     })
 
+    test('a page\'s scrolling body takes keyboard focus, named for the page, so it scrolls with no control in it', async ({ page }) => {
+      await visit(page, '/console/gallery/steps')
+      const body = page.getByRole('region', { name: 'Sample steps' })
+      await expect(body).toHaveAttribute('tabindex', '0')
+      await body.focus()
+      await expect(body).toBeFocused()
+    })
+
     test('the list page: filters in the address, Back restores them, export says what it holds', async ({ page }) => {
       await visit(page, '/console/gallery/list')
       await expect(page.getByRole('heading', { level: 1, name: 'Sample list' })).toBeVisible()

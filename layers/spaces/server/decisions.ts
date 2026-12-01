@@ -4,6 +4,7 @@ import { sql } from 'drizzle-orm'
 import { all, can, first, inAccountScope, nowMs, refuse, useDb, useSetting, wordsFrom, type Actor, type UnitView } from '#kit'
 import { accountLabel, holdersOf, notify } from '#modules/core'
 import { blockersOf, confirmRequest, getBooking, history, moveBooking, requireBookable, requireBooking, type Booking } from './bookings'
+import { bookerFlag, type BookerFlag } from './booker'
 import { bumpForRequest } from './bumping'
 import { releaseReplaced } from './changes'
 import { listBookables } from './setup'
@@ -46,6 +47,7 @@ export interface QueueRow {
   own: boolean
   /** The booker's no-shows and late cancellations in the last 90 days (A3). */
   record: { noShows: number, lateCancels: number }
+  bookerFlag: BookerFlag
 }
 
 interface QueueSql {
@@ -82,12 +84,14 @@ export async function decisionQueue(actor: Actor): Promise<QueueRow[]> {
   const out: QueueRow[] = []
   const names = new Map<string, string>()
   const records = new Map<string, QueueRow['record']>()
+  const flags = new Map<string, BookerFlag>()
   for (const r of rows) {
     const own = r.booked_for === actor.accountId
     if (!own && !(await can(actor, 'spaces.booking.decide', ['spaces.booking', r.id])).allowed) continue
     if (own && !(await can(actor, 'spaces.booking.decide', ['spaces.bookable', r.bookable_id])).allowed) continue
     if (!names.has(r.booked_for)) names.set(r.booked_for, await accountLabel(r.booked_for))
     if (!records.has(r.booked_for)) records.set(r.booked_for, await bookerRecord(r.booked_for, at))
+    if (!flags.has(r.booked_for)) flags.set(r.booked_for, await bookerFlag(r.booked_for))
     const bookable = bookables.get(r.bookable_id)
     out.push({
       id: r.id,
@@ -113,6 +117,7 @@ export async function decisionQueue(actor: Actor): Promise<QueueRow[]> {
       clashes: r.clashes,
       own,
       record: records.get(r.booked_for)!,
+      bookerFlag: flags.get(r.booked_for)!,
     })
   }
   return out
@@ -199,8 +204,8 @@ async function tellBooker(unit: UnitView, booking: Booking, outcome: 'confirmed'
 /** A5: the people who may decide a new request are told of it, never the booker themselves. */
 export async function tellApprovers(unit: UnitView, bookingId: string): Promise<void> {
   const booking = await requireBooking(bookingId)
-  // A series is one request (A7): only its first date tells anyone.
-  if (booking.seriesId && await first('SELECT 1 FROM spaces_bookings WHERE series_id = ? AND starts_at < ? LIMIT 1', booking.seriesId, booking.startsAt)) return
+  // A series is one request (A7): only its first date waiting tells anyone.
+  if (booking.seriesId && await first('SELECT 1 FROM spaces_bookings WHERE series_id = ? AND state = \'requested\' AND starts_at < ? LIMIT 1', booking.seriesId, booking.startsAt)) return
   const to = (await holdersOf('spaces.booking.decide', ['spaces.booking', bookingId])).filter(a => a !== booking.bookedFor)
   if (!to.length) return
   await notify(unit, 'spaces.request-new', { to, variables: await bookingWords(bookingId), dedupeKey: `request:${bookingId}`, subject: ['spaces.booking', bookingId] })

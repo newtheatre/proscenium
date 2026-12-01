@@ -40,7 +40,7 @@ The module `elections` is switchable and requires nothing; it uses Membership, G
 - **More log codes.** Besides part 2's list the log records `nominations-closed`, `official-appointed`, `official-stood-down`, `changed`, `contest-withdrawn`, `accounts-merged`, `nomination-decided`, `paper-entry-finished`, `tally-recorded`, `challenge-dismissed`, `applied` and `ballots-pruned`. So every change E5 asks for, every decision EL-30 lists and every merge that touches an election is an entry. The codes the later slices use are in this first migration.
 - **M1 keeps both register rows.** Reads of the register go through the account scope, so two rows for one person after a merge answer "has voted" and "struck off" correctly without being folded into one. Only a double vote is listed and logged.
 - **`election.run` is of normal risk.** A fact's default abilities may not be privileged, and authority to run an election comes only from the returning officer's fact. Appointing one needs `election.manage`, which is privileged.
-- **Abilities land with their stories.** `register.export`, `ballot.export`, `nomination.view` and `nomination.redact` are declared by the slices that use them, since the conformance check refuses an ability nothing requires.
+- **Abilities land with their stories.** `elections.register.export` and `elections.ballot.export` wait for EL-37 and EL-36 (later); `elections.nomination.view` and `elections.nomination.redact` are not declared, since a nominee reads their own nomination as its owner and the returning officer through `elections.election.run`. The conformance check refuses an ability nothing requires.
 - **A draft's contest is deleted, not withdrawn,** while it has no nominations; once the notice is out a contest is withdrawn until voting opens.
 - **Editing after the notice.** A scheduled election's details can change (logged as `changed`) until nominations open; an election further on refuses with `elections.election.started`. Extending voting (E7) is its own route, below.
 
@@ -308,7 +308,7 @@ The gate's screens use the kit's page types, and every refusal a voter or candid
 | # | Screen | Page | As built |
 | --- | --- | --- | --- |
 | 12 | Elections | `/console/elections` | Title, state, voting window and turnout; New election for managers |
-| 13 | New election | `/console/elections/new`, and `/console/elections/[id]/edit` | One form (`PageForm`): title, notice, the four timetable times in the theatre's zone, and the quorum. A share is typed as a percentage. It saves a draft and opens it |
+| 13 | New election | `/console/elections/new`, and `/console/elections/[id]/edit` | One form (`PageForm`): title, notice, who may vote (EL-19, below), the four timetable times in the theatre's zone, and the quorum. A share is typed as a percentage. It saves a draft and opens it |
 | 14 | Election overview | `/console/elections/[id]` | `PageRecord`: the timetable as a timeline beside the tabs with what happens next, Publish the notice and Extend voting for the returning officer, Change details and Cancel the election (with a reason) for managers |
 | 14a | Contests tab | as 14 | Add, change and withdraw (a draft's are deleted) a seat contest or a motion |
 | 14b | Nominations tab | as 14 | Grouped by seat contest; Valid, and Reject with the reason inline |
@@ -424,3 +424,26 @@ An election counts in the period its voting closes in, from voting onwards; draf
 
 - **Committee year needs the year end.** The `committee-year` key is the first day of the committee year the voting closed in (`committeeYearKey` from the kit, from `core.organisation.year-end`). While the theatre has not set its year end, a question by committee year answers unsupported. Month and election stay on offer as well.
 - **No scope.** The figures are the whole theatre's; a scoped question answers unsupported.
+
+## Privacy notice lines, 1 December 2026
+
+Elections contributes three lines to `core.privacy-record` (part 5): the register (whether a person voted and by which channel, never what they voted for; kept for `elections.retention.register`), nominations and their supporters, statements and photos (kept for `elections.retention.manifestos`, those elected staying as the theatre's history), and ballots, which name nobody (kept for `elections.retention.ballots`). The three retention settings are now public and quotable, so the notice shows their live values. `tests/integration/erasure.test.ts` reads the lines from the notice's table.
+
+## Who may vote (EL-19, E4), 1 December 2026
+
+- **The form.** Screen 13 has a part "Who may vote", whose requirements start from `elections.defaults.electorate` for a new election and from the election's own for one being changed. A person must meet every one. It can change while the details can (E5).
+- **What is offered.** `GET /api/elections/electorate-options` (`elections.election.manage`, with `?id=` for an election's stored references) offers the facts whose holders can be counted, of modules switched on and not about one record, then every option of the `core.requirement` sources switched on, with the default. Seat booking schemes (`core.access-scheme`) are left out, since they are about tickets.
+- **Publishing** checks E4 as before: every reference resolves (`elections.election.electorate-unknown`), and one is a fact whose holders can be counted (`elections.election.electorate-uncountable`), named on the field.
+- **The kit.** `PageForm` gained a `requirements` field kind for this, drawn with `FieldRequirements`.
+
+`tests/integration/timetable.test.ts` ("who may vote") covers the options and the publishing checks.
+
+## Names and stories checked against the build, 1 December 2026
+
+From the documentation correctness pass; parts 3, 5 and 6 were corrected to match.
+
+- **Events.** Results are announced per election, `elections.election.declared` and `elections.election.final`, each with `electionId` only. There is no `elections.nomination.decided` (the log records `nomination-decided` and the notices are `elections.nomination-valid` and `elections.nomination-rejected`) and no `elections.result.voided`. Elections listens for nothing: the by-election card that would hear `governance.post.vacant` is EL-35, later.
+- **Jobs.** Only `elections.send-notices`. Those entitled at close are counted in the clock's unit that closes voting, which writes `eligible_at_close` (no `elections.count-entitled`), and a count runs in the request from the Count tab (no `elections.count-contest`).
+- **Tasks.** Pruning is `elections.prune-elections`, one election per unit (no `elections.prune-ballots`).
+- **Realtime.** No `core.realtime` channel for turnout; see "No push for turnout yet" above.
+- **EL-24 (quorum)** is built: `quorate` in `server/results.ts` checks turnout against a count or a share of `eligible_at_close`, and an inquorate election leaves seats unfilled and motions not carried (part 4, C6; "Declaring and final results" above), and a quorum is set on the election form.

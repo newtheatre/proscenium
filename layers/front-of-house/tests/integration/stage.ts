@@ -268,7 +268,7 @@ export async function performance(): Promise<Made> {
   return { id: made.body.id, startsAt, endsAt: row!.ends_at, venueId: venue.body.venueId, spaceId: venue.body.spaceId }
 }
 
-export async function duty(name: string, options: { isLead?: boolean, requirements?: string[] } = {}): Promise<string> {
+export async function duty(name: string, options: { isLead?: boolean, sellsAlcohol?: boolean, requirements?: string[] } = {}): Promise<string> {
   const made = await req('POST', '/api/front-of-house/duties', { name: `${name} ${++dutyCount}`, callBeforeMinutes: 60, stayAfterMinutes: 30, ...options })
   expect(made.status, JSON.stringify(made.body)).toBe(200)
   return made.body.dutyId

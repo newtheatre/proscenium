@@ -104,6 +104,8 @@ export interface PublicProduction {
   venues: PublicVenueSummary[]
   /** What it is sold at, while it has dates to come; null where nothing prices it. */
   price: PriceSummary | null
+  /** Free, with nothing to book: a date with no booking action says "just turn up". */
+  freeTurnUp: boolean
 }
 
 export interface PublicProductionOptions {
@@ -138,6 +140,7 @@ interface ProductionRow {
   running_minutes: number | null
   interval_count: number
   external_booking_url: string | null
+  free_turn_up: number
   latecomers: string | null
   state: 'published' | 'cancelled'
 }
@@ -172,7 +175,7 @@ const PRODUCTION = `SELECT p.id, p.slug, p.title, p.subtitle, p.summary, p.descr
     c.id AS category_id, c.slug AS category_slug, c.label AS category_label,
     s.id AS season_id, s.slug AS season_slug, s.name AS season_name,
     p.company_name, p.age_min, p.age_restricted, p.effects_confirmed_none, p.advisories_confirmed_none, p.content_note, p.running_minutes, p.interval_count,
-    p.external_booking_url, p.latecomers, p.state
+    p.external_booking_url, p.free_turn_up, p.latecomers, p.state
   FROM core_productions p
   LEFT JOIN core_terms c ON c.id = p.category_term_id
   LEFT JOIN core_seasons s ON s.id = p.season_id AND s.state IN ('published', 'archived')
@@ -211,6 +214,7 @@ export async function publicProduction(slug: string, options: PublicProductionOp
     contentNote: row.content_note,
     runningMinutes: row.running_minutes,
     intervalCount: row.interval_count,
+    freeTurnUp: !!row.free_turn_up,
     latecomers: latecomerRule(row.latecomers, await useSetting('core.visiting.latecomers') as string, row.interval_count),
     state: row.state,
     past: isPast(row.state, performances, now),
@@ -253,6 +257,8 @@ export interface WhatsOnOptions {
   category?: string
   /** A published or archived season's slug. */
   season?: string
+  /** A published or archived collection's slug. */
+  collection?: string
   /** A venue's slug: only dates there count. */
   venue?: string
   /** YYYY-MM in the theatre's time zone: only dates starting that month count. */
@@ -265,6 +271,8 @@ export interface WhatsOnOptions {
 export interface WhatsOnFilters {
   categories: PublicTerm[]
   seasons: { id: string, slug: string, name: string }[]
+  /** Published collections, in their console order. */
+  collections: { id: string, slug: string, name: string }[]
   venues: { id: string, slug: string, name: string }[]
   /** YYYY-MM, soonest first, in the theatre's time zone; empty until the time zone is set. */
   months: string[]
@@ -281,7 +289,7 @@ const UPCOMING = `FROM core_productions p
 
 /**
  * What's on (C-38): published, listed productions with a scheduled performance still to come,
- * soonest first, narrowed by category, season, venue or month (the screen's filters, and the
+ * soonest first, narrowed by category, season, collection, venue or month (the screen's filters, and the
  * whats-on content component's). Unlisted productions keep their page but stay out of lists and feeds.
  */
 export async function currentProductions(options: WhatsOnOptions = {}): Promise<PublicListing[]> {
@@ -289,6 +297,10 @@ export async function currentProductions(options: WhatsOnOptions = {}): Promise<
   const conditions: [string, unknown[]][] = []
   if (options.category) conditions.push(['c.slug = ?', [options.category]])
   if (options.season) conditions.push(['s.slug = ?', [options.season]])
+  if (options.collection) {
+    conditions.push([`p.id IN (SELECT cp.production_id FROM core_collection_productions cp JOIN core_collections k ON k.id = cp.collection_id
+      WHERE k.slug = ? AND k.state IN ('published', 'archived'))`, [options.collection]])
+  }
   if (options.venue) conditions.push(['v.slug = ?', [options.venue]])
   if (options.month) {
     const zone = await theatreTimeZone()
@@ -335,6 +347,14 @@ export async function whatsOnFilters(options: { now?: number } = {}): Promise<Wh
        ${UPCOMING}`,
     now,
   )
+  // Only published collections are offered; an archived one still narrows a link already made.
+  const collections = await all<{ id: string, slug: string, name: string }>(
+    `SELECT k.id, k.slug, k.name FROM core_collections k
+      WHERE k.state = 'published' AND EXISTS (SELECT 1 FROM core_collection_productions cp WHERE cp.collection_id = k.id
+        AND cp.production_id IN (SELECT p.id ${UPCOMING}))
+      ORDER BY k.sort, lower(k.name)`,
+    now,
+  )
   const zone = await useSetting('core.locale.time-zone') as string | null
   const categories = new Map<string, PublicTerm & { sort: number }>()
   const seasons = new Map<string, { id: string, slug: string, name: string, startsOn: string }>()
@@ -349,6 +369,7 @@ export async function whatsOnFilters(options: { now?: number } = {}): Promise<Wh
   return {
     categories: [...categories.values()].sort((a, b) => a.sort - b.sort || a.label.localeCompare(b.label)).map(({ sort: _, ...c }) => c),
     seasons: [...seasons.values()].sort((a, b) => a.startsOn.localeCompare(b.startsOn)).map(({ startsOn: _, ...s }) => s),
+    collections,
     venues: [...venues.values()].sort((a, b) => a.name.localeCompare(b.name)),
     months: [...months].sort(),
   }

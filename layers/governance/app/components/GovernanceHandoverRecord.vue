@@ -1,5 +1,5 @@
-<!-- Handover pack (screens, "Handover pack"): the checklist, the outgoing holder's notes, the post's
-     documents and the sections other modules give, in the console or from Your posts. -->
+<!-- Handover pack (screens, "Handover pack"): the checklist, the outgoing holder's notes and files, the
+     post's documents and the sections other modules give, in the console or from Your posts. -->
 <script setup lang="ts">
 import type { PackDetail } from '../../server/handover/detail'
 
@@ -73,6 +73,13 @@ function act() {
               :busy="pack.busy.value"
               @save="pack.saveNote"
               @remove="pack.removeNote"
+            />
+            <GovernanceHandoverAttachments
+              :files="d.attachments"
+              :can-write="d.access.write"
+              :busy="pack.busy.value || pack.uploading.value"
+              @add="pack.attach"
+              @remove="pack.removeAttachment"
             />
             <GovernanceHandoverSections
               :documents="d.documents"

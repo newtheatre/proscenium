@@ -212,7 +212,7 @@ Payloads are ids only. Every event about a membership or a charge is `internal: 
 | `membership.expire-applications` | task, daily | Rule J5 |
 | `membership.sweep-lists` | task, daily | Deletes entries of lists past `valid_until` |
 | `membership.load-list` | job, bulk lane | Reads an uploaded file, hashes each row, replaces the list's entries keeping the id of every entry whose reference is unchanged, deletes the file. Written set-wise |
-| `membership.build-export` | job, bulk lane | The members export, stored through Files |
+| `membership.export-members` | job, bulk lane | The members export, stored through Files |
 
 All are safe to run twice: each is a guarded update or records what it has done on the row.
 
