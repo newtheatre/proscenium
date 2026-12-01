@@ -287,3 +287,8 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 
 - **Where.** Admin > Modules > Funds lists, under each fund, the conditions of every grant credited to it that is awarded or closed: the funder, the application's title and the conditions as written, newest decision first. Whoever manages funds sees them there; a closed grant's conditions stay, since its money may still be being spent.
 - **Reading.** `GET /api/fundraising/funds` gives each fund `conditions: [{ grantId, title, funderName, conditions }]`, empty when none.
+
+## Campaign managers for one production: part 7 (1 December 2026)
+
+- **The grant.** A campaign tied to a show has its production as its parent record, so a grant of `fundraising.campaign.manage` on a production covers that production's campaigns and nothing else. A site-wide or module grant covers every campaign, as before.
+- **What it allows.** Such a manager sees only those campaigns in Console > Money > Campaigns, opens and changes them, and sees the production's Fundraising tab. A new campaign, or moving one to another show, needs the ability on that production; a campaign tied to no show needs it site-wide. Choosing the checkout campaign stays with `fundraising.settings.manage`, and campaign search stays site-wide.
