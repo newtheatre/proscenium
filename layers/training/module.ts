@@ -172,6 +172,8 @@ export default defineModule({
     'core.practice-opener': [{ id: 'training' }],
     // C-70: sessions the person has a place on or trains, in their one calendar feed.
     'core.calendar-feed': [{ id: 'training.sessions', file: 'sessions', from: ['training_courses.title', 'core_spaces.name', 'core_venues.name'] }],
+    // TR-42: "Create a quiz" in the step editor starts from this template.
+    'forms.template': [{ id: 'training.quiz', file: 'quiz' }],
     // A marked form on a course, for its quiz steps (Q1).
     'forms.slot': [
       { id: 'training.quiz', subject: 'training.course', attach: 'training.course.manage', label: 'training.forms.quiz.label' },
@@ -354,12 +356,17 @@ export default defineModule({
       ability: 'training.record.view',
       order: 20,
     }],
+    // TR-07: My account's Training section, for anyone who has held a training record.
+    'core.account-section': [
+      { id: 'training.mine', target: 'account' as const, side: 'members' as const, ability: 'training.course.view', component: 'TrainingMine', order: 37, to: '/members/training/mine', icon: 'i-lucide-graduation-cap', count: 'training.records-held', hideEmpty: true },
+    ],
     'core.record-tab': [{ id: 'training.account', record: 'core.account', ability: 'training.record.view', component: 'TrainingAccountTab', order: 40 }],
     'core.count': [
       { id: 'training.sessions-unmarked', file: 'sessions-unmarked' },
       { id: 'training.evidence-waiting', file: 'evidence-waiting' },
       { id: 'training.lapsing-soon', file: 'lapsing-soon' },
       { id: 'training.members-home', file: 'members-home' },
+      { id: 'training.records-held', file: 'records-held' },
       { id: 'training.teaching-waiting', file: 'teaching-waiting' },
     ],
     // Part 5, "Home cards": each is absent while its count is nought.

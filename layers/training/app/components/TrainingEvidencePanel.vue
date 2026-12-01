@@ -1,8 +1,9 @@
 <!-- M6 Add a certificate and M12 Declare experience (training-records part 5; amended part 5): a
      panel over the course. Fields the step forbids are absent; a step that lists recognised
-     qualifications offers them first, with "Something else" only where it is allowed. -->
+     qualifications offers them first, with "Something else" only where it is allowed. A declaration
+     whose step has its own questions asks them below, and their last button sends it all (E5). -->
 <script setup lang="ts">
-import type { EvidenceStep } from '../composables/useEvidenceForm'
+import type { DeclarationAnswers, EvidenceStep } from '../composables/useEvidenceForm'
 
 const props = defineProps<{ courseId: string, step: EvidenceStep | null }>()
 const emit = defineEmits<{ close: [], sent: [] }>()
@@ -12,21 +13,33 @@ const { toRefusal, fieldErrors } = useRefusal()
 const toast = useToast()
 const formEl = useFormRef('formEl')
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
-const { form, certificate, qualificationItems, issuers, shows, check, send } = useEvidenceForm(toRef(props, 'courseId'), toRef(props, 'step'))
+const { form, certificate, qualificationItems, issuers, shows, check, send, asks, questions, questionsFailed } = useEvidenceForm(toRef(props, 'courseId'), toRef(props, 'step'))
+const answers = ref<DeclarationAnswers>({})
 const today = computed(() => toLocal(Date.now()).slice(0, 10)) // not-policy: the length of a date
-watch(() => props.step, () => { refusal.value = null })
+watch(() => props.step, () => {
+  refusal.value = null
+  answers.value = {}
+})
 
-async function submit() {
+async function submit(given?: DeclarationAnswers): Promise<boolean> {
   refusal.value = null
   try {
-    await send()
+    await send(given)
     toast.add({ title: t(certificate.value ? 'training.evidence.sent-certificate' : 'training.evidence.sent-declaration'), color: 'success' })
     emit('sent')
+    return true
   }
   catch (e) {
     refusal.value = toRefusal(e)
     formEl.value?.setErrors(fieldErrors(refusal.value))
+    return false
   }
+}
+/** The fields above the questions, checked with each of their Continues. */
+function fieldsGiven(): boolean {
+  const errors = check()
+  formEl.value?.setErrors(errors)
+  return !errors.length
 }
 </script>
 
@@ -45,7 +58,7 @@ async function submit() {
         :validate="check"
         class="space-y-4"
         novalidate
-        @submit="submit"
+        @submit="submit()"
       >
         <RefusalNotice :refusal="refusal" />
         <template v-if="certificate">
@@ -198,8 +211,18 @@ async function submit() {
           />
         </UFormField>
       </UForm>
+      <TrainingEvidenceQuestions
+        v-model="answers"
+        :questions="questions"
+        :failed="questionsFailed"
+        :send="submit"
+        :check="fieldsGiven"
+      />
     </template>
-    <template #footer>
+    <template
+      v-if="!asks"
+      #footer
+    >
       <UButton
         type="submit"
         form="training-evidence"

@@ -1,6 +1,12 @@
 // M6 and M12's form (E1 to E4, E7): the fields a certificate or declaration step asks for, the file
-// uploaded first under its own evidence id, and a short wait while core checks the file.
+// uploaded first under its own evidence id, and a short wait while core checks the file. A
+// declaration whose step has its own questions asks them too (E5), and sends the answers with it.
+import type { FormsFill } from '#components'
 import type { StepAction } from '../../server/learner'
+
+type FillProps = InstanceType<typeof FormsFill>['$props']
+export type DeclarationAnswers = NonNullable<FillProps['modelValue']>
+export interface DeclarationQuestions { definition: FillProps['definition'], today: string }
 
 export type EvidenceStep = { id: string, title: string, action: Extract<StepAction, { kind: 'certificate' | 'declaration' }> }
 
@@ -30,6 +36,21 @@ export function useEvidenceForm(courseId: Ref<string>, step: Ref<EvidenceStep | 
   // With one qualification and nothing else on offer, it is already chosen.
   watch(step, () => Object.assign(form, blank(), qualificationItems.value.length === 1 ? { qualification: qualificationItems.value[0]!.value } : {}), { immediate: true })
 
+  const questions = ref<DeclarationQuestions | null>(null)
+  const questionsFailed = ref(false)
+  const asks = computed(() => step.value?.action.kind === 'declaration' && step.value.action.hasQuestions)
+  watch(step, async (now) => {
+    questions.value = null
+    questionsFailed.value = false
+    if (!now || !asks.value) return
+    try {
+      questions.value = await $api<DeclarationQuestions>(`/api/training/courses/${encodeURIComponent(courseId.value)}/steps/${encodeURIComponent(now.id)}/declaration`)
+    }
+    catch {
+      questionsFailed.value = true
+    }
+  }, { immediate: true })
+
   const check = () => needs({
     ...(certificate.value
       ? {
@@ -49,17 +70,23 @@ export function useEvidenceForm(courseId: Ref<string>, step: Ref<EvidenceStep | 
   }
 
   const text = (v: string) => v.trim() || null
-  /** Sends the evidence; a file still being checked is asked about again a few times before the refusal stands. */
-  async function send(): Promise<void> {
-    const file = form.file ? await upload(form.file) : null
+  /** What is sent: the step, the file, the fields its kind asks for and any answers to its own questions. */
+  function bodyOf(file: { evidenceId: string, fileId: string } | null, answers?: DeclarationAnswers) {
     const qualification = form.qualification === OTHER || !listed.value.length ? text(form.otherQualification) : form.qualification
-    const body = {
+    return {
       stepId: step.value!.id,
       ...(file ?? {}),
       ...(certificate.value
         ? { qualification, issuer: text(form.issuer), issuedOn: form.issuedOn, expiresOn: form.expiresOn || null, reference: text(form.reference) }
         : { statement: text(form.statement), organisation: text(form.organisation), doneFrom: form.doneFrom || null, doneTo: form.doneTo || null, linkUrl: text(form.linkUrl), referee: text(form.referee) }),
+      ...(answers ? { answers } : {}),
     }
+  }
+
+  /** Sends the evidence; a file still being checked is asked about again a few times before the refusal stands. */
+  async function send(answers?: DeclarationAnswers): Promise<void> {
+    const file = form.file ? await upload(form.file) : null
+    const body = bodyOf(file, answers)
     for (let tries = 1; ; tries++) {
       try {
         await act(`/api/training/courses/${encodeURIComponent(courseId.value)}/evidence`, { method: 'POST', body })
@@ -73,5 +100,5 @@ export function useEvidenceForm(courseId: Ref<string>, step: Ref<EvidenceStep | 
     }
   }
 
-  return { form, certificate, qualificationItems, issuers, shows, check, send }
+  return { form, certificate, qualificationItems, issuers, shows, check, send, asks, questions, questionsFailed }
 }
