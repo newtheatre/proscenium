@@ -30,7 +30,7 @@
   "core.imports.season": "Season",
   "core.imports.season-needed": "Choose a season.",
   "core.imports.collection": "Collection",
-  "core.imports.collection-help": "For a festival: every production it makes joins this collection too.",
+  "core.imports.collection-help": "Optional. Every production it makes also joins this collection, such as one strand of a festival. They always join the season above.",
   "core.imports.no-collection": "None",
   "core.imports.no-category": "No category",
   "core.imports.read": "Read it",

@@ -34,8 +34,8 @@ const LATEST = sql`training_records.status != 'superseded' AND (${DETACHED} OR N
 const PERSON = sql<string>`coalesce((SELECT coalesce(a.merged_into_id, a.id) FROM core_accounts a WHERE a.id = training_records.account_id), training_records.account_id)`
 const NAME = sql<string | null>`(SELECT s.name FROM core_accounts a JOIN core_accounts s ON s.id = coalesce(a.merged_into_id, a.id) WHERE a.id = training_records.account_id)`
 
-/** One page of K5. `found` is Identity's subquery of the accounts a person search matched. */
-export async function recordRows(read: CourseRead, found?: SQL) {
+/** One page of K5. `found` is Identity's subquery of the accounts a person search matched; filtered by a competency, each row names the way it is held through (R11). */
+export async function recordRows(read: CourseRead, found?: SQL, competencyId?: string) {
   const where = and(read.where(), LATEST, found ? sql`${records.accountId} IN (${found})` : undefined)
   const db = useDb()
   const rows = await db.select({
@@ -52,7 +52,8 @@ export async function recordRows(read: CourseRead, found?: SQL) {
   const [{ n: total }] = await db.select({ n: count() }).from(records).innerJoin(courses, eq(courses.id, records.courseId)).where(where) as [{ n: number }]
   const at = nowMs()
   const warn = await warnBefore()
-  return { rows: rows.map(({ status, cutReason, ...r }) => ({ ...r, standing: rowStanding({ status, cutReason, expiresAt: r.expiresAt }, at, warn) })), total }
+  const through = competencyId ? new Map((await verdicts([...new Set(rows.map(r => r.personId))], [competencyId], at)).map(v => [v.account, v.met ? v.heldBy : null])) : null
+  return { rows: rows.map(({ status, cutReason, ...r }) => ({ ...r, standing: rowStanding({ status, cutReason, expiresAt: r.expiresAt }, at, warn), heldThrough: through?.get(r.personId) ?? null })), total }
 }
 
 /** What K5's filters choose from: courses that have records, and active competencies. */

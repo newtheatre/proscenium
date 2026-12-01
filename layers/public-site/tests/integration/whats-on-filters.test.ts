@@ -1,5 +1,5 @@
 // Filtering what's on (C-38, the screen's filters and the whats-on content component's props): by
-// category, season, venue and month in the theatre's time zone, at most `limit`, and the choices on
+// category, season, collection, venue and month in the theatre's time zone, at most `limit`, and the choices on
 // offer drawn only from what is on now. A filter that is not well formed is ignored.
 import { beforeEach, describe, expect, it } from 'vitest'
 import createProduction from '../../../core/server/api/core/productions/index.post'
@@ -10,6 +10,9 @@ import schedule from '../../../core/server/api/core/performances/[id]/schedule.p
 import createVenue from '../../../core/server/api/core/venues/index.post'
 import createSeason from '../../../core/server/api/core/seasons/index.post'
 import seasonState from '../../../core/server/api/core/seasons/[id]/state.post'
+import createCollection from '../../../core/server/api/core/collections/index.post'
+import addToCollection from '../../../core/server/api/core/collections/[id]/productions.post'
+import collectionState from '../../../core/server/api/core/collections/[id]/state.post'
 import listProductions from '../../server/api/public-site/productions/index.get'
 import readFilters from '../../server/api/public-site/whats-on-filters.get'
 import { changeSetting, createUnit } from '#kit'
@@ -28,10 +31,13 @@ const handle = server({
   'POST /api/core/venues': createVenue,
   'POST /api/core/seasons': createSeason,
   'POST /api/core/seasons/:id/state': seasonState,
+  'POST /api/core/collections': createCollection,
+  'POST /api/core/collections/:id/productions': addToCollection,
+  'POST /api/core/collections/:id/state': collectionState,
   'GET /api/public-site/productions': listProductions,
   'GET /api/public-site/whats-on-filters': readFilters,
 })
-const admin = person(['core.production.create', 'core.production.edit', 'core.production.publish', 'core.performance.schedule', 'core.venue.manage', 'core.season.manage'])
+const admin = person(['core.production.create', 'core.production.edit', 'core.production.publish', 'core.performance.schedule', 'core.venue.manage', 'core.season.manage', 'core.collection.manage'])
 
 async function req<T = any>(method: string, path: string, body?: object, actor: ReturnType<typeof person> | undefined = admin): Promise<{ status: number, body: T }> {
   const r = await call(handle, method, path, { actor, body })
@@ -57,6 +63,13 @@ async function season(name: string, state: 'draft' | 'published'): Promise<{ id:
   expect(status, JSON.stringify(body)).toBe(200)
   if (state === 'published') expect((await req('POST', `/api/core/seasons/${body.id}/state`, { to: 'published' })).status).toBe(200)
   return { id: body.id, slug: (await rows<{ slug: string }>('SELECT slug FROM core_seasons WHERE id = ?', body.id))[0]!.slug }
+}
+async function collection(name: string, members: string[], state: 'draft' | 'published'): Promise<string> {
+  const { status, body } = await req('POST', '/api/core/collections', { name, colour: '#1d4ed8', seasonId: null })
+  expect(status, JSON.stringify(body)).toBe(200)
+  expect((await req('POST', `/api/core/collections/${body.id}/productions`, { productionIds: members })).status).toBe(200)
+  if (state === 'published') expect((await req('POST', `/api/core/collections/${body.id}/state`, { to: 'published' })).status).toBe(200)
+  return (await rows<{ slug: string }>('SELECT slug FROM core_collections WHERE id = ?', body.id))[0]!.slug
 }
 async function show(title: string, options: { category?: string, seasonId?: string } = {}): Promise<string> {
   const { body } = await req('POST', '/api/core/productions', { title, kind: 'own' })
@@ -105,6 +118,19 @@ describe('filtering what\'s on', () => {
     expect(atStudio.find((p: { id: string }) => p.id === play)).toMatchObject({ nextStartsAt: Date.parse('2029-04-10T18:30:00Z'), venues: ['The Studio'] })
   })
 
+  it('narrows by a published collection, and a draft one narrows to nothing', async () => {
+    const at = await venue('The Strand House')
+    const short = await show('A Studio Short')
+    await date(short, at, '2029-02-10T19:30:00Z')
+    const other = await show('Not A Short')
+    await date(other, at, '2029-02-11T19:30:00Z')
+    const shorts = await collection('Studio shorts', [short], 'published')
+    const secret = await collection('Secret strand', [other], 'draft')
+
+    expect(await listed(`?collection=${shorts}`, [short, other])).toEqual([short])
+    expect(await listed(`?collection=${secret}`, [short, other])).toEqual([])
+  })
+
   it('counts a month in the theatre\'s time zone', async () => {
     const at = await venue('The Late House')
     // 00:30 on 1 May in London is still 30 April in UTC.
@@ -129,6 +155,20 @@ describe('filtering what\'s on', () => {
 })
 
 describe('the choices on offer', () => {
+  it('offers only the published collections that something on now is in', async () => {
+    const at = await venue('The Offered Strand House')
+    const play = await show('A Collected Play')
+    await date(play, at, '2029-03-12T19:30:00Z')
+    const offered = await collection('Offered strand', [play], 'published')
+    const unoffered = await collection('Unoffered strand', [play], 'draft')
+
+    const { body } = await req('GET', '/api/public-site/whats-on-filters', undefined, undefined)
+    const slugs = body.collections.map((c: { slug: string }) => c.slug)
+    expect(slugs).toContain(offered)
+    expect(slugs).not.toContain(unoffered)
+    expect(body.collections.find((c: { slug: string }) => c.slug === offered)).toMatchObject({ name: 'Offered strand' })
+  })
+
   it('offers only the categories, public seasons, venues and months that something on now has', async () => {
     const main = await venue('The Offer House')
     await venue('An Empty Hall')

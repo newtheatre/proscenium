@@ -86,6 +86,7 @@ No new service. The provider list in `layers/core/server/identity/providers.ts` 
 | --- | --- |
 | `addResponse(unit, input)` | Gains optional `versionId` (a published version of the placement's form, else refused `forms.version-not-of-form`), and returns `marking?: { score, outOf, passed, perQuestion: [{ fieldKey, correct, feedback? }] }` when that version has an answer key. Pinning a version is for host services; the public form page always answers the live version |
 | `slotFormVersion(placementId, versionId)` | New read: that version's definition through `publicDefinition()` |
+| `slotResponseAnswers(slotId, responseId)` | New read (1 December 2026): one response sent in a submission slot, with the definition of its version through `publicDefinition()`; special-category answers come back restricted |
 | `publicDefinition(definition)` | New, and the only way a definition leaves the server: strips `answer` and `marking.passMark` |
 | Outcome action `core.create-production` | Declared by core, run by forms (FB-512). Extended inputs: running time, collection, credits from a repeating group (name, role, person) |
 | Template `quiz` | Shipped as a file with the platform's templates |

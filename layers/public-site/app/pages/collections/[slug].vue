@@ -54,7 +54,7 @@ useHead(() => ({
   <PageFrame
     v-if="collection"
     :title="collection.name"
-    :description="collection.summary ?? undefined"
+    :description="[t('public-site.collection.kind'), markdownText(collection.summary)].filter(Boolean).join(' · ')"
     width="full"
   >
     <div class="space-y-8">
@@ -104,7 +104,7 @@ useHead(() => ({
               :title="p.title"
               :description="markdownText(p.summary) || p.subtitle"
               :poster="p.poster"
-              :when="p.firstStartsAt && p.lastStartsAt ? span(p.firstStartsAt, p.lastStartsAt) : t('public-site.season.dates-soon')"
+              :when="p.firstStartsAt && p.lastStartsAt ? span(p.firstStartsAt, p.lastStartsAt) : t('public-site.collection.dates-soon')"
               :details="p.category?.label"
               :age="p.age"
               :effects="p.hasEffects"
@@ -148,8 +148,8 @@ useHead(() => ({
       <EmptyState
         v-if="!collection.productions.length"
         icon="i-lucide-library"
-        :title="t('public-site.season.empty')"
-        :description="t('public-site.season.empty-description')"
+        :title="t('public-site.collection.empty')"
+        :description="t('public-site.collection.empty-description')"
       />
     </div>
   </PageFrame>

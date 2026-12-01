@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// Seasons: dated labels that group productions. Edit, publish, archive; a draft with no
-// productions can be deleted. Archived seasons leave what's on and stay in the archive, folded
-// under a divider below the others. Every change can be undone from its toast.
+// Seasons: when productions are on, one season each (C2). Edit, publish, archive; a draft with no
+// productions can be deleted. Archived seasons fold under a divider below the others. Every change
+// can be undone from its toast. `?edit=<id>` opens that season's dialog, as its record page's button does.
 
 type State = 'draft' | 'published' | 'archived'
 interface Season { id: string, name: string, startsOn: string, endsOn: string, summary: string | null, state: State, productions: number }
@@ -76,6 +76,15 @@ async function remove(s: Season) {
   // A deleted season is a draft with no productions, so undoing it adds the same draft again.
   await run(() => destroy(s.id), t('core.seasons.deleted'), () => create(fields(s)))
 }
+// The record page's Edit button lands here with the season to open.
+const route = useRoute()
+watch(() => [route.query.edit, data.value] as const, ([edit, listing]) => {
+  const season = typeof edit === 'string' ? listing?.rows.find(s => s.id === edit) : undefined
+  if (season && !editing.value) open(season)
+}, { immediate: true })
+watch(editing, (on) => {
+  if (!on && route.query.edit) void navigateTo({ query: { ...route.query, edit: undefined } }, { replace: true })
+})
 const actions = (s: Season) => [[
   { label: t('core.seasons.open'), icon: 'i-lucide-arrow-right', to: `/console/programme/seasons/${s.id}` },
   { label: t('core.seasons.edit'), icon: 'i-lucide-pencil', onSelect: () => open(s) },
