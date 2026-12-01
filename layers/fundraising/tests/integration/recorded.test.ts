@@ -15,6 +15,8 @@ import recordOptionsGet from '../../server/api/fundraising/donations/record-opti
 import donationGet from '../../server/api/fundraising/donations/[id]/index.get'
 import refundPost from '../../server/api/fundraising/donations/[id]/refund.post'
 import handBackPost from '../../server/api/fundraising/donations/[id]/hand-back.post'
+import ledgerAgrees from '../../server/contributions/core.health-check/ledger-agrees'
+import { postEntries } from '../../../finance/server/ledger'
 
 const NOV_24 = Date.UTC(2026, 10, 24, 12) // not-policy: a test's moment
 const HOUR = 3_600_000 // not-policy: a test's hour
@@ -171,5 +173,17 @@ describe('handing back a recorded gift', () => {
     expect(await credited(roof) - before).toBe(5000)
     expect(await rows("SELECT 1 FROM core_events WHERE name = 'fundraising.donation.refunded' AND payload LIKE ?", `%${id}%`)).toHaveLength(2)
     expect((await handBack(id, { amountMinor: 1 })).body.code).toBe('fundraising.donation.not-received')
+  })
+})
+
+describe('the Donations accounts against the gifts (R5)', () => {
+  it('agree after gifts and hand-backs, and name both figures when they part', async () => {
+    expect(await inContext(() => ledgerAgrees.check())).toMatchObject({ state: 'ok' })
+    const other = (await rows<{ id: string }>("SELECT id FROM finance_accounts WHERE module <> 'fundraising' LIMIT 1"))[0]!.id
+    await commit(unit => postEntries(unit, { key: 'test:gifts-apart', source: { module: 'finance', type: 'finance.correction', id: 'test' }, kind: 'correction', entries: [{ account: { key: 'fundraising.donations', scope: roof }, amountMinor: -100 }, { account: other, amountMinor: 100 }] }))
+    const found = await inContext(() => ledgerAgrees.check())
+    expect(found.state).toBe('failing')
+    const [ledger, gifts] = [...found.sentence.matchAll(/(\d+\.\d\d) GBP/g)].map(m => Number(m[1]))
+    expect(Math.round((ledger! - gifts!) * 100)).toBe(100)
   })
 })

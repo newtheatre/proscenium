@@ -4,6 +4,8 @@ import { advanceClock, createUnit, setClock, type Actor } from '#kit'
 import { isSpaceFree } from '#modules/core'
 import { call, inContext, person, rows, server } from '../../../../tests/integration/helpers'
 import createVenue from '../../../core/server/api/core/venues/index.post'
+import addSpace from '../../../core/server/api/core/venues/[id]/spaces/index.post'
+import deleteSpace from '../../../core/server/api/core/venues/[id]/spaces/[space]/index.delete'
 import { mergePlaces, undoMergePlaces } from '../../server/merge'
 import { sendReminders } from '../../server/sessions'
 import { DAY, liveCourse, MANAGER, NOV_24, ready, req, someone } from './stage'
@@ -13,7 +15,7 @@ beforeEach(ready)
 const HOUR = 3_600_000
 const START = NOV_24 + 3 * DAY // 27 November, 10:00
 
-const venues = server({ 'POST /api/core/venues': createVenue })
+const venues = server({ 'POST /api/core/venues': createVenue, 'POST /api/core/venues/:id/spaces': addSpace, 'DELETE /api/core/venues/:id/spaces/:space': deleteSpace })
 async function space(): Promise<string> {
   const made = await call(venues, 'POST', '/api/core/venues', { actor: person(['core.venue.manage']), body: { name: `Venue ${Math.random()}` } })
   return (await made.json() as { spaceId: string }).spaceId
@@ -44,6 +46,22 @@ describe('scheduling a session (TR-09; P10, P11)', () => {
 
     const listed = await req(await learner(), 'GET', '/api/training/sessions')
     expect(listed.body.sessions.map((s: any) => s.id)).toEqual([sessionId])
+  })
+
+  it('keeps a space a session was ever held in, refusing its delete with a reason rather than a database error', async () => {
+    const manager = await someone(MANAGER)
+    const admin = person(['core.venue.manage'])
+    const made = await (await call(venues, 'POST', '/api/core/venues', { actor: admin, body: { name: `Venue ${Math.random()}` } })).json() as { venueId: string, spaceId: string }
+    const [{ kind }] = await rows<{ kind: string }>('SELECT kind_term_id AS kind FROM core_spaces WHERE id = ?', made.spaceId)
+    const added = async (name: string) => (await (await call(venues, 'POST', `/api/core/venues/${made.venueId}/spaces`, { actor: admin, body: { name, kindTermId: kind } })).json() as { id: string }).id
+    const used = await added('Training room')
+    const spare = await added('Spare room')
+    await session(manager, { spaceId: used })
+
+    const refused = await call(venues, 'DELETE', `/api/core/venues/${made.venueId}/spaces/${used}`, { actor: admin })
+    expect(refused.status).toBe(409)
+    expect((await refused.json() as { code: string }).code).toBe('core.space.in-use')
+    expect((await call(venues, 'DELETE', `/api/core/venues/${made.venueId}/spaces/${spare}`, { actor: admin })).status).toBe(200)
   })
 
   it('refuses a session in the past and a course not live', async () => {

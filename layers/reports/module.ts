@@ -212,6 +212,8 @@ export default defineModule({
     ],
     // A merge moves a copy's rows to the survivor and marks the copy stale (rule P7).
     'core.merge-handler': [{ id: 'reports.person-rows', file: 'person-rows' }],
+    // REP-28: erasure takes the person off schedules and pauses one left with nobody to send to.
+    'core.erasure-handler': [{ id: 'reports.schedules', file: 'schedules' }],
     'core.health-check': [{ id: 'reports.schedules', file: 'schedules' }],
     'core.record-resolver': [{ id: 'reports.run', file: 'run' }, { id: 'reports.definition', file: 'definition' }, { id: 'reports.schedule', file: 'schedule' }],
     // REP-26: each report pinned to a post, in that post's handover pack for the year it hands over.

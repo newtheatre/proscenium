@@ -3,7 +3,7 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { changeSetting, createUnit, newId } from '#kit'
 import type { Actor } from '#kit'
-import { call, env, inContext, owner, person, rows, server, setModule } from '../../../../tests/integration/helpers'
+import { call, env, inContext, keptOff, owner, person, rows, server, setModule } from '../../../../tests/integration/helpers'
 import approvePost from '../../server/api/companies/settlements/[id]/approve.post'
 
 const app = server({ 'POST /api/companies/settlements/:id/approve': approvePost })
@@ -71,7 +71,7 @@ describe('a settlement posts once (CO-03)', () => {
     expect(await rows('SELECT name FROM core_events WHERE name = \'companies.settlement.approved\' AND record_id = ?', id)).toHaveLength(1)
   })
 
-  it('posts only the deposit kept at approval while Invoices is on, since Invoicing posts the rest when it issues (M2)', async () => {
+  it.skipIf(keptOff('invoicing'))('posts only the deposit kept at approval while Invoices is on, since Invoicing posts the rest when it issues (M2)', async () => {
     await setModule('invoicing', true)
     try {
       const id = await settlement({ state: 'agreed' })

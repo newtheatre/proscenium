@@ -3,6 +3,7 @@
 // the settle handler, so Payments holds it as unfulfilled and gives it back.
 import { createUnit, nowMs, refuse } from '#kit'
 import { collect, intentStatus, methodsFor, openIntentOf, refreshIntent, startAttempt, type StartResult } from '#modules/payments'
+import { formatMoney } from './money'
 import { byLink, cardOffered } from './public'
 
 const PAY_WITHIN = 30 * 60_000 // not-policy: long enough to type a card's details
@@ -14,11 +15,14 @@ async function payable(token: string) {
 }
 
 /** Starts a card payment for what is owed now, or takes up the one already started for it. */
-export async function payByCard(token: string, origin: string): Promise<StartResult & { intentId: string }> {
+export async function payByCard(token: string, origin: string, expectedOwedMinor: number): Promise<StartResult & { intentId: string }> {
   const invoice = await payable(token)
   if (!await cardOffered()) refuse('invoicing.pay.online-off', 'This invoice cannot be paid by card here.', { status: 409, remedy: 'Pay by bank transfer, using the details on the invoice.' })
   const owed = invoice.totalMinor - invoice.allocatedMinor
   if (invoice.state !== 'open' || invoice.kind !== 'invoice' || owed <= 0) refuse('invoicing.invoice.not-open', 'Nothing is owed on this invoice.', { status: 409 })
+  // Decision 0004: the payer pays the figure the page showed, or is told what is owed now.
+  if (owed !== expectedOwedMinor)
+    refuse('invoicing.pay.owed-changed', `${await formatMoney(owed, invoice.currency)} is owed now, not the ${await formatMoney(expectedOwedMinor, invoice.currency)} shown.`, { status: 409, remedy: 'Reload the invoice and pay what it shows.' })
   const owner = { module: 'invoicing', record: invoice.id }
   let intentId = await openIntentOf(owner)
   if (!intentId) {

@@ -1,4 +1,4 @@
-<!-- Borrow kit (S12, INV-20): what the theatre lends to members, grouped by department. Choosing dates
+<!-- Borrow kit (S12, INV-20): what the theatre lends to members with its first photo, by department. Choosing dates
      shows what is free then; "Add to request" builds a basket sent from the request page. -->
 <script setup lang="ts">
 import type { CatalogueItem } from '../../../../shared/borrowing'
@@ -65,10 +65,21 @@ function badge(i: CatalogueItem) {
             <RecordListItem
               v-for="i in g.items"
               :key="i.id"
-              icon="i-lucide-package"
+              :icon="i.photo ? undefined : 'i-lucide-package'"
               :name="i.name"
               :description="`${i.category} · ${i.tag}`"
             >
+              <template
+                v-if="i.photo"
+                #leading
+              >
+                <img
+                  :src="i.photo"
+                  alt=""
+                  class="size-12 shrink-0 rounded-md border border-default object-cover"
+                  loading="lazy"
+                >
+              </template>
               <StatusBadge
                 v-if="badge(i)"
                 :tone="badge(i)!.tone"

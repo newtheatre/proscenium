@@ -34,7 +34,7 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **Moving (I5, I6).** A move names the destination; a container takes its contents, an item inside a container cannot move alone, and an item on loan cannot move here. Moving an item to its home clears where it is now.
 - **Reading (I9).** The list holds every item of the departments the person may see, filtered on the screen by department, category, store (with everything inside it), state and "inspection due", which means due on or before today plus `inventory.inspections.remind-before`. Typing or scanning a whole tag opens the item. Replacement value, serial number and owner reach only those who may change the item; `inventory.item.export` arrives with reporting.
 - **Screens.** S1 at `/console/inventory`, S2 at `/console/inventory/items/[id]` with Details, Inspections and History tabs, and S3 at `/console/inventory/items/new` and `.../[id]/edit`, one form validated with the schema the server uses. The category list names the inspections each brings; its training needs show on the item page. Right-click on a row offers Open and Move. Print label, Report a fault and Withdraw arrive with labels (S11), faults and disposals. A label's QR code is read as the tag, or an address ending in it.
-- **Not yet:** editing an item's own requirements, which waits for the picker over `core.requirement`. Photos and documents are on the item page since 1 December (below).
+- **Since 1 December 2026:** photos and documents are on the item page (Photos and documents, below), and an item's own requirements are on its form (Requirements on screen, below).
 
 ## Labels (S11), 24 November 2026
 
@@ -139,9 +139,9 @@ Integration tests: `layers/inventory/tests/integration/bookable-kit.test.ts` (I-
 ## Requirements on screen (K1, N5), 30 November 2026
 
 - **Who may borrow, who may inspect.** The department and category windows gain "Who may borrow", and the inspection kind window "Who may inspect": a multiple choice over what the switched-on modules can judge about a person, except the access scheme. The departments and inspection kinds routes answer `requirementChoices` from the kit's `requirements.choices`, with labels for references already stored, so one whose module is now off is still named and kept. Lending and recording already checked them.
-- **Not yet:** an item's own requirements, which the item form (a `PageForm`) has no field kind for; they are kept on save as before.
+- **An item's own (1 December 2026).** The item form gains "Who may borrow" under the description, added to its category's and department's. `GET /api/inventory/items/options` answers `requirementChoices` too, with labels for the references the item named by `?item=<id>` holds, read only within the departments the person may edit. The field is left out while nothing is offered and the item holds none; what it holds is kept on save either way. PageForm gained the `requirements` field kind for it.
 
-Integration test: `layers/inventory/tests/integration/setup.test.ts` (requirements).
+Integration tests: `layers/inventory/tests/integration/setup.test.ts` (requirements) and `items.test.ts` (an item's own).
 
 
 ## Kit hire charged to a company (Companies CO-44), 30 November 2026
@@ -157,6 +157,7 @@ Integration tests: `layers/inventory/tests/integration/hire-fees.test.ts`; the c
 - **Routes.** `POST /api/inventory/items/<id>/files?kind=photo|document&name=<file name>` (`inventory.item.edit` on the item) takes the file's bytes and stores it pending until core's check passes it; it is refused as `inventory.item.files-full` once the item holds eight photos or five documents (refused files do not count). `DELETE /api/inventory/items/<id>/files/<file id>` removes one. Each writes an audit entry on the item. The item read gains `files`, its photos and documents with their state and address.
 - **Who reads them.** Whoever holds `inventory.item.view` on the item's department reads both. A holder of `inventory.catalogue.browse` reads the photos of an active, lendable item, for the members' catalogue (S12), and never its documents.
 - **S2.** The Details tab shows Photos as a row of pictures, each opening full size, and "Manuals and receipts" as a list. An editor adds several at once with "Add photos" or "Add manuals or receipts" and removes one with its cross; a file being checked or refused says so.
-- **Not yet:** photos on the add form itself (an item needs its id first, so they are added from its page) and the first photo in the members' catalogue (S12).
+- **S3.** The add form takes photos too (a `files` field). They are sent through the same route, in the order chosen, once the item exists; "several alike" gives each item the same photos. A photo that cannot be added leaves the item saved and says how many to add from its page.
+- **S12.** Each item in the members' catalogue shows its first photo that core has passed (the oldest), or the package icon when it has none. The catalogue answer gains `photo`, the photo's address or null.
 
-Integration test: `layers/inventory/tests/integration/item-files.test.ts`.
+Integration tests: `layers/inventory/tests/integration/item-files.test.ts`; the first photo in `borrowing.test.ts`. Browser test: `tests/e2e/inventory-items.spec.ts` adds an item with a photo.

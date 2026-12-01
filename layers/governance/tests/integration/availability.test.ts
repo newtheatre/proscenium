@@ -3,7 +3,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { sql } from 'drizzle-orm'
 import { changeSetting, createUnit, newId, setClock, useDb } from '#kit'
-import { env, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
+import { env, inContext, keptOff, person, rows, server, setModule } from '../../../../tests/integration/helpers'
 import bodiesPost from '../../server/api/governance/bodies/index.post'
 import postsPost from '../../server/api/governance/bodies/[id]/posts.post'
 import termsPost from '../../server/api/governance/posts/[id]/terms.post'
@@ -98,7 +98,7 @@ describe('a body as a group to plan for', () => {
 })
 
 describe('a committee meeting from a found time (AV-29, F9)', () => {
-  it('is offered to whoever runs the body\'s meetings, for that body alone', async () => {
+  it.skipIf(keptOff('availability'))('is offered to whoever runs the body\'s meetings, for that body alone', async () => {
     const c = await committee()
     const other = await committee()
     const offered = (actor: Actor, groups: string[]) => ok(req('GET', `/api/availability/targets?${groups.map(g => `groupIds=${g}`).join('&')}`, undefined, actor))
@@ -108,7 +108,7 @@ describe('a committee meeting from a found time (AV-29, F9)', () => {
     expect(await offered(c.secretary, [c.group, 'productions.team:pr_none'])).toMatchObject({ replacesMeeting: false })
   })
 
-  it('opens a draft meeting of the body at that time', async () => {
+  it.skipIf(keptOff('availability'))('opens a draft meeting of the body at that time', async () => {
     const c = await committee()
     const { link } = await ok(req('POST', '/api/availability/targets/governance.meeting/open', { date: '2026-11-18', start: 1110, end: 1230, title: null, groupIds: [c.group], accountIds: [] }, c.secretary))
     const [made] = await rows<{ id: string, body_id: string, kind: string, title: string, state: string, starts_at: number, ends_at: number }>(
@@ -118,7 +118,7 @@ describe('a committee meeting from a found time (AV-29, F9)', () => {
     expect((await req('POST', '/api/availability/targets/governance.meeting/open', { date: '2026-11-18', start: 1110, end: 1230, title: null, groupIds: [c.group], accountIds: [] }, c.member)).status).toBe(403)
   })
 
-  it('replaces Availability\'s own arranged meeting for a body', async () => {
+  it.skipIf(keptOff('availability'))('replaces Availability\'s own arranged meeting for a body', async () => {
     const c = await committee()
     const refused = await req('POST', '/api/availability/meetings', { date: '2026-11-18', start: 1110, end: 1230, title: 'Committee', place: null, notes: null, groupIds: [c.group], accountIds: [], findId: null }, c.member)
     expect(refused.status).toBe(409)

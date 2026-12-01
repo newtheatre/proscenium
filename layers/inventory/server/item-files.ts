@@ -2,11 +2,11 @@
 // before they are served; at most eight photos and five documents (part 5, the slots' limits).
 import { all, nowMs, refuse, useSetting, type Actor, type UnitView } from '#kit'
 import { fileUrl, stageUpload } from '#modules/core'
-import { ITEM_FILE_SLOTS, type ItemFile, type ItemFileKind, type ItemFiles } from '../shared/item-files'
+import { ITEM_FILE_SLOTS, ITEM_PHOTO_LIMIT, type ItemFile, type ItemFileKind, type ItemFiles } from '../shared/item-files'
 
 const OWNER = 'inventory.item'
 const MEGABYTE = 1024 * 1024 // not-policy: unit of size
-const MOST: Record<ItemFileKind, number> = { photo: 8, document: 5 } // not-policy: the slots' limits in part 5
+const MOST: Record<ItemFileKind, number> = { photo: ITEM_PHOTO_LIMIT, document: 5 } // not-policy: the slots' limits in part 5
 const LIMIT = { photo: 'core.files.image-limit', document: 'core.files.document-limit' } as const
 
 async function filesIn(itemId: string, kind: ItemFileKind): Promise<ItemFile[]> {

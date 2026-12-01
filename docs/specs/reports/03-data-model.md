@@ -165,7 +165,7 @@ Indexed on (run_id, account_id) and (account_id). A merge moves the rows to the 
 | `next_due_at` | timestamp | nullable; null while paused or ended | internal | keep | The one claim on a slot (rule S2) |
 | `owner_id` | account | not null, actor, onMerge alias | internal | keep | Whose abilities the run uses |
 | `state` | text | not null, one of `active`, `paused`, `ended` | internal | keep |  |
-| `paused_reason` | text | nullable, one of `by-person`, `owner-lost-ability`, `failed-three-times`, `report-archived` | internal | keep |  |
+| `paused_reason` | text | nullable, one of `by-person`, `owner-lost-ability`, `failed-three-times`, `report-archived`, `no-recipients` | internal | keep | `no-recipients`: nobody is left to send it to (REP-28) |
 | `failures` | integer | not null, default 0 | internal | keep | Consecutive; reset by a good run |
 
 This cadence shape (cadence, on day, send at, period rule, next due, one claim per slot) is offered to Invoices and exports for its scheduled exports, which it runs itself (agreed 23 November 2026). Working out the next slot and last week or last month lives in the kit (`#kit/cadence`), shared by both.
@@ -175,7 +175,7 @@ This cadence shape (cadence, on day, send at, period rule, next due, one claim p
 | Column | Type | Constraints | Class | On erasure | Notes |
 | --- | --- | --- | --- | --- | --- |
 | `schedule_id` | ref `reports_schedules` | not null, cascade | internal | keep |  |
-| `account_id` | account | not null, subject, onMerge handler | personal | row deleted | The handler moves the row to the survivor and drops a duplicate |
+| `account_id` | account | not null, subject, onMerge move | personal | row deleted | A merge moves the row to the survivor; a person on a schedule twice is read once, by every send and list (REP-28), so an undo needs nothing of its own |
 | `skipped_at` | timestamp | nullable | internal | keep | Last time this person was left out for want of an ability (rule S5) |
 
 ## Pins
@@ -199,7 +199,7 @@ Two server file slots through `core.file-slot`: `reports.run-csv` (accepts csv) 
 
 ## Erasure, merge and the privacy record
 
-- Two personal columns: a schedule recipient, and a person row's account. Erasing an account deletes its recipient rows and its person rows in the same staged-erasure step; a schedule left with no recipients is paused with by-person. Actor columns keep their id and read "Former member", as everywhere.
+- Two personal columns: a schedule recipient, and a person row's account. Erasing an account deletes its recipient rows and its person rows in the same staged-erasure step; Reports' erasure handler does the recipient step itself so that a running schedule left with no recipients is paused with `no-recipients` and its owner told, unless the owner is the person erased (REP-28); a send that finds nobody pauses the same way. Actor columns keep their id and read "Former member", as everywhere.
 - A merge moves recipient rows to the survivor and drops a duplicate, and moves person rows and marks those runs stale, through the module's merge handler.
 - A person's data download lists the schedules they receive, by report name, and every people-report copy still kept that includes them: report name, period, figure and value.
 - core.privacy-record: "Who receives which scheduled reports, so they can be sent", kept while the schedule exists; and "Your figures in people reports, such as volunteer hours, so the committee can recognise contributions", kept for `reports.people.keep-for` (90 days), under each contributing figure's own purpose key.

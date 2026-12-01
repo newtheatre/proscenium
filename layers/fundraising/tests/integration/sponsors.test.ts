@@ -4,7 +4,7 @@
 import { env } from 'cloudflare:test'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { changeSetting, createUnit, newId, setClock } from '#kit'
-import { call, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
+import { call, inContext, keptOff, person, rows, server, setModule } from '../../../../tests/integration/helpers'
 import { sectionsFor } from '../../../public-site/server/shape'
 import { ensureVocabularies } from '../../../core/server/vocabularies/service'
 import terms from '../../server/tasks/sponsorship-terms'
@@ -75,7 +75,7 @@ beforeAll(async () => {
 })
 
 describe('FR-33: a sponsor named as a company', () => {
-  it('offers the companies, refuses one that is not there, and lists the sponsorship on the company', async () => {
+  it.skipIf(keptOff('companies'))('offers the companies, refuses one that is not there, and lists the sponsorship on the company', async () => {
     expect((await req('GET', '/api/fundraising/sponsorships/options')).body.companies).toEqual([{ id: company, title: 'Acme Printing Ltd' }])
     expect((await req('POST', '/api/fundraising/sponsorships', fields({ companyId: 'com_missing' }))).body.code).toBe('core.not-found')
     const id = await active({ companyId: company })
@@ -97,7 +97,7 @@ describe('S4: sponsors thanked in public', () => {
     expect(await rows("SELECT 1 FROM core_audit WHERE record_type = 'fundraising.sponsorship' AND record_id = ? AND action = 'update'", id)).toHaveLength(1)
   })
 
-  it('shows active acknowledged sponsors, largest first, on the supporters page and the production they cover', async () => {
+  it.skipIf(keptOff('companies'))('shows active acknowledged sponsors, largest first, on the supporters page and the production they cover', async () => {
     const quiet = await active({ sponsorName: 'Quiet Ltd', acknowledge: false })
     await req('POST', '/api/fundraising/sponsorships', fields({ sponsorName: 'Not Yet Agreed' }))
     const elsewhere = await active({ sponsorName: 'Whole House', covers: 'theatre', productionId: null, amountMinor: 10000, link: null })

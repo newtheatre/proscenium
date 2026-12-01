@@ -176,7 +176,7 @@ Rules:
 | --- | --- | --- | --- |
 | Term | Always allowed. It leaves pickers and stays on old records. | Always allowed, if the label is still unique. | Only if nothing has ever pointed at it. |
 | Venue | Refused while a future scheduled performance uses it. | Always allowed. | Only if it has never had a performance. |
-| Space | Same as venue. | Always allowed. | Same as venue. The last space of a venue cannot be deleted. |
+| Space | Same as venue. | Always allowed. | Same as venue, and only while no other module's record names it (a training session, a room booking, a festival slot: any column declared with `col.ref('core_spaces')`), refused as `core.space.in-use` with "Archive it instead". The last space of a venue cannot be deleted. |
 | Sender identity | Refused for `default`. Routing that pointed at it falls back to `default`. | Always allowed. | Never, once used. |
 
 ## Changes with a wide reach

@@ -1,7 +1,7 @@
 <!-- An item's photos and documents on its page (INV-10): photos as a row of pictures, manuals and
      receipts as a list; whoever may change the item adds one, which core checks first, or removes one. -->
 <script setup lang="ts">
-import type { ItemFiles } from '../../shared/item-files'
+import { ITEM_PHOTO_TYPES, type ItemFiles } from '../../shared/item-files'
 
 const props = defineProps<{ itemId: string, files: ItemFiles, editable: boolean }>()
 const emit = defineEmits<{ changed: [] }>()
@@ -99,7 +99,7 @@ const documentInput = useTemplateRef<HTMLInputElement>('documentInput')
         ref="photoInput"
         type="file"
         class="sr-only"
-        accept="image/png,image/jpeg,image/webp"
+        :accept="ITEM_PHOTO_TYPES"
         multiple
         :aria-label="t('inventory.item-files.add-photos')"
         tabindex="-1"

@@ -4,7 +4,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { changeSetting, createUnit } from '#kit'
 import * as standings from '../../../core/server/identity/standings'
-import { inContext, owner, person, rows, setModule } from '../../../../tests/integration/helpers'
+import { inContext, keptOff, owner, person, rows, setModule } from '../../../../tests/integration/helpers'
 import { awardType, holder, issue, NOV_17, ready, req } from './stage'
 
 beforeAll(ready)
@@ -48,7 +48,7 @@ describe('the roll of honour', () => {
     spy.mockRestore()
   })
 
-  it('links a show only where its page answers: never a past one while past shows are not public', async () => {
+  it.skipIf(keptOff('public-site'))('links a show only where its page answers: never a past one while past shows are not public', async () => {
     const show = async (slug: string, lastEndsAt: number) => {
       await rows('INSERT INTO core_productions (id, slug, title, kind, credits_public, state, last_ends_at, created_at) VALUES (?, ?, ?, \'own\', 1, \'published\', ?, ?)', `prd_${slug}`, slug, slug, lastEndsAt, NOV_17)
       return `prd_${slug}`

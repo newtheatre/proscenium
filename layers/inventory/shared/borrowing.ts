@@ -27,4 +27,6 @@ export interface CatalogueItem {
   tracking: Tracking
   // How many are free over the dates asked about; null when no dates were given.
   available: number | null
+  // Where its first photo is served from, or null when it has none yet.
+  photo: string | null
 }

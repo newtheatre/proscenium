@@ -265,6 +265,10 @@
   "inventory.item-form.due-back": "Goes back on",
   "inventory.item-form.description-add": "Its tag is given when you save.",
   "inventory.item-form.added": "Kit added",
+  "inventory.item-form.photos-help": "Up to {count}. Each item this adds gets the same photos; more can be added on its page.",
+  "inventory.item-form.photos-drop": "Drop photos here, or choose them",
+  "inventory.item-form.photos-failed.one": "{count} photo could not be added. Add it from the item's page.",
+  "inventory.item-form.photos-failed.other": "{count} photos could not be added. Add them from the item's page.",
   "inventory.labels.title": "Labels",
   "inventory.labels.help.one": "{count} label. Print on sticker paper and stick it where it can be scanned.",
   "inventory.labels.help.other": "{count} labels. Print on sticker paper and stick each where it can be scanned.",
@@ -668,5 +672,6 @@
   "inventory.requirements.inspector-label": "Who may inspect",
   "inventory.requirements.department-help": "Borrowers of anything in this department must meet every one of these, on top of the category's and the item's.",
   "inventory.requirements.category-help": "Borrowers of anything in this category must meet every one of these, on top of the department's and the item's.",
+  "inventory.requirements.item-help": "Borrowers of this item must meet every one of these, on top of its category's and its department's.",
   "inventory.requirements.kind-help": "Whoever records this inspection must meet every one of these, unless it is done by a contractor."
 }

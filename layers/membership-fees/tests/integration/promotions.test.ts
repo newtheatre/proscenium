@@ -3,7 +3,7 @@
 // the rest. An offer that would leave nothing to pay is refused rather than making the fee free.
 import { beforeAll, describe, expect, it } from 'vitest'
 import { createUnit } from '#kit'
-import { inContext, rows, setModule } from '../../../../tests/integration/helpers'
+import { inContext, keptOff, rows, setModule } from '../../../../tests/integration/helpers'
 import { applicant, req } from '../../../membership/tests/integration/stage'
 import { createPromotion } from '../../../promotions/server/promotions'
 import { membership, paid, pay, ready } from './stage'
@@ -27,7 +27,7 @@ const chargeOf = async (membershipId: string) => (await rows<Record<string, numb
 const join = (schemeId: string, who: Awaited<ReturnType<typeof applicant>>, promoCode?: string) => req('POST', `/api/membership/schemes/${schemeId}/join`, promoCode ? { promoCode } : {}, who)
 
 describe('a promotion on a membership fee', () => {
-  it('takes an offer on its own off the joining fee, and the member pays the rest', async () => {
+  it.skipIf(keptOff('promotions'))('takes an offer on its own off the joining fee, and the member pays the rest', async () => {
     const id = await paid()
     await promotion(id, { trigger: 'automatic', codes: [], effect: 'percent_off', value: 2000 })
     const who = await applicant('Offered A Fee')
@@ -39,7 +39,7 @@ describe('a promotion on a membership fee', () => {
     expect(await membership(m)).toMatchObject({ state: 'active' })
   })
 
-  it('takes a code typed on joining, and refuses one that is not for this scheme', async () => {
+  it.skipIf(keptOff('promotions'))('takes a code typed on joining, and refuses one that is not for this scheme', async () => {
     const id = await paid()
     const code = await promotion(id, {})
     const other = await paid()
@@ -49,7 +49,7 @@ describe('a promotion on a membership fee', () => {
     expect(await chargeOf(joined.body.membershipId)).toEqual({ amount_minor: 500, discount_minor: 500, kept: 1 })
   })
 
-  it('refuses an offer that would leave nothing to pay', async () => {
+  it.skipIf(keptOff('promotions'))('refuses an offer that would leave nothing to pay', async () => {
     const id = await paid()
     const code = await promotion(id, { effect: 'percent_off', value: 10000 })
     expect((await join(id, await applicant('Wants It Free'), code)).body.code).toBe('membership-fees.charge.free')

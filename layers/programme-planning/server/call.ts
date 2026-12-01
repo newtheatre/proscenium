@@ -13,7 +13,7 @@ import { accept, decline, withdraw } from './decisions'
 import { entryWindows } from './db/schema'
 import { creditLater, creditsFor, teamFrom, writeTeam } from './call-team'
 import type { Proposed } from './call-team'
-import { planOfSeason, requireEntry, requirePlan, seasonByKey, startPlan } from './plans'
+import { planOfSeason, raiseVersion, requireEntry, requirePlan, seasonByKey, startPlan } from './plans'
 import type { EntryRow, Plan } from './plans'
 
 export const CALL_SLOT = 'programme-planning.call'
@@ -128,10 +128,7 @@ async function writeLists(unit: UnitView, entry: { id: string, planId: string },
   await writeTeam(unit, entry.id, fields.team, at)
 }
 
-function bump(unit: UnitView, planId: string, at: number): void {
-  unit.add({ sql: 'UPDATE programme_planning_plans SET version = version + 1, updated_at = ? WHERE id = ? AND state <> \'closed\'', params: [at, planId] })
-    .expect(1, { code: 'programme-planning.plan.closed', reason: 'This plan is closed.', remedy: 'Reopen the plan to take proposals.' })
-}
+const bump = (unit: UnitView, planId: string, at: number) => raiseVersion(unit, planId, at, 'Reopen the plan to take proposals.')
 
 /** C4 and C5: the response's entry made, or brought up to date while it is a candidate. */
 export async function makeEntry(unit: UnitView, call: CallAnswers): Promise<{ skipped: string } | { record: [string, string] }> {

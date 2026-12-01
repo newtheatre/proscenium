@@ -6,7 +6,7 @@ import { runInContext } from '#kit/context'
 import { isRefusal } from '#kit/refusal'
 import type { PersonMeasureQuery } from '#kit/measures'
 import { readPersonMeasure } from '../../../core/server/measures/people'
-import { env, person, rows, setModule } from '../../../../tests/integration/helpers'
+import { env, keptOff, person, rows, setModule } from '../../../../tests/integration/helpers'
 import { MINUTE, duty, performance, ready, shift, shiftRow } from './stage'
 
 const reader = person(['reports.people.view', 'front-of-house.person-hours.read'])
@@ -29,7 +29,7 @@ afterAll(async () => {
 })
 
 describe('minutes and shifts worked per person (FH-54)', () => {
-  it('counts worked shifts and confirmed ones that have ended, by performance when asked, only for Reports with the ability', async () => {
+  it.skipIf(keptOff('reports'))('counts worked shifts and confirmed ones that have ended, by performance when asked, only for Reports with the ability', async () => {
     const show = await performance()
     const shiftId = await shift(show.id, await duty('Usher'), 6)
     const row = await shiftRow(shiftId)
