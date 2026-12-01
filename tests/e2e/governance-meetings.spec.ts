@@ -117,6 +117,9 @@ test.describe.serial('meetings', () => {
     await noViolations(page)
     await page.getByRole('button', { name: `Withdraw apologies for ${title}` }).click()
     await expect(page.getByText('Apologies withdrawn', { exact: true })).toBeVisible()
+    // Withdrawing can be undone from its toast, which sends them again.
+    await page.getByRole('button', { name: 'Undo' }).click()
+    await expect(page.getByRole('button', { name: `Withdraw apologies for ${title}` })).toBeVisible()
 
     await visit(page, '/account/actions')
     await expect(page.getByText('Book the room for the AGM')).toBeVisible()
