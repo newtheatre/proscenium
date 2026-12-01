@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createUnit, newId, setClock, usePoint } from '#kit'
 import type { Actor } from '#kit'
 import type { ChangeImpact } from '#modules/core'
-import { call, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
+import { call, inContext, keptOff, person, rows, server, setModule } from '../../../../tests/integration/helpers'
 import { at, bookable, coreReq, NOV_24, place, purpose, ready } from '../../../spaces/tests/integration/stage'
 import spacesBookingGet from '../../../spaces/server/api/spaces/bookings/[id]/index.get'
 import companiesPost from '../../server/api/companies/index.post'
@@ -68,7 +68,7 @@ const confirm = (id: string) => req(manager, 'POST', `/api/companies/engagements
 const state = async (id: string) => (await rows<{ state: string }>('SELECT state FROM companies_engagements WHERE id = ?', id))[0]!.state
 
 describe('a hire\'s booking in Spaces (CO-14)', () => {
-  it('names the hire on the booking to those who may see it, and warns once the hire is confirmed', async () => {
+  it.skipIf(keptOff('spaces'))('names the hire on the booking to those who may see it, and warns once the hire is confirmed', async () => {
     const id = await hire()
     const bookingId = await booking('confirmed')
     expect((await link(manager, id, bookingId)).status).toBe(200)
@@ -96,7 +96,7 @@ describe('a hire\'s booking in Spaces (CO-14)', () => {
 })
 
 describe('hire bookings (CO-14, E3)', () => {
-  it('needs a confirmed linked booking to confirm while Spaces is on', async () => {
+  it.skipIf(keptOff('spaces'))('needs a confirmed linked booking to confirm while Spaces is on', async () => {
     const id = await hire()
     expect((await confirm(id)).body.code).toBe('companies.engagement.needs-booking')
     const requested = await booking('requested')
@@ -112,7 +112,7 @@ describe('hire bookings (CO-14, E3)', () => {
     expect(await state(id)).toBe('confirmed')
   })
 
-  it('refuses a booking linked elsewhere, one not the person\'s to manage, one called off, and a visiting engagement', async () => {
+  it.skipIf(keptOff('spaces'))('refuses a booking linked elsewhere, one not the person\'s to manage, one called off, and a visiting engagement', async () => {
     const [first, second] = [await hire(), await hire()]
     const taken = await booking('confirmed')
     expect((await link(manager, first, taken)).status).toBe(200)
@@ -142,7 +142,7 @@ describe('hire bookings (CO-14, E3)', () => {
     }
   })
 
-  it('completes a confirmed hire only once its linked bookings have ended (E4)', async () => {
+  it.skipIf(keptOff('spaces'))('completes a confirmed hire only once its linked bookings have ended (E4)', async () => {
     const id = await hire()
     const evening = await booking('confirmed', at(18), at(23))
     expect((await link(manager, id, evening)).status).toBe(200)

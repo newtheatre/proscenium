@@ -2,7 +2,7 @@
 // candidate rules and term; the final result starts each winner's term; a seat clash fails the declaration.
 import { beforeAll, describe, expect, it } from 'vitest'
 import { changeSetting, createUnit, newId, nowMs } from '#kit'
-import { env, inContext, rows, server, setModule } from '../../../../tests/integration/helpers'
+import { env, inContext, keptOff, rows, server, setModule } from '../../../../tests/integration/helpers'
 import declarePost from '../../server/api/elections/[id]/declare.post'
 import subjectsGet from '../../server/api/elections/subjects.get'
 import applyPost from '../../server/api/elections/results/[id]/apply.post'
@@ -59,7 +59,7 @@ beforeAll(async () => {
 })
 
 describe('electing to a committee post (EL-26, GV-18)', () => {
-  it('offers electable posts with the seats, candidate rules and term each gives', async () => {
+  it.skipIf(keptOff('governance'))('offers electable posts with the seats, candidate rules and term each gives', async () => {
     at(0)
     const chair = await post('Chair', { seats: 2, requirements: ['membership.voter'] })
     await post('Bursar', { electable: false })
@@ -71,7 +71,7 @@ describe('electing to a committee post (EL-26, GV-18)', () => {
     expect((await call('GET', '/api/elections/subjects', await someone('Nobody'))).status).toBe(403)
   })
 
-  it('takes the post\'s candidate rules unless the contest gives its own, and refuses a subject nobody offers', async () => {
+  it.skipIf(keptOff('governance'))('takes the post\'s candidate rules unless the contest gives its own, and refuses a subject nobody offers', async () => {
     at(0)
     const chair = await post('Chair', { requirements: ['membership.voter'] })
     const id = (await req('POST', '/api/elections', { title: 'AGM', nominationsOpenAt: NOW + 8 * DAY, nominationsCloseAt: NOW + 15 * DAY, votingOpensAt: NOW + 16 * DAY, votingClosesAt: NOW + 18 * DAY })).body.id
@@ -82,7 +82,7 @@ describe('electing to a committee post (EL-26, GV-18)', () => {
     expect((await req('POST', `/api/elections/${id}/contests`, { kind: 'motion', title: 'Budget', motionText: 'Adopt it', subjectRef: `governance.post:${chair}` })).body.code).toBe('elections.contest.subject')
   })
 
-  it('starts each winner\'s term, elected, when the result becomes final', async () => {
+  it.skipIf(keptOff('governance'))('starts each winner\'s term, elected, when the result becomes final', async () => {
     const treasurer = await post('Treasurer', { seats: 2 })
     const e = await returned(treasurer, ['Ada', 'Ben'], { termFrom: '2027-01-01', termTo: '2027-12-31' })
     expect((await call('POST', `/api/elections/${e.id}/declare`, cast.officer, {})).status).toBe(200)
@@ -94,7 +94,7 @@ describe('electing to a committee post (EL-26, GV-18)', () => {
     expect((await rows('SELECT 1 FROM elections_log WHERE election_id = ? AND action = \'applied\'', e.id)).length).toBe(1)
   })
 
-  it('fails the declaration on a seat clash, naming the winner and the holder', async () => {
+  it.skipIf(keptOff('governance'))('fails the declaration on a seat clash, naming the winner and the holder', async () => {
     const secretary = await post('Secretary')
     const holder = await someone('Pat Holder')
     await env.DB.prepare('INSERT INTO governance_terms (id, post_id, account_id, capacity, starts_on, ends_on, recorded_by, created_at) VALUES (?, ?, ?, \'appointed\', \'2026-08-01\', \'2027-07-31\', ?, ?)')
@@ -107,7 +107,7 @@ describe('electing to a committee post (EL-26, GV-18)', () => {
     expect(await rows('SELECT state FROM elections_elections WHERE id = ?', e.id)).toEqual([{ state: 'closed' }])
   })
 
-  it('leaves the result unapplied while Governance is off, for the returning officer to apply later', async () => {
+  it.skipIf(keptOff('governance'))('leaves the result unapplied while Governance is off, for the returning officer to apply later', async () => {
     const steward = await post('Steward')
     const e = await returned(steward, ['Cy'], { termFrom: '2027-02-01', termTo: '2027-12-31' })
     await call('POST', `/api/elections/${e.id}/declare`, cast.officer, {})

@@ -5,7 +5,7 @@ import { env } from 'cloudflare:test'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { changeSetting, createUnit, newId, nowMs, setClock } from '#kit'
 import { ensureSystemAccounts } from '#modules/finance'
-import { call, deliver, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
+import { call, deliver, inContext, keptOff, person, rows, server, setModule } from '../../../../tests/integration/helpers'
 import starter from '../../../invoicing/server/listeners/starter-profile'
 import listPost from '../../server/api/fundraising/sponsorships/index.post'
 import oneGet from '../../server/api/fundraising/sponsorships/[id]/index.get'
@@ -78,7 +78,7 @@ beforeAll(async () => {
 describe('IE-26: an agreed sponsorship is invoiced', () => {
   let id = ''
   let invoiceId = ''
-  it('drafts an invoice to the sponsor from Fundraising\'s line, once, and locks its lines', async () => {
+  it.skipIf(keptOff('invoicing'))('drafts an invoice to the sponsor from Fundraising\'s line, once, and locks its lines', async () => {
     id = await agreed()
     invoiceId = (await raised(id))!
     expect(invoiceId).toBeTruthy()
@@ -91,7 +91,7 @@ describe('IE-26: an agreed sponsorship is invoiced', () => {
     expect(await rows("SELECT 1 FROM core_audit WHERE record_type = 'invoicing.invoice' AND record_id = ? AND action = 'create'", invoiceId)).toHaveLength(1)
   })
 
-  it('issues it to sponsorship income with the production, and links the invoice to the sponsorship', async () => {
+  it.skipIf(keptOff('invoicing'))('issues it to sponsorship income with the production, and links the invoice to the sponsorship', async () => {
     const { invoice } = (await req('GET', `/api/invoicing/invoices/${invoiceId}`)).body
     const done = await req('POST', `/api/invoicing/invoices/${invoiceId}/issue`, { version: invoice.version, expectedTotalMinor: invoice.totalMinor, send: false })
     expect(done.status, JSON.stringify(done.body)).toBe(200)
@@ -102,7 +102,7 @@ describe('IE-26: an agreed sponsorship is invoiced', () => {
     expect((await req('POST', `/api/fundraising/sponsorships/${id}/payments`, { receivedMinor: 100, receivedOn: '2026-11-29', providerAccountId: bank, reference: 'ACME' })).body.code).toBe('fundraising.sponsorship.by-invoice')
   })
 
-  it('marks it received once the invoice is paid, and a credit note takes the income back off', async () => {
+  it.skipIf(keptOff('invoicing'))('marks it received once the invoice is paid, and a credit note takes the income back off', async () => {
     expect((await req('POST', `/api/invoicing/invoices/${invoiceId}/payments`, { amountMinor: 50000, providerAccountId: bank, receivedOn: '2026-11-29', reference: 'ACME 1' })).status).toBe(200)
     await deliver()
     expect((await sponsorship(id)).received_minor).toBe(50000)
@@ -115,7 +115,7 @@ describe('IE-26: an agreed sponsorship is invoiced', () => {
     expect(await rows("SELECT 1 FROM core_audit WHERE record_type = 'fundraising.sponsorship' AND record_id = ? AND action = 'update'", id)).toHaveLength(3)
   })
 
-  it('raises nothing for support in kind alone, and refuses issue once the sponsorship is withdrawn', async () => {
+  it.skipIf(keptOff('invoicing'))('raises nothing for support in kind alone, and refuses issue once the sponsorship is withdrawn', async () => {
     const inKind = await agreed({ amountMinor: 0, inKind: 'Printing the programmes' })
     expect(await raised(inKind)).toBeUndefined()
     const later = await agreed({ sponsorName: 'Bright Lights' })

@@ -4,7 +4,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { changeSetting, changeSettings, createUnit, newId, setClock } from '#kit'
 import { setAccessProvider } from '#kit/access'
-import { call, env, inContext, person, rows, server, setModule, testAccess } from '../../../../tests/integration/helpers'
+import { call, env, inContext, keptOff, person, rows, server, setModule, testAccess } from '../../../../tests/integration/helpers'
 import { identityAccess } from '../../../core/server/identity/access'
 import { ensureSystemAccounts } from '../../../finance/server/services'
 import { ensureVocabularies } from '../../../core/server/vocabularies/service'
@@ -208,7 +208,7 @@ describe('the routes a claim is paid by', () => {
 })
 
 describe('paying approved claims (BC-29 to BC-32)', () => {
-  it('lists approved claims to pay, not the payer\'s own, with whether bank details are on file', async () => {
+  it.skipIf(keptOff('payments'))('lists approved claims to pay, not the payer\'s own, with whether bank details are on file', async () => {
     const payer = await member(PAY)
     const claimant = await member()
     const theirs = await approved(claimant, 2_500)
@@ -227,7 +227,7 @@ describe('paying approved claims (BC-29 to BC-32)', () => {
     expect(after.payees[theirs]).toEqual({ held: true, initial: 'M', lastDigits: '78' })
   })
 
-  it('raises what is paid with each payment, marks the claim paid when it is all paid and tells the claimant, and a reversal undoes it', async () => {
+  it.skipIf(keptOff('payments'))('raises what is paid with each payment, marks the claim paid when it is all paid and tells the claimant, and a reversal undoes it', async () => {
     const payer = await member(PAY)
     const claimant = await member()
     const claimId = await approved(claimant, 2_000)
@@ -249,7 +249,7 @@ describe('paying approved claims (BC-29 to BC-32)', () => {
     expect((await rows<{ action: string }>("SELECT action FROM budgets_claim_events WHERE claim_id = ? AND action = 'payment-reversed'", claimId)).length).toBe(1)
   })
 
-  it('refuses a payment of one\'s own claim, and from someone who records payments but does not pay claims', async () => {
+  it.skipIf(keptOff('payments'))('refuses a payment of one\'s own claim, and from someone who records payments but does not pay claims', async () => {
     const payer = await member(PAY)
     const own = await approved(payer, 900)
     expect((await pay(payer, [{ record: own, amountMinor: 900 }])).body.code).toBe('budgets.claim.own')
@@ -259,7 +259,7 @@ describe('paying approved claims (BC-29 to BC-32)', () => {
     expect(await claimRow(theirs)).toMatchObject({ state: 'approved', paid_minor: 0 })
   })
 
-  it('pays several of one person\'s claims in one payment, and downloads the parent body\'s schedule of what it pays', async () => {
+  it.skipIf(keptOff('payments'))('pays several of one person\'s claims in one payment, and downloads the parent body\'s schedule of what it pays', async () => {
     await settings([{ key: 'budgets.claims.routes', value: ['bank-transfer', 'parent-body'] }])
     const payer = await member(PAY)
     const claimant = await member()

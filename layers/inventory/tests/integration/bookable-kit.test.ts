@@ -3,7 +3,7 @@
 // and withdrawing it pauses or archives the bookable and cancels the bookings ahead.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { newId, setClock, type Actor } from '#kit'
-import { call, deliver, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
+import { call, deliver, inContext, keptOff, person, rows, server, setModule } from '../../../../tests/integration/helpers'
 import lendRoute from '../../server/api/inventory/loans/index.post'
 import dueBackRoute from '../../server/api/inventory/loans/[id]/due-back.post'
 import makeBookable from '../../../spaces/server/api/spaces/bookables/index.post'
@@ -65,7 +65,7 @@ beforeAll(async () => {
 afterAll(() => setClock(undefined))
 
 describe('making an item bookable (INV-40, SP-49, B2)', () => {
-  it('takes its name, home venue and requirements from the item, once, and only while it is in use', async () => {
+  it.skipIf(keptOff('spaces'))('takes its name, home venue and requirements from the item, once, and only while it is in use', async () => {
     const s = await shelf()
     await rows('UPDATE inventory_locations SET venue_id = ? WHERE id = ?', venueId, s.locationId)
     await rows('UPDATE inventory_categories SET requirements = \'["training:van"]\' WHERE id = ?', s.categoryId)
@@ -81,7 +81,7 @@ describe('making an item bookable (INV-40, SP-49, B2)', () => {
     expect((await req(person(['inventory.item.edit']), 'POST', '/api/spaces/bookables', { origin: { type: 'inventory.item', id: van }, approvalNote: null })).status).toBe(403)
   })
 
-  it('shows on the item\'s page whether it is bookable, with the way there (SP-52)', async () => {
+  it.skipIf(keptOff('spaces'))('shows on the item\'s page whether it is bookable, with the way there (SP-52)', async () => {
     const s = await shelf()
     const lamp = await item(s)
     const check = (id: string) => inContext(() => itemCheck.check(id), admin)
@@ -92,7 +92,7 @@ describe('making an item bookable (INV-40, SP-49, B2)', () => {
 })
 
 describe('a booking and a loan never overlap (INV-41, C5, I-39)', () => {
-  it('refuses a loan over a confirmed booking, naming it booked', async () => {
+  it.skipIf(keptOff('spaces'))('refuses a loan over a confirmed booking, naming it booked', async () => {
     const { s, itemId, bookableId } = await bookableItem()
     ok(await req(booker, 'POST', '/api/spaces/bookings', ask(bookableId, purposeId, at(3, 14), at(3, 16))))
     const clash = await lend(s, itemId, 2, 4)
@@ -101,7 +101,7 @@ describe('a booking and a loan never overlap (INV-41, C5, I-39)', () => {
     ok(await lend(s, itemId, 5, 6))
   })
 
-  it('refuses a booking over a promised loan, and over a loan moved to cover it', async () => {
+  it.skipIf(keptOff('spaces'))('refuses a booking over a promised loan, and over a loan moved to cover it', async () => {
     const { s, itemId, bookableId } = await bookableItem()
     const { loanId } = ok(await lend(s, itemId, 10, 12))
     expect(code(await req(booker, 'POST', '/api/spaces/bookings', ask(bookableId, purposeId, at(11, 14), at(11, 16))))).toBe('spaces.clash')
@@ -114,7 +114,7 @@ describe('withdrawn kit leaves the diary (B4, I-40)', () => {
   const withdraw = (itemId: string, reason: string) => attempt(unit => unit.announce('inventory.item.withdrawn', { itemId, reason }, { record: ['inventory.item', itemId] }))
   const bookingsOf = (bookableId: string) => rows<{ state: string, closed_reason: string | null }>('SELECT state, closed_reason FROM spaces_bookings WHERE bookable_id = ?', bookableId)
 
-  it('out of service pauses the bookable and cancels the bookings ahead', async () => {
+  it.skipIf(keptOff('spaces'))('out of service pauses the bookable and cancels the bookings ahead', async () => {
     const { itemId, bookableId } = await bookableItem()
     ok(await req(booker, 'POST', '/api/spaces/bookings', ask(bookableId, purposeId, at(20, 14), at(20, 16))))
     expect(await withdraw(itemId, 'out-of-service')).toBe('ok')
@@ -123,7 +123,7 @@ describe('withdrawn kit leaves the diary (B4, I-40)', () => {
     expect(await bookingsOf(bookableId)).toEqual([{ state: 'cancelled', closed_reason: 'origin-removed' }])
   })
 
-  it('disposed archives it', async () => {
+  it.skipIf(keptOff('spaces'))('disposed archives it', async () => {
     const { itemId, bookableId } = await bookableItem()
     ok(await req(booker, 'POST', '/api/spaces/bookings', ask(bookableId, purposeId, at(21, 14), at(21, 16))))
     expect(await withdraw(itemId, 'disposed')).toBe('ok')

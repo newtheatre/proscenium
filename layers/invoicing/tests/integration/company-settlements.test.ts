@@ -4,7 +4,7 @@ import { env } from 'cloudflare:test'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { changeSetting, createUnit, newId, nowMs, setClock, type Actor } from '#kit'
 import { ensureSystemAccounts } from '#modules/finance'
-import { call, deliver, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
+import { call, deliver, inContext, keptOff, person, rows, server, setModule } from '../../../../tests/integration/helpers'
 import starter from '../../server/listeners/starter-profile'
 import withdrawn from '../../server/listeners/withdraw-settlement'
 import settlementApprove from '../../../companies/server/api/companies/settlements/[id]/approve.post'
@@ -84,7 +84,7 @@ beforeAll(async () => {
 describe('a settlement owed to the company becomes a bill (IE-25)', () => {
   let id = ''
   let billId = ''
-  it('drafts a bill from the lines that post, less the deposit kept, which Companies posts itself (M2)', async () => {
+  it.skipIf(keptOff('companies'))('drafts a bill from the lines that post, less the deposit kept, which Companies posts itself (M2)', async () => {
     id = await settlement([{ kind: 'company-share', label: 'Company share, 70%', amountMinor: 7000 }, { kind: 'adjustment', label: 'Bar tab', amountMinor: -500 }, { kind: 'deposit-kept', label: 'Deposit kept', amountMinor: -20 }])
     expect([await balance('companies.deposits-held'), await balance('companies.payable')]).toEqual([20, 0])
     const doc = (await raised(id))!
@@ -98,7 +98,7 @@ describe('a settlement owed to the company becomes a bill (IE-25)', () => {
     expect(put.body.code).toBe('invoicing.invoice.owned')
   })
 
-  it('needs no supplier\'s file to submit, and approval posts Companies\' share and income against Creditors', async () => {
+  it.skipIf(keptOff('companies'))('needs no supplier\'s file to submit, and approval posts Companies\' share and income against Creditors', async () => {
     let { bill } = (await req('GET', `/api/invoicing/bills/${billId}`, undefined, second)).body
     const submitted = await req('POST', `/api/invoicing/bills/${billId}/submit`, { version: bill.version })
     expect(submitted.status, JSON.stringify(submitted.body)).toBe(200)
@@ -108,7 +108,7 @@ describe('a settlement owed to the company becomes a bill (IE-25)', () => {
     expect([await balance('companies.company-share'), await balance('companies.other-income'), await balance('invoicing.payable')]).toEqual([7000, -520, -6500])
   })
 
-  it('pays the settlement and settles the engagement once the bill is paid in full (S9)', async () => {
+  it.skipIf(keptOff('companies'))('pays the settlement and settles the engagement once the bill is paid in full (S9)', async () => {
     expect((await req('POST', `/api/invoicing/bills/${billId}/pay`, { amountMinor: 6000, method: 'bank-transfer', paidOn: '2026-11-30' }, second)).status).toBe(200)
     await deliver()
     expect((await settlementOf(id)).state).toBe('approved')
@@ -121,7 +121,7 @@ describe('a settlement owed to the company becomes a bill (IE-25)', () => {
 describe('a settlement the company owes becomes an invoice (IE-25)', () => {
   let id = ''
   let invoiceId = ''
-  it('drafts an invoice to the company and issues it to hire income, noting it on the settlement', async () => {
+  it.skipIf(keptOff('companies'))('drafts an invoice to the company and issues it to hire income, noting it on the settlement', async () => {
     id = await settlement([{ kind: 'hire-fee', label: 'Hire fee', amountMinor: -30000 }, { kind: 'deposit-kept', label: 'Deposit kept', amountMinor: -50 }])
     expect(await balance('companies.deposits-held')).toBe(70)
     const doc = (await raised(id))!
@@ -138,7 +138,7 @@ describe('a settlement the company owes becomes an invoice (IE-25)', () => {
     expect((await settlementOf(id)).invoice_ref).toBe(invoiceId)
   })
 
-  it('is paid with the invoice, and credited in full it is void and the engagement waits for a new version (S10)', async () => {
+  it.skipIf(keptOff('companies'))('is paid with the invoice, and credited in full it is void and the engagement waits for a new version (S10)', async () => {
     expect((await req('POST', `/api/invoicing/invoices/${invoiceId}/payments`, { amountMinor: 30000, providerAccountId: bank, receivedOn: '2026-11-30', reference: 'TIN CAN' })).status).toBe(200)
     await deliver()
     expect(await settlementOf(id)).toMatchObject({ state: 'paid', engagement: 'settled' })
@@ -153,7 +153,7 @@ describe('a settlement the company owes becomes an invoice (IE-25)', () => {
     expect(await rows("SELECT action FROM core_audit WHERE record_type = 'companies.settlement' AND record_id = ? ORDER BY at, rowid", id)).toEqual([{ action: 'state' }, { action: 'update' }, { action: 'state' }, { action: 'state' }])
   })
 
-  it('raises nothing for a settlement with only a deposit kept', async () => {
+  it.skipIf(keptOff('companies'))('raises nothing for a settlement with only a deposit kept', async () => {
     const only = await settlement([{ kind: 'deposit-kept', label: 'Deposit kept', amountMinor: -50 }])
     expect(await raised(only)).toBeUndefined()
   })
@@ -163,7 +163,7 @@ describe('a settlement Companies withdraws (Companies part 5)', () => {
   const withdraw = (settlementId: string) => commit(unit => withdrawn({ name: 'companies.settlement.withdrawn', payload: { settlementId } } as never, unit))
   const audited = async (docId: string) => rows("SELECT 1 FROM core_audit WHERE record_type = 'invoicing.invoice' AND record_id = ? AND action = 'delete'", docId)
 
-  it('deletes the draft invoice it raised, and a raised bill still waiting for approval', async () => {
+  it.skipIf(keptOff('companies'))('deletes the draft invoice it raised, and a raised bill still waiting for approval', async () => {
     const owes = await settlement([{ kind: 'hire-fee', label: 'Hire fee', amountMinor: -12000 }])
     const invoiceId = (await raised(owes))!.id
     await withdraw(owes)
@@ -179,7 +179,7 @@ describe('a settlement Companies withdraws (Companies part 5)', () => {
     expect(await raised(owed)).toBeUndefined()
   })
 
-  it('leaves an issued invoice for a person to credit, and does nothing twice', async () => {
+  it.skipIf(keptOff('companies'))('leaves an issued invoice for a person to credit, and does nothing twice', async () => {
     const owes = await settlement([{ kind: 'hire-fee', label: 'Hire fee', amountMinor: -9000 }])
     const invoiceId = (await raised(owes))!.id
     const { invoice } = (await req('GET', `/api/invoicing/invoices/${invoiceId}`)).body
