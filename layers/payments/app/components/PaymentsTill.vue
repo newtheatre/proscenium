@@ -341,6 +341,7 @@ watch(usable, loadMethods)
 
 async function takePayment() {
   if (!summary.value || summary.value.amountMinor <= 0) return
+  const shown = summary.value.amountMinor
   taking.value = true
   refusal.value = null
   try {
@@ -349,7 +350,7 @@ async function takePayment() {
     if (!open.value && !await ensureSession()) return
     // A split sale says who pays for which items; the server works out each person's amount.
     const splits = splitting.value ? plan.value.map(p => ({ items: p.items.map(i => ({ basket: i.basket, line: i.line, quantity: i.quantity })) })) : undefined
-    const sell = () => $api<{ intentId: string, amountMinor: number }>('/api/payments/till/sale', { method: 'POST', body: { panels: filled.value, splits, receipt: splits ? undefined : destination(receiptTo.value[0]), pricing: pricingOf(pricing) }, headers: { 'idempotency-key': saleKey.value } })
+    const sell = () => $api<{ intentId: string, amountMinor: number }>('/api/payments/till/sale', { method: 'POST', body: { panels: filled.value, splits, receipt: splits ? undefined : destination(receiptTo.value[0]), pricing: pricingOf(pricing), expectedTotalMinor: shown }, headers: { 'idempotency-key': saleKey.value } })
     let made: Awaited<ReturnType<typeof sell>>
     try {
       made = await sell()

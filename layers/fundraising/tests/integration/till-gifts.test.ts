@@ -6,6 +6,8 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { changeSetting, createUnit, newId, setClock } from '#kit'
 import { attest, cancelIntent, openSession } from '../../../payments/server/services'
 import { call, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
+import { askRefund, giftFor } from '../../server/corrections'
+import { handBack } from '../../server/hand-back'
 import defaultFund from '../../server/listeners/default-fund'
 import optionsGet from '../../server/api/fundraising/desk/options.get'
 import tillSalePost from '../../../payments/server/api/payments/till/sale.post'
@@ -79,6 +81,19 @@ describe('FR-15: the Donation panel', () => {
     expect(await income(fund)).toBe(before - 1000)
     expect(await rows("SELECT 1 FROM core_notifications WHERE type_key = 'fundraising.donation-thanks-add-gift-aid' AND subject_id = ?", gift!.id)).toHaveLength(1)
     expect(await rows("SELECT 1 FROM core_audit WHERE record_type = 'fundraising.donation' AND record_id = ? AND action = 'create'", gift!.id)).toHaveLength(1)
+  })
+
+  it('refunds a till gift through Payments from its part of the sale, and never hands it back (D6)', async () => {
+    const treasurer = person(['fundraising.donation.view', 'fundraising.donation.refund'])
+    const sale = await till({ amountMinor: 800, fundId: null, email: null })
+    await payCash(sale.body.intentId)
+    const [gift] = await donations(sale.body.intentId)
+    const asked = await commit(async unit => askRefund(unit.view(), treasurer, await giftFor(gift!.id), 300))
+    expect(await rows('SELECT r.amount_minor, p.owner_record FROM payments_refunds r JOIN payments_intent_parts p ON p.id = r.part_id WHERE r.id = ?', asked.refundId)).toEqual([{ amount_minor: 300, owner_record: gift!.id }])
+    const again = await commit(async unit => askRefund(unit.view(), treasurer, await giftFor(gift!.id), 200))
+    expect(again.refundId).toBeTruthy()
+    await expect(commit(async unit => handBack(unit.view(), await giftFor(gift!.id), { amountMinor: 100, method: 'cheque', paidOn: '2026-11-29', reference: null } as never)))
+      .rejects.toMatchObject({ code: 'fundraising.hand-back.paid-here' })
   })
 
   it('leaves a gift with no email unthanked, and abandons it when the payment is cancelled', async () => {

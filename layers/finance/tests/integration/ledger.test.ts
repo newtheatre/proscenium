@@ -237,6 +237,7 @@ describe('a correction', () => {
     const [row] = await rows<{ reverses_id: string, kind: string }>('SELECT reverses_id, kind FROM finance_postings WHERE id = ?', id)
     expect(row).toMatchObject({ reverses_id: original!.id, kind: 'correction' })
     await expect(commit(unit => reversePosting(unit.view(), original!.id))).rejects.toMatchObject({ code: 'finance.posting.already-reversed' })
+    await expect(commit(unit => reversePosting(unit.view(), id))).rejects.toMatchObject({ code: 'finance.posting.is-reversal' })
   })
 })
 

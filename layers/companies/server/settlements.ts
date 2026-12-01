@@ -9,6 +9,7 @@ import type { EntryInput } from '#modules/finance'
 import { keptBySettlement } from './deposits'
 import { paidSigned, reverseCorrected } from './corrections'
 import { expectFigure } from './figures'
+import { history as writeHistory } from './history'
 
 export interface Settlement {
   id: string
@@ -25,11 +26,7 @@ interface Line { kind: string, amountMinor: number }
 export const CHANGED = { code: 'companies.settlement.changed-elsewhere', reason: 'Someone changed this settlement just now.', remedy: 'Reload the page.' }
 
 export function history(unit: UnitView, actor: Actor, row: { settlement: Settlement, kind: string, to: string, detail?: Record<string, unknown> }): void {
-  const at = nowMs()
-  unit.add({
-    sql: 'INSERT INTO companies_engagement_events (id, engagement_id, kind, from_state, to_state, detail, actor_id, at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    params: [newId('cpev'), row.settlement.engagementId, row.kind, row.settlement.state, row.to, JSON.stringify({ settlementId: row.settlement.id, ...row.detail }), actor.accountId ?? null, at, at],
-  })
+  writeHistory(unit, actor, { engagementId: row.settlement.engagementId, kind: row.kind, from: row.settlement.state, to: row.to, detail: { settlementId: row.settlement.id, ...row.detail } })
 }
 
 /** Rule S9: paid in full, the settlement is paid and the engagement settled, in the same batch. */

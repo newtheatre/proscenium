@@ -40,6 +40,7 @@ Real units of work against local D1. Each case states what must be in the databa
 | `activation-twice` | `markPaid` and `markVerified` raced as two batches activate once; the second finds that the guard did not pass and refuses cleanly |  |
 | `one-open-application` | A second application for the same scheme returns the first (J3) |  |
 | `join-refused-when-current` | Outside the renewal window the refusal carries the date renewal opens |  |
+| `join-race-one-membership` | Two joins sent at once leave one active membership; the other is refused with `membership.join.already-held` on the insert |  |
 | `payment-not-offered-before-checks` | A charge cannot be paid while verification or approval is unmet (A2) |  |
 | `application-expires-only-on-applicant` | The sweep expires an application waiting on the applicant and leaves one waiting on staff (J5) |  |
 | `member-number-unique-under-race` | Twenty first activations at once give twenty distinct numbers (I7) | Yes |

@@ -198,7 +198,8 @@ export function defineRoute<I extends z.ZodType | undefined = undefined, R = unk
 
     context.requestOrigin = requestUrl(event).origin
     context.reads = ['GET', 'HEAD'].includes(event.method.toUpperCase())
-    context.address = getRequestIP(event, { xForwardedFor: true }) ?? getHeader(event, 'cf-connecting-ip') ?? undefined
+    // Cloudflare sets cf-connecting-ip itself; the first X-Forwarded-For entry is whatever the caller sent.
+    context.address = getHeader(event, 'cf-connecting-ip') ?? getRequestIP(event, { xForwardedFor: true }) ?? undefined
     const who = actor.accountId ?? context.address ?? 'unknown'
     // Staff (anyone signed in with a role) read under their own, larger allowance.
     const rateClass = decl.rateLimit === 'default' && actor.accountId && actor.grants?.length ? 'staff' : decl.rateLimit
