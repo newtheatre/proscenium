@@ -41,6 +41,8 @@ What follows from that:
 - **Leading-shift grants privileged abilities only when the theatre confirms it**, as Foundations requires of any fact. The setup step for the module asks once.
 - **Removal or release ends the fact at once.** So does cancelling the shift.
 
+**Which records the facts answer on** (0009, Warwick's ruling of 1 December 2026). A performance, a shift and an assignment are worked at their own performance. Another module's record is worked where that module says, through the point `front-of-house.worked-at`: a bar outlet at any performance in the venue of its space (an outlet with no space at none), and a booking at its own performances. On any other record the facts do not hold. Asked with no record, on-shift still holds for any performance, but the resolver also gives the performances it holds on now, and a search that the fact allowed keeps to those (the kit's `factReach`). So a steward on tonight's shift finds tonight's bookings, and a search allowed by a grant is not limited.
+
 The on-shift bar and the Tonight entry in the account menu follow `front-of-house.on-shift`. The members' home card "Your shift tonight" follows an assignment whose call time is today and whose window has not yet opened.
 
 ## Shifts
