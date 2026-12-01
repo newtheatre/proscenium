@@ -86,7 +86,7 @@ What the desk must get right:
 | Screen | Route | Ability | What it does | Release |
 | --- | --- | --- | --- | --- |
 | Door | `/live/door`, which opens tonight's performance, and `/live/door/<performance>` | `box-office.ticket.admit` | Scan, find by name, live counts. A Live page, reached from the Door tile on the Tonight hub | First |
-| Access list | `/live/door/<performance>/access` | `box-office.order.view-access-note` | Who is coming tonight with access needs, what they are, and which wheelchair spaces, transfer seats and companion tickets are booked. Made for a phone, every opening recorded as a read. Reached from the door screen and from the access figures on Front of house's Tonight page | First |
+| Access list | `/live/door/<performance>/access` | `box-office.order.view-access-note` | Who is coming tonight with access needs, what they are, and which wheelchair spaces, transfer seats and companion tickets are booked. Made for a phone, every opening recorded as a read. Reached from the door screen and from the access figures on Front of house's Tonight page | First Not built: see part 5, "Access needs", as built (BO-19). |
 
 ![door scanning wireframe · 3 phone states](images/06-w3-door-scanning-wireframe.png)
 
@@ -98,7 +98,7 @@ What the door must get right:
 - **The reason for a refusal is specific** (already in, with when and where; wrong performance, with which one; cancelled; not paid; not one of our tickets) so the steward can deal with it without a supervisor.
 - **One override, and only one.** A member-price ticket whose requirement is not met shows "Admit anyway" to a holder of `box-office.ticket-type.override-requirement`, with a reason required; everyone else sees "Send to the desk". No other refusal can be overridden at the door (part 4, "The door").
 - **Works offline** after the offline data has loaded, shows that it is offline, and shows how many scans are waiting to send. A ticket voided since the data was loaded and admitted anyway is flagged when the device reconnects.
-- **An access note shows that it exists**, not what it says, until tapped by someone with `box-office.order.view-access-note`.
+- **Access needs show only that they exist**: the door list marks a booking whose buyer shares their needs for the night with "Access needs" (BO-19). What they are is on Front of house's Needs tonight panel.
 - **Find by name** for a buyer with no phone and no printout. It needs a connection unless the theatre has turned on `box-office.scanning.names-on-device`, and the screen says so when offline.
 
 ## Console shell: payments and finance

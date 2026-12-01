@@ -380,6 +380,7 @@
   "box-office.ticket-types.delete.consequence": "It has never been priced or sold, so nothing else changes.",
   "box-office.ticket-types.deleted": "{name} deleted",
   "box-office.door.title": "Door list",
+  "box-office.door.access-mark": "Access needs",
   "box-office.door.set-up": "Set-up",
   "box-office.door.filter.arrived": "Every ticket used",
   "box-office.door.column.buyer": "Name",
@@ -1463,5 +1464,17 @@
   "box-office.screens.panel.hold.elsewhere": "This hold's performance is not on sale at the desk now.",
   "box-office.basket.more-time.title": "Your tickets are about to go back on sale.",
   "box-office.basket.more-time.button.one": "Give me 1 more minute",
-  "box-office.basket.more-time.button.other": "Give me {count} more minutes"
+  "box-office.basket.more-time.button.other": "Give me {count} more minutes",
+  "box-office.basket.access.shared.title": "You are on our {scheme}",
+  "box-office.basket.access.shared.body": "On the night, the duty manager can see what kind of help you need and where you are sitting, so the team can look after you. They never see your notes.",
+  "box-office.basket.access.shared.link": "Change what we can see",
+  "box-office.basket.access.not-shared.title": "You are on our {scheme}",
+  "box-office.basket.access.not-shared.body": "You have chosen not to share your needs with front of house on the night, so the team will not know what help you need unless you tell them.",
+  "box-office.basket.access.not-shared.link": "Share them for the night",
+  "box-office.basket.access.waiting.title": "Your application to our {scheme} is with us",
+  "box-office.basket.access.waiting.body": "Book as usual for now. Once it is accepted, front of house can see on the night what kind of help you need.",
+  "box-office.basket.access.waiting.link": "See where it stands",
+  "box-office.basket.access.apply.title": "Need help to attend?",
+  "box-office.basket.access.apply.body": "Our {scheme} lets front of house know on the night what help you need, so the team can look after you.",
+  "box-office.basket.access.apply.link": "Apply to the {scheme}"
 }
