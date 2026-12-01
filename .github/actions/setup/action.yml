@@ -1,4 +1,4 @@
-# Bun, the package cache and `bun install` (which also generates the registry and prepares Nuxt).
+# Bun, its package cache, the registry loader's cache and `bun install` (which generates and prepares Nuxt).
 name: Set up
 description: Install Bun and the dependencies, reusing the package cache.
 runs:
@@ -12,5 +12,11 @@ runs:
         path: ~/.bun/install/cache
         key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
         restore-keys: bun-${{ runner.os }}-
+    # The registry loader's transpiled files (scripts/lib/load.ts), used by bun install's generate step.
+    - uses: actions/cache@v4
+      with:
+        path: .cache/jiti
+        key: jiti-${{ github.sha }}
+        restore-keys: jiti-
     - run: bun install --frozen-lockfile
       shell: bash
