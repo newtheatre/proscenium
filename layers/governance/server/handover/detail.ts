@@ -1,9 +1,10 @@
-// A pack's page (GV-13, GV-14): its checklist, notes, the post's documents now and the sections, with
+// A pack's page (GV-13, GV-14): its checklist, notes, attachments, the post's documents now and the sections, with
 // who is handing over to whom and what the reader may do.
 import { all } from '#kit'
 import type { Actor } from '#kit'
 import { accountLabel } from '#modules/core'
 import { listDocuments } from '../register/documents'
+import { attachmentsOf, type PackAttachment } from './attachments'
 import { graceEnds, packAccess, requireAccess } from './packs'
 import type { PackAccess, PackRow } from './packs'
 import { sectionsFor } from './sections'
@@ -18,6 +19,7 @@ export interface PackDetail extends PackListRow {
   receivedAt: number | null
   items: PackItem[]
   notes: PackNote[]
+  attachments: PackAttachment[]
   documents: { id: string, title: string, state: string }[]
   sections: SectionView[]
   access: PackAccess
@@ -54,6 +56,7 @@ export async function packDetail(actor: Actor, pack: PackRow): Promise<PackDetai
     receivedAt: pack.receivedAt,
     items: await items(pack.id),
     notes: await notes(pack.id),
+    attachments: await attachmentsOf(pack.id),
     documents,
     sections: await sectionsFor(actor, pack),
     access: await packAccess(actor, pack),
