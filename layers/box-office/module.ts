@@ -114,6 +114,8 @@ export default defineModule({
     // Seeing orders includes finding them by the buyer's name or address.
     'order.view': ability({ on: 'box-office.order', owner: 'grants', implies: ['core.account.find'] }),
     'order.sell': ability({ on: 'core.performance', implies: ['order.view'] }),
+    // Staff holds (BO-36): seats kept off sale with a label, given back or sold from at the desk.
+    'hold.manage': ability({ on: 'core.performance' }),
     'order.take-payment': ability({ on: 'box-office.order', implies: ['order.view'] }),
     'order.release': ability({ on: 'box-office.order', implies: ['order.view'] }),
     // Cancelling does not imply refunding: staff with only the first cancel with no refund.
@@ -211,8 +213,8 @@ export default defineModule({
   },
 
   tasks: {
-    // Expires baskets whose hold has lapsed and that no purchase has cleaned up on its way past, and
-    // moves the waiting list on: lapsed offers, the next offers, closed performances and old places.
+    // Expires lapsed baskets no purchase cleaned up, gives back ended staff holds, then moves the waiting
+    // list on: lapsed offers, the next offers, closed performances and old places.
     'box-office.sweep-holds': task({ every: '5m' }),
     // Moves ticket money from deferred to income once its performance has taken place. The one trigger for it.
     'box-office.recognise-income': task({ dailyAt: '04:10' }),
@@ -587,13 +589,13 @@ export default defineModule({
       side: 'audience' as const,
       channels: ['email' as const],
       lane: 'prompt' as const,
-      // The link shows the tickets, whose codes let their holder in, and changes the booking, so it is sealed.
-      // The email never carries a door code itself: a QR on the page is what the door scans.
-      variables: { reference: 'text' as const, show: 'text' as const, when: 'text' as const, where: 'text' as const, doors: 'text' as const, access: 'text' as const, latecomers: 'text' as const, tickets: 'text' as const, gifts: 'text' as const, paid: 'text' as const, numbers: 'text' as const, codes: 'sealed' as const, link: 'sealed' as const },
+      // The link shows the tickets and changes the booking, so it is sealed. `booking` is the reference as a
+      // QR code, admitting everyone on it in one scan as a typed reference does; drawn for two or more tickets.
+      variables: { reference: 'text' as const, show: 'text' as const, when: 'text' as const, where: 'text' as const, doors: 'text' as const, access: 'text' as const, latecomers: 'text' as const, tickets: 'text' as const, gifts: 'text' as const, paid: 'text' as const, numbers: 'text' as const, codes: 'sealed' as const, booking: 'text' as const, link: 'sealed' as const },
       wording: {
         'en-GB': {
           subject: 'Your tickets: {{ show }}, {{ when }}',
-          body: 'You are booked.\n\n**{{ show }}**, {{ when }}\n\n{{ where }}. Doors open at {{ doors }}.\n\n{{ access }}\n\n{{ latecomers }}\n\nTickets: {{ tickets }}\n\n{{ gifts }}\n\nTotal: **{{ paid }}**\n\nBooking reference: **{{ reference }}**\n\n[Show my tickets]({{ link }})\n\nEach ticket\'s code is below, to be scanned at the door. They are on that page too: open it on your phone when you arrive, or print it.\n\n{{ qr codes }}\n\nTicket numbers: {{ numbers }}\n\nAnyone with the link can use the tickets, so only pass this email on to the people you are bringing.',
+          body: 'You are booked.\n\n**{{ show }}**, {{ when }}\n\n{{ qr booking }}\n\n{{ where }}. Doors open at {{ doors }}.\n\n{{ access }}\n\n{{ latecomers }}\n\nTickets: {{ tickets }}\n\n{{ gifts }}\n\nTotal: **{{ paid }}**\n\nBooking reference: **{{ reference }}**\n\n[Show my tickets]({{ link }})\n\nEach ticket also has a code of its own, to be scanned at the door. The codes are on that page: open it on your phone when you arrive, or print it.\n\n{{ qr codes }}\n\nTicket numbers: {{ numbers }}\n\nAnyone with the link can use the tickets, so only pass this email on to the people you are bringing.',
         },
       },
     }, {
@@ -603,11 +605,11 @@ export default defineModule({
       channels: ['email' as const],
       lane: 'prompt' as const,
       // The confirmation for a buyer who has never signed in: the same, with core's link that opens their account.
-      variables: { reference: 'text' as const, show: 'text' as const, when: 'text' as const, where: 'text' as const, doors: 'text' as const, access: 'text' as const, latecomers: 'text' as const, tickets: 'text' as const, gifts: 'text' as const, paid: 'text' as const, numbers: 'text' as const, codes: 'sealed' as const, link: 'sealed' as const, account: 'sealed' as const },
+      variables: { reference: 'text' as const, show: 'text' as const, when: 'text' as const, where: 'text' as const, doors: 'text' as const, access: 'text' as const, latecomers: 'text' as const, tickets: 'text' as const, gifts: 'text' as const, paid: 'text' as const, numbers: 'text' as const, codes: 'sealed' as const, booking: 'text' as const, link: 'sealed' as const, account: 'sealed' as const },
       wording: {
         'en-GB': {
           subject: 'Your tickets: {{ show }}, {{ when }}',
-          body: 'You are booked.\n\n**{{ show }}**, {{ when }}\n\n{{ where }}. Doors open at {{ doors }}.\n\n{{ access }}\n\n{{ latecomers }}\n\nTickets: {{ tickets }}\n\n{{ gifts }}\n\nTotal: **{{ paid }}**\n\nBooking reference: **{{ reference }}**\n\n[Show my tickets]({{ link }})\n\nEach ticket\'s code is below, to be scanned at the door. They are on that page too: open it on your phone when you arrive, or print it.\n\n{{ qr codes }}\n\nTicket numbers: {{ numbers }}\n\nAnyone with the link can use the tickets, so only pass this email on to the people you are bringing.\n\nWant to see all your bookings in one place? [Open your account]({{ account }}). There is no password: the link signs you in, once, and works until you first sign in.',
+          body: 'You are booked.\n\n**{{ show }}**, {{ when }}\n\n{{ qr booking }}\n\n{{ where }}. Doors open at {{ doors }}.\n\n{{ access }}\n\n{{ latecomers }}\n\nTickets: {{ tickets }}\n\n{{ gifts }}\n\nTotal: **{{ paid }}**\n\nBooking reference: **{{ reference }}**\n\n[Show my tickets]({{ link }})\n\nEach ticket also has a code of its own, to be scanned at the door. The codes are on that page: open it on your phone when you arrive, or print it.\n\n{{ qr codes }}\n\nTicket numbers: {{ numbers }}\n\nAnyone with the link can use the tickets, so only pass this email on to the people you are bringing.\n\nWant to see all your bookings in one place? [Open your account]({{ account }}). There is no password: the link signs you in, once, and works until you first sign in.',
         },
       },
     }, {

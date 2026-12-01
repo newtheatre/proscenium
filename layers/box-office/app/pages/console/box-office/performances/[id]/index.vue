@@ -418,6 +418,11 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
             @changed="refresh()"
           />
 
+          <BoxOfficeStaffHolds
+            :performance-id="d.performance.id"
+            @changed="refresh()"
+          />
+
           <BoxOfficeWaitingQueue
             :performance-id="d.performance.id"
             :bands="d.bands"
