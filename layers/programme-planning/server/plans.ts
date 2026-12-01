@@ -190,6 +190,9 @@ export function bringable(plan: Plan): Promise<Bringable[]> {
     ORDER BY lower(p.title)`, plan.seasonId)
 }
 
+const ADOPTABLE = `f.production_id = p.id AND f.state IN ('draft', 'scheduled')
+  AND NOT EXISTS (SELECT 1 FROM programme_planning_placements x WHERE x.performance_id = f.id)`
+
 export const bringInput = z.object({
   productionId: z.string(),
   performancesWanted: z.number().int().min(1).max(ENTRY_LIMITS.wanted).default(1),
@@ -209,11 +212,18 @@ export async function bringProduction(unit: UnitOfWork, plan: Plan, input: z.inf
   unit.add({
     sql: `INSERT INTO programme_planning_entries (id, plan_id, source, title, kind, category_term_id, state, production_id, minutes,
             performances_wanted, decided_at, created_at, updated_at)
-          SELECT ?, ?, 'manual', p.title, p.kind, p.category_term_id, 'accepted', p.id, p.running_minutes, ?, ?, ?, ?
+          SELECT ?, ?, 'manual', p.title, p.kind, p.category_term_id, 'accepted', p.id, p.running_minutes,
+            max(?, (SELECT count(*) FROM core_performances f WHERE ${ADOPTABLE})), ?, ?, ?
           FROM core_productions p WHERE p.id = ? AND p.state = 'draft'
             AND NOT EXISTS (SELECT 1 FROM programme_planning_entries e WHERE e.production_id = p.id)`,
     params: [id, plan.id, input.performancesWanted, at, at, at, input.productionId],
   }).expect(1, { code: 'programme-planning.entry.already-on-board', reason: `${production!.title} is already on the board.` })
+  // Dates it already has (an import's, or made on its page) become its placements, so publishing schedules them.
+  unit.add({
+    sql: `INSERT INTO programme_planning_placements (performance_id, entry_id, created_at, updated_at)
+          SELECT f.id, ?, ?, ? FROM core_performances f JOIN core_productions p ON p.id = f.production_id WHERE p.id = ? AND ${ADOPTABLE}`,
+    params: [id, at, at, input.productionId],
+  })
   unit.audit({ action: 'create', record: ['programme-planning.entry', id], detail: { source: 'production', productionId: input.productionId } })
   unit.announce('programme-planning.entry.added', { entryId: id, planId: plan.id }, { record: ['programme-planning.entry', id] })
   return id
