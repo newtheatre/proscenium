@@ -241,12 +241,17 @@ export async function amend(unit: UnitView, input: { form: FormRow, response: Re
  */
 export function withdraw(unit: UnitView, input: { form: FormRow, response: ResponseRow, def: Definition, at: number }): void {
   if (!ownRights(input.form, input.def, input.response).canWithdraw) return refuse('forms.response.not-withdrawable', 'This response can no longer be withdrawn.', { status: CONFLICT, remedy: 'Get in touch with the theatre.' })
+  markWithdrawn(unit, input.response, { at: input.at, retentionNow: true })
+}
+
+/** Takes a submitted response out of every queue and review round and frees its place; `retentionNow` starts its answers' retention at once. */
+export function markWithdrawn(unit: UnitView, response: ResponseRow, input: { at: number, retentionNow: boolean, by?: 'host' }): void {
   unit.add({
-    sql: 'UPDATE forms_responses SET state = \'withdrawn\', unique_key = NULL, stage_note = NULL, updated_at = ?2, retention_due_at = ?2 WHERE id = ?1 AND state = \'submitted\' AND stage_key IS ?3',
-    params: [input.response.id, input.at, input.response.stageKey],
+    sql: `UPDATE forms_responses SET state = 'withdrawn', unique_key = NULL, stage_note = NULL, updated_at = ?2${input.retentionNow ? ', retention_due_at = ?2' : ''} WHERE id = ?1 AND state = 'submitted' AND stage_key IS ?3`,
+    params: [response.id, input.at, response.stageKey],
   }).expect(1, { code: 'forms.stage.moved', reason: 'This response has just been moved by somebody else.', remedy: 'Open it again to see where it is now.' })
-  unit.add({ sql: 'UPDATE forms_placements SET response_count = MAX(0, response_count - 1) WHERE id = ?', params: [input.response.placementId] })
-  closeRounds(unit, input.response.id, input.at)
-  unit.audit({ action: 'state', record: ['forms.response', input.response.id], detail: { formId: input.form.id, withdrawn: true } })
-  unit.announce('forms.response.withdrawn', { responseId: input.response.id, formId: input.form.id }, { record: ['forms.response', input.response.id] })
+  unit.add({ sql: 'UPDATE forms_placements SET response_count = MAX(0, response_count - 1) WHERE id = ?', params: [response.placementId] })
+  closeRounds(unit, response.id, input.at)
+  unit.audit({ action: 'state', record: ['forms.response', response.id], detail: { formId: response.formId, withdrawn: true, ...(input.by ? { by: input.by } : {}) } })
+  unit.announce('forms.response.withdrawn', { responseId: response.id, formId: response.formId }, { record: ['forms.response', response.id] })
 }

@@ -4,19 +4,25 @@ import { first, nowMs, refuse, type Actor, type UnitView } from '#kit'
 import type { Definition, Stage } from '../shared/engine'
 import { hasStages, stageOf, staffMoves } from '../shared/engine'
 import { getVersion, requireForm } from './forms'
-import { getResponse, recordMove, WITHDRAWN_MOVE } from './responses'
-import { closeRounds } from './review'
-import { moveResponse, stageIn } from './stages'
+import { getResponse, recordMove, WITHDRAWN_MOVE, type ResponseRow } from './responses'
+import { markWithdrawn, moveResponse, stageIn } from './stages'
+
+/** The response if it is still submitted; one placed in another slot is refused as not found. */
+async function submittedInSlot(slot: string, responseId: string): Promise<ResponseRow | null> {
+  const response = await getResponse(responseId)
+  if (!response || response.state !== 'submitted') return null
+  const place = await first<{ slotKey: string }>('SELECT slot_key AS slotKey FROM forms_placements WHERE id = ?', response.placementId)
+  if (place?.slotKey !== slot) return refuse('forms.response.not-found', 'There is no response here.', { status: 404 }) // not-policy: HTTP status
+  return response
+}
 
 /**
  * Moves a response in the host's slot to the form's approved or declined stage. Nothing happens to a
  * response that is gone, has no stages or is there already; one with no such move open now is refused.
  */
 export async function decideSlotResponse(unit: UnitView, input: { slot: string, responseId: string, outcome: 'approved' | 'declined', actor: Actor }): Promise<void> {
-  const response = await getResponse(input.responseId)
-  if (!response || response.state !== 'submitted') return
-  const place = await first<{ slotKey: string }>('SELECT slot_key AS slotKey FROM forms_placements WHERE id = ?', response.placementId)
-  if (place?.slotKey !== input.slot) return refuse('forms.response.not-found', 'There is no response here.', { status: 404 }) // not-policy: HTTP status
+  const response = await submittedInSlot(input.slot, input.responseId)
+  if (!response) return
   const def = JSON.parse((await getVersion(response.versionId))!.definition) as Definition
   if (!hasStages(def) || stageIn(def, response).kind === input.outcome) return
   const move = staffMoves(def, response.stageKey, true).find(t => stageOf(def, t.to)?.kind === input.outcome && !t.needsReason)
@@ -29,19 +35,10 @@ export async function decideSlotResponse(unit: UnitView, input: { slot: string, 
  * every queue and review round and frees its place; nothing is deleted, and retention runs as before.
  */
 export async function withdrawSlotResponse(unit: UnitView, input: { slot: string, responseId: string, actorId: string | null }): Promise<void> {
-  const response = await getResponse(input.responseId)
-  if (!response || response.state !== 'submitted') return
-  const place = await first<{ slotKey: string }>('SELECT slot_key AS slotKey FROM forms_placements WHERE id = ?', response.placementId)
-  if (place?.slotKey !== input.slot) return refuse('forms.response.not-found', 'There is no response here.', { status: 404 }) // not-policy: HTTP status
+  const response = await submittedInSlot(input.slot, input.responseId)
+  if (!response) return
   const at = nowMs()
-  unit.add({
-    sql: 'UPDATE forms_responses SET state = \'withdrawn\', unique_key = NULL, stage_note = NULL, updated_at = ?2 WHERE id = ?1 AND state = \'submitted\' AND stage_key IS ?3',
-    params: [response.id, at, response.stageKey],
-  }).expect(1, { code: 'forms.stage.moved', reason: 'This response has just been moved by somebody else.', remedy: 'Open it again to see where it is now.' })
-  unit.add({ sql: 'UPDATE forms_placements SET response_count = MAX(0, response_count - 1) WHERE id = ?', params: [response.placementId] })
-  closeRounds(unit, response.id, at)
+  markWithdrawn(unit, response, { at, retentionNow: false, by: 'host' })
   if (response.stageKey && response.stageKind)
     recordMove(unit, { responseId: response.id, from: response.stageKey, to: { key: response.stageKey, name: response.stageKey, kind: response.stageKind as Stage['kind'] }, transitionKey: WITHDRAWN_MOVE, revision: response.currentRevision, actorId: input.actorId, at })
-  unit.audit({ action: 'state', record: ['forms.response', response.id], detail: { formId: response.formId, withdrawn: true, by: 'host' } })
-  unit.announce('forms.response.withdrawn', { responseId: response.id, formId: response.formId }, { record: ['forms.response', response.id] })
 }
