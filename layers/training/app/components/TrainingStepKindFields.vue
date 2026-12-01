@@ -21,6 +21,13 @@ const picker = computed(() => {
 const material = computed(() => ['session', 'practical', 'reading'].includes(draft.value.kind))
 const repeated = computed(() => ['practical', 'activity'].includes(draft.value.kind))
 const addQualification = () => draft.value.qualifications.push({ title: '', issuers: '' })
+const creating = ref(false)
+async function createQuiz() {
+  creating.value = true
+  const formId = await props.choices.createQuiz?.()
+  creating.value = false
+  if (formId) draft.value.formId = formId
+}
 </script>
 
 <template>
@@ -139,11 +146,32 @@ const addQualification = () => draft.value.qualifications.push({ title: '', issu
       :help="t(draft.kind === 'quiz' ? 'training.step-editor.quiz-form-help' : 'training.step-editor.declaration-form-help')"
       :required="draft.kind === 'quiz'"
     >
-      <USelect
-        v-model="draft.formId"
-        :items="formItems(draft.kind === 'quiz' ? choices.quizForms : choices.declarationForms)"
-        :placeholder="t('training.step-editor.form-placeholder')"
-      />
+      <div class="flex flex-wrap items-center gap-2">
+        <USelect
+          v-model="draft.formId"
+          :items="formItems(draft.kind === 'quiz' ? choices.quizForms : choices.declarationForms)"
+          :placeholder="t('training.step-editor.form-placeholder')"
+          class="min-w-56"
+        />
+        <UButton
+          v-if="draft.kind === 'quiz' && choices.createQuiz"
+          color="neutral"
+          variant="outline"
+          icon="i-lucide-sparkles"
+          :loading="creating"
+          :label="t('training.step-editor.create-quiz')"
+          @click="createQuiz"
+        />
+        <UButton
+          v-if="draft.formId"
+          color="neutral"
+          variant="link"
+          icon="i-lucide-external-link"
+          :to="`/console/forms/${encodeURIComponent(draft.formId)}`"
+          target="_blank"
+          :label="t('training.step-editor.edit-form')"
+        />
+      </div>
     </UFormField>
     <template v-if="draft.kind === 'quiz'">
       <UFormField

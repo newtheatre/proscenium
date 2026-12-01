@@ -192,11 +192,12 @@ function confirmLine(s: SettingView): string {
   if (isBlank(before(s))) return t('core.settings-page.confirm-set', { setting, to: valueText(s, after(s)) })
   return t('core.settings-page.confirm-change', { setting, from: valueText(s, before(s)), to: valueText(s, after(s)) })
 }
-/** What a confirmed choice's own route says its new value will do; nothing when it has none or cannot say. */
+/** What a confirmed setting's own route says its new value will do, such as how many records go; nothing when it has none or cannot say. */
 async function confirmNote(s: SettingView): Promise<string | null> {
   if (!s.confirmNotes) return null
-  const { notes } = await $api<{ notes: Record<string, string> }>(s.confirmNotes as string).catch(() => ({ notes: {} as Record<string, string> }))
-  return notes[String(after(s))] ?? null
+  const value = String(after(s))
+  const { notes } = await $api<{ notes: Record<string, string> }>(s.confirmNotes as string, { query: { value } }).catch(() => ({ notes: {} as Record<string, string> }))
+  return notes[value] ?? null
 }
 /** Whether a change takes something away: a value cleared, a switch turned off, or records kept for less time. */
 function takesAway(s: SettingView): boolean {

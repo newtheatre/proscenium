@@ -125,6 +125,8 @@ export default defineModule({
       'budgets.request.decided': 'over-budget',
       'productions.licence.fee-due': 'licence-fee',
       'productions.licence.fee-withdrawn': 'licence-fee',
+      // G5: funding awards follow a company merge.
+      'companies.company.merged': 'company-merged',
     },
   },
 

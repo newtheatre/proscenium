@@ -73,9 +73,16 @@ test.beforeAll(async ({ playwright }) => {
   await post(api, `/api/core/productions/${production.id}/publish`, {})
   slug = (await (await api.get(`/api/core/productions/${production.id}`)).json()).production.slug
 
+  // A later show, so the list under the billed one has a month of its own without other files' shows.
+  const later = await post(api, '/api/core/productions', { title: `The Later Show ${stamp}`, kind: 'own' })
+  await post(api, `/api/core/productions/${later.id}`, { summary: 'The show after.', categoryTermId: play.id, effectsConfirmedNone: true, advisoriesConfirmedNone: true, externalBookingUrl: 'https://tickets.example/later-show' }, 'patch')
+  const laterDate = await post(api, `/api/core/productions/${later.id}/performances`, { venueId: venue.venueId, spaceId: venue.spaceId, startsAt: at(40) })
+  await post(api, `/api/core/performances/${laterDate.id}/schedule`, {})
+  await post(api, `/api/core/productions/${later.id}/publish`, {})
+
   // A cancelled production is past at once, so it is in the archive with no waiting.
   const past = await post(api, '/api/core/productions', { title: pastTitle, kind: 'visiting' })
-  await post(api, `/api/core/productions/${past.id}`, { summary: 'A visiting show.', categoryTermId: play.id, effectsConfirmedNone: true, advisoriesConfirmedNone: true, companyName: `Lantern Company ${stamp}` }, 'patch')
+  await post(api, `/api/core/productions/${past.id}`, { summary: 'A visiting show.', categoryTermId: play.id, effectsConfirmedNone: true, advisoriesConfirmedNone: true, companyName: `Lantern Company ${stamp}`, externalBookingUrl: 'https://tickets.example/visiting-show' }, 'patch')
   const pastDate = await post(api, `/api/core/productions/${past.id}/performances`, { venueId: venue.venueId, spaceId: venue.spaceId, startsAt: at(2) })
   await post(api, `/api/core/performances/${pastDate.id}/schedule`, {})
   await post(api, `/api/core/productions/${past.id}/publish`, {})
@@ -326,10 +333,15 @@ test('the venues index lists each venue with its address and access, opening its
   await noViolations(page)
 })
 
-test('a season\'s page lists its productions', async ({ page }) => {
+test('a season\'s page is linked from its productions, says it is a season, and lists them', async ({ page }) => {
   expect(seasonSlug).not.toBe('')
-  await visit(page, `/seasons/${seasonSlug}`)
+  // A production's page names its season as a link to the season's page.
+  await visit(page, `/whats-on/${slug}`)
+  await page.getByRole('link', { name: `Spring ${stamp}` }).click()
+  await expect(page).toHaveURL(new RegExp(`/seasons/${seasonSlug}$`))
   await expect(page.getByRole('heading', { name: `Spring ${stamp}`, level: 1 })).toBeVisible()
+  // The page says what kind of page it is, as a collection's does.
+  await expect(page.getByText(/^Season · /)).toBeVisible()
   await expect(page.getByRole('link', { name: new RegExp(title) })).toHaveAttribute('href', `/whats-on/${slug}`)
   await noViolations(page)
   expect((await page.request.get('/seasons/no-such-season-here')).status()).toBe(404)

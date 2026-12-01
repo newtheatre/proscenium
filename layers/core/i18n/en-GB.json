@@ -841,6 +841,7 @@
   "core.practice.list.start": "Start",
   "core.practice.list.carry-on": "Carry on",
   "core.practice.list.started": "Started {time}",
+  "core.practice.list.opened-by": "Opened by {course}, lesson {lesson}",
   "core.practice.list.replace": "Leave and start",
   "core.practice.list.replace-consequence": "That practice ends and everything done in it is cleared.",
   "core.practice.unavailable.module": "{module} is switched off",
