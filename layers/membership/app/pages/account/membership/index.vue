@@ -49,13 +49,7 @@ const heldLine = (m: Mine['memberships'][number]) => [
 ].filter(Boolean).join(' · ')
 const { money: moneyText } = useMoneyText()
 const money = (fee: Fee) => moneyText(fee.amountMinor, fee.currency)
-/** How long a scheme lasts and what it costs, under its name: each length with its price. */
-function terms(s: Offered): string {
-  // A scheme that checks a list is bought where the list is kept, so no fee here is not free.
-  const price = (fee: Fee | null) => fee ? money(fee) : s.requiresPayment || s.asksFor ? null : t('membership.screens.mine.free')
-  if (!s.options.length) return [t('membership.screens.mine.no-end'), price(s.fee)].filter(Boolean).join(', ')
-  return s.options.map(o => [o.name, price(o.fee ?? (s.options.length === 1 ? s.fee : null))].filter(Boolean).join(', ')).join(' · ')
-}
+const terms = (s: Offered) => schemeTerms(s, { money, free: t('membership.screens.mine.free'), noEnd: t('membership.screens.mine.no-end') })
 
 // Joining: Join opens a dialog that says what is being joined and holds the join form, the same
 // form as the scheme's join page.

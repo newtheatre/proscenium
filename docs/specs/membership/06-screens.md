@@ -200,7 +200,7 @@ A List page: name, key kind, entries, uploaded when and by whom, valid until, an
 | --- | --- |
 | The console page of an account (`core.record-tab`) | A Membership tab: the person's memberships and applications, with Add a member prefilled |
 | My account (`core.account-section`) | The Membership section, which is My membership above |
-| A theatre's content page (`core.public-component`) | `MembershipSchemes`, with props for which schemes to show and whether to show fees |
+| A theatre's content page (`core.public-component`) | `MembershipSchemes`, written `::membership-schemes`: each open scheme with its summary, its lengths and prices, and Join or Apply, which goes to the scheme's join page (signing in first). `schemes="friends,students"` shows those keys alone, in that order; `fees="false"` leaves the prices out. A scheme given only by staff, or one that cannot be paid for online, says so in place of the button. Signed-out visitors see it only while `membership.join.public-listing` is on; otherwise it shows nothing |
 | Search (`core.search-source`) | Members by name or number. A name or email is found through Identity's `findAccounts`, here and in the members list's search box, under core.account.find, which membership.membership.view implies. Membership matches the number itself |
 
 ## States every page handles
