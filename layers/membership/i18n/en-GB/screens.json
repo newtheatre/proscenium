@@ -325,6 +325,8 @@
   "membership.screens.applications.done-decline": "Application declined",
   "membership.screens.mine.applications": "Your applications",
   "membership.screens.mine.waiting-staff": "Waiting to be checked by the theatre.",
+  "membership.screens.mine.waiting-address": "Waiting for you to add and verify an address that qualifies. It goes ahead as soon as you do.",
+  "membership.screens.mine.add-address": "Add an address",
   "membership.screens.mine.waiting-not-on-list": "Your ID is not on the theatre's list yet, so the theatre will check it.",
   "membership.screens.mine.waiting-approval": "Waiting for the theatre to look at your application.",
   "membership.screens.mine.waiting-entry-already-used": "Somebody else has already joined with this ID, so the theatre needs to check it. Contact the theatre if this is your ID.",
