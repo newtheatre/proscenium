@@ -27,7 +27,7 @@ Interface's UI-29 promised it ("uses sample data, is marked on every screen, and
 | --- | --- |
 | Kind | Platform capability: kit (Foundations) plus frame (Interface), with contributions from each module that has live screens |
 | Real tables | None. Four tables exist only inside a practice store |
-| Points declared | `core.practice-scenario`, `core.practice-sample`; a `practice` answer on `defineCall` and a `practice` option on `defineTable` |
+| Points declared | `core.practice-scenario`, `core.practice-sample`, `core.practice-check`, `core.practice-opener`; a `practice` answer on `defineCall` and a `practice` option on `defineTable` |
 | Ability | `core.practice.use` (through a Training course, by the fact `training.practice-open`), `core.practice.manage` (administrator) |
 | Address prefix | `/practice` (new reserved prefix) |
 | Stories | PM-01 to PM-26: 1 gate, 19 first release, 6 later |

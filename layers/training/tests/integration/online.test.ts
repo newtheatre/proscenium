@@ -4,6 +4,7 @@ import { advanceClock, type Actor } from '#kit'
 import { rows } from '../../../../tests/integration/helpers'
 import { DAY, MANAGER, ready, req, someone } from './stage'
 import { AUTHOR, quizCourse, quizForm } from './quiz-stage'
+import { req as formsReq } from '../../../forms/tests/integration/stage'
 
 beforeEach(ready)
 
@@ -120,6 +121,24 @@ describe('quizzes (TR-42 to TR-45; Q1 to Q6)', () => {
     expect(pass.body.recordId).toBeNull()
     expect(await rows('SELECT kind, attempt_id FROM training_sign_offs WHERE account_id = ?', person.accountId)).toEqual([{ kind: 'quiz', attempt_id: pass.body.attemptId }])
     expect((await req(person, 'POST', `/api/training/courses/${courseId}/steps/${stepId}/quiz`, { answers: { exit: 'left', alone: false } })).body.code).toBe('training.quiz.passed')
+  })
+
+  it('creates a quiz from Training\'s template that a course can pin as it stands (TR-42)', async () => {
+    const author = await someone(AUTHOR)
+    const offered = (await formsReq('GET', '/api/forms/templates', undefined, author as any)).body.templates as any[]
+    expect(offered.find(x => x.key === 'training.quiz')).toMatchObject({ slots: ['training.quiz'], mode: 'submission' })
+
+    const made = await req(author, 'POST', '/api/training/courses', { title: 'Front of house basics', expires: false })
+    const courseId = made.body.courseId
+    // What the step editor's "Create a quiz" does: start from the template, publish, attach.
+    const { formId } = (await formsReq('POST', '/api/forms/forms', { title: 'Front of house basics quiz', template: 'training.quiz' }, author as any)).body
+    const { body } = await formsReq('GET', `/api/forms/forms/${formId}`, undefined, author as any)
+    expect((await formsReq('POST', `/api/forms/forms/${formId}/publish`, { editRevision: body.draft.editRevision }, author as any)).status).toBe(200)
+    const attached = await formsReq('PUT', `/api/forms/slots/training.quiz/${courseId}/${formId}`, { audience: 'signed_in', opensAt: null, closesAt: null, responseCap: null, onePerPerson: false, status: 'active' }, author as any)
+    expect(attached.status, JSON.stringify(attached.body)).toBe(200)
+    expect((await req(author, 'PUT', `/api/training/courses/${courseId}/steps`, { steps: [{ kind: 'quiz', title: 'Basics quiz', formId }] })).status).toBe(200)
+    const published = await req(author, 'POST', `/api/training/courses/${courseId}/publish`, {})
+    expect(published.status, JSON.stringify(published.body)).toBe(200)
   })
 
   it('opens another try once retry_after has passed', async () => {

@@ -2,13 +2,14 @@
      tray beside it; or the Season view (screen 4), spaces against every day with the offered slots. The days come fourteen at a time in one read; the tabs pick a day within them and
      Earlier and Later move to the next fourteen. Entries are decided from the tray and dragged onto a
      space, or placed from their menu; a draft placement is dragged, or moved and removed from the
-     day's list (PP-04, PP-07). Publish opens the review (PP-06). -->
+     day's list (PP-04, PP-07). Warnings opens the side panel of every warning over the days read. Publish opens the review (PP-06). -->
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
 import { DragDropProvider, PointerSensor } from '@dnd-kit/vue'
 import type { BoardAnswer, PlaceTarget, TrayEntry as Entry } from '../../../../../shared/board'
 import type { Placed } from '../../../../composables/usePlacedToday'
 import { canAcknowledge } from '../../../../../shared/warnings'
+import type { Warning } from '../../../../../shared/warnings'
 
 definePageMeta({ layout: 'console' })
 
@@ -93,7 +94,7 @@ function placedActions(p: Placed): DropdownMenuItem[] {
   const acts = p.item.lineUp.map(a => a.pencil
     ? { label: t('programme-planning.line-up.rub-out', { title: a.title }), icon: 'i-lucide-eraser', onSelect: () => rubOut({ id: a.itemId, title: a.title }) }
     : { label: t('programme-planning.line-up.remove', { title: a.title }), icon: 'i-lucide-list-x', onSelect: () => leave(a) })
-  return [...(p.movable ? moves(p) : []), ...acts, ...acknowledging(p)]
+  return [...(p.movable ? moves(p) : []), ...acts, ...(p.item.placement?.warnings ?? []).flatMap(w => acknowledging(w, p.title))]
 }
 function moves(p: Placed): DropdownMenuItem[] {
   const at = { title: p.title, spaceId: p.spaceId, startsAt: p.item.from }
@@ -107,16 +108,17 @@ function moves(p: Placed): DropdownMenuItem[] {
         { label: t('programme-planning.placement.remove'), icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => remove({ id: p.item.record.id, title: p.title }) },
       ]
 }
-// W11: each soft warning can be acknowledged once weighed, or the acknowledgement withdrawn.
-function acknowledging(p: Placed): DropdownMenuItem[] {
-  return (p.item.placement?.warnings ?? []).filter(w => canAcknowledge(w.kind)).map((w) => {
-    const warning = warningWords(w)
-    return w.acknowledged
-      ? { label: t('programme-planning.acknowledge.withdraw', { warning }), icon: 'i-lucide-rotate-ccw', onSelect: () => writes.send('/acknowledgements', 'POST', { key: w.key, withdraw: true }, t('programme-planning.acknowledge.withdrawn', { warning, title: p.title })) }
-      : { label: t('programme-planning.acknowledge.open', { warning }), icon: 'i-lucide-check-check', onSelect: () => { weighing.value = { key: w.key, warning, title: p.title } } }
-  })
+// W11: a soft warning can be acknowledged once weighed, or the acknowledgement withdrawn; a pencil's are notes.
+function acknowledging(w: Warning, title: string): DropdownMenuItem[] {
+  if (w.note || !canAcknowledge(w.kind)) return []
+  const warning = warningWords(w)
+  return [w.acknowledged
+    ? { label: t('programme-planning.acknowledge.withdraw', { warning }), icon: 'i-lucide-rotate-ccw', onSelect: () => writes.send('/acknowledgements', 'POST', { key: w.key, withdraw: true }, t('programme-planning.acknowledge.withdrawn', { warning, title })) }
+    : { label: t('programme-planning.acknowledge.open', { warning }), icon: 'i-lucide-check-check', onSelect: () => { weighing.value = { key: w.key, warning, title } } }]
 }
 const weighing = ref<{ key: string, warning: string, title: string } | null>(null)
+const { rows: warningRows, groups: warningGroups, asking } = useBoardWarnings(() => board.value)
+const warningsOpen = ref(false)
 const acknowledgingOpen = computed({ get: () => !!weighing.value, set: (v) => { if (!v) weighing.value = null } })
 
 const describe = (e: Entry) => [
@@ -212,40 +214,27 @@ useSeoMeta({ title: () => t('programme-planning.board.title-for', { season: page
                 v-if="board && day"
                 class="space-y-4"
               >
-                <div class="flex flex-wrap items-center gap-2">
+                <ProgrammePlanningDayNav
+                  :day="day.day"
+                  :tabs="tabs"
+                  :before="board.before"
+                  :after="board.after"
+                  @go="go"
+                />
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <h2 class="text-lg font-semibold text-highlighted">
+                    {{ dayLong(day.day) }}
+                  </h2>
                   <UButton
-                    :label="t('programme-planning.board.earlier')"
-                    icon="i-lucide-chevron-left"
-                    color="neutral"
+                    v-if="warningRows.length"
+                    :label="asking ? t('programme-planning.warnings.panel.open', { count: asking }) : t('programme-planning.warnings.panel.title')"
+                    icon="i-lucide-triangle-alert"
+                    :color="asking ? 'warning' : 'neutral'"
                     variant="outline"
                     size="sm"
-                    :disabled="!board.before"
-                    @click="go(board.before)"
-                  />
-                  <TabStrip class="min-w-0 flex-1">
-                    <UTabs
-                      :model-value="day.day"
-                      :items="tabs"
-                      :content="false"
-                      variant="link"
-                      :ui="{ list: 'overflow-x-auto overflow-y-hidden [scrollbar-width:none]', trigger: 'shrink-0', label: 'whitespace-nowrap overflow-visible' }"
-                      :aria-label="t('programme-planning.board.days')"
-                      @update:model-value="v => go(String(v))"
-                    />
-                  </TabStrip>
-                  <UButton
-                    :label="t('programme-planning.board.later')"
-                    trailing-icon="i-lucide-chevron-right"
-                    color="neutral"
-                    variant="outline"
-                    size="sm"
-                    :disabled="!board.after"
-                    @click="go(board.after)"
+                    @click="warningsOpen = true"
                   />
                 </div>
-                <h2 class="text-lg font-semibold text-highlighted">
-                  {{ dayLong(day.day) }}
-                </h2>
                 <EmptyState
                   v-if="!board.spaces.length"
                   :title="t('programme-planning.board.no-spaces.title')"
@@ -259,26 +248,12 @@ useSeoMeta({ title: () => t('programme-planning.board.title-for', { season: page
                   :occupancy="board.occupancy"
                   :movable="page?.may.manage"
                 />
-                <PageSection
+                <ProgrammePlanningPlacedToday
                   v-if="placedToday.length"
-                  :title="t('programme-planning.placement.today')"
-                >
-                  <RecordList flush>
-                    <RecordListItem
-                      v-for="p in placedToday"
-                      :key="p.item.record.id"
-                      :icon="p.hard ? 'i-lucide-octagon-x' : p.pencil ? 'i-lucide-pencil' : 'i-lucide-calendar'"
-                      :name="p.title"
-                      :description="placedWords(p)"
-                    >
-                      <RowActions
-                        v-if="placedActions(p).length"
-                        :items="placedActions(p)"
-                        :label="t('programme-planning.placement.actions', { title: p.title })"
-                      />
-                    </RecordListItem>
-                  </RecordList>
-                </PageSection>
+                  :placed="placedToday"
+                  :words="placedWords"
+                  :actions="placedActions"
+                />
               </div>
             </DataBoundary>
           </div>
@@ -319,6 +294,12 @@ useSeoMeta({ title: () => t('programme-planning.board.title-for', { season: page
       :plan-id="planId"
       :target="weighing"
       @acknowledged="reload()"
+    />
+    <ProgrammePlanningWarningsPanel
+      v-model:open="warningsOpen"
+      :groups="warningGroups"
+      :actions="r => page?.may.manage ? acknowledging(r.warning, r.title) : []"
+      @show="d => { warningsOpen = false; go(d) }"
     />
     <ProgrammePlanningPublishDialog
       v-if="planId"

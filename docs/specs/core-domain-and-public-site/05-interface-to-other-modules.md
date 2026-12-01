@@ -343,7 +343,7 @@ News posts add `date`, `author` (a free name, the theatre's choice to give) and 
 
 | Alias in content | Component | Properties | Shows |
 | --- | --- | --- | --- |
-| `whats-on` | `PublicSiteWhatsOn` | `limit`, `category`, `season`, `venue`, `layout` | Upcoming published productions |
+| `whats-on` | `PublicSiteWhatsOn` | `limit`, `category`, `season`, `collection`, `venue`, `layout` | Upcoming published productions |
 | `season-grid` | `PublicSiteSeasonGrid` | `season` (slug or `current`) | One season's productions |
 | `production-card` | `PublicSiteProductionCard` | `slug` | One production |
 | `performance-list` | `PublicSitePerformanceList` | `production` | Dates, times, access features and a booking action for each |

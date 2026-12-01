@@ -133,7 +133,7 @@ export async function boardItems(plan: Plan, spaces: BoardSpace[], days: BoardDa
       ...i,
       placement: i.record.type === 'core.performance' ? placement(i) : null,
       lineUp: i.record.type === 'core.performance' ? acts.get(i.record.id) ?? [] : [],
-      pencil: i.record.type === 'programme-planning.pencil' ? pencilled.get(i.record.id) ?? null : null,
+      pencil: i.record.type === 'programme-planning.pencil' && pencilled.has(i.record.id) ? { ...pencilled.get(i.record.id)!, warnings: warnings.get(i.record.id) ?? [] } : null,
     })) }
   })
 }

@@ -53,6 +53,7 @@ Training hosts all three itself through `slotForms` and `addResponse`, so a resp
 
 - **FB-513.** An answer key, points, per-question feedback and a pass mark on a form version; marking on the server at submission; the key stripped from every definition sent to a browser; `score`, `out_of` and `passed` stored on the response; and `addResponse` returning `marking: { score, outOf, passed, perQuestion: [{ fieldKey, correct, feedback? }] }`.
 - **A pinned version.** `addResponse` takes an optional `versionId`, a published version of the placement's form (otherwise refused `forms.version-not-of-form`), and marks against that version's key; `slotFormVersion(placementId, versionId)` returns that version's definition with the key and pass mark stripped. Part of FB-513, agreed with spec 15 on 23 November 2026. Pinning is open to host services only.
+- **A sent response read back.** `slotResponseAnswers(slotId, responseId)` returns the response's answers with the definition of the version it was given on, the key stripped and special-category answers restricted, or nothing for a response not in that slot. K9 shows a declaration's answers with it.
 
 FB-514 (automatic transitions) is not needed by Training.
 

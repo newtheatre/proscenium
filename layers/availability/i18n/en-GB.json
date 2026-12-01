@@ -443,5 +443,15 @@
   "availability.target.opened": "{what} opened in a new tab",
   "availability.target.failed": "That could not be made",
   "availability.target.made": "Turned into: {what}",
-  "availability.target.made-other": "Already turned into something"
+  "availability.target.made-other": "Already turned into something",
+  "availability.workspace-tabs.availability.label": "Availability",
+  "availability.production-tab.asked": "Asked of you for this production",
+  "availability.production-tab.answer-by": "Answer by {due}",
+  "availability.production-tab.mine": "Your availability",
+  "availability.production-tab.mine-help": "The times you have said you are busy or might be, {period}. Only you see this here.",
+  "availability.production-tab.change": "Change my availability",
+  "availability.production-tab.clear": "Nothing marked",
+  "availability.production-tab.clear-help": "You have not said you are busy or might be on any of these days.",
+  "availability.production-tab.all-day": "All day",
+  "availability.production-tab.between": "{from} to {until}"
 }

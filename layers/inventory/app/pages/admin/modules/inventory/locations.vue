@@ -1,6 +1,7 @@
 <!-- Stores (S10; INV-07): where kit is kept, as a tree of stores, rooms, rails and shelves, each
-     optionally in a venue or space. A location holding items or other places stays (I8). -->
+     optionally in a venue or space, dragged onto one another to move. A location in use stays (I8). -->
 <script setup lang="ts">
+import { DragDropProvider } from '@dnd-kit/vue'
 import type { DropdownMenuItem } from '@nuxt/ui'
 import { LOCATION_DEPTH, type Location } from '../../../../../shared/setup'
 import { locationTree, type TreeRow } from '../../../../utils/location-tree'
@@ -13,6 +14,7 @@ const tree = computed(() => locationTree(data.value?.locations ?? []))
 const active = computed(() => tree.value.filter(r => r.location.state === 'active'))
 const archived = computed(() => tree.value.filter(r => r.location.state === 'archived'))
 const showArchived = ref(false)
+const moves = useLocationMoves(() => data.value?.locations ?? [], refresh)
 const open = ref(false)
 const editing = ref<Location | null>(null)
 const inside = ref<string | null>(null)
@@ -37,6 +39,7 @@ const actions = (r: TreeRow): DropdownMenuItem[][] => [
   [
     { label: t('inventory.setup.edit'), icon: 'i-lucide-pencil', onSelect: () => edit(r.location) },
     ...(r.depth < LOCATION_DEPTH ? [{ label: t('inventory.locations.add-inside'), icon: 'i-lucide-plus', onSelect: () => add(r.location.id) }] : []),
+    ...(r.location.parentId ? [{ label: t('inventory.locations.to-top'), icon: 'i-lucide-arrow-up-to-line', onSelect: () => moves.move(r.location, null) }] : []),
   ],
   [{ label: t('inventory.setup.archive'), icon: 'i-lucide-archive', color: 'error', onSelect: () => setArchived(r.location.id, true, t('inventory.setup.archived-toast', { name: r.location.name })) }],
 ]
@@ -73,24 +76,31 @@ const actions = (r: TreeRow): DropdownMenuItem[][] => [
               :description="t('inventory.locations.empty.description')"
               icon="i-lucide-warehouse"
             />
-            <RecordList
+            <DragDropProvider
               v-if="active.length"
-              :label="t('inventory.navigation.locations.label')"
+              @drag-start="moves.onStart"
+              @drag-end="moves.onEnd"
             >
-              <RecordListItem
-                v-for="r in active"
-                :key="r.location.id"
-                :name="r.location.name"
-                :description="describe(r)"
-                :label="r.path"
-                :style="{ paddingInlineStart: `${(r.depth - 1) * 1.5}rem` }"
-              >
-                <RowActions
-                  :items="actions(r)"
-                  :label="t('inventory.setup.actions-for', { name: r.path })"
-                />
-              </RecordListItem>
-            </RecordList>
+              <div class="space-y-3">
+                <InventoryLocationTop v-if="moves.dragging.value" />
+                <RecordList :label="t('inventory.navigation.locations.label')">
+                  <InventoryLocationRow
+                    v-for="r in active"
+                    :id="r.location.id"
+                    :key="r.location.id"
+                    :name="r.location.name"
+                    :description="describe(r)"
+                    :label="r.path"
+                    :depth="r.depth"
+                  >
+                    <RowActions
+                      :items="actions(r)"
+                      :label="t('inventory.setup.actions-for', { name: r.path })"
+                    />
+                  </InventoryLocationRow>
+                </RecordList>
+              </div>
+            </DragDropProvider>
             <CollapsibleDivider
               v-model:open="showArchived"
               :label="t('inventory.setup.archived')"

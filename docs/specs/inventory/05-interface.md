@@ -70,8 +70,8 @@ A switched-off contributor adds nothing, so with Spaces off an item lends as if 
 | `core.quick-action` | "Check out kit" and "Report a fault" |
 | `core.search-source` | Items by tag or name, for staff who may view them |
 | `core.record-resolver` | The eight record types |
-| `core.file-slot` | `inventory.item-photo` (images, 8), `inventory.item-document` (PDF, 5), `inventory.inspection-certificate` (PDF or image, 1), `inventory.fault-photo` (images, 4). The last two have `access: 'record'` |
-| `core.file-access` | Certificates and fault photos only for viewers holding `inventory.item.view` on the item's department |
+| `core.file-slot` | `inventory.item-photo` (images, 8), `inventory.item-document` (PDF, 5), `inventory.inspection-certificate` (PDF or image, 1), `inventory.fault-photo` (images, 4). All four have `access: 'record'`; the item's two are uploaded through Inventory's own route, which holds their counts |
+| `core.file-access` | Certificates, fault photos and an item's documents only for viewers holding `inventory.item.view` on the item's department; an item's photos also for holders of `inventory.catalogue.browse` while the item is active and lendable (S12) |
 | `core.vocabulary` | `inventory.tag`, starting empty |
 | `core.notification-type` | Twelve types, below |
 | `core.erasure-hold` | Loans still out hold their personal columns until returned |

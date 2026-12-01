@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { insideOf, locationTree } from '../../app/utils/location-tree'
+import { dropInto, insideOf, locationTree } from '../../app/utils/location-tree'
 import { itemAddress, readLabel } from '../../app/utils/items'
 import type { Location } from '../../shared/setup'
 
@@ -15,6 +15,18 @@ describe('the locations tree as a list (INV-07)', () => {
   it('finds everything inside a location, which it may not be moved into', () => {
     expect([...insideOf(locations, 'store')].sort()).toEqual(['rail', 'store', 'top'])
     expect([...insideOf(locations, 'workshop')]).toEqual(['workshop'])
+  })
+
+  it('says where a dragged location lands, or why it cannot (INV-07, I5)', () => {
+    const deep = [...locations, at('box', 'top', 'Box')]
+    expect(dropInto(deep, 'workshop', 'rail')).toEqual({ parentId: 'rail' })
+    expect(dropInto(deep, 'rail', null)).toEqual({ parentId: null })
+    expect(dropInto(deep, 'rail', 'workshop')).toEqual({ parentId: 'workshop' })
+    expect(dropInto(deep, 'store', 'workshop')).toEqual({ refused: 'too-deep' })
+    expect(dropInto(deep, 'store', 'top')).toEqual({ refused: 'inside' })
+    expect(dropInto(deep, 'store', 'store')).toEqual({ refused: 'inside' })
+    expect(dropInto(deep, 'rail', 'store')).toEqual({ refused: 'unchanged' })
+    expect(dropInto(deep, 'store', null)).toEqual({ refused: 'unchanged' })
   })
 })
 

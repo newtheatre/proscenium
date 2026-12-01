@@ -1,5 +1,5 @@
 <!-- What's on (C-38): published, listed productions with a scheduled performance still to come,
-     soonest first, filtered by category, season, venue and month from one toolbar over the list
+     soonest first, filtered by category, season, collection, venue and month from one toolbar over the list
      (a sheet on a phone). Unfiltered, the soonest show is billed
      at the top with its next dates (PublicSiteSpotlight); the rest follow under the month they next
      play, each month as wide as its shows so that small months share a row. Each card links to the
@@ -25,15 +25,16 @@ interface Listing {
 interface Filters {
   categories: { slug: string, label: string }[]
   seasons: { slug: string, name: string }[]
+  collections?: { slug: string, name: string }[]
   venues: { slug: string, name: string }[]
   months: string[]
 }
-type Key = 'category' | 'season' | 'venue' | 'month'
+type Key = 'category' | 'season' | 'collection' | 'venue' | 'month'
 
 const { t } = useT()
 const { span, monthYear, toLocal } = useDates()
 const route = useRoute()
-const chosen = computed(() => Object.fromEntries((['category', 'season', 'venue', 'month'] as Key[])
+const chosen = computed(() => Object.fromEntries((['category', 'season', 'collection', 'venue', 'month'] as Key[])
   .map(k => [k, typeof route.query[k] === 'string' ? route.query[k] : undefined])
   .filter(([, v]) => v)) as Partial<Record<Key, string>>)
 const [{ data }, { data: filters }] = await Promise.all([
@@ -67,6 +68,7 @@ const groups = computed(() => {
   const all: { key: Key, label: string, options: { value: string, label: string }[] }[] = [
     { key: 'category', label: t('public-site.whats-on.filter-category'), options: f.categories.map(c => ({ value: c.slug, label: c.label })) },
     { key: 'season', label: t('public-site.whats-on.filter-season'), options: f.seasons.map(s => ({ value: s.slug, label: s.name })) },
+    { key: 'collection', label: t('public-site.whats-on.filter-collection'), options: (f.collections ?? []).map(c => ({ value: c.slug, label: c.name })) },
     { key: 'venue', label: t('public-site.whats-on.filter-venue'), options: f.venues.map(v => ({ value: v.slug, label: v.name })) },
     { key: 'month', label: t('public-site.whats-on.filter-month'), options: f.months.map(m => ({ value: m, label: monthYear(`${m}-01`) })) },
   ]

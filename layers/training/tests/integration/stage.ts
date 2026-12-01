@@ -51,6 +51,7 @@ import putSections from '../../server/api/training/courses/[id]/steps/[step]/sec
 import getLesson from '../../server/api/training/courses/[id]/steps/[step]/lesson.get'
 import reached from '../../server/api/training/courses/[id]/steps/[step]/sections/[section]/reached.post'
 import getQuiz from '../../server/api/training/courses/[id]/steps/[step]/quiz.get'
+import getDeclaration from '../../server/api/training/courses/[id]/steps/[step]/declaration.get'
 import sendQuiz from '../../server/api/training/courses/[id]/steps/[step]/quiz.post'
 import allowance from '../../server/api/training/courses/[id]/steps/[step]/allowances.post'
 import readActivity from '../../server/api/training/courses/[id]/activity.post'
@@ -60,6 +61,7 @@ import submitEvidence from '../../server/api/training/courses/[id]/evidence/inde
 import seen from '../../server/api/training/courses/[id]/evidence/seen.post'
 import evidenceQueue from '../../server/api/training/evidence/index.get'
 import getEvidence from '../../server/api/training/evidence/[id]/index.get'
+import getEvidenceAnswers from '../../server/api/training/evidence/[id]/answers.get'
 import verifyEvidence from '../../server/api/training/evidence/[id]/verify.post'
 import rejectEvidence from '../../server/api/training/evidence/[id]/reject.post'
 import withdrawEvidence from '../../server/api/training/evidence/[id]/withdraw.post'
@@ -138,6 +140,7 @@ export const training = server({
   'GET /api/training/courses/:id/steps/:step/lesson': getLesson,
   'POST /api/training/courses/:id/steps/:step/sections/:section/reached': reached,
   'GET /api/training/courses/:id/steps/:step/quiz': getQuiz,
+  'GET /api/training/courses/:id/steps/:step/declaration': getDeclaration,
   'POST /api/training/courses/:id/steps/:step/quiz': sendQuiz,
   'POST /api/training/courses/:id/steps/:step/allowances': allowance,
   'POST /api/training/courses/:id/activity': readActivity,
@@ -147,6 +150,7 @@ export const training = server({
   'POST /api/training/courses/:id/evidence/seen': seen,
   'GET /api/training/evidence': evidenceQueue,
   'GET /api/training/evidence/:id': getEvidence,
+  'GET /api/training/evidence/:id/answers': getEvidenceAnswers,
   'POST /api/training/evidence/:id/verify': verifyEvidence,
   'POST /api/training/evidence/:id/reject': rejectEvidence,
   'POST /api/training/evidence/:id/withdraw': withdrawEvidence,
