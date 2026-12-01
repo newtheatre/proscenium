@@ -2,7 +2,7 @@
      person fills it in, a line under the form says what would happen: booked at once, sent for a
      decision, or refused with the rule's reason and the nearest free time. -->
 <script setup lang="ts">
-import { parseDateTime, parseDate, parseTime, toZoned, today } from '@internationalized/date'
+import { parseDateTime, parseDate, toZoned, today } from '@internationalized/date'
 import { watchDebounced } from '@vueuse/core'
 import { seriesDates, weekdayOf, type Frequency } from '../../../../shared/series'
 
@@ -83,11 +83,6 @@ if (before) {
   Object.assign(form, { purposeId: b.purposeId, productionId: b.productionId ?? NONE, bookableId: b.bookableId, title: b.title, attendees: b.attendees, notes: b.notes ?? '' })
 }
 
-function timeOf(value: string) {
-  try { return value ? parseTime(value) : undefined }
-  catch { return undefined }
-}
-const clockOf = (value: unknown) => value ? String(value).slice(0, 5) : '' // not-policy: HH:MM
 const clock = (ms: number) => dates.toLocal(ms).slice(11) // not-policy: the time part of "2027-09-01T19:30"
 /** The instants the form describes. An end at or before the start is past midnight, on the next day. */
 const span = computed(() => {
@@ -345,37 +340,12 @@ async function save() {
             icon="i-lucide-info"
             :description="bookable.guidance"
           />
-          <div class="flex flex-wrap items-end gap-4">
-            <UFormField
-              :label="t('spaces.book.day')"
-              name="day"
-              required
-            >
-              <FieldDate v-model="form.day" />
-            </UFormField>
-            <UFormField
-              :label="t('spaces.book.from')"
-              name="start"
-              required
-            >
-              <UInputTime
-                :model-value="timeOf(form.start)"
-                :hour-cycle="24"
-                @update:model-value="form.start = clockOf($event)"
-              />
-            </UFormField>
-            <UFormField
-              :label="t('spaces.book.to')"
-              name="end"
-              required
-            >
-              <UInputTime
-                :model-value="timeOf(form.end)"
-                :hour-cycle="24"
-                @update:model-value="form.end = clockOf($event)"
-              />
-            </UFormField>
-          </div>
+          <SpacesWhenFields
+            v-model:day="form.day"
+            v-model:start="form.start"
+            v-model:end="form.end"
+            with-day
+          />
           <template v-if="purpose?.mayRepeat">
             <UCheckbox
               v-model="form.repeat"

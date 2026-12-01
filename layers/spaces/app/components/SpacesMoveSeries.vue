@@ -2,7 +2,6 @@
      date to come. Each date keeps its day and is checked as one booking; a refused date is left out
      and keeps its own time. Dates needing a decision keep their times until it is made. -->
 <script setup lang="ts">
-import { parseTime } from '@internationalized/date'
 import { watchDebounced } from '@vueuse/core'
 import type { SeriesDate } from './SpacesSeriesDates.vue'
 
@@ -40,11 +39,6 @@ watch(open, async (now) => {
 const rooms = computed(() => options.value.filter(b => b.purposes.includes(props.booking.purposeId) || b.id === props.booking.bookableId)
   .map(b => ({ value: b.id, label: b.venueName && b.kind === 'space' ? `${b.name} (${b.venueName})` : b.name })))
 
-function timeOf(value: string) {
-  try { return value ? parseTime(value) : undefined }
-  catch { return undefined }
-}
-const clockOf = (value: unknown) => value ? String(value).slice(0, 5) : '' // not-policy: HH:MM
 const minutesOf = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5)) // not-policy: HH:MM
 const body = computed(() => {
   if (!form.bookableId || !form.start || !form.end) return null
@@ -125,30 +119,10 @@ async function save() {
             class="min-w-64"
           />
         </UFormField>
-        <div class="flex flex-wrap items-end gap-4">
-          <UFormField
-            :label="t('spaces.book.from')"
-            name="start"
-            required
-          >
-            <UInputTime
-              :model-value="timeOf(form.start)"
-              :hour-cycle="24"
-              @update:model-value="form.start = clockOf($event)"
-            />
-          </UFormField>
-          <UFormField
-            :label="t('spaces.book.to')"
-            name="end"
-            required
-          >
-            <UInputTime
-              :model-value="timeOf(form.end)"
-              :hour-cycle="24"
-              @update:model-value="form.end = clockOf($event)"
-            />
-          </UFormField>
-        </div>
+        <SpacesWhenFields
+          v-model:start="form.start"
+          v-model:end="form.end"
+        />
         <div
           aria-live="polite"
           class="space-y-2"
