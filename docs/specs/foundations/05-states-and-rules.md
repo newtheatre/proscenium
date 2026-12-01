@@ -22,7 +22,7 @@ stateDiagram-v2
 - **M4.** Switching off **never deletes data**. Tables, settings values, files and audit rows stay. Its routes answer 404, its navigation and contributions disappear, its jobs stop being claimed (queued ones wait), its tasks stop being scheduled, its listeners stop receiving events (events announced meanwhile are not replayed), its public components render nothing.
 - **M5.** Switching on again resumes queued jobs and restores everything in M4. Nothing is re-seeded.
 - **M6.** The first time a module is switched on, its presets are offered, its secrets marked `always` are checked, and its setup steps join the setup checklist. A missing `always` secret blocks the switch; a `when-used` secret does not, and the feature that needs it refuses with `core.not-configured` until it is set.
-- **M7.** The switch is an audited action needing `core.module.switch`, risk privileged, so a strong session and a fresh sign-in.
+- **M7.** The switch is an audited action needing `core.modules.manage`, risk privileged, so a strong session and a fresh sign-in.
 - **M8.** A module's migrations are applied whether it is on or off, so switching on is instant and never runs schema changes.
 
 ## 2. A migration: generated, applied once, never edited
@@ -84,7 +84,7 @@ stateDiagram-v2
 - **E1.** After commit the Worker dispatches at once; a task sweeps for any event left `Stored` (a crash between commit and dispatch), so delivery does not depend on the request surviving.
 - **E2.** Delivery is at least once and unordered. A listener must be safe to run twice and must read current state, not trust the payload.
 - **E3.** A listener runs as a job in the prompt lane, in its own unit, with the system as actor and the original actor recorded.
-- **E4.** Events are facts in the past tense. A listener cannot veto. Anything that must be able to stop an action is a point of kind code that the acting module calls before it commits (for example `core.delete-guard`).
+- **E4.** Events are facts in the past tense. A listener cannot veto. Anything that must be able to stop an action is a point of kind code that the acting module calls before it commits (for example `core.change-guard`).
 - **E5.** A listener of a module that is off receives nothing and is not caught up later. "Off" means off once the announcing unit commits: a module switched on in that unit hears its own `core.module.enabled`, and one switched off there hears nothing more.
 
 * **E6.** Every event is deliverable to an outgoing webhook unless its declaration says `internal: true`. A webhook receives the event's name, time, ids and the record's public title only. Delivery is a job in the bulk lane, so a slow receiver cannot delay anything inside the system.

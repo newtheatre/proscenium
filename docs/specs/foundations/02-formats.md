@@ -38,20 +38,20 @@ Every name starts with the module's id, so two modules can never collide and a n
 | Module id | kebab-case; a theatre's own module starts `x-` | `box-office`, `x-panto-raffle` |
 | Table | module id in snake\_case, then a plural noun. Two kit tables are named for what they are and stay singular: `core_audit` and `core_guard` | `box_office_orders` |
 | Column | snake\_case in SQL, camelCase in TypeScript | `created_at`, `createdAt` |
-| Setting key | `<module>.<group>.<name>`, three kebab-case segments | `core.jobs.max-attempts` |
+| Setting key | `<module>.<group>.<name>`, three kebab-case segments | `core.jobs.attempts` |
 | Ability | `<module>.<record>.<verb>` | `box-office.order.refund` |
 | Fact | `<module>.<name>` | `front-of-house.on-shift` |
 | Record type | `<module>.<noun>`, singular | `core.performance` |
 | Event | `<module>.<record>.<past participle>` | `box-office.order.confirmed` |
-| Job | `<module>.<verb>-<noun>` | `communications.send-email` |
+| Job | `<module>.<verb>-<noun>` | `communications.start-campaign` |
 | Scheduled task | `<module>.<verb>-<noun>` | `core.prune-history` |
 | Point | `<module>.<noun>` | `payments.provider` |
 | Service | A named export of `layers/<id>/server/services.ts` | `import { postEntries } from '#modules/finance'` |
 | API route | `/api/<module>/...` | `/api/box-office/orders` |
-| Translation key | `<module>.<area>.<name>` | `box-office.desk.take-payment` |
+| Translation key | `<module>.<area>.<name>` | `box-office.desk.label` |
 | Secret | `<MODULE>_<NAME>` in capitals | `PAYMENTS_STRIPE_SECRET_KEY` |
 
-The core's id is `core`. Labels and help text are never written in a manifest: they are translation keys derived from the name (`box-office.settings.holds.release-before.label`), and a check fails the build when one is missing.
+The core's id is `core`. Labels and help text are never written in a manifest: they are translation keys derived from the name (`box-office.settings.reservations.release-before.label`), and a check fails the build when one is missing.
 
 ## How modules talk to each other
 
@@ -264,4 +264,4 @@ To be exact about privileged abilities: every one needs a strong session. One th
 
 **Table names.** A table is the module id and a plural noun. `core_audit` and `core_guard` are the two exceptions.
 
-**Email outcome events that cannot be read or matched (16 November 2026, with the core domain).** This adds to the email proof rules beside `EMAIL_EVENTS`. The consumer retries, and does not acknowledge, a message it cannot read or cannot match to a delivery. On the queue's last attempt, before Cloudflare moves the message to the dead-letter queue, the core domain records it in `core_email_events_set_aside` (queue message id, event type if known, reason unreadable or unmatched, time; no address, subject or body) and the health check `core.email-events-set-aside` warns with the count for the last 7 days. The table is kept for a fixed 30 days. As built (pull request 89, in the kit's email-events file): the consumer's outcome gains 'unmatched', which commits the unit and retries; on the last attempt the kit calls the function the core domain registered with setEmailEventsSetAside, passing the queue message id, the type (one of the six, or null) and the reason; logs carry the short type and never a body. This stands in for the complaint half of proof P-COM-3, which Matt decided not to run.
+**Email outcome events that cannot be read or matched (16 November 2026, with the core domain).** This adds to the email proof rules beside `EMAIL_EVENTS`. The consumer retries, and does not acknowledge, a message it cannot read or cannot match to a delivery. On the queue's last attempt, before Cloudflare moves the message to the dead-letter queue, the core domain records it in `core_email_events_set_aside` (queue message id, event type if known, reason unreadable or unmatched, time; no address, subject or body) and the health check `core.email-events` warns with the count for the last 7 days. The table is kept for a fixed 30 days. As built (pull request 89, in the kit's email-events file): the consumer's outcome gains 'unmatched', which commits the unit and retries; on the last attempt the kit calls the function the core domain registered with setEmailEventsSetAside, passing the queue message id, the type (one of the six, or null) and the reason; logs carry the short type and never a body. This stands in for the complaint half of proof P-COM-3, which Matt decided not to run.

@@ -35,7 +35,7 @@ Forty-five stories, REP-01 to REP-45 (a new prefix, REP, unused elsewhere): 5 ga
 | REP-21 | The bar manager sees bar takings beside ticket sales | Bar contributes; `bar.report` is withdrawn from the Bar spec; Bar's own screen is unchanged |
 | REP-22 | The secretary sees joiners, renewals and lapses by year | Membership contributes; ready-made Membership report; meets MEM-50 |
 | REP-23 | The technical manager sees training held and lapsing | Training contributes; ready-made Training report by competency and route |
-| REP-24 | We see how much each room is used | Core contributes `core.room-use` from the occupancy read (C-65); ready-made Room use report |
+| REP-24 | We see how much each room is used | Spaces contributes `spaces.room-use` (C-65); ready-made Room use report |
 | REP-25 | The committee sees the season and the year at a glance | Ready-made Season at a glance and Committee year in numbers, contributed by Reports only (K3) |
 | REP-26 | An incoming officer finds last year's numbers in their handover pack | Pins by `reports.report.manage`; the `governance.handover-section` contribution runs each pinned report for the post's committee year; Governance's snapshot keeps it |
 | REP-27 | I print a report for a meeting | A4 print stylesheet with the question, the theatre's name and the date |

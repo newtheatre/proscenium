@@ -162,3 +162,8 @@ Two scenarios and their sample set, tested in
 `bun run check:conformance` reports "Every live page can be practised" (`scripts/checks/practice.ts`):
 any page under `/live`, other than the live home, that no `core.practice-scenario` lists in its
 `routes` fails the build. A route covers its own address and every page below it.
+
+## Names in the stories the build does not have (1 December 2026)
+
+- **`box-office.refund`** (PM-21) was not built. Box office ships the scenarios `box-office.door-scan` and `box-office.desk-sale`; the refund and exchange practice is still to come.
+- **`core.practice.report-completion`** and **`core.practice.scenario-completed`** (PM-22) were not built. The setting arrives with PM-22, as the settings row in slice 1 says, and nothing is announced into the real database from a session yet.

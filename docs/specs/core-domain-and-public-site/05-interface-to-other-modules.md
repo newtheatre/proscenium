@@ -234,7 +234,7 @@ Workstream 6 asked that one workstream own the shape of public components, and p
 
 By the foundations thread's ruling, each of these is a data point that core owns and a module contributes entries to: `core.vocabulary`, `core.file-slot`, `core.notification-type` and `core.notification-topic`. The rule for everyone is that anything one module lets others declare is a point.
 
-**Lane.** A notification type may declare its lane: `prompt`, which is the default, or `bulk`. The job `core.send-notification` queues each send on its type's lane, so a mailing to many people never delays a receipt or a sign-in email. This is a foundations ruling of 16 November 2026, raised by the communications specification.
+**Lane.** A notification type may declare its lane: `prompt`, which is the default, or `bulk`. The job `core.send-notifications` queues each send on its type's lane, so a mailing to many people never delays a receipt or a sign-in email. This is a foundations ruling of 16 November 2026, raised by the communications specification.
 
 ### Core's own file slots
 
@@ -282,17 +282,17 @@ All under `/api/core/` or `/api/public-site/`, written with `defineRoute`.
 
 | Name | Kind | Does |
 | --- | --- | --- |
-| `core.send-notification` | Job, on its type's lane | Sends one delivery |
+| `core.send-notifications` | Job, on its type's lane | Sends one delivery |
 | `core.send-webhook` | Job, bulk lane | Sends one webhook delivery, through the kit's fetch wrapper |
 | `core.check-file` | Job | Checks and cleans one upload |
 | `core.purge-file` | Job | Removes one file's stored bytes |
 | `core.recompute-days` | Job | Recomputes operating days after a settings change |
 | `core.create-run` | Job | Creates a long run of performances in chunks. See C-04. |
 | `core.email-events` | Consumer of the queue `EMAIL_EVENTS` | Records what Cloudflare reports about each email |
-| `core.sweep-deliveries` | Task, every 5 minutes | Re-queues stuck notification and webhook deliveries, releases stuck sends |
+| `core.sweep-notifications` | Task, every 5 minutes | Re-queues stuck notification and webhook deliveries, releases stuck sends |
 | `core.complete-performances` | Task, every 5 minutes | Marks ended performances complete |
 | `core.send-digests` | Task, hourly | Sends digests due at this hour in the theatre's time zone |
-| `core.sweep-files` | Task, daily at 03:00 | Rejects stale uploads, purges files past their date |
+| `core.sweep-files` | Task, hourly | Rejects stale uploads, purges files past their date |
 | `core.reconcile-files` | Task, weekly | Finds stored bytes with no row |
 | `core.import-holidays` | Task, weekly | Refreshes public holidays from the feed |
 | `core.archive-seasons` | Task, daily at 03:00 | Archives ended seasons, if the setting allows |
