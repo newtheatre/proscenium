@@ -290,8 +290,9 @@ Any module may import core's services without listing core: `import { notifyAddr
 - `getBrand()`: the theatre's name, logos and colour tokens for light and dark.
 - Vocabularies, the shared lists of options such as production categories and advisories. Declare
   yours, with its starting terms, as a contribution to `core.vocabulary` (`id` is
-  `<module>.<name>`); it is made the first time the module is on and from then on its terms are the
-  theatre's. A record stores the term's id in a `col.ref('core_terms')` column, never the label.
+  `<module>.<name>`); it is made the first time the module is on, each vocabulary in a unit of its
+  own so a new site with every module on stays under the statement limit, and from then on its
+  terms are the theatre's. A record stores the term's id in a `col.ref('core_terms')` column, never the label.
   `listTerms(key, { includeRetired?, group? })` gives a picker's options in order; `group` narrows
   to the terms under one declared heading by its slug (made from the declared label, and kept when
   the theatre renames the heading), which is how `core.department`'s kinds, `production` and
@@ -397,6 +398,9 @@ say `pin: true`: the theatre can then map it to abilities for one named record o
 Roles > Automatic access, "For one post only"), and the fact is judged against that record whatever
 record the ability is used on. The type's `core.record-resolver` offers the records to pick from
 with `choices(limit)`. A pinned mapping whose record has gone grants nothing and shows as broken.
+`lineage(record)` gives a record and its ancestors, nearest first, through each type's resolver `parent`;
+access checks walk the same chain.
+
 Within one request, `can` asks each fact once (for one person and record) and enumerates each fact's
 holders once, so a menu that checks dozens of abilities sharing a few facts costs a few queries, not
 one per entry; the menus also ask their entries together rather than one after another. A fact read

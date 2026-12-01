@@ -21,7 +21,7 @@ export default defineRoute({
   const plan = await requirePlan(getRouterParam(event, 'id') ?? '')
   const entry = await requireEntry(plan, getRouterParam(event, 'entry'))
   if (decision !== 'withdraw') await decideCall(unit, entry, decision === 'accept' ? 'approved' : 'declined', actor)
-  if (decision === 'accept') return { productionId: await accept(unit, plan, entry, input.version) }
+  if (decision === 'accept') return { productionId: await accept(unit, plan, entry, { version: input.version }) }
   if (decision === 'decline') decline(unit, plan, entry, { version: input.version })
   else await withdraw(unit, plan, entry, { version: input.version })
   return { decided: decision }

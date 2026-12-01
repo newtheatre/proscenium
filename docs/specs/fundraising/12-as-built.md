@@ -298,3 +298,9 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **Recording it.** A recorded gift's page offers Record a hand-back, to whoever may refund gifts (D6: never their own): how much (up to what is left), bank transfer or cheque, the day it went (not after today) and the bank's reference or cheque number. It is recorded through Payments' disbursement (P-A1): Payments credits the bank, and Fundraising's `payments.disbursement` handler debits the fund's donations account (with the show, as a refund does), raises `refunded_minor`, marks the gift refunded once nothing is left and announces `fundraising.donation.refunded`, exactly as a refund through Payments does. A gift paid through the site is refused (`fundraising.hand-back.paid-here`) and is refunded instead.
 - **Mistakes.** Reversing the disbursement in Payments takes the amount off `refunded_minor` and makes the gift received again, audited on the gift.
 - **Gift Aid.** A claimed gift handed back is adjusted in the next claim, as any refund is (FR-28).
+
+## A campaign's image: P2 (1 December 2026)
+
+- **Uploading.** A campaign's page tab in the console has an Image section, for whoever manages the campaign: upload a PNG, JPEG or WebP through Core's files (slot `fundraising.campaign-image`, public, within `core.files.image-limit`), describe it (the description is required, read out to people who cannot see it), then use it. Replace and Remove follow; an archived campaign's image cannot change. Each change is audited on the campaign.
+- **Where it shows.** At the top of the campaign's public page (P2) and on its card on Support us and on a production's page. `image_file_id` on `fundraising_campaigns` came with this, in the migration shared with Budgets' company moves.
+- **One component.** The sponsor's logo and the campaign's image share `FundraisingPicture` and the server's `pictures.ts`; a logo sits whole on white, an image fills a wide frame.
