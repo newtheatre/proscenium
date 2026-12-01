@@ -377,6 +377,12 @@ or off, `core.module.enabled` or `.disabled` is announced for it too. Its migrat
 module's. Admin > Modules lists it under "Comes on with other modules", with its state and the
 modules that need it, and no switch.
 
+Switching a module off asks first. The confirmation also says how many people would lose the
+members' area: holders of a `standing: true` fact of the modules going off whom no role and no
+other module's standing keeps (`GET /api/core/modules/:id/impact`). A module adds nothing for this;
+it declares its standing fact's `holders`. When the going modules' holders cannot all be listed
+the count says "at least"; when another module's cannot, no count is shown, since it would be too high.
+
 `uses` may name a module that is not written yet if the design has reserved its id
 (`RESERVED_MODULE_IDS` in the registry); listening to it or contributing to its points then does
 nothing. A record type may have no table and a fixed list of ids (`record({ ids: ['site'] })`). A

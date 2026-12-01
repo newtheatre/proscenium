@@ -253,7 +253,7 @@ These rules belong to `membership-fees`. With that module off, no scheme can req
 
 | Switched off | Effect |
 | --- | --- |
-| `membership` | Refused while the fees module is on, which requires it. Otherwise its facts grant nothing: nobody has a standing from a membership, so people with no other standing lose the members' area at the next request. Member prices stop being offered. Data is kept. Switching it on restores everything, because currency is derived |
+| `membership` | Refused while the fees module is on, which requires it. Otherwise its facts grant nothing: nobody has a standing from a membership, so people with no other standing lose the members' area at the next request. The confirmation says how many people that is, before anything is switched (MEM-46). Member prices stop being offered. Data is kept. Switching it on restores everything, because currency is derived |
 | `membership-fees` | Allowed while `membership` stays on, because `membership` does not require it. Schemes that require payment stop being joinable (S5). Paid charges and their postings are untouched. Open payment intents are cancelled by the expiry sweep |
 
 Because switching off `membership` removes access for real people, the module switch shows the number of people who would lose the members' area before it is confirmed, through `switchOff.impact()`, the manifest entry Foundations added for this. It returns short counted statements such as "214 people lose the members' area", which the Modules screen shows before the administrator confirms.
