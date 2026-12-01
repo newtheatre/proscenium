@@ -346,8 +346,11 @@ Where the build differs from the parts above:
   entries must reach, and the action `approve`.
 - **Events.** A bill paid in full announces `invoicing.invoice.paid` with its source, as an invoice does.
   `invoicing.invoice.credited` gains `inFull`, true when nothing is left to credit.
-- **Deferred.** `companies.settlement.withdrawn` (Companies part 5) is not built: Companies cannot yet
-  supersede an approved settlement, so there is no draft to withdraw.
+- **Withdrawn (1 December 2026).** When Companies supersedes an approved settlement whose document is
+  not issued yet, it announces `companies.settlement.withdrawn`, and Invoices deletes what it raised
+  from it: a draft invoice, or a raised bill still a draft or waiting for approval (neither has posted
+  anything). Each deletion is audited on the document. An issued invoice or approved bill is left alone,
+  since Companies refuses to supersede once its document is issued; it is credited by a person.
 
 ## As built: a party's standing terms (IE-29)
 
