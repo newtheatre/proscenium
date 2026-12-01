@@ -103,7 +103,7 @@ export async function startCheckout(unit: UnitView, input: CheckoutInput): Promi
   if (order.total_minor === 0) return confirmOrder(unit, order, lines, { from: 'basket', account: { id: accountId, signedIn, madeWith: found?.madeWith, address: found ? input.email : null } })
 
   const expiresAt = at + (await useSetting('box-office.baskets.pay-within') as number) * 1000 // not-policy: seconds to milliseconds
-  const { intentId, amountMinor } = await collect(unit, { parts: [{ owner: { module: 'box-office', record: order.id }, amountMinor: order.total_minor }], currency: order.currency, expiresAt, extras, accountId })
+  const { intentId, amountMinor } = await collect(unit, { parts: [{ owner: { module: 'box-office', record: order.id }, amountMinor: order.total_minor }], currency: order.currency, expiresAt, extras, accountId, guestEmail: found ? input.email ?? null : null })
   // Booked signed out, the address typed is kept until payment, so the tickets go to it.
   unit.add(sql`UPDATE box_office_orders SET state = 'awaiting_payment', account_id = ${accountId}, signed_in = ${signedIn}, intent_id = ${intentId}, expires_at = ${expiresAt}, updated_at = ${at},
       confirm_token_hash = NULL, confirm_expires_at = NULL, confirm_email = NULL, confirm_name = NULL, booked_with = ${found ? input.email ?? null : null}

@@ -66,13 +66,17 @@ export async function declarationsOf(donor: Donor): Promise<Covering[]> {
 export const declarationById = (id: string) => first<Covering>(`${COVERING} WHERE d.id = ?`, id)
 
 /** What a gift being received settles at: none while Gift Aid is off. */
-export async function onReceipt(gift: GiftFacts, donor: Donor): Promise<{ status: 'none' | 'eligible' | 'ineligible', reason: Reason | null, declarationId: string | null }> {
+export async function onReceipt(gift: GiftFacts, donor: Donor, change: Change = {}): Promise<{ status: 'none' | 'eligible' | 'ineligible', reason: Reason | null, declarationId: string | null }> {
   if (!await giftAidOn()) return { status: 'none', reason: null, declarationId: null }
-  const declarations = await declarationsOf(donor)
+  const declarations = withChange(await declarationsOf(donor), change)
   return { ...await statusOf(gift, declarations), declarationId: coverOf(gift, declarations)?.id ?? null }
 }
 
 export interface Change { add?: Covering[], end?: { id: string, endsOn: string } }
+
+/** The donor's declarations as they stand once this unit's change commits. */
+const withChange = (declarations: Covering[], change: Change): Covering[] => [...declarations, ...change.add ?? []]
+  .map(d => d.id === change.end?.id ? { ...d, endsOn: change.end.endsOn } : d)
 
 /**
  * Settles the donor's received gifts that are not yet claimed, given their declarations and the change
@@ -80,8 +84,7 @@ export interface Change { add?: Covering[], end?: { id: string, endsOn: string }
  */
 export async function refreshDonor(unit: UnitView, donor: Donor, change: Change = {}): Promise<void> {
   if (!await giftAidOn() || (!donor.accountId && !donor.email)) return
-  const declarations = [...await declarationsOf(donor), ...change.add ?? []]
-    .map(d => d.id === change.end?.id ? { ...d, endsOn: change.end.endsOn } : d)
+  const declarations = withChange(await declarationsOf(donor), change)
   const gifts = await all<GiftFacts & { giftAid: string, reason: string | null, declarationId: string | null }>(
     `SELECT g.id, g.received_on AS receivedOn, (g.company_id IS NOT NULL OR g.organisation_name IS NOT NULL) AS organisation, g.has_benefit AS hasBenefit,
        g.gift_aid AS giftAid, g.gift_aid_reason AS reason, g.declaration_id AS declarationId
