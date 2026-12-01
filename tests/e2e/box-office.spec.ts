@@ -14,7 +14,7 @@ const producer = person('acc_compproducer', 'Pat Producer', ['box-office.comp.re
 const canceller = person('acc_deskcanceller', 'Cass Canceller', ['box-office.order.view', 'box-office.order.cancel', 'box-office.order.refund'])
 const approver = person('acc_compapprover', 'Alex Approver', ['box-office.comp.request', 'box-office.comp.approve'])
 const deskComper = person('acc_deskcomper', 'Dee Desk', ['box-office.order.view', 'box-office.order.take-payment', 'box-office.comp.request'])
-const figures = person('acc_compfigures', 'Fran Figures', ['box-office.report.view', 'box-office.order.view'])
+const figures = person('acc_compfigures', 'Fran Figures', ['box-office.comp.request', 'box-office.report.view', 'box-office.order.view'])
 const as = (actor: object) => ({ extraHTTPHeaders: { 'x-test-actor': JSON.stringify(actor) } })
 const key = () => ({ 'idempotency-key': crypto.randomUUID() })
 // Names are unique to a run, so a retry in a fresh worker can set the stage again.
@@ -606,7 +606,7 @@ test.describe('complimentary tickets', () => {
       await desk.dispose()
     }
 
-    // Whoever sees the show's figures finds it, though they neither gave nor decided it.
+    // Whoever sees the show's figures finds it, though they neither gave nor decided it. The screen itself needs comp.request.
     const context = await browser.newContext(as(figures))
     const page = await context.newPage()
     await visit(page, '/console/box-office/comps')
