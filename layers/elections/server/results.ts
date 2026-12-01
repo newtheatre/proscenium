@@ -5,6 +5,7 @@ import type { Actor, UnitView } from '#kit'
 import { LIMITS } from '../shared/elections'
 import { contestsOf } from './contests'
 import type { ContestRow } from './contests'
+import { latestCountOf } from './count'
 import { carriedBy } from './counting/motion'
 import type { ElectionRow } from './elections'
 import { logEntry } from './log'
@@ -34,8 +35,7 @@ function quorate(election: ElectionRow, turnout: number): boolean {
 }
 
 async function latestOutcome(contestId: string): Promise<{ id: string, outcome: CountOutcome } | null> {
-  const row = await first<{ id: string, outcome: string }>(`SELECT id, outcome FROM elections_counts c WHERE contest_id = ?
-    AND NOT EXISTS (SELECT 1 FROM elections_counts r WHERE r.recount_of = c.id) ORDER BY created_at DESC, id DESC LIMIT 1`, contestId)
+  const row = await latestCountOf<{ id: string, outcome: string }>(contestId, 'id, outcome')
   return row ? { id: row.id, outcome: JSON.parse(row.outcome) as CountOutcome } : null
 }
 

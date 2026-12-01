@@ -2,9 +2,9 @@
 // members who only count for "in two places". Rows a merge set aside are never read.
 import { sql } from 'drizzle-orm'
 import { z } from 'zod'
-import { all, notSetAside, nowMs, recordMergeItems, refuse } from '#kit'
+import { all, first, notSetAside, nowMs, recordMergeItems, refuse } from '#kit'
 import type { MergeRef, UnitView } from '#kit'
-import { notSetAsideSql } from '#kit/accounts'
+import { accountScopeSql, notSetAsideSql } from '#kit/accounts'
 import { PERSON_ROLES } from '../shared/plans'
 import type { PersonRole } from '../shared/plans'
 
@@ -15,6 +15,11 @@ export interface EntryPerson { accountId: string, name: string | null, role: Per
 const TABLE = 'programme_planning_entry_people'
 /** The condition, as text for a statement written as text, that a row of the table aliased `alias` is in use. */
 export const inUse = (alias: string) => notSetAsideSql(TABLE, `${alias}.rowid`)
+
+/** PP-07: whether the account, or one merged into it, is among the entry's people. */
+export async function onEntry(entryId: string, accountId: string): Promise<boolean> {
+  return !!await first(`SELECT 1 FROM ${TABLE} ep WHERE ep.entry_id = ?1 AND ep.account_id IN (${accountScopeSql('?2')}) AND ${inUse('ep')}`, entryId, accountId)
+}
 
 export async function peopleOf(entryId: string): Promise<EntryPerson[]> {
   const rows = await all<{ accountId: string, name: string | null, role: PersonRole, told: number }>(`SELECT ep.account_id AS accountId, a.name, ep.role, ep.told

@@ -2,7 +2,8 @@
 // (isMember, from the fact core.member and the members' area setting); identity's describeViewer
 // gives the whole answer, in this shape, so no component ever tests a role or an ability: it
 // draws from the name, the sides that are open and the entries the viewer may open.
-import { useSetting } from '#kit'
+import { usePoint, useSetting } from '#kit'
+import { log } from '#kit/log'
 import { useAccessProvider } from '#kit/access'
 import { useRegistry } from '#kit/registry'
 import type { Actor } from '#kit'
@@ -10,6 +11,7 @@ import type { NavItem, ShellName } from '../../shared/navigation'
 import { allowedEntries, declaredEntries, holds, mayOpen, type DeclaredEntry } from './navigation'
 import { abilityList, entryLabelKey, moduleTabOf } from '../../shared/navigation'
 import { isMember } from '../identity/standings'
+import type { OnShiftBar, OnShiftBarSource } from '../points/on-shift-bar'
 
 export type Side = 'audience' | 'members' | 'console' | 'admin' | 'live'
 
@@ -25,6 +27,8 @@ export interface ViewerDescription {
    * the account has no two-step sign-in, 'confirm' when a passkey or the app would make it strong.
    */
   strongerSignIn?: 'set-up' | 'confirm'
+  /** The shift the person is on now (UI-05): the bar, and where sign-in lands. */
+  onShift?: OnShiftBar
 }
 
 /** Whether a basic sign-in is keeping this person from something they hold, and what would put it right. */
@@ -35,6 +39,19 @@ async function strongerSignIn(actor: Actor): Promise<ViewerDescription['stronger
   const held = await provider.grants!(actor)
   if (!held.some(g => g.ability && registry.abilities.get(g.ability)?.decl.assurance === 'strong')) return undefined
   return (await provider.strongSetUp?.(actor)) === false ? 'set-up' : 'confirm'
+}
+
+/** The first module to say the person is on shift now; one that fails is left out, never the page. */
+async function onShiftBar(actor: Actor): Promise<OnShiftBar | undefined> {
+  if (actor.kind !== 'person') return undefined
+  for (const source of await usePoint<OnShiftBarSource>('core.on-shift-bar')) {
+    const bar = await source.value.bar(actor).catch((error: unknown) => {
+      log.warn('core.on-shift-bar.failed', { contribution: source.id, error: String(error) })
+      return null
+    })
+    if (bar) return bar
+  }
+  return undefined
 }
 
 export function isSignedIn(actor: Actor): boolean {
@@ -95,6 +112,6 @@ export async function describeViewer(actor: Actor): Promise<ViewerDescription> {
   const entries = await Promise.all(shells.map(async shell => (await allowedEntries(actor, shell)).map(e => ({ e, shell }))))
   const navigation: ViewerDescription['navigation'] = entries.flat().map(({ e, shell }) => ({ id: e.id, shell, label: e.label ?? entryLabelKey(e.id), to: e.to, icon: e.icon, match: e.match, count: e.countValue, order: e.order ?? 0 }))
   const membersName = sides.includes('members') ? await useSetting('core.members-area.name') as string : undefined
-  const stronger = await strongerSignIn(actor)
-  return { signedIn: true, name: actor.name, membersName, sides, navigation: navigation.sort((a, b) => a.order - b.order), ...(stronger ? { strongerSignIn: stronger } : {}) }
+  const [stronger, onShift] = await Promise.all([strongerSignIn(actor), onShiftBar(actor)])
+  return { signedIn: true, name: actor.name, membersName, sides, navigation: navigation.sort((a, b) => a.order - b.order), ...(stronger ? { strongerSignIn: stronger } : {}), ...(onShift ? { onShift } : {}) }
 }

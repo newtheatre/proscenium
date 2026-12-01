@@ -1,11 +1,12 @@
 // Writing a pack (H2 to H4). Every change carries its predicate on the statement: notes and added
 // items only while the pack is not received, ready only from open, received only from ready.
 import { z } from 'zod'
-import { first, newId, nowMs } from '#kit'
+import { newId, nowMs } from '#kit'
 import type { Actor, UnitView } from '#kit'
 import { notify } from '#modules/core'
 import { HANDOVER_LIMITS } from '../../shared/governance'
 import { freezeSections } from './sections'
+import { incomingHolder } from './packs'
 import type { PackRow } from './packs'
 
 export const noteInput = z.object({
@@ -68,12 +69,6 @@ export function tickItem(unit: UnitView, actor: Actor, pack: PackRow, { itemId, 
   unit.audit({ action: 'update', record: ['governance.handover-pack', pack.id], detail: { item: itemId, done } })
 }
 
-async function incomingHolder(pack: PackRow): Promise<string | null> {
-  const row = await first<{ id: string }>(`SELECT t.account_id AS id FROM governance_terms t WHERE (t.id = ?1) OR (?1 IS NULL AND t.post_id = ?2 AND t.starts_on >= ?3)
-    ORDER BY t.starts_on LIMIT 1`, pack.incomingTermId, pack.postId, pack.yearFrom)
-  return row?.id ?? null
-}
-
 /** H3: open to ready, with the sections frozen; the incoming holder is told if one is recorded. */
 export async function markReady(unit: UnitView, pack: PackRow): Promise<void> {
   const at = nowMs()
@@ -94,7 +89,7 @@ export async function tellIncoming(unit: UnitView, pack: Pick<PackRow, 'id' | 'p
 export async function receivePack(unit: UnitView, actor: Actor, pack: PackRow, incomingTermId: string): Promise<void> {
   const at = nowMs()
   unit.add({
-    sql: `UPDATE governance_handover_packs SET state = 'received', received_at = ?, received_by = ?, incoming_term_id = coalesce(incoming_term_id, ?), updated_at = ?
+    sql: `UPDATE governance_handover_packs SET state = 'received', received_at = ?, received_by = ?, incoming_term_id = ?, updated_at = ?
       WHERE id = ? AND state = 'ready'`,
     params: [at, actor.accountId, incomingTermId, at, pack.id],
   }).expect(1, { code: 'governance.handover.not-ready', reason: 'This pack is not ready to receive.' })
