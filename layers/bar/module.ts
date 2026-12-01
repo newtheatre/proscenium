@@ -324,7 +324,6 @@ export default defineModule({
     'payments.settlement': [{ id: 'bar' }],
     'payments.desk-basket': [{ id: 'bar' }],
     // Practice mode (BAR-59): the till on a stocked bar outlet, with a float and the practice card reader.
-    // Settling a tab is not built yet, so the tab task is opening one and adding a drink to it.
     'core.practice-scenario': [{
       id: 'bar.till',
       version: 1,

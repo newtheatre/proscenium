@@ -94,6 +94,11 @@ Where the build departs from, or is narrower than, parts 1 to 10. The build is t
 - **Promotions.** The till prices promotions on the line's full unit price and caps what they take at what is left of the line.
 - A fully discounted basket totals zero and is completed with nothing to pay (BAR-20).
 
+## Bar tabs in the night report and in practice (30 November 2026)
+
+- **Night report.** The Bar section adds "Floating tabs written off" with what they owed, per currency, when any floating tab of the performance's openings was written off (`writtenOffTabs` in `takings.ts`). Staff tabs belong to no opening and are not counted.
+- **Practice.** The bar till's tab task (`tab-drink`) is now "Open a tab under a name, add a drink to it and settle it": it passes once a tab with a paid sale on it is settled.
+
 ## Exports: the sales list and the licensing file (BAR-40, BAR-44, 30 November 2026)
 
 - **Both files are built in the request, not by the `bar.build-export` job** of part 5. Other modules' exports (members, Finance, Invoicing) are built the same way, and a bar's month of sales or a licensing range is far below the 10,000 rows one file takes (`EXPORT_LIMIT` in `server/exports.ts`). Nothing is kept in the file store, so there is no job to run twice. Each download is an audit entry of action `export` naming the file and the row count.
