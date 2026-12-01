@@ -10,6 +10,9 @@ interface Person {
   accountId: string
   name: string
   state: string
+  // For someone who runs the rota only (FH-56, FH-57).
+  underEighteen?: true
+  lateFinish?: string
 }
 interface Shift {
   id: string
@@ -289,6 +292,16 @@ const shiftName = (s: Shift) => s.title ? `${s.dutyName}: ${s.title}` : s.dutyNa
                   :muted="['released', 'removed', 'no_show'].includes(p.state)"
                 >
                   <div class="flex items-center gap-2">
+                    <StatusBadge
+                      v-if="p.underEighteen"
+                      tone="warning"
+                      :label="t('front-of-house.rota.under-18')"
+                    />
+                    <StatusBadge
+                      v-if="p.lateFinish"
+                      tone="warning"
+                      :label="t('front-of-house.rota.under-18-late', { time: p.lateFinish })"
+                    />
                     <StatusBadge
                       :tone="TONES[p.state] ?? 'neutral'"
                       :label="t(`front-of-house.assignment-states.${p.state}`)"
