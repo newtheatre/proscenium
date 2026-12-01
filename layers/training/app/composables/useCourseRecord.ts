@@ -18,7 +18,6 @@ const TONE = { unpublished: 'neutral', live: 'success', retired: 'neutral' } as 
 export function useCourseRecord(id: Ref<string>, data: Ref<CourseView | undefined>, refresh: () => Promise<void>) {
   const { t } = useT()
   const act = useTrainingAct()
-  const toast = useToast()
   const { offer } = useUndo()
   const { toRefusal } = useRefusal()
   const path = computed(() => `/api/training/courses/${encodeURIComponent(id.value)}`)
@@ -48,9 +47,8 @@ export function useCourseRecord(id: Ref<string>, data: Ref<CourseView | undefine
   async function setRetired(retire: boolean) {
     const title = data.value?.course.title ?? ''
     if (!await run(() => act(`${path.value}/${retire ? 'retire' : 'revive'}`, { method: 'POST', body: {} }))) return
-    if (!retire) return toast.add({ title: t('training.course-record.revived', { title }), color: 'success' })
-    offer(t('training.course-record.retired', { title }), async () => {
-      await act(`${path.value}/revive`, { method: 'POST', body: {} })
+    offer(t(retire ? 'training.course-record.retired' : 'training.course-record.revived', { title }), async () => {
+      await act(`${path.value}/${retire ? 'revive' : 'retire'}`, { method: 'POST', body: {} })
       await refresh()
     })
   }
