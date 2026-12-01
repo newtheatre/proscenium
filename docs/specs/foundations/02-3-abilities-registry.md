@@ -122,7 +122,7 @@ const allowed = can('box-office.order.refund', ['box-office.order', order.id])
 
 ## What the build generates and checks
 
-- **An access matrix**: every ability, the routes that require it and the preset roles and facts that hold it, written to the contributor documentation. Proscenium keeps this by hand in [`docs/access-matrix.md`](https://github.com/newtheatre/proscenium/blob/main/docs/access-matrix.md) and tests it against the code.
+- **An access matrix**: every ability, the routes that require it and the preset roles and facts that hold it, written to the contributor documentation. Proscenium keeps this by hand in [`docs/access-matrix.md`](https://github.com/newtheatre/proscenium-old/blob/main/docs/access-matrix.md) and tests it against the code.
 - A route that names an ability no module declares fails the check.
 - An ability no route requires fails the check: it would be a permission that permits nothing.
 - An `owner` field on an ability whose record type declares no owner column fails the check.
@@ -140,7 +140,7 @@ The rows are examples of the format; workstream 4 owns the real ones. Facts and 
 
 ## What this designs out
 
-Proscenium's roles are a fixed list of NNT committee posts in code (`PRIVILEGED_FLOOR` in [`shared/utils/config.ts`](https://github.com/newtheatre/proscenium/blob/main/shared/utils/config.ts) names `PRESIDENT`, `TREASURER`, `FOH_MANAGER` and others), and per-record permission arrived late. Here no role name appears in any module: modules declare abilities, and only a preset mentions a role.
+Proscenium's roles are a fixed list of NNT committee posts in code (`PRIVILEGED_FLOOR` in [`shared/utils/config.ts`](https://github.com/newtheatre/proscenium-old/blob/main/shared/utils/config.ts) names `PRESIDENT`, `TREASURER`, `FOH_MANAGER` and others), and per-record permission arrived late. Here no role name appears in any module: modules declare abilities, and only a preset mentions a role.
 
 **An ability may imply one owned by another module, on three conditions (ruled 16 November 2026, raised by identity for `core.account.find`).** First, the implied ability's owner opts in: its declaration says `impliable: true`, and without that only abilities of its own module may imply it. Second, the implied ability is of risk standard; a privileged ability is never implied from outside its module. Third, the implying module can count on the owner being present: the owner is core, or a module it lists under `requires`, never one it only `uses`. The registry refuses any other cross-module `implies` when the manifest is read. The audit entry of a use still records the grant that allowed it, which is the grant of the implying ability. First use: identity declares `core.account.find` (audit 'read', impliable), the ability behind `findAccounts(text, list)`, and a module's own list ability implies it, so whoever may work a list may search it by a person's name and nobody else may.
 

@@ -4,7 +4,7 @@ Every claim this specification makes about another system comes from the files b
 
 ## Proscenium (the system NNT runs today)
 
-Decision records are in [docs/decisions](https://github.com/newtheatre/proscenium/tree/main/docs/decisions) of the repository.
+Decision records are in [docs/decisions](https://github.com/newtheatre/proscenium-old/tree/main/docs/decisions) of the previous Proscenium's repository, newtheatre/proscenium-old.
 
 | Source | What this specification takes from it |
 | --- | --- |
