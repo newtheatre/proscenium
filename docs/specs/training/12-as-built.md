@@ -35,7 +35,7 @@ Where the build departs from, or is narrower than, this specification and the se
 - **Attendance** is marked from the start until `training.sessions.mark-within` after the end, never on one's own place (`training.own-attendance`). Marking attended writes one sign-off per session step of the version the session is held under, and evaluates the award, per person in the same unit; marking absent voids those sign-offs. These are statements per person rather than one set-wise statement, since each person's award is evaluated on its own; a session's capacity bounds them.
 - **Walk-ins** without an account are found or made through `findOrCreateAccount` with origin `staff`.
 - **Reminders** are sent by the task `training.send-reminders` every 30 minutes, once per place through the notification's dedupe key rather than a marker column. The reminder can be switched off under the topic `training.sessions`; every other session notice cannot.
-- **Not yet:** the overdue-attendance card for trainers (P8), telling a holder whether attending would renew (P6), refusing to delete a space with future sessions, and the screens.
+- **Not yet:** the overdue-attendance card for trainers (P8), telling a holder whether attending would renew (P6), and the screens. Deleting a space a session was ever held in is refused by core as `core.space.in-use` (1 December 2026), past sessions included, since `training_sessions.space_id` keeps its foreign key; the refusal does not yet name the sessions.
 - **Abilities** added: `session.manage`, `session.run` (mapped by default to the course-trainer fact, beside `sign-off.record`), `place.book` and `place.manage`.
 
 ## Online lessons and quizzes (TR-39, TR-40, TR-42 to TR-45), 24 November 2026
