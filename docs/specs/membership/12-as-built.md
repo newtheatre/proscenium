@@ -13,3 +13,9 @@ Renamed in the text above: the job `membership.build-export` is `membership.expo
 - **Jobs and tasks.** `membership.announce-lapses` was not built: `membership.send-reminders` (daily at 09:00) sends the renewal and lapsed notices, and nothing is announced. `membership.load-list` was not built as a job: a list file is read, hashed and loaded inside the import request, and the file is never stored.
 - **Identity's side.** `core.account-email.removed` was not built (only `core.account-email.verified` is announced), so a removed address is not rechecked against a list.
 - **Fees.** `membership-fees.refunds.cooling-off` was not built, so a join page makes no promise of a full refund. The refund setting the build declares is `membership-fees.refunds.end-on-full-refund`.
+
+## Review fixes (lane C review), 1 December 2026
+
+- **Schemes list.** Archived schemes sit below a closed `CollapsibleDivider` ("Archived schemes"), so the list shows what is current. Tested in `tests/e2e/membership-scheme.spec.ts`.
+- **Fees** on the join form and the join page are written with `useMoneyText()`, in the theatre's language and with the currency's own decimal places.
+- **Applications waiting** show the day applied in the theatre's time zone (it was the UTC date, a day early just after midnight in summer).

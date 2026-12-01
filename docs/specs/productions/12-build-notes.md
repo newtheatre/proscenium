@@ -180,7 +180,8 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
   the snapshot: the house count (Box office's `admitted`, or typed), each act's running time less
   holds, and each interval. Each action note becomes a task for its department with no owner, due on
   the next performance's show day or the day after the last, pointing back at its note.
-  `reports:all-submitted` closes once every performance is over and each has a submitted report.
+  `reports:all-submitted` closes once every performance is over and each has a submitted report;
+  a cancelled performance, or a draft date that was never scheduled, does not count.
 - **Sending round.** On submit when `productions.reports.auto-distribute` is on, else by hand once.
   Everyone holding `productions.report.view` on the performance is told, each with their own
   departments' notes first; with `visible-to-team` set to leads and stage management, plain team
@@ -321,3 +322,14 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
 ## Not built yet
 
 - Nothing from the first release is waiting.
+
+## Review corrections (1 December 2026)
+
+- **`reports:all-submitted` ignores drafts.** A draft performance left on a production after its run
+  (a date added and never scheduled) has no report, so the milestone never closed. Part 3 counts
+  completed performances only; drafts are now left out, as cancelled ones were.
+- **Audited.** Withdrawing a single fee line from its row menu, and sending a show report round,
+  each write an audit row; before, only withdrawing the whole licence did.
+- **Row menus on the Rights tab.** Marking a fee settled or not settled, and marking materials
+  returned, offer Undo on the toast. Withdrawing a fee and removing materials ask first, naming
+  the line, since neither can be brought back.

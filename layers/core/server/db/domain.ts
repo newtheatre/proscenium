@@ -388,6 +388,8 @@ export const productions = defineTable('core_productions', {
   // The space it usually plays in: what adding a run or a performance offers first. Each date keeps its own.
   usualSpaceId: col.internal(text('usual_space_id').references(() => spaces.id, { onDelete: 'set null' })),
   externalBookingUrl: col.public(text('external_booking_url')),
+  // Free, with nothing to book: people just turn up. Stands in for a booking link while nothing here sells tickets.
+  freeTurnUp: col.public(integer('free_turn_up', { mode: 'boolean' }).notNull().default(false)),
   // When latecomers are let in (any-time, suitable-point, interval, not-admitted); null takes the
   // theatre's usual practice (core.visiting.latecomers). Bounded by the route's input.
   latecomers: col.public(text('latecomers')),

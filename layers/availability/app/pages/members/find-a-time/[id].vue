@@ -100,7 +100,7 @@ async function abandon() {
             variant="subtle"
             :actions="d.poll.meetingId
               ? [{ label: t('availability.meeting.open'), to: `/members/availability/meetings/${d.poll.meetingId}`, color: 'neutral', variant: 'outline' }]
-              : options.data.value?.arrange && !offered.replacesMeeting.value ? [{ label: t('availability.meeting.arrange'), icon: 'i-lucide-calendar-plus', color: 'neutral', variant: 'outline', onClick: () => { arranging = true } }] : []"
+              : !d.poll.targetId && options.data.value?.arrange && !offered.replacesMeeting.value ? [{ label: t('availability.meeting.arrange'), icon: 'i-lucide-calendar-plus', color: 'neutral', variant: 'outline', onClick: () => { arranging = true } }] : []"
           >
             <template
               v-if="!d.poll.meetingId"

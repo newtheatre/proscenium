@@ -7,6 +7,7 @@ import { listBodies } from './bodies'
 import { officeHolders, postsHeldSql } from './office'
 import { bodyOutOfDate } from './public'
 import { LAST_DAY } from './terms'
+import { nextTerms } from './handover/packs'
 
 const DAY = 86_400 // not-policy: seconds in a day
 const OPEN_FEEDBACK = ['new', 'acknowledged', 'forwarded']
@@ -46,7 +47,7 @@ export const openFeedback = () => feedbackCount(OPEN_FEEDBACK)
 /** Packs waiting on an account: its own still open as outgoing holder, or one ready for a post it takes on. */
 export async function handoversFor(accountId: string): Promise<number> {
   const row = await first<{ n: number }>(`SELECT count(*) AS n FROM governance_handover_packs h WHERE (h.state = 'open' AND h.outgoing_account_id IN (${accountScopeSql('?1')}))
-    OR (h.state = 'ready' AND EXISTS (SELECT 1 FROM governance_terms t WHERE t.post_id = h.post_id AND t.starts_on >= h.year_from AND t.account_id IN (${accountScopeSql('?1')})))`, accountId)
+    OR (h.state = 'ready' AND EXISTS (SELECT 1 ${nextTerms('h.post_id', 'h.year_from', '?2')} AND t.account_id IN (${accountScopeSql('?1')})))`, accountId, await today())
   return row?.n ?? 0
 }
 

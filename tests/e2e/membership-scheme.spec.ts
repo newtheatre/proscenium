@@ -81,3 +81,26 @@ test('a scheme\'s lengths start empty, are added from a window and withdrawn fro
   await shot(page, 'details', details)
   await noViolations(page)
 })
+
+test('archived schemes fold below a divider on the schemes list', async ({ page, playwright }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const stamp = Date.now()
+  const api = await playwright.request.newContext({ baseURL: 'http://localhost:8788', extraHTTPHeaders: { 'x-test-actor': JSON.stringify(admin) } })
+  expect((await api.put('/api/core/modules/membership', { data: { on: true } })).ok()).toBe(true)
+  const made = await api.post('/api/membership/schemes', { data: { name: `Old scheme ${stamp}`, key: `old-${stamp}`, side: 'audience', lengthRule: 'indefinite' }, headers: { 'idempotency-key': crypto.randomUUID() } })
+  expect(made.ok(), await made.text()).toBe(true)
+  const { schemeId: id } = await made.json()
+  for (const to of ['open', 'closed', 'archived']) {
+    const moved = await api.post(`/api/membership/schemes/${id}/state`, { data: { to }, headers: { 'idempotency-key': crypto.randomUUID() } })
+    expect(moved.ok(), await moved.text()).toBe(true)
+  }
+  await api.dispose()
+
+  await visit(page, '/admin/modules/membership/schemes')
+  const divider = page.getByRole('button', { name: /^Archived schemes \(\d+\)$/ })
+  await expect(divider).toBeVisible()
+  await expect(page.getByText(`Old scheme ${stamp}`)).toBeHidden()
+  await divider.click()
+  await expect(page.getByText(`Old scheme ${stamp}`)).toBeVisible()
+  await noViolations(page)
+})

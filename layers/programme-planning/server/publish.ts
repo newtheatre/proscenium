@@ -29,6 +29,9 @@ function draftsOf(plan: Plan) {
     WHERE e.plan_id = ? AND p.state = 'draft' AND pl.line_up_item_id IS NULL ORDER BY p.starts_at, s.name, p.id`, plan.id)
 }
 
+/** A draft read in two months keeps what each read found, once each. */
+const merged = (had: Warning[] = [], more: Warning[]) => [...had, ...more.filter(w => !had.some(h => h.key === w.key))]
+
 /** Each draft's warnings, read a space and a month at a time from the occupancy service. */
 async function withWarnings(plan: Plan, drafts: Awaited<ReturnType<typeof draftsOf>>, actor: Actor): Promise<DraftPlacement[]> {
   const gap = await turnaroundMs()
@@ -39,7 +42,7 @@ async function withWarnings(plan: Plan, drafts: Awaited<ReturnType<typeof drafts
     const here = drafts.filter(d => d.spaceId === spaceId)
     for (let from = here[0]!.startsAt; from <= here.at(-1)!.startsAt; from += WINDOW) {
       const [space] = await occupancy({ spaceIds: [spaceId], from: from - gap, to: Math.min(from + WINDOW, here.at(-1)!.endsAt + gap) }, actor)
-      for (const [id, list] of warningsIn(space?.items ?? [], contexts.get(spaceId)!)) if (here.some(d => d.performanceId === id)) found.set(id, list)
+      for (const [id, list] of warningsIn(space?.items ?? [], contexts.get(spaceId)!)) if (here.some(d => d.performanceId === id)) found.set(id, merged(found.get(id), list))
     }
   }
   return drafts.map(d => ({ ...d, exclusive: !!d.exclusive, warnings: found.get(d.performanceId) ?? [] }))
