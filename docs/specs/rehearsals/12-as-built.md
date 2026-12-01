@@ -168,3 +168,10 @@ What the code does, slice by slice, and where it departs from parts 1 to 9.
 - **The target.** Rehearsals contributes "Rehearsal call" (`rehearsals.call`) to `availability.target`. It is offered when every group of the find belongs to one production with an active schedule (its `rehearsals.unit:` units, or its `productions.team:`, `productions.department:` or `productions.position:` groups) and the organiser holds `rehearsals.schedule.manage` on it.
 - **The draft.** Choosing it makes a draft call through `makeCall`: the slot's time and title, the first call kind in use, the units in the running order, and, for a team group, its people named directly. The place is the schedule's default place, else "To be arranged"; no room is requested, so the manager chooses one in the editor, where its clashes show. A theatre with no call kind in use is refused (409). The draft opens in the planner on its week with the editor open, and a decided poll keeps the call as `rehearsals.call:<id>`.
 - **Fix.** A unit's `availability.group` members now select `account_id AS id`, as the contract asks; before, finding a time for a unit failed.
+
+## Your rehearsals this week (M4; RH-33), 1 December 2026
+
+- **Count.** `core.count` `rehearsals.this-week` counts the published calls the person is called to whose own time starts in the next seven days and that have not ended. Part 5's "this week" is read as the next seven days, so Sunday evening still shows Monday's call.
+- **M4.** The members' home card "Your rehearsals this week: n calls" lists the next three, each with its name and production, the day, the person's own times and the place, opening the call at `/account/rehearsals/<id>`, and "See all" opens My rehearsals. It reads the person's own calls (`GET /api/rehearsals/me/calls`, shared with My rehearsals) and is absent while the count is zero. The reminder before a call (N4) and the calendar feed (V4) were built earlier, so RH-33 is complete.
+
+Integration tests: `layers/rehearsals/tests/integration/mine.test.ts`.

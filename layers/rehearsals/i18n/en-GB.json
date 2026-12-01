@@ -283,5 +283,9 @@
   "rehearsals.room-check.request": "The room is free, but its manager decides: it is asked for when you save.",
   "rehearsals.room-check.refused": "The room cannot be booked then.",
   "rehearsals.room-check.nearest": "Nearest free time: {when} to {until}.",
-  "rehearsals.room-check.use-nearest": "Use that time"
+  "rehearsals.room-check.use-nearest": "Use that time",
+  "rehearsals.week-card.title.one": "Your rehearsals this week: 1 call",
+  "rehearsals.week-card.title.other": "Your rehearsals this week: {count} calls",
+  "rehearsals.week-card.when": "{day}, {from} to {to}, {place}",
+  "rehearsals.week-card.all": "See all"
 }
