@@ -5,7 +5,13 @@
 import { NEEDED_FOR, STEP_KINDS } from '../../shared/states'
 import type { StepDraft } from '../composables/useStepEditor'
 
-export interface StepChoices { quizForms: { id: string, title: string }[], declarationForms: { id: string, title: string }[], sources: { id: string, label: string, picker: string | null }[] }
+export interface StepChoices {
+  quizForms: { id: string, title: string }[]
+  declarationForms: { id: string, title: string }[]
+  sources: { id: string, label: string, picker: string | null }[]
+  /** Starts a quiz from Training's template and attaches it to the course; its form id, or null. */
+  createQuiz?: () => Promise<string | null>
+}
 
 const props = defineProps<{ step: StepDraft | null, choices: StepChoices }>()
 const emit = defineEmits<{ done: [step: StepDraft], close: [] }>()

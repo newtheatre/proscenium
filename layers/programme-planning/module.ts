@@ -30,7 +30,7 @@ export default defineModule({
     'notices.send': setting.choice({ default: 'automatic', options: ['automatic', 'manual'], change, audience: 'staff' }),
     'notices.gather': setting.duration({ default: '30m', min: '0m', max: '24h', change, audience: 'staff' }),
     'plans.close-after': setting.duration({ default: '1d', min: '0d', max: '90d', change, audience: 'staff' }),
-    'retention.unsuccessful': setting.duration({ default: '730d', min: '182d', max: '2555d', change, audience: 'staff', onChange: 'confirm' }),
+    'retention.unsuccessful': setting.duration({ default: '730d', min: '182d', max: '2555d', change, audience: 'staff', onChange: 'confirm', confirmNotes: '/api/programme-planning/retention/notes' }),
   }),
 
   records: defineRecords('programme-planning', {

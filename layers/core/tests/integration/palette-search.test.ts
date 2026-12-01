@@ -53,7 +53,9 @@ describe('the palette\'s record search', () => {
     const mine = await get('/api/core/palette')
     expect(mine.body.sources.map((s: { record: string }) => s.record)).toEqual(expect.arrayContaining(['core.production', 'core.season', 'core.venue']))
     expect(mine.body.sources.map((s: { record: string }) => s.record)).not.toContain('core.account')
-    expect(mine.body.screens.map((s: { id: string }) => s.id)).toEqual(expect.arrayContaining(['core.venues', 'core.seasons']))
+    // Seasons is a console page now, found through the menus, so it is no longer a set-up screen.
+    expect(mine.body.screens.map((s: { id: string }) => s.id)).toEqual(expect.arrayContaining(['core.venues']))
+    expect(mine.body.screens.map((s: { id: string }) => s.id)).not.toContain('core.seasons')
     expect(mine.body.actions.map((a: { id: string }) => a.id)).toEqual(expect.arrayContaining(['core.new-production', 'core.new-venue']))
     expect(mine.body.actions.map((a: { id: string }) => a.id)).not.toContain('core.give-role')
 
