@@ -92,6 +92,7 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 
 - **Module.** Adds the setting `gift-aid.deadline-warning` (90 days, from 7 to 365), the health check `fundraising.claim-deadline`, the weekly task `fundraising.claim-deadline` (Mondays at 09:00) and the notification `fundraising.claim-deadline-near`.
 - **The warning.** A gift that can be claimed must be claimed within four years of the end of the accounting year it was received in (Finance's year). While any eligible gift's deadline falls within the warning, the health check warns with how many and the soonest deadline, and once a week everyone who may prepare claims is emailed and told in their inbox. A gift on a draft or ready claim still counts until the claim is submitted. Nothing is warned while Gift Aid is off.
+- **Past the deadline (G1).** A claim never gathers a gift whose deadline has passed, and the weekly task first marks every eligible gift past its deadline `ineligible` with reason `too-late`, so it leaves the claimable figures and the warning (which counts only deadlines still to come). A draft or ready claim holding such a gift is stale until it is refreshed.
 - **Not yet built:** the small donations deadline, which comes with small donations.
 
 ## Slice 10: Gift Aid and erasure, E2 (29 November 2026)
