@@ -114,7 +114,7 @@ Named image sizes: `thumb` 320, `card` 640, `page` 1280, `full` 1920 pixels wide
 | `notify(typeKey, { to, subject, variables, dedupeKey, senderKey })` | Statements that record one notification for each account in `to` and its deliveries. `senderKey` is optional. |
 | `notifyAddress(typeKey, { address, locale, subject, variables, dedupeKey })` | The same for an address that has no account yet. Email only. |
 | `notifyHolders(typeKey, { ability, record, ... })` | Sends to everyone who holds an ability on a record, resolved by the identity module's `holdersOf`. "Tell whoever runs front of house" without naming a role. |
-| `previewNotification(typeKey, channel, variables)` | The rendered subject and body, for the template screen and for tests. |
+| `previewMessage(words, values, locale)` | The rendered subject, email, plain text and inbox text in the brand, for a screen where a person writes words: Communications' notice editor, and core's own template editor. |
 | `emailReachability(accountIds, side)`, `deliveryCounts(subjectType, subjectId)` | For the Communications module. See "Agreed for the Communications module". |
 
 **When `notifyAddress` is right.** The identity specification rules that every person a module records is an account, and that someone who books as a guest is an unclaimed account, reached by `notify`. So `notifyAddress` is only for a send before any account exists: a sign-in link to an address not yet known, or the confirmation of a mailing-list sign-up. A desk sale with no account sends nothing.
@@ -257,7 +257,7 @@ By the foundations thread's ruling, each of these is a data point that core owns
 | `core.delivery.failed` | Transactional | Members | A transactional delivery fails for good. Sent to holders of `core.delivery.read`. |
 | `core.webhook.paused` | Transactional | Members | The system pauses a failing webhook. Sent to holders of `core.webhook.manage`. |
 | `core.digest` | Follows its contents | Both | A digest is due |
-| `core.test` | Transactional | Members | Someone presses "send me a test" on a template |
+| `core.template.test` | Transactional | Members | Someone presses "send me a test" on a template. Email only, to that person, with the subject marked "Test:". |
 
 Core deliberately sends nothing to audiences about cancelled, rescheduled or moved performances. Only Box office knows who holds a ticket, so those messages are Box office's types, sent with `notify`.
 

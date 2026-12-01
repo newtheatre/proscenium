@@ -1,16 +1,14 @@
-<!-- S2's preview: what core will send, as an email, as plain text and as an inbox item, in a light
-     or a dark mail client. The email is drawn in a sandboxed frame, so nothing in it can run. -->
+<!-- What core will send, as an email, as plain text and as an inbox item, in a light or a dark mail
+     client (S2, C-31). The email is drawn in a sandboxed frame, so nothing in it can run. -->
 <script setup lang="ts">
-import type { NoticePreview } from '../../shared/views'
-
-const props = defineProps<{ preview: NoticePreview | null, inbox?: boolean }>()
+const props = defineProps<{ preview: { subject: string, html: string, text: string, inbox: string } | null, inbox?: boolean }>()
 const { t } = useT()
 const view = ref<'email' | 'text' | 'inbox'>('email')
 const dark = ref(false)
 const views = computed(() => [
-  { value: 'email', label: t('communications.preview.email') },
-  { value: 'text', label: t('communications.preview.text') },
-  ...(props.inbox ? [{ value: 'inbox', label: t('communications.preview.inbox') }] : []),
+  { value: 'email', label: t('core.message-preview.email') },
+  { value: 'text', label: t('core.message-preview.text') },
+  ...(props.inbox ? [{ value: 'inbox', label: t('core.message-preview.inbox') }] : []),
 ])
 </script>
 
@@ -27,21 +25,21 @@ const views = computed(() => [
       <USwitch
         v-if="view === 'email'"
         v-model="dark"
-        :label="t('communications.preview.dark')"
+        :label="t('core.message-preview.dark')"
       />
     </div>
     <p
       v-if="preview"
       class="text-sm"
     >
-      <span class="text-muted">{{ t('communications.preview.subject') }}</span>
-      <span class="ml-2 font-medium">{{ preview.subject || t('communications.preview.no-subject') }}</span>
+      <span class="text-muted">{{ t('core.message-preview.subject') }}</span>
+      <span class="ml-2 font-medium">{{ preview.subject || t('core.message-preview.no-subject') }}</span>
     </p>
     <iframe
       v-if="preview && view === 'email'"
       :srcdoc="preview.html"
       sandbox=""
-      :title="t('communications.preview.frame')"
+      :title="t('core.message-preview.frame')"
       class="h-128 w-full rounded-md border border-default bg-white"
       :style="{ colorScheme: dark ? 'dark' : 'light' }"
     />
@@ -64,7 +62,7 @@ const views = computed(() => [
       v-else
       class="text-sm text-muted"
     >
-      {{ t('communications.preview.waiting') }}
+      {{ t('core.message-preview.waiting') }}
     </p>
   </div>
 </template>

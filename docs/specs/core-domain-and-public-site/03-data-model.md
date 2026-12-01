@@ -428,17 +428,18 @@ No row means the type's default. A type in the transactional category has no top
 
 **`core_notification_template_drafts`**: realm operational; subject none; no retention; not append-only; id prefix `ntd`.
 
-A theatre's own wording for a type while it is being written. The shipped wording lives in the code and is not a row.
+A theatre's own wording for a type while it is being written. The shipped wording lives in the code and is not a row. One wording serves every channel the type has, as the shipped wording does, so there is no channel column.
 
 | Column | Type | Constraints | Class | On erasure | Notes |
 | --- | --- | --- | --- | --- | --- |
 | `id` | id | primary key | internal | keep |  |
-| `type_key` | text | not null; `(type_key, channel, locale)` unique | internal | keep | One draft for each type, channel and locale |
-| `channel` | text | not null | internal | keep |  |
+| `type_key` | text | not null; `(type_key, locale)` unique | internal | keep | One draft for each type and locale |
 | `locale` | text | not null | internal | keep |  |
-| `subject` | text | required for `email` | internal | keep |  |
-| `body` | text | not null; markdown with the type's declared variables only | internal | keep |  |
+| `subject` | text | not null, 1 to 200 characters | internal | keep | Also the inbox item's title |
+| `body` | text | not null, 1 to 10,000 characters; markdown with the type's declared variables only | internal | keep |  |
+| `action` | text | 1 to 60 characters | internal | keep | The button's words; none keeps the shipped ones |
 | `updated_by` | account, role actor | nullable | internal | keep |  |
+| `updated_at` | timestamp | not null | internal | keep |  |
 
 **`core_notification_templates`**: realm operational; subject none; no retention; append-only; id prefix `ntt`.
 
@@ -448,15 +449,16 @@ The published versions. Publishing copies the draft into a new row here in one b
 | --- | --- | --- | --- | --- | --- |
 | `id` | id | primary key | internal | keep |  |
 | `type_key` | text | not null | internal | keep |  |
-| `channel` | text | not null | internal | keep |  |
 | `locale` | text | not null | internal | keep |  |
-| `version` | integer | not null, greater than 0; `(type_key, channel, locale, version)` unique | internal | keep |  |
+| `version` | integer | not null, greater than 0; `(type_key, locale, version)` unique | internal | keep |  |
 | `use_shipped` | boolean | not null, default false | internal | keep | True is a version that goes back to the shipped wording |
-| `subject` | text | required for `email` unless `use_shipped` | internal | keep |  |
+| `subject` | text | required unless `use_shipped` | internal | keep |  |
 | `body` | text | markdown; required unless `use_shipped` | internal | keep |  |
+| `action` | text | nullable | internal | keep | None keeps the shipped button words |
 | `published_by` | account, role actor | nullable | internal | keep |  |
+| `created_at` | timestamp | not null | internal | keep |  |
 
-The newest version for a type, channel and locale is the one in use, and every older one is retired. That state is worked out and not stored, so no row ever changes and the log can always show the wording that was sent.
+The newest version for a type and locale is the one in use, and every older one is retired. That state is worked out and not stored, so no row ever changes and the log can always show the wording that was sent. Publishing is guarded on the statement: the row is written only if no version as new exists, so two people publishing at once get one version and one refusal (`core.template.changed`).
 
 **`core_sender_identities`**: realm operational; subject none; no retention; not append-only; keyed by its key, so no id prefix.
 
