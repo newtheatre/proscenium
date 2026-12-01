@@ -311,6 +311,13 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
   notes stay on the production's own pages.
 - **Tests.** `layers/productions/tests/integration/engagement-panel.test.ts`.
 
+## Under 18s (PD-46, R3-25), 1 December 2026
+
+- **Who is under 18** comes only from core's `ageStatuses` (Identity's C-74), asked for today. Productions stores nothing about age.
+- **Who sees it.** Only someone with `productions.team.manage` on the production, the same narrowing Rehearsals (W6) and Availability (A9) use. The team (`GET /api/productions/<id>/team`), the workspace and the contact sheet answer `underEighteen`, the account ids, and it is empty for anyone else. The screens show an "Under 18" chip beside those people; the contact sheet only beside people who share. It never reaches a credit, the public site or an export.
+- **Late finishes.** Once core's `core.under-18.latest-finish` is set (it ships unset), the schedule gives leads `underEighteen` on each of the production's performances that ends after that time on its day, naming the team members under 18 that day, and S3 and S17 show "Late finish for under 18s". Calls and meetings on the schedule are left to Rehearsals (W7) and Availability (A9), which already warn for the people involved. A milestone carries a date and no time, so there is no finish to compare. Nothing is ever refused.
+- **Tests.** `layers/productions/tests/integration/under-18.test.ts`.
+
 ## Not built yet
 
 - Nothing from the first release is waiting.

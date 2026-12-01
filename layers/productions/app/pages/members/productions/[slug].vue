@@ -64,6 +64,7 @@ const open = computed(() => contributed.value.find(c => c.id === view.value))
             v-else-if="view === 'team'"
             :team="d.team"
             :production-id="d.production.id"
+            :under-eighteen="d.underEighteen"
           />
           <ProductionsTasks
             v-else-if="view === 'tasks'"

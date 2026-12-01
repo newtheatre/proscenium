@@ -58,7 +58,15 @@ const hours = (e: ScheduleEntry) => e.endsAt ? t('productions.schedule.from-to',
               :description="hours(e)"
               :to="e.to"
               :muted="e.kind === 'performance-cancelled'"
-            />
+            >
+              <UBadge
+                v-if="e.underEighteen"
+                :label="t('productions.schedule.under-18-late', { names: e.underEighteen.join(', ') })"
+                color="warning"
+                variant="subtle"
+                icon="i-lucide-moon"
+              />
+            </RecordListItem>
           </RecordList>
         </PageSection>
       </div>
