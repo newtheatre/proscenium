@@ -1,10 +1,10 @@
-<!-- M7 Teaching (training-records part 5; TR-45): sessions I lead that need marking, people who used
-     their quiz tries, sessions coming up and people part-way through my courses. -->
+<!-- M7 Teaching (training-records part 5; TR-45): sessions to mark, quiz tries used, sessions coming
+     up, people part-way through my courses and this week's shadowed shifts. -->
 <script setup lang="ts">
 import type { Teaching } from '../../../../../server/teaching'
 
 const { t } = useT()
-const { dateTime, brief } = useDates()
+const { dateTime, brief, dayNamed } = useDates()
 const { data, status, error, refresh } = await useAPI<Teaching>('/api/training/teaching', { key: 'training:teaching' })
 const { allow } = useAnotherTry(refresh)
 
@@ -13,7 +13,7 @@ const signOff = (courseId: string) => `/members/training/teaching/sign-off?cours
 const where = (s: Teaching['upcoming'][number]) => [dateTime(s.startsAt), s.spaceName ?? s.placeNote].filter(Boolean).join(', ')
 const nothing = computed(() => {
   const d = data.value
-  return !!d && !d.toMark.length && !d.triesUsed.length && !d.upcoming.length && !d.partWay.length
+  return !!d && !d.toMark.length && !d.triesUsed.length && !d.upcoming.length && !d.partWay.length && !d.shadowed.length
 })
 const trail = computed(() => [{ label: t('training.navigation.home.label'), to: '/members/training' }])
 </script>
@@ -135,6 +135,21 @@ const trail = computed(() => [{ label: t('training.navigation.home.label'), to: 
                   :label="t('training.status.in-progress', { done: p.done, of: p.of })"
                 />
               </RecordListItem>
+            </RecordList>
+          </PageSection>
+          <PageSection
+            v-if="d.shadowed.length"
+            :title="t('training.teaching.shadowed')"
+            :description="t('training.teaching.shadowed-help')"
+          >
+            <RecordList :label="t('training.teaching.shadowed')">
+              <RecordListItem
+                v-for="p in d.shadowed"
+                :key="p.id"
+                icon="i-lucide-users-round"
+                :name="p.name ?? t('training.teaching.no-name')"
+                :description="t('training.teaching.shadowed-line', { step: p.stepTitle, course: p.courseTitle, day: dayNamed(p.occurredOn) })"
+              />
             </RecordList>
           </PageSection>
         </div>

@@ -202,7 +202,9 @@ Any module may import core's services without listing core: `import { notifyAddr
   the same type and account writes nothing and returns the earlier id. A channel the person
   switched off for an optional type's topic is recorded as suppressed; no address, an address on
   the suppression list or the type's module being off as skipped. Declare `channels: ['email',
-  'inbox']` and, for the inbox, `link: '/path/{{ variable }}'`. The variables are cleared once no
+  'inbox']` and, for the inbox, `link: '/path/{{ variable }}'`. An optional type with a topic may
+  declare `digest: true` when it can wait (not a reminder or a call for cover): for a person who
+  takes that topic once a day or once a week, its email is held and goes in their round-up (C-33). The variables are cleared once no
   delivery needs them. A variable of kind `sealed` (a link that signs someone in, say) is kept
   encrypted in its own column, never in the payload, and cleared in the same unit that moves the
   email to a final state, or after seven days at most. A type with a sealed variable is email only;
@@ -391,7 +393,11 @@ record type's owner, for an ability's `owner: 'refuses'`, is a column of its tab
 `ownerVia`, the column holding its `parent`'s id, so the parent's owner counts: a membership fee
 is its membership's holder's. A
 fact resolver may give the accounts that hold it, `defineFact(resolve, { holders })`, read with
-`factHolders(name, record?)`; without it the fact cannot be enumerated. A fact on a record type may
+`factHolders(name, record?)`; without it the fact cannot be enumerated. It may also give `records(actor)`,
+the ids of its record type it holds on for that person now. A check made with no record and allowed by
+such a fact reaches every record, so a search it opens asks `factReach(actor)`: null when a grant or
+the owner allowed it, otherwise the fact's type and the ids to keep to (none when the fact gives no
+`records`). Box office's searches keep to the performances a steward is on shift for this way (0009). A fact on a record type may
 say `pin: true`: the theatre can then map it to abilities for one named record of that type (Admin >
 Roles > Automatic access, "For one post only"), and the fact is judged against that record whatever
 record the ability is used on. The type's `core.record-resolver` offers the records to pick from
@@ -945,7 +951,16 @@ in the specification's "As built" list; this guide is the reference from here on
 - The suppression list's keyed hash uses `CORE_SESSION_KEY`, so rotating that secret empties
   the list in effect, and orphans every module's address digests (`addressDigest`, such as the
   bar's receipt addresses on tabs), which then match no verified address.
-- Digests are not built yet: a preference of `daily` or `weekly` is treated as `immediate`.
+- **Round-ups (C-33).** My notifications offers "As it happens", "Once a day" or "Once a week"
+  for a topic with at least one type declaring `digest: true`, kept on the email channel's
+  preference row; other types in the topic still come at once, and the inbox copy always arrives at
+  once. The hourly task `core.send-digests` sends what was held before the latest
+  `core.notifications.digest-time` (daily) or that time on `core.notifications.digest-day` (weekly),
+  in the theatre's time zone, as one `core.digest.members` or `core.digest.audience` email per
+  person and side listing each held message's subject once; each held delivery becomes sent with
+  `rolled_into_id` naming it. A topic switched off since drops what it held; one set back to "As it
+  happens" sends it on the next run. Both settings are on the Email screen under "Round-ups". Types
+  that join so far: `core.credit.added`.
 - On a merge, a notification preference moves to the survivor unless the survivor has one for the
   same topic and channel, which stands; it is not restored by undoing the merge.
 - Vocabulary terms keep `slug`, `label`, `description` and `icon` as public columns rather than per-row

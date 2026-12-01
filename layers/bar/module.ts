@@ -385,12 +385,14 @@ export default defineModule({
     'core.record-tab': [{ id: 'bar.performance', record: 'core.performance', ability: 'bar.report.view', onRecord: true, component: 'BarPerformanceTab', order: 60 }],
     'front-of-house.tonight-figure': [{ id: 'bar.takings', file: 'takings' }],
     'front-of-house.report-section': [{ id: 'bar.bar', file: 'bar' }],
+    // So a steward on shift in the outlet's venue may sell there (0009).
+    'front-of-house.worked-at': [{ id: 'bar.outlet', file: 'outlet' }],
     'core.search-source': [
       { id: 'bar.products', record: 'bar.product', ability: 'bar.product.manage', route: '/api/bar/search/products', shells: ['console'] },
       { id: 'bar.stock-items', record: 'bar.stock-item', ability: 'bar.stock.view', route: '/api/bar/search/stock-items', shells: ['console'] },
       { id: 'bar.sales', record: 'bar.sale', ability: 'bar.sale.view', route: '/api/bar/search/sales', shells: ['console'] },
     ],
-    'core.health-check': ['stock-levels', 'payments-waiting', 'openings-left-open', 'unpriced'].map(file => ({ id: `bar.${file}`, file })),
+    'core.health-check': ['stock-levels', 'payments-waiting', 'openings-left-open', 'unpriced', 'ledger-agrees'].map(file => ({ id: `bar.${file}`, file })),
     // The console's Bar group for everyday work; set-up screens are tabs of the bar's page in Admin.
     // Sizes on sale whose labels are not all read, as a card on the console home for whoever records allergens.
     // A refusals register not signed within bar.age-check.review-every, as an overdue card for whoever may sign it.

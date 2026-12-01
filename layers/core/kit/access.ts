@@ -253,6 +253,20 @@ export async function factHolders(name: string, record?: Ref | readonly [string,
   return resolver.holders(r)
 }
 
+/**
+ * How far a check made with no record reaches, when a fact on a record type allowed it (0009): the
+ * records of that type it holds on now, for a search to keep to. Null when a grant or the owner did.
+ */
+export async function factReach(actor: Actor, by: string | undefined = currentContext()?.allowedBy): Promise<{ type: string, ids: string[] } | null> {
+  if (!by?.startsWith('fact:')) return null
+  const [, name, pinned] = by.split(':')
+  const declared = useRegistry().facts.get(name!)
+  if (!declared?.decl.on) return null
+  if (pinned) return { type: declared.decl.on, ids: [pinned] }
+  const resolver = useRegistry().modules.get(declared.module)!.handlers.facts?.[name!]
+  return { type: declared.decl.on, ids: actor.accountId && resolver?.records ? await resolver.records(actor) : [] }
+}
+
 // A menu asks about dozens of abilities that share a few facts, so a request asks each fact once.
 function once<T>(key: string, make: () => Promise<T>): Promise<T> {
   const cache = currentContext()?.cache

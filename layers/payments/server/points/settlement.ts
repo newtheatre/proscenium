@@ -69,8 +69,8 @@ export interface Settlement {
    * add. Each receipt has a unit of its own, so this may write as much as one person needs.
    */
   receiptLink?: (unit: UnitView, part: Part, person: ReceiptPerson) => Promise<ReceiptLink | null>
-  /** A refund of this part succeeded: return the entries that undo the income it refunds. */
-  refunded: (unit: UnitView, part: Part, refund: { id: string, amountMinor: number }) => Promise<OwnerEntry[]> | OwnerEntry[]
+  /** A refund of this part succeeded: return the entries that undo the income it refunds. `by` asked for it, or approved it. */
+  refunded: (unit: UnitView, part: Part, refund: { id: string, amountMinor: number, by: string | null }) => Promise<OwnerEntry[]> | OwnerEntry[]
   /**
    * The payment was cancelled, expired or could not be completed: undo what was prepared for this
    * part (seats, stock). Safe to call twice.

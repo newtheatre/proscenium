@@ -167,6 +167,8 @@ test('Sell sells tickets at the desk for cash', async ({ page }) => {
     // On paper only the tickets show: the buttons stay on screen.
     await printout.emulateMedia({ media: 'print' })
     await expect(printout.getByRole('button', { name: 'Print' })).toBeHidden()
+    await expect(printout.getByText(/^Printed /)).toBeVisible()
+    await expect(printout.getByRole('heading', { level: 1, name: `Tickets for ${reference}` })).toHaveCount(1)
     await expect(tickets).toHaveCount(2)
     await printout.close()
   })

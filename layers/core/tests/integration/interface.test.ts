@@ -304,7 +304,7 @@ describe('Admin (R-33)', () => {
     expect(advanced.settings.map(s => s.key)).toEqual(expect.arrayContaining(['core.units.set-rows-limit', 'core.rate-limits.sign-in', 'core.delivery.stuck-after']))
     expect(new Set(advanced.settings.map(s => s.page))).toEqual(new Set(['core.advanced']))
     const email = await (await settings('screen=/admin/email', person(['core.sender.manage']))).json() as Settings
-    expect(email.settings.map(s => s.key).sort()).toEqual(['core.notifications.email-footer', 'core.notifications.sending-domain', 'core.notifications.sending-label', 'core.notifications.verified-domain'])
+    expect(email.settings.map(s => s.key).sort()).toEqual(['core.notifications.digest-day', 'core.notifications.digest-time', 'core.notifications.email-footer', 'core.notifications.sending-domain', 'core.notifications.sending-label', 'core.notifications.verified-domain'])
     // The Email screen draws all of them (C-59), so none is left on the Theatre page.
     const theatre = await (await settings('page=core.theatre', person(['core.settings.manage', 'core.sender.manage']))).json() as Settings
     expect(theatre.settings.map(s => s.key).filter(k => k.startsWith('core.notifications.'))).toEqual([])

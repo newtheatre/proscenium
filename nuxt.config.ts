@@ -57,6 +57,8 @@ export default defineNuxtConfig({
         kv_namespaces: [{ binding: 'CACHE' }],
         // Cloudflare Email Sending. Sends only from a domain onboarded in the dashboard.
         send_email: [{ name: 'EMAIL' }],
+        // Browser Run: Download PDF prints a page with it (core/server/print). Without it, Print alone.
+        browser: { binding: 'BROWSER' },
         triggers: { crons: ['* * * * *'] },
         // The shared rate-limit counts (F-36). The class is exported from layers/core/server/entry.ts.
         // The realtime rooms (#kit/realtime); RealtimeHub is exported from the same entry.

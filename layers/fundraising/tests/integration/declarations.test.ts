@@ -132,6 +132,19 @@ describe('a paper declaration (FR-24)', () => {
     expect(await gift(earlier)).toEqual({ gift_aid: 'eligible', gift_aid_reason: null, declaration_id: made.body.declarationId })
   })
 
+  it('refuses a paper form an officer enters for themselves, by their account or their own address', async () => {
+    const own = person(['fundraising.declaration.manage'])
+    await env.DB.prepare("INSERT INTO core_accounts (id, name, origin, created_at) VALUES (?, 'Gift Aid officer', 'self', ?)").bind(own.accountId, NOV_24).run()
+    const mine = await req('POST', '/api/fundraising/declarations', { ...declarant({ firstName: 'Gift' }), accountId: own.accountId, madeOn: '2026-11-01' }, own)
+    expect(mine.status).toBe(403)
+    expect(mine.body.code ?? mine.body.data?.code).toBe('core.access.own-record')
+    await env.DB.prepare("INSERT INTO core_account_emails (id, account_id, address, verified_at, added_by, created_at) VALUES (?, ?, 'officer@example.org', ?, 'self', ?)").bind(newId('aem'), own.accountId, NOV_24, NOV_24).run()
+    const byAddress = await req('POST', '/api/fundraising/declarations', { ...declarant({ firstName: 'Gift' }), email: 'Officer@Example.org', madeOn: '2026-11-01' }, own)
+    expect(byAddress.body.code ?? byAddress.body.data?.code).toBe('core.access.own-record')
+    const forThem = await req('POST', '/api/fundraising/declarations', { ...declarant({ firstName: 'Gift' }), accountId: own.accountId, madeOn: '2026-11-01' })
+    expect(forThem.status, JSON.stringify(forThem.body)).toBe(200)
+  })
+
   const PDF = new TextEncoder().encode('%PDF-1.7\n1 0 obj << >> endobj\ntrailer << >>\n%%EOF')
   async function upload(actor = officer): Promise<{ status: number, body: any }> {
     const headers = { 'content-type': 'application/octet-stream', 'host': 'test', 'x-test-actor': JSON.stringify(actor) }

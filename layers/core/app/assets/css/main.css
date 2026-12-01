@@ -115,3 +115,43 @@
 .dark .calendar-6 { --cal-fill: var(--color-teal-950); --cal-text: var(--color-teal-100); --cal-edge: var(--color-teal-400); }
 .dark .calendar-7 { --cal-fill: var(--color-indigo-950); --cal-text: var(--color-indigo-100); --cal-edge: var(--color-indigo-400); }
 .dark .calendar-8 { --cal-fill: var(--color-stone-800); --cal-text: var(--color-stone-100); --cal-edge: var(--color-stone-400); }
+
+/* Paper (PrintSheet): light whatever the screen's mode, near-black text, firmer greys and the brand's
+   light-mode colour (--brand-ink), so a page printed from live mode's dark screens is not a dark page. */
+@media print {
+  html:root:is(.dark, :not(.dark)) {
+    color-scheme: light;
+    --ui-bg: #fff;
+    --ui-bg-muted: var(--ui-color-neutral-50);
+    --ui-bg-elevated: var(--ui-color-neutral-100);
+    --ui-bg-accented: var(--ui-color-neutral-200);
+    --ui-text: #000;
+    --ui-text-highlighted: #000;
+    --ui-text-toned: var(--ui-color-neutral-800);
+    --ui-text-muted: var(--ui-color-neutral-700);
+    --ui-text-dimmed: var(--ui-color-neutral-600);
+    --ui-border: var(--ui-color-neutral-300);
+    --ui-border-muted: var(--ui-color-neutral-200);
+    --ui-border-accented: var(--ui-color-neutral-400);
+    --ui-primary: var(--brand-ink, var(--ui-color-primary-700));
+    --ui-success: var(--ui-color-success-800);
+    --ui-error: var(--ui-color-error-800);
+    --ui-warning: var(--ui-color-warning-800);
+    --ui-info: var(--ui-color-info-800);
+  }
+  body { background: #fff; }
+  /* A page drawn in PrintSheet heads itself, so the console's bar and toolbar stay off the paper. */
+  html:has(.print-sheet) .print-frame-head { display: none; }
+}
+
+/* A4 for every printout; a sheet names a landscape page or a labels page (narrow margins, no foot).
+   PrintSheet writes the foot into the default page's margin boxes. */
+@page { size: A4; margin: 14mm 14mm 16mm; }
+@page landscape { size: A4 landscape; }
+@page labels {
+  margin: 8mm;
+  @bottom-left { content: none; }
+  @bottom-right { content: none; }
+}
+.print-sheet[data-orientation='landscape'] { page: landscape; }
+.print-sheet[data-variant='labels'] { page: labels; }

@@ -1,8 +1,10 @@
 <!-- Notifications (FH-6): a switch for each optional kind of message on the sides the person has,
      such as cover requests and night reports. A switch covers email and the inbox together. Messages
-     about the person's own bookings, shifts and account are not listed, because they always come. -->
+     about the person's own bookings, shifts and account are not listed, because they always come.
+     A kind that may wait for a round-up also offers how often it is emailed (C-33). -->
 <script setup lang="ts">
-interface Topic { id: string, module: string, side: 'audience' | 'members', on: boolean }
+type Often = 'immediate' | 'daily' | 'weekly'
+interface Topic { id: string, module: string, side: 'audience' | 'members', on: boolean, digestible: boolean, digest: Often }
 
 const { t } = useT()
 const { $api } = useNuxtApp()
@@ -20,6 +22,22 @@ async function toggle(topic: Topic, on: boolean) {
     await $api(`/api/core/me/notifications/${topic.id}` as '/api/core/me/notifications/:topic', { method: 'PUT', body: { on } })
     topic.on = on
     toast.add({ title: t(on ? 'core.me.notifications.now-on' : 'core.me.notifications.now-off', { topic: words(topic, 'label') }), color: 'success' })
+  }
+  catch (e) {
+    toast.add({ title: toRefusal(e).reason, color: 'error' })
+  }
+  finally {
+    busy.value = null
+  }
+}
+
+const oftens = computed(() => (['immediate', 'daily', 'weekly'] as const).map(value => ({ value, label: t(`core.me.notifications.often.${value}`) })))
+async function setOften(topic: Topic, digest: Often) {
+  busy.value = topic.id
+  try {
+    await $api(`/api/core/me/notifications/${topic.id}` as '/api/core/me/notifications/:topic', { method: 'PUT', body: { on: topic.on, digest } })
+    topic.digest = digest
+    toast.add({ title: t(`core.me.notifications.often-saved.${digest}`, { topic: words(topic, 'label') }), color: 'success' })
   }
   catch (e) {
     toast.add({ title: toRefusal(e).reason, color: 'error' })
@@ -60,6 +78,16 @@ async function toggle(topic: Topic, on: boolean) {
           :name="words(topic, 'label')"
           :description="words(topic, 'description')"
         >
+          <USelect
+            v-if="topic.digestible && topic.on"
+            :model-value="topic.digest"
+            :items="oftens"
+            size="sm"
+            class="w-36"
+            :disabled="busy !== null"
+            :aria-label="t('core.me.notifications.often-for', { topic: words(topic, 'label') })"
+            @update:model-value="setOften(topic, $event as Often)"
+          />
           <USwitch
             :model-value="topic.on"
             :loading="busy === topic.id"

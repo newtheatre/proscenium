@@ -49,6 +49,14 @@ describe('brand colours (C-35)', () => {
     expect(css).toMatch(new RegExp(`html\\.dark\\{[^}]*--brand-link:${tokens.dark.link}`))
   })
 
+  it('gives both modes the light primary as the ink a printout uses, whatever the screen\'s mode', () => {
+    const tokens = tokensFor(choice('#2563eb'))
+    const css = themeCss(tokens)
+    const light = /html:root\{[^}]*--ui-primary:(#[0-9a-f]{6})/.exec(css)![1]
+    expect(css).toMatch(new RegExp(`html:root\\{[^}]*--brand-ink:${light}`))
+    expect(css).not.toMatch(/html\.dark\{[^}]*--brand-ink/)
+  })
+
   it('asks for no font file while both fonts are the device\'s own, and leaves the body font alone', () => {
     const css = themeCss(tokensFor(choice('#2563eb')))
     expect(css).not.toContain('@font-face')

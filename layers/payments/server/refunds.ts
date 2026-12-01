@@ -161,7 +161,7 @@ async function succeed(unit: UnitView, refund: RefundRow, providerRef?: string) 
   else {
     const handler = (await settlements()).get(part.owner_module)
     if (!handler) throw new Refusal('payments.refund.owner-off', 'The module this was sold by is switched off, so its refund cannot be recorded.', { status: 409 })
-    const entries = await handler.refunded(unit, asPart(part, intent.currency), { id: refund.id, amountMinor: refund.amount_minor })
+    const entries = await handler.refunded(unit, asPart(part, intent.currency), { id: refund.id, amountMinor: refund.amount_minor, by: refund.requested_by ?? refund.approved_by })
     const total = entries.reduce((s, e) => s + e.amountMinor, 0)
     if (total !== refund.amount_minor) throw new Refusal('payments.settlement.part-mismatch', `${part.owner_module}'s entries for this refund total ${total}, not ${refund.amount_minor}.`, { status: 500 })
     back = await ownerEntries(entries, part.owner_module)
