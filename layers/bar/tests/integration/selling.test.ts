@@ -79,7 +79,8 @@ describe('selling drinks in the till', () => {
 
   it('takes one payment, marks the sale paid and posts bar income in the same batch', async () => {
     const key = 'paid-1-xxxxxxxx'
-    expect((await till(basket(key, [[stock.pint, 1]], 400))).body.code).toBe('bar.sale.total-changed')
+    const changed = (await till(basket(key, [[stock.pint, 1]], 400))).body
+    expect([changed.code, changed.reason]).toEqual(['bar.sale.total-changed', 'The total is £4.50 now, not £4.00.'])
     expect((await till(basket(key, [[stock.pint, 1]], 450), onlooker)).status).toBe(403)
 
     const before = await income()

@@ -102,7 +102,7 @@ async function cancel(all: boolean) {
   refusal.value = null
   busy.value = true
   try {
-    order.value = await $api<Order>('/api/box-office/orders/link/cancel', { method: 'POST', body: all ? {} : { lineIds: chosen.value }, headers: { ...headers.value, 'idempotency-key': crypto.randomUUID() } })
+    order.value = await $api<Order>('/api/box-office/orders/link/cancel', { method: 'POST', body: { ...(all ? {} : { lineIds: chosen.value }), ...(terms.value ? { expectedRefundMinor: back } : {}) }, headers: { ...headers.value, 'idempotency-key': crypto.randomUUID() } })
     cancelled.value = count
     refunded.value = back > 0 ? back : null
     chosen.value = []

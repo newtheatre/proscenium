@@ -83,11 +83,12 @@ test('a shared form is answered without an account, and the author reads the res
   await axe(visitor)
   // What is required is asked for in words, by the question.
   await visitor.getByRole('button', { name: 'Send' }).click()
-  await expect(visitor.getByText('Answer this question.')).toBeVisible()
+  await expect(visitor.getByText('Answer this question.').first()).toBeVisible()
   await visitor.getByLabel('Who are you nominating?').fill('Grace Hopper')
   await visitor.getByLabel('Why do they deserve it?').fill('She ran the get-in single-handed.')
+  // The address is one of the form's own questions, asked because the visitor is signed out.
   await visitor.getByRole('button', { name: 'Send' }).click()
-  await expect(visitor.getByText('Enter your email address.')).toBeVisible()
+  await expect(visitor.getByText('Answer this question.')).toHaveCount(1)
   await visitor.getByLabel('Your email address').fill(`visitor-${run}@example.com`)
   // Answers survive the page being opened again before they are sent.
   await visitor.waitForTimeout(1500)

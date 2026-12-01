@@ -24,7 +24,7 @@ describe('version history', () => {
     expect(list.body.versions[0].summary.changes).toEqual([expect.objectContaining({ kind: 'added', questionId: 'why' })])
 
     const one = await req('GET', `/api/forms/forms/${formId}/versions/1`)
-    expect(one.body.definition.pages[0].items.map((i: { id: string }) => i.id)).toEqual(['name'])
+    expect(one.body.definition.pages[0].items.map((i: { id: string }) => i.id)).toEqual(['respondent', 'name'])
     expect((await req('GET', `/api/forms/forms/${formId}/versions/9`)).status).toBe(404)
     expect((await req('GET', `/api/forms/forms/${formId}/versions/x`)).status).toBe(404)
     expect((await req('GET', `/api/forms/forms/${formId}/versions`, undefined, member)).status).toBe(403)
@@ -32,7 +32,7 @@ describe('version history', () => {
     // An earlier version becomes the draft by saving it as one; nothing is published by that.
     await save(formId, one.body.definition)
     const after = await req('GET', `/api/forms/forms/${formId}`)
-    expect(after.body.draft.definition.pages[0].items).toHaveLength(1)
+    expect(after.body.draft.definition.pages[0].items).toHaveLength(2)
     expect(after.body.form.liveVersion).toBe(2)
   })
 })

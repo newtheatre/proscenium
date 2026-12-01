@@ -9,6 +9,7 @@ import { postEntries, type EntryInput } from '#modules/finance'
 import { allocate, checkedCredit, creditable, creditLines, creditNotesOf, insertCredit } from './credits'
 import { getBill, requireSecondPerson } from './bills'
 import { linesOf, type Invoice, type Worked } from './invoices'
+import { formatMoney } from './money'
 
 const changed = { code: 'invoicing.bill.changed', reason: 'Someone else changed this credit note a moment ago.', remedy: 'Reload it and try again.' }
 
@@ -49,7 +50,8 @@ function supplierCreditEntries(worked: Worked, total: number): EntryInput[] {
 export async function approveSupplierCredit(unit: UnitView, actor: Actor, note: Invoice, input: { version: number, expectedTotalMinor: number }): Promise<void> {
   if (note.state !== 'submitted') refuse('invoicing.bill.not-submitted', 'Only a credit note waiting for approval can be approved.', { status: 409 })
   await requireSecondPerson(actor, note)
-  if (input.expectedTotalMinor !== note.totalMinor) refuse('invoicing.bill.total-differs', 'The total shown is not the credit note\'s total.', { status: 409, remedy: 'Reload it and check the total.' })
+  if (input.expectedTotalMinor !== note.totalMinor)
+    refuse('invoicing.bill.total-differs', `The total shown was ${await formatMoney(input.expectedTotalMinor, note.currency)} but the credit note comes to ${await formatMoney(note.totalMinor, note.currency)}.`, { status: 409, remedy: 'Reload it and check the total.' })
   const bill = (await getBill(note.creditsId!))!
   const worked: Worked = { lines: await linesOf(note.id), netMinor: note.netMinor, taxMinor: note.taxMinor }
   const at = nowMs()

@@ -40,7 +40,7 @@ async function upload(slug: string, responseId: string, bytes: Uint8Array, query
   return { status: response.status, body: await response.json() as any }
 }
 const sendWith = (slug: string, responseId: string, answers: Record<string, unknown>, actor: ReturnType<typeof person> | null = null) =>
-  req('POST', `/api/forms/open/${slug}/responses`, { responseId, answers, ...(actor ? {} : { email: 'sender@example.org' }) }, actor)
+  req('POST', `/api/forms/open/${slug}/responses`, { responseId, answers: { ...answers, ...(actor ? {} : { respondent: 'sender@example.org' }) } }, actor)
 const open = (id: string, actor?: ReturnType<typeof person>) => call(files, 'GET', `/files/${id}`, { actor })
 
 describe('answering with a file', () => {

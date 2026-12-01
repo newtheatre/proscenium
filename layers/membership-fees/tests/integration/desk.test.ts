@@ -62,7 +62,8 @@ describe('finding a fee to take', () => {
 describe('taking a fee in the till', () => {
   it('activates the membership when the cash is taken, and posts the fee as income', async () => {
     const a = await applied('Pays At Desk')
-    expect((await till({ chargeId: a.chargeId, expectedAmountMinor: 900 })).body.code).toBe('membership-fees.desk.amount-changed')
+    const changed = (await till({ chargeId: a.chargeId, expectedAmountMinor: 900 })).body
+    expect([changed.code, changed.reason]).toEqual(['membership-fees.desk.amount-changed', 'The fee for this membership is now £10.00, not £9.00.'])
     expect((await till({ chargeId: a.chargeId, expectedAmountMinor: 1000 }, onlooker)).status).toBe(403)
 
     const before = await income()

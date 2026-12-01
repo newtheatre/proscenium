@@ -23,7 +23,8 @@ export const jiti = createJiti(import.meta.url, {
   // The same aliases as the app, so a handler may import another module's services (#modules/<id>).
   alias: { ...kitAliases(ROOT), '#kit': KIT },
   moduleCache: true,
-  fsCache: false,
+  // Transpiled files keyed by content, kept between CI runs: a warm cache loads the registry far faster.
+  fsCache: join(ROOT, '.cache/jiti'),
   interopDefault: true,
 })
 
