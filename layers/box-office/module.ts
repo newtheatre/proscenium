@@ -63,6 +63,12 @@ export default defineModule({
     'cancellations.until-before': setting.duration({ default: '24h', min: '0m', max: '30d', change, audience: 'public', quotable: true }),
     // Kept from each ticket when staff refund less the fee, and on every buyer's cancellation.
     'cancellations.fee': setting.money({ default: 0, min: 0, max: 5000, change, audience: 'public', quotable: true, onChange: 'confirm' }),
+    // The theatre cancelling gives the booking fee back too, unless switched off.
+    'cancellations.refund-fee-on-cancelled-show': setting.boolean({ default: true, change, audience: 'public', quotable: true, onChange: 'confirm' }),
+    // A booking fee (BO-15): none by default; once or per paid ticket; online, and at the desk if switched on.
+    'fees.booking-fee': setting.money({ default: 0, min: 0, max: 2000, change, audience: 'public', quotable: true, onChange: 'confirm' }),
+    'fees.booking-fee-per': setting.choice({ default: 'order', options: ['order', 'ticket'], change, audience: 'public', onChange: 'confirm' }),
+    'fees.booking-fee-at-desk': setting.boolean({ default: false, change, audience: 'staff', onChange: 'confirm' }),
     // Off, a request for complimentary tickets is issued at once, with no approver (Matt, 2026-11-17).
     'comps.needs-approval': setting.boolean({ default: true, change, audience: 'staff', onChange: 'confirm' }),
     'comps.per-request': setting.integer({ default: 4, min: 1, max: 50, change, audience: 'staff' }),
