@@ -75,7 +75,7 @@ test.beforeAll(async ({ playwright }) => {
 
   // A cancelled production is past at once, so it is in the archive with no waiting.
   const past = await post(api, '/api/core/productions', { title: pastTitle, kind: 'visiting' })
-  await post(api, `/api/core/productions/${past.id}`, { summary: 'A visiting show.', categoryTermId: play.id, effectsConfirmedNone: true, advisoriesConfirmedNone: true, companyName: `Lantern Company ${stamp}` }, 'patch')
+  await post(api, `/api/core/productions/${past.id}`, { summary: 'A visiting show.', categoryTermId: play.id, effectsConfirmedNone: true, advisoriesConfirmedNone: true, companyName: `Lantern Company ${stamp}`, externalBookingUrl: 'https://tickets.example/visiting-show' }, 'patch')
   const pastDate = await post(api, `/api/core/productions/${past.id}/performances`, { venueId: venue.venueId, spaceId: venue.spaceId, startsAt: at(2) })
   await post(api, `/api/core/performances/${pastDate.id}/schedule`, {})
   await post(api, `/api/core/productions/${past.id}/publish`, {})
