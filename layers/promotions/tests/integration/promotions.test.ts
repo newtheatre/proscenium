@@ -5,6 +5,8 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { advanceClock, createUnit, nowMs, setClock, type Actor } from '#kit'
 import { resetRateLimits } from '#kit/ratelimit'
+import { operatingDayOf, readMeasure } from '#modules/core'
+import { previousDate } from '#kit/clock'
 import { call, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
 import { members } from '../../../../tests/fixtures/modules/seats/server/contributions/core.requirement/seats'
 import listGet from '../../server/api/promotions/index.get'
@@ -297,6 +299,45 @@ describe('an automatic offer before checkout', () => {
     expect((await offered(last))(last.fullId).offer).toMatchObject({ amountMinor: 1080 })
     expect(total(await hold(last, undefined, 1))).toBe(1080)
     expect((await offered(last))(last.fullId).offer).toBeUndefined()
+  })
+})
+
+describe('the report', () => {
+  const reader = person(['promotions.promotion.manage'])
+  // Earlier tests move the clock on, so the day is whatever today is.
+  let day = ''
+  const read = (id: string, query: Partial<Parameters<typeof readMeasure>[1]> = {}, actor = reader) =>
+    inContext(() => readMeasure(`promotions.${id}`, { from: day, to: day, by: [], ...query }, actor), actor)
+
+  it('counts each promotion\'s uses and the money it took off, by day, leaving out savings on tickets given back', async () => {
+    await setModule('reports', true)
+    day = await inContext(() => operatingDayOf(nowMs()))
+    const p = await promotion({ value: 2500 })
+    const q = await promotion({ effect: 'amount_off', value: 100 })
+    await hold(h, p.code, 2)
+    const lapsing = await hold(h, q.code, 1)
+    const filter = { key: 'promotions.promotion' as const, values: [p.id, q.id] }
+    const byPromotion = { by: ['promotions.promotion' as const], filter }
+    expect(await read('uses', byPromotion)).toEqual({ state: 'ok', rows: expect.arrayContaining([{ keys: { 'promotions.promotion': p.id }, value: 2 }, { keys: { 'promotions.promotion': q.id }, value: 1 }]) })
+    expect(await read('given', byPromotion)).toEqual({ state: 'ok', rows: expect.arrayContaining([{ keys: { 'promotions.promotion': p.id }, value: 600, currency: 'GBP' }, { keys: { 'promotions.promotion': q.id }, value: 100, currency: 'GBP' }]) })
+    expect(await read('given', { by: ['day'], filter })).toEqual({ state: 'ok', rows: [{ keys: { day }, value: 700, currency: 'GBP' }] })
+    expect(await read('uses', { from: previousDate(day, -1), to: previousDate(day, -14), filter })).toEqual({ state: 'ok', rows: [] })
+
+    // A basket that lapses gives its saving back, so it no longer counts.
+    advanceClock(86_400_000)
+    await inContext(async () => {
+      const unit = createUnit()
+      expireBasket(unit.view(), (lapsing as { orderId: string }).orderId)
+      await unit.commit()
+    })
+    expect(await read('given', { filter })).toEqual({ state: 'ok', rows: [{ keys: {}, value: 600, currency: 'GBP' }] })
+    expect(await read('uses', {}, person([])).catch(e => e.code)).toBe('core.access.denied')
+  })
+
+  it('names every promotion as a breakdown', async () => {
+    const p = await promotion({ name: 'Report name' })
+    const keys = await inContext(async () => (await import('../../server/contributions/reports.key/promotion')).default.values())
+    expect(keys).toEqual(expect.arrayContaining([{ value: p.id, label: 'Report name' }]))
   })
 })
 

@@ -58,3 +58,11 @@ saving records the buyer (`promotions_redemptions.account_id`) where the seller 
 - **Combining.** By default the best promotion on an item wins. Promotions marked to combine stack.
 - **Not on reduced prices.** A promotion can leave alone prices that are already reduced for who
   the buyer is, such as member and concession tickets.
+
+## In Reports
+
+Promotions gives Reports two figures: **Promotion uses** and **Given away in promotions** (the money
+taken off prices). Each counts a saving on the operating day it was given, by day, month or
+promotion, and leaves out savings whose item was given back, such as tickets on a basket that
+lapsed or were cancelled. A promotion knows no performance, so these figures cannot be narrowed to a
+production or season. Reading them needs the ability to manage promotions.

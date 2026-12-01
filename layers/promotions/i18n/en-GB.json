@@ -137,5 +137,10 @@
   "promotions.day.4": "Thu",
   "promotions.day.5": "Fri",
   "promotions.day.6": "Sat",
-  "promotions.day.7": "Sun"
+  "promotions.day.7": "Sun",
+  "promotions.measures.uses": "Promotion uses",
+  "promotions.measures.uses.help": "How many times promotions were used, on the day each was given, leaving out tickets and items given back.",
+  "promotions.measures.given": "Given away in promotions",
+  "promotions.measures.given.help": "What promotions took off prices, on the day each was given, leaving out tickets and items given back.",
+  "promotions.report-keys.promotion": "Promotion"
 }
