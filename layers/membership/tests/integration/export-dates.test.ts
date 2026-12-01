@@ -1,15 +1,17 @@
 // Exporting the members list (MEM-27) and correcting a membership's dates (D7, MEM-28): the export
-// is the view on screen as a CSV file, privileged and audited; staff change the dates of a running
-// membership with a note, never their own, never past the start or into its renewal.
+// is the view on screen as a CSV file made in the background and kept in Files, privileged and
+// audited; staff change the dates of a running membership with a note, never their own, never past
+// the start or into its renewal.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { setClock } from '#kit'
-import { call, person, rows } from '../../../../tests/integration/helpers'
-import { NOV_17, applicant, handle, ready, req, scheme } from './stage'
+import { storedFileBytes } from '#modules/core'
+import { deliver, inContext, person, rows } from '../../../../tests/integration/helpers'
+import { NOV_17, applicant, ready, req, scheme } from './stage'
 
+const exporter = person(['membership.membership.export'], { reassertedAt: NOV_17 })
 beforeAll(ready)
 afterAll(() => setClock(NOV_17))
 
-const exporter = person(['membership.membership.export'], { reassertedAt: NOV_17 })
 const editor = person(['membership.membership.update'], { reassertedAt: NOV_17 })
 
 async function open(fields: Record<string, unknown> = {}) {
@@ -25,17 +27,25 @@ describe('exporting the members list', () => {
     const joined = (await req('POST', `/api/membership/schemes/${id}/join`, {}, ada)).body
     expect((await req('GET', '/api/membership/members/access', undefined, exporter)).body).toEqual({ canExport: true })
     expect((await req('GET', '/api/membership/members/access')).body).toEqual({ canExport: false })
-    expect((await call(handle, 'GET', `/api/membership/members/export?scheme=${id}`, { actor: person(['membership.membership.view']) })).status).toBe(403)
+    expect((await req('POST', '/api/membership/members/export', { scheme: id }, person(['membership.membership.view']))).status).toBe(403)
 
-    const csv = await call(handle, 'GET', `/api/membership/members/export?scheme=${id}`, { actor: exporter })
-    expect(csv.status).toBe(200)
-    expect(csv.headers.get('content-type')).toContain('text/csv')
-    const lines = (await csv.text()).trim().split('\n')
+    // Made in the background as the requester, kept on their account and announced to them.
+    const queued = await req('POST', '/api/membership/members/export', { scheme: id, view: 'current' }, exporter)
+    expect(queued.body, JSON.stringify(queued.body)).toEqual({ queued: true })
+    await deliver()
+    const [file] = await rows<{ id: string, slot: string, owner_type: string, owner_id: string, media_type: string, expires_at: number }>("SELECT id, slot, owner_type, owner_id, media_type, expires_at FROM core_files WHERE slot = 'membership.members-export' AND owner_id = ?", exporter.accountId)
+    expect(file).toMatchObject({ owner_type: 'core.account', media_type: 'text/csv' })
+    expect(file!.expires_at).toBe(NOV_17 + 7 * 86_400_000) // not-policy: the setting's default, a week
+    const bytes = await inContext(() => storedFileBytes(file!.id, { type: 'core.account', id: exporter.accountId! }))
+    const lines = new TextDecoder().decode(bytes!).trim().split('\n')
     expect(lines[0]).toBe('Name,Member number,Scheme,Status,Until,Joined')
     expect(lines).toHaveLength(2)
     expect(lines[1]).toMatch(/^'=Ada Formula,[^,]*\d,Scheme \d+,current,2027-11-16,2026-11-17$/)
+    const [told] = await rows<{ payload: string }>("SELECT payload FROM core_notifications WHERE type_key = 'membership.export-ready' AND account_id = ?", exporter.accountId)
+    expect(JSON.parse(told!.payload)).toMatchObject({ file: file!.id, rows: '1' })
     const audit = await rows<{ action: string }>("SELECT action FROM core_audit WHERE action = 'export' AND actor_account_id = ?", exporter.accountId)
     expect(audit).toHaveLength(1)
+
     expect(joined.membershipId).toBeTruthy()
   })
 })
