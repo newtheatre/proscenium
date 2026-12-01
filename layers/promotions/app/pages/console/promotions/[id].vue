@@ -30,6 +30,8 @@ interface Promotion {
   used: number
   countBy: 'item' | 'sale'
   maxPerSale: number | null
+  requirementRefs: string[]
+  maxPerPerson: number | null
   combines: boolean
   notWithRequirements: boolean
   needsReason: boolean
@@ -38,13 +40,14 @@ interface Promotion {
   codes: Code[]
   targets: Target[]
 }
-interface Listing { rows: Promotion[], kinds: Kind[] }
+interface Listing { rows: Promotion[], kinds: Kind[], requirementChoices: { options: { value: string, label: string }[], labels: Record<string, string> } }
 
 const { t } = useT()
 const route = useRoute()
 const { $api } = useNuxtApp()
 const { toRefusal } = useRefusal()
 const { offer } = useUndo()
+const { requirementItems } = useRequirementChoices()
 const { data, status, error, refresh } = await useAPI<Listing>('/api/promotions', { key: 'promotions:list' })
 
 const LIST = '/console/promotions'
@@ -85,6 +88,8 @@ interface Form {
   channel: Channel
   maxUses: number | null
   maxPerSale: number | null
+  requirementRefs: string[]
+  maxPerPerson: number | null
   countBy: 'item' | 'sale'
   combines: boolean
   notWithRequirements: boolean
@@ -98,7 +103,7 @@ const firstKind = () => data.value?.kinds[0]?.kind ?? ''
 const blank = (): Form => ({
   name: '', label: '', trigger: 'code', codes: [{ code: '', maxUses: null }], effect: 'percent_off', percent: 10, amount: null, // not-policy: a new promotion's first guess, ten per cent off
   multiBuy: 'free', buyQuantity: 2, freeQuantity: 1, minSpend: null, targets: [{ kind: firstKind(), scope: {} }], channel: 'all', // not-policy: a new multi-buy's first guess, two for one
-  maxUses: null, maxPerSale: null, countBy: 'item', combines: false, notWithRequirements: true, needsReason: false, validFrom: null, validUntil: null, schedule: [], note: '',
+  maxUses: null, maxPerSale: null, requirementRefs: [], maxPerPerson: null, countBy: 'item', combines: false, notWithRequirements: true, needsReason: false, validFrom: null, validUntil: null, schedule: [], note: '',
 })
 const form = ref<Form>(blank())
 const formRefusal = ref<ReturnType<typeof toRefusal> | null>(null)
@@ -109,7 +114,7 @@ const asForm = (p: Promotion): Form => ({
   effect: p.effect, percent: p.effect === 'percent_off' ? p.value / 100 : null, amount: p.effect === 'percent_off' || (p.effect === 'multi_buy' && p.freeQuantity) ? null : p.value,
   multiBuy: p.freeQuantity ? 'free' : 'price', buyQuantity: p.buyQuantity, freeQuantity: p.freeQuantity, minSpend: p.minSpendMinor,
   targets: p.targets.filter(x => x.role === 'applies').map(x => ({ kind: x.kind, scope: { ...x.scope } })), channel: p.channel,
-  maxUses: p.maxUses, maxPerSale: p.maxPerSale, countBy: p.countBy, combines: p.combines, notWithRequirements: p.notWithRequirements, needsReason: p.needsReason, validFrom: p.validFrom, validUntil: p.validUntil, schedule: (p.schedule ?? []).map(w => ({ from: w.from, until: w.until, days: w.days.map(String) })), note: p.note ?? '',
+  maxUses: p.maxUses, maxPerSale: p.maxPerSale, requirementRefs: [...p.requirementRefs], maxPerPerson: p.maxPerPerson, countBy: p.countBy, combines: p.combines, notWithRequirements: p.notWithRequirements, needsReason: p.needsReason, validFrom: p.validFrom, validUntil: p.validUntil, schedule: (p.schedule ?? []).map(w => ({ from: w.from, until: w.until, days: w.days.map(String) })), note: p.note ?? '',
 })
 function valueOf(f: Form) {
   if (f.effect === 'percent_off') return Math.round((f.percent ?? 0) * 100)
@@ -124,6 +129,8 @@ const asBody = (f: Form) => ({
   codes: f.trigger === 'code' ? f.codes.filter(c => c.code.trim()).map(c => ({ ...(c.id ? { id: c.id } : {}), code: c.code.trim(), maxUses: c.maxUses })) : [],
   targets: f.targets.map(x => ({ role: 'applies' as const, kind: x.kind, scope: Object.fromEntries(Object.entries(x.scope).filter(([, v]) => v && v !== ANY)) })),
   channel: f.trigger === 'staff' ? 'till' : f.channel, maxUses: f.maxUses, maxPerSale: f.effect === 'basket_amount_off' ? null : f.maxPerSale, countBy: f.countBy,
+  // The till does not know who is buying, so a staff promotion is for anyone.
+  requirementRefs: f.trigger === 'staff' ? [] : f.requirementRefs, maxPerPerson: f.trigger === 'staff' ? null : f.maxPerPerson,
   combines: f.combines, notWithRequirements: f.notWithRequirements, needsReason: f.trigger === 'staff' && f.needsReason, validFrom: f.validFrom, validUntil: f.validUntil, schedule: f.schedule.length ? f.schedule.map(w => ({ days: w.days.map(Number).sort((a, b) => a - b), from: w.from, until: w.until })) : null, note: f.note.trim() || null,
 })
 // A kind's pickers: a child (a show's performances) shows once its parent is picked, offers only
@@ -512,6 +519,19 @@ if (existing.value) form.value = asForm(existing.value)
 
               <UFormField
                 v-if="form.trigger !== 'staff'"
+                :label="t('promotions.field.requirements')"
+                :help="t('promotions.field.requirements-help')"
+                name="requirementRefs"
+              >
+                <FieldRequirements
+                  v-model="form.requirementRefs"
+                  :choices="requirementItems(data!.requirementChoices, form.requirementRefs)"
+                  :placeholder="t('promotions.field.requirements-anyone')"
+                  class="w-80"
+                />
+              </UFormField>
+              <UFormField
+                v-if="form.trigger !== 'staff'"
                 :label="t('promotions.field.channel')"
                 name="channel"
               >
@@ -616,6 +636,19 @@ if (existing.value) form.value = asForm(existing.value)
                     :model-value="form.maxPerSale ?? undefined"
                     :min="1"
                     @update:model-value="form.maxPerSale = $event ?? null"
+                  />
+                </UFormField>
+                <UFormField
+                  v-if="form.trigger !== 'staff'"
+                  :label="t('promotions.field.per-person')"
+                  :help="t('promotions.field.per-person-help')"
+                  name="maxPerPerson"
+                >
+                  <FieldNumber
+                    :model-value="form.maxPerPerson ?? undefined"
+                    :min="1"
+                    :max="1000"
+                    @update:model-value="form.maxPerPerson = $event ?? null"
                   />
                 </UFormField>
               </div>

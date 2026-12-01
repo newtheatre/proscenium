@@ -3,9 +3,10 @@
 // tickets, with the savings written on Box office's lines. The last use is given once; a use on a
 // seat given back is released the next time the promotion is priced.
 import { beforeAll, describe, expect, it } from 'vitest'
-import { advanceClock, createUnit, nowMs, setClock } from '#kit'
+import { advanceClock, createUnit, nowMs, setClock, type Actor } from '#kit'
 import { resetRateLimits } from '#kit/ratelimit'
-import { call, inContext, person, rows, server } from '../../../../tests/integration/helpers'
+import { call, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
+import { members } from '../../../../tests/fixtures/modules/seats/server/contributions/core.requirement/seats'
 import listGet from '../../server/api/promotions/index.get'
 import createPost from '../../server/api/promotions/index.post'
 import updatePut from '../../server/api/promotions/[id].put'
@@ -43,7 +44,7 @@ async function promotion(fields: Record<string, unknown>, automatic = false): Pr
 }
 
 type Result = { ok: true, totalMinor: number, orderId: string, token: string } | { ok: false, code: string }
-async function hold(h: House, promoCode: string | undefined, full: number, concession = 0): Promise<Result> {
+async function hold(h: House, promoCode: string | undefined, full: number, concession = 0, buyer?: Actor): Promise<Result> {
   const lines = [{ bandId: h.bandId, ticketTypeId: h.fullId, quantity: full }, { bandId: h.bandId, ticketTypeId: h.concessionId, quantity: concession }].filter(l => l.quantity)
   try {
     const basket = await inContext(async () => {
@@ -51,7 +52,7 @@ async function hold(h: House, promoCode: string | undefined, full: number, conce
       const out = await createBasket(unit.view(), { performanceId: h.performanceId, lines, promoCode })
       await unit.commit()
       return out
-    })
+    }, buyer)
     return { ok: true, ...basket } as Result
   }
   catch (error: any) {
@@ -193,6 +194,62 @@ describe('a promotion on tickets', () => {
       { bandId: h.bandId, ticketTypeId: h.fullId, amountMinor: 900 },
       { bandId: h.bandId, ticketTypeId: h.concessionId, amountMinor: 500 },
     ]))
+  })
+})
+
+describe('who may have it', () => {
+  it('is for the people its requirements name, and tells anyone else why', async () => {
+    await setModule('seats', true)
+    const p = await promotion({ requirementRefs: ['seats:member'] })
+    expect(await hold(h, p.code, 1)).toMatchObject({ code: 'promotions.code.sign-in' })
+    const stranger = person([])
+    expect(await hold(h, p.code, 1, 0, stranger)).toMatchObject({ code: 'promotions.code.not-for-you' })
+    const member = person([])
+    members.add(member.accountId!)
+    expect(total(await hold(h, p.code, 1, 0, member))).toBe(1080)
+    const preview = await api('GET', `/api/box-office/book/performances/${h.performanceId}/promo?code=${p.code}`, undefined, member)
+    expect(preview.body.prices).toEqual(expect.arrayContaining([{ bandId: h.bandId, ticketTypeId: h.fullId, amountMinor: 1080 }]))
+
+    const other = await house(10)
+    await promotion({ requirementRefs: ['seats:member'], targets: [{ role: 'applies', kind: TICKETS, scope: { productionId: other.productionId } }] }, true)
+    expect(total(await hold(other, undefined, 1))).toBe(1200)
+    expect(total(await hold(other, undefined, 1, 0, stranger))).toBe(1200)
+    expect(total(await hold(other, undefined, 1, 0, member))).toBe(1080)
+
+    const listed = (await api('GET', '/api/promotions')).body
+    expect(listed.rows.find((r: { id: string }) => r.id === p.id)).toMatchObject({ requirementRefs: ['seats:member'], maxPerPerson: null })
+    expect(listed.requirementChoices.options).toEqual(expect.arrayContaining([{ value: 'seats:member', label: 'A current member' }]))
+    expect((await api('POST', '/api/promotions', body(`TEST${++made}`, { requirementRefs: ['nothing:here'] }))).body.code).toBe('promotions.promotion.requirement')
+  })
+
+  it('gives each person no more than it allows, counting what they hold already', async () => {
+    const p = await promotion({ maxPerPerson: 2 })
+    expect(await hold(h, p.code, 1)).toMatchObject({ code: 'promotions.code.sign-in' })
+    const buyer = person([])
+    expect(total(await hold(h, p.code, 1, 0, buyer))).toBe(1080)
+    // One use left for them: the dearer ticket takes it.
+    const second = await hold(h, p.code, 2, 0, buyer)
+    expect(total(second)).toBe(1080 + 1200)
+    expect(await hold(h, p.code, 1, 0, buyer)).toMatchObject({ code: 'promotions.code.per-person' })
+    expect(total(await hold(h, p.code, 1, 0, person([])))).toBe(1080)
+
+    // A basket that lapses gives its uses back to the person too.
+    advanceClock(86_400_000)
+    await inContext(async () => {
+      const unit = createUnit()
+      expireBasket(unit.view(), (second as { orderId: string }).orderId)
+      await unit.commit()
+    })
+    expect(total(await hold(h, p.code, 1, 0, buyer))).toBe(1080)
+    expect(await rows('SELECT DISTINCT account_id FROM promotions_redemptions WHERE promotion_id = ? AND account_id = ?', p.id, buyer.accountId)).toHaveLength(1)
+  })
+
+  it('gives a person\'s last use once', async () => {
+    const p = await promotion({ maxPerPerson: 1 })
+    const buyer = person([])
+    const both = await Promise.all([hold(h, p.code, 1, 0, buyer), hold(h, p.code, 1, 0, buyer)])
+    expect(both.filter(r => r.ok)).toHaveLength(1)
+    expect(both.find(r => !r.ok)).toMatchObject({ code: 'promotions.code.per-person' })
   })
 })
 
