@@ -51,7 +51,7 @@ describe('telling people', () => {
 
   it('tells somebody signed out at the address they gave, and nobody on an anonymous form', async () => {
     const open = await offered(staged())
-    const guest = (await send(open.slug, { name: 'Gia' }, null, { email: 'gia@example.org' })).body
+    const guest = (await send(open.slug, { name: 'Gia', respondent: 'gia@example.org' }, null)).body
     expect((await told(guest.responseId)).map(n => [n.type, n.account, n.address])).toEqual([['forms.received-guest', null, 'gia@example.org']])
     await move(open.formId, guest.responseId, 'start_review')
     expect((await told(guest.responseId)).at(-1)).toMatchObject({ type: 'forms.status-guest', address: 'gia@example.org' })

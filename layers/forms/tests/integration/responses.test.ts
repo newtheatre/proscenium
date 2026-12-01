@@ -1,11 +1,12 @@
 // Answering and reading responses (FB-301 to FB-304, FB-401, FB-402, FB-601): a form on a link is
 // answered by the people the link allows, within its dates and its cap; sending stores everything
 // together and once; special-category answers are held sealed and opened only on purpose.
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { advanceClock, newId } from '#kit'
+import { resetRateLimits } from '#kit/ratelimit'
 import { inContext, person, rows } from '../../../../tests/integration/helpers'
 import { eraseAccount } from '../../../core/server/identity/erasure'
-import { NOV_17, account, definition, offered, question, raw, ready, req, send } from './stage'
+import { NOV_17, account, definition, form, offered, publish, question, raw, ready, req, save, send } from './stage'
 import type { Definition } from '../../shared/engine'
 
 const reader = person(['forms.response.read'], { name: 'Rae Reader' })
@@ -36,9 +37,10 @@ describe('a form on a link', () => {
   it('shows its questions to anyone when open, and asks someone signed out for an address', async () => {
     const { slug } = await offered(simple())
     const signedOut = await req('GET', `/api/forms/open/${slug}`, undefined, null)
-    expect(signedOut.body).toMatchObject({ state: 'open', asksEmail: true, signedIn: false, today: '2026-11-17' })
-    expect(signedOut.body.definition.pages[0].items).toHaveLength(4)
-    expect((await req('GET', `/api/forms/open/${slug}`, undefined, member)).body).toMatchObject({ state: 'open', asksEmail: false, signedIn: true })
+    expect(signedOut.body).toMatchObject({ state: 'open', guest: true, signedIn: false, today: '2026-11-17' })
+    expect(signedOut.body.definition.pages[0].items).toHaveLength(5)
+    expect(signedOut.body.definition.pages[0].items[0]).toEqual({ kind: 'respondent', id: 'respondent' })
+    expect((await req('GET', `/api/forms/open/${slug}`, undefined, member)).body).toMatchObject({ state: 'open', guest: false, signedIn: true })
   })
 
   it('says why it cannot be answered, and refuses a submission all the same', async () => {
@@ -52,7 +54,7 @@ describe('a form on a link', () => {
 
     const members = await offered(simple(), { audience: 'signed_in' })
     expect((await req('GET', `/api/forms/open/${members.slug}`, undefined, null)).body).toMatchObject({ state: 'sign-in', remedy: 'Sign in, then open the form again.' })
-    expect((await send(members.slug, { name: 'Nobody' }, null, { email: 'n@example.org' })).status).toBe(401)
+    expect((await send(members.slug, { name: 'Nobody', respondent: 'n@example.org' }, null)).status).toBe(401)
 
     const paused = await offered(simple(), { status: 'paused' })
     expect((await req('GET', `/api/forms/open/${paused.slug}`, undefined, member)).body.state).toBe('paused')
@@ -135,17 +137,17 @@ describe('sending', () => {
   it('takes an address from someone signed out, and nothing at all on an anonymous form', async () => {
     const named = await offered(simple())
     expect((await send(named.slug, { name: 'Sam' }, null)).body).toMatchObject({ code: 'forms.response.email-needed' })
-    const sent = await send(named.slug, { name: 'Sam' }, null, { email: ' Sam@Example.org ' })
+    const sent = await send(named.slug, { name: 'Sam', respondent: ' Sam@Example.org ' }, null)
     expect((await rows<any>('SELECT person_id, respondent_email FROM forms_responses WHERE id = ?', sent.body.responseId))[0]).toEqual({ person_id: null, respondent_email: 'sam@example.org' })
 
     const anonymous = await offered(simple(), {}, { anonymous: true })
-    const quiet = await send(anonymous.slug, { name: 'Nobody' }, member, { email: 'mo@example.org' })
+    const quiet = await send(anonymous.slug, { name: 'Nobody', respondent: 'mo@example.org' }, member)
     expect((await rows<any>('SELECT person_id, respondent_email, unique_key FROM forms_responses WHERE id = ?', quiet.body.responseId))[0]).toEqual({ person_id: null, respondent_email: null, unique_key: null })
   })
 
   it('with a cap of two, three sent at once store exactly two', async () => {
     const { formId, slug } = await offered(simple(), { responseCap: 2 })
-    const results = await Promise.all([member, other, null].map((who, i) => send(slug, { name: `Person ${i}` }, who, who ? {} : { email: 'third@example.org' })))
+    const results = await Promise.all([member, other, null].map((who, i) => send(slug, { name: `Person ${i}`, ...(who ? {} : { respondent: 'third@example.org' }) }, who)))
     expect(results.map(r => r.status).sort()).toEqual([200, 200, 409])
     expect(await rows('SELECT 1 FROM forms_responses WHERE form_id = ? AND state = ?', formId, 'submitted')).toHaveLength(2)
     expect((await req('GET', `/api/forms/open/${slug}`, undefined, null)).body.state).toBe('full')
@@ -161,8 +163,52 @@ describe('sending', () => {
     expect((await req('GET', `/api/forms/open/${slug}`, undefined, member)).body.state).toBe('answered')
     expect((await send(slug, { name: 'Olu' }, other)).status).toBe(200)
     // Signed out, the address stands for the person.
-    expect((await send(slug, { name: 'Sam' }, null, { email: 'sam@example.org' })).status).toBe(200)
-    expect((await send(slug, { name: 'Sam' }, null, { email: 'SAM@example.org' })).status).toBe(409)
+    expect((await send(slug, { name: 'Sam', respondent: 'sam@example.org' }, null)).status).toBe(200)
+    expect((await send(slug, { name: 'Sam', respondent: 'SAM@example.org' }, null)).status).toBe(409)
+  })
+})
+
+describe('the email address of whoever answers', () => {
+  // The author has put the address on the second page, after the name.
+  const placed = (): Definition => ({ format: 1, pages: [
+    { id: 'page-1', title: 'You', items: [question('name', { required: true, dataClass: 'personal' })] },
+    { id: 'page-2', title: 'Contact', items: [question('phone', { type: 'phone' }), { kind: 'respondent', id: 'who', label: 'Where can we reach you?' }] },
+  ] })
+
+  it('is asked where the author put it, and is the response\'s address, never one of its answers', async () => {
+    const { formId, slug } = await offered(placed())
+    const live = (await req('GET', `/api/forms/open/${slug}`, undefined, null)).body.definition as Definition
+    expect(live.pages.map(p => p.items.map(i => i.id))).toEqual([['name'], ['phone', 'who']])
+    expect((await send(slug, { name: 'Sam' }, null)).body).toMatchObject({ code: 'forms.response.email-needed', fields: { who: 'forms.response.email-needed' } })
+    expect((await send(slug, { name: 'Sam', who: 'not an address' }, null)).body.code).toBe('forms.response.email-needed')
+    const sent = await send(slug, { name: 'Sam', who: ' Sam@Example.org ' }, null)
+    expect(sent.status, JSON.stringify(sent.body)).toBe(200)
+    expect((await rows<any>('SELECT respondent_email FROM forms_responses WHERE id = ?', sent.body.responseId))[0].respondent_email).toBe('sam@example.org')
+    expect((await rows<any>('SELECT question_id FROM forms_answers WHERE response_id = ?', sent.body.responseId)).map(r => r.question_id)).toEqual(['name'])
+    // Somebody signed in is never asked: an address they send for it is dropped.
+    const theirs = await send(slug, { name: 'Mo', who: 'elsewhere@example.org' }, member)
+    expect((await rows<any>('SELECT person_id, respondent_email FROM forms_responses WHERE id = ?', theirs.body.responseId))[0]).toEqual({ person_id: member.accountId, respondent_email: null })
+    expect((await req('GET', `/api/forms/forms/${formId}/responses`, undefined, reader)).body.columns.map((c: any) => c.key)).toEqual(['name', 'phone'])
+  })
+
+  it('cannot be published where a route would take somebody past it', async () => {
+    const formId = await form()
+    const skipping = placed()
+    skipping.pages[0]!.routes = [{ when: { left: { answer: 'name' }, op: 'is', right: { value: 'Skip' } }, to: { ending: 'done' } }]
+    skipping.endings = [{ id: 'done', title: 'Thanks', submits: true }]
+    await req('PATCH', `/api/forms/forms/${formId}`, { retentionDays: 365 })
+    const refused = await publish(formId, skipping)
+    expect(refused.body.code).toBe('forms.publish.problems')
+    const plan = await req('GET', `/api/forms/forms/${formId}/publish`)
+    expect(plan.body.problems).toContainEqual(expect.objectContaining({ code: 'respondent-skipped', at: 'page-1' }))
+  })
+
+  it('comes with the setting: an anonymous form has none, and a form saved before it existed gains it at the top', async () => {
+    const formId = await form()
+    await save(formId, definition(question('name')))
+    expect((await req('GET', `/api/forms/forms/${formId}`)).body.draft.definition.pages[0].items.map((i: any) => i.id)).toEqual(['respondent', 'name'])
+    expect((await req('PATCH', `/api/forms/forms/${formId}`, { anonymous: true })).status).toBe(200)
+    expect((await req('GET', `/api/forms/forms/${formId}`)).body.draft.definition.pages[0].items.map((i: any) => i.id)).toEqual(['name'])
   })
 })
 
@@ -278,6 +324,8 @@ describe('the responses table', () => {
 })
 
 describe('erasing a person', () => {
+  // The file publishes many forms as one author, more than a minute's writes allow.
+  beforeEach(() => resetRateLimits())
   it('treats each answer by its class, unlinks the response and removes working copies', async () => {
     const gone = person([], { name: 'Gil Gone' })
     await account(gone)

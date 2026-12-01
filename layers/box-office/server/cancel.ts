@@ -10,7 +10,7 @@ import { assertTerm, getPerformance, getTerm, notify } from '#modules/core'
 import { balances, defaultTaxCode, postEntries, vatIn, vatRates } from '#modules/finance'
 import type { OwnerEntry } from '#modules/payments'
 import { cancellations } from './db/schema'
-import { liveLines, ORDER, wordsFor, type OrderRow } from './orders'
+import { liveLines, ORDER, sayMoney, wordsFor, type OrderRow } from './orders'
 import { refundOrder } from './refunds'
 import { codedLines, uncoded } from './vat'
 import { dropFee, feeEntries, feeLines } from './fees'
@@ -48,6 +48,8 @@ export interface CancelInput {
    * booking scanned by mistake. Their seat goes back and the line is cancelled; the ticket stays admitted.
    */
   admitted?: boolean
+  /** The refund the screen showed; a different one is refused, quoting both (decision 0004). */
+  expectedRefundMinor?: number
 }
 
 export interface Cancelled {
@@ -174,6 +176,11 @@ async function bookingFeeBack(orderId: string, asked: { whole: boolean, paid: bo
   return back ? { offMinor: minor, backMinor: minor, lineIds: lines.map(l => l.id) } : { offMinor: 0, backMinor: 0, lineIds: [] }
 }
 
+async function assertRefund(currency: string, refundMinor: number, shownMinor: number | undefined): Promise<void> {
+  if (shownMinor === undefined || shownMinor === refundMinor) return
+  refuse('box-office.order.refund-changed', `The refund comes to ${await sayMoney(refundMinor, currency)}, not the ${await sayMoney(shownMinor, currency)} shown.`, { status: 409, remedy: 'Reload the booking and cancel again.' })
+}
+
 /** Cancels lines of a reserved or confirmed order for a member of staff, with any refund. */
 export async function cancelLines(unit: UnitView, orderId: string, input: CancelInput): Promise<Cancelled> {
   const order = await first<OrderRow>(`${ORDER} WHERE id = ?`, orderId)
@@ -212,6 +219,7 @@ export async function cancelLines(unit: UnitView, orderId: string, input: Cancel
   const booking = await bookingFeeBack(order.id, { whole: !kept.length, paid, input })
   const refundMinor = (paid && input.refund !== 'none' ? chosenMinor - feeMinor : 0) + booking.backMinor
   const totalMinor = order.total_minor - chosenMinor - booking.offMinor
+  await assertRefund(order.currency, refundMinor, input.expectedRefundMinor)
   const at = nowMs()
 
   let refund: Cancelled['refund'] = null

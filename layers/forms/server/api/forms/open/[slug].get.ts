@@ -4,9 +4,8 @@
 import { getRouterParam } from 'h3'
 import { aboutOf, placeIn, placeOf } from '../../../slots'
 import { defineRoute, nowMs, refuse, today } from '#kit'
-import { getFormBySlug, getVersion, movedFrom } from '../../../forms'
+import { answeredDefinition, asksWho, getFormBySlug, getVersion, movedFrom } from '../../../forms'
 import { REASONS, draftOf, shut } from '../../../responses'
-import type { Definition } from '../../../../shared/engine'
 import { publicDefinition, withoutWorkflow } from '../../../../shared/engine'
 
 export default defineRoute({ public: true, rateLimit: 'default' }, async (event, { actor }) => {
@@ -23,16 +22,16 @@ export default defineRoute({ public: true, rateLimit: 'default' }, async (event,
   const about = await aboutOf({ placementId: link.id, subjectType: link.subjectType, subjectId: link.subjectId })
   const head = { about, formId: form.id, slug: form.slug, title: form.title, anonymous: form.anonymous, signedIn: !!actor.accountId, opensAt: link.opensAt, closesAt: link.closesAt }
   const why = await shut(form, link, actor, nowMs())
-  if (why) return { ...head, state: why, ...REASONS[why], definition: null, draft: null, today: null, asksEmail: false }
+  if (why) return { ...head, state: why, ...REASONS[why], definition: null, draft: null, today: null, guest: false }
 
   const draft = await draftOf(link, actor)
   return {
     ...head,
     state: 'open' as const,
-    definition: publicDefinition(withoutWorkflow(JSON.parse(version.definition) as Definition)),
+    definition: publicDefinition(withoutWorkflow(answeredDefinition(form, version.definition))),
     today: await today(),
-    // Somebody not signed in says who they are by an address, unless the form keeps nobody's name.
-    asksEmail: !form.anonymous && !actor.accountId,
+    // Somebody not signed in says who they are by an address (the respondent item), unless the form keeps nobody's name.
+    guest: asksWho(form) && !actor.accountId,
     draft: draft ? { responseId: draft.response.id, answers: draft.answers, pageId: draft.pageId } : null,
   }
 })
