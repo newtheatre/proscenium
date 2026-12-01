@@ -101,4 +101,26 @@ describe('challenging a result (EL-25)', () => {
     expect((await answer({ answer: 'recount', reason: 'Counting again.' })).body).toEqual({ changed: true })
     expect(await rows('SELECT state FROM elections_results WHERE contest_id = ? ORDER BY state', e.contest)).toEqual([{ state: 'provisional' }, { state: 'void' }])
   })
+
+  it('holds the election declared for a fresh window after a result is set aside with nothing in its place, so a recount can still come (E2)', async () => {
+    await challenge(e.loser)
+    at(DECLARED + 47 * HOUR)
+    expect((await answer({ answer: 'void', reason: 'The ballot box was left open overnight.' })).status).toBe(200)
+    at(DECLARED + 48 * HOUR + 60_000)
+    await run()
+    expect(await rows('SELECT state FROM elections_elections WHERE id = ?', e.id)).toEqual([{ state: 'declared' }])
+    expect((await answer({ answer: 'recount', reason: 'Counting again.' })).body).toEqual({ changed: true })
+    at(DECLARED + 96 * HOUR + 60_000)
+    await run()
+    expect(await rows('SELECT state FROM elections_elections WHERE id = ?', e.id)).toEqual([{ state: 'final' }])
+  })
+
+  it('makes the election final without a set-aside result once the fresh window passes with no recount (E2)', async () => {
+    await challenge(e.loser)
+    at(DECLARED + 47 * HOUR)
+    await answer({ answer: 'void', reason: 'The ballot box was left open overnight.' })
+    at(DECLARED + 47 * HOUR + 48 * HOUR + 60_000)
+    await run()
+    expect(await rows('SELECT state FROM elections_elections WHERE id = ?', e.id)).toEqual([{ state: 'final' }])
+  })
 })

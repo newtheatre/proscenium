@@ -1,10 +1,12 @@
 // Paying approved claims (BC-29 to BC-32). Payments records the money out; its disbursement handler,
 // here, clears claims payable and raises what is paid, never past what was approved. A claim fully
 // paid is marked paid and its claimant told; a reversed payment puts it back to approved.
+import { z } from 'zod'
 import { all, can, localDate, nowMs, refuse, useContext, type Actor, type UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
+import { enabledModules } from '#kit/modules-store'
 import { accountLabel } from '#modules/core'
-import { toCsv } from '#modules/finance'
+import { postEntries, toCsv } from '#modules/finance'
 import { getClaim, isClaimant, logEvent } from './claims'
 import { tellClaimant } from './claim-decisions'
 import { closeIfSettled } from './award-claims'
@@ -35,6 +37,47 @@ export async function settlePart(unit: UnitView, part: Part) {
   if (full) await tellClaimant(unit, claim!, { decision: 'paid', amountMinor: claim!.approvedMinor ?? 0, note: 'The money is on its way by the route you chose.' })
   if (full) await closeIfSettled(unit, claim!)
   return [{ account: { key: 'budgets.claims-payable' }, amountMinor: part.amountMinor }]
+}
+
+export const paidOutsideInput = z.object({
+  claims: z.array(z.string().min(1)).min(1).max(50), // not-policy: one screen's choice
+  paidOn: z.iso.date(),
+  reference: z.string().trim().max(40).nullable().optional(), // not-policy: as long as a bank's reference field
+})
+
+/**
+ * Ruling 8: while Payments is off, whoever pays claims marks approved claims paid outside the app, each
+ * for what is still owed. Claims payable is cleared against Budgets' account for money paid elsewhere.
+ */
+export async function markPaidOutside(unit: UnitView, actor: Actor, input: z.infer<typeof paidOutsideInput>): Promise<void> {
+  if ((await enabledModules()).has('payments'))
+    refuse('budgets.claim.payments-on', 'Payments is on, so a claim is paid by recording the payment there.', { status: 409, remedy: 'Use Record payment instead.' })
+  if (input.paidOn > await localDate(nowMs())) refuse('budgets.claim.paid-future', 'A payment is recorded once it has been made.', { status: 422, fields: { paidOn: 'budgets.claim.paid-future' } })
+  const at = nowMs()
+  for (const id of new Set(input.claims)) {
+    const claim = await getClaim(id)
+    if (!claim) refuse('core.not-found', 'There is no such claim.', { status: 404 })
+    if (await isClaimant(claim!, actor)) refuse('budgets.claim.own', 'This is your own claim, so someone else records paying it.', { status: 403 })
+    const owed = (claim!.approvedMinor ?? 0) - claim!.paidMinor
+    if (claim!.state !== 'approved' || owed <= 0) refuse(overpaid.code, overpaid.reason, { status: 409 })
+    unit.add({
+      sql: "UPDATE budgets_claims SET paid_minor = approved_minor, state = 'paid', version = version + 1, updated_at = ? WHERE id = ? AND state = 'approved' AND paid_minor = ?",
+      params: [at, claim!.id, claim!.paidMinor],
+    }).expect(1, overpaid)
+    await postEntries(unit, {
+      key: `budgets:claim:${claim!.id}:paid-outside:${claim!.paidMinor}`,
+      source: { module: 'budgets', type: 'budgets.claim', id: claim!.id },
+      kind: 'transfer',
+      purpose: 'disbursement',
+      occurredAt: Date.parse(`${input.paidOn}T12:00:00Z`), // not-policy: noon UTC falls on that date in any zone
+      currency: claim!.currency,
+      entries: [{ account: { key: 'budgets.claims-payable' }, amountMinor: owed }, { account: { key: 'budgets.paid-outside' }, amountMinor: -owed }],
+    })
+    logEvent(unit, claim!.id, { action: 'paid', by: actor.accountId ?? null, at, amountMinor: owed, note: input.reference || null })
+    unit.audit({ action: 'state', record: ['budgets.claim', claim!.id], detail: { from: 'approved', to: 'paid', outside: true } })
+    await tellClaimant(unit, claim!, { decision: 'paid', amountMinor: claim!.approvedMinor ?? 0, note: 'The theatre has paid this claim.' })
+    await closeIfSettled(unit, claim!)
+  }
 }
 
 /** BC-31: a payment reversed (a bounced transfer) lowers what is paid; a paid claim is approved again. */

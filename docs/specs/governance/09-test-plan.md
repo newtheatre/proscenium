@@ -100,6 +100,7 @@ Erasure of a holder (listing anonymised, bio redacted, photo deleted, notes reda
 | `action-follows-post` | Integration | A post-owned action shows for the new holder the day their term starts and not for the old |
 | `action-reminder-once` | Integration | The reminder is sent once at `actions.reminder` before the due date, using the settable clock |
 | `action-orphan-flagged` | Integration | A person-owned action whose owner leaves every post of the body shows "Needs a new owner" and is not moved |
+| `holders-unmet-by-viewer` | Integration | The health count of holders no longer meeting a requirement leaves out holders the person looking may not ask about, rather than counting them unmet |
 
 A journey for meetings runs on CI: a manager creates a meeting from Find a time, sends the agenda, a holder sends apologies, the manager records attendance and marks it held, an action is raised, and the minutes are approved at the next meeting.
 
