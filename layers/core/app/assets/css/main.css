@@ -140,8 +140,14 @@
     --ui-info: var(--ui-color-info-800);
   }
   body { background: #fff; }
-  /* A page drawn in PrintSheet heads itself, so the console's bar and toolbar stay off the paper. */
-  html:has(.print-sheet) .print-frame-head { display: none; }
+  /* A page drawn in PrintSheet prints the sheet alone: the shell's header, banners, toasts and
+     anything else that neither holds the sheet nor sits in it stay off the paper. */
+  html:has(.print-sheet) body :not(.print-sheet, .print-sheet *, :has(.print-sheet)) { display: none !important; }
+}
+
+/* QrCode's size when its page names none: a width class on it always wins. */
+@layer components {
+  :where(.qr-code) { width: 14rem; }
 }
 
 /* A4 for every printout; a sheet names a landscape page or a labels page (narrow margins, no foot).
