@@ -10,9 +10,10 @@ interface Person {
   accountId: string
   name: string
   state: string
-  // For someone who runs the rota only (FH-56, FH-57).
+  // For someone who runs the rota only (FH-56 to FH-58).
   underEighteen?: true
   lateFinish?: string
+  alcohol?: true
 }
 interface Shift {
   id: string
@@ -296,6 +297,11 @@ const shiftName = (s: Shift) => s.title ? `${s.dutyName}: ${s.title}` : s.dutyNa
                       v-if="p.underEighteen"
                       tone="warning"
                       :label="t('front-of-house.rota.under-18')"
+                    />
+                    <StatusBadge
+                      v-if="p.alcohol"
+                      tone="warning"
+                      :label="t('front-of-house.rota.under-18-alcohol')"
                     />
                     <StatusBadge
                       v-if="p.lateFinish"

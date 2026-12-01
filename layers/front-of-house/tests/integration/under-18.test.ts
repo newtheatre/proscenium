@@ -1,5 +1,5 @@
-// Under 18s on the rota (FH-56, FH-57; ruling R3-25): the performance rota marks a person under 18 on
-// the shift's date for whoever runs it, and warns of a late finish once the latest finish is set.
+// Under 18s on the rota (FH-56 to FH-58; ruling R3-25): the performance rota marks a person under 18
+// for whoever runs it, and warns of a late finish and of a duty that sells alcohol.
 import { beforeAll, describe, expect, it } from 'vitest'
 import { env, person, setModule } from '../../../../tests/integration/helpers'
 import { duty, manager, performance, ready, req, setting, shift } from './stage'
@@ -14,7 +14,7 @@ async function volunteerAged(name: string, turns18On?: string) {
   return who
 }
 
-describe('under 18s on the performance rota (FH-56, FH-57)', () => {
+describe('under 18s on the performance rota (FH-56 to FH-58)', () => {
   it('marks them for whoever runs the rota, warns of a late finish once it is set, and shows a volunteer neither', async () => {
     await setModule('front-of-house', true)
     const p = await performance()
@@ -41,5 +41,17 @@ describe('under 18s on the performance rota (FH-56, FH-57)', () => {
     expect(JSON.stringify(seen)).not.toContain('underEighteen')
     const own = await req('GET', `/api/front-of-house/shifts/${id}`, undefined, young)
     expect(JSON.stringify(own.body)).not.toMatch(/underEighteen|lateFinish/)
+  })
+  it('warns of an under 18 on a duty that sells alcohol, and not of an adult (FH-58)', async () => {
+    const p = await performance()
+    const bar = await duty('Bar', { sellsAlcohol: true })
+    expect((await req('GET', '/api/front-of-house/duties')).body.duties.find((d: { id: string }) => d.id === bar)).toMatchObject({ sellsAlcohol: true })
+    const id = await shift(p.id, bar, 3)
+    const young = await volunteerAged('Lou Young', '2040-01-01')
+    const adult = await volunteerAged('Bea Adult')
+    for (const who of [young, adult]) expect((await req('POST', `/api/front-of-house/shifts/${id}/sign-up`, {}, who)).status).toBe(200)
+    const people = (await req('GET', `/api/front-of-house/performances/${p.id}/rota`)).body.shifts[0].people as { accountId: string, alcohol?: boolean }[]
+    expect(people.find(x => x.accountId === young.accountId)).toMatchObject({ underEighteen: true, alcohol: true })
+    expect(people.find(x => x.accountId === adult.accountId)!.alcohol).toBeUndefined()
   })
 })
