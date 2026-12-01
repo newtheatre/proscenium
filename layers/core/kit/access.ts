@@ -174,7 +174,7 @@ export async function can(actor: Actor, ability: AbilityName | 'signed-in', reco
       if (!fact || !(await isEnabled(fact.module))) continue
       // Through an implying ability, or to show the way, a fact held on any record will do; it is found from its holders.
       const anyRecord = !record && fact.decl.on && (options.anyRecord || abilities.some(a => implying.has(a)))
-      if ((await holdsFact(factName, actor, record)) || (anyRecord && actor.accountId && (await factHolders(factName))?.includes(actor.accountId))) {
+      if ((await holdsFactOnce(factName, actor, record)) || (anyRecord && actor.accountId && (await factHoldersOnce(factName))?.includes(actor.accountId))) {
         by = `fact:${factName}`
         break
       }
@@ -187,7 +187,7 @@ export async function can(actor: Actor, ability: AbilityName | 'signed-in', reco
       if (!pinned.abilities.some(a => granting.has(a))) continue
       const fact = registry.facts.get(pinned.fact)
       if (!fact?.decl.pin || !fact.decl.on || !(await isEnabled(fact.module))) continue
-      if (await holdsFact(pinned.fact, actor, { type: fact.decl.on, id: pinned.record })) {
+      if (await holdsFactOnce(pinned.fact, actor, { type: fact.decl.on, id: pinned.record })) {
         by = `fact:${pinned.fact}:${pinned.record}`
         break
       }
@@ -248,6 +248,17 @@ export async function factHolders(name: string, record?: Ref | readonly [string,
   const r = Array.isArray(record) ? { type: record[0], id: record[1] } : record as Ref | undefined
   return resolver.holders(r)
 }
+
+// A menu asks about dozens of abilities that share a few facts, so a request asks each fact once.
+function once<T>(key: string, make: () => Promise<T>): Promise<T> {
+  const cache = currentContext()?.cache
+  if (!cache) return make()
+  return (cache[key] as Promise<T> | undefined) ?? (cache[key] = make()) as Promise<T>
+}
+
+const holdsFactOnce = (name: string, actor: Actor, record?: Ref) =>
+  actor.facts ? holdsFact(name, actor, record) : once(`can:fact:${name}:${actor.accountId ?? ''}:${record?.type ?? ''}:${record?.id ?? ''}`, () => holdsFact(name, actor, record))
+const factHoldersOnce = (name: string) => once(`can:holders:${name}`, () => factHolders(name))
 
 async function holdsFact(name: string, actor: Actor, record?: Ref): Promise<boolean> {
   if (actor.facts) return actor.facts.includes(name)
