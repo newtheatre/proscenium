@@ -46,7 +46,10 @@ export const priceInput = z.object({
 export const priceListInput = z.object({ name, restricted: z.boolean().optional(), fallsBack: z.boolean().optional() }).strict()
 export const priceListPatch = priceListInput.partial().extend({ active: z.boolean().optional() }).strict()
 
-export const outletInput = z.object({ name, kind: z.enum(OUTLET_KINDS), priceListId: id.nullable().optional(), spaceId: id.nullable().optional(), stockLocationId: id.nullable().optional(), tillLayout: z.enum(TILL_LAYOUTS).optional() }).strict()
+/** A requirement reference from the kit's picker, `<source>:<id>`, which the bar never reads inside (BAR-23). */
+const requirementRef = z.string().trim().regex(/^[a-z][a-z0-9.-]*:.+$/).max(200) // not-policy: a reference's shape and bound
+
+export const outletInput = z.object({ name, kind: z.enum(OUTLET_KINDS), priceListId: id.nullable().optional(), spaceId: id.nullable().optional(), stockLocationId: id.nullable().optional(), tillLayout: z.enum(TILL_LAYOUTS).optional(), selfService: z.boolean().optional(), sellRequirement: requirementRef.nullable().optional() }).strict()
 export const outletPatch = outletInput.partial().extend({ active: z.boolean().optional() }).strict()
 
 // The sizes pinned to the front of an outlet's till, in order. Replaces the whole set.
@@ -110,5 +113,11 @@ export const setupInput = z.object({
 }).strict().superRefine((v, ctx) => uniqueSizes(v.sizes, ctx))
 export type SetupInput = z.infer<typeof setupInput>
 
-/** Opening a floating bar tab under a name at an outlet (BAR-24). */
-export const openTabInput = z.object({ outletId: id, name }).strict()
+/** Where a floating tab's receipt goes (BAR-28): typed by staff, never taken as a verified address. */
+export const receiptEmail = z.string().trim().max(254).pipe(z.email()) // not-policy: the longest address mail allows
+
+/** Opening a floating bar tab under a name at an outlet (BAR-24), with an address for its receipt. */
+export const openTabInput = z.object({ outletId: id, name, email: receiptEmail.optional() }).strict()
+
+/** A staff tab for a person picked with the core's person picker, opened if they have none. */
+export const staffTabInput = z.object({ accountId: id }).strict()

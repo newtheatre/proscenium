@@ -1,7 +1,7 @@
 <!-- One verification list (MEM-20, MEM-57; V18, V19). A strip of facts says what it holds; Load file
      and Add entry sit at the top and open a window each, with Remove an entry and Delete in the
-     menu; the page itself checks one entry and keeps the list's details. Nothing here shows the
-     list itself. -->
+     menu; the page itself checks one entry, finds entries by name and keeps the list's details.
+     Nothing here shows the list itself. -->
 <script setup lang="ts">
 import { z } from 'zod'
 
@@ -269,6 +269,11 @@ const membershipListRemoveForm = useFormRef('membershipListRemoveForm')
             :description="checkedDescription"
           />
         </PageSection>
+
+        <MembershipListNameSearch
+          :base="base"
+          @removed="refresh()"
+        />
 
         <PageSection :title="t('membership.screens.list.details')">
           <UForm
