@@ -39,6 +39,7 @@ Pure functions, no database.
 | State moves | Every pair of states for items, loans, lines, faults and disposals: the allowed moves succeed, every other pair is refused |
 | Shaping | The members' catalogue never carries value, serial or owner; a loan view without the ability never carries contact details |
 | Labels | Each size fits its sheet; a long name is cut, never wrapped over the QR code |
+| Dropping a location | Onto another location goes inside it, onto the top level makes it a store; onto itself or a place inside it, deeper than four levels, or where it already is, is refused (INV-07, I5) |
 
 ## Integration tests
 
