@@ -1,5 +1,6 @@
 // A production's works for the console (C3, FE-10): the list and every change to it, each change
 // read back at once. A refused change is shown as a toast; the forms show their own.
+import { WORK_MOVES } from '../../shared/works'
 import type { ExhibitionSettings, Work, WorkFields, WorksView, WorkState } from '../../shared/works'
 
 export async function useFestivalWorks(productionId: string) {
@@ -12,12 +13,18 @@ export async function useFestivalWorks(productionId: string) {
   const { data, status, error, refresh } = await useAPI<WorksView>(`${base}/works`, { key: `festival:works:${productionId}` })
   const busy = ref(false)
 
-  async function run(fn: () => Promise<unknown>, done?: string): Promise<boolean> {
+  const { offer } = useUndo()
+  const { confirm } = useConfirm()
+
+  async function run(fn: () => Promise<unknown>, done?: string, undo?: () => Promise<unknown>): Promise<boolean> {
     busy.value = true
     try {
       await fn()
       await refresh()
-      if (done) toast.add({ title: done })
+      if (done) offer(done, undo && (async () => {
+        await undo()
+        await refresh()
+      }))
       return true
     }
     catch (e) {
@@ -33,8 +40,13 @@ export async function useFestivalWorks(productionId: string) {
   const work = (id: string) => `/api/festival/works/${encodeURIComponent(id)}`
   const add = (fields: WorkFields, key: string) => $api<{ workId: string }>(`${base}/works`, { method: 'POST', body: fields, headers: { 'idempotency-key': key } })
   const update = (id: string, fields: Partial<WorkFields>, key: string) => $api(work(id), { method: 'PATCH', body: fields, headers: { 'idempotency-key': key } })
-  const move = (w: Work, to: WorkState) => run(() => $api(`${work(w.id)}/state`, { method: 'POST', body: { to } }), t(`festival.works.moved.${to}`, { title: w.title }))
-  const remove = (w: Work) => run(() => $api(work(w.id), { method: 'DELETE' }), t('festival.works.deleted', { title: w.title }))
+  const moveTo = (w: Work, to: WorkState) => $api(`${work(w.id)}/state`, { method: 'POST', body: { to } })
+  /** Withdrawing and showing again undo each other; a first showing cannot go back to draft. */
+  const move = (w: Work, to: WorkState) => run(() => moveTo(w, to), t(`festival.works.moved.${to}`, { title: w.title }), WORK_MOVES[to].includes(w.state) ? () => moveTo(w, w.state) : undefined)
+  async function remove(w: Work) {
+    if (!await confirm({ verb: t('festival.works.delete'), thing: t('festival.works.the-work', { title: w.title }), consequence: t('festival.works.delete-consequence'), button: t('festival.works.delete-button') })) return false
+    return run(() => $api(work(w.id), { method: 'DELETE' }), t('festival.works.deleted', { title: w.title }))
+  }
   const saveExhibition = (s: ExhibitionSettings, key: string) => $api(`${base}/exhibition`, { method: 'PUT', body: s, headers: { 'idempotency-key': key } })
 
   /** Moves a work to a place in the list and saves the whole order. */
