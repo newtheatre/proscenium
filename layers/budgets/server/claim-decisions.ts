@@ -253,9 +253,14 @@ function releaseAward(unit: UnitView, claim: Claim, at: number): void {
   unit.audit({ action: 'update', record: ['budgets.award', claim.awardId!], detail: { releasedMinor: claim.approvedMinor ?? 0, claimId: claim.id } })
 }
 
-/** BC-27: an approved claim fulfils the request it names, up to the request's amount. */
+/** BC-27: an approved claim fulfils the request it names, up to the request's amount, and keeps what it added. */
 function fulfil(unit: UnitView, claim: Claim, amountMinor: number, at: number): void {
   if (!claim.requestId) return
+  unit.add({
+    sql: `UPDATE budgets_claims SET fulfilled_minor = coalesce((SELECT max(0, min(?1, r.amount_minor - r.fulfilled_minor)) FROM budgets_spending_requests r
+            WHERE r.id = ?2 AND r.state = 'approved'), 0) WHERE id = ?3`, // not-policy: numbered parameters
+    params: [amountMinor, claim.requestId, claim.id],
+  })
   unit.add({
     sql: `UPDATE budgets_spending_requests SET fulfilled_minor = min(amount_minor, fulfilled_minor + ?1),
             state = CASE WHEN fulfilled_minor + ?1 >= amount_minor THEN 'fulfilled' ELSE state END, updated_at = ?2
@@ -312,9 +317,11 @@ export async function voidClaim(unit: UnitView, actor: Actor, claim: Claim, inpu
   }).expect(1, changed())
   if (claim.awardId) releaseAward(unit, claim, at)
   if (claim.requestId) {
+    // Budgets 3: only what this claim fulfilled comes off, so other claims on the request still count.
     unit.add({
-      sql: 'UPDATE budgets_spending_requests SET fulfilled_minor = max(0, fulfilled_minor - ?1), state = CASE WHEN state = \'fulfilled\' THEN \'approved\' ELSE state END, updated_at = ?2 WHERE id = ?3', // not-policy: numbered parameters
-      params: [claim.approvedMinor ?? 0, at, claim.requestId],
+      sql: `UPDATE budgets_spending_requests SET fulfilled_minor = max(0, fulfilled_minor - ?1),
+              state = CASE WHEN state = 'fulfilled' AND ?1 > 0 THEN 'approved' ELSE state END, updated_at = ?2 WHERE id = ?3`, // not-policy: numbered parameters
+      params: [claim.fulfilledMinor, at, claim.requestId],
     })
   }
   logEvent(unit, claim.id, { action: 'voided', by: actor.accountId ?? null, at, note: input.note, postingId })
