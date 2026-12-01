@@ -100,7 +100,7 @@ export const settings = defineSettings('core', {
   'measures.read-budget': setting.duration({ default: '10s', min: '2s', max: '60s', change }),
 
   'access.fresh-within': setting.duration({ default: '10m', min: '1m', max: '1d', change }),
-  'idempotency.keep-for': setting.duration({ default: '48h', min: '1h', max: '7d', change }),
+  'idempotency.keep-for': setting.duration({ default: '48h', min: '1h', max: '7d', change, audience: 'public' }),
 
   // Allowances for each rate-limit class (F-36). The figures are the specification's proposals.
   'rate-limits.default': setting.rate({ default: { count: 600, per: '1m' }, change, onChange: 'confirm' }),
