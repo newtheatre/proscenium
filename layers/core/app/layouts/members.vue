@@ -23,6 +23,7 @@ const top = computed<NavigationMenuItem[]>(() => sections.value.map(i => ({ labe
 <template>
   <div>
     <SkipLink />
+    <OnShiftBar />
     <!-- No menu button: the header has no drawer of its own, and the bar along the bottom moves between places. -->
     <UHeader
       :title="name"

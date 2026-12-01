@@ -86,6 +86,7 @@ beforeEach(() => {
   setClock(NOV_21)
   world.answers.clear()
   world.refundAnswer = { state: 'succeeded' }
+  world.duringRefund = undefined
 })
 
 describe('an unanswered payment the till gave up on', () => {
@@ -163,6 +164,22 @@ describe('a payment being returned', () => {
     const refused = await call(handle, 'POST', `/api/payments/refunds/${refund!.id}/keep`, { actor: manager(), body: {} })
     expect(refused.status).toBe(409)
     expect(await refused.json()).toMatchObject({ code: 'payments.keep.returned' })
+  })
+
+  it('is refused while its refund is with the provider, so it is never both kept and sent back', async () => {
+    const { intentId, attemptId, orderId } = await takenAfterAll(700)
+    await call(handle, 'POST', `/api/payments/attempts/${attemptId}/reconcile`, { actor: manager(), body: { outcome: 'succeeded' } })
+    const [refund] = await refundsOf(intentId)
+    let keptMeanwhile: Response | undefined
+    world.duringRefund = async () => {
+      keptMeanwhile = await call(handle, 'POST', `/api/payments/refunds/${refund!.id}/keep`, { actor: manager(), body: {} })
+    }
+    await deliver()
+    expect(keptMeanwhile!.status).toBe(409)
+    expect(await keptMeanwhile!.json()).toMatchObject({ code: 'payments.keep.returned' })
+    expect(await refundsOf(intentId)).toEqual([expect.objectContaining({ state: 'succeeded' })])
+    expect(await state('tickets_orders', orderId)).not.toBe('kept')
+    expect(await entriesOf(`payments:intent:${intentId}:kept`)).toEqual([])
   })
 
   it('is refused, changing nothing, when the order was paid another way since', async () => {

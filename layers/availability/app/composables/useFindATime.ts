@@ -111,3 +111,5 @@ export async function useFindATime() {
 
   return { options, choices, found, refusal, searching, search, toggleMust, shown, first, move, at, counts, mustFails, takenAt, lateAt, when, picked, isPicked, pick }
 }
+
+export type FindATime = Awaited<ReturnType<typeof useFindATime>>

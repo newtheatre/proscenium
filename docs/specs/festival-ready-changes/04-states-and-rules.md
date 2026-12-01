@@ -30,6 +30,7 @@ The chart shows the moves in the table above; the guards on each move are in the
 - **DI4.** Everything keyed to a performance works unchanged: Box office may sell or reserve timed-entry tickets for it, Front of house may rota it, the door counts it. What changes is wording: public pages say "Open 10:00 to 17:00", never "Starts 10:00"; booking emails say "Come any time between".
 - **DI5.** The calendar feed (C-44) writes a drop-in as an event spanning its hours, marked transparent so it does not block a subscriber's diary.
 - **DI6.** `listing-grace` does not apply to a drop-in: it stays on what's on until it closes.
+- **DI7.** A timed performance can be scheduled, or reinstated, only before it starts; a drop-in until it closes, so a pop-up added during the day can still go up (ruling R5, 1 December 2026).
 
 ## Line-ups and credits for one performance
 
@@ -136,7 +137,7 @@ A general OpenID Connect provider follows the same path, keyed by issuer and sub
 
 ## Calendar feed
 
-- **CF1.** Each account has one feed token. Only a keyed hash of it is stored; Reset raises the generation, so the old address stops working at once. The address shows only the holder's own events.
+- **CF1.** Each account has one feed token. Only a keyed hash of it is stored; Reset raises the generation, so the old address stops working at once. The address shows only the holder's own events. A merge leaves each account's token where it is, so both addresses keep working and the survivor's is the one shown; Reset ends both.
 - **CF2.** The feed address needs no sign-in, answers private and no-store, and is rate limited like other token addresses. An unknown or reset token answers not found, never an empty calendar.
 - **CF3.** Every UID ends in the site marker: the site's host when the feed is first served, kept in core's configuration so a later change of domain does not change any UID. Availability drops imported events whose UID ends in it.
 - **CF4.** Titles and locations are public-safe: a duty, call or meeting name and a venue, never another person's name, a reason, a note or anything classed personal.

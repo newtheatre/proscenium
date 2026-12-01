@@ -336,3 +336,15 @@ From the documentation correctness pass. The specs (Training records and this on
 - **Withdrawn, and named in the specs only as withdrawn:** the form slot `training.knowledge-check`, the outcome action `training.sign-off-step`, the table `training_competency_courses` (replaced by routes) and the setting `training.lessons.video-hosts` (core's `core.video.player-hosts` instead).
 - **Not built.** The job `training.build-export`: the K5 and K7 exports are built in the request (`GET /api/training/console/records/export`, `GET /api/training/console/matrix/export`), as other modules' exports are. The task `training.send-digest` and the notice `training.weekly-digest` (TR-26, later): `training.records.digest` is declared but nothing reads it. The notice `training.attendance-overdue`: sessions left unmarked are the console count `training.sessions-unmarked` and the Sessions home card instead. The vocabulary `training.course-category` and the file slot `training.step-material`: their columns (`category_term_id`, `material_file_id`) are stored as sent, but no screen offers either. The form slot for questions at sign-up (`training.session-signup`, TR-33, later). The guard `core.delete-guard` on a space with a published future session.
 - **Stories with no id cited before:** TR-16 (warned before training lapses) is built in `server/lapsing.ts` and the daily `training.sweep-records`, with the notices `training.record-expiring` and `training.record-lapsed`, the members' home card `training.lapsing` and the count `training.lapsing-soon`; a verdict reads the record's dates, so a lapse holds whether or not the task ran. TR-24 (who holds what) is K5, `GET /api/training/console/records` and its export, with K6 as the Training tab on a person's account (`training.account`). TR-27 was withdrawn (TR-42 to TR-45 replace it), TR-28 is built as TR-49 (above), and TR-30 is a later story: this spec changes what it will offer, not its release.
+
+## Review corrections (1 December 2026)
+
+- **Evidence files (T2).** Uploading an evidence file now goes through core's `stageUpload`, as other
+  modules' personal uploads do, rather than a copy of it. Sending evidence with a file checks that the
+  sender uploaded that file, under the evidence id given; evidence sent with no file always gets a new
+  id, whatever id the request carries.
+- **One piece waiting (T3).** "Already waiting to be checked" is now the predicate on the insert, so
+  two pieces sent at once for one step leave one, and the other is refused with
+  `training.evidence.waiting`.
+- **The queue (T4)** reads each piece's person and course in the one statement and each distinct step
+  once, instead of three reads a row.

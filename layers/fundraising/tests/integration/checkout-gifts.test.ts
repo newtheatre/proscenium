@@ -104,6 +104,24 @@ describe('FR-14: a gift chosen at checkout', () => {
     expect(await rows("SELECT 1 FROM core_audit WHERE record_type = 'fundraising.donation' AND record_id = ? AND action = 'create'", gift!.id)).toHaveLength(1)
   })
 
+  it('covers the buyer\'s earlier gifts too, with an enduring declaration made at checkout (G1, G6)', async () => {
+    const before = buyer
+    buyer = newId('acc')
+    await env.DB.prepare("INSERT INTO core_accounts (id, name, origin, created_at) VALUES (?, 'Mary Somerville', 'self', ?)").bind(buyer, NOV_29).run()
+    try {
+      const first = await checkout(1000, [{ extra: 'fundraising', input: { amountMinor: 300 } }])
+      await pay(first.intentId)
+      const [earlier] = await gifts(first.orderId)
+      expect(earlier).toMatchObject({ state: 'received', gift_aid: 'ineligible' })
+      const giftAid = { firstName: 'Mary', lastName: 'Somerville', house: '3', postcode: 'NG7 2RD', scope: 'enduring', wordingVersion: version }
+      await checkout(1000, [{ extra: 'fundraising', input: { amountMinor: 300, giftAid } }])
+      expect((await rows('SELECT gift_aid FROM fundraising_donations WHERE id = ?', earlier!.id))).toEqual([{ gift_aid: 'eligible' }])
+    }
+    finally {
+      buyer = before
+    }
+  })
+
   it('adds no part for an empty card, takes a round-up below the smallest gift, and refuses other small amounts', async () => {
     const empty = await checkout(2500, [{ extra: 'fundraising', input: null }])
     expect(empty.amountMinor).toBe(2500)

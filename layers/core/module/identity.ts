@@ -103,6 +103,8 @@ const DOMAIN = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/
 
 export const identitySettingRules: SettingRule[] = [
   { id: 'idle-within-lifetime', check: s => s['sessions.idle-limit'] <= s['sessions.lifetime'] },
+  // I1: the privacy page promises removals once armed, and no sweep performs them until ID-36.
+  { id: 'retention-sweeps-later', check: s => s['retention.armed'] !== true },
   { id: 'managed-domains-need-provider', check: s => (!s['sign-in.managed-domains'].length || s['sign-in.google']) && (!s['sign-in.microsoft-managed-domains'].length || s['sign-in.microsoft']) && (!s['sign-in.oidc-managed-domains'].length || s['sign-in.oidc']) },
   // MS4: an address signs in through one provider only.
   { id: 'managed-domain-one-provider', check: (s) => {

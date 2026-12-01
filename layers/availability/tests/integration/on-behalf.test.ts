@@ -1,5 +1,5 @@
 // On someone's behalf, who can see me, and retention (AV-20, AV-21, AV-23): T-AV-26, T-AV-27, T-AV-30.
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { changeSetting, createUnit, newId, setClock, type Actor, type UnitView } from '#kit'
 import { resetRateLimits } from '#kit/ratelimit'
 import { call, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
@@ -8,6 +8,8 @@ import addFor from '../../server/api/availability/on-behalf/index.post'
 import listFor from '../../server/api/availability/on-behalf/index.get'
 import dropFor from '../../server/api/availability/on-behalf/[id].delete'
 import dropOwn from '../../server/api/availability/exceptions/[id].delete'
+import restoreOwn from '../../server/api/availability/exceptions/restore.post'
+import restoreFor from '../../server/api/availability/on-behalf/restore.post'
 import newException from '../../server/api/availability/exceptions/index.post'
 import privacy from '../../server/api/availability/privacy.get'
 import { openRequest, closeRequest, sweepRequests } from '../../server/requests'
@@ -19,6 +21,8 @@ const app = server({
   'DELETE /api/availability/on-behalf/:id': dropFor,
   'POST /api/availability/exceptions': newException,
   'DELETE /api/availability/exceptions/:id': dropOwn,
+  'POST /api/availability/exceptions/restore': restoreOwn,
+  'POST /api/availability/on-behalf/restore': restoreFor,
   'GET /api/availability/privacy': privacy,
 })
 
@@ -126,5 +130,55 @@ describe('retention (T-AV-30)', () => {
     await run(sweepRequests)
     expect(await rows('SELECT count(*) AS n FROM availability_requests WHERE id = ?', requestId)).toEqual([{ n: 0 }])
     expect(await rows('SELECT count(*) AS n FROM availability_request_people WHERE request_id = ?', requestId)).toEqual([{ n: 0 }])
+  })
+})
+
+describe('removing an entry can be undone (lane B, A3)', () => {
+  const row = async (id: string) => (await rows('SELECT id, first_date, last_date, entered_by, created_at FROM availability_exceptions WHERE id = ?', id))[0]
+  beforeEach(() => setClock(NOV_24))
+
+  it('puts back my own entry as it was, keeping when it was made, and only for me', async () => {
+    const me = await account('Una Undo')
+    const made = (await req(me, 'POST', '/api/availability/exceptions', away({ firstDate: '2027-03-15', lastDate: '2027-03-16' }))).body.exceptionId
+    const before = await row(made)
+    setClock(NOV_24 + 3_600_000)
+    try {
+      const gone = await req(me, 'DELETE', `/api/availability/exceptions/${made}`, {})
+      expect(await row(made)).toBeUndefined()
+      expect((await req(await account('Other'), 'POST', '/api/availability/exceptions/restore', gone.body.restore)).status).toBe(404)
+      expect((await req(me, 'POST', '/api/availability/exceptions/restore', gone.body.restore)).status).toBe(200)
+      expect(await row(made)).toEqual(before)
+      expect((await req(me, 'POST', '/api/availability/exceptions/restore', gone.body.restore)).status).toBe(409)
+    }
+    finally {
+      setClock(NOV_24)
+    }
+  })
+
+  it('puts back an entry that had begun, by giving back the days it lost', async () => {
+    const me = await account('Bea Begun')
+    const made = (await req(me, 'POST', '/api/availability/exceptions', away({ firstDate: '2026-11-25', lastDate: '2026-11-30' }))).body.exceptionId
+    setClock(Date.UTC(2026, 10, 27, 9))
+    try {
+      const gone = await req(me, 'DELETE', `/api/availability/exceptions/${made}`, {})
+      expect(await row(made)).toMatchObject({ last_date: '2026-11-26' })
+      expect((await req(me, 'POST', '/api/availability/exceptions/restore', gone.body.restore)).status).toBe(200)
+      expect(await row(made)).toMatchObject({ first_date: '2026-11-25', last_date: '2026-11-30' })
+    }
+    finally {
+      setClock(NOV_24)
+    }
+  })
+
+  it('lets a planner put back an entry they added for someone they still plan for', async () => {
+    const ivy = await account('Ivy')
+    const planner = await account('Pam Planner')
+    planner.grants = [{ ability: 'availability.entry.on-behalf', via: 'role' }] as Actor['grants']
+    crews.set('crews:undo', { label: 'Undo', members: [ivy.accountId!], planners: [planner.accountId!] })
+    const made = (await req(planner, 'POST', '/api/availability/on-behalf', { accountId: ivy.accountId, ...away({ firstDate: '2027-03-18', lastDate: '2027-03-18' }) })).body.exceptionId
+    const before = await row(made)
+    const gone = await req(planner, 'DELETE', `/api/availability/on-behalf/${made}`, {})
+    expect((await req(planner, 'POST', '/api/availability/on-behalf/restore', gone.body.restore)).status).toBe(200)
+    expect(await row(made)).toEqual(before)
   })
 })

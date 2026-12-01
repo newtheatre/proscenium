@@ -42,7 +42,7 @@ const toast = useToast()
 const { confirm } = useConfirm()
 const id = computed(() => String(route.params.id))
 
-const { data, status, error, refresh } = await useAPI<{ booking: Booking, own: boolean, manage: boolean }>(() => `/api/spaces/bookings/${id.value}`, { key: `spaces:booking:${id.value}` })
+const { data, status, error, refresh } = await useAPI<{ booking: Booking, own: boolean, manage: boolean, bookerFlag: 'suspended' | 'no-standing' | null }>(() => `/api/spaces/bookings/${id.value}`, { key: `spaces:booking:${id.value}` })
 
 const b = computed(() => data.value?.booking)
 const live = computed(() => !!b.value && (b.value.state === 'confirmed' || b.value.state === 'requested') && b.value.endsAt > Date.now())
@@ -232,6 +232,14 @@ const HISTORY_KINDS = ['requested', 'confirmed', 'declined', 'withdrawn', 'expir
               variant="subtle"
               icon="i-lucide-link"
               :title="t('spaces.booking-page.elsewhere')"
+            />
+            <UAlert
+              v-if="data?.bookerFlag"
+              color="warning"
+              variant="subtle"
+              icon="i-lucide-user-x"
+              :title="t(`spaces.booking-page.booker-${data.bookerFlag}`)"
+              :description="t('spaces.booking-page.booker-decide')"
             />
             <SpacesBookingLinks
               :links="b.links"

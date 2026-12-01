@@ -5,6 +5,5 @@ import { defineRoute } from '#kit'
 import { deleteException } from '../../../entries'
 
 export default defineRoute({ ability: 'signed-in', rateLimit: 'write', input: z.object({}).strict() }, async (event, { actor, unit }) => {
-  await deleteException(unit.view(), actor.accountId!, getRouterParam(event, 'id')!)
-  return { deleted: true }
+  return { deleted: true, restore: await deleteException(unit.view(), actor.accountId!, getRouterParam(event, 'id')!) }
 })

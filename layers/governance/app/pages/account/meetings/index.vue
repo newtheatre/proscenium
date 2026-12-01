@@ -5,7 +5,7 @@ import type { MyMeeting } from '../../../../shared/governance'
 
 const { t } = useT()
 const { dateTime } = useDates()
-const toast = useToast()
+const { offer } = useUndo()
 const { act, refusal, busy } = useGovernanceAct()
 const { data, status, error, refresh } = await useAPI<{ meetings: MyMeeting[] }>('/api/governance/meetings/mine', { key: 'governance:my-meetings' })
 const showPast = ref(false)
@@ -18,8 +18,9 @@ const TONES = { expected: 'neutral', present: 'success', apologies: 'warning', a
 
 async function apologies(m: MyMeeting) {
   const sending = m.mine === 'expected'
-  if (!await act(`/api/governance/meetings/${encodeURIComponent(m.id)}/apologies`, { method: 'POST', body: { apologies: sending } })) return
-  toast.add({ title: t(sending ? 'governance.meeting-record.apologies-sent' : 'governance.meeting-record.apologies-withdrawn'), color: 'success' })
+  const send = (apologies: boolean) => act(`/api/governance/meetings/${encodeURIComponent(m.id)}/apologies`, { method: 'POST', body: { apologies } })
+  if (!await send(sending)) return
+  offer(t(sending ? 'governance.meeting-record.apologies-sent' : 'governance.meeting-record.apologies-withdrawn'), async () => (await send(!sending), await refresh()))
   await refresh()
 }
 </script>
