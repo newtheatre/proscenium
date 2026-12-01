@@ -37,6 +37,7 @@
   "core.email.heading.label": "Sending label",
   "core.email.heading.own": "Your sending domain",
   "core.email.heading.footer": "Email footer",
+  "core.email.heading.digests": "Round-ups",
   "core.email.label-note": "Email keeps coming from {domain}. A new label only takes effect the next time the domain is set up automatically.",
   "core.email.preview-caption": "How the end of every email looks",
   "core.email.preview-body": "Thank you for booking with us. We look forward to seeing you.",

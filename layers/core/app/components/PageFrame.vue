@@ -114,6 +114,7 @@ const [DefineBody, ReuseBody] = createReusableTemplate()
       <UDashboardNavbar
         :title="title"
         :ui="titleBelow ? { ...navbarUi, title: 'max-sm:sr-only' } : navbarUi"
+        class="print-frame-head"
       >
         <template #leading>
           <UDashboardSidebarCollapse class="print:hidden" />
@@ -154,6 +155,7 @@ const [DefineBody, ReuseBody] = createReusableTemplate()
       </UDashboardNavbar>
       <UDashboardToolbar
         v-if="$slots.toolbar"
+        class="print-frame-head"
         :ui="{ root: 'max-sm:py-2' }"
       >
         <template #left>

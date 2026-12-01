@@ -19,6 +19,8 @@ export interface KitEnv {
   REALTIME?: DurableObjectNamespace
   /** Each person's practice store (PracticeStore). Practice mode is unavailable without it. */
   PRACTICE?: DurableObjectNamespace
+  /** Browser Run, which makes a printed page into a PDF file. Without it pages offer Print alone. */
+  BROWSER?: BrowserRun
   CORE_SESSION_KEY?: string
   CORE_ENCRYPTION_KEY?: string
   CORE_TURNSTILE_SECRET_KEY?: string

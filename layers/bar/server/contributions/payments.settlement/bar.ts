@@ -36,11 +36,11 @@ export default {
   },
 
   // The money has gone back: the refund's reversals succeed and the income comes off (BAR-19).
-  async refunded(unit: UnitView, part: Part, refund: { id: string, amountMinor: number }) {
-    if (isTab(part.record)) return await tabRefunded(unit, refund)
+  async refunded(unit: UnitView, part: Part, refund: { id: string, amountMinor: number, by: string | null }) {
+    if (isTab(part.record)) return await tabRefunded(unit, part, refund)
     const sale = await saleFor(part)
     if (!sale) throw new Error(`No bar sale ${part.record} for payment part ${part.id}`)
-    return await refunded(unit, sale.id, refund, { productionId: sale.production_id, performanceId: sale.performance_id })
+    return await refunded(unit, sale.id, refund, { where: { productionId: sale.production_id, performanceId: sale.performance_id } })
   },
 
   // The payment did not complete: the sale is open again with its lines, to change or pay again.

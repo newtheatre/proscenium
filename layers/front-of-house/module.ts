@@ -155,6 +155,8 @@ export default defineModule({
     'front-of-house.tonight-needs': point({ kind: 'code', contract: 'tonight-needs' }),
     // FH-48: volunteers' availability for the rota grid and Add a person; Availability gives it.
     'front-of-house.person-levels': point({ kind: 'code', contract: 'person-levels' }),
+    // Where another module's record is worked, so on-shift answers on a bar outlet or a booking (0009).
+    'front-of-house.worked-at': point({ kind: 'code', contract: 'worked-at' }),
   },
 
   contributes: {

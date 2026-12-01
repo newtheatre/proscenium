@@ -126,6 +126,14 @@ describe('counts of changed rows', () => {
 })
 
 describe('the interface check', () => {
+  it('sends every print through usePrint, so the printout carries the theatre\'s brand', async () => {
+    const { interfaceProblems } = await import('../../scripts/checks/interface')
+    expect(interfaceProblems('page.vue', 'const print = () => window.print()').map(p => p.line)).toEqual([1])
+    expect(interfaceProblems('page.vue', '  void nextTick(() => window.print())').map(p => p.line)).toEqual([1])
+    expect(interfaceProblems('usePrint.ts', 'window.print()')).toEqual([])
+    expect(interfaceProblems('page.vue', 'const { print } = usePrint(title)')).toEqual([])
+  })
+
   it('flags what the kit replaces, and leaves the kit\'s own components alone', async () => {
     const { interfaceProblems } = await import('../../scripts/checks/interface')
     const source = [
