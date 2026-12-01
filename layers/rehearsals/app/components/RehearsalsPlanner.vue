@@ -1,6 +1,6 @@
-<!-- The planner (screen P1): a week of calls on the shared calendar, drafts outlined and labelled, and
-     on a phone a list by day. Managers choose a day to make a call there, open a call to change it, and
-     issue the week's call sheet, and drag a call still to come to another day. -->
+<!-- The planner (screen P1): a week of calls on the shared calendar, drafts outlined and labelled, the
+     rooms' other uses under each day, and on a phone a list by day. Managers choose a day to make a
+     call there, open a call to change it, issue the week's call sheet, and drag a call to another day. -->
 <script setup lang="ts">
 import type { Column } from '../composables/useBreakdown'
 import type { Schedule } from '../../server/schedules'
@@ -19,6 +19,7 @@ const planner = await usePlanner(() => props.productionId, () => props.kinds, ()
 const { data, status, error, refresh, days, heading, step, items, drafts, open, editing, newDay, startNew, close, show } = planner
 const { move } = useMoveCall({ calls: () => data.value?.calls ?? [], moved: () => refresh() })
 const away = useAwayStrip(() => props.productionId, () => days.value[0]!)
+const roomUses = useRoomUses(() => props.productionId, () => days.value[0]!)
 const issuing = ref(false)
 const copying = useCopyWeek(() => props.productionId, async () => {
   await refresh()
@@ -93,6 +94,7 @@ function onDay(day: string) {
       >
         <template #day-note="{ day }">
           <RehearsalsAwayStrip :people="away(day)" />
+          <RehearsalsRoomUses :uses="roomUses(day)" />
         </template>
       </CalendarBoard>
     </DataBoundary>
