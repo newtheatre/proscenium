@@ -1,7 +1,7 @@
 <!-- Tell acts (screen 10, PP-21, N5): who would be told what if this were sent now, then Send. The
      first notice lists every slot; a later one only what changed, old beside new. -->
 <script setup lang="ts">
-interface Owed { entryId: string, title: string, kind: 'slots' | 'changed' | 'cancelled', lines: { now: string | null, was: string | null }[], recipients: string[] }
+interface Owed { entryId: string, title: string, kind: 'slots' | 'changed' | 'cancelled', lines: { now: string | null, was: string | null, out?: true }[], recipients: string[] }
 
 const props = defineProps<{ planId: string }>()
 const open = defineModel<boolean>('open', { required: true })
@@ -26,7 +26,7 @@ async function load() {
     refusal.value = toRefusal(e)
   }
 }
-const line = (l: Owed['lines'][number]) => l.now && l.was ? t('programme-planning.tell.moved', { now: l.now, was: l.was }) : l.now ?? t('programme-planning.tell.cancelled', { was: l.was ?? '' })
+const line = (l: Owed['lines'][number]) => l.now && l.was ? t('programme-planning.tell.moved', { now: l.now, was: l.was }) : l.now ?? t(l.out ? 'programme-planning.tell.taken-out' : 'programme-planning.tell.cancelled', { was: l.was ?? '' })
 const who = (o: Owed) => o.recipients.length ? o.recipients.join(', ') : t('programme-planning.tell.nobody')
 async function send() {
   sending.value = true

@@ -7,6 +7,8 @@ import type { Actor } from '#kit'
 import { call, env, inContext, person, rows, server } from '../../../../tests/integration/helpers'
 import noticesGet from '../../server/api/programme-planning/plans/[id]/notices.get'
 import noticesPost from '../../server/api/programme-planning/plans/[id]/notices.post'
+import lineUpsPost from '../../server/api/programme-planning/plans/[id]/line-ups.post'
+import lineUpDelete from '../../server/api/programme-planning/plans/[id]/line-ups/[item].delete'
 import sendJob from '../../server/jobs/send-slot-notices'
 import changed from '../../server/listeners/performance-changed'
 import { NOV_24, production, programmer, req, season, setting, started, venue } from './stage'
@@ -14,9 +16,15 @@ import { NOV_24, production, programmer, req, season, setting, started, venue } 
 const app = server({
   'GET /api/programme-planning/plans/:id/notices': noticesGet,
   'POST /api/programme-planning/plans/:id/notices': noticesPost,
+  'POST /api/programme-planning/plans/:id/line-ups': lineUpsPost,
+  'DELETE /api/programme-planning/plans/:id/line-ups/:item': lineUpDelete,
 })
 async function ask(actor: Actor, method: string, path: string, count = 1) {
   const response = await call(app, method, path, { actor, body: method === 'POST' ? { count } : undefined, headers: { 'idempotency-key': newId('req') } })
+  return { status: response.status, body: await response.json() as any }
+}
+async function lineUp(method: 'POST' | 'DELETE', path: string, body: unknown) {
+  const response = await call(app, method, path, { actor: programmer, body, headers: { 'idempotency-key': newId('req') } })
   return { status: response.status, body: await response.json() as any }
 }
 const runJob = (payload: { planId: string, published?: boolean }) => inContext(async () => {
@@ -127,5 +135,41 @@ describe('telling acts', () => {
     expect(again.kind).toBe('changed')
     expect(again.lines[0].now).toMatch(/^Number 2 in the line-up/)
     expect(again.lines[0].was).toMatch(/^Number 1 in the line-up/)
+    await runJob({ planId, published: true })
+
+    const version = (await rows<{ version: number }>('SELECT version FROM programme_planning_plans WHERE id = ?', planId))[0]!.version
+    expect((await lineUp('DELETE', `/api/programme-planning/plans/${planId}/line-ups/${itemId}`, { version })).status).toBe(200)
+    const out = (await ask(programmer, 'GET', `/api/programme-planning/plans/${planId}/notices`)).body.notices.find((n: any) => n.entryId === entryId)
+    expect(out.kind).toBe('cancelled')
+    expect(out.lines).toEqual([{ now: null, was: expect.stringMatching(/^Number 2 in the line-up of Told Act/), out: true }])
+    expect(await rows('SELECT count(*) AS n FROM programme_planning_placements WHERE entry_id = ?', entryId)).toEqual([{ n: 1 }])
+    await runJob({ planId, published: true })
+    expect((await told(act.accountId!)).map(n => n.type_key)).toEqual(['programme-planning.slots', 'programme-planning.slots-changed', 'programme-planning.slots-changed'])
+    expect(await rows('SELECT count(*) AS n FROM programme_planning_placements WHERE entry_id = ?', entryId)).toEqual([{ n: 0 }])
+    expect((await ask(programmer, 'GET', `/api/programme-planning/plans/${planId}/notices`)).body.notices.find((n: any) => n.entryId === entryId)).toBeUndefined()
+  })
+
+  it('takes an act never told out of a line-up at once, and one told and put back is told only what changed', async () => {
+    const { planId, performanceId: host } = await published(null)
+    const s = (await rows<{ season_id: string }>('SELECT season_id FROM programme_planning_plans WHERE id = ?', planId))[0]!.season_id
+    const act = person([], { name: 'Back Again' })
+    await rows('INSERT OR IGNORE INTO core_accounts (id, name, origin, created_at) VALUES (?, ?, \'self\', 0)', act.accountId, act.name)
+    const entryId = (await req(programmer, 'POST', `/api/programme-planning/plans/${planId}/entries`, { title: 'Back Again', kind: 'visiting' })).body.entryId as string
+    const prod = await production(s, { title: 'Back Again' })
+    await rows('UPDATE programme_planning_entries SET state = \'accepted\', production_id = ?, applicant_account_id = ? WHERE id = ?', prod, act.accountId, entryId)
+    const version = async () => (await rows<{ version: number }>('SELECT version FROM programme_planning_plans WHERE id = ?', planId))[0]!.version
+    const join = async () => (await lineUp('POST', `/api/programme-planning/plans/${planId}/line-ups`, { entryId, performanceId: host, version: await version() })).body.itemId as string
+    const leave = async (item: string) => expect((await lineUp('DELETE', `/api/programme-planning/plans/${planId}/line-ups/${item}`, { version: await version() })).status).toBe(200)
+
+    await leave(await join())
+    expect(await rows('SELECT count(*) AS n FROM programme_planning_placements WHERE entry_id = ?', entryId)).toEqual([{ n: 0 }])
+
+    await runJob({ planId, published: true })
+    const item = await join()
+    await runJob({ planId, published: true })
+    await leave(item)
+    await join()
+    expect(await rows('SELECT count(*) AS n FROM programme_planning_placements WHERE entry_id = ?', entryId)).toEqual([{ n: 1 }])
+    expect((await ask(programmer, 'GET', `/api/programme-planning/plans/${planId}/notices`)).body.notices.find((n: any) => n.entryId === entryId)).toBeUndefined()
   })
 })
