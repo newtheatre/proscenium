@@ -116,11 +116,14 @@ export default defineModule({
     'core.notification-type': notificationTypes,
     // V4: each person's own published calls in core's one calendar feed, titled by production and kind only.
     // My account lists My rehearsals once the person has a call to go to.
-    'core.count': [{ id: 'rehearsals.mine', file: 'mine' }, { id: 'rehearsals.actions', file: 'actions' }],
+    'core.count': [{ id: 'rehearsals.mine', file: 'mine' }, { id: 'rehearsals.this-week', file: 'this-week' }, { id: 'rehearsals.actions', file: 'actions' }],
     // I-24 (R3-27): hours attended per person, for Reports only.
     'core.person-measure': [{ id: 'rehearsals.person-hours-attended', file: 'person-hours-attended' }],
-    // R2: a department's open report actions, on its lead's home in the members' area.
-    'core.home-card': [{ id: 'rehearsals.actions', home: 'members', ability: 'signed-in', component: 'RehearsalsActionsCard', urgency: 'info', count: 'rehearsals.actions' }],
+    // R2 and M4: a department's open report actions on its lead's home, and anyone's calls this week.
+    'core.home-card': [
+      { id: 'rehearsals.this-week', home: 'members', ability: 'signed-in', component: 'RehearsalsThisWeekCard', urgency: 'info', count: 'rehearsals.this-week' },
+      { id: 'rehearsals.actions', home: 'members', ability: 'signed-in', component: 'RehearsalsActionsCard', urgency: 'info', count: 'rehearsals.actions' },
+    ],
     'core.calendar-feed': [{ id: 'rehearsals.calls', file: 'calls', from: ['core_productions.title', 'core_terms.label', 'core_venues.name', 'core_spaces.name'] }],
     // F3: published calls are commitments for other planners' warnings; each unit is a group to plan for.
     'core.person-busy': [{ id: 'rehearsals.calls', file: 'calls' }],
