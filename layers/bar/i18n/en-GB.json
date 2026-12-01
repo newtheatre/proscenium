@@ -137,6 +137,7 @@
   "bar.measures.tabs-owed.help": "What open bar tabs, staff and floating, owe now. It is not income until a tab is paid.",
   "bar.abilities.sale.override-requirement.label": "Allow a seller who does not meet an outlet's requirement to sell for one opening",
   "bar.abilities.report.view.label": "See bar takings in Reports",
+  "bar.abilities.report.export.label": "Download bar sales and the licensing file",
   "bar.measures.takings": "Bar takings",
   "bar.measures.takings.help": "What paid bar sales brought in, less refunds, on the night of the bar's opening.",
   "bar.measures.items-sold": "Bar items sold",

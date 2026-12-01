@@ -122,7 +122,7 @@ A List page of memberships, one row per membership, not per person, because the 
 | Saved views | Current (the default, with those in grace), Renewing soon (its renewal window is open under the scheme's `renewal_opens_days`, it has not ended and nothing renews it yet), In grace, Lapsed, Ended, Everyone. "Lapsed this year" waits on a year the theatre names; Lapsed shows every lapsed membership |
 | Filters | Scheme, kind of scheme (members' or supporters'), status. Joined between and ends between are later |
 | Row actions | Open; open the person's account page |
-| Bulk actions | Export the current view, for holders of `membership.membership.export`. Built as a bulk job and delivered through Files |
+| Bulk actions | Export the current view, for holders of `membership.membership.export`. Export sends the view's query to `POST /api/membership/members/export`, which audits the export and queues `membership.export-members` on the bulk lane. The job reads the view as the requester (up to 10,000 rows) and keeps the CSV in Files on the requester's account (slot `membership.members-export`), which only they can open, for `membership.retention.export-keep-for`. It tells them in the inbox and by email (`membership.export-ready`), with a link to the file |
 | Empty state | "No members yet. Add a member, or open a scheme so people can join." |
 
 ```text
