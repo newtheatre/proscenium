@@ -97,7 +97,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup
       # The interface's browser tests need the gallery fixture module, which only this build includes.
-      # The gallery build peaks near 10 GB in Nitro's Rollup step; Workers Builds keeps package.json's limit.
+      # The gallery build gets more heap than package.json's limit, which Workers Builds keeps.
       - run: bun run generate && bunx nuxt build
         env:
           PROSCENIUM_GALLERY: '1'
