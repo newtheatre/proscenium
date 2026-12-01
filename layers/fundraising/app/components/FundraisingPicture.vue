@@ -1,7 +1,7 @@
-<!-- A sponsor's logo (S4, FR-33): the one in use, and a new one uploaded, described and put to use.
-     Core checks the upload first, so putting it to use waits a moment while it is checked. -->
+<!-- A picture on a record, a sponsor's logo (S4) or a campaign's image (P2): the one in use, and a new
+     one uploaded, described and put to use. Core checks the upload first, so using it waits a moment. -->
 <script setup lang="ts">
-const props = defineProps<{ sponsorshipId: string, sponsorName: string, logo: { url: string, alt: string | null } | null, canManage: boolean }>()
+const props = defineProps<{ kind: 'sponsor-logo' | 'campaign-image', endpoint: string, ownerId: string, defaultAlt: string, picture: { url: string, alt: string | null } | null, canManage: boolean }>()
 const emit = defineEmits<{ changed: [] }>()
 
 const TYPES = 'image/png,image/jpeg,image/webp'
@@ -16,7 +16,11 @@ const busy = ref(false)
 const picked = ref<File | null>(null)
 const upload = ref<{ id: string, name: string } | null>(null)
 const description = ref('')
-const base = computed(() => `/api/fundraising/sponsorships/${props.sponsorshipId}/logo`)
+const words = (key: string) => `fundraising.${props.kind}.${key}`
+// A logo sits whole on white; a campaign's image fills a wide frame, as on its card.
+const frame = computed(() => props.kind === 'sponsor-logo'
+  ? { box: 'flex h-24 w-48 items-center justify-center rounded-lg border border-default bg-white p-3', img: 'max-h-full max-w-full object-contain' }
+  : { box: 'aspect-video w-full max-w-md overflow-hidden rounded-lg border border-default', img: 'size-full object-cover' })
 
 async function run(fn: () => Promise<unknown>, done: string) {
   refusal.value = null
@@ -42,9 +46,9 @@ async function send(chosen: File | File[] | null | undefined) {
   if (!file) return
   refusal.value = null
   try {
-    const made = await $api<{ id: string }>('/api/core/files', { method: 'POST', query: { slot: 'fundraising.sponsor-logo', owner: props.sponsorshipId, name: file.name }, body: file, headers: { 'content-type': file.type || 'application/octet-stream' } })
+    const made = await $api<{ id: string }>('/api/core/files', { method: 'POST', query: { slot: `fundraising.${props.kind}`, owner: props.ownerId, name: file.name }, body: file, headers: { 'content-type': file.type || 'application/octet-stream' } })
     upload.value = { id: made.id, name: file.name }
-    description.value = t('fundraising.sponsor-logo.default-alt', { sponsor: props.sponsorName })
+    description.value = props.defaultAlt
   }
   catch (e) { refusal.value = toRefusal(e) }
 }
@@ -52,7 +56,7 @@ async function send(chosen: File | File[] | null | undefined) {
 async function attach(fileId: string) {
   for (let tries = 0; ; tries++) {
     try {
-      return await $api(base.value, { method: 'POST', body: { fileId } })
+      return await $api(props.endpoint, { method: 'POST', body: { fileId } })
     }
     catch (e) {
       if (toRefusal(e).code !== 'core.files.not-ready' || tries >= TRIES) throw e
@@ -67,45 +71,45 @@ async function use() {
   const done = await run(async () => {
     await $api(`/api/core/files/${file.id}`, { method: 'PATCH', body: { altText: description.value.trim() } })
     await attach(file.id)
-  }, 'fundraising.sponsor-logo.used')
+  }, words('used'))
   if (done) upload.value = null
 }
 
-const remove = () => run(() => $api(base.value, { method: 'DELETE', body: {} }), 'fundraising.sponsor-logo.removed')
+const remove = () => run(() => $api(props.endpoint, { method: 'DELETE', body: {} }), words('removed'))
 </script>
 
 <template>
   <PageSection
-    :title="t('fundraising.sponsor-logo.title')"
-    :description="t('fundraising.sponsor-logo.help')"
+    :title="t(words('title'))"
+    :description="t(words('help'))"
   >
     <div class="space-y-4">
       <RefusalNotice :refusal="refusal" />
       <div
-        v-if="logo"
-        class="flex h-24 w-48 items-center justify-center rounded-lg border border-default bg-white p-3"
+        v-if="picture"
+        :class="frame.box"
       >
         <img
-          :src="logo.url"
-          :alt="logo.alt ?? sponsorName"
-          class="max-h-full max-w-full object-contain"
+          :src="picture.url"
+          :alt="picture.alt ?? defaultAlt"
+          :class="frame.img"
         >
       </div>
       <p
         v-else
         class="text-sm text-muted"
       >
-        {{ t('fundraising.sponsor-logo.none') }}
+        {{ t(words('none')) }}
       </p>
       <div
         v-if="upload"
         class="space-y-3"
       >
         <UFormField
-          name="logoAlt"
-          :label="t('fundraising.sponsor-logo.description')"
-          :help="t('fundraising.sponsor-logo.description-help', { file: upload.name })"
-          :error="description.trim() ? undefined : t('fundraising.sponsor-logo.description-needed')"
+          name="pictureAlt"
+          :label="t(words('description'))"
+          :help="t(words('description-help'), { file: upload.name })"
+          :error="description.trim() ? undefined : t(words('description-needed'))"
           required
         >
           <UInput
@@ -115,12 +119,12 @@ const remove = () => run(() => $api(base.value, { method: 'DELETE', body: {} }),
         </UFormField>
         <div class="flex gap-2">
           <UButton
-            :label="t('fundraising.sponsor-logo.use')"
+            :label="t(words('use'))"
             :loading="busy"
             @click="use"
           />
           <UButton
-            :label="t('fundraising.sponsor-logo.discard')"
+            :label="t(words('discard'))"
             color="neutral"
             variant="ghost"
             @click="upload = null"
@@ -141,7 +145,7 @@ const remove = () => run(() => $api(base.value, { method: 'DELETE', body: {} }),
           @update:model-value="send"
         >
           <UButton
-            :label="t(logo ? 'fundraising.sponsor-logo.replace' : 'fundraising.sponsor-logo.upload')"
+            :label="t(words(picture ? 'replace' : 'upload'))"
             icon="i-lucide-upload"
             color="neutral"
             variant="outline"
@@ -149,8 +153,8 @@ const remove = () => run(() => $api(base.value, { method: 'DELETE', body: {} }),
           />
         </UFileUpload>
         <UButton
-          v-if="logo"
-          :label="t('fundraising.sponsor-logo.remove')"
+          v-if="picture"
+          :label="t(words('remove'))"
           icon="i-lucide-trash-2"
           color="error"
           variant="ghost"

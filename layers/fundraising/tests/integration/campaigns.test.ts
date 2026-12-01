@@ -14,6 +14,8 @@ import campaignsGet from '../../server/api/fundraising/campaigns/index.get'
 import campaignsPost from '../../server/api/fundraising/campaigns/index.post'
 import campaignGet from '../../server/api/fundraising/campaigns/[id]/index.get'
 import campaignPatch from '../../server/api/fundraising/campaigns/[id]/index.patch'
+import imagePost from '../../server/api/fundraising/campaigns/[id]/image.post'
+import imageDelete from '../../server/api/fundraising/campaigns/[id]/image.delete'
 import supportGet from '../../server/api/fundraising/support/index.get'
 import supportCampaignGet from '../../server/api/fundraising/support/[slug].get'
 import optionsGet from '../../server/api/fundraising/give/options.get'
@@ -31,6 +33,8 @@ const handle = server({
   'POST /api/fundraising/campaigns': campaignsPost,
   'GET /api/fundraising/campaigns/:id': campaignGet,
   'PATCH /api/fundraising/campaigns/:id': campaignPatch,
+  'POST /api/fundraising/campaigns/:id/image': imagePost,
+  'DELETE /api/fundraising/campaigns/:id/image': imageDelete,
   'GET /api/fundraising/support': supportGet,
   'GET /api/fundraising/support/:slug': supportCampaignGet,
   'GET /api/fundraising/give/options': optionsGet,
@@ -127,16 +131,16 @@ describe('publishing, opening and closing (FR-10)', () => {
   })
 
   it('waits for a later opening time, then the task opens it and closes it at its end', async () => {
-    const made = await req('POST', '/api/fundraising/campaigns', fields({ slug: 'new-seats', title: 'New seats', opensAt: NOV_24 + HOUR, closesAt: NOV_24 + 3 * HOUR }))
+    const made = await req('POST', '/api/fundraising/campaigns', fields({ slug: 'seats-for-all', title: 'New seats', opensAt: NOV_24 + HOUR, closesAt: NOV_24 + 3 * HOUR }))
     const id = made.body.campaignId
     await req('PATCH', `/api/fundraising/campaigns/${id}`, { step: 'publish' })
     expect((await req('GET', `/api/fundraising/campaigns/${id}`)).body.campaign).toMatchObject({ state: 'draft', publishedAt: NOV_24 })
     setClock(NOV_24 + 2 * HOUR)
     await commit(unit => openClose(unit))
-    expect((await req('GET', '/api/fundraising/support/new-seats', undefined, visitor)).body.campaign.state).toBe('open')
+    expect((await req('GET', '/api/fundraising/support/seats-for-all', undefined, visitor)).body.campaign.state).toBe('open')
     setClock(NOV_24 + 4 * HOUR)
     await commit(unit => openClose(unit))
-    const closed = await req('GET', '/api/fundraising/support/new-seats', undefined, visitor)
+    const closed = await req('GET', '/api/fundraising/support/seats-for-all', undefined, visitor)
     expect(closed.body.campaign).toMatchObject({ state: 'closed', fund: { name: 'Roof appeal' } })
     expect((await req('GET', '/api/fundraising/support', undefined, visitor)).body.campaigns.map((c: { slug: string }) => c.slug)).toEqual(['mend-the-roof'])
     // Reopening clears a closing time that has passed, so the task does not close it again.
@@ -145,7 +149,7 @@ describe('publishing, opening and closing (FR-10)', () => {
     expect((await req('GET', `/api/fundraising/campaigns/${id}`)).body.campaign).toMatchObject({ state: 'open', closesAt: null })
     await req('PATCH', `/api/fundraising/campaigns/${id}`, { step: 'close' })
     await req('PATCH', `/api/fundraising/campaigns/${id}`, { step: 'archive' })
-    expect((await req('GET', '/api/fundraising/support/new-seats', undefined, visitor)).status).toBe(404)
+    expect((await req('GET', '/api/fundraising/support/seats-for-all', undefined, visitor)).status).toBe(404)
     expect((await req('PATCH', `/api/fundraising/campaigns/${id}`, { step: 'close' })).body.code).toBe('fundraising.campaign.wrong-state')
     setClock(NOV_24)
   })
@@ -232,9 +236,39 @@ describe('a show\'s campaigns on its public page (FR-13)', () => {
     expect(await inContext(() => showSection.appliesTo(show))).toBe(false)
     await req('PATCH', `/api/fundraising/campaigns/${open}`, { step: 'publish' })
     expect(await inContext(() => showSection.appliesTo(show))).toBe(true)
-    expect(await opened(show)).toEqual([{ slug: 'tempest-set', title: 'Build the island', summary: 'Help us keep the rain off the stage.', progress: { raisedMinor: 0, targetMinor: 50000, currency: 'GBP' } }])
+    expect(await opened(show)).toEqual([{ slug: 'tempest-set', title: 'Build the island', summary: 'Help us keep the rain off the stage.', progress: { raisedMinor: 0, targetMinor: 50000, currency: 'GBP' }, image: null }])
     expect(await opened(newId('prd'))).toEqual([])
     await req('PATCH', `/api/fundraising/campaigns/${open}`, { step: 'close' })
     expect(await opened(show)).toEqual([])
+  })
+})
+
+describe('a campaign\'s image (P2)', () => {
+  const image = (id: string, ownerId: string, alt: string | null) => env.DB.prepare(
+    `INSERT INTO core_files (id, object_key, owner_type, owner_id, slot, text_class, media_type, byte_size, sha256, access, state, alt_text, created_at)
+      VALUES (?, ?, 'fundraising.campaign', ?, 'fundraising.campaign-image', 'public', 'image/jpeg', 10, 'x', 'public', 'ready', ?, ?)`,
+  ).bind(id, `k-${id}`, ownerId, alt, NOV_24).run()
+
+  it('puts a described image on the campaign\'s page and card, and takes it off again', async () => {
+    const made = await req('POST', '/api/fundraising/campaigns', fields({ slug: 'new-lights-appeal', title: 'New lights' }))
+    expect(made.status, JSON.stringify(made.body)).toBe(200)
+    const id = made.body.campaignId
+    await image('fil_bare_seat', id, null)
+    expect((await req('POST', `/api/fundraising/campaigns/${id}/image`, { fileId: 'fil_bare_seat' })).body.code).toBe('core.files.alt-text-required')
+    await image('fil_seats', id, 'A lighting rig above the stage')
+    expect((await req('POST', `/api/fundraising/campaigns/${id}/image`, { fileId: 'fil_seats' }, person(['fundraising.donation.view']))).status).toBe(403)
+    expect((await req('POST', `/api/fundraising/campaigns/${id}/image`, { fileId: 'fil_seats' })).status).toBe(200)
+    const picture = { url: '/files/fil_seats', alt: 'A lighting rig above the stage' }
+    expect((await req('GET', `/api/fundraising/campaigns/${id}`)).body.image).toEqual(picture)
+    expect(await rows("SELECT 1 FROM core_audit WHERE record_type = 'fundraising.campaign' AND record_id = ? AND detail LIKE '%image%'", id)).toHaveLength(1)
+
+    await req('PATCH', `/api/fundraising/campaigns/${id}`, { step: 'publish' })
+    expect((await req('GET', '/api/fundraising/support/new-lights-appeal', undefined, visitor)).body.campaign.image).toEqual(picture)
+    const cards = (await req('GET', '/api/fundraising/support', undefined, visitor)).body.campaigns
+    expect(cards.find((c: { slug: string }) => c.slug === 'new-lights-appeal').image).toEqual(picture)
+
+    expect((await req('DELETE', `/api/fundraising/campaigns/${id}/image`, {})).status).toBe(200)
+    expect((await req('DELETE', `/api/fundraising/campaigns/${id}/image`, {})).body.code).toBe('fundraising.campaign.no-image')
+    expect((await req('GET', '/api/fundraising/support/new-lights-appeal', undefined, visitor)).body.campaign.image).toBeNull()
   })
 })
