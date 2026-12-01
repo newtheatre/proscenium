@@ -6,7 +6,7 @@ import { env } from 'cloudflare:test'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { changeSetting, createUnit, newId, setClock } from '#kit'
 import { ensureVocabularies } from '../../../core/server/vocabularies/service'
-import { attest, cancelIntent, confirmRefund, openSession } from '../../../payments/server/services'
+import { attest, cancelIntent, confirmRefund, openSession, requestRefund } from '../../../payments/server/services'
 import { call, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
 import tillSalePost from '../../../payments/server/api/payments/till/sale.post'
 import tillSummaryPost from '../../../payments/server/api/payments/till/summary.post'
@@ -186,5 +186,23 @@ describe('refunding a sale paid through a tab', () => {
     expect(await rows('SELECT part_id FROM payments_refunds WHERE id = ?', asked.body.refundId)).toEqual([{ part_id: (await tab(id)).part_id }])
     await commit(unit => confirmRefund(unit.view(), asked.body.refundId, supervisor.accountId!))
     expect(await income()).toBe(before + 120)
+  })
+
+  it('spreads a refund of the tab made from Payments\' own screens over the tab\'s sales (money pass, R7)', async () => {
+    const id = await openTab('Sasha')
+    const first = await charge(id, basket([[s.crisps, 1]], 120))
+    const second = await charge(id, basket([[s.crisps, 2]], 240))
+    const made = await settle(id, 360)
+    await inContext(() => attest({ intentId: made.body.intentId, providerAccountId: cash, method: 'cash' }), seller)
+    const before = await income()
+    const partId = (await tab(id)).part_id!
+    const asked = await commit(unit => requestRefund(unit.view(), { partId, amountMinor: 300, requestedBy: supervisor.accountId! }))
+    await commit(unit => confirmRefund(unit.view(), asked.refundId, supervisor.accountId!))
+    const back = await rows<{ sale_id: string, amount: number }>(
+      "SELECT l.sale_id, sum(r.amount_minor) AS amount FROM bar_sale_reversals r JOIN bar_sale_lines l ON l.id = r.sale_line_id WHERE r.refund_id = ? AND r.state = 'succeeded' GROUP BY l.sale_id ORDER BY amount",
+      asked.refundId,
+    )
+    expect(back).toEqual([{ sale_id: first.body.saleId, amount: 120 }, { sale_id: second.body.saleId, amount: 180 }].sort((a, b) => a.amount - b.amount))
+    expect(await income()).toBe(before + 300)
   })
 })
