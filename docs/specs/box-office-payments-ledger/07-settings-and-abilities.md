@@ -190,6 +190,8 @@ The holders are keys of Identity's fifteen preset roles (integration ruling R-03
 
 These modules declare **no facts**. They rely on one from another module: `front-of-house.on-shift` (holds for an account on a performance during its confirmed shift). A theatre maps `box-office.ticket.admit` and `box-office.order.view` to it, so tonight's stewards can scan tonight's show and nobody needs a standing grant. Because it is a `uses` link, the box office works without it: with Front of house switched off, admission needs an ordinary grant.
 
+The box office tells Front of house where a booking is worked (`front-of-house.worked-at`): at its own performances. So with `box-office.order.view` mapped to on-shift, a steward opens a booking for the performance they work now and no other. The searches that ability opens (the Orders list, the desk's find box, the command palette, a person's Box office tab and what a till payment bought) keep, when the fact allowed them, to the bookings for the performances the steward works now; a person's tab then shows no passes. A grant reaches every booking (0009, Warwick's ruling of 1 December 2026).
+
 ## Secrets and credentials
 
 | Name | Kind | Needed | For |
