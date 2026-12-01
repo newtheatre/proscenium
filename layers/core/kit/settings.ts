@@ -18,7 +18,7 @@ interface Common {
   since?: string
   /** What the screen asks before saving: a written reason, or a second confirmation. */
   onChange?: 'reason' | 'confirm'
-  /** A confirmed choice only: a GET route answering `{ notes: { [option]: sentence } }`, which the confirmation adds for the value chosen. */
+  /** A confirmed choice or duration: a GET route, asked with `?value=`, answering `{ notes: { [value]: sentence } }`, which the confirmation adds for the value chosen. */
   confirmNotes?: string
   /** Another module this setting only applies while it is on, such as 'membership-fees'; the settings screens leave it out while that module is off. */
   whenModule?: string
@@ -160,7 +160,7 @@ function checkEntry(key: string, entry: SettingEntry) {
       throw new DeclarationError(f('options'), 'a choice lists its options, each kebab-case or a number, or names a catalogue')
   }
   else if (entry.catalogue !== undefined) throw new DeclarationError(f('catalogue'), 'only a choice, or a list of choices, names a catalogue')
-  if (entry.confirmNotes !== undefined && !(entry.kind === 'choice' && entry.onChange === 'confirm' && typeof entry.confirmNotes === 'string' && entry.confirmNotes.startsWith('/api/'))) throw new DeclarationError(f('confirmNotes'), "only a choice with onChange: 'confirm' names a route for its confirmation's notes, such as /api/festival/site/shape-notes")
+  if (entry.confirmNotes !== undefined && !((entry.kind === 'choice' || entry.kind === 'duration') && entry.onChange === 'confirm' && typeof entry.confirmNotes === 'string' && entry.confirmNotes.startsWith('/api/'))) throw new DeclarationError(f('confirmNotes'), "only a choice or a duration with onChange: 'confirm' names a route for its confirmation's notes, such as /api/festival/site/shape-notes")
   if (entry.choices !== undefined && !(entry.kind === 'list' && entry.of === 'text' && typeof entry.choices === 'string' && entry.choices.startsWith('/api/'))) throw new DeclarationError(f('choices'), 'only a list of text names a route to pick its values from, such as /api/core/policies/choices')
   if (entry.onChange !== undefined && !['reason', 'confirm'].includes(entry.onChange)) throw new DeclarationError(f('onChange'), "is 'reason' or 'confirm'")
   if ('scope' in entry) throw new DeclarationError(f('scope'), 'is gone: say where a group of settings is shown in the manifest\'s settingGroups')

@@ -3,11 +3,12 @@
 import { z } from 'zod'
 import { all, can, first, nowMs, refuse } from '#kit'
 import type { Actor, UnitView } from '#kit'
-import { listTerms } from '#modules/core'
+import { listCollections, listTerms } from '#modules/core'
 import { ENTRY_KINDS, ENTRY_LIMITS, ENTRY_SHAPES, NEED_LEVELS, RIGHTS, TECH_NEED, WINDOW_KINDS } from '../shared/plans'
 import type { EntryDetail } from '../shared/entry'
 import { entryWindows } from './db/schema'
 import { peopleOf } from './people'
+import { requirePlan } from './plans'
 import { STANDING } from './standing'
 
 export const entryPatch = z.object({
@@ -26,6 +27,7 @@ export const windowsInput = z.object({
   windows: z.array(z.object({ kind: z.enum(WINDOW_KINDS), startsAt: z.number().int(), endsAt: z.number().int() }).refine(w => w.endsAt > w.startsAt, { message: 'programme-planning.entry.window-order', path: ['endsAt'] })).max(ENTRY_WINDOWS),
 })
 export const needsInput = z.object({ needs: z.array(z.object({ termId: z.string(), level: z.enum(NEED_LEVELS) })).max(60) }) // not-policy: a bound on one request
+export const collectionsInput = z.object({ collectionIds: z.array(z.string()).max(40) }) // not-policy: a bound on one request
 
 const COLUMNS: Record<keyof z.infer<typeof entryPatch>, string> = {
   title: 'title', kind: 'kind', shape: 'shape', minutes: 'minutes', getInMinutes: 'get_in_minutes', getOutMinutes: 'get_out_minutes',
@@ -61,7 +63,24 @@ export async function entryDetail(actor: Actor, id: string | undefined): Promise
     ORDER BY startsAt`, found.id, found.id)
   const manage = (await can(actor, 'programme-planning.entry.manage', ['programme-planning.entry', found.id])).allowed
   const options = manage ? (await listTerms(TECH_NEED)).map(t => ({ id: t.id, label: t.label })) : []
-  return { entry, windows, needs, choices, people: await peopleOf(found.id), placed, may: { manage: manage && (found.state === 'candidate' || found.state === 'accepted') }, needOptions: options }
+  const ownCollections = manage && !found.productionId ? await collectionChoices((await requirePlan(found.planId)).seasonId) : []
+  return {
+    entry, windows, needs, choices, people: await peopleOf(found.id), placed, collections: await collectionsOf(found),
+    may: { manage: manage && (found.state === 'candidate' || found.state === 'accepted') }, needOptions: options, collectionOptions: ownCollections.map(c => ({ id: c.value, label: c.label })),
+  }
+}
+
+/** The collections an entry of a plan for this season could be in: the season's and those of no season, not archived. */
+export async function collectionChoices(seasonId: string): Promise<{ value: string, label: string }[]> {
+  return (await listCollections()).filter(c => c.state !== 'archived' && (!c.seasonId || c.seasonId === seasonId)).map(c => ({ value: c.id, label: c.name }))
+}
+
+/** Its own collections, and its production's once it has one. */
+function collectionsOf(found: Found): Promise<EntryDetail['collections']> {
+  return all<EntryDetail['collections'][number]>(`SELECT c.id, c.name AS label FROM core_collections c
+    WHERE c.id IN (SELECT value FROM json_each((SELECT collection_ids FROM programme_planning_entries WHERE id = ?)))
+      OR c.id IN (SELECT collection_id FROM core_collection_productions WHERE production_id = ?)
+    ORDER BY c.sort, lower(c.name)`, found.id, found.productionId)
 }
 
 function open(found: Found): void {
@@ -116,4 +135,20 @@ export async function setNeeds(unit: UnitView, id: string | undefined, input: z.
     }).expect(needs.length, { code: 'programme-planning.entry.need', reason: 'One of the needs is not on the list of tech needs.' })
   }
   unit.audit({ action: 'update', record: ['programme-planning.entry', found.id], detail: { needs: needs.length } })
+}
+
+/** PP-02: the entry's own collections, replaced as a set; once accepted they are its production's. */
+export async function setCollections(unit: UnitView, id: string | undefined, input: z.infer<typeof collectionsInput>): Promise<void> {
+  const found = await findEntry(id)
+  open(found)
+  if (found.productionId) refuse('programme-planning.entry.production-owns', 'Its collections are now the production\'s.', { status: 409, remedy: 'Change them on the production.' })
+  const ids = JSON.stringify([...new Set(input.collectionIds)])
+  touchPlan(unit, found.planId)
+  unit.add({
+    sql: `UPDATE programme_planning_entries SET collection_ids = ?, updated_at = ? WHERE id = ? AND state IN ('candidate', 'accepted') AND production_id IS NULL
+      AND json_array_length(?) = (SELECT count(*) FROM core_collections c WHERE c.id IN (SELECT value FROM json_each(?)) AND c.state <> 'archived'
+        AND (c.season_id IS NULL OR c.season_id = (SELECT season_id FROM programme_planning_plans WHERE id = ?)))`,
+    params: [ids, nowMs(), found.id, ids, ids, found.planId],
+  }).expect(1, { code: 'programme-planning.entry.collection', reason: 'One of the collections is not one this season\'s shows can be in.', remedy: 'Choose from the season\'s collections or those of no season.' })
+  unit.audit({ action: 'update', record: ['programme-planning.entry', found.id], detail: { collections: JSON.parse(ids).length } })
 }

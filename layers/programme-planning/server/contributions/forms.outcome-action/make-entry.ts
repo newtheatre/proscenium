@@ -18,6 +18,25 @@ export default {
     { key: 'rights', label: 'programme-planning.forms.make-entry.rights', types: ['yesno'] },
     { key: 'needs', label: 'programme-planning.forms.make-entry.needs', types: ['choice.multiple'] },
     { key: 'slots', label: 'programme-planning.forms.make-entry.slots', types: ['record'] },
+    { key: 'collections', label: 'programme-planning.forms.make-entry.collections', types: ['record'] },
+    {
+      key: 'windows',
+      label: 'programme-planning.forms.make-entry.windows',
+      fields: [
+        { key: 'kind', label: 'programme-planning.forms.make-entry.window-kind', types: ['choice.single', 'choice.dropdown'] },
+        { key: 'from', label: 'programme-planning.forms.make-entry.window-from', required: true, types: ['datetime'] },
+        { key: 'to', label: 'programme-planning.forms.make-entry.window-to', required: true, types: ['datetime'] },
+      ],
+    },
+    {
+      key: 'team',
+      label: 'programme-planning.forms.make-entry.team',
+      fields: [
+        { key: 'name', label: 'programme-planning.forms.accept-entry.team-name', required: true, types: ['text.short'] },
+        { key: 'role', label: 'programme-planning.forms.accept-entry.team-role', required: true, types: ['text.short'] },
+        { key: 'email', label: 'programme-planning.forms.make-entry.team-email', types: ['email'] },
+      ],
+    },
   ],
 
   async preview(call: Omit<CallAnswers, 'runId'>) {

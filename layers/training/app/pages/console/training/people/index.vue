@@ -1,13 +1,14 @@
 <!-- K5 People (training-records part 5, "Console"): one row per person and course, the latest training
      record with its standing and dates; filtered by competency, course, standing and lapsing within, and
-     exported as it is filtered. The matrix is its picture. -->
+     exported as it is filtered. Filtered by a competency, each row names the way it is held through
+     (R11). The matrix is its picture. -->
 <script setup lang="ts">
 import { recordsList } from '../../../../../shared/lists'
 import type { RowStanding } from '../../../../../server/console-people'
 
 definePageMeta({ layout: 'console' })
 
-interface Row { id: string, personId: string, name: string | null, courseId: string, courseTitle: string, standing: RowStanding, awardedAt: number, expiresAt: number | null }
+interface Row { id: string, personId: string, name: string | null, courseId: string, courseTitle: string, standing: RowStanding, awardedAt: number, expiresAt: number | null, heldThrough: string | null }
 interface Options { courses: { value: string, label: string }[], competencies: { value: string, label: string }[], canExport: boolean }
 
 const { t } = useT()
@@ -69,6 +70,9 @@ const who = (row: Row) => nameOf(row.personId, row.name, t('training.records-lis
     </template>
     <template #cell-expires="{ row }">
       {{ (row as Row).expiresAt === null ? t('training.records-list.no-expiry') : day((row as Row).expiresAt!) }}
+    </template>
+    <template #cell-through="{ row }">
+      {{ (row as Row).heldThrough ?? '' }}
     </template>
     <template #card-description="{ row }">
       <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-1">

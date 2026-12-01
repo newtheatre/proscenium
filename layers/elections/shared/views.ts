@@ -5,6 +5,8 @@ export interface ElectionView {
   id: string
   title: string
   notice: string | null
+  /** Who may vote: core.requirement references, all of which must be met (EL-19). */
+  electorateRefs: string[]
   state: ElectionState
   noticeAt: number | null
   nominationsOpenAt: number | null

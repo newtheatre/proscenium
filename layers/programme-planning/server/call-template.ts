@@ -6,7 +6,17 @@ import { CALL_SLOT } from './call'
 
 const q = (id: string, type: string, label: string, more: Record<string, unknown> = {}) => ({ kind: 'question', id, key: id.replace(/-/g, '_'), type, label, dataClass: 'internal', ...more })
 const whole = (min: number, max: number) => ({ validation: [{ rule: 'whole' }, { rule: 'min', value: min }, { rule: 'max', value: max }] })
-const make = { action: 'programme-planning.make-entry', map: { title: 'title', minutes: 'minutes', getIn: 'get-in', getOut: 'get-out', wanted: 'wanted', rights: 'rights', needs: 'needs', slots: 'slots' } }
+const make = {
+  action: 'programme-planning.make-entry',
+  map: {
+    'title': 'title', 'minutes': 'minutes', 'getIn': 'get-in', 'getOut': 'get-out', 'wanted': 'wanted', 'rights': 'rights', 'needs': 'needs', 'slots': 'slots', 'collections': 'collections',
+    'windows': 'windows', 'windows.kind': 'window-kind', 'windows.from': 'window-from', 'windows.to': 'window-to',
+    'team': 'team', 'team.name': 'team-name', 'team.role': 'team-role', 'team.email': 'team-email',
+  },
+}
+const credit = { 'team': 'team', 'team.name': 'team-name', 'team.role': 'team-role', 'team.section': 'team-section' }
+const SECTIONS = ['Cast', 'Creative team', 'Production team', 'Crew', 'Band'].map(label => ({ id: label.toLowerCase().replaceAll(' ', '-'), label }))
+const KINDS = [{ id: 'can', label: 'It can play then' }, { id: 'cannot', label: 'It cannot play then' }, { id: 'prefer', label: 'It would rather play then' }]
 
 interface Wording { key: string, name: string, description: string, what: string, wanted: string, submit: string, thanks: string }
 
@@ -38,6 +48,30 @@ export function callTemplate(w: Wording) {
             q('get-out', 'number', 'How long do you need to clear away, in minutes?', whole(0, ENTRY_LIMITS.getInOut)),
             q('needs', 'choice.multiple', 'Which of these does it need?', { options: NEEDS_OFFERED.map(label => ({ id: label.toLowerCase().replaceAll(' ', '-'), label })) }),
             q('slots', 'record', 'Which of our slots would suit it?', { source: 'programme-planning.offered-slot', multiple: true, help: 'Your first choice first. Leave it blank if any time suits.' }),
+            {
+              kind: 'group', id: 'windows', key: 'windows', label: 'Times it can or cannot play', help: 'Leave it empty if any time suits.',
+              items: [
+                q('window-kind', 'choice.single', 'Can it play then?', { required: true, options: KINDS }),
+                q('window-from', 'datetime', 'From', { required: true }),
+                q('window-to', 'datetime', 'Until', { required: true }),
+              ],
+            },
+            q('collections', 'record', 'Is it part of any of these?', { source: 'programme-planning.collection', multiple: true, help: 'A festival, a strand or a series. Leave it blank if not.' }),
+          ],
+        },
+        {
+          id: 'page-team',
+          title: 'Who is in it',
+          items: [
+            {
+              kind: 'group', id: 'team', key: 'team', label: 'The team so far', help: 'Anyone you know will be in it or working on it. We credit them by these names if we take the show.',
+              items: [
+                q('team-name', 'text.short', 'Name', { required: true, dataClass: 'personal' }),
+                q('team-role', 'text.short', 'What they do', { required: true, help: 'Director, Stage manager, or the part they play.' }),
+                q('team-section', 'choice.single', 'Which part of the credits?', { options: SECTIONS }),
+                q('team-email', 'email', 'Their email address', { dataClass: 'personal', help: 'If they have an account with us, we add them to the proposal so we can see when they are busy.' }),
+              ],
+            },
           ],
         },
       ],
@@ -54,7 +88,7 @@ export function callTemplate(w: Wording) {
           { key: 'arrive', from: 'received', to: 'considering', label: 'Put it on the board', who: 'system', when: { left: { answer: 'title' }, op: 'answered' }, actions: [{ id: 'make_entry', ...make }] },
           { key: 'return', from: 'considering', to: 'returned', label: 'Ask for changes', who: 'staff' },
           { key: 'resubmit', from: 'returned', to: 'considering', label: 'Send the changes', who: 'submitter', actions: [{ id: 'update_entry', ...make }] },
-          { key: 'accept', from: 'considering', to: 'accepted', label: 'Accept', who: 'staff', actions: [{ id: 'accept_entry', action: 'programme-planning.accept-entry', map: {} }] },
+          { key: 'accept', from: 'considering', to: 'accepted', label: 'Accept', who: 'staff', actions: [{ id: 'accept_entry', action: 'programme-planning.accept-entry', map: credit }] },
           { key: 'decline', from: 'considering', to: 'declined', label: 'Decline', who: 'staff' },
         ],
       },

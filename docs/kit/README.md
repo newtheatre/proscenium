@@ -288,8 +288,9 @@ Any module may import core's services without listing core: `import { notifyAddr
 - `getBrand()`: the theatre's name, logos and colour tokens for light and dark.
 - Vocabularies, the shared lists of options such as production categories and advisories. Declare
   yours, with its starting terms, as a contribution to `core.vocabulary` (`id` is
-  `<module>.<name>`); it is made the first time the module is on and from then on its terms are the
-  theatre's. A record stores the term's id in a `col.ref('core_terms')` column, never the label.
+  `<module>.<name>`); it is made the first time the module is on, each vocabulary in a unit of its
+  own so a new site with every module on stays under the statement limit, and from then on its
+  terms are the theatre's. A record stores the term's id in a `col.ref('core_terms')` column, never the label.
   `listTerms(key, { includeRetired?, group? })` gives a picker's options in order; `group` narrows
   to the terms under one declared heading by its slug (made from the declared label, and kept when
   the theatre renames the heading), which is how `core.department`'s kinds, `production` and
@@ -395,6 +396,9 @@ say `pin: true`: the theatre can then map it to abilities for one named record o
 Roles > Automatic access, "For one post only"), and the fact is judged against that record whatever
 record the ability is used on. The type's `core.record-resolver` offers the records to pick from
 with `choices(limit)`. A pinned mapping whose record has gone grants nothing and shows as broken.
+`lineage(record)` gives a record and its ancestors, nearest first, through each type's resolver `parent`;
+access checks walk the same chain.
+
 Within one request, `can` asks each fact once (for one person and record) and enumerates each fact's
 holders once, so a menu that checks dozens of abilities sharing a few facts costs a few queries, not
 one per entry; the menus also ask their entries together rather than one after another. A fact read
@@ -722,8 +726,10 @@ components use `usePublicSettings()`, which sees only public settings. A value o
 cannot be saved. A quotable public setting can be quoted in content as
 `:setting{name="box-office.fees.booking"}`. `onChange: 'reason'` makes a change need a written
 reason and `onChange: 'confirm'` a second confirmation; the `change` ability still decides who may.
-A confirmed choice may name `confirmNotes`, a GET route answering `{ notes: { [option]: sentence } }`:
-the confirmation adds the sentence for the value chosen, such as what the public will then see.
+A confirmed choice or duration may name `confirmNotes`, a GET route asked with `?value=` (the new value,
+seconds for a duration) and answering `{ notes: { [value]: sentence } }`: the confirmation adds the
+sentence for the value chosen, such as what the public will then see or how many records a shorter
+retention period deletes.
 Saving a setting asks for a fresh sign-in (`core.access.fresh-within`) only when it declares
 `onChange`, whatever the ability's own `fresh` says (Matt, 16 November); `can(..., { fresh })`
 is the override, and only the kit's settings code may pass it (the conformance run checks). It
