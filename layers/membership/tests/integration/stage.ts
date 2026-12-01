@@ -26,6 +26,8 @@ import listDelete from '../../server/api/membership/lists/[id].delete'
 import listImport from '../../server/api/membership/lists/[id]/import.post'
 import entriesPost from '../../server/api/membership/lists/[id]/entries/index.post'
 import entriesRemove from '../../server/api/membership/lists/[id]/entries/remove.post'
+import entriesSearch from '../../server/api/membership/lists/[id]/entries/search.post'
+import entryRemove from '../../server/api/membership/lists/[id]/entries/[entry]/remove.post'
 import listCheck from '../../server/api/membership/lists/[id]/check.post'
 import applicationsGet from '../../server/api/membership/applications/index.get'
 import decidePost from '../../server/api/membership/applications/[id]/decide.post'
@@ -63,6 +65,8 @@ export const handle = server({
   'POST /api/membership/lists/:id/import': listImport,
   'POST /api/membership/lists/:id/entries': entriesPost,
   'POST /api/membership/lists/:id/entries/remove': entriesRemove,
+  'POST /api/membership/lists/:id/entries/search': entriesSearch,
+  'POST /api/membership/lists/:id/entries/:entry/remove': entryRemove,
   'POST /api/membership/lists/:id/check': listCheck,
   'GET /api/membership/applications': applicationsGet,
   'POST /api/membership/applications/:id/decide': decidePost,

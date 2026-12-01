@@ -78,6 +78,19 @@ describe('a season\'s Numbers and the committee\'s reports (REP-18, REP-25)', ()
     expect(ids).not.toContain('bar.takings')
     expect(seen.body.breakdowns).toContain('production')
   })
+  it('joins Budgets\' spent while Budgets is on, for those who may see budgets', async () => {
+    await setModule('budgets', true)
+    try {
+      const budgets = ['budgets.spent']
+      const columns = async (actor: ReturnType<typeof person>) => (await get(`/api/reports/definitions/reports.season?scope=season:${seasonId}`, actor)).body.columns
+      const seen = await columns(person(['reports.report.view', 'core.production.view', 'budgets.budget.view']))
+      expect(seen.filter((c: { id: string }) => budgets.includes(c.id)).map((c: { id: string, extra?: boolean }) => [c.id, !!c.extra])).toEqual(budgets.map(id => [id, true]))
+      expect((await columns(reader)).map((c: { id: string }) => c.id)).not.toContain('budgets.spent')
+    }
+    finally {
+      await setModule('budgets', false)
+    }
+  })
   it('lists both committee reports under the year', async () => {
     const listed = (await get('/api/reports/definitions', reader)).body.reports.filter((r: { area: string }) => r.area === 'year').map((r: { id: string }) => r.id)
     expect(listed).toEqual(['reports.season', 'reports.year'])

@@ -208,7 +208,7 @@ export default defineModule({
   contributes: {
     // Figures for Reports (REP-02): tickets from Box office's tables, money from its own ledger accounts.
     // Its ready-made report for Reports (REP-04), when Reports is on.
-    'reports.key': [{ id: 'box-office.ticket-type', file: 'ticket-type' }, { id: 'box-office.channel', file: 'channel' }],
+    'reports.key': [{ id: 'box-office.ticket-type', file: 'ticket-type' }, { id: 'box-office.channel', file: 'channel' }, { id: 'box-office.pass-type', file: 'pass-type' }],
     'reports.report': [{
       id: 'box-office.sales-and-attendance',
       label: 'box-office.ready-made.sales-and-attendance',
@@ -222,7 +222,7 @@ export default defineModule({
       ability: 'box-office.report.view',
       order: 10,
     }],
-    'core.measure': ['tickets-sold', 'tickets-comp', 'tickets-issued', 'admitted', 'orders', 'bookers', 'capacity', 'capacity-filled', 'gross', 'refunds', 'net', 'net-of-vat', 'headcount-in', 'walk-ups'].map(file => ({ id: `box-office.${file}`, file })),
+    'core.measure': ['tickets-sold', 'tickets-comp', 'tickets-issued', 'admitted', 'orders', 'bookers', 'capacity', 'capacity-filled', 'gross', 'refunds', 'net', 'net-of-vat', 'headcount-in', 'walk-ups', 'passes-sold', 'pass-income', 'pass-entries'].map(file => ({ id: `box-office.${file}`, file })),
     // Links already sent by email keep working while maintenance mode closes the site: a booking's
     // tickets (and cancelling from them) and confirming a reservation.
     'maintenance.open-address': [
