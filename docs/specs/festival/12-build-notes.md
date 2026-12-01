@@ -156,3 +156,7 @@ FE-26 (29 November 2026). Companies now declares `companies.engagement-panel` an
 - **The slot.** `festival.map` holds one public image (PNG, JPEG or WebP, up to `core.files.image-limit`) owned by the festival, uploaded by holders of `festival.festival.manage` on its season. A new map sets the earlier one aside.
 - **Putting it up.** The festival page has a Map section: choose an image, describe it (required, as a work's image is), then "Use this map" uploads it, waits for the file check and puts it to use (`PUT /api/festival/festivals/<id>/map` with the file id; `festival.map.undescribed` refuses one with no description). "Take the map down" detaches it (`DELETE`). An archived festival's map cannot change.
 - **Where it shows.** On the festival's home page below the visitor information (FE-11), and on a festival act's engagement panel (FE-26), opening full size.
+
+## The whole journey in the browser (1 December 2026)
+
+- **`tests/e2e/festival.spec.ts`.** One festival from start to finish as a festival-first site: the programme imported from a sheet with Venue and Duration columns (C-63), brought onto the board and published (PP-06), the festival announced by FS-2, a visitor reading a day and starring an event (TT-1, PL-1), `/events` and the `/shows` redirect on the festival site (TT-11), twelve people counted in while the doors are open showing on control (AT-1), and the attendance page (C6). Each page is checked with axe. The findings of the walk that wrote it are in the festival end-to-end audit in project files.
