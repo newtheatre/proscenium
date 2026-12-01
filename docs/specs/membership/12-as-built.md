@@ -1,6 +1,19 @@
 # 12. As built
 
-Where the build departs from, or is narrower than, parts 1 to 11. The build is the reference from here on. This note lists the names the specification uses that the build does not have. The text above is left as written where the thing is still to come.
+Where the build departs from, or is narrower than, parts 1 to 11. The build is the reference from here on. This note says which stories the build carries, where it behaves differently from the text, and which names the specification uses that the build does not have. The text above is left as written where the thing is still to come. The modules are `layers/membership` and `layers/membership-fees`.
+
+## The stories, as built (1 December 2026)
+
+Every first-release story is built, in both modules, with integration tests in each module's `tests/integration`: schemes and length options (MEM-01 to MEM-04, MEM-56), the standing and its facts (MEM-06 to MEM-09), joining, applications and the application form (MEM-10 to MEM-14, MEM-16, MEM-17), the three verifiers and lists (MEM-18 to MEM-21, MEM-23, MEM-57), staff work and import (MEM-24 to MEM-28, MEM-49), renewal and ending (MEM-29 to MEM-32), a member's own view, custom fields and the card (MEM-33, MEM-34, MEM-51), the requirement source (MEM-35, MEM-58), fees (MEM-36 to MEM-42, MEM-53), merging, erasure, setup and switching off (MEM-43 to MEM-46), and the figures for Reports (MEM-50).
+
+The later stories are not built: MEM-05 (one scheme's grant), MEM-15 (`membership.start-membership`), MEM-22 (a theatre's own verifier), MEM-47 (renewing from a stored card), MEM-48 (shared memberships), MEM-52 (cooling-off refunds), MEM-54 (capacity and a waiting list) and MEM-55 (an audience source for Communications).
+
+### Where this differs
+
+- **Withdrawing leaves the form response (J6, MEM-14).** Withdrawing an application ends it with `by-holder` and voids its charge, but Forms has no `withdrawResponses`, so the response is not withdrawn. One waiting at a decision stage stays in the approver's queue; deciding it later changes nothing, because the listener `application-decided` acts only on a pending application.
+- **Renewing in grace starts today (R1, R2).** `renewalStarts` begins a renewal the day after the old membership ends when it is made on or before that day, and today when it is made during the grace days. After the grace, renewing is refused with `membership.renew.too-late`; the person joins again instead (MEM-31), keeping their member number (A3) and, since "member since" is read as their earliest start date, an unbroken "member since".
+- **The members list is audited through its ability.** `membership.membership.view` is declared `audit: 'read'`, so the kit writes the read entry for every route that needs it, the members list among them, rather than each route writing its own (MEM-26).
+- **The export runs as the job `membership.export-members`** (MEM-27), delivered through the file slot `membership.members-export`.
 
 ## Names the build does not have (1 December 2026)
 
