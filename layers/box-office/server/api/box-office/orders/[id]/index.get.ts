@@ -31,6 +31,8 @@ export default defineRoute({
   // The section a ticket's name needs, only where its type is sold in more than one.
   const sections = new Map((await withSections(lines.filter(l => l.performance_id && l.ticket_type_id).map(l => ({ id: l.id, performance_id: l.performance_id!, ticket_type_id: l.ticket_type_id!, band_name: l.band }))))
     .map(l => [l.id, l.band_name]))
+  // A refunded booking fee is named in its cancellation's lines but is not a ticket.
+  const feeIds = new Set(lines.filter(l => l.kind === 'booking_fee').map(l => l.id))
   const cancellations = await all<Cancellation>('SELECT id, kind, reason_term_id, note, line_ids, refund_id, fee_minor, by, created_at FROM box_office_cancellations WHERE order_id = ? ORDER BY created_at', id)
   const performanceId = lines.find(l => l.performance_id)?.performance_id
   const performance = performanceId ? await getPerformance(performanceId) : null
@@ -71,7 +73,7 @@ export default defineRoute({
     // The fee kept on each ticket when a cancellation is refunded less the fee, so the dialogue can show the refund.
     cancellationFeeMinor: await useSetting('box-office.cancellations.fee') as number,
     cancellations: await Promise.all(cancellations.map(async c => ({
-      id: c.id, kind: c.kind, note: c.note, lineCount: (JSON.parse(c.line_ids) as string[]).length, refunded: !!c.refund_id, feeMinor: c.fee_minor,
+      id: c.id, kind: c.kind, note: c.note, lineCount: (JSON.parse(c.line_ids) as string[]).filter(lineId => !feeIds.has(lineId)).length, refunded: !!c.refund_id, feeMinor: c.fee_minor,
       reason: c.reason_term_id ? (await getTerm(c.reason_term_id))?.label ?? null : null,
       by: c.by ? await accountLabel(c.by) : null, at: c.created_at,
     }))),

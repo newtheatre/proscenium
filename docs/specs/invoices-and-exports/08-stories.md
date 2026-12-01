@@ -138,8 +138,10 @@ differs from the parts above:
 - `invoicing_reminders` records the first send as step `sent` as well as the reminder steps, each
   unique per invoice, so a retried job never sends twice. Only an invoice whose first email went is
   chased; one marked to send by hand waits for a person, who can send it from S2.
-- Reminders run hourly and send once the theatre's local time passes `reminders.send-at`. Core has
-  no closed days yet, so I-33's closed-day rule waits for it.
+- Reminders run hourly and send once the theatre's local time passes `reminders.send-at`. None go
+  while a closure of the whole theatre in Core covers the moment (I-33, from 1 December 2026); a
+  venue's closure or a public holiday stops nothing, so those days send as usual. A day missed is
+  caught up on the next open day, since each step is sent once it is due.
 - Ageing adds a "Not yet due" band before I-34's four. S5's creditors tab follows with bills.
 - `/invoice` joins the reserved address prefixes.
 

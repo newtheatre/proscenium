@@ -40,7 +40,11 @@ export function clearingFor(method: Method, providerAccountId: string): { key: s
   return { key: 'payments.card-clearing', scope: providerAccountId }
 }
 
-export interface MethodOffer { providerAccountId: string, provider: string, label: string, method: Method, mode: 'live' | 'test' }
+export interface MethodOffer { providerAccountId: string, provider: string, label: string, method: Method, mode: 'live' | 'test', askContactless: boolean }
+
+/** A card payment the seller vouches for, where only they can say it was contactless (PAY-09). */
+export const asksContactless = (provider: Pick<PaymentProvider, 'capabilities'>, method: Method) =>
+  provider.capabilities.includes('attested') && (method === 'card_attested' || method === 'card_reader')
 
 /** The payment methods on offer on a channel, from active provider accounts whose provider is ready. */
 export async function methodsFor(channel: 'online' | 'desk'): Promise<MethodOffer[]> {
@@ -51,7 +55,7 @@ export async function methodsFor(channel: 'online' | 'desk'): Promise<MethodOffe
     const provider = known.get(row.provider)
     if (!provider || !(JSON.parse(row.channels) as string[]).includes(channel)) continue
     if ((await missingSecrets(provider, row.id)).length) continue
-    for (const m of provider.methods) if (m.channels.includes(channel)) out.push({ providerAccountId: row.id, provider: row.provider, label: row.label, method: m.method, mode: row.mode })
+    for (const m of provider.methods) if (m.channels.includes(channel)) out.push({ providerAccountId: row.id, provider: row.provider, label: row.label, method: m.method, mode: row.mode, askContactless: asksContactless(provider, m.method) })
   }
   return out
 }

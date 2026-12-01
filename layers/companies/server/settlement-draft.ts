@@ -78,9 +78,9 @@ async function acceptedTerms(engagementId: string): Promise<Terms> {
 }
 
 /** Rule S1: one version at a time; a draft, proposed, queried or agreed one is superseded by the next, an approved one is final. */
-interface Current { id: string, version: number, state: string }
+interface Current { id: string, version: number, state: string, invoiced: number }
 async function current(engagementId: string): Promise<Current | null> {
-  return await first('SELECT id, version, state FROM companies_settlements WHERE engagement_id = ? AND state NOT IN (\'superseded\', \'void\')', engagementId) ?? null
+  return await first('SELECT id, version, state, invoice_ref IS NOT NULL AS invoiced FROM companies_settlements WHERE engagement_id = ? AND state NOT IN (\'superseded\', \'void\')', engagementId) ?? null
 }
 
 async function nextVersion(engagementId: string): Promise<number> {
@@ -97,15 +97,16 @@ async function keptLine(engagement: Engagement, keptMinor: number, before: numbe
 }
 
 /** S10: the version being replaced, and when it is a correction what the approved version before kept from the deposit. */
-async function replacing(engagement: Engagement, input: z.infer<typeof prepareInput>): Promise<{ before: Current | null, correcting: boolean, keptBefore: number | null }> {
+async function replacing(engagement: Engagement, input: z.infer<typeof prepareInput>): Promise<{ before: Current | null, correcting: boolean, withdrawing: boolean, keptBefore: number | null }> {
   const before = await current(engagement.id)
   const final = !!before && ['approved', 'paid'].includes(before.state)
   if (final) needReason(input.correctionReason, before!.version, before!.state)
-  if (final && await isEnabled('invoicing'))
-    refuse('companies.settlement.invoiced', 'Invoices is on, so this settlement is corrected by crediting its invoice or bill.', { status: 409, remedy: 'Credit it in Invoices, then work the settlement out again.' })
+  const withdrawing = final && await isEnabled('invoicing')
+  if (withdrawing && (before!.state !== 'approved' || before!.invoiced))
+    refuse('companies.settlement.invoiced', 'Its invoice or bill has been issued, so this settlement is corrected by crediting it.', { status: 409, remedy: 'Credit it in Invoices, then work the settlement out again.' })
   if (engagement.state === 'settled' && !final) refuse('companies.engagement.wrong-state', 'This engagement is settled.', { status: 409 })
   const approved = final ? await keptOf(before!.id) : before ? (await correctedBy(before.id))?.keptMinor ?? null : null
-  return { before, correcting: final, keptBefore: approved }
+  return { before, correcting: final, withdrawing, keptBefore: approved }
 }
 
 async function keptOf(settlementId: string): Promise<number> {
@@ -116,7 +117,7 @@ async function keptOf(settlementId: string): Promise<number> {
 export async function prepareSettlement(unit: UnitView, actor: Actor, engagement: Engagement, input: z.infer<typeof prepareInput>): Promise<{ settlementId: string, balanceMinor: number }> {
   if (!engagement.productionId) refuse('companies.settlement.no-production', 'This engagement has no production, so there is no statement to settle.', { status: 409, remedy: 'Link the production first.' })
   if (engagement.state === 'cancelled') refuse('companies.engagement.wrong-state', 'This engagement is cancelled.', { status: 409 })
-  const { before, correcting, keptBefore } = await replacing(engagement, input)
+  const { before, correcting, withdrawing, keptBefore } = await replacing(engagement, input)
   const at = nowMs()
   const asOf = Math.min(input.statementAsOf ?? at, at)
   const opening = await first<{ at: number | null }>('SELECT min(starts_at) AS at FROM core_performances WHERE production_id = ? AND state <> \'cancelled\'', engagement.productionId)
@@ -125,7 +126,7 @@ export async function prepareSettlement(unit: UnitView, actor: Actor, engagement
   const figures = figuresOf(await productionTakings(engagement.productionId!, asOf), engagement.currency, terms.shareBasis === 'net-of-fees')
   const lines: DraftLine[] = [...await dealLines(engagement, terms, figures.basisMinor), ...await chargeLines(engagement), ...input.adjustments.map(a => ({ kind: 'adjustment', label: a.label, amountMinor: a.amountMinor })), ...await keptLine(engagement, input.depositKeptMinor, keptBefore)]
   const balanceMinor = lines.filter(l => l.kind !== 'deposit-kept').reduce((n, l) => n + l.amountMinor, 0)
-  if (correcting) beginCorrection(unit, actor, { id: before!.id, engagementId: engagement.id, state: before!.state })
+  if (correcting) beginCorrection(unit, actor, { id: before!.id, engagementId: engagement.id, state: before!.state, withdrawing })
   else if (before) unit.add({ sql: 'UPDATE companies_settlements SET state = \'superseded\', updated_at = ? WHERE id = ? AND state = ?', params: [at, before.id, before.state] })
     .expect(1, { code: 'companies.settlement.changed-elsewhere', reason: 'Someone changed this settlement just now.', remedy: 'Reload the page.' })
   const [settlementId] = unit.insertSet(settlements, [{

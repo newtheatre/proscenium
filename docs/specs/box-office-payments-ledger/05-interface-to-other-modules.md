@@ -228,7 +228,7 @@ An account merge needs no listener. Identity moves or aliases every row from the
 
 | Type | Sent to | When |
 | --- | --- | --- |
-| `box-office.order-confirmed` | the buyer | Confirmed, with tickets, and a line thanking the buyer for each checkout extra paid with them (`gifts`, a space when there is none) |
+| `box-office.order-confirmed` | the buyer | Confirmed, with tickets, the booking's reference as one QR code for two or more tickets (`booking`, a space otherwise), and a line thanking the buyer for each checkout extra paid with them (`gifts`, a space when there is none) |
 | box-office.reservation-confirm | the buyer | The link a buyer who is not signed in must press before their basket becomes a reservation (part 3, "Confirming by email"). Email only: the link is a sealed variable. Sent with notifyAddress to the address the basket holds, because no account exists until the link is pressed. A sealed message cannot be sent again once cleared, so "send it again" issues a new link |
 | `box-office.order-reserved`, `box-office.reservation-reminder`, `box-office.reservation-released` | the buyer | Reserved, by email only because it carries the desk code and the order's link, both declared as sealed variables (Core part 4, "A variable that carries a secret"); the reminder with the amount due; released unclaimed |
 | `box-office.order-cancelled` | the buyer | Lines cancelled, with any refund; email and inbox |
@@ -348,7 +348,7 @@ Agreed with Communications. The sources ship with the Communications module; the
 | `box-office.ticket-holders-of-performance` | Accounts with a confirmed or reserved order for the performance | Cancelled and expired orders excluded |
 | `box-office.ticket-holders-of-production` | The same across a production's performances | The same |
 | `box-office.booked-recently` | Accounts with a confirmed order in the last N months | N cannot exceed the order retention period |
-| `box-office.waiting-list-of-performance` | Waiting-list entries for the performance | Returns email subjects, since an entry has no account. Usable only for a message about that performance, never for marketing: the source declares `purpose: 'service'` |
+| `box-office.waiting-list-of-performance` | Waiting-list entries for the performance, waiting or offered | Returns email subjects, since an entry has no account. Usable only for a message about that performance, never for marketing: the source declares `notices: true`, Communications' form of `purpose: 'service'`. Needs `box-office.waitlist.manage` on the performance |
 
 An order with no account appears in no source. There is nobody to write to.
 
@@ -433,6 +433,8 @@ Payments does not know what a performance is, so it answers by the performance's
 ## Access needs
 
 Access needs are a part of the core that Identity specifies as the access scheme: a person applies once, and while their application is accepted the fact `core.access-scheme` is true for them and their needs are on record, drawn from the vocabulary `core.access-need`. Box office neither owns that record nor reads it freely, and nobody ticks needs at checkout.
+
+**As built (BO-19, Matt, 1 December 2026): on-the-night sharing, no copy on the order.** Box office's purpose is `box-office.on-the-night` (approved in PR 490): the kinds of help and the seat, never a note, to whoever leads that night, switched on by applying and off in My account. Front of house reads it per booker through `accessNeedsFor`, audited, on its Needs tonight panel (`front-of-house.tonight-needs`). Nothing is copied onto an order, so there is no `access_note`, no `box-office.booking` purpose and no `box-office.order.view-access-note`; the bullets below that describe them, and the access list, are not built. Check and pay tells a signed-in member whether front of house will see their kinds of help on the night, with a link to the switch; someone whose application waits is pointed to where it stands, and anyone else to the application. The door list (console and live door) marks a booking whose buyer is accepted and shares with front of house, with the words "Access needs" and nothing of what they are; the mark is not in the offline data.
 
 - **The purpose.** Box office declares one purpose through the point `core.access-purpose`: id `box-office.booking`, side audience, a sentence explaining that the theatre uses the needs to prepare for the visit, and the ability a member of staff must hold to read through it, `box-office.order.view-access-note`. Applying to the scheme agrees to this purpose.
 - **At checkout** a signed-in buyer on the scheme has their needs carried onto the booking and is shown that this is happening. A buyer who is not on the scheme books as anyone does and is pointed to the application.

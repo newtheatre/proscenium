@@ -6,6 +6,7 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { advanceClock, changeSetting, createUnit, newId, setClock } from '#kit'
 import { resetRateLimits } from '#kit/ratelimit'
+import { readMeasure } from '#modules/core'
 import { addAttempt } from '../../../payments/server/answers'
 import { recordAnswer } from '../../../payments/server/services'
 import { call, env, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
@@ -18,6 +19,8 @@ import { salesSummary } from '../../server/reports'
 import { ensureManagedTicketTypes } from '../../server/ticket-types'
 import { expireBasket } from '../../server/release'
 import { createPromotion } from '../../../promotions/server/promotions'
+import passTypeKey from '../../server/contributions/reports.key/pass-type'
+import ticketTypeKey from '../../server/contributions/reports.key/ticket-type'
 import { house, NOV_16, ready, req, type House } from './stage'
 
 const handle = server({ 'POST /api/box-office/pass-types': typesPost })
@@ -217,5 +220,45 @@ describe('a promotion on a pass', () => {
     })
     const again = await hold(buy)
     expect(again.ok && again.totalMinor).toBe(3000)
+    setClock(NOV_16)
+  })
+})
+
+describe('passes in the figures', () => {
+  const reader = person(['box-office.report.view'])
+  const read = (id: string, query: Partial<Parameters<typeof readMeasure>[1]> = {}) =>
+    inContext(() => readMeasure(`box-office.${id}`, { from: '2026-11-01', to: '2026-11-30', by: [], ...query }, reader), reader)
+
+  it('counts passes sold and pass income by pass and day, and each pass\'s entries under its own name', async () => {
+    const c = await house(10)
+    const type = await passType({ productionIds: [c.productionId] })
+    const made = await hold({ performanceId: c.performanceId, lines: [{ bandId: c.bandId, ticketTypeId: c.fullId, quantity: 1 }], buy: [{ passTypeId: type.id, passPriceId: type.prices[0]!.id }] })
+    if (!made.ok) throw new Error(made.code)
+    expect(await pay(made)).toMatchObject({ settled: true })
+    const own = { key: 'box-office.pass-type' as const, values: [type.id] }
+
+    expect(await read('passes-sold', { by: ['box-office.pass-type'], filter: own })).toEqual({ state: 'ok', rows: [{ keys: { 'box-office.pass-type': type.id }, value: 1 }] })
+    expect(await read('passes-sold', { by: ['day'], filter: own })).toEqual({ state: 'ok', rows: [{ keys: { day: '2026-11-16' }, value: 1 }] })
+    const income = await read('pass-income', { from: '2026-11-16', to: '2026-11-16' })
+    expect(income).toMatchObject({ state: 'ok', rows: [{ keys: {}, currency: 'GBP' }] })
+    expect((income as { rows: { value: number }[] }).rows[0]!.value).toBeGreaterThanOrEqual(3500)
+    expect(await read('pass-income', { scope: { production: c.productionId } })).toMatchObject({ state: 'unsupported' })
+
+    const show = { from: '2026-11-01', to: '2027-12-31', scope: { production: c.productionId } }
+    expect(await read('pass-entries', { ...show, by: ['box-office.pass-type'] })).toEqual({ state: 'ok', rows: [{ keys: { 'box-office.pass-type': type.id }, value: 1 }] })
+    // An entry is neither sold nor complimentary: it is its pass's, and still a ticket issued.
+    expect(await read('tickets-sold', show)).toEqual({ state: 'ok', rows: [{ keys: {}, value: 1 }] })
+    expect(await read('tickets-comp', show)).toEqual({ state: 'ok', rows: [{ keys: {}, value: 0 }] })
+    expect(await read('tickets-issued', { ...show, by: ['box-office.ticket-type'] })).toEqual({ state: 'ok', rows: expect.arrayContaining([
+      { keys: { 'box-office.ticket-type': c.fullId }, value: 1 },
+      { keys: { 'box-office.ticket-type': `pass:${type.id}` }, value: 1 },
+    ]) })
+    expect(await read('tickets-issued', { ...show, filter: { key: 'box-office.ticket-type', values: [`pass:${type.id}`] } })).toEqual({ state: 'ok', rows: [{ keys: {}, value: 1 }] })
+
+    // The breakdowns name each pass, and never the hidden type its entries are kept on.
+    const types = await inContext(() => ticketTypeKey.values())
+    expect(types).toEqual(expect.arrayContaining([{ value: `pass:${type.id}`, label: `${type.name} (pass entry)` }]))
+    expect(types.some(t => t.label.toLowerCase().includes('pass-entry'))).toBe(false)
+    expect(await inContext(() => passTypeKey.values())).toEqual(expect.arrayContaining([{ value: type.id, label: type.name }]))
   })
 })

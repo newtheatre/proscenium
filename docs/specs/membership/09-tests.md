@@ -159,6 +159,7 @@ The four marked never-regress guard invariants I9 and I10.
 | Integration | `entry-ended-matches-nothing`, typed or presented | V10, MEM-57 |
 | Integration | `entry-added-by-hand-verifies` | V19 |
 | Integration | `list-check-one-entry`: checking a reference answers yes or no, until when and in whose name, records a read, and returns no list | V19, I9 |
+| Integration | `list-find-by-name`: a name search matches every word, is refused to a checker, records a read without the name, and removes an entry by id, keeping a used one ended and nameless | V19, MEM-57 |
 | Integration | `list-reimport-keeps-ids`: entries whose reference is unchanged keep their ids, and names are replaced | V11, V18 |
 | Integration | `holder-end-forbidden-by-scheme`: the route refuses, not only the button | `holder_may_end` |
 | Integration | `presented-entry-met`: a reference on the list answers met with evidence, until and a summary | V8, V10 |

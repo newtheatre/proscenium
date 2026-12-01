@@ -15,6 +15,8 @@ const { data, status, error, refresh, current, refusal, propose, approve } = awa
 const deposit = await useDeposit(() => props.engagementId)
 const keepUpTo = computed(() => ['held', 'kept', 'part-kept', 'returned'].includes(deposit.data.value?.state ?? '') ? deposit.data.value!.amountMinor : 0)
 const final = computed(() => ['approved', 'paid'].includes(current.value?.state ?? ''))
+// S10: with Invoices on, only an approved version whose invoice or bill is not issued yet.
+const correctable = computed(() => final.value && (!data.value?.invoicing || (current.value?.state === 'approved' && !current.value.invoiced)))
 const correcting = ref(false)
 const keptNow = computed(() => -(current.value?.lines.filter(l => l.kind === 'deposit-kept').reduce((n, l) => n + l.amountMinor, 0) ?? 0))
 function prepare(correct: boolean) {
@@ -70,7 +72,7 @@ function recorded(paid: boolean) {
             @click="prepare(false)"
           />
           <UButton
-            v-if="data.canPrepare && !data.invoicing && final"
+            v-if="data.canPrepare && correctable"
             :label="t('companies.settlements.correct')"
             icon="i-lucide-pencil-line"
             color="neutral"

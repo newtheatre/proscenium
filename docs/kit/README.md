@@ -377,9 +377,18 @@ or off, `core.module.enabled` or `.disabled` is announced for it too. Its migrat
 module's. Admin > Modules lists it under "Comes on with other modules", with its state and the
 modules that need it, and no switch.
 
+Switching a module off asks first. The confirmation also says how many people would lose the
+members' area: holders of a `standing: true` fact of the modules going off whom no role and no
+other module's standing keeps (`GET /api/core/modules/:id/impact`). A module adds nothing for this;
+it declares its standing fact's `holders`. When the going modules' holders cannot all be listed
+the count says "at least"; when another module's cannot, no count is shown, since it would be too high.
+
 `uses` may name a module that is not written yet if the design has reserved its id
 (`RESERVED_MODULE_IDS` in the registry); listening to it or contributing to its points then does
 nothing. A record type may have no table and a fixed list of ids (`record({ ids: ['site'] })`). A
+record type's owner, for an ability's `owner: 'refuses'`, is a column of its table (`owner`), or
+`ownerVia`, the column holding its `parent`'s id, so the parent's owner counts: a membership fee
+is its membership's holder's. A
 fact resolver may give the accounts that hold it, `defineFact(resolve, { holders })`, read with
 `factHolders(name, record?)`; without it the fact cannot be enumerated. A fact on a record type may
 say `pin: true`: the theatre can then map it to abilities for one named record of that type (Admin >
@@ -914,7 +923,8 @@ in the specification's "As built" list; this guide is the reference from here on
   is not a form the kit allows, and the `address` column is used only once `notifyAddress` joins
   the pipeline. Phase 1's `notifyAddress` still sends at once and records nothing.
 - The suppression list's keyed hash uses `CORE_SESSION_KEY`, so rotating that secret empties
-  the list in effect.
+  the list in effect, and orphans every module's address digests (`addressDigest`, such as the
+  bar's receipt addresses on tabs), which then match no verified address.
 - Digests are not built yet: a preference of `daily` or `weekly` is treated as `immediate`.
 - On a merge, a notification preference moves to the survivor unless the survivor has one for the
   same topic and channel, which stands; it is not restored by undoing the merge.

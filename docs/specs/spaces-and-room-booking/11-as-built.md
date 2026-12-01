@@ -14,7 +14,7 @@ Where the build departs from, or is narrower than, parts 1 to 9. The build is th
 - **Abilities** are declared with the first route that needs them, as the conformance check requires; the gate declares only `spaces.settings.manage`.
 - **Occupancy.** Spaces lists the support module `occupancy` under `requires` (R3-03, Matt 2026-11-23); see the Occupancy section below.
 
-Proof runs P-1 to P-5 and P-7 are integration tests in `layers/spaces/tests/integration/gate.test.ts`, run in workerd against local D1 with every attempt fired at once. P-6 (a series saved whole or not at all) follows with series. The deployed run against a real D1 is still owed.
+Proof runs P-1 to P-5 and P-7 are integration tests in `layers/spaces/tests/integration/gate.test.ts`, run in workerd against local D1 with every attempt fired at once. P-6 (a series saved whole or not at all) is in `series.test.ts`. P-1 to P-6 all passed on a deployed D1 on 1 December 2026 (part 8), where P-2's pass condition was corrected: bookings arriving in random order leave a maximal set, between 17 and 25 of them, not always 25.
 
 ## Setup (SP-05 to SP-10, SP-12), 24 November 2026
 

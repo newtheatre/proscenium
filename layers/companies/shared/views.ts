@@ -200,6 +200,8 @@ export interface SettlementVersion {
   answeredAt: number | null
   queryNote: string | null
   preparer: string | null
+  /** Its invoice or bill has been issued (S10): with Invoices on, it is then corrected by crediting that. */
+  invoiced: boolean
   lines: SettlementLineRow[]
   payments: SettlementPaymentRow[]
   outstandingMinor: number

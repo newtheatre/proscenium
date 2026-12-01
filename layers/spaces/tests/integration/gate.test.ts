@@ -27,14 +27,19 @@ describe('the write that cannot double-book (C2)', () => {
     expect(await confirmed(room.id)).toHaveLength(1)
   })
 
-  it('P-2: of fifty bookings each overlapping its neighbour by one slot, no two confirmed overlap and at least half stand', async () => {
+  it('P-2: of fifty bookings each overlapping its neighbour by one slot, no two confirmed overlap and every refusal overlaps one that stood', async () => {
     const room = await bookable(await place())
     const p = await purpose()
     const slot = 15 * 60_000
-    await Promise.all(Array.from({ length: 50 }, (_, i) => ask(room, p, at(8) + i * slot, at(8) + (i + 2) * slot)))
+    const windows = Array.from({ length: 50 }, (_, i) => [at(8) + i * slot, at(8) + (i + 2) * slot] as const)
+    const outcomes = await Promise.all(windows.map(([from, to]) => ask(room, p, from, to)))
     const held = await confirmed(room.id)
     for (let i = 1; i < held.length; i++) expect(held[i]!.starts_at).toBeGreaterThanOrEqual(held[i - 1]!.ends_at)
-    expect(held.length).toBeGreaterThanOrEqual(25)
+    windows.forEach(([from, to], i) => {
+      if (outcomes[i]!.outcome !== 'ok') expect(held.some(b => b.starts_at < to && b.ends_at > from)).toBe(true)
+    })
+    // In random arrival order a maximal set of these windows holds 17 to 25 of them.
+    expect(held.length).toBeGreaterThanOrEqual(17)
   })
 
   it('P-3: twenty requests for one window, all confirmed at once: one stands and nineteen stay requested', async () => {
