@@ -1,6 +1,6 @@
 <!-- The printable call sheet (P6; RH-35): the sheet's days in order for the rehearsal room wall, each
      call with its times, room or place, notes, running order and who is called with their own times.
-     Drawn in the plain live layout and printed black on white on A4 whatever the screen's mode. -->
+     Drawn in the plain live layout and printed on a branded A4 sheet (PrintSheet) whatever the screen's mode. -->
 <script setup lang="ts">
 import type { PrintedCall } from '../../../../../../server/sheet-view'
 
@@ -11,12 +11,12 @@ const { time, dayLong, range } = useDates()
 const route = useRoute()
 const sheet = await useCallSheet(() => String(route.params.production), () => String(route.params.number))
 const { data, status, error, refresh, days, planner } = sheet
-const print = () => window.print()
 const own = (p: PrintedCall['people'][number]) => p.fromAt && p.untilAt
   ? t('rehearsals.print.own-between', { from: time(p.fromAt), until: time(p.untilAt) })
   : p.fromAt ? t('rehearsals.print.own-from', { time: time(p.fromAt) }) : p.untilAt ? t('rehearsals.print.own-until', { time: time(p.untilAt) }) : ''
 const heading = (c: PrintedCall) => c.title ? `${c.kind}: ${c.title}` : c.kind
 useHead({ title: () => t('rehearsals.print.title', { number: data.value?.sheet.number ?? '' }) })
+const { printedAt, print } = usePrint(() => [t('rehearsals.print.title', { number: data.value?.sheet.number ?? '' }), data.value?.production.title].filter(Boolean).join(' - '))
 </script>
 
 <template>
@@ -42,43 +42,57 @@ useHead({ title: () => t('rehearsals.print.title', { number: data.value?.sheet.n
             @click="print"
           />
         </div>
-        <header class="mb-6 space-y-1 border-b border-default pb-4 print:border-black">
-          <p class="text-sm text-muted print:text-black">
-            {{ d.production.title }}
-          </p>
-          <h1 class="text-2xl font-semibold">
-            {{ t('rehearsals.print.title', { number: d.sheet.number }) }}
-          </h1>
-          <p>{{ range(d.sheet.coversFrom, d.sheet.coversTo) }}</p>
+        <PrintSheet
+          :title="t('rehearsals.print.title', { number: d.sheet.number })"
+          :subtitle="`${d.production.title} · ${range(d.sheet.coversFrom, d.sheet.coversTo)}`"
+          :printed-at="printedAt"
+        >
+          <template #head>
+            <p
+              v-if="d.sheet.message"
+              class="whitespace-pre-line pt-2"
+            >
+              {{ d.sheet.message }}
+            </p>
+          </template>
+          <header class="mb-6 space-y-1 border-b border-default pb-4 print:hidden">
+            <p class="text-sm text-muted print:text-black">
+              {{ d.production.title }}
+            </p>
+            <h1 class="text-2xl font-semibold">
+              {{ t('rehearsals.print.title', { number: d.sheet.number }) }}
+            </h1>
+            <p>{{ range(d.sheet.coversFrom, d.sheet.coversTo) }}</p>
+            <p
+              v-if="d.sheet.message"
+              class="whitespace-pre-line pt-2"
+            >
+              {{ d.sheet.message }}
+            </p>
+          </header>
           <p
-            v-if="d.sheet.message"
-            class="whitespace-pre-line pt-2"
+            v-if="!days.length"
+            class="text-muted print:text-black"
           >
-            {{ d.sheet.message }}
+            {{ t('rehearsals.print.empty') }}
           </p>
-        </header>
-        <p
-          v-if="!days.length"
-          class="text-muted print:text-black"
-        >
-          {{ t('rehearsals.print.empty') }}
-        </p>
-        <section
-          v-for="day in days"
-          :key="day.day"
-          class="mb-6 break-inside-avoid-page"
-        >
-          <h2 class="mb-2 text-lg font-semibold">
-            {{ dayLong(day.day) }}
-          </h2>
-          <RehearsalsPrintedCall
-            v-for="c in day.calls"
-            :key="c.id"
-            :call="c"
-            :heading="heading(c)"
-            :own="own"
-          />
-        </section>
+          <section
+            v-for="day in days"
+            :key="day.day"
+            class="mb-6 break-inside-avoid-page"
+          >
+            <h2 class="mb-2 text-lg font-semibold">
+              {{ dayLong(day.day) }}
+            </h2>
+            <RehearsalsPrintedCall
+              v-for="c in day.calls"
+              :key="c.id"
+              :call="c"
+              :heading="heading(c)"
+              :own="own"
+            />
+          </section>
+        </PrintSheet>
       </template>
     </DataBoundary>
   </div>

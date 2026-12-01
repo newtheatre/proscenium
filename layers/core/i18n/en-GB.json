@@ -499,6 +499,8 @@
   "core.navigation.groups.reports.label": "Reports",
   "core.settings-sections.site": "The theatre",
   "core.settings-sections.locale": "Place and money",
+  "core.print.printed": "Printed {day}, {time}",
+  "core.print.pages": "Page {page} of {pages}",
   "core.public.default-name": "Your theatre",
   "core.public.credit": "Runs on Proscenium",
   "core.settings-sections.organisation": "The organisation",

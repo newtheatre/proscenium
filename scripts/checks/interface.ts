@@ -13,6 +13,7 @@ const DATE_TEXT = ['useDates.ts']
 const ICON_BUTTON = ['IconButton.vue']
 const NUMBER_BOX = ['FieldNumber.vue', 'FieldMoney.vue', 'DurationInput.vue', 'PageForm.vue']
 const QR = ['QrCode.vue']
+const PRINT = ['usePrint.ts']
 const FIELD_GROUP = ['FieldGroup.vue', 'PageForm.vue']
 /** Controls app.config.ts already makes as wide as their field. */
 const CONTROLS = ['UInput', 'USelect', 'USelectMenu', 'UTextarea', 'UInputNumber', 'UInputTags', 'UInputDate', 'UInputTime', 'FieldDate', 'FieldDateRange', 'FieldDateTime', 'FieldMoney']
@@ -39,6 +40,7 @@ export function interfaceProblems(name: string, source: string, path = name): { 
     if (/<UInputNumber\b/.test(text) && !NUMBER_BOX.includes(name)) problems.push({ line, problem: 'a UInputNumber; use FieldNumber for a count (or FieldMoney, DurationInput, DefaultedNumber), which the kit sizes for a few digits' })
     if (/^(pages|components)\//.test(path) && /from\s+['"]uqr['"]/.test(text) && !QR.includes(name)) problems.push({ line, problem: 'draws a QR code by hand; use QrCode' })
     if (/\buseSeoMeta\(\s*\{[^}]*\btitle:\s*['"`]/.test(text)) problems.push({ line, problem: 'a page title in English; pass it through t() (PageFrame sets the title from its own `title`)' })
+    if (/\bwindow\.print\(/.test(text) && !PRINT.includes(name)) problems.push({ line, problem: 'prints with the browser alone; call usePrint() and wrap the page in PrintSheet, so the printout carries the theatre\'s brand' })
     if (/^pages\/(console|admin)\//.test(path) && /(^|[\s"'])(\w+:)?sticky\b/.test(text) && /(^|[\s"'])(\w+:)?top-/.test(text)) problems.push({ line, problem: 'a hand-written sticky offset; use the sticky-panel or sticky-bar utility, which sits at the top of the console\'s padded body' })
   })
   // A whole tag, since its attributes sit on lines of their own.

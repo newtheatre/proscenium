@@ -1,11 +1,11 @@
 <!-- A production's work labels (FE-25): eight to an A4 page, each with title, artist, medium, year,
-     price or "Not for sale", and location. Withdrawn works are left out. -->
+     price or "Not for sale", and location, under the theatre's mark. Withdrawn works are left out. -->
 <script setup lang="ts">
 definePageMeta({ layout: 'console' })
 
 const PER_PAGE = 8 // not-policy: FE-25's eight labels to an A4 page
 const { t } = useT()
-const { data, status, error, refresh, printed, price, actions, back } = await usePrintedWorks()
+const { data, status, error, refresh, printed, price, actions, back, printedAt } = await usePrintedWorks(() => t('festival.works.labels'))
 const pages = computed(() => Array.from({ length: Math.ceil(printed.value.length / PER_PAGE) }, (_, i) => printed.value.slice(i * PER_PAGE, (i + 1) * PER_PAGE)))
 
 useSeoMeta({ title: () => t('festival.works.labels') })
@@ -31,8 +31,11 @@ useSeoMeta({ title: () => t('festival.works.labels') })
         icon="i-lucide-tag"
         :title="t('festival.works.none')"
       />
-      <div
+      <PrintSheet
         v-else
+        :title="t('festival.works.labels')"
+        :printed-at="printedAt"
+        variant="labels"
         class="space-y-6 print:space-y-0"
       >
         <div
@@ -46,6 +49,11 @@ useSeoMeta({ title: () => t('festival.works.labels') })
             class="flex flex-col justify-between rounded border border-default p-4 print:rounded-none print:border-black"
           >
             <div>
+              <BrandMark
+                paper
+                size="xs"
+                class="mb-2 text-xs font-semibold"
+              />
               <h2 class="text-lg font-semibold">
                 {{ w.title }}
               </h2>
@@ -60,7 +68,7 @@ useSeoMeta({ title: () => t('festival.works.labels') })
             </div>
           </article>
         </div>
-      </div>
+      </PrintSheet>
     </DataBoundary>
   </PageFrame>
 </template>

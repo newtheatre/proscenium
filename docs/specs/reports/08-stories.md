@@ -283,7 +283,10 @@ report). Printed, the page is A4 with the theatre's name, the question in words 
 printed above the figures; the console's sidebar, the report's controls and its actions are left
 off, and the console's panels print at full length rather than their scrolled height (a change in
 core's console layout and `PageFrame`, so every printed console page gains it). See the REP-27 test
-in `tests/e2e/reports-numbers.spec.ts`.
+in `tests/e2e/reports-numbers.spec.ts`. Since 1 December 2026 the page prints through the kit's
+`PrintSheet` (docs/kit/interface.md, Printing): the theatre's logo, the report's name in the brand's
+heading font with the question beneath, when it was printed, and the theatre and page numbers in the
+foot of every page.
 
 The `committee-year` breakdown has a key (30 November 2026): the committee year's first day, worked out from
 `core.organisation.year-end` by `committeeYearKey`, or `committeeYearKeySql` inside a query, both in the kit. A

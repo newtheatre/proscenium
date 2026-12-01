@@ -163,7 +163,9 @@ async function copyJoinLink() {
 async function downloadPoster() {
   const s = scheme.value!
   try {
-    await downloadMembershipPoster(membershipPosterSvg({ theatre: brand.value?.name ?? t('core.public.default-name'), title: t('membership.join.title', { scheme: s.name }), summary: s.summary, url: joinLink.value, scan: t('membership.join.poster-scan') }), `${s.key}-join-poster.png`)
+    const logo = await posterLogo(brand.value?.logo?.url)
+    const ink = getComputedStyle(document.documentElement).getPropertyValue('--brand-ink').trim() || null
+    await downloadMembershipPoster(membershipPosterSvg({ theatre: brand.value?.name ?? t('core.public.default-name'), title: t('membership.join.title', { scheme: s.name }), summary: s.summary, url: joinLink.value, scan: t('membership.join.poster-scan'), logo, ink }), `${s.key}-join-poster.png`)
   }
   catch (e) {
     toast.add({ title: t('membership.join.poster-failed'), description: (e as Error).message, color: 'error' })

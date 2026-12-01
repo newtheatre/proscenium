@@ -89,5 +89,12 @@ test.describe('the public chart', () => {
     await expect(heading).toHaveAttribute('aria-pressed', 'true')
     await expect(row.getByRole('rowheader')).toContainText('May contain Sulphur dioxide and sulphites')
     await noViolations(page)
+    // On paper: the branded sheet's own head and the chart, without the site's header or the button.
+    await expect(page.getByText(/^Printed /)).toBeHidden()
+    await page.emulateMedia({ media: 'print' })
+    await expect(page.getByText(/^Printed /)).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Allergens at the bar', level: 1 })).toHaveCount(1)
+    await expect(page.getByRole('button', { name: 'Print' })).toBeHidden()
+    await expect(row.getByRole('cell').nth(11)).toHaveText('May contain')
   })
 })

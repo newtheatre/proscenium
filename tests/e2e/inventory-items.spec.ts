@@ -87,4 +87,8 @@ test('an item\'s label prints its tag, name and a code that opens it', async ({ 
   await expect(page.getByText(`Fresnel ${stamp}`)).toBeVisible()
   await expect(page.getByRole('img', { name: /^Label for / })).toBeVisible()
   await noViolations(page)
+  // On paper only the labels print, each with its code.
+  await page.emulateMedia({ media: 'print' })
+  await expect(page.getByRole('heading', { name: 'Labels', level: 1 })).toBeHidden()
+  await expect(page.getByRole('img', { name: /^Label for / })).toBeVisible()
 })
