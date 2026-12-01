@@ -7,15 +7,15 @@ import { NOV_17, applicant, ready, req, scheme } from './stage'
 
 beforeAll(ready)
 
-async function checked(fields: Record<string, unknown>) {
-  const id = await scheme()
+async function checked(fields: Record<string, unknown>, lengths?: number[]) {
+  const id = await scheme({}, lengths)
   const patched = await req('PATCH', `/api/membership/schemes/${id}`, fields)
   expect(patched.status, JSON.stringify(patched.body)).toBe(200)
   const opened = await req('POST', `/api/membership/schemes/${id}/state`, { to: 'open' })
   expect(opened.status, JSON.stringify(opened.body)).toBe(200)
   return id
 }
-const queue = async () => (await req('GET', '/api/membership/applications')).body.applications as { id: string, accountName: string, reason: string }[]
+const queue = async () => (await req('GET', '/api/membership/applications')).body.applications as { id: string, accountName: string, reason: string, lengthOptionId: string | null, lengths: { id: string, name: string }[] }[]
 
 describe('a scheme checked by staff', () => {
   it('waits in the queue, returns the same application on a second try, and becomes a member when passed', async () => {
@@ -61,6 +61,24 @@ describe('a scheme checked by staff', () => {
     expect((await req('POST', `/api/membership/mine/${membershipId}/withdraw`, {}, person([]))).status).toBe(404)
     expect((await req('POST', `/api/membership/mine/${membershipId}/withdraw`, {}, kath)).body).toEqual({ state: 'ended' })
     expect((await req('GET', '/api/membership/mine', undefined, kath)).body.applications).toEqual([])
+  })
+})
+
+describe('passing with another length (D10)', () => {
+  it('starts the membership for the length staff chose, and refuses a length with an end date', async () => {
+    const id = await checked({ verifier: 'membership.staff' }, [12, 36])
+    const kit = await applicant('Kit Lengths')
+    const offered = (await req('GET', '/api/membership/schemes', undefined, kit)).body.schemes.find((x: { id: string }) => x.id === id).options as { id: string, count: number }[]
+    const applied = await req('POST', `/api/membership/schemes/${id}/join`, { lengthOptionId: offered.find(o => o.count === 12)!.id }, kit)
+    const waiting = (await queue()).find(a => a.id === applied.body.membershipId)!
+    expect(waiting.lengths.map(o => o.name)).toEqual(['12 months', '36 months'])
+    const longer = waiting.lengths.find(o => o.name === '36 months')!.id
+    expect(waiting.lengthOptionId).not.toBe(longer)
+
+    const decide = (body: Record<string, unknown>) => req('POST', `/api/membership/applications/${applied.body.membershipId}/decide`, { outcome: 'pass', ...body })
+    expect((await decide({ lengthOptionId: longer, endsOn: '2027-06-30' })).body.code).toBe('membership.application.length-or-end')
+    expect((await decide({ lengthOptionId: 'mlo_nothere' })).body.code).toBe('membership.option.unknown')
+    expect((await decide({ lengthOptionId: longer })).body).toMatchObject({ state: 'active', startsOn: '2026-11-17', endsOn: '2029-11-16' })
   })
 })
 
