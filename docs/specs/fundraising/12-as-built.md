@@ -43,7 +43,7 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **One unit.** The gift is written pending with channel `recorded`, then `recordReceived` settles it through slice 1's handler, which receives it on the day it arrived and takes the next reference. The handler reads the gift before the unit commits, so the row being recorded is handed to it in memory; the receive statement is predicated on a pending recorded row with no intent. A refusal anywhere leaves nothing behind. `intent_id` and `part_id` stay null, as part 2 says of a recorded gift.
 - **Periods (M6).** The posting is dated the day the money arrived; Finance moves it to the earliest open period when that day's is closed, and `received_on` keeps the true day.
 - **Thanks.** A recorded gift is thanked like any other, once, to the account or the address given; with neither, no thanks is sent.
-- **Refunds.** A recorded gift was not paid through the site, so the gift's page offers no refund and the service refuses one (slice 3): it is handed back the way it came. Recording that hand-back is not built.
+- **Refunds.** A recorded gift was not paid through the site, so the gift's page offers no refund and the service refuses one (slice 3): it is handed back the way it came, and recorded as below (1 December 2026).
 - **Paper declarations** on the form come with Gift Aid.
 - **Not yet built:** the campaign image, a production's public section (`campaignSummary`, `openCampaignsFor`), a grant of `campaign.manage` scoped to a production, search, Reports figures, checkout and till gifts, recording a hand-back, Gift Aid, sponsorships, small donations and collections, grants, erasure holds and the record tabs.
 
@@ -282,3 +282,10 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 ## Search (30 November 2026)
 
 - **Sources.** Four `core.search-source` entries, console only, as part 5: gifts by reference or donor (`fundraising.donation.view`), campaigns by title or slug (`fundraising.campaign.manage`), sponsorships by sponsor (`fundraising.sponsorship.view`) and grant applications by title or funder (`fundraising.grant.view`). Each answers up to 20 ids, newest first, for the record resolvers to show.
+
+## Handing back a recorded gift: FR-18 (1 December 2026)
+
+- **Recording it.** A recorded gift's page offers Record a hand-back, to whoever may refund gifts (D6: never their own): how much (up to what is left), bank transfer or cheque, the day it went (not after today) and the bank's reference or cheque number. It is recorded through Payments' disbursement (P-A1): Payments credits the bank, and Fundraising's `payments.disbursement` handler debits the fund's donations account (with the show, as a refund does), raises `refunded_minor`, marks the gift refunded once nothing is left and announces `fundraising.donation.refunded`, exactly as a refund through Payments does. A gift paid through the site is refused (`fundraising.hand-back.paid-here`) and is refunded instead.
+- **Mistakes.** Reversing the disbursement in Payments takes the amount off `refunded_minor` and makes the gift received again, audited on the gift.
+- **Gift Aid.** A claimed gift handed back is adjusted in the next claim, as any refund is (FR-28).
+

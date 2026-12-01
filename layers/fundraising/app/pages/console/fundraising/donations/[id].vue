@@ -1,6 +1,6 @@
 <!-- Donation (C3, FR-17 to FR-19): one gift. Its amount, fund and how it came, who gave it and what
      they asked to be called, and their note to the theatre, which is never shown publicly; refunding
-     it and moving it to another fund or campaign, for those who may. -->
+     it (or recording a recorded gift handed back) and moving it to another fund or campaign. -->
 <script setup lang="ts">
 import type { DonationLine } from '../../../../composables/useDonationText'
 
@@ -14,6 +14,7 @@ const id = computed(() => String(route.params.id))
 const { data, status, error, refresh } = await useAPI<{ donation: Donation, can: { refund: boolean, correct: boolean } }>(() => `/api/fundraising/donations/${id.value}`, { key: `fundraising:donation:${id.value}` })
 const gift = computed(() => data.value?.donation)
 const refunding = ref(false)
+const handingBack = ref(false)
 const moving = ref(false)
 const received = computed(() => gift.value?.state === 'received')
 </script>
@@ -42,6 +43,14 @@ const received = computed(() => gift.value?.state === 'received')
         variant="outline"
         :label="t('fundraising.refund.title')"
         @click="refunding = true"
+      />
+      <UButton
+        v-if="data?.can.refund && gift.channel === 'recorded'"
+        icon="i-lucide-undo-2"
+        color="neutral"
+        variant="outline"
+        :label="t('fundraising.hand-back.title')"
+        @click="handingBack = true"
       />
     </template>
     <template
@@ -138,6 +147,13 @@ const received = computed(() => gift.value?.state === 'received')
         :left-minor="gift.amountMinor - gift.refundedMinor"
         :currency="gift.currency"
         @asked="refresh()"
+      />
+      <FundraisingHandBackDialog
+        v-model:open="handingBack"
+        :donation-id="gift.id"
+        :left-minor="gift.amountMinor - gift.refundedMinor"
+        :currency="gift.currency"
+        @recorded="refresh()"
       />
       <FundraisingCorrectDialog
         v-model:open="moving"
