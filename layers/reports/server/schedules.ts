@@ -1,6 +1,8 @@
 // Schedules (rules S1 to S8, REP-14 to REP-16): a report run on a cadence as its owner and sent by
 // email to people checked at the moment of sending. The slot is claimed by a conditional write.
+import { sql } from 'drizzle-orm'
 import { all, can, createUnit, first, isRefusal, newId, nowMs, refuse, siteWords, theatreTimeZone, useSetting, type Actor, type UnitView } from '#kit'
+import { accountScopeSql, inAccountScope } from '#kit/accounts'
 import { accountLabel, accountLabels, holdersOf, listMeasures, listSeasons, notify } from '#modules/core'
 import { nextSlot, type Cadence, type Calendar, type Slot } from '#kit/cadence'
 import { readyMadeReports } from './ready-made'
@@ -14,7 +16,7 @@ const MANAGE = 'reports.schedule.manage'
 const FAILURES_TO_PAUSE = 3 // not-policy: rule S7's three failures in a row
 
 export type ScheduleState = 'active' | 'paused' | 'ended'
-export type PauseReason = 'by-person' | 'owner-lost-ability' | 'failed-three-times' | 'report-archived'
+export type PauseReason = 'by-person' | 'owner-lost-ability' | 'failed-three-times' | 'report-archived' | 'no-recipients'
 
 export interface ScheduleInput {
   report: string
@@ -274,6 +276,32 @@ async function pause(row: ScheduleRow, reason: PauseReason): Promise<void> {
   }
 }
 
+/**
+ * REP-28: erasure takes the person off every schedule. A running schedule left with nobody to send to
+ * pauses (`no-recipients`) and its owner is told, unless the owner is the person erased.
+ */
+export async function leaveSchedules(unit: UnitView, accountId: string): Promise<void> {
+  const emptied = await all<ScheduleRow & { owner_erased: number }>(
+    `SELECT s.*, s.owner_id IN (${accountScopeSql('?1')}) AS owner_erased FROM reports_schedules s WHERE s.state = 'active'
+       AND EXISTS (SELECT 1 FROM reports_schedule_recipients r WHERE r.schedule_id = s.id AND r.account_id IN (${accountScopeSql('?1')}))
+       AND NOT EXISTS (SELECT 1 FROM reports_schedule_recipients r WHERE r.schedule_id = s.id AND r.account_id NOT IN (${accountScopeSql('?1')}))`,
+    accountId,
+  )
+  unit.add(sql`DELETE FROM reports_schedule_recipients WHERE ${inAccountScope('account_id', accountId)}`)
+  if (!emptied.length) return
+  const at = nowMs()
+  unit.add({ sql: "UPDATE reports_schedules SET state = 'paused', paused_reason = 'no-recipients', next_due_at = NULL, updated_at = ? WHERE state = 'active' AND id IN (SELECT value FROM json_each(?))", params: [at, JSON.stringify(emptied.map(r => r.id))] })
+    .expect(emptied.length)
+  const reason = siteWords()('reports.schedules.paused-because.no-recipients')
+  const told: { accountId: string, variables: Record<string, string>, dedupeKey: string }[] = []
+  for (const row of emptied) {
+    unit.audit({ action: 'state', record: [RECORD, row.id], detail: { to: 'paused', reason: 'no-recipients' } })
+    unit.announce('reports.schedule.paused', { scheduleId: row.id, reason: 'no-recipients' }, { record: [RECORD, row.id] })
+    if (!row.owner_erased) told.push({ accountId: row.owner_id, variables: { report: await reportName(row), reason }, dedupeKey: `paused:${row.id}:${at}` })
+  }
+  if (told.length) await notify(unit, 'reports.schedule-paused', { to: told })
+}
+
 async function reportName(row: Pick<ScheduleRow, 'definition_id' | 'report_key'>): Promise<string> {
   if (row.definition_id) return (await first<{ name: string }>('SELECT name FROM reports_definitions WHERE id = ?', row.definition_id))?.name ?? ''
   const found = (await readyMadeReports()).find(r => r.report.id === row.report_key)
@@ -301,7 +329,7 @@ async function failed(row: ScheduleRow): Promise<void> {
 
 async function send(row: ScheduleRow, runId: string, question: RunQuestion, headline: Headline[]): Promise<void> {
   const people = await all<{ account_id: string, skipped_at: number | null }>('SELECT account_id, min(skipped_at) AS skipped_at FROM reports_schedule_recipients WHERE schedule_id = ? GROUP BY account_id', row.id)
-  if (!people.length) return await pause(row, 'by-person')
+  if (!people.length) return await pause(row, 'no-recipients')
   const at = nowMs()
   const unit = createUnit()
   const view = unit.view()
