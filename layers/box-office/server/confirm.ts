@@ -107,7 +107,7 @@ export async function sendTickets(unit: UnitView, order: Pick<OrderRow, 'id' | '
   const codes = lines.map((l, i) => ({ number: numbers[i]!, code: send.doorCodes ? send.doorCodes[i] : kept!.get(l.id) })).filter(c => !!c.code)
   // A caption and a code on each line, as core's QR drawing takes them; a space where no code is kept, which draws nothing.
   const drawn = codes.map((c, i) => `Ticket ${i + 1} of ${codes.length}, number ${c.number}\t${c.code}`).join('\n') || ' '
-  const variables = { reference: order.reference, show: words.show, when: words.when, ...await visitFor(lines), tickets: words.ticketsWithAge, gifts: await extrasWords(extras, order.currency), paid: paidMinor === 0 ? 'Free' : words.amount, numbers: numbers.join(', '), codes: drawn, link: await siteUrl(`/book/order/${send.token}`) }
+  const variables = { reference: order.reference, show: words.show, when: words.when, ...await visitFor(lines), tickets: words.ticketsWithAge, gifts: await extrasWords(extras, order.currency), paid: paidMinor === 0 ? 'Free' : words.amount, numbers: numbers.join(', '), codes: drawn, booking: lines.length > 1 ? `Everyone on this booking, in one scan\t${order.reference}` : ' ', link: await siteUrl(`/book/order/${send.token}`) }
   // A buyer who has never signed in also gets the link that opens their account (core's claim link).
   const account = await claimLink(unit, send.accountId, send.madeWith)
   await notify(unit, account ? 'box-office.order-confirmed-guest' : 'box-office.order-confirmed', {
