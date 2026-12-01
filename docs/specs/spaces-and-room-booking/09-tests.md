@@ -20,7 +20,16 @@ Spaces is tested in the three tiers Foundations fixed: unit tests for pure rules
 
 P-1 to P-6 are run locally and then against a deployed D1, as Box office's was. P-7 rests on core's `assertSpaceFree` predicate on the booking's own statement: a booking made over a scheduled performance is refused, and a performance scheduled a moment after a booking is confirmed bumps it. The result is recorded in this tab, dated.
 
-**Not yet run.** This part specifies the proof; no code exists.
+**Results.** P-1 to P-5 and P-7 pass on local D1 (`layers/spaces/tests/integration/gate.test.ts`) and P-6 does (`series.test.ts`), with every attempt fired at once.
+
+**P-6 on a deployed D1, 1 December 2026: passed.** The batches the routes commit for a daily series of 12 and for one booking on its sixth date were recorded statement for statement from the real code, then replayed with fresh ids on a throwaway D1 in Cloudflare whose schema was copied from the test instance's database. 20 rounds each, in one isolate and as separate requests from outside Cloudflare:
+
+| Case | One isolate | Separate requests |
+| --- | --- | --- |
+| Series against a single booking | 20 of 20 whole: series saved 13 times, refused 7 | 20 of 20 whole: series saved 6 times, refused 14 |
+| Control: the series insert without its guard | 12 of 20 left 11 of 12 dates | 11 of 20 left 11 of 12 dates |
+
+Every refusal came from the unit's guard on the bookings insert. The control shows the race reaches the write and that the per-date clash predicate alone would save 11 of 12; the guard is what makes the series whole or nothing. The scripts and raw output are in the project files under `proofs/spaces-p6/`; the Worker and database were deleted afterwards. P-1 to P-5 on a deployed D1 are still owed.
 
 ## Unit tests
 
