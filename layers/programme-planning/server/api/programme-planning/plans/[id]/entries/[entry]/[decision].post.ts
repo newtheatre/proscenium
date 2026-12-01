@@ -18,7 +18,7 @@ export default defineRoute({
   if (!DECISIONS.includes(decision)) refuse('core.not-found', 'There is no such decision.', { status: 404 })
   const plan = await requirePlan(getRouterParam(event, 'id') ?? '')
   const entry = await requireEntry(plan, getRouterParam(event, 'entry'))
-  if (decision === 'accept') return { productionId: await accept(unit, plan, entry, input.version) }
+  if (decision === 'accept') return { productionId: await accept(unit, plan, entry, { version: input.version }) }
   if (decision === 'decline') decline(unit, plan, entry, { version: input.version })
   else await withdraw(unit, plan, entry, { version: input.version })
   return { decided: decision }
