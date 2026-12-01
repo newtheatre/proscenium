@@ -50,4 +50,6 @@ export const practicePoints = {
   'core.practice-sample': point({ kind: 'code', contract: 'practice-sample' }),
   /** The task checks of one scenario, keyed by task id: read-only questions the module asks its own tables in the store (T1). */
   'core.practice-check': point({ kind: 'code', contract: 'practice-check' }),
+  /** The course and lesson that open each scenario to a person, named on the practice list (PM-12). */
+  'core.practice-opener': point({ kind: 'code', contract: 'practice-opener' }),
 }

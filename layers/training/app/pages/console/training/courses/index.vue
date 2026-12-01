@@ -1,12 +1,13 @@
-<!-- K1 Courses (training-records part 5, "Console"): each course with its state, live version, how
-     many hold it now and how many lapse within the warning. Retired courses are a view away. -->
+<!-- K1 Courses (training-records part 5, "Console"): each course with its state, its ways to learn
+     (TR-38), live version, how many hold it now and how many lapse within the warning. Retired courses
+     are a view away. -->
 <script setup lang="ts">
 import { coursesList } from '../../../../../shared/lists'
-import type { CourseState } from '../../../../../shared/states'
+import type { CourseState, Way } from '../../../../../shared/states'
 
 definePageMeta({ layout: 'console' })
 
-interface Row { id: string, title: string, status: CourseState, version: number | null, preparing: boolean, current: number, lapsing: number }
+interface Row { id: string, title: string, status: CourseState, ways: Way[], version: number | null, preparing: boolean, current: number, lapsing: number }
 
 const { t } = useT()
 const creating = ref(false)
@@ -16,6 +17,7 @@ const list = computed(() => ({
   ...coursesList,
   filters: {
     status: { ...coursesList.filters.status, label: t('training.courses-list.column.status'), options: coursesList.filters.status.options.map(o => ({ value: o.value, label: t(`training.course-states.${o.value}`) })) },
+    way: { ...coursesList.filters.way, label: t('training.courses-list.way'), options: coursesList.filters.way.options.map(o => ({ value: o.value, label: t(`training.ways.${o.value}`) })) },
   },
   sorts: { title: { ...coursesList.sorts.title, label: t('training.courses-list.column.title') } },
   columns: Object.fromEntries(Object.entries(coursesList.columns).map(([key, c]) => [key, { ...c, label: t(`training.courses-list.column.${key}`) }])),
@@ -47,6 +49,9 @@ const version = (row: Row) => row.version === null
         :tone="TONE[row.status as CourseState]"
         :label="t(`training.course-states.${row.status}`)"
       />
+    </template>
+    <template #cell-ways="{ row }">
+      {{ (row as Row).ways.length ? (row as Row).ways.map(w => t(`training.ways.${w}`)).join(', ') : t('training.course.no-ways') }}
     </template>
     <template #cell-version="{ row }">
       {{ version(row as Row) }}

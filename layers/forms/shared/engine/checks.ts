@@ -13,6 +13,35 @@ import { conditionsOf, questionsOf } from './definition'
 import type { Index, ValueKind } from './values'
 import { indexOf, kindOfQuestion, operatorsFor } from './values'
 
+/** What an outcome action asks for, as the check needs it: a question that fills it must be of one of these types. */
+interface ActionSlot { key: string, required?: boolean, types?: readonly string[] }
+const fits = (slot: ActionSlot, type: string): boolean => !slot.types || slot.types.includes(type)
+
+type ActionProblem = ['action-unmapped' | 'action-wrong-question', string]
+
+/** An input filled by a repeating group: the group, then each field from a question inside it. A field's name is `<input>.<field>`. */
+function groupProblems(inside: Question[], map: Record<string, string>, input: ActionSlot & { fields: readonly ActionSlot[] }): ActionProblem[] {
+  if (!inside.length) return [['action-wrong-question', input.key]]
+  return input.fields.flatMap((field): ActionProblem[] => {
+    const name = `${input.key}.${field.key}`
+    if (!map[name]) return field.required ? [['action-unmapped', name]] : []
+    const found = inside.find(q => q.id === map[name])
+    return !found || !fits(field, found.type) ? [['action-wrong-question', name]] : []
+  })
+}
+
+/** Each input of an action on a move left unfilled or filled wrongly, by the input's name. */
+function actionProblems(def: Definition, map: Record<string, string>, inputs: readonly (ActionSlot & { fields?: readonly ActionSlot[] })[]): ActionProblem[] {
+  const questions = questionsOf(def)
+  return inputs.flatMap((input): ActionProblem[] => {
+    const mapped = map[input.key]
+    if (!mapped) return input.required ? [['action-unmapped', input.key]] : []
+    // An answer inside a repeating group is many answers, so it fills only an input made of fields.
+    if (input.fields) return groupProblems(questions.filter(q => q.group?.id === mapped).map(q => q.question), map, { ...input, fields: input.fields })
+    const found = questions.find(q => q.question.id === mapped)
+    return !found || found.group || !fits(input, found.question.type) ? [['action-wrong-question', input.key]] : []
+  })
+}
 export type ProblemCode
   = | 'no-label' | 'no-options' | 'no-source' | 'unknown-source' | 'no-scale'
     | 'unknown-reference' | 'later-reference' | 'outside-group' | 'unknown-option' | 'unknown-fact'
@@ -35,7 +64,7 @@ export interface CheckOptions {
   /** Sources that modules switched on now contribute. Left out, sources are not checked. */
   sources?: readonly string[]
   /** Outcome actions that modules switched on now contribute, with what each asks for. Left out, actions are not checked. */
-  actions?: readonly { key: string, inputs: readonly { key: string, required?: boolean, types?: readonly string[] }[] }[]
+  actions?: readonly { key: string, inputs: readonly (ActionSlot & { fields?: readonly ActionSlot[] })[] }[]
   /** Facts declared now. Left out, facts are not checked. */
   facts?: readonly string[]
   attributes?: readonly string[]
@@ -282,16 +311,7 @@ export function checkDefinition(def: Definition, options: CheckOptions = {}): Pr
       for (const use of move.actions ?? []) {
         const action = options.actions?.find(a => a.key === use.action)
         if (options.actions && !action) error('unknown-action', at, { action: use.action })
-        for (const input of action?.inputs ?? []) {
-          const mapped = use.map[input.key]
-          if (!mapped) {
-            if (input.required) error('action-unmapped', at, { action: use.action, input: input.key })
-            continue
-          }
-          // An answer inside a repeating group is many answers, so it cannot fill one input.
-          const found = questionsOf(def).find(q => q.question.id === mapped)
-          if (!found || found.group || (input.types && !input.types.includes(found.question.type))) error('action-wrong-question', at, { action: use.action, input: input.key })
-        }
+        for (const [code, input] of actionProblems(def, use.map, action?.inputs ?? [])) error(code, at, { action: use.action, input })
       }
     }
     for (const key of systemLoop(transitions)) error('system-loop', `move:${key}`)

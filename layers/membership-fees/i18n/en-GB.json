@@ -29,5 +29,10 @@
   "membership-fees.desk.being-paid": "A payment for this is already being taken.",
   "membership-fees.desk.add": "Add",
   "membership-fees.desk.remove": "Take out",
-  "membership-fees.desk.due": "Fee: {amount}"
+  "membership-fees.desk.due": "Fee: {amount}",
+  "membership-fees.promotions.fees": "Membership fees",
+  "membership-fees.promotions.scheme": "Scheme",
+  "membership-fees.promotions.kind": "Joining or renewing",
+  "membership-fees.promotions.kind.join": "Joining",
+  "membership-fees.promotions.kind.renew": "Renewing"
 }

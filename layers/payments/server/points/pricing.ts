@@ -28,6 +28,8 @@ export interface PricingInput {
   preview?: boolean
   /** Promotions a seller picked at the till, with the reason given where one is asked for. Each is checked against what the seller may give. */
   staff?: { promotionId: string, reason?: string }[]
+  /** The account buying, where the seller knows it (online, the signed-in buyer). A promotion for some people, or limited per person, needs one. */
+  buyer?: string | null
 }
 
 /** A promotion a seller may pick at the till, for the till's list. */
@@ -50,6 +52,8 @@ export interface PricedSaving {
   uses: number
   /** The reason a seller gave for a promotion they picked. */
   reason?: string | null
+  /** The item's kind, whose owner answers whether the saving still stands; the owner's kind when left out. */
+  kind?: string
 }
 
 export interface PricedSale {
@@ -61,6 +65,8 @@ export interface PricedSale {
   savings: PricedSaving[]
   /** Uses already given back that the pricer will record as released when it redeems. */
   stale: string[]
+  /** The buyer it was priced for, kept on the savings when they are written. */
+  buyer?: string | null
 }
 
 export interface Pricing {

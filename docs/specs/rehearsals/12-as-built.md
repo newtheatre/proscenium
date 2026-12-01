@@ -109,6 +109,11 @@ What the code does, slice by slice, and where it departs from parts 1 to 9.
 - **Who can be planned for.** Until Productions' team group (PR 869) lands, Availability lets a manager plan for the people in the production's units only, so team members in no unit are in `hidden`.
 - **P1.** Each day's heading has a line of initials with the word ("BB late 20:00"); hovering or focusing shows the full name, and a screen reader hears the name. On a phone the line sits under each day in the list, which shows only days with calls. Core's `CalendarBoard` gained a `day-note` slot for it.
 
+## The rooms' other uses (P1; RH-15), 1 December 2026
+
+- **Read.** `GET /api/rehearsals/productions/<id>/room-uses?week=<date>` (`rehearsals.schedule.view`) gives the seven operating days from that date and, for each, what else takes the production's rooms, from Occupancy's `occupancy()` in one read. The rooms are the schedule's default room and every room a call of the production that is not cancelled uses that week; a resource (not a space) has no occupancy and is left out. The production's own call bookings are left out, since the board shows them. Each use gives the room, its kind (`room-booking`, `performance-scheduled`, `performance-draft`, `closure`, `public-holiday` or a contributor's own word), its times and the label the reader may see under Occupancy's rule O2, null when only "Busy" may be shown. Something over several days is on each of them.
+- **P1.** Under each day's heading, below the unavailable strip, one line for each other use: "Studio, Main building, 18:00 to 21:00: Rehearsal" or ": Busy". It is read without holding the week back, as the strip is. On a phone it sits under each day in the list.
+
 ## Copy week (RH-16), 29 November 2026
 
 - **Route.** `POST /api/rehearsals/productions/<id>/weeks/copy` (`rehearsals.schedule.manage`, idempotent) with `from`, the first of seven local days. Every call starting in them that is a draft, published or done is made again a week later, at the same local time, as a draft through the same path as a new call: kind, title, room or place, notes and private notes, the running order with its times, and the people named directly or given their own times (their times moved a week too). People in the units come from the units as they are now. Each copied call with a room gets its own booking request; a room Spaces refuses refuses the whole copy, and nothing is made. Cancelled calls are left behind. A week with nothing to copy is refused as `rehearsals.copy.empty`. The answer gives the number copied, their ids and every warning; one audit entry on the schedule records the week and the count, besides each call's own.
@@ -168,6 +173,13 @@ What the code does, slice by slice, and where it departs from parts 1 to 9.
 - **The target.** Rehearsals contributes "Rehearsal call" (`rehearsals.call`) to `availability.target`. It is offered when every group of the find belongs to one production with an active schedule (its `rehearsals.unit:` units, or its `productions.team:`, `productions.department:` or `productions.position:` groups) and the organiser holds `rehearsals.schedule.manage` on it.
 - **The draft.** Choosing it makes a draft call through `makeCall`: the slot's time and title, the first call kind in use, the units in the running order, and, for a team group, its people named directly. The place is the schedule's default place, else "To be arranged"; no room is requested, so the manager chooses one in the editor, where its clashes show. A theatre with no call kind in use is refused (409). The draft opens in the planner on its week with the editor open, and a decided poll keeps the call as `rehearsals.call:<id>`.
 - **Fix.** A unit's `availability.group` members now select `account_id AS id`, as the contract asks; before, finding a time for a unit failed.
+
+## Your rehearsals this week (M4; RH-33), 1 December 2026
+
+- **Count.** `core.count` `rehearsals.this-week` counts the published calls the person is called to whose own time starts in the next seven days and that have not ended. Part 5's "this week" is read as the next seven days, so Sunday evening still shows Monday's call.
+- **M4.** The members' home card "Your rehearsals this week: n calls" lists the next three, each with its name and production, the day, the person's own times and the place, opening the call at `/account/rehearsals/<id>`, and "See all" opens My rehearsals. It reads the person's own calls (`GET /api/rehearsals/me/calls`, shared with My rehearsals) and is absent while the count is zero. The reminder before a call (N4) and the calendar feed (V4) were built earlier, so RH-33 is complete.
+
+Integration tests: `layers/rehearsals/tests/integration/mine.test.ts`.
 
 ## The availability grid and asking the team (P4; RH-24, RH-20; rules F1 and F2), 1 December 2026
 

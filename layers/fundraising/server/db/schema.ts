@@ -58,6 +58,8 @@ export const campaigns = defineTable('fundraising_campaigns', {
   title: col.public(text('title').notNull()),
   summary: col.public(text('summary').notNull()),
   body: col.public(text('body')),
+  // P2: shown on its page and card, described for those who cannot see it.
+  imageFileId: col.ref('core_files', { nullable: true }),
   fundId: col.ref('fundraising_funds'),
   productionId: col.internal(text('production_id')),
   targetMinor: col.minor('target_minor'),

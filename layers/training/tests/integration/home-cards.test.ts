@@ -5,6 +5,7 @@ import { nowMs, type Actor } from '#kit'
 import { inContext, rows } from '../../../../tests/integration/helpers'
 import lapsingSoon from '../../server/contributions/core.count/lapsing-soon'
 import membersHome from '../../server/contributions/core.count/members-home'
+import recordsHeld from '../../server/contributions/core.count/records-held'
 import teachingWaiting from '../../server/contributions/core.count/teaching-waiting'
 import { DAY, MANAGER, liveCourse, ready, req, someone } from './stage'
 
@@ -34,6 +35,16 @@ describe('the home cards\' counts', () => {
     expect(await inContext(() => membersHome.value(person))).toBe(0)
     await award(manager, courseId, person, 10)
     expect(await inContext(() => membersHome.value(person))).toBe(1)
+  })
+
+  it('counts the training records a person has held, for My account\'s Training section (TR-07)', async () => {
+    const manager = await someone(MANAGER)
+    const { courseId } = await liveCourse(manager)
+    const person = await someone(['training.course.view'])
+    expect(await inContext(() => recordsHeld.value(person))).toBe(0)
+    await award(manager, courseId, person, 300)
+    expect(await inContext(() => recordsHeld.value(person))).toBe(1)
+    expect(await inContext(() => recordsHeld.value({ ...person, accountId: undefined } as Actor))).toBe(0)
   })
 
   it('counts the people part-way through a trainer\'s courses', async () => {

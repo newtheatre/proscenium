@@ -8,9 +8,9 @@
 import { all, first, newId, nowMs, refuse, today, type Actor, type UnitView } from '#kit'
 import { ERASED } from '#kit/db'
 import type { Answers, DataClass, Definition, QuestionType, Value, Marked } from '../shared/engine'
-import { hasAnswerKey, publicDefinition, questionsOf, withoutWorkflow } from '../shared/engine'
+import { hasAnswerKey, publicDefinition, questionsOf, withRespondent, withoutWorkflow } from '../shared/engine'
 import { VERSION, answeredDefinition, asksWho, getForm, getVersion, type VersionRow } from './forms'
-import { PLACE, draftOf, readAnswers, sendResponse, shut, words, type LinkRow, type Shut, type StoredPlace } from './responses'
+import { PLACE, draftOf, readAnswers, sendResponse, shut, words, type LinkRow, type Shut, type StoredAnswer, type StoredPlace } from './responses'
 import { EVERY, attachedTo, modeOf, slotOf, type FormsSlot } from './slots'
 import { arrive } from './stages'
 
@@ -217,7 +217,25 @@ export async function slotFormVersion(placementId: string, versionId: string): P
   const place = await first<{ formId: string }>('SELECT form_id AS formId FROM forms_placements WHERE id = ?', placementId)
   const version = place ? await versionOf(place.formId, versionId) : null
   if (!version) return refuse('forms.version-not-of-form', 'That version is not one of this form\'s.', { status: 404 }) // not-policy: HTTP status
-  return { version: version.number, definition: publicDefinition(withoutWorkflow(JSON.parse(version.definition) as Definition)) }
+  // A host's person is signed in, so the address question is never theirs to see.
+  return { version: version.number, definition: publicDefinition(withoutWorkflow(withRespondent(JSON.parse(version.definition) as Definition, false))) }
+}
+
+/**
+ * One response sent in a submission slot, read back against the version it was given on, for the
+ * host to show beside its own record. Special-category answers come back restricted.
+ */
+export async function slotResponseAnswers(slotId: string, responseId: string): Promise<{ definition: Definition, answers: StoredAnswer[] } | null> {
+  const slot = await slotIn(slotId, 'submission')
+  const row = await first<{ versionId: string }>(
+    `SELECT r.version_id AS versionId FROM forms_responses r JOIN forms_placements p ON p.id = r.placement_id
+      WHERE r.id = ? AND p.slot_key = ? AND p.subject_type = ? AND r.anonymised_at IS NULL`, responseId, slot.id, slot.subject)
+  const version = row ? await getVersion(row.versionId) : null
+  if (!version) return null
+  // The address question's answer is the response's, never stored as an answer, so it is not read back.
+  const definition = publicDefinition(withoutWorkflow(withRespondent(JSON.parse(version.definition) as Definition, false)))
+  const types = new Map(questionsOf(definition).map(q => [q.question.id, q.question.type]))
+  return { definition, answers: (await readAnswers([responseId], types, false)).get(responseId) ?? [] }
 }
 
 /**

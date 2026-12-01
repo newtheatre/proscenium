@@ -7,7 +7,7 @@ const { t } = useT()
 const { range } = useDates()
 const route = useRoute()
 const id = computed(() => String(route.params.entry))
-const { data, status, error, refresh, addWindow, removeWindow, saveNeeds, savePeople } = await useEntryPage(() => id.value)
+const { data, status, error, refresh, addWindow, removeWindow, saveNeeds, saveCollections, savePeople } = await useEntryPage(() => id.value)
 const entry = computed(() => data.value?.entry)
 const editing = ref(false)
 
@@ -99,6 +99,13 @@ useSeoMeta({ title: () => entry.value?.title ?? t('programme-planning.entry-page
             :options="data.needOptions"
             :manage="data.may.manage"
             @save="saveNeeds"
+          />
+          <ProgrammePlanningEntryCollections
+            :collections="data.collections"
+            :options="data.collectionOptions"
+            :manage="data.may.manage"
+            :production-id="entry.productionId"
+            @save="saveCollections"
           />
         </div>
       </template>
