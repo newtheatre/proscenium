@@ -1,5 +1,5 @@
 // What's on (C-38): published, listed productions with a scheduled performance still to come,
-// narrowed by category, season, venue or month, and at most `limit` of them. A filter that is not
+// narrowed by category, season, collection, venue or month, and at most `limit` of them. A filter that is not
 // well formed is ignored rather than refused, as a hand-typed address should still show something.
 import { getQuery } from 'h3'
 import { z } from 'zod'
@@ -10,6 +10,7 @@ const slug = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/).max(120) // not-policy
 const filters = {
   category: slug,
   season: slug,
+  collection: slug,
   venue: slug,
   month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/), // not-policy: the shape of YYYY-MM
   limit: z.coerce.number().int().min(1).max(100), // not-policy: a bound on one answer

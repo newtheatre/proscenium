@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // One season as a record page (UI-12): its dates and productions, then the tabs other modules add on
-// core.season. Naming, dating and publishing a season stay on Admin's Seasons list.
+// core.season. Naming, dating and publishing a season happen on Seasons, which its Edit button opens.
 type State = 'draft' | 'published' | 'archived'
 interface Season { id: string, slug: string, name: string, startsOn: string, endsOn: string, summary: string | null, state: State, productions: number }
 interface Row { id: string, title: string, state: 'draft' | 'published' | 'withdrawn' | 'cancelled', next: { startsAt: number, space: string } | null }
@@ -25,7 +25,7 @@ const summary = computed(() => {
   ]
 })
 const tabs = computed(() => [{ id: 'overview', label: t('core.season.tabs.overview') }])
-const primary = computed(() => ({ label: t('core.season.change'), to: '/admin/modules/core/seasons', icon: 'i-lucide-pencil' }))
+const primary = computed(() => ({ label: t('core.seasons.edit-season'), to: `/console/programme/seasons?edit=${id.value}`, icon: 'i-lucide-pencil' }))
 </script>
 
 <template>
@@ -44,7 +44,7 @@ const primary = computed(() => ({ label: t('core.season.change'), to: '/admin/mo
       record-type="core.season"
       :record-id="season.id"
       :tabs="tabs"
-      :trail="[{ label: t('core.productions.title'), to: '/console/programme/productions' }]"
+      :trail="[{ label: t('core.seasons.seasons'), to: '/console/programme/seasons' }]"
     >
       <template #tab-overview>
         <div class="space-y-4">

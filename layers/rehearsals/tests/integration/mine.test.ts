@@ -7,6 +7,7 @@ import myCalls from '../../server/api/rehearsals/me/calls/index.get'
 import respond from '../../server/api/rehearsals/me/calls/[id]/response.post'
 import others from '../../server/api/rehearsals/me/calls/[id]/others.get'
 import feed from '../../server/contributions/core.calendar-feed/calls'
+import thisWeek from '../../server/contributions/core.count/this-week'
 import { sweep } from '../../server/sweep'
 import { DAY, NOV_24, at, castMember, code, grantedManager, kind, manager, ok, positions, production, ready, req } from './stage'
 
@@ -47,6 +48,24 @@ afterAll(() => {
 })
 
 describe('my rehearsals (I-14; V1, A1)', () => {
+  it('counts the published calls a person is called to in the next seven days, for the home card (M4)', async () => {
+    setClock(NOV_24)
+    const { productionId } = await production()
+    const [ann, ben] = [await castMember(productionId, 'Ann'), await castMember(productionId, 'Ben')]
+    const kindId = await kind()
+    for (const day of [1, 2, 9]) {
+      const id = ok(await req(sm, 'POST', '/api/rehearsals/calls', { ...callBody(productionId, kindId, day), people: named(ann) })).callId
+      ok(await req(sm, 'POST', `/api/rehearsals/calls/${id}/publish`, {}))
+    }
+    ok(await req(sm, 'POST', '/api/rehearsals/calls', { ...callBody(productionId, kindId, 3), people: named(ann) }))
+    setClock(at(0, 9))
+    expect(await inContext(() => thisWeek.value(as(ann)))).toBe(2)
+    expect(await inContext(() => thisWeek.value(as(ben)))).toBe(0)
+    setClock(at(1, 23))
+    expect(await inContext(() => thisWeek.value(as(ann)))).toBe(1)
+    setClock(NOV_24)
+  })
+
   it('shows a cast member with no grant only their own published calls, and takes their answer', async () => {
     setClock(NOV_24)
     const { productionId } = await production()

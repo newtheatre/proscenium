@@ -1,8 +1,9 @@
 // Sponsors acknowledged in public (FR-33, rule S4): an active sponsorship with acknowledgement on, its
 // logo and its link, on the supporters page and the page of the production it covers. A sponsor may
 // be a company from Companies, found through its record resolver so neither module imports the other.
-import { all, first, nowMs, refuse, usePoint, type UnitView } from '#kit'
-import { attachFile, detachFile, fileUrl } from '#modules/core'
+import { all, first, refuse, usePoint, type UnitView } from '#kit'
+import { fileUrl } from '#modules/core'
+import { removePicture, usePicture, type PictureHolder } from './pictures'
 import type { Sponsorship } from './sponsorships'
 
 export const LOGO_SLOT = 'fundraising.sponsor-logo'
@@ -53,11 +54,12 @@ const refuseClosed = (s: Sponsorship) => {
   if (s.state === 'withdrawn' || s.state === 'lapsed') refuse('fundraising.sponsorship.closed', 'This sponsorship has finished, so it cannot change.', { status: 409 })
 }
 
+const LOGO: PictureHolder = { slot: LOGO_SLOT, ownerType: 'fundraising.sponsorship', table: 'fundraising_sponsorships', column: 'logo_file_id' }
+
 /** Puts an uploaded, checked and described logo to use, setting aside the one it replaces. */
 export async function useLogo(unit: UnitView, s: Sponsorship, fileId: string): Promise<void> {
   refuseClosed(s)
-  await attachFile(unit, fileId, { slot: LOGO_SLOT, ownerType: 'fundraising.sponsorship', ownerId: s.id })
-  unit.add({ sql: 'UPDATE fundraising_sponsorships SET logo_file_id = ?, updated_at = ? WHERE id = ?', params: [fileId, nowMs(), s.id] }).expect(1)
+  await usePicture(unit, LOGO, s.id, fileId)
   unit.audit({ action: 'update', record: ['fundraising.sponsorship', s.id], detail: { logo: 'set' } })
 }
 
@@ -65,13 +67,6 @@ export async function useLogo(unit: UnitView, s: Sponsorship, fileId: string): P
 export async function removeLogo(unit: UnitView, s: Sponsorship): Promise<void> {
   refuseClosed(s)
   if (!s.logoFileId) refuse('fundraising.sponsorship.no-logo', 'This sponsorship has no logo.', { status: 409 })
-  await detachFile(unit, s.logoFileId!)
-  unit.add({ sql: 'UPDATE fundraising_sponsorships SET logo_file_id = NULL, updated_at = ? WHERE id = ? AND logo_file_id = ?', params: [nowMs(), s.id, s.logoFileId] }).expect(1)
+  await removePicture(unit, LOGO, s.id, s.logoFileId!)
   unit.audit({ action: 'update', record: ['fundraising.sponsorship', s.id], detail: { logo: 'removed' } })
-}
-
-/** The logo in use, as C12 shows it. */
-export async function logoOf(fileId: string | null): Promise<{ url: string, alt: string | null } | null> {
-  const row = fileId ? await first<{ alt: string | null }>("SELECT alt_text AS alt FROM core_files WHERE id = ? AND state = 'ready'", fileId) : null
-  return row ? { url: fileUrl(fileId!), alt: row.alt } : null
 }

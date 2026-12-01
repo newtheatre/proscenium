@@ -141,8 +141,11 @@ export default defineModule({
     'core.quick-action': [{ id: 'inventory.report-fault', to: '/console/inventory/faults/new', icon: 'i-lucide-triangle-alert', ability: 'inventory.fault.report', keywords: 'inventory.quick-actions.report-fault.keywords', order: 60 }],
     // Photos of the damage go with the fault's words (R5), seen only by its department.
     // A certificate, where the kind asks for one (N5, INV-33): seen by whoever sees the item's department.
-    'core.file-slot': [{ id: 'inventory.inspection-certificate', owner: 'inventory.inspection', ability: 'inventory.inspection.record', accepts: ['pdf' as const, 'png' as const, 'jpeg' as const, 'webp' as const], limit: 'core.files.document-limit', access: 'record' as const, textClass: 'internal' as const, clean: true }, { id: 'inventory.fault-photo', owner: 'inventory.fault', ability: 'inventory.fault.report', many: true, accepts: ['png' as const, 'jpeg' as const, 'webp' as const], limit: 'core.files.image-limit', access: 'record' as const, textClass: 'internal' as const, clean: true }],
-    'core.file-access': [{ id: 'inventory.fault', file: 'fault' }, { id: 'inventory.inspection', file: 'inspection' }],
+    'core.file-slot': [{ id: 'inventory.inspection-certificate', owner: 'inventory.inspection', ability: 'inventory.inspection.record', accepts: ['pdf' as const, 'png' as const, 'jpeg' as const, 'webp' as const], limit: 'core.files.document-limit', access: 'record' as const, textClass: 'internal' as const, clean: true }, { id: 'inventory.fault-photo', owner: 'inventory.fault', ability: 'inventory.fault.report', many: true, accepts: ['png' as const, 'jpeg' as const, 'webp' as const], limit: 'core.files.image-limit', access: 'record' as const, textClass: 'internal' as const, clean: true },
+      // INV-10: an item's photos and its manuals or receipts, uploaded through Inventory's own route so their counts hold.
+      { id: 'inventory.item-photo', owner: 'inventory.item', ability: 'inventory.item.edit', many: true, accepts: ['png' as const, 'jpeg' as const, 'webp' as const], limit: 'core.files.image-limit', access: 'record' as const, textClass: 'personal' as const, clean: true },
+      { id: 'inventory.item-document', owner: 'inventory.item', ability: 'inventory.item.edit', many: true, accepts: ['pdf' as const], limit: 'core.files.document-limit', access: 'record' as const, textClass: 'personal' as const, clean: true }],
+    'core.file-access': [{ id: 'inventory.fault', file: 'fault' }, { id: 'inventory.inspection', file: 'inspection' }, { id: 'inventory.item', file: 'item' }],
     // B2, INV-40: an item made bookable in Spaces is described, and kept free of loans, from here.
     'spaces.resource-origin': [{ id: 'inventory.item', file: 'item' }],
   },

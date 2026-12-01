@@ -55,7 +55,7 @@ useHead(() => ({
   <PageFrame
     v-if="data"
     :title="season.name"
-    :description="span(season.startsOn, season.endsOn)"
+    :description="t('public-site.season.kind', { dates: span(season.startsOn, season.endsOn) })"
     width="full"
   >
     <MarkdownText
