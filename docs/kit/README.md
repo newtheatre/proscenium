@@ -393,7 +393,11 @@ record type's owner, for an ability's `owner: 'refuses'`, is a column of its tab
 `ownerVia`, the column holding its `parent`'s id, so the parent's owner counts: a membership fee
 is its membership's holder's. A
 fact resolver may give the accounts that hold it, `defineFact(resolve, { holders })`, read with
-`factHolders(name, record?)`; without it the fact cannot be enumerated. A fact on a record type may
+`factHolders(name, record?)`; without it the fact cannot be enumerated. It may also give `records(actor)`,
+the ids of its record type it holds on for that person now. A check made with no record and allowed by
+such a fact reaches every record, so a search it opens asks `factReach(actor)`: null when a grant or
+the owner allowed it, otherwise the fact's type and the ids to keep to (none when the fact gives no
+`records`). Box office's searches keep to the performances a steward is on shift for this way (0009). A fact on a record type may
 say `pin: true`: the theatre can then map it to abilities for one named record of that type (Admin >
 Roles > Automatic access, "For one post only"), and the fact is judged against that record whatever
 record the ability is used on. The type's `core.record-resolver` offers the records to pick from
@@ -956,7 +960,10 @@ in the specification's "As built" list; this guide is the reference from here on
   person and side listing each held message's subject once; each held delivery becomes sent with
   `rolled_into_id` naming it. A topic switched off since drops what it held; one set back to "As it
   happens" sends it on the next run. Both settings are on the Email screen under "Round-ups". Types
-  that join so far: `core.credit.added`.
+  that join: `core.credit.added`, `training.record-awarded`, `training.record-expiring`,
+  `training.evidence-submitted`, `front-of-house.rota-published`,
+  `front-of-house.night-report-ready`, `reports.scheduled-sent`, `bar.stock-item-low` and
+  `festival.plan-changed` (`layers/core/tests/unit/digests.test.ts` holds the list).
 - On a merge, a notification preference moves to the survivor unless the survivor has one for the
   same topic and channel, which stands; it is not restored by undoing the merge.
 - Vocabulary terms keep `slug`, `label`, `description` and `icon` as public columns rather than per-row

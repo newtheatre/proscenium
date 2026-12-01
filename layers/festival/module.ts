@@ -166,6 +166,7 @@ export default defineModule({
       side: 'audience' as const,
       channels: ['email' as const, 'inbox' as const],
       topic: 'festival.plan',
+      digest: true,
       link: '/festival/{{ slug }}/plan',
       variables: { title: 'text' as const, what: 'text' as const, now: 'text' as const, festival: 'text' as const, slug: 'text' as const },
       wording: {

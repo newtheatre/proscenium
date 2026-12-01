@@ -111,6 +111,12 @@ const actions = (m: TeamRow): DropdownMenuItem[][] => data.value?.canManage
                     variant="subtle"
                   />
                   <UBadge
+                    v-if="d.underEighteen.includes(m.accountId)"
+                    :label="t('productions.team.under-18')"
+                    color="warning"
+                    variant="subtle"
+                  />
+                  <UBadge
                     :label="credit(m)"
                     color="neutral"
                     variant="outline"

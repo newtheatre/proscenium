@@ -198,6 +198,7 @@ export default defineModule({
       side: 'members' as const,
       channels: ['email' as const, 'inbox' as const],
       topic: 'training.records',
+      digest: true,
       link: '/members/training',
       variables: { course: 'text' as const },
       wording: {
@@ -213,6 +214,7 @@ export default defineModule({
       side: 'members' as const,
       channels: ['email' as const, 'inbox' as const],
       topic: 'training.records',
+      digest: true,
       link: '/members/training',
       variables: { course: 'text' as const, until: 'text' as const },
       wording: {
@@ -273,6 +275,7 @@ export default defineModule({
       side: 'members' as const,
       channels: ['email' as const, 'inbox' as const],
       topic: 'training.records',
+      digest: true,
       link: '/console/training/evidence',
       variables: { course: 'text' as const },
       wording: {
