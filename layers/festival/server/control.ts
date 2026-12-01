@@ -5,7 +5,7 @@ import { capacityOf, dayRule, operatingDayAt } from '#modules/core'
 import { festivalById, seasonById } from './festivals'
 import { columnsShown } from './timetable'
 import type { Headcount } from './points/headcount'
-import { nowAndNextOf, tileState } from '../shared/control'
+import { isOnAt, nowAndNextOf, tileState } from '../shared/control'
 import type { ControlTile, ControlView, TileItem } from '../shared/control'
 import { OTHER } from '../shared/timetable'
 
@@ -38,7 +38,7 @@ async function chosen(id: string, today: string): Promise<Chosen | null> {
 
 /** The day's scheduled performances in the festival's shown columns, by space. */
 async function itemsOn(f: Chosen, day: string): Promise<Map<string, TileItem[]>> {
-  const rows = await all<Omit<TileItem, 'dropIn'> & { spaceId: string, dropIn: number }>(`SELECT p.id, p.space_id AS spaceId, pr.title, p.starts_at AS startsAt, p.ends_at AS endsAt, p.shape = 'drop-in' AS dropIn
+  const rows = await all<Omit<TileItem, 'dropIn'> & { spaceId: string, dropIn: number }>(`SELECT p.id, p.space_id AS spaceId, pr.title, p.starts_at AS startsAt, p.ends_at AS endsAt, p.doors_at AS doorsAt, p.shape = 'drop-in' AS dropIn
     FROM core_performances p JOIN core_productions pr ON pr.id = p.production_id
     WHERE pr.season_id = ?1 AND p.operating_day = ?2 AND p.state = 'scheduled'
       AND p.space_id IN (SELECT space_id FROM festival_columns WHERE festival_id = ?3 AND shown = 1)
@@ -91,7 +91,7 @@ export async function controlOf(id: string): Promise<ControlView> {
   const sources = (await usePoint<Headcount>('festival.headcount')).map(c => c.value)
   if (!f || !day) return { ...base, festival: f && { id: f.id, name: f.name, slug: f.slug }, day: null, running: false, counting: sources.length > 0, tiles: [] }
   const [columns, items] = await Promise.all([columnsShown(f.id), itemsOn(f, day)])
-  const onNow = [...items.values()].flat().filter(i => i.startsAt <= at && at < i.endsAt).map(i => i.id)
+  const onNow = [...items.values()].flat().filter(i => isOnAt(i, at)).map(i => i.id)
   const reading: Reading = { at, warnAt: base.warnAt, counting: sources.length > 0, inside: await insideOf(sources, onNow) }
   const tiles = await Promise.all(columns.filter(c => c.id !== OTHER).map(c => tileOf(c, items.get(c.id) ?? [], reading)))
   return { ...base, festival: { id: f.id, name: f.name, slug: f.slug }, day, running: day === today, counting: reading.counting, tiles }

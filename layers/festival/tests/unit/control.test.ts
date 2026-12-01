@@ -22,11 +22,19 @@ describe('isStale (AT-4)', () => {
 })
 
 describe('nowAndNextOf', () => {
-  const item = (id: string, startsAt: number, endsAt: number) => ({ id, title: id, startsAt, endsAt, dropIn: false })
+  const item = (id: string, startsAt: number, endsAt: number, doorsAt: number | null = null) => ({ id, title: id, startsAt, endsAt, doorsAt, dropIn: false })
   it('gives what is on at an instant and the first to start after it', () => {
     const items = [item('c', 300, 400), item('a', 0, 100), item('b', 50, 200)]
     expect(nowAndNextOf(items, 60)).toEqual({ now: [items[1], items[2]], next: items[0] })
     expect(nowAndNextOf(items, 100)).toEqual({ now: [items[2]], next: items[0] })
     expect(nowAndNextOf(items, 500)).toEqual({ now: [], next: null })
+  })
+
+  it('counts a timed performance as on from its doors, as the public timetable does (TT-5, AT-1)', () => {
+    const items = [item('show', 100, 200, 70), item('late', 300, 400, 270)]
+    expect(nowAndNextOf(items, 80)).toEqual({ now: [items[0]], next: items[1] })
+    expect(nowAndNextOf(items, 280)).toEqual({ now: [items[1]], next: null })
+    const dropIn = { ...item('open', 100, 200, 70), dropIn: true }
+    expect(nowAndNextOf([dropIn], 80)).toEqual({ now: [], next: dropIn })
   })
 })
