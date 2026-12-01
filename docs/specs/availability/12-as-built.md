@@ -152,3 +152,12 @@ Tests: `layers/availability/tests/integration/gate.test.ts` (through the routes 
 ## The rota's levels (FH-48), 30 November 2026
 
 - Availability contributes `front-of-house.person-levels` (and so `uses` Front of house): `levels()` for the people asked, as A7 allows the viewer, with no reasons. Front of house's notes (spec 15, FH-48) say how the rota shows them.
+
+## The production workspace tab (AV-24), 1 December 2026
+
+- **Read.** `GET /api/availability/productions/<id>` (signed in) gives the person's own times from today to the production's last performance not cancelled (four weeks when none is to come; at most 62 days): each day with a busy or maybe piece, with its times and their own reason. It also gives the open requests asking them that belong to the production: a request asks one of the production's groups (`productions.team:`, `productions.department:` or `productions.position:`), or its source is a record under the production, found through the records' parents (so Rehearsals' `rehearsals.schedule:<id>` request belongs to its production). Nobody else's availability is read.
+- **The tab.** Availability contributes "Availability" to `productions.workspace-tab` (open to anyone who can see the workspace). It lists "Asked of you for this production", each opening the request with its answer date and whether it is answered, then "Your availability": the days with busy or maybe times and "Change my availability", which opens My availability. With nothing marked, it says so.
+- **Kit.** `lineage(record)`, the record and its ancestors through `core.record-resolver`, is now exported, for matching a request's source to the production.
+- **AV-24 is complete**: Governance's body groups and Training's waiting-list groups were built earlier (above).
+
+Integration tests: `layers/availability/tests/integration/production-tab.test.ts`.
