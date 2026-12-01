@@ -44,6 +44,20 @@ describe('the console course list (K1)', () => {
     expect(found.total).toBe(1)
   })
 
+  it('shows each course\'s ways to learn from its live steps, and filters by them (TR-38, W1)', async () => {
+    const manager = await someone(MANAGER)
+    const hands = await liveCourse(manager, [{ kind: 'practical', title: 'Show you can do it' }], { title: 'Rigging' })
+    const outside = await liveCourse(manager, [{ kind: 'declaration', title: 'Experience elsewhere', evidenceFile: 'optional' }, { kind: 'practical', title: 'Show us' }], { title: 'Rigging from outside' })
+    const draft = await req(manager, 'POST', '/api/training/courses', { title: 'Rigging draft', expires: false })
+
+    const listed = (await req(manager, 'GET', '/api/training/console/courses?q=rigging')).body.rows
+    expect(listed.find((r: any) => r.id === hands.courseId).ways).toEqual(['in-person'])
+    expect(listed.find((r: any) => r.id === outside.courseId).ways).toEqual(['in-person', 'from-outside'])
+    expect(listed.find((r: any) => r.id === draft.body.courseId).ways).toEqual([])
+    const filtered = (await req(manager, 'GET', '/api/training/console/courses?q=rigging&way=from-outside')).body.rows.map((r: any) => r.id)
+    expect(filtered).toEqual([outside.courseId])
+  })
+
   it('is refused to someone who does not manage courses', async () => {
     const reader = await someone(['training.course.view'])
     expect((await req(reader, 'GET', '/api/training/console/courses')).status).toBe(403)

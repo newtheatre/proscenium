@@ -25,5 +25,5 @@ export default defineListSource(recordsList, {
     expires: { columns: ['expiresAt'], bounded: 10_000 }, // not-policy: the deepest a list pages
     awarded: { columns: ['awardedAt'], bounded: 10_000 }, // not-policy: the deepest a list pages
   },
-  search: { person: false, course: false, standing: false, awarded: false, expires: false },
+  search: { person: false, course: false, standing: false, awarded: false, expires: false, through: false },
 })
