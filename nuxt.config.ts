@@ -84,17 +84,14 @@ export default defineNuxtConfig({
   },
 
   hooks: {
-    // The prerenderer (Nuxt Content's pages) builds its own Nitro from this config; it must keep
-    // Nitro's entry rather than the Worker's.
-    'nitro:init'(nitro) {
-      nitro.hooks.hook('prerender:config', (config) => {
-        delete config.entry
-      })
-    },
-    // `nuxt dev` emulates the bindings with wrangler's platform proxy, which needs a config file.
-    // Local state lives in .wrangler/state, shared with `bun run preview`. Migrations apply on the
-    // first request; jobs and the scheduler run in-process (layers/core/server/plugins/01.kit.ts).
     'nitro:config'(config) {
+      // Prerendering Content's dumps builds the whole server a second time and holds it through the
+      // Nitro bundle, doubling the build's heap. The Worker serves the same dumps from assets.
+      for (const [route, rule] of Object.entries(config.routeRules ?? {}))
+        if (route.startsWith('/__nuxt_content/') && rule.prerender) rule.prerender = false
+      // `nuxt dev` emulates the bindings with wrangler's platform proxy, which needs a config file.
+      // Local state lives in .wrangler/state, shared with `bun run preview`. Migrations apply on the
+      // first request; jobs and the scheduler run in-process (layers/core/server/plugins/01.kit.ts).
       if (!config.dev) return
       const path = r('./.nuxt/wrangler.dev.json')
       mkdirSync(dirname(path), { recursive: true })
