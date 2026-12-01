@@ -18,7 +18,7 @@ Fifteen screens: nine in the console's Money group, three in Admin, one public p
 | S10 | Export profiles | `/admin/modules/invoicing/exports` | List | `invoicing.export.manage` |
 | S11 | Export profile | `/admin/modules/invoicing/exports/[id]` | Record: format, columns, then the code map | `invoicing.export.manage` |
 | S12 | Public invoice | `/invoice/[token]` | Public page, no sign-in | Whoever holds the link |
-| S13 | Invoice email | email | `invoicing.invoice-sent` and `invoicing.reminder` | The party |
+| S13 | Invoice email | email | `invoicing.invoice` and `invoicing.reminder` | The party |
 | S14 | Invoice PDF | file | Made at issue | The party, staff |
 | S15 | Bad debt relief | `/console/invoicing/vat` | Relief to claim, linking to Finance's VAT return; only while the theatre is VAT-registered | `invoicing.invoice.view` and `invoicing.bill.view` (its endpoint answers the whole report) |
 

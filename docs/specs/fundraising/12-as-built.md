@@ -309,3 +309,16 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 ## Donations against the ledger (1 December 2026)
 
 - **Health check `fundraising.ledger-agrees`**, as Invoices' `invoicing.ledger-agrees`. It compares the gifts received, less what went back (`amount_minor - refunded_minor` of gifts received or refunded), with the balance of every fund's Donations account in the ledger, by currency. A difference fails the check, naming both figures; a correction posted to a Donations account is the usual cause.
+
+## Parts 1 to 10 against the build (1 December 2026)
+
+A documentation check found these names in parts 1 to 10 that the build does not have. Parts 2, 3, 4 and 6 now use the built names; the rest stand here.
+
+- **The accounting year.** There is no `fundraising.gift-aid.year-end`: the claim deadline (G5), aggregation (C2) and retention read Finance's financial year (`finance.year.starts`, through `financeYearOf`). Switching Gift Aid on needs the charity's name and HMRC reference only (G11).
+- **Redaction.** There are no `fundraising.donation.redact`, `fundraising.declaration.redact` or `fundraising.sponsorship.redact` abilities: the tables declare `unlinked: 'staff'`, so staff find a person's unlinked rows by search, as for every module (docs/kit/README.md).
+- **Corrections.** There is no `fundraising.correction-reason` vocabulary: a correction's reason is one of three fixed values (entered in error, donor asked, campaign ended).
+- **Events not built.** `fundraising.declaration.made` and `fundraising.declaration.ended`. Making or ending a declaration sets the Gift Aid status of the gifts it covers in the same save, so there is no `fundraising.recheck-gift-aid` job.
+- **Thanks.** There is no `fundraising.send-thanks` job: the receipt sends one of `fundraising.donation-thanks`, `fundraising.donation-thanks-gift-aid` or `fundraising.donation-thanks-add-gift-aid` as a notification in the same unit.
+- **Figures and notices.** `fundraising.small-donations-topup` is not a `core.measure` figure; the top-up is in the claim (FR-46, above). `fundraising.collection-to-check` is not built: collections waiting for a second counter show in the health check `fundraising.collections-held`.
+- **Invoices.** There is no `invoicing.raise` service: sponsorships are invoiced through the point `invoicing.line-owner` (slice 17).
+- **Later.** `fundraising_regular_gifts` waits for recurring payments (R3-18).
