@@ -11,6 +11,7 @@ import schemeGet from '../../server/api/membership/schemes/[id].get'
 import schemePatch from '../../server/api/membership/schemes/[id].patch'
 import schemeDelete from '../../server/api/membership/schemes/[id].delete'
 import statePost from '../../server/api/membership/schemes/[id]/state.post'
+import affectedGet from '../../server/api/membership/schemes/[id]/affected.get'
 import optionsPost from '../../server/api/membership/schemes/[id]/options/index.post'
 import optionPatch from '../../server/api/membership/schemes/[id]/options/[optionId].patch'
 import membersPost from '../../server/api/membership/schemes/[id]/members.post'
@@ -26,6 +27,8 @@ import listDelete from '../../server/api/membership/lists/[id].delete'
 import listImport from '../../server/api/membership/lists/[id]/import.post'
 import entriesPost from '../../server/api/membership/lists/[id]/entries/index.post'
 import entriesRemove from '../../server/api/membership/lists/[id]/entries/remove.post'
+import entriesSearch from '../../server/api/membership/lists/[id]/entries/search.post'
+import entryRemove from '../../server/api/membership/lists/[id]/entries/[entry]/remove.post'
 import listCheck from '../../server/api/membership/lists/[id]/check.post'
 import applicationsGet from '../../server/api/membership/applications/index.get'
 import decidePost from '../../server/api/membership/applications/[id]/decide.post'
@@ -53,6 +56,7 @@ export const handle = server({
   'POST /api/membership/schemes/:id/members': membersPost,
   'POST /api/membership/schemes/:id/join': joinPost,
   'GET /api/membership/schemes/:id/form': formGet,
+  'GET /api/membership/schemes/:id/affected': affectedGet,
   'GET /api/membership/mine': mineGet,
   'GET /api/core/account-notices': accountNotices,
   'GET /api/membership/lists': listsGet,
@@ -63,6 +67,8 @@ export const handle = server({
   'POST /api/membership/lists/:id/import': listImport,
   'POST /api/membership/lists/:id/entries': entriesPost,
   'POST /api/membership/lists/:id/entries/remove': entriesRemove,
+  'POST /api/membership/lists/:id/entries/search': entriesSearch,
+  'POST /api/membership/lists/:id/entries/:entry/remove': entryRemove,
   'POST /api/membership/lists/:id/check': listCheck,
   'GET /api/membership/applications': applicationsGet,
   'POST /api/membership/applications/:id/decide': decidePost,

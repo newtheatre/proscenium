@@ -113,6 +113,14 @@ import editProduction from '../../../core/server/api/core/productions/[id]/index
 import copyToRunPost from '../../server/api/box-office/performances/[id]/sales/copy-to-run.post'
 import runSeatsPut from '../../server/api/box-office/productions/[id]/sales/seats.put'
 import openRunPost from '../../server/api/box-office/productions/[id]/sales/open.post'
+import waitingListJoin from '../../server/api/box-office/book/performances/[id]/waiting-list.post'
+import waitingListOpenGet from '../../server/api/box-office/book/performances/[id]/waiting-list.get'
+import waitingOfferPost from '../../server/api/box-office/waiting-list/offer/index.post'
+import waitingAcceptPost from '../../server/api/box-office/waiting-list/offer/accept.post'
+import waitingPlacePost from '../../server/api/box-office/waiting-list/place.post'
+import waitingLeavePost from '../../server/api/box-office/waiting-list/leave.post'
+import waitingQueueGet from '../../server/api/box-office/performances/[id]/waiting-list.get'
+import waitingOfferByHand from '../../server/api/box-office/performances/[id]/waiting-list/[entryId]/offer.post'
 import { createBasket, type Basket, type BasketLineInput } from '../../server/baskets'
 import { call, env, inContext, person, saveKey, server, setModule } from '../../../../tests/integration/helpers'
 
@@ -228,6 +236,14 @@ export const handle = server({
   'POST /api/payments/till/summary': tillSummaryPost,
   'GET /api/payments/till/discounts': tillDiscountsGet,
   'GET /api/core/home': homeGet,
+  'POST /api/box-office/book/performances/:id/waiting-list': waitingListJoin,
+  'GET /api/box-office/book/performances/:id/waiting-list': waitingListOpenGet,
+  'POST /api/box-office/waiting-list/offer': waitingOfferPost,
+  'POST /api/box-office/waiting-list/offer/accept': waitingAcceptPost,
+  'POST /api/box-office/waiting-list/place': waitingPlacePost,
+  'POST /api/box-office/waiting-list/leave': waitingLeavePost,
+  'GET /api/box-office/performances/:id/waiting-list': waitingQueueGet,
+  'POST /api/box-office/performances/:id/waiting-list/:entryId/offer': waitingOfferByHand,
   'POST /api/box-office/baskets/:id/extend': extendPost,
 })
 

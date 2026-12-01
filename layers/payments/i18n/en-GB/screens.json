@@ -273,6 +273,8 @@
   "payments.screens.till.tendered-help": "For the change. Leave it empty if they gave the exact amount.",
   "payments.screens.till.approved": "Approved on the machine: {amount}",
   "payments.screens.till.machine-declined": "Declined on the machine",
+  "payments.screens.till.contactless": "Contactless",
+  "payments.screens.till.contactless-help": "Tick only if the card, phone or watch was tapped. A small donation paid this way can count towards Gift Aid.",
   "payments.screens.till.cash-taken": "Cash taken: {amount}",
   "payments.screens.till.start": "Start the payment of {amount}",
   "payments.screens.till.cancel-verb": "Cancel",

@@ -118,9 +118,9 @@ A List page of memberships, one row per membership, not per person, because the 
 
 | Element | Content |
 | --- | --- |
-| Columns | Name, member number, scheme, status (derived: Current, In grace, Upcoming, Lapsed, Ended), valid until, joined. Custom fields from `membership.member-fields` can be added as columns through `fieldColumns` |
-| Saved views | Current (the default), Renewing soon (ends within 30 days, not yet renewed), In grace, Lapsed this year, Ended, Everyone |
-| Filters | Scheme, side, status, joined between, ends between |
+| Columns | Name, member number, scheme, status (derived: Current, In grace, Upcoming, Lapsed, Ended), valid until, joined. Each custom field from `membership.member-fields` follows as a column (`field:<name>`, its answer as words) for whoever holds `membership.membership.fields`; others do not see them, as on the membership's own page |
+| Saved views | Current (the default, with those in grace), Renewing soon (its renewal window is open under the scheme's `renewal_opens_days`, it has not ended and nothing renews it yet), In grace, Lapsed, Ended, Everyone. "Lapsed this year" waits on a year the theatre names; Lapsed shows every lapsed membership |
+| Filters | Scheme, kind of scheme (members' or supporters'), status. Joined between and ends between are later |
 | Row actions | Open; open the person's account page |
 | Bulk actions | Export the current view, for holders of `membership.membership.export`. Built as a bulk job and delivered through Files |
 | Empty state | "No members yet. Add a member, or open a scheme so people can join." |
@@ -188,11 +188,11 @@ The wireframe shows Length and renewal with its Lengths offered table (rule D8).
 
 New scheme asks for the name only: the key is made from the name (with a number added when it is taken) and the draft starts as a members' scheme of rolling length, all of which its page changes before it opens (Matt, 21 November 2026). Adding and importing members are on Members only, not on the scheme's page.
 
-Opening a scheme runs the checks of rule S4 and lists what is missing. Open scheme can always be pressed: with something missing it moves to that list instead of opening. Closing or archiving shows the change-impact line: "214 current members keep their membership. 3 open applications will continue."
+Opening a scheme runs the checks of rule S4 and lists what is missing. Open scheme can always be pressed: with something missing it moves to that list instead of opening. Closing or archiving asks first, and the confirmation says what the change means and who it touches, from `GET /api/membership/schemes/<id>/affected`: "Nobody new can join. Current members keep their membership and can still renew. 214 people hold it now. 3 applications are waiting on it." The applications line is left out when none wait.
 
 ### Verification lists
 
-A List page: name, key kind, entries, uploaded when and by whom, valid until, and which schemes use it. A list's form holds its name, key kind and, for a reference list, the label phrase shown wherever the reference is asked for and what a well-formed reference looks like (rule V13). A list's page offers four actions. **Upload a new file** takes a CSV of up to three columns (address or reference, end date, name) and replaces the entries when the job finishes; the page then shows the count loaded and the count of rows rejected as malformed. **Add an entry** takes a reference or address, an end date and a name. **Check a reference** answers "On the list until 31 July 2027, in the name of Alex Example" or "Not on the list" and nothing more, for holders of `membership.verification-list.check`. **Find by name** lets a holder of `membership.verification-list.manage` find one entry to remove or redact it. The page never shows the list. A notice explains that each reference or address is kept only in a scrambled form, that names are kept for staff to compare, and that the file is deleted after loading.
+A List page: name, key kind, entries, uploaded when and by whom, valid until, and which schemes use it. A list's form holds its name, key kind and, for a reference list, the label phrase shown wherever the reference is asked for and what a well-formed reference looks like (rule V13). A list's page offers four actions. **Upload a new file** takes a CSV of up to three columns (address or reference, end date, name) and replaces the entries when the job finishes; the page then shows the count loaded and the count of rows rejected as malformed. **Add an entry** takes a reference or address, an end date and a name. **Check a reference** answers "On the list until 31 July 2027, in the name of Alex Example" or "Not on the list" and nothing more, for holders of `membership.verification-list.check`. **Find by name** lets a holder of `membership.verification-list.manage` type part of a name and see up to 20 entries holding every word typed, each with its end date and whether a membership used it, and remove one from there; an entry a membership used is kept ended and without its name (rule V19). The page never shows the list. A notice explains that each reference or address is kept only in a scrambled form, that names are kept for staff to compare, and that the file is deleted after loading.
 
 ## Contributions to other pages
 
@@ -200,7 +200,7 @@ A List page: name, key kind, entries, uploaded when and by whom, valid until, an
 | --- | --- |
 | The console page of an account (`core.record-tab`) | A Membership tab: the person's memberships and applications, with Add a member prefilled |
 | My account (`core.account-section`) | The Membership section, which is My membership above |
-| A theatre's content page (`core.public-component`) | `MembershipSchemes`, with props for which schemes to show and whether to show fees |
+| A theatre's content page (`core.public-component`) | `MembershipSchemes`, written `::membership-schemes`: each open scheme with its summary, its lengths and prices, and Join or Apply, which goes to the scheme's join page (signing in first). `schemes="friends,students"` shows those keys alone, in that order; `fees="false"` leaves the prices out. A scheme given only by staff, or one that cannot be paid for online, says so in place of the button. Signed-out visitors see it only while `membership.join.public-listing` is on; otherwise it shows nothing |
 | Search (`core.search-source`) | Members by name or number. A name or email is found through Identity's `findAccounts`, here and in the members list's search box, under core.account.find, which membership.membership.view implies. Membership matches the number itself |
 
 ## States every page handles

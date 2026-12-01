@@ -38,3 +38,20 @@ figures `finance.income` and `finance.deferred-income`. It lists only while Fina
 **Budgets' figures** `budgets.budgeted`, `budgets.committed` and `budgets.spent` join it as extra figures
 (Reports rule K4) while Budgets is on and the reader may see them. They have no account to break down by,
 so their cells on the account rows are blank and their totals show. Companies' figures are later (CO-42).
+
+## Passes in Reports
+
+Box office gives Reports three figures for passes, read with `box-office.report.view`:
+
+| Figure | What it counts | Breakdowns |
+| --- | --- | --- |
+| `box-office.passes-sold` | Passes issued from a sale (not given by staff or imported) and still active, on the operating day each was issued | day, month, `box-office.pass-type` |
+| `box-office.pass-income` | Credits less debits on the Pass income account, from sealed postings, so a pass's price, the ticket money a cover moves to it and its refunds | day, month |
+| `box-office.pass-entries` | Valid tickets booked with a pass, on their performance's operating day | the performance keys and `box-office.pass-type` |
+
+A pass belongs to no performance, so passes sold and pass income answer no production, performance or
+season scope. A pass's entries are kept on one hidden ticket type, so Box office's ticket figures treat
+them as their own kind: **Tickets sold** and **Complimentary tickets** leave them out, **Tickets issued**
+keeps them, and a breakdown by ticket type shows them under each pass's name ("Season pass (pass
+entry)", value `pass:<pass type>`), never under the hidden type. Productions' royalty returns read
+Tickets sold, so a pass's entries are not in a licence return.

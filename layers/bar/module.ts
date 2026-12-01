@@ -4,7 +4,7 @@
 // posting. Bar and Box office never import each other; both plug into Payments' till.
 // This file grows with the build; it declares only what the code so far uses.
 import { z } from 'zod'
-import { ability, defineAbilities, defineModule, defineRecords, defineSettings, event, setting, task } from '#kit'
+import { ability, defineAbilities, defineFacts, defineModule, defineRecords, defineSettings, event, factDecl, setting, task } from '#kit'
 import { tables } from './server/db/schema'
 
 const change = 'bar.settings.manage'
@@ -40,6 +40,8 @@ export default defineModule({
     'stocktake.blind': setting.boolean({ default: true, change, audience: 'staff' }),
     'stocktake.self-approve-under': setting.money({ default: 2000, min: 0, max: 100000, change, audience: 'staff', onChange: 'confirm' }),
     'stocktake.reason-over': setting.money({ default: 1000, min: 0, max: 100000, change, audience: 'staff' }),
+    // An opening older than this, with no sale for an hour, is closed by the task (BAR-21).
+    'openings.close-after': setting.duration({ default: '12h', min: '2h', max: '72h', units: ['hour'], change, audience: 'staff' }),
     // Bar tabs (tab 3, "Bar tabs"): off until switched on; the limits are copied onto a tab when it opens, 0 for none.
     'tabs.enabled': setting.boolean({ default: false, change, audience: 'staff' }),
     'tabs.limit': setting.money({ default: 5000, min: 0, max: 100000, change, audience: 'staff' }),
@@ -47,6 +49,11 @@ export default defineModule({
     'tabs.staff-reminder-after': setting.duration({ default: '30d', min: '1d', max: '365d', units: DAYS, change, audience: 'staff' }),
     'tabs.self-service-restricted': setting.boolean({ default: false, change, audience: 'staff', onChange: 'confirm' }),
     'retention.tab-names': setting.duration({ default: '400d', min: '30d', max: '3650d', units: DAYS, change, audience: 'public', quotable: true, onChange: 'confirm' }),
+  }),
+
+  // May hold a staff tab, or holds an open one: opens the members' area for "My bar tab", granting nothing.
+  facts: defineFacts('bar', {
+    'tab-holder': factDecl({ standing: true, defaults: [] }),
   }),
 
   records: defineRecords('bar', {
@@ -97,6 +104,13 @@ export default defineModule({
     'sale.refund': ability({ implies: ['sale.view'] }),
     // Open a floating bar tab and add sales to tabs at the till.
     'tab.open': ability({ on: 'bar.outlet' }),
+    // Void another person's unpaid sale, or take a sale off a bar tab.
+    'sale.void-any': ability({ on: 'bar.sale', owner: 'refuses', implies: ['sale.view'] }),
+    // Have a staff tab and add to it yourself; it grants nothing over anyone else's tab.
+    'tab.hold': ability(),
+    // The Bar tabs screen and the names on tabs; writing a tab off or raising its limit, never your own or one you opened.
+    'tab.view': ability({ on: 'bar.tab' }),
+    'tab.write-off': ability({ on: 'bar.tab', risk: 'privileged', owner: 'refuses', implies: ['tab.view'] }),
     'age-check.view': ability(),
     'age-check.review': ability({ implies: ['age-check.view'] }),
     // Record and check allergens against labels. Everyone who sells reads them on the till.
@@ -133,9 +147,41 @@ export default defineModule({
   tasks: {
     // Erases descriptions of people refused once their rows pass the register's retention.
     'bar.sweep-retention': task({ dailyAt: '04:40' }),
+    // Closes openings left open (BAR-21).
+    'bar.close-openings': task({ every: '5m' }),
+    // Reminds the holders of staff tabs left unpaid (BAR-27).
+    'bar.remind-staff-tabs': task({ dailyAt: '11:00' }),
   },
 
   contributes: {
+    // A staff tab's holder, reminded of an old unpaid tab (BAR-27); the person who started an opening
+    // the task closed (BAR-21), in their inbox only.
+    'core.notification-type': [{
+      id: 'bar.staff-tab-reminder',
+      category: 'transactional' as const,
+      side: 'members' as const,
+      channels: ['email' as const, 'inbox' as const],
+      variables: { total: 'text' as const, since: 'text' as const },
+      link: '/members/bar/tab',
+      wording: { 'en-GB': {
+        subject: 'Your bar tab: {{ total }} to pay',
+        body: 'Your staff bar tab has been open since {{ since }} and comes to **{{ total }}**. Please pay it at the bar: ask for your staff tab at the till.',
+        action: 'See my bar tab',
+      } },
+    }, {
+      id: 'bar.opening-closed',
+      category: 'transactional' as const,
+      side: 'members' as const,
+      channels: ['inbox' as const],
+      variables: { outlet: 'text' as const },
+      link: '/console/bar/sales',
+      wording: { 'en-GB': {
+        subject: '{{ outlet }} was closed for you',
+        body: 'The opening you started at **{{ outlet }}** had been left open with no sales, so it was closed automatically. Anything left unpaid in it was voided.',
+        action: 'See bar sales',
+      } },
+    }],
+    'core.merge-handler': [{ id: 'bar.staff-tabs', file: 'staff-tabs' }],
     // Figures for Reports (REP-21), with the keys only the bar breaks down by.
     'core.measure': ['takings', 'items-sold'].map(file => ({ id: `bar.${file}`, file })),
     'reports.key': [{ id: 'bar.outlet', file: 'outlet' }, { id: 'bar.category', file: 'category' }, { id: 'bar.price-list', file: 'price-list' }],
@@ -167,6 +213,7 @@ export default defineModule({
     }],
     // The bar's line of the privacy notice's "what we hold" table (/policies/privacy).
     'core.privacy-record': [
+      { id: 'bar.tabs', holds: 'The name a bar tab is kept under, and who holds a staff tab', why: 'To know whose tab it is and who owes it', basis: 'Our legitimate interests in being paid for what we sell', keptFor: 'bar.retention.tab-names', order: 310 },
       { id: 'bar.age-checks', holds: 'That a sale at the bar was refused because of age', why: 'Licensing good practice expects a record of refusals', basis: 'Our legitimate interests in selling alcohol responsibly', keptFor: 'bar.retention.age-checks', order: 300 },
     ],
     'core.vocabulary': [{
@@ -178,6 +225,16 @@ export default defineModule({
         { slug: 'spilled', label: 'Spilled' },
         { slug: 'changed-mind', label: 'Customer changed their mind' },
         { slug: 'goodwill', label: 'Goodwill' },
+        { slug: 'other', label: 'Other' },
+      ],
+    }, {
+      id: 'bar.write-off-reason',
+      label: 'Reasons for writing off a bar tab',
+      terms: [
+        { slug: 'left-unpaid', label: 'Left without paying' },
+        { slug: 'cannot-reach', label: 'Cannot reach the holder' },
+        { slug: 'hospitality', label: 'Hospitality we decided to cover' },
+        { slug: 'mistake', label: 'Opened by mistake' },
         { slug: 'other', label: 'Other' },
       ],
     }, {
@@ -256,6 +313,8 @@ export default defineModule({
       { id: 'bar.price-lists', required: false, to: '/admin/modules/bar/outlets#price-lists', order: 62 },
       { id: 'bar.sellers', required: false, to: '/console/people/grants', order: 63 },
     ],
+    // An unpaid bar tab holds its holder's erasure: a debt is not erased.
+    'core.erasure-hold': [{ id: 'bar.tabs', file: 'tabs' }],
     'core.record-resolver': [
       { id: 'bar.outlet', file: 'outlet' },
       { id: 'bar.product', file: 'product' },
@@ -279,12 +338,13 @@ export default defineModule({
     // The console's Bar group for everyday work; set-up screens are tabs of the bar's page in Admin.
     // Sizes on sale whose labels are not all read, as a card on the console home for whoever records allergens.
     // A refusals register not signed within bar.age-check.review-every, as an overdue card for whoever may sign it.
-    'core.count': [{ id: 'bar.allergens-unchecked', file: 'allergens-unchecked' }, { id: 'bar.register-overdue', file: 'register-overdue' }],
+    'core.count': [{ id: 'bar.allergens-unchecked', file: 'allergens-unchecked' }, { id: 'bar.register-overdue', file: 'register-overdue' }, { id: 'bar.openings-held', file: 'openings-held' }],
     // Tonight's bar takings, on the console home's grid.
     'core.home-figure': [{ id: 'bar.takings', file: 'takings' }],
     'core.home-card': [
       { id: 'bar.allergens', home: 'console', ability: 'bar.allergens.manage', component: 'BarAllergensCard', urgency: 'info', count: 'bar.allergens-unchecked' },
       { id: 'bar.register', home: 'console', ability: 'bar.age-check.review', component: 'BarRegisterCard', urgency: 'overdue', count: 'bar.register-overdue' },
+      { id: 'bar.openings', home: 'console', ability: 'bar.opening.manage', component: 'BarOpeningsCard', urgency: 'today', count: 'bar.openings-held' },
     ],
     // ::allergen-chart in a theatre's own page: a link to the public chart, there only while it is published.
     'core.public-component': [
@@ -295,6 +355,8 @@ export default defineModule({
       { id: 'bar.sell', menu: 'console', group: 'bar', section: 'everyday', to: '/console/bar/sell', icon: 'i-lucide-shopping-basket', ability: 'bar.sale.sell', order: 10 },
       // Bar sales also closes an outlet's opening (S5), so whoever may do either finds it.
       { id: 'bar.sales', menu: 'console', group: 'bar', section: 'everyday', to: '/console/bar/sales', match: '/console/bar/sales', icon: 'i-lucide-receipt', ability: ['bar.sale.view', 'bar.opening.manage'], order: 15 },
+      { id: 'bar.my-tab', menu: 'members', to: '/members/bar/tab', match: '/members/bar/tab', icon: 'i-lucide-notebook-pen', ability: 'bar.tab.hold', order: 60 },
+      { id: 'bar.tabs', menu: 'console', group: 'bar', section: 'everyday', to: '/console/bar/tabs', match: '/console/bar/tabs', icon: 'i-lucide-notebook-pen', ability: 'bar.tab.view', order: 17 },
       // Stock is one screen with tabs: levels, deliveries and counts, each for whoever may open it.
       // Takings by payment method against the ledger (BAR-42), for whoever reads the bar's reports.
       { id: 'bar.takings', menu: 'console', group: 'bar', section: 'everyday', to: '/console/bar/takings', icon: 'i-lucide-scale', ability: 'bar.report.view', order: 20 },
