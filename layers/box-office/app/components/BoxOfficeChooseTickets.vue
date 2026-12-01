@@ -158,6 +158,12 @@ const rowsOf = (band: Page['bands'][number]) => {
 // How full the house, or one part of it, is, as far as the theatre says (availability.seats-left).
 const seatsNote = (s?: Seats) => s?.state === 'limited' ? (s.seatsLeft ? t('box-office.book.seats-left', { count: s.seatsLeft }) : t('box-office.book.last-few')) : s?.sellingFast ? t('box-office.book.selling-fast') : ''
 const allSoldOut = computed(() => !!data.value?.bands.length && data.value.bands.every(b => b.soldOut))
+// BO-06: a sold-out house offers its waiting list while that takes places.
+const waitingOpen = ref(false)
+watch(allSoldOut, async (out) => {
+  if (!out || !import.meta.client) return
+  waitingOpen.value = (await $api<{ open: boolean }>(`/api/box-office/book/performances/${encodeURIComponent(performanceId.value)}/waiting-list`).catch(() => ({ open: false }))).open
+}, { immediate: true })
 // A link the source gives for someone who could qualify, which comes back here afterwards.
 const helpLink = (help: string) => `${help}${help.includes('?') ? '&' : '?'}next=${encodeURIComponent(here.value)}`
 // With one type to book there is no need to name it.
@@ -363,6 +369,11 @@ async function hold() {
         icon="i-lucide-ticket-x"
         :title="t('box-office.book.all-sold-out')"
         :description="t('box-office.book.all-sold-out-remedy')"
+      />
+      <UButton
+        v-if="waitingOpen"
+        :to="`${here}/waiting-list`"
+        :label="t('box-office.book.join-waiting-list')"
       />
       <UButton
         :to="`/whats-on/${data.production.slug}`"
