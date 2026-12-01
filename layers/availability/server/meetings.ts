@@ -8,6 +8,7 @@ import { addDays, clockOf, DAY_MINUTES } from '../shared/grid'
 import type { MeetingState, Response } from '../shared/levels'
 import { meetingInvitees } from './db/schema'
 import { peopleOf } from './find'
+import { ONE_OUTCOME } from './polls'
 import { owner } from './reading'
 import { under18 } from './safeguarding'
 import { meetingReplaced } from './targets'
@@ -68,7 +69,7 @@ export async function arrange(unit: UnitView, viewer: Actor, input: ArrangeInput
     const find = await first<{ created_by: string, group_refs: string }>('SELECT created_by, group_refs FROM availability_finds WHERE id = ?', input.findId)
     if (!find || (find.created_by !== viewer.accountId && !(await can(viewer, 'availability.find.anyone')).allowed)) refuse('availability.poll.not-found', 'There is no such poll.', { status: 404 })
     ids = (await useDb().all<{ account_id: string }>(sql`SELECT account_id FROM availability_find_people WHERE find_id = ${input.findId} AND ${notSetAside('availability_find_people', 'rowid')}`)).map(r => r.account_id)
-    unit.add(sql`UPDATE availability_finds SET outcome_ref = ${`availability.meeting:${id}`}, updated_at = ${nowMs()} WHERE id = ${input.findId}`)
+    unit.add(sql`UPDATE availability_finds SET outcome_ref = ${`availability.meeting:${id}`}, updated_at = ${nowMs()} WHERE id = ${input.findId} AND outcome_ref IS NULL`).expect(1, ONE_OUTCOME)
     groupIds = JSON.parse(find.group_refs) as string[]
   }
   else ids = (await peopleOf(viewer, input)).ids
