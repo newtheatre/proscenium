@@ -1,5 +1,5 @@
 // A person's own calls and the sweep (I-14, I-16; rules V1, V4, A1, A2, N4, part 3's sweep): a cast
-// member with no grant sees and answers only their own calls, and the sweep finishes, expires and reminds.
+// member with no grant sees and answers only their own calls, and the sweep finishes, expires, reminds and forgets.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { changeSetting, createUnit, newId, setAccessProvider, setClock } from '#kit'
 import { call, inContext, person, rows, server, testAccess } from '../../../../tests/integration/helpers'
@@ -152,6 +152,26 @@ describe('the sweep (part 3; N4, A2)', () => {
     expect(await rows('SELECT 1 FROM rehearsals_calls WHERE id = ?', stale)).toEqual([])
     expect(code(await me(ann, 'POST', `/api/rehearsals/me/calls/${soon}/response`, { response: 'seen' }))).toBe('rehearsals.closed')
     await setting('rehearsals.calls.ask-to-confirm', false)
+    setClock(NOV_24)
+  })
+
+  it('forgets who was called once rehearsals.attendance.keep-for has passed since the call ended, keeping the call', async () => {
+    setClock(NOV_24)
+    const { productionId } = await production()
+    const ann = await castMember(productionId, 'Ann')
+    const kindId = await kind()
+    const old = ok(await req(sm, 'POST', '/api/rehearsals/calls', { ...callBody(productionId, kindId, 1), people: named(ann) })).callId
+    ok(await req(sm, 'POST', `/api/rehearsals/calls/${old}/publish`, {}))
+    const called = () => rows('SELECT account_id FROM rehearsals_call_people WHERE call_id = ?', old)
+
+    setClock(at(1, 22) + 700 * DAY)
+    await sweepNow()
+    expect(await called()).toEqual([{ account_id: ann }])
+    setClock(at(1, 22) + 740 * DAY)
+    expect((await sweepNow()).forgotten).toBeGreaterThan(0)
+    expect(await called()).toEqual([])
+    expect(await rows('SELECT state FROM rehearsals_calls WHERE id = ?', old)).toEqual([{ state: 'done' }])
+    expect(await sweepNow()).toMatchObject({ forgotten: 0 })
     setClock(NOV_24)
   })
 })
