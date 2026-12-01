@@ -10,7 +10,7 @@ The later stories are not built: MEM-05 (one scheme's grant), MEM-15 (`membershi
 
 ### Where this differs
 
-- **Withdrawing leaves the form response (J6, MEM-14).** Withdrawing an application ends it with `by-holder` and voids its charge, but Forms has no `withdrawResponses`, so the response is not withdrawn. One waiting at a decision stage stays in the approver's queue; deciding it later changes nothing, because the listener `application-decided` acts only on a pending application.
+- **Withdrawing takes the form response with it (J6, MEM-14)** through Forms' `withdrawSlotResponse`, in the same unit, rather than the `withdrawResponses` part 4 names. The response leaves the approver's queue and keeps its answers and a history row.
 - **Renewing in grace starts today (R1, R2).** `renewalStarts` begins a renewal the day after the old membership ends when it is made on or before that day, and today when it is made during the grace days. After the grace, renewing is refused with `membership.renew.too-late`; the person joins again instead (MEM-31), keeping their member number (A3) and, since "member since" is read as their earliest start date, an unbroken "member since".
 - **The members list is audited through its ability.** `membership.membership.view` is declared `audit: 'read'`, so the kit writes the read entry for every route that needs it, the members list among them, rather than each route writing its own (MEM-26).
 - **The export runs as the job `membership.export-members`** (MEM-27), delivered through the file slot `membership.members-export`.
