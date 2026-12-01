@@ -125,7 +125,7 @@ describe('moving, changing and cancelling (M3, M4, T-AV-24)', () => {
 })
 
 describe('from a decided poll (M1)', () => {
-  it('invites the poll\'s people and links the poll to the meeting', async () => {
+  it('invites the poll\'s people, links the poll to the meeting and makes only one (F9)', async () => {
     const { body: { pollId } } = await req(organiser, 'POST', '/api/availability/polls', { title: 'Read-through', groupIds: ['crews:meet'], accountIds: [], must: [], spaceIds: [], length: 60, slots: [{ date: TUESDAY, start: 1080 }, { date: TUESDAY, start: 1200 }], answersBy: '2026-12-01' })
     const { body: { slots } } = await req(organiser, 'GET', `/api/availability/polls/${pollId}`)
     await req(organiser, 'POST', `/api/availability/polls/${pollId}/decide`, { slotId: slots[1].id })
@@ -133,6 +133,8 @@ describe('from a decided poll (M1)', () => {
     expect(made.body.invited).toBe(2)
     expect((await req(organiser, 'GET', `/api/availability/polls/${pollId}`)).body.poll.meetingId).toBe(made.body.meetingId)
     expect((await req(person(['availability.meeting.arrange']), 'POST', '/api/availability/meetings', meeting({ groupIds: [], findId: pollId }))).status).toBe(404)
+    expect((await req(organiser, 'POST', '/api/availability/meetings', meeting({ title: 'Again', start: 1200, end: 1260, groupIds: [], findId: pollId }))).body.code).toBe('availability.poll.turned')
+    expect(await rows('SELECT count(*) AS n FROM availability_meetings WHERE find_id = ?', pollId)).toEqual([{ n: 1 }])
   })
 })
 
