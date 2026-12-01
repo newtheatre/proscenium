@@ -3,7 +3,7 @@
 
 export type TileState = 'ok' | 'warn' | 'full' | 'unknown'
 
-export interface TileItem { id: string, title: string, startsAt: number, endsAt: number, dropIn: boolean }
+export interface TileItem { id: string, title: string, startsAt: number, endsAt: number, doorsAt: number | null, dropIn: boolean }
 
 export interface ControlTile {
   spaceId: string
@@ -41,9 +41,12 @@ export function tileState(inside: number | null, capacity: number | null, warnAt
 /** AT-4: figures older than twice the refresh are shown with their age. */
 export const isStale = (readAt: number, now: number, refreshMs: number) => now - readAt > 2 * refreshMs
 
+/** TT-5: a timed performance is on from its doors (or start), a drop-in one from its opening. */
+export const isOnAt = (i: TileItem, at: number) => (i.dropIn ? i.startsAt : (i.doorsAt ?? i.startsAt)) <= at && at < i.endsAt
+
 /** What is on at an instant, and the first thing to start after it, from a space's day. */
 export function nowAndNextOf(items: readonly TileItem[], at: number): { now: TileItem[], next: TileItem | null } {
-  const now = items.filter(i => i.startsAt <= at && at < i.endsAt)
-  const next = items.filter(i => i.startsAt > at).sort((a, b) => a.startsAt - b.startsAt)[0] ?? null
+  const now = items.filter(i => isOnAt(i, at))
+  const next = items.filter(i => i.startsAt > at && !isOnAt(i, at)).sort((a, b) => a.startsAt - b.startsAt)[0] ?? null
   return { now, next }
 }
