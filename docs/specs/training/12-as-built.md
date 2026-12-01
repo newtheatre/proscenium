@@ -101,7 +101,8 @@ Where the build departs from, or is narrower than, this specification and the se
 - **M4 A session** (`/members/training/sessions/<id>`) reads the session route, which now also answers the course's address and `times`: when sign-up closes, until when the person may cancel (the start, for a place that came up from the waiting list), whether the waiting list is on, the person's place in line, and the course's next published session for a full one.
 - **M5 My training** (`/members/training/mine`) lists every training record the person has held, with its standing and dates, and the evidence they sent with its state and any reason; waiting evidence can be withdrawn there. "Add a certificate" opens the courses learnt from outside, since a certificate is sent against a course's step.
 - **M6 and M12** are one panel over M3. The file is uploaded first and the evidence sent with it; while core is still checking the file the panel asks again a few times before showing the refusal.
-- **Not yet:** the Training section of My account, M1 as a members' home card, and the help pages under `docs/members/`.
+- **My account** has a Training section (TR-07, 1 December 2026): the `core.account-section` contribution `training.mine`, shown with `training.course.view` to someone who has held a training record (count `training.records-held`). Its card names the courses held now, says how many expire soon or have lapsed, and opens M5. M1's members' home card is "Training's home cards" below.
+- **Not yet:** the help pages under `docs/members/`.
 
 ## The members' area: teaching (M7 to M9, TR-45), 24 November 2026
 

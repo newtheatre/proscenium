@@ -356,12 +356,17 @@ export default defineModule({
       ability: 'training.record.view',
       order: 20,
     }],
+    // TR-07: My account's Training section, for anyone who has held a training record.
+    'core.account-section': [
+      { id: 'training.mine', target: 'account' as const, side: 'members' as const, ability: 'training.course.view', component: 'TrainingMine', order: 37, to: '/members/training/mine', icon: 'i-lucide-graduation-cap', count: 'training.records-held', hideEmpty: true },
+    ],
     'core.record-tab': [{ id: 'training.account', record: 'core.account', ability: 'training.record.view', component: 'TrainingAccountTab', order: 40 }],
     'core.count': [
       { id: 'training.sessions-unmarked', file: 'sessions-unmarked' },
       { id: 'training.evidence-waiting', file: 'evidence-waiting' },
       { id: 'training.lapsing-soon', file: 'lapsing-soon' },
       { id: 'training.members-home', file: 'members-home' },
+      { id: 'training.records-held', file: 'records-held' },
       { id: 'training.teaching-waiting', file: 'teaching-waiting' },
     ],
     // Part 5, "Home cards": each is absent while its count is nought.
