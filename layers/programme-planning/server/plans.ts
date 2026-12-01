@@ -6,6 +6,7 @@ import type { Actor, UnitOfWork, UnitView } from '#kit'
 import { ENTRY_KINDS, ENTRY_LIMITS, ENTRY_SHAPES } from '../shared/plans'
 import type { EntryKind, EntryShape, EntryState, PlanState } from '../shared/plans'
 import { STANDING } from './standing'
+import { tellBoards } from './live'
 
 export interface Season { id: string, slug: string, name: string, startsOn: string, endsOn: string, state: string }
 export interface Plan { id: string, seasonId: string, state: PlanState, boardFrom: string, boardTo: string, dayStarts: string, dayEnds: string, publishProductions: boolean, publishedAt: number | null, version: number }
@@ -117,11 +118,13 @@ export async function mayOn(actor: Actor, seasonId: string, planId: string | nul
   }
 }
 
-/** Every board write raises the version, so other open boards reload. A closed plan takes none. */
-function touch(unit: UnitView, plan: Plan, at: number): void {
-  unit.add({ sql: 'UPDATE programme_planning_plans SET version = version + 1, updated_at = ? WHERE id = ? AND state <> \'closed\'', params: [at, plan.id] })
-    .expect(1, { code: 'programme-planning.plan.closed', reason: 'This plan is closed.', remedy: 'Reopen the plan to change it.' })
+/** Every write to what the board shows raises the version and tells open boards (P8). A closed plan takes none. */
+export function raiseVersion(unit: UnitView, planId: string, at = nowMs(), remedy = 'Reopen the plan to change it.'): void {
+  unit.add({ sql: 'UPDATE programme_planning_plans SET version = version + 1, updated_at = ? WHERE id = ? AND state <> \'closed\'', params: [at, planId] })
+    .expect(1, { code: 'programme-planning.plan.closed', reason: 'This plan is closed.', remedy })
+  tellBoards(unit, planId)
 }
+const touch = (unit: UnitView, plan: Plan, at: number) => raiseVersion(unit, plan.id, at)
 
 const STALE = { code: 'programme-planning.plan.changed', reason: 'Someone else changed the plan just now.', remedy: 'The board has been reloaded; try again.' }
 
@@ -131,6 +134,7 @@ export function touchAt(unit: UnitView, plan: Plan, version: number, at = nowMs(
   if (plan.version !== version) refuse(STALE.code, STALE.reason, { status: 409, remedy: STALE.remedy })
   unit.add({ sql: 'UPDATE programme_planning_plans SET version = version + 1, updated_at = ? WHERE id = ? AND version = ? AND state <> \'closed\'', params: [at, plan.id, version] })
     .expect(1, STALE)
+  tellBoards(unit, plan.id)
 }
 
 export interface EntryRow { id: string, planId: string, state: EntryState, title: string, kind: EntryKind, categoryTermId: string | null, productionId: string | null, minutes: number | null, shape: 'timed' | 'drop-in', collectionIds: string, rightsStatus: string, applicantAccountId: string | null, companyId: string | null, sourceRef: string | null }
