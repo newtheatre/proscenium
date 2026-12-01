@@ -145,3 +145,12 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **Merging.** Budgets listens to `companies.company.merged`. A merge moves every award whose `company_id` is the merged-away company to the company kept, and records each award it moved in `budgets_company_moves` (merge id, award id); a second delivery moves nothing more. Claims against an award follow, since their payee is read from the award.
 - **Undoing.** The undo moves back exactly the awards that merge moved, so an award offered to the kept company since stays there, and the moves are deleted. Both are audited on the company kept.
 
+## Parts 1 to 10 against the build (1 December 2026)
+
+A documentation check found these names in parts 1 to 10 that the build does not have. Parts 4, 6 and 9 now use the built names; the rest stand here.
+
+- **Fulfilling requests.** There is no `fulfilRequest` service or `budgets.request.not-approved` refusal: Budgets contributes to Invoices' `invoicing.cost-coding`, which checks a bill line's request is open (`invoicing.bill.budget-request`) and fulfils it when the bill is approved.
+- **Refusals.** There is no `budgets.line.not-open`: a charge on a line of a budget that is not approved is refused as `budgets.claim.line`, `budgets.request.line` or `invoicing.bill.budget-line`.
+- **Events and notices not built.** `budgets.claim.submitted` (approvers learn of a claim from `budgets.claim-to-approve`) and `budgets.claim-paid` (the claimant sees the paid state on My claims).
+- **Abilities.** There is no `budgets.export`: the spreadsheet needs `budgets.budget.view` (BC-37, above). There is no `budgets.award.claim` or `budgets.award.respond`: a company's contacts answer and claim through the point `budgets.award-company` (BC-39, above).
+- **Later.** The point `budgets.commitment-source` (BC-44) waits for a second module that commits money; licence fees commit through Productions' event (BC-18).

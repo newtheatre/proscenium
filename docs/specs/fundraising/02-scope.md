@@ -46,7 +46,7 @@ Fundraising owns gifts of money to the theatre and everything that must be kept 
 - **Finance** creates Fundraising's accounts from `finance.system-account`, including one account per fund made with `ensureScopedAccount` (built).
 - **Box office** and **Membership fees** call `payments.checkout-extra` when they build an online payment, and show the extra in the basket and on the confirmation.
 - **Companies** contributes `core.record-resolver` and a picker for `companies.company`, and announces `companies.company.merged` (agreed with the Companies thread, 23 November 2026).
-- **Invoices and exports** offers `invoicing.raise` and the code point `invoicing.line-owner`, and announces `invoicing.invoice.paid` and `invoicing.invoice.credited` (agreed with that thread, 23 November 2026).
+- **Invoices and exports** offers the code point `invoicing.line-owner`, and announces `invoicing.invoice.paid` and `invoicing.invoice.credited` (agreed with that thread, 23 November 2026).
 - **Reports** reads figures through the kit point `core.measure` (contract from the Reports thread, 23 November 2026).
 
 ## Principles

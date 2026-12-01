@@ -127,6 +127,6 @@ The bar reaches no outside service and holds no credential; card readers and pro
 | --- | --- | --- |
 | `bar.stocktake-awaiting-approval` | Holders of `bar.stocktake.approve` | No: a preference |
 | `bar.stock-item-low` | Holders of `bar.stock.receive` | No: a preference |
-| `bar.opening-closed-automatically` | The person who opened it | No: a preference |
+| `bar.opening-closed` | The person who opened it, in their inbox only (part 12) | No: a preference |
 | `bar.tab-receipt` | The email address on a floating tab; the holder of a staff tab, in their notifications | Yes |
 | `bar.staff-tab-reminder` | The holder of an unpaid staff tab | Yes: it is about money they owe |

@@ -397,3 +397,14 @@ Where the build differs from the parts above:
 - Either way the credit note gains a `payment` allocation and Debtors is debited; it closes when nothing
   is left. Under cash accounting the VAT report takes each such payment's share of the credit note's
   VAT off, as a payment on an invoice adds its share.
+
+## As built: names in parts 1 to 9 (1 December 2026)
+
+A documentation check found these names in parts 1 to 9 that the build does not have. Parts 3 to 6 now use the built names; the rest stand here.
+
+- Settings: `invoicing.pay-online` is `invoicing.pay.online`. There is no `invoicing.tax.default-code` (see slice 1): a line starts from its party's code, then its owner's, then Finance's `finance.tax.default-code`.
+- Notification types: `invoicing.invoice-sent` is `invoicing.invoice`, and `invoicing.export-ready` is `invoicing.export-scheduled`.
+- Events: there is no `invoicing.invoice.settled`. An invoice or bill that closes with every allocation a payment announces `invoicing.invoice.paid`; one closed by credit or write-off announces `invoicing.invoice.credited` or `invoicing.invoice.written-off` and nothing more. The built payloads name the source as `sourceModule`, `sourceType` and `sourceId` rather than one `source`, and `invoicing.invoice.paid` carries no `direction` or `amountMinor`.
+- Abilities: there is no `invoicing.invoice.redact`. Invoices declare `subject: { account: 'party_account_id', unlinked: 'staff' }`, so staff find a person's unlinked rows by search as for every module (docs/kit/README.md). `invoicing.vat.claim` (slice 5) is added to part 6.
+- Services: there is no `invoicing.raise` service. Fundraising and Companies raise invoices through the point `invoicing.line-owner` and Invoices' own routes (slices 9 and the settlements slice).
+

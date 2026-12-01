@@ -110,3 +110,14 @@ Where the build departs from, or is narrower than, parts 1 to 10. The build is t
 ## Bar income against the ledger (1 December 2026)
 
 - **Health check `bar.ledger-agrees`**, as Invoices' `invoicing.ledger-agrees` does for Debtors and Creditors. It compares what paid sales took, less refunds made line by line (the `bar_sale_reversals` that succeeded), with the ledger's credits less debits on Bar's own accounts, VAT added back (Finance's `moduleTakings`), over all time and by currency. A difference fails the check, naming both figures. A correction the treasurer posts to a bar account parts them; a refund made from Payments' own screens no longer does, since it now writes its reversals (above).
+
+## Parts 1 to 10 against the build (1 December 2026)
+
+A documentation check found these names in parts 1 to 10 that the build does not have. Each is either named differently or not built; the build is the reference.
+
+- **Settings not built.** `bar.stock.enabled`: there is no switch; an outlet with no stock location sells with no movements, which is how a bar runs without stock. `bar.till.quick-cash-amounts`: Payments' pay sheet offers the exact sum and the next notes up, worked out from the total. `bar.desk.enabled`: the bar's panel on the box office desk (`payments.desk-basket`) is there whenever the Bar is on and a desk outlet exists. Built settings the parts do not list: `bar.allergens.*` (the allergen chart) and `bar.stocktake.reason-over`.
+- **Points.** There is no `core.tonight-tile`: the Bar contributes `core.home-figure` and `front-of-house.tonight-figure` (both `bar.takings`), and the till is reached from its menu entry. There is no `core.delete-guard` contribution: core refuses to delete any space a row still names, which covers an outlet's space.
+- **Events not built.** `bar.opening.opened`, `bar.sale.voided`, `bar.tab.opened`, `bar.tab.settled`, `bar.tab.written-off` and `bar.stocktake.submitted`. The Bar announces `bar.sale.paid`, `bar.sale.refunded`, `bar.opening.closed`, `bar.delivery.received`, `bar.stocktake.approved`, `bar.age-check.refused` and `bar.stock-item.ran-low`.
+- **Notification types.** `bar.opening-closed-automatically` is `bar.opening-closed`. `bar.stocktake-awaiting-approval` is not built: a submitted stocktake waits on Stock for an approver.
+- **Vocabularies not built.** `bar.occasion` and `bar.void-reason`, with the columns `occasion_term` and `void_reason_term`: an opening with no performance is just an opening, and voiding a sale asks for no reason. The other eight vocabularies are built.
+- **Abilities** the parts do not list: `bar.stock.manage` and `bar.allergens.manage`.

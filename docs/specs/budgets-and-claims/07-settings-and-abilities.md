@@ -1,6 +1,6 @@
 # 6. Settings and abilities
 
-Twelve settings in five groups, and fourteen abilities. Every operational number ships as its proposed value below; a key with no agreed value ships unset rather than guessed, and says what unset means.
+Thirteen settings and twelve abilities (`budgets.award.respond` below is not built; see part 12). Every operational number ships as its proposed value below; a key with no agreed value ships unset rather than guessed, and says what unset means.
 
 ## Settings
 
@@ -19,7 +19,8 @@ Placement follows Foundations' settings format: the manifest declares groups `cl
 | `budgets.close.after` | duration | 60 days | 7 days to 1 year | No | After a production's last performance, its budget is offered for closing |
 | `budgets.retention.claims` | duration | 6 years | 2 to 10 years | No | How long a claim, its items and receipts are kept after its last event, then anonymised |
 | `budgets.retention.requests` | duration | 2 years | 6 months to 7 years | No | How long a decided request keeps its requester and description |
-| `budgets.awards.respond-within` (later) | duration | 14 days | 1 day to 90 days | No | Sets an award's `respond_by` when offered |
+| `budgets.awards.respond-within` | duration | 14 days | 1 day to 90 days | No | Sets an award's `respond_by` when offered |
+| `budgets.awards.remind-before` | duration | 3 days | 1 day to 30 days | No | How long before its day to answer by a company is reminded of an offer it has not answered (BC-39) |
 
 Setting rules (checked together with every pending change, as built in PR 562): `default-route` must be among `routes`; `routes` may not be emptied.
 
@@ -39,9 +40,8 @@ The six-year claim retention is a starting point, not legal advice. The page say
 | `budgets.claim.view-all` | site | privileged | ignored |  | See every claim with its claimant and receipts. `audit: 'read'` | `finance-officer` |
 | `budgets.claim.pay` | site | privileged, fresh | refuses | claim.view-all | Record payments and download the parent-body schedule. Payments' `payments.payee.read` is needed as well to see bank details | `finance-officer` |
 | `budgets.category.manage` | site | normal | ignored |  | Edit categories and their accounts | `finance-officer` |
-| `budgets.award.manage` (later) | site | normal | ignored | budget.view | Draft, offer, withdraw and close awards; approve claims against them | `finance-officer` |
-| `budgets.award.respond` (later) | `budgets.award` | normal | ignored |  | Accept or decline an award; claim against it | Fact `companies.contact-of`, on the award's company |
-| `budgets.export` | site | privileged | ignored | budget.view | Download budgets and figures as CSV | `finance-officer`; `committee-member` |
+| `budgets.award.manage` | site | normal | ignored | budget.view | Draft, offer, withdraw and close awards; approve claims against them | `finance-officer` |
+| `budgets.award.respond` (not built) | `budgets.award` | normal | ignored |  | Accept or decline an award; claim against it | Fact `companies.contact-of`, on the award's company |
 | `budgets.settings.manage` | site | privileged | ignored |  | Change the settings above | `finance-officer`; `administrator` |
 
 Notes:
