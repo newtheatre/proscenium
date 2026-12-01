@@ -76,7 +76,7 @@ Tests use the stack Foundations proved: Vitest in workerd with a local D1 for se
 | Unlinked person | Found only by a holder of the redaction ability; the search is audited; redaction clears name, contact and details |
 | Retention | The sweep removes what is past its period and nothing else; the child period applies when flagged |
 | Export | A person's download holds their assignments and their own words, and no one else's details |
-| Under 18s (FH-56, FH-57) | The performance rota marks a person under 18 on the shift's date for a holder of `front-of-house.shift.manage`, and not for a viewer without it; an adult carries no marker; the late-finish warning appears only once `core.under-18.latest-finish` is set and the shift ends after it; a volunteer's view of the shift has neither |
+| Under 18s (FH-56 to FH-58) | The performance rota marks a person under 18 on the shift's date for a holder of `front-of-house.shift.manage`, and not for a viewer without it; an adult carries no marker; the late-finish warning appears only once `core.under-18.latest-finish` is set and the shift ends after it; an under 18 on a duty that sells alcohol carries that warning and an adult does not; a volunteer's view of the shift has none of them |
 
 ## Journeys in the browser
 
