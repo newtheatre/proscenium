@@ -86,7 +86,7 @@ export default defineModule({
 
   records: defineRecords('fundraising', {
     fund: { table: 'fundraising_funds' },
-    campaign: { table: 'fundraising_campaigns' },
+    campaign: { table: 'fundraising_campaigns', parent: 'core.production' },
     donation: { table: 'fundraising_donations', owner: 'account_id' },
     declaration: { table: 'fundraising_declarations', owner: 'account_id' },
     claim: { table: 'fundraising_claims' },

@@ -25,7 +25,7 @@ Plain named exports (R3-09). Every read takes the viewer and returns only what A
 | `freshness(accountIds, viewerId)` | read | `{ accountId, changedAt, checkedTo }` for the same people |
 | `openRequest({ sourceRef, groupIds, accountIds, from, to, dueOn, title, message, openedBy })` | write, in the caller's unit | Opens a request, or returns the open one for that `sourceRef`. Rehearsals uses `rehearsals.schedule:<id>` |
 | `closeRequest(sourceRef)` | write | Closes it (R7). Closing a closed request does nothing |
-| `requestStatus(sourceRef, viewerId)` | read | Counts by state and, for a planner, each person's state |
+| `requestStatus(sourceRef, viewerId)` | read | The request's state and answer date, counts by state and, for a planner, each person's state |
 
 ## Points declared
 

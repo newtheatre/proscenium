@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { can, defineRoute, useSetting } from '#kit'
 import { ageCheckSettings } from '../../../age-checks'
 import { menu, priceLists } from '../../../catalogue'
+import { tillStock } from '../../../low-stock'
 import { sellerVerdict } from '../../../sell-requirement'
 
 export default defineRoute({
@@ -22,6 +23,7 @@ export default defineRoute({
     priceListRestricted: restricted,
     priceListAllowed: !restricted || (await can(actor, 'bar.sale.use-restricted-price-list', ['bar.outlet', input.outlet])).allowed,
     ageCheck: await ageCheckSettings(),
+    stock: await tillStock(input.outlet),
     // Whether this seller meets the outlet's sell requirement (BAR-23), so the till says so before a sale.
     seller: await sellerVerdict(input.outlet, actor.accountId ?? null),
     discount: { allowed: (await can(actor, 'bar.sale.discount', ['bar.outlet', input.outlet])).allowed, maxPercent: await useSetting('bar.sales.max-discount-percent') as number },
