@@ -1,7 +1,7 @@
 // Changing and cancelling (spec part 3, rules X1, X4 and X5) and the sweeps that close bookings
 // whose time has passed. Each is one guarded statement with its history row and event.
 import { sql } from 'drizzle-orm'
-import { all, can, first, nowMs, refuse, useSetting, type Actor, type UnitView } from '#kit'
+import { all, can, first, nowMs, refuse, useDb, useSetting, type Actor, type UnitView } from '#kit'
 import { notify } from '#modules/core'
 import { changeTime, history, insertBooking, moveBooking, requireBookable, requireBooking, type Booking, auditBookings } from './bookings'
 import { bookingEvents } from './db/schema'
@@ -111,23 +111,41 @@ export function withdrawRequest(unit: UnitView, acting: Acting, actor: string): 
 
 /**
  * The sweep (part 3, "Sweeps and reminders"): a Confirmed booking past its end becomes Completed;
- * a request past its start becomes Expired. Set-wise: one update, one insert of history rows and
+ * a request past its start becomes Expired; a suspended booker's open requests are Withdrawn (L7);
+ * a series with nothing left becomes Ended. Set-wise: one update, one insert of history rows and
  * one set of events per kind. A booking that moved in between is simply not in the set.
  */
-export async function sweepBookings(unit: UnitView, limit: number): Promise<{ completed: number, expired: number }> {
+export async function sweepBookings(unit: UnitView, limit: number): Promise<{ completed: number, expired: number, withdrawn: number, ended: number }> {
   const at = nowMs()
   const done = await all<{ id: string, bookable_id: string }>('SELECT id, bookable_id FROM spaces_bookings WHERE state = \'confirmed\' AND ends_at <= ? ORDER BY ends_at LIMIT ?', at, limit)
   const lapsed = await all<{ id: string, bookable_id: string, booked_for: string }>('SELECT id, bookable_id, booked_for FROM spaces_bookings WHERE state = \'requested\' AND starts_at <= ? ORDER BY starts_at LIMIT ?', at, limit)
-  for (const [rows, from, to] of [[done, 'confirmed', 'completed'], [lapsed, 'requested', 'expired']] as const) {
+  // L7: a suspended booker's open requests are withdrawn; their confirmed bookings stay for staff.
+  const suspended = await all<{ id: string, bookable_id: string }>(`SELECT b.id, b.bookable_id FROM spaces_bookings b JOIN core_accounts a ON a.id = b.booked_for
+    WHERE b.state = 'requested' AND b.starts_at > ? AND a.disabled_at IS NOT NULL ORDER BY b.starts_at LIMIT ?`, at, limit)
+  const sets = [[done, 'confirmed', 'completed', null], [lapsed, 'requested', 'expired', null], [suspended, 'requested', 'withdrawn', 'booker-suspended']] as const
+  for (const [rows, from, to, reason] of sets) {
     if (!rows.length) continue
     const ids = JSON.stringify(rows.map(r => r.id))
     unit.add(sql`UPDATE spaces_bookings SET state = ${to}, updated_at = ${at} WHERE id IN (SELECT value FROM json_each(${ids})) AND state = ${from}`)
       .expect(rows.length, { code: 'spaces.sweep.moved', reason: 'A booking changed during the sweep.' })
-    unit.insertSet(bookingEvents, rows.map(r => ({ bookingId: r.id, kind: to, actor: null, at })))
+    unit.insertSet(bookingEvents, rows.map(r => ({ bookingId: r.id, kind: to, actor: null, at, ...(reason ? { detail: { reason } } : {}) })))
     auditBookings(unit, rows.map(r => r.id), to)
     unit.announce(`spaces.booking.${to}`, rows.map(r => ({ payload: { bookingId: r.id, bookableId: r.bookable_id }, record: ['spaces.booking', r.id] as const })))
   }
   // A6: the booker of a request nobody decided in time is told.
   for (const r of lapsed) await notify(unit, 'spaces.request-expired', { to: r.booked_for, variables: await bookingWords(r.id), dedupeKey: `expired:${r.id}`, subject: ['spaces.booking', r.id] })
-  return { completed: done.length, expired: lapsed.length }
+  return { completed: done.length, expired: lapsed.length, withdrawn: suspended.length, ended: await endSpentSeries(unit, at, limit) }
+}
+
+// A series with no date still to come is Ended (part 3, the sweep; I-22). Not a record, so not
+// audited, as when it is cancelled. The guard reads the dates this unit has just closed.
+const SPENT = (at: number) => sql`s.state = 'active' AND NOT EXISTS (SELECT 1 FROM spaces_bookings b WHERE b.series_id = s.id AND b.state IN ('requested', 'confirmed') AND b.ends_at > ${at})`
+
+async function endSpentSeries(unit: UnitView, at: number, limit: number): Promise<number> {
+  const spent = await useDb().all<{ id: string }>(sql`SELECT s.id FROM spaces_booking_series s WHERE ${SPENT(at)} ORDER BY s.last_date LIMIT ${limit}`)
+  if (!spent.length) return 0
+  const ids = JSON.stringify(spent.map(s => s.id))
+  unit.add(sql`UPDATE spaces_booking_series SET state = 'ended', updated_at = ${at}
+    WHERE id IN (SELECT s.id FROM spaces_booking_series s WHERE s.id IN (SELECT value FROM json_each(${ids})) AND ${SPENT(at)})`)
+  return spent.length
 }
