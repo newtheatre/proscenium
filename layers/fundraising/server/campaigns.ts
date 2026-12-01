@@ -47,6 +47,7 @@ export interface CampaignLine {
 export interface Campaign extends CampaignLine {
   summary: string
   body: string | null
+  imageFileId: string | null
   fundId: string
   productionId: string | null
   offsetMinor: number
@@ -72,7 +73,7 @@ export const giftAidRate = async () => await useSetting('fundraising.gift-aid.ra
 
 const line = (rate: number) => `c.id, c.slug, c.title, c.state, c.target_minor AS targetMinor, ${raisedSql(rate)} AS raisedMinor, c.currency,
   c.opens_at AS opensAt, c.closes_at AS closesAt, c.published_at AS publishedAt, f.name AS fund`
-const full = (rate: number) => `${line(rate)}, c.summary, c.body, c.fund_id AS fundId, c.production_id AS productionId, c.offset_minor AS offsetMinor,
+const full = (rate: number) => `${line(rate)}, c.summary, c.body, c.image_file_id AS imageFileId, c.fund_id AS fundId, c.production_id AS productionId, c.offset_minor AS offsetMinor,
   c.offset_note AS offsetNote, c.show_total AS showTotal, c.count_gift_aid AS countGiftAid, c.list_names AS listNames,
   c.list_amounts AS listAmounts, c.target_reached_at AS targetReachedAt, c.created_by AS createdBy,
   EXISTS (SELECT 1 FROM fundraising_donations d WHERE d.campaign_id = c.id AND d.state IN ('received', 'refunded')) AS received`

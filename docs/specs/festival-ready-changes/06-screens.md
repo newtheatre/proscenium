@@ -8,8 +8,8 @@ Thirteen new screens and twelve changed ones. Three are drawn below as wireframe
 | --- | --- | --- | --- | --- |
 | Collections | `/console/programme/collections` | Console list | `core.collection.manage`; `core.production.view` reads | New |
 | Collection | `/console/programme/collections/<id>` | Console record | As above. Name, colour (with contrast preview), season, summary, image, members in order (drag with @dnd-kit/vue; keyboard move up and down) | New |
-| Collection page | `/collections/<slug>` | Public | Anyone, once published. Lead, image, current members as cards, then past | New |
-| Production record, Details | `/console/programme/productions/<id>` | Console record | Gains a Collections picker (searchable multi-select) | Changed |
+| Collection page | `/collections/<slug>` | Public | Anyone, once published. Lead ("Collection · " then the summary, so it is told apart from a season's page), image, current members as cards, then past. Its own empty state | New |
+| Production record, Details | `/console/programme/productions/<id>` | Console record | Gains a Collections picker (searchable multi-select). Season, category and collections each say what they are for: when it is on, what kind of show it is, curated sets with a page (1 December 2026) | Changed |
 | Production public page | `/whats-on/<slug>`, `/shows/<slug>` | Public | Gains "Part of" chips, "Also appearing in" dates, and sections contributed by `public-site.production-section` | Changed |
 | Performance editor | Dialog on the production's Dates tab | Console | Gains Timed or Drop-in (radio, draft only), video address (from an allowed host) and its kind; drop-in hides doors and intervals and relabels the times "Open from" and "Open until" | Changed |
 | Performance line-up | Tab "Line-up" on the performance record | Console record | `core.performance.schedule`. Ordered items, add from a production search or by name, set time, length, announced. Per-performance credits under each item | New |

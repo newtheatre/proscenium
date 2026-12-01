@@ -16,8 +16,8 @@ export interface BoardItem {
   label: string | null
   /** Set when the item is one of this plan's own placements. */
   placement: { entryId: string, title: string, warnings: Warning[], preferMet: boolean } | null
-  /** Set when the item is one of this plan's pencils (P1); option 2 or 3 is an alternative. */
-  pencil: { entryId: string, title: string, option: number } | null
+  /** Set when the item is one of this plan's pencils (P1); option 2 or 3 is an alternative. Its warnings are all notes. */
+  pencil: { entryId: string, title: string, option: number, warnings: Warning[] } | null
   /** This plan's acts in the performance's line-up, in order (PP-18); a pencilled one's `itemId` is its pencil. */
   lineUp: { itemId: string, entryId: string, title: string, pencil: boolean }[]
 }

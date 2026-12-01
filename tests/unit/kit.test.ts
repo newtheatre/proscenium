@@ -97,10 +97,12 @@ describe('settings', () => {
     expect(() => defineSettings('core', { 'a.b': setting.duration({ default: '7d', units: ['fortnight'], change: 'c' } as never) })).toThrow(DeclarationError)
     expect(() => defineSettings('core', { 'a.b': setting.duration({ default: '7d', units: [], change: 'c' }) })).toThrow(DeclarationError)
   })
-  it('take a route for a confirmed choice\'s notes, and only there', () => {
+  it('take a route for a confirmed choice\'s or duration\'s notes, and only there', () => {
     expect(defineSettings('core', { 'a.b': setting.choice({ default: 'x', options: ['x', 'y'], onChange: 'confirm', confirmNotes: '/api/core/notes', change: 'c' }) })['core.a.b']).toMatchObject({ confirmNotes: '/api/core/notes' })
     expect(() => defineSettings('core', { 'a.b': setting.choice({ default: 'x', options: ['x', 'y'], confirmNotes: '/api/core/notes', change: 'c' }) })).toThrow(DeclarationError)
     expect(() => defineSettings('core', { 'a.b': setting.boolean({ default: true, onChange: 'confirm', confirmNotes: '/api/core/notes', change: 'c' }) })).toThrow(DeclarationError)
+    expect(defineSettings('core', { 'a.b': setting.duration({ default: '30d', onChange: 'confirm', confirmNotes: '/api/core/notes', change: 'c' }) })['core.a.b']).toMatchObject({ confirmNotes: '/api/core/notes' })
+    expect(() => defineSettings('core', { 'a.b': setting.duration({ default: '30d', confirmNotes: '/api/core/notes', change: 'c' }) })).toThrow(DeclarationError)
   })
   it('take a choice from one of the kit\'s catalogues, checked against it', () => {
     const local = defineSettings('core', {

@@ -384,6 +384,7 @@ export default defineModule({
     // S4: a sponsor's logo, shown on the supporters page and the production it covers (FR-33).
     'core.file-slot': [
       { id: 'fundraising.sponsor-logo', owner: 'fundraising.sponsorship', ability: 'fundraising.sponsorship.manage', accepts: ['png' as const, 'jpeg' as const, 'webp' as const], limit: 'core.files.image-limit', access: 'public' as const, textClass: 'public' as const, clean: true },
+      { id: 'fundraising.campaign-image', owner: 'fundraising.campaign', ability: 'fundraising.campaign.manage', accepts: ['png' as const, 'jpeg' as const, 'webp' as const], limit: 'core.files.image-limit', access: 'public' as const, textClass: 'public' as const, clean: true },
       // FR-24: the scanned paper form, kept with its declaration for HMRC.
       { id: 'fundraising.declaration-scan', owner: 'fundraising.declaration', ability: 'fundraising.declaration.manage', accepts: ['png' as const, 'jpeg' as const, 'webp' as const, 'pdf' as const], limit: 'core.files.document-limit', access: 'record' as const, textClass: 'personal' as const, clean: true },
       // FR-49: the funder's guidance, the bid sent and the award letter, kept with the application.

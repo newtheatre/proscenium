@@ -4,7 +4,7 @@
 import { all, can, createUnit, files as store, first, newId, nowMs, refuse, useSetting, type Actor, type UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
 import { canonicalAccount, holdersOf, notify } from '#modules/core'
-import { addResponse } from '#modules/forms'
+import { addResponse, slotFormVersion, slotQuiz, slotResponseAnswers } from '#modules/forms'
 import { courseOrRefuse, getStep, type Step } from './courses'
 import { theatreDay } from './days'
 import type { EvidenceInput, SeenInput } from './inputs'
@@ -324,6 +324,24 @@ export async function evidenceFor(actor: Actor, evidenceId: string): Promise<Evi
     await auditRead(evidence.id)
   }
   return (await view([evidence]))[0]!
+}
+
+/** A declaration step's own questions, as the person is sent them beside the statement (E5, M12). */
+export async function declarationFormFor(courseId: string, stepId: string) {
+  const step = await getStep(stepId)
+  if (!step || step.courseId !== courseId || step.kind !== 'declaration' || !step.formId || !step.formVersionId) refuse('training.step.not-found', 'This step has no questions to answer.', { status: 404 })
+  if (step.versionStatus !== 'live') refuse('training.step.not-live', 'That step is not on the version of the course people take now.', { status: 409, remedy: 'Reload the course.' })
+  const form = await slotQuiz(DECLARATION_SLOT, courseId, step.formId)
+  if (!form) refuse('training.declaration.form-unavailable', 'The questions for this step are not available just now.', { status: 409, remedy: 'Tell whoever runs training.' })
+  const { definition } = await slotFormVersion(form.placementId, step.formVersionId)
+  return { definition, today: await theatreDay(nowMs()) }
+}
+
+/** A declaration's answers to its step's questions, for its subject or a verifier at its course (E5, K9). */
+export async function declarationAnswersFor(actor: Actor, evidenceId: string) {
+  const evidence = await evidenceFor(actor, evidenceId)
+  const read = evidence.responseId ? await slotResponseAnswers(DECLARATION_SLOT, evidence.responseId) : null
+  return read ?? { definition: null, answers: [] }
 }
 
 /** Whether the actor may open an evidence file (E4): its subject, or a verifier at its course, whose opening is audited. */

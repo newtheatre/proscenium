@@ -13,6 +13,7 @@ interface PublicCampaign {
   fund: { id: string, name: string }
   progress: { raisedMinor: number, targetMinor: number | null, currency: string } | null
   names: Named[] | null
+  image: { url: string, alt: string | null } | null
 }
 
 const { t } = useT()
@@ -63,6 +64,12 @@ const beside = (n: Named, currency: string) => n.amountMinor !== null
           :title="t('fundraising.support.closed')"
           :actions="[{ label: t('fundraising.support.give-to', { fund: c.fund.name }), to: `/support/give?fund=${c.fund.id}` }]"
         />
+        <img
+          v-if="c.image"
+          :src="c.image.url"
+          :alt="c.image.alt ?? ''"
+          class="aspect-video w-full rounded-lg object-cover"
+        >
         <FundraisingProgress
           v-if="c.progress"
           :progress="c.progress"
