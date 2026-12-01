@@ -12,7 +12,6 @@ Placement follows Foundations' settings format: one group per first segment (han
 | `governance.handover.grace` | duration | 1 month | 0 to 3 months | No | How long after a term the outgoing holder keeps the pack, and how long after a year end before the public page may say it is out of date |
 | `governance.committee.listing-default` | choice | ask | ask, shown, hidden | No | What a new term's public listing starts as. `ask` shows the post's name until the holder agrees. Question 2 |
 | `governance.committee.out-of-date-notice` | boolean | true |  | No | Whether the public page says it may be out of date |
-| `governance.terms.check-requirements` | boolean | true |  | No | Whether the daily check flags holders who no longer meet a post's requirements |
 | `governance.documents.default-review` | duration | 1 year | 1 month to 5 years | Yes | Review period for policies and any kind that names this setting |
 | `governance.documents.due-warning` | duration | 30 days | 1 day to 6 months | No | How long before a review date a document shows as review due and its owner is told |
 | `governance.feedback.shells` | choice, several | console, live | console, live, members | No | Where the feedback button shows |

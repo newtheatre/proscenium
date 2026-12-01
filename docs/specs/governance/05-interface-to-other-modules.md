@@ -12,7 +12,7 @@ Governance meets other modules only through the Foundations mechanisms: facts, p
 | Record types | `governance.body`, `governance.post` (parent `governance.body`), `governance.term` (parent `governance.post`), `governance.handover-pack` (parent `governance.post`), `governance.document`, `governance.feedback` |
 | Facts | `member-of`, `post-holder`, `handing-over` |
 | Points offered | `governance.document-kind`, `governance.handover-section` |
-| Tasks | `governance.open-handovers` (daily 06:00), `governance.document-reviews` (daily 07:00), `governance.check-holders` (daily 07:30) |
+| Tasks | `governance.open-handovers` (daily 06:00), `governance.document-reviews` (daily 07:00), `governance.action-reminders` (daily 08:00); holders who no longer meet a post's requirements are the health check `governance.holders-unmet`, not a task |
 | File slots | `governance.document` / version; `governance.term` / photo; `governance.handover-pack` / attachments |
 | Menu | One console group, Governance: Committee, Documents, Handover, Feedback. Settings through the cog modal, Admin > Modules |
 | Presets | Ability suggestions for Identity's existing preset keys only (ruling R-03); no new role |

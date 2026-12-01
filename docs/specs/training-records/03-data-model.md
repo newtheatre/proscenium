@@ -52,7 +52,7 @@ Every prefix starts with `t` and has four letters, as the form builder's start w
 | `training_course_versions` | `tver` | The numbered versions of a course | operational | none |
 | `training_course_steps` | `tstp` | The steps of one version | operational | none |
 | `training_competencies` | `tcmp` | Named competencies | operational | none |
-| `training_competency_courses` | none | Which courses make up a competency; keyed by its two columns | operational | none |
+| `training_competency_courses` | none | Which courses make up a competency; keyed by its two columns. Replaced by routes and route items (Training spec, part 3) | operational | none |
 | `training_course_trainers` | none | Who may teach a course; keyed by its two columns | members | `account_id` |
 | `training_sessions` | `tses` | Dated sessions of a course | operational | none |
 | `training_session_trainers` | none | Who leads a session; keyed by its two columns | members | `account_id` |
@@ -73,7 +73,7 @@ All ids are time-sorted. Nothing in Training grants access by being known, so no
 | `title` | text | not null, at most 120 | internal | keep |  |
 | `slug` | text | not null, unique | internal | keep | Used in addresses |
 | `summary` | text | at most 500 | internal | keep | Shown in the catalogue |
-| `category_term_id` | ref `core_terms` | nullable | internal | keep | Vocabulary `training.course-category` |
+| `category_term_id` | ref `core_terms` | nullable | internal | keep | Meant for a vocabulary of course categories, which is not declared yet; stored as sent |
 | `delivery` | text | one of `in-person`, `online`, `on-the-job`, `external` | internal | keep | A label for filtering. The steps decide what is actually needed |
 | `expires` | boolean | not null | internal | keep | False for a course whose training record never lapses |
 | `valid_for` | integer | seconds; not null when `expires` | internal | keep | Defaults from `training.records.default-valid-for` |
@@ -113,7 +113,7 @@ A live or replaced version and its steps are never edited. A change is a new ver
 | `times_required` | integer | not null, 1 to 20, default 1 | internal | keep | Practical steps only: "two supervised shifts" |
 | `guidance` | text | at most 2,000 | internal | keep | What the trainer checks, or what the person reads |
 | `material_url` | text | nullable | internal | keep | A content page or an outside address |
-| `material_file_id` | ref `core_files` | nullable | internal | keep | File slot `training.step-material` |
+| `material_file_id` | ref `core_files` | nullable | internal | keep | Meant for a file slot of step material, which is not declared yet; stored as sent |
 | `evidence_expiry` | text | one of `required`, `optional`, `none` | internal | keep | Certificate steps: must the evidence carry an expiry date |
 | `evidence_file` | text | one of `required`, `optional`, `forbidden` | internal | keep | `forbidden` for a check that may only be recorded as seen |
 | carries\_step\_id | ref training\_course\_steps | nullable; a step of the previous version | internal | keep | The step this one continues unchanged. Sign-offs for that step count for this one (part 3, V3) |
@@ -129,7 +129,7 @@ A live or replaced version and its steps are never edited. A change is a new ver
 | `status` | text | one of `active`, `retired` | internal | keep | A retired competency meets nothing and is hidden from pickers |
 | `created_at`, `updated_at` | timestamp | not null | internal | keep |  |
 
-**`training_competency_courses`**: realm operational; subject none; keyed by (`competency_id`, `course_id`).
+**`training_competency_courses`**: realm operational; subject none; keyed by (`competency_id`, `course_id`). Removed by the Training spec, part 3.
 
 | Column | Type | Constraints | Class | On erasure | Notes |
 | --- | --- | --- | --- | --- | --- |
