@@ -39,10 +39,13 @@ async function visit(page: Page, url: string) {
   await page.waitForFunction(() => (window as unknown as { useNuxtApp?: () => { isHydrating: boolean } }).useNuxtApp?.().isHydrating === false)
 }
 
-// Other tests leave the outlet opening on its favourites, so the juice's own category is picked first.
+// Another file may leave the outlet opening on its favourites; with one category there is no picker.
 async function addJuice(page: Page) {
-  await page.getByRole('group', { name: 'Categories' }).getByRole('button', { name: `Juices ${run}` }).click()
-  await page.getByRole('button', { name: new RegExp(`^${juice}`) }).click()
+  const categories = page.getByRole('group', { name: 'Categories' })
+  const product = page.getByRole('button', { name: new RegExp(`^${juice}`) })
+  await expect(categories.or(product).first()).toBeVisible()
+  if (await categories.isVisible()) await categories.getByRole('button', { name: `Juices ${run}` }).click()
+  await product.click()
 }
 
 // A finger dragging down from a point, as a phone sends it (touch, not a mouse).

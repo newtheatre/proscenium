@@ -22,7 +22,9 @@ const [quiz, declaration, sources] = await Promise.all([
   slot('training.declaration'),
   useAPI<{ sources: StepChoices['sources'] }>('/api/training/step-sources', { key: 'training:step-sources', default: () => ({ sources: [] }) }),
 ])
+const quizMaker = useQuizFromTemplate(id, computed(() => data.value?.course.title ?? ''), () => quiz.refresh())
 const choices = computed<StepChoices>(() => ({
+  createQuiz: quizMaker.create,
   quizForms: (quiz.data.value?.attached ?? []).map(a => ({ id: a.formId, title: a.title })),
   declarationForms: (declaration.data.value?.attached ?? []).map(a => ({ id: a.formId, title: a.title })),
   sources: sources.data.value?.sources ?? [],

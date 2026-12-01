@@ -9,6 +9,7 @@ export default defineRoute({ ability: 'training.record.view', rateLimit: 'defaul
   const query = getQuery(event) as Record<string, string | string[] | undefined>
   const read = await readListQuery({ ...query, q: undefined }, source)
   const { found, ignoredWords, searchTooShort } = await personSearch(unit.view(), actor, typedOf(query))
-  const { rows, total } = await recordRows(read, found)
+  const competency = Array.isArray(query.competency) ? query.competency[0] : query.competency
+  const { rows, total } = await recordRows(read, found, competency || undefined)
   return { rows, total, dropped: read.dropped, ignoredWords, searchTooShort }
 })
