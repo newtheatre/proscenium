@@ -670,6 +670,7 @@
   "core.getting-ready.line.one": "1 step to go",
   "core.getting-ready.line.other": "{count} steps to go",
   "core.getting-ready.done": "(done)",
+  "core.getting-ready.optional": "(optional)",
   "core.getting-ready.items.name": "Give the theatre its name",
   "core.getting-ready.items.time-zone": "Set the time zone",
   "core.getting-ready.items.contact": "Add a shared contact email address",
