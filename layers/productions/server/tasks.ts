@@ -9,7 +9,7 @@ import { inAccountScope } from '#kit/accounts'
 import { accountLabel } from '#modules/core'
 import { LIMITS, TASK_KINDS } from '../shared/productions'
 import type { TaskRow } from '../shared/productions'
-import { closeByRule, ruleAvailable, ruleHoldsNow, validateRule } from './rules'
+import { closeByRule, closeIfHolds, ruleAvailable, ruleHoldsNow, validateRule } from './rules'
 import { anchorsOf, dueOn } from './task-dates'
 import { itemsOf } from './templates'
 
@@ -75,6 +75,7 @@ export async function addTask(unit: UnitView, actor: Actor, productionId: string
           SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, coalesce((SELECT max(sort) FROM productions_tasks WHERE production_id = ?), 0) + 1, ?, ?`,
     params: [id, productionId, input.kind, input.title, input.detail ?? null, input.ownerPositionId ?? null, input.ownerAccountId ?? null, input.dueOn ?? null, input.dueOn ? 1 : 0, input.closesWhen ?? null, productionId, actor.accountId ?? null, nowMs()],
   })
+  await closeIfHolds(unit, productionId, id, input.closesWhen)
   unit.audit({ action: 'create', record: ['core.production', productionId], detail: { task: id } })
   return id
 }
@@ -85,10 +86,11 @@ export async function changeTask(unit: UnitView, task: Task, patch: z.infer<type
   await checkOwner(patch)
   const keys = (Object.keys(PATCH_COLUMNS) as (keyof typeof PATCH_COLUMNS)[]).filter(k => patch[k] !== undefined)
   const owner = patch.ownerPositionId ? { owner_account_id: null } : patch.ownerAccountId ? { owner_position_id: null } : {}
-  const sets = [...keys.map(k => `${PATCH_COLUMNS[k]} = ?`), ...Object.keys(owner).map(c => `${c} = NULL`), ...(patch.dueOn !== undefined ? ['due_pinned = 1'] : [])]
+  const sets = [...keys.map(k => `${PATCH_COLUMNS[k]} = ?`), ...Object.keys(owner).map(c => `${c} = NULL`), ...(patch.dueOn !== undefined ? [`due_pinned = ${patch.dueOn ? 1 : 0}`] : [])]
   if (!sets.length) return
   unit.add({ sql: `UPDATE productions_tasks SET ${sets.join(', ')} WHERE id = ?`, params: [...keys.map(k => patch[k] ?? null), task.id] })
     .expect(1, { code: 'productions.task.changed-elsewhere', reason: 'Someone changed this task just now.', remedy: 'Reload the page.' })
+  if (patch.closesWhen && patch.closesWhen !== task.closesWhen) await closeIfHolds(unit, task.productionId, task.id, patch.closesWhen)
   unit.audit({ action: 'update', record: ['core.production', task.productionId], detail: { task: task.id, fields: keys } })
 }
 

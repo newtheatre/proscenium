@@ -99,7 +99,7 @@ export async function entryCounts(range: LedgerRange): Promise<EntryCount[]> {
 
 export interface TaxTotal {
   taxCode: string
-  /** The kind of account the entries are on: income for sales, expense or asset for purchases. */
+  /** The kind of account the entries are on: income or liability (deferred) for sales, expense or asset for purchases. */
   accountKind: EntryRow['accountKind']
   /** `output` or `input` for the entries on Finance's own VAT accounts, otherwise null. */
   vatAccount: 'output' | 'input' | null

@@ -8,6 +8,7 @@ import { dayBounds, isSpaceFree, listVenues, notify, operatingDayOf } from '#mod
 import { CALL_KINDS, LIMITS } from '../shared/companies'
 import type { CallRow, PersonRow } from '../shared/views'
 import type { Engagement } from './engagements'
+import { history as writeHistory } from './history'
 
 const BATCH_MS = 5 * 60_000 // not-policy: D4's five minutes, fixed by the specification
 
@@ -62,11 +63,7 @@ export function refuseClosed(engagement: Engagement): void {
 }
 
 export function history(step: Step, kind: 'call-changed' | 'people-changed', detail: Record<string, string>): void {
-  const at = nowMs()
-  step.unit.add({
-    sql: 'INSERT INTO companies_engagement_events (id, engagement_id, kind, detail, actor_id, at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-    params: [newId('cpev'), step.engagement.id, kind, JSON.stringify(detail), step.actor.accountId ?? null, at, at],
-  })
+  writeHistory(step.unit, step.actor, { engagementId: step.engagement.id, kind, detail })
 }
 
 async function requireCall(callId: string, engagementId: string): Promise<void> {

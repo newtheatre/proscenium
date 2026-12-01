@@ -93,7 +93,7 @@ Matt asked for figures per person, such as volunteer hours, in the first release
 - **P1. Seeing one needs `reports.people.view`,** a privileged ability with audit `read`, and the figure's own ability. Neither is in any preset role except the owner; a theatre grants them on purpose.
 - **P2. Every read is audited:** who, which figure, scope and period, and how many people, never the names or figures. Opening the page, keeping a copy and downloading each write one audit row.
 - **P3. A people report is never scheduled, emailed, pinned or shared by role.** The builder hides those controls for `kind = people`, and the server refuses them with `reports.people.not-shareable`.
-- **P4. Downloading needs `reports.people.export`.** The CSV is made on the fly from the stored rows and today's names, carries the report name, period and "Contains personal data: do not forward", and is never stored.
+- **P4. Downloading needs `reports.people.export`.** The CSV is made on the fly from the stored rows and today's names, carries the report name, period and "Contains personal data: do not forward", and is never stored. A name a spreadsheet would run as a formula starts with a quote mark, as in every CSV the kit writes.
 - **P5. Copies are kept `reports.people.keep-for`** (90 days by default), not the two years of an ordinary copy; a daily task deletes the rows and marks the run expired.
 - **P6. Erasure reaches the copies.** Staged erasure deletes the person's rows in every copy in the same step that removes them from the contributing modules.
 - **P7. A merge makes a copy stale,** because two rows for one person must not be added by Reports. The page says "Re-run to combine merged people".

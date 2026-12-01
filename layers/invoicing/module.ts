@@ -118,6 +118,8 @@ export default defineModule({
     'invoicing.send-reminders': task({ every: '1h' }),
     // Each scheduled export whose slot has come, once its range may go (IE-30, E-12).
     'invoicing.send-export-schedules': task({ every: '1h' }),
+    // Issued invoices and bills past invoicing.records.keep-for lose their party's details (part 2, Erasure).
+    'invoicing.sweep-records': task({ dailyAt: '04:20' }),
   },
 
   contributes: {
