@@ -63,7 +63,7 @@ What the three screens must get right:
 | Waiting list | within Performance set-up | `box-office.waitlist.manage` | The queue, offers out, make an offer by hand | First |
 | Ticket types and prices | `/console/box-office/pricing` | `box-office.pricing.manage` | Ticket types site-wide; a price grid per production | First |
 | Promo codes | `/console/box-office/codes` | `box-office.promo.manage` | Create, limit, retire; uses so far | First |
-| Complimentary tickets | `/console/box-office/comps` | `box-office.comp.request`, `.approve` | Request, approve, issue | First |
+| Complimentary tickets | `/console/box-office/comps` | `box-office.comp.request`, `.approve` | Request, approve, issue. As built: Waiting for a decision (each with how many the performance has given against `box-office.comps.per-performance`), Your requests still waiting, and Given: every comp issued that the person may see (their own, any they may approve, and any on a production whose sales reports they see), including tickets made free on a booking at the desk, which say so and name the booking. Given shows performances coming up, earlier ones, or one performance with its limit and what is left; the choice is `?performance=` in the address. Withdrawn and declined requests fold away below | First |
 | Passes | `/console/box-office/passes` | `box-office.pass.manage` | Pass types and passes issued | Later |
 | Seating plans | `/console/box-office/plans` | `box-office.plan.manage` | Draw and publish a plan | Allocated-seating phase |
 | Sales report | `/console/box-office/reports/sales` | `box-office.report.view`; export needs `box-office.report.export` | By performance, ticket type and channel | First |
