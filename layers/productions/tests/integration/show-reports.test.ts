@@ -22,6 +22,7 @@ import submitPost from '../../server/api/productions/performances/[performance]/
 import listGet from '../../server/api/productions/[id]/show-reports.get'
 import prefill from '../../server/listeners/prefill-report'
 import { chaseReports } from '../../server/show-report-submit'
+import { ruleHoldsNow } from '../../server/rules'
 
 const handle = server({
   'POST /api/core/productions': createProduction,
@@ -189,8 +190,25 @@ describe('sending round (PD-32)', () => {
     await req('POST', `${base(id)}/submit`, {})
     expect((await report(id)).report.distributedAt).toBeNull()
     expect((await req('POST', `${base(id)}/distribute`, {})).status).toBe(200)
-    expect((await report(id)).report.distributedAt).toEqual(expect.any(Number))
+    const sent = (await report(id)).report
+    expect(sent.distributedAt).toEqual(expect.any(Number))
+    expect(await rows('SELECT id FROM core_audit WHERE record_type = ? AND record_id = ? AND detail LIKE ?', 'productions.show-report', sent.id, '%distributed%')).toHaveLength(1)
     expect((await req('POST', `${base(id)}/distribute`, {})).body.code).toBe('productions.report.distributed')
+  })
+})
+
+describe('reports:all-submitted (PD-16)', () => {
+  it('holds once every played performance has a submitted report, whatever draft date is left over', async () => {
+    const p = await production()
+    const id = await performance(p, NIGHT)
+    const venue = await req('POST', '/api/core/venues', { name: `Reports venue ${++n}` }, staff)
+    const draft = await req('POST', `/api/core/productions/${p}/performances`, { venueId: venue.body.venueId, spaceId: venue.body.spaceId, startsAt: NIGHT + 24 * HOUR, endsAt: NIGHT + 26 * HOUR, capacity: 100 }, staff)
+    expect(draft.status).toBe(200)
+    await played(id)
+    expect((await req('POST', `${base(id)}/submit`, {})).status).toBe(200)
+    setClock(NIGHT + 30 * HOUR)
+    expect((await inContext(() => ruleHoldsNow(p, 'reports:all-submitted')))?.holds).toBe(true)
+    setClock(NIGHT - 10 * HOUR)
   })
 })
 

@@ -21,10 +21,15 @@ function edit(m: MaterialRow | null) {
   editing.value = m
   dialog.value = true
 }
+const { confirm } = useConfirm()
+async function remove(m: MaterialRow) {
+  if (!await confirm({ verb: t('productions.materials.remove'), thing: t('productions.materials.the-item', { name: m.description }), consequence: t('productions.materials.remove-consequence'), button: t('productions.materials.remove-button') })) return
+  await send(`${base.value}/${m.id}`, { method: 'DELETE' }, t('productions.materials.removed', { name: m.description }))
+}
 const actions = (m: MaterialRow): DropdownMenuItem[] => [
   { label: t('productions.materials.edit-short'), icon: 'i-lucide-pencil', onSelect: () => edit(m) },
-  ...(m.returnedOn ? [] : [{ label: t('productions.materials.mark-returned'), icon: 'i-lucide-undo-2', onSelect: () => send(`${base.value}/${m.id}`, 'PATCH', { returnedOn: props.today }, t('productions.materials.returned', { name: m.description })) }]),
-  { label: t('productions.materials.remove'), icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => send(`${base.value}/${m.id}`, 'DELETE', undefined, t('productions.materials.removed', { name: m.description })) },
+  ...(m.returnedOn ? [] : [{ label: t('productions.materials.mark-returned'), icon: 'i-lucide-undo-2', onSelect: () => send(`${base.value}/${m.id}`, { method: 'PATCH', body: { returnedOn: props.today }, undo: { returnedOn: null } }, t('productions.materials.returned', { name: m.description })) }]),
+  { label: t('productions.materials.remove'), icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => remove(m) },
 ]
 </script>
 
