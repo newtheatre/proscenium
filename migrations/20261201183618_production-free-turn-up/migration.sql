@@ -1,1 +1,0 @@
-ALTER TABLE `core_productions` ADD `free_turn_up` integer DEFAULT false NOT NULL;
