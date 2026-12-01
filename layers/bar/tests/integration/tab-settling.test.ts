@@ -147,6 +147,18 @@ describe('settling a bar tab (T-I32)', () => {
     await inContext(() => attest({ intentId: again.body.intentId, providerAccountId: cash, method: 'cash' }), seller)
     expect(await tab(other)).toMatchObject({ state: 'settled', total_minor: 360 })
   })
+
+  it('settles a tab of more sales than a unit holds statements, announcing every sale paid', async () => {
+    const long = await openTab('Jo')
+    const saleIds: string[] = []
+    for (let i = 0; i < 40; i++) saleIds.push((await charge(long, basket([[s.crisps, 1]], 120))).body.saleId)
+    const made = await settle(long, 4800)
+    expect(made.status, JSON.stringify(made.body)).toBe(200)
+    expect(await inContext(() => attest({ intentId: made.body.intentId, providerAccountId: cash, method: 'cash' }), seller)).toMatchObject({ settled: true })
+    expect(await tab(long)).toMatchObject({ state: 'settled', total_minor: 4800 })
+    const announced = await rows<{ saleId: string }>("SELECT json_extract(payload, '$.saleId') AS saleId FROM core_events WHERE name = 'bar.sale.paid' AND record_id IN (SELECT id FROM bar_sales WHERE tab_id = ?)", long)
+    expect(announced.map(e => e.saleId).sort()).toEqual([...saleIds].sort())
+  })
 })
 
 describe('taking a sale off a tab', () => {
