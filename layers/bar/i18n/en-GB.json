@@ -134,6 +134,7 @@
   "bar.unpaid-tab.person": "You have a bar tab that is still open. Your account will be erased once it is paid.",
   "bar.abilities.tab.hold.label": "Have a staff bar tab and add to it yourself",
   "bar.abilities.report.view.label": "See bar takings in Reports",
+  "bar.abilities.report.export.label": "Download bar sales and the licensing file",
   "bar.measures.takings": "Bar takings",
   "bar.measures.takings.help": "What paid bar sales brought in, less refunds, on the night of the bar's opening.",
   "bar.measures.items-sold": "Bar items sold",

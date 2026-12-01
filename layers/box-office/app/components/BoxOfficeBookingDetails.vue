@@ -1,7 +1,7 @@
 <!-- A booking, leading with what it is for: the production, when, where (with the venue's page and
      "Add to calendar"), when latecomers are let in, the tickets and the total, then what to show. A confirmed booking shows each
      ticket's code to be scanned at the door, after one code for the whole booking when it has several; a reservation shows the box office code, which finds it
-     at the desk to be paid for. Anything paid for beside the tickets, such as a gift, has its own line
+     at the desk to be paid for. A booking fee, and anything paid for beside the tickets such as a gift, has its own line
      and counts in the total. Used on Your booking, the confirmation screen and after booking. -->
 <script setup lang="ts">
 import type { BookingView } from '../utils/booking'
@@ -121,6 +121,13 @@ function addToCalendar() {
         >
           <span>{{ ticketsLine(t, line.count, line.label) }}</span>
           <span>{{ price(line.amountMinor) }}</span>
+        </li>
+        <li
+          v-if="booking.bookingFeeMinor"
+          class="flex justify-between gap-4 py-2"
+        >
+          <span>{{ t('box-office.basket.booking-fee') }}</span>
+          <span>{{ money(booking.bookingFeeMinor, booking.currency) }}</span>
         </li>
         <li
           v-for="extra in extras"

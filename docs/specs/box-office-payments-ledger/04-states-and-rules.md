@@ -122,6 +122,8 @@ Left to the owning modules: their stock and prices, and whether their items can 
 
 **The total.** A line's amount is its list price less its discount, both fixed when the line is written. The order total is the sum of live lines, rewritten in the same batch as any line change. Booking fees are lines, so the total a buyer sees is the total they pay.
 
+**The booking fee (BO-15), as built.** None unless the theatre sets `box-office.fees.booking-fee`. It is one `booking_fee` line on the order, written with the first basket's lines and fixed then: once a booking, or once for each paid ticket when `box-office.fees.booking-fee-per` is `ticket`, and nothing for a booking of free tickets only. The desk charges it only with `box-office.fees.booking-fee-at-desk` on. Paid, it is `box-office.booking-fee-income` for the performance. Changing or cancelling some tickets leaves it as it was. It comes off, with nothing to refund, when a reservation is let go or released, or made wholly complimentary or covered by passes. Once paid it is given back only when every ticket goes and either the theatre cancelled the performance (unless `box-office.cancellations.refund-fee-on-cancelled-show` is off) or staff refund the whole booking in full; a buyer's own cancellation, or staff refunding less the fee, keeps it.
+
 **Born a basket.** Every order row is inserted in state `basket`, and a trigger refuses any other. A desk sale or a reservation that never shows a basket to anyone still inserts one and moves it on in the same batch, so every order passes the same guarded transitions.
 
 ## A claim

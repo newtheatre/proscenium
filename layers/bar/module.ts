@@ -117,6 +117,8 @@ export default defineModule({
     'allergens.manage': ability(),
     // Bar takings and items sold in Reports (REP-21), on a production so a producer may be given their own show's.
     'report.view': ability({ on: 'core.production' }),
+    // Download the bar sales list and the licensing file, which carries refusal descriptions. Each download is audited.
+    'report.export': ability({ risk: 'privileged', fresh: false, audit: 'read' }),
   }),
 
   tables,
