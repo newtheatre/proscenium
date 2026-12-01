@@ -17,7 +17,7 @@ const { data, status, error, refresh } = await useAPI<Pack>(() => `/api/box-offi
 const rows = computed(() => [...(data.value?.bookings ?? [])].sort((a, b) => nameOf(a).localeCompare(nameOf(b)) || a.reference.localeCompare(b.reference)))
 const heading = computed(() => data.value ? [data.value.performance.title, data.value.performance.label, `${dayNamed(data.value.performance.startsAt)} ${time(data.value.performance.startsAt)}`, data.value.performance.venue].filter(Boolean).join(' · ') : '')
 useHead({ title: () => `${t('box-office.door-print.title')}: ${heading.value}` })
-const { printedAt, print } = usePrint(() => `${t('box-office.door-print.title')}: ${heading.value}`)
+const { printedAt, print, download, downloading, canDownload } = usePrint(() => `${t('box-office.door-print.title')}: ${heading.value}`)
 </script>
 
 <template>
@@ -53,6 +53,17 @@ const { printedAt, print } = usePrint(() => `${t('box-office.door-print.title')}
               size="xl"
               :label="t('box-office.door-print.print')"
               @click="print"
+            />
+            <UButton
+              v-if="canDownload"
+              icon="i-lucide-file-down"
+              color="neutral"
+              variant="outline"
+              size="xl"
+              :loading="downloading"
+              :label="t('core.print.download')"
+              class="print:hidden"
+              @click="download"
             />
           </div>
         </div>

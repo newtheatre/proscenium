@@ -12,7 +12,7 @@ const route = useRoute()
 const origin = useRequestURL().origin
 const items = computed(() => String(route.query.items ?? ''))
 const { data, status, error, refresh } = await useAPI<Sheet>('/api/inventory/labels', { key: `inventory:labels:${items.value}`, query: { items } })
-const { printedAt, print } = usePrint(() => t('inventory.labels.title'))
+const { printedAt, print, download, downloading, canDownload } = usePrint(() => t('inventory.labels.title'))
 const { data: brand } = await useBrand()
 const theatre = computed(() => brand.value?.name ?? t('core.public.default-name'))
 useHead({ title: () => t('inventory.labels.title') })
@@ -51,6 +51,17 @@ useHead({ title: () => t('inventory.labels.title') })
               :disabled="!d.labels.length"
               :label="t('inventory.labels.print')"
               @click="print"
+            />
+            <UButton
+              v-if="canDownload"
+              icon="i-lucide-file-down"
+              color="neutral"
+              variant="outline"
+              size="xl"
+              :loading="downloading"
+              :label="t('core.print.download')"
+              class="print:hidden"
+              @click="download"
             />
           </div>
         </div>

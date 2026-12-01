@@ -623,6 +623,18 @@ const { printedAt, print } = usePrint(() => t('rehearsals.print.title', { number
   the same.
 - **`usePrint`** sets `printedAt` once mounted (so the server and the browser draw the same page),
   titles the document "title - theatre" for the PDF's file name, waits for the logo, then prints.
+  It also answers `download`, `downloading`, `canDownload` and `actions` (Print, then Download PDF
+  where the site can make one) for a page's `PageActions`.
+- **Download PDF.** Where the Worker has a Browser Run binding named `BROWSER` (declared in
+  `nuxt.config.ts`; `GET /api/core/print` says whether it is there), every print page offers
+  Download PDF beside Print. `POST /api/core/print/pdf` with the page's path and title asks Browser
+  Run to open that page on this site, as the person asking (their session cookie goes with it and
+  nothing else), wait for `.print-sheet`, and print it at the sheet's own page size, so the file is
+  the same branded sheet as the paper. It refuses an API address or another site
+  (`core.print.not-a-page`), says so without the binding (`core.print.pdf-unavailable`, 404) and
+  when Browser Run fails (`core.print.pdf-failed`, 502). It is rate limited as an export. Under
+  `nuxt dev` there is no binding, so pages offer Print alone; `bun run preview` and the browser
+  tests run a local Chrome for it.
 
 ## Live mode
 
