@@ -147,6 +147,11 @@ Before the handler runs the kit checks, in order: the module is on (else 404), t
 naming the fields), so a caller without the ability learns nothing about the input. Every refusal has the body `{ code, reason, remedy?, fields?, detail? }`. `detail` holds facts a screen may link to or act on (the id of the record in the way), never prose. The kit commits the unit
 of work after the handler returns, with an audit entry when the ability is audited.
 
+A link a route stores is shown to other people as something to open, so limit it to web addresses:
+`z.string().url()` alone takes `javascript:` and `data:`. Add `.startsWith('https://')` or
+`.regex(/^https?:\/\//i, ...)` on the same line; the conformance check ("Stored links are web
+addresses") refuses a `url()` without one.
+
 A route outside `/api/<module>/` (the calendar feed's `/calendar/<token>.ics`) lives in the layer's
 `server/routes/` and names its module with `module: '<id>'`, so the same checks run.
 
