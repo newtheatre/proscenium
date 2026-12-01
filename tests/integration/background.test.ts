@@ -228,4 +228,29 @@ describe('external calls (F-08)', () => {
     expect(await inContext(() => reconcileDue(Date.now() + 2 * 60_000))).toBeGreaterThanOrEqual(1)
     expect(await state(id)).toBe('paid')
   })
+
+  it('asks first about the attempts asked least recently, and gives up at the declared limit', async () => {
+    const t0 = Date.now()
+    const unknown = async () => {
+      const id = await charge()
+      const result = await inContext(() => externalCall('seats.take-payment', { reference: ['seats.charge', id], call: async () => { throw new Error('no answer') } }))
+      return { id, key: result.attempt.idempotencyKey }
+    }
+    setClock(t0)
+    const stuck = []
+    for (let n = 0; n < 20; n++) stuck.push(await unknown())
+    setClock(t0 + 1000)
+    const newest = await unknown()
+    provider.known.set(newest.key, { result: 'succeeded', providerReference: 'pi_3' })
+    for (const minutes of [2, 4]) {
+      setClock(t0 + minutes * 60_000)
+      await inContext(() => reconcileDue(t0 + minutes * 60_000))
+    }
+    expect(await state(newest.id)).toBe('paid')
+    expect(await state(stuck[0]!.id)).toBe('pending')
+    // Past giveUpAfter (1h on the fixture) an attempt still unknown is settled as failed.
+    setClock(t0 + 2 * 3_600_000)
+    expect(await inContext(() => reconcileDue(t0 + 2 * 3_600_000))).toBe(20)
+    expect(await state(stuck[0]!.id)).toBe('failed')
+  })
 })

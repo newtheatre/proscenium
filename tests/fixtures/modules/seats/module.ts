@@ -36,7 +36,7 @@ export default defineModule({
     'seats.count-seats': task({ dailyAt: '02:00' }),
   },
   calls: {
-    'seats.take-payment': call({ reconcileAfter: '1m' }),
+    'seats.take-payment': call({ reconcileAfter: '1m', giveUpAfter: '1h' }),
   },
   signing: [{ purpose: 'seats.door-code', rotateEvery: '90d', keepFor: '365d' }],
   contributes: {

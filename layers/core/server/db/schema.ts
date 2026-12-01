@@ -107,6 +107,7 @@ export const externalCalls = defineTable('core_external_calls', {
   extra: t => [
     uniqueIndex('core_external_calls_attempt').on(t.idempotencyKey).where(sql`phase = 'attempt'`),
     uniqueIndex('core_external_calls_outcome').on(t.idempotencyKey).where(sql`phase = 'outcome' AND result != 'unknown'`),
+    index('core_external_calls_unknown').on(t.idempotencyKey, t.at).where(sql`phase = 'outcome' AND result = 'unknown'`),
   ],
 })
 
