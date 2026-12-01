@@ -167,6 +167,8 @@ Both count verified addresses only, are server-side only, and return nothing for
 
 A module computes the matching digest of an address somebody typed with `addressDigest(address, keyName)`, which applies the same normalisation and the same key. A module that keeps a digest in place of an address (the bar's receipt address on a tab) has no email column for the sweep to find, so it contributes those rows itself: to the download through `core.export-contributor`, and to erasure through `core.erasure-handler`, each matching by digest against `verifiedAddressDigests`.
 
+As built (30 November 2026): both are in `#modules/core`, and a key name is not a secret the module holds: each name's key is derived from `CORE_SESSION_KEY` (HMAC-SHA-256 under a purpose naming it), so no module declares or sets anything, and rotating that key makes earlier digests unmatchable.
+
 ## Events announced
 
 Payloads carry ids only. An event is written in the same batch as the change and delivered afterwards.

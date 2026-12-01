@@ -103,6 +103,8 @@ export default defineModule({
       'companies.call.changed': event({ version: 1, payload: z.object({ engagementId: z.string(), callId: z.string() }), internal: false }),
       'companies.engagement.changed': event({ version: 1, payload: engagementMoved, internal: false }),
       'companies.settlement.approved': event({ version: 1, payload: z.object({ settlementId: z.string(), engagementId: z.string() }), internal: false }),
+      // S10: an approved version superseded before its invoice or bill was issued; Invoicing deletes its draft.
+      'companies.settlement.withdrawn': event({ version: 1, payload: z.object({ settlementId: z.string() }), internal: false }),
     },
     // CO-13, rule E2: an entry accepted on the programme board opens its engagement.
     listens: {
