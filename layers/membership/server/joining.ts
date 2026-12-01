@@ -47,11 +47,11 @@ export async function expiryFromNow(): Promise<number> {
  * expires if it is not paid in time (J5); one waiting on staff is charged now and paid once they pass
  * it (A2), and does not expire while it waits.
  */
-export async function writePaying(unit: UnitView, input: { scheme: Scheme, accountId: string, lengthOptionId: string | null, renewsId?: string | null, verified: boolean, awaitingAddress?: boolean, approving?: boolean, responseId?: string | null, day: string }): Promise<{ membershipId: string, quote: ChargeQuote }> {
+export async function writePaying(unit: UnitView, input: { scheme: Scheme, accountId: string, lengthOptionId: string | null, renewsId?: string | null, verified: boolean, awaitingAddress?: boolean, approving?: boolean, responseId?: string | null, day: string, promoCode?: string | null }): Promise<{ membershipId: string, quote: ChargeQuote }> {
   const fees = await requireCharger()
   // The clock runs only while the next step is the applicant's (J5): not while staff check or approve it.
   const expiresAt = (input.verified || input.awaitingAddress) && !input.approving ? await expiryFromNow() : null
   const membershipId = writePending(unit, { scheme: input.scheme, accountId: input.accountId, lengthOptionId: input.lengthOptionId, renewsId: input.renewsId, verified: input.verified, approving: input.approving, responseId: input.responseId, paying: true, expiresAt })
-  const quote = await fees.open(unit, { membershipId, schemeId: input.scheme.id, lengthOptionId: input.lengthOptionId, kind: input.renewsId ? 'renew' : 'join', on: input.day })
+  const quote = await fees.open(unit, { membershipId, schemeId: input.scheme.id, lengthOptionId: input.lengthOptionId, kind: input.renewsId ? 'renew' : 'join', on: input.day, accountId: input.accountId, promoCode: input.promoCode })
   return { membershipId, quote }
 }

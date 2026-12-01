@@ -13,6 +13,7 @@ import { passesFor, type OfferedPass } from './pass-entries'
 import { passesOnSale, type PassOnSale } from './pass-sales'
 import { WHEELCHAIR_TYPE } from './prices'
 import { seatsLeftRule, seatsLeftSay, type SeatsLeftSay } from './seats-left'
+import { offersOn, type TicketOffer } from './promotions'
 
 export interface BookingPage {
   /** `latecomers`: when latecomers are let in. */
@@ -44,8 +45,9 @@ export interface BookingPage {
      * labelled way to put it right (join, renew) where the source gives one. A type the visitor
      * meets that takes a `reference` too can be booked for friends (Membership V14): `own` is how
      * many more their own membership covers here, and each ticket past those takes a friend's reference.
+     * `offer` is what an automatic promotion the visitor may have brings the price to, shown before checkout.
      */
-    types: { ticketTypeId: string, name: string, kind: string, proofNote: string | null, needsPaidTicket: boolean, amountMinor: number, most?: number, own?: number, unmet?: string, unmetHelp?: string, remedy?: { label: string, to: string }, reference?: { label: string, field?: string, noun?: string, shape: string } }[]
+    types: { ticketTypeId: string, name: string, kind: string, proofNote: string | null, needsPaidTicket: boolean, amountMinor: number, offer?: TicketOffer, most?: number, own?: number, unmet?: string, unmetHelp?: string, remedy?: { label: string, to: string }, reference?: { label: string, field?: string, noun?: string, shape: string } }[]
   }[]
 }
 
@@ -89,6 +91,20 @@ export async function bookingPage(performanceId: string): Promise<BookingPage> {
   const rule = await seatsLeftRule()
   const seated = found.bands.filter(b => b.kind !== 'wheelchair')
   const seats = seatsLeftSay(rule, seated.reduce((n, b) => n + b.free, 0), seated.reduce((n, b) => n + b.capacity, 0))
+  const bands = found.bands.map(b => ({
+    bandId: b.bandId,
+    name: b.name,
+    soldOut: b.free <= 0,
+    ...(b.kind === 'wheelchair' ? {} : { seats: seatsLeftSay(rule, b.free, b.capacity) }),
+    types: b.prices.flatMap((p) => {
+      const type = types.get(p.ticketTypeId)
+      // Complimentary tickets are given, never bought; a desk-only type is sold at the box office.
+      if (!type || type.kind === 'complimentary' || type.channel === 'desk' || judged.get(type.id) === null) return []
+      return [{ ticketTypeId: type.id, name: type.name, kind: type.kind, proofNote: type.proofNote, needsPaidTicket: type.needsPaidTicket || type.kind === 'companion', amountMinor: p.amountMinor, sort: type.sort, restricted: type.requirementRefs.length ? 1 : 0, ...judged.get(type.id) }]
+    }).sort((a, b) => a.restricted - b.restricted || a.sort - b.sort || a.name.localeCompare(b.name)).map(({ sort: _, restricted: __, ...type }) => type),
+  })).filter(b => b.types.length)
+  // Automatic offers the visitor would get, shown struck through before checkout.
+  const offers = await offersOn(performanceId, bands.flatMap(b => b.types.map(t => ({ bandId: b.bandId, ticketTypeId: t.ticketTypeId, amountMinor: t.amountMinor }))))
   return {
     performance: { id: performance.id, startsAt: performance.startsAt, venue: await placeName(performance.spaceId) ?? placeOf(performance.spaceName, performance.venueName), state: performance.state, latecomers: await latecomersAt(performance.id) },
     production: { id: production.id, slug: production.slug, title: production.title, subtitle: production.subtitle, ageMin: production.ageMin, ageRestricted: production.ageRestricted && production.ageMin !== null },
@@ -100,18 +116,10 @@ export async function bookingPage(performanceId: string): Promise<BookingPage> {
     seats,
     // A pass that must be paid for when it is bought is not offered where online orders can only be reserved.
     passes: { ...await passesFor(performanceId, account), onSale: (await passesOnSale(performanceId, { channel: 'online', account })).filter(p => p.reserveUnpaid || timing !== 'reserve'), wheelchair: [...types.values()].some(type => type.managedBy === WHEELCHAIR_TYPE && judged.get(type.id)?.most !== undefined && found.bands.some(b => b.free > 0 && b.prices.some(p => p.ticketTypeId === type.id))) },
-    bands: found.bands.map(b => ({
-      bandId: b.bandId,
-      name: b.name,
-      soldOut: b.free <= 0,
-      ...(b.kind === 'wheelchair' ? {} : { seats: seatsLeftSay(rule, b.free, b.capacity) }),
-      types: b.prices.flatMap((p) => {
-        const type = types.get(p.ticketTypeId)
-        // Complimentary tickets are given, never bought; a desk-only type is sold at the box office.
-        if (!type || type.kind === 'complimentary' || type.channel === 'desk' || judged.get(type.id) === null) return []
-        return [{ ticketTypeId: type.id, name: type.name, kind: type.kind, proofNote: type.proofNote, needsPaidTicket: type.needsPaidTicket || type.kind === 'companion', amountMinor: p.amountMinor, sort: type.sort, restricted: type.requirementRefs.length ? 1 : 0, ...judged.get(type.id) }]
-      }).sort((a, b) => a.restricted - b.restricted || a.sort - b.sort || a.name.localeCompare(b.name)).map(({ sort: _, restricted: __, ...type }) => type),
-    })).filter(b => b.types.length),
+    bands: bands.map(b => ({ ...b, types: b.types.map((t) => {
+      const offer = offers.get(`${b.bandId} ${t.ticketTypeId}`)
+      return offer ? { ...t, offer } : t
+    }) })),
   }
 }
 

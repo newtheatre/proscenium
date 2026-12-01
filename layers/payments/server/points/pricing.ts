@@ -52,6 +52,8 @@ export interface PricedSaving {
   uses: number
   /** The reason a seller gave for a promotion they picked. */
   reason?: string | null
+  /** The item's kind, whose owner answers whether the saving still stands; the owner's kind when left out. */
+  kind?: string
 }
 
 export interface PricedSale {

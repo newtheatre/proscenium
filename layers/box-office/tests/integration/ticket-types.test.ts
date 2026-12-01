@@ -20,7 +20,7 @@ import { signDoorCode } from '../../server/door-codes'
 import { findOrCreateAccount } from '#modules/core'
 import { createBasket, pricedLines } from '../../server/baskets'
 import { scheme as memberScheme, req as membershipReq } from '../../../membership/tests/integration/stage'
-import { house, manager, NOV_16, ready, req, type House } from './stage'
+import { house, manager, NOV_16, publish, ready, req, type House } from './stage'
 
 const handle = server({
   'GET /api/box-office/ticket-types': ticketTypesGet,
@@ -41,14 +41,6 @@ async function api<T = any>(method: string, path: string, body?: unknown, actor:
 }
 
 interface Listed { id: string, name: string, kind: string, managedBy: string | null, available: boolean, active: boolean, used: boolean, requirementRefs: string[], channel: string }
-const publisher = person(['core.production.edit', 'core.production.publish'])
-/** Gives the production what publishing asks for, then publishes it. */
-async function publish(h: House) {
-  await inContext(async () => (await import('../../../core/server/vocabularies/service')).ensureVocabularies())
-  const category = (await rows<{ id: string }>("SELECT id FROM core_terms WHERE vocabulary_key = 'core.production-category' AND slug = 'play'"))[0]!.id
-  expect((await req('PATCH', `/api/core/productions/${h.productionId}`, { summary: 'A play to book for.', categoryTermId: category, effectsConfirmedNone: true, advisoriesConfirmedNone: true }, publisher)).status).toBe(200)
-  expect((await req('POST', `/api/core/productions/${h.productionId}/publish`, {}, publisher)).status).toBe(200)
-}
 
 const list = async () => (await api<{ ticketTypes: Listed[] }>('GET', '/api/box-office/ticket-types')).body.ticketTypes
 const managed = async (key: string) => (await list()).find(t => t.managedBy === key)!
@@ -186,7 +178,7 @@ describe('a member price', () => {
     const { h, type } = await memberHouse()
     expect(await buy(h, type.id, 1, person([]))).toMatchObject({ ok: false, code: 'box-office.requirement.not-met' })
     expect(await buy(h, type.id, 1)).toMatchObject({ ok: false, code: 'box-office.requirement.not-met' })
-    await publish(h)
+    expect((await publish(h)).status).toBe(200)
     const page = await api('GET', `/api/box-office/book/performances/${h.performanceId}`, undefined, person([]))
     expect(page.status, JSON.stringify(page.body)).toBe(200)
     expect(page.body.bands[0].types.find((t: { ticketTypeId: string }) => t.ticketTypeId === type.id)).toMatchObject({ unmet: 'This price is for members.' })
@@ -365,7 +357,7 @@ describe('a member price by reference', () => {
     const kept = (mine as { orderId: string }).orderId
     await rows("UPDATE box_office_claims SET state = 'confirmed', expires_at = NULL WHERE hold_id IN (SELECT id FROM box_office_holds WHERE order_id = ?)", kept)
     await rows("UPDATE box_office_orders SET state = 'reserved', expires_at = NULL, account_id = ? WHERE id = ?", me.accountId, kept)
-    await publish(h)
+    expect((await publish(h)).status).toBe(200)
     const page = await api('GET', `/api/box-office/book/performances/${h.performanceId}`, undefined, actor)
     expect(page.body.bands[0].types.find((t: { ticketTypeId: string }) => t.ticketTypeId === type.id)).toMatchObject({ most: 1, own: 0, reference: { field: expect.any(String) } })
     const theirs = await buyWith(h, type.id, [friend.number], actor)
@@ -375,7 +367,7 @@ describe('a member price by reference', () => {
   it('is offered on the booking page with the scheme\'s own words for the reference', async () => {
     const { h, type } = await memberHouse()
     await referenced()
-    await publish(h)
+    expect((await publish(h)).status).toBe(200)
     const page = await api('GET', `/api/box-office/book/performances/${h.performanceId}`, undefined, person([]))
     expect(page.body.bands[0].types.find((t: { ticketTypeId: string }) => t.ticketTypeId === type.id)).toMatchObject({ unmet: 'This price is for members.', reference: { label: expect.stringMatching(/: type your (member number|membership reference or member number) to get this price$/), field: expect.stringMatching(/^(Member number|Membership reference)$/) } })
   })
@@ -557,7 +549,7 @@ describe('an access ticket', () => {
     expect(await buy(h, wheelchair.id, 1, seated)).toMatchObject({ ok: false, code: 'box-office.requirement.not-met' })
     expect(await buy(h, access.id, 1, rolling)).toMatchObject({ ok: false, code: 'box-office.requirement.not-met' })
     expect(await buy(h, access.id, 1, person([]))).toMatchObject({ ok: false, code: 'box-office.requirement.not-met' })
-    await publish(h)
+    expect((await publish(h)).status).toBe(200)
 
     const names = (types: { name: string }[]) => types.map(t => t.name)
     const forSeated = await offered(h, seated)
@@ -588,7 +580,7 @@ describe('where a type is sold', () => {
 
     expect(await buy(h, door.body.ticketTypeId, 1)).toMatchObject({ ok: false, code: 'box-office.ticket-type.wrong-channel' })
     expect((await buy(h, web.body.ticketTypeId, 1)).ok).toBe(true)
-    await publish(h)
+    expect((await publish(h)).status).toBe(200)
     const page = await api('GET', `/api/box-office/book/performances/${h.performanceId}`, undefined, person([]))
     const offered = page.body.bands[0].types.map((t: { ticketTypeId: string }) => t.ticketTypeId)
     expect(offered).toContain(web.body.ticketTypeId)
