@@ -679,6 +679,8 @@ export const stockItems = defineTable('bar_stock_items', {
   costMinor: col.minor('cost_minor'),
   currency: col.currency('currency').notNull(),
   reorderLevel: col.internal(integer('reorder_level')),
+  // When the total last went below the reorder level, announced once; cleared when it is back (BAR-38).
+  ranLowAt: col.timestamp('ran_low_at'),
   fullWeightG: col.internal(integer('full_weight_g')),
   emptyWeightG: col.internal(integer('empty_weight_g')),
   active: col.internal(integer('active', { mode: 'boolean' }).notNull().default(true)),

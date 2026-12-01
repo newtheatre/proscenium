@@ -147,6 +147,8 @@
   "bar.report-keys.price-list": "Price list",
   "bar.ready-made.takings": "Bar and tickets",
   "bar.ready-made.takings.description": "Bar takings and items sold beside tickets issued and people admitted, by performance.",
+  "bar.notification-topics.stock-alerts.label": "Bar stock running low",
+  "bar.notification-topics.stock-alerts.description": "A message when something the bar stocks goes below its reorder level. Off, you check Stock instead.",
   "bar.abilities.sale.discount.label": "Discount a line at the bar till, with a reason",
   "bar.settings.sales.max-discount-percent.label": "Largest discount on a line",
   "bar.settings.sales.max-discount-percent.help": "The most of a line a seller may take off, as a percentage. 0 switches line discounts off.",

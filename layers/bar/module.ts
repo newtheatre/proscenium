@@ -141,6 +141,8 @@ export default defineModule({
       // A count was approved and the levels changed.
       'bar.stocktake.approved': event({ version: 1, payload: z.object({ stocktakeId: z.string(), locationId: z.string() }), internal: false }),
       'bar.age-check.refused': event({ version: 1, payload: z.object({ ageCheckId: z.string(), openingId: z.string() }), internal: true }),
+      // An item went below its reorder level: once a crossing, again only after it is back (BAR-38).
+      'bar.stock-item.ran-low': event({ version: 1, payload: z.object({ stockItemId: z.string() }), internal: true }),
     },
     // Standard is made when the bar is switched on.
     listens: {
@@ -157,9 +159,13 @@ export default defineModule({
     'bar.close-openings': task({ every: '5m' }),
     // Reminds the holders of staff tabs left unpaid (BAR-27).
     'bar.remind-staff-tabs': task({ dailyAt: '11:00' }),
+    // Announces items newly below their reorder level, and tells whoever takes deliveries (BAR-38).
+    'bar.watch-stock': task({ every: '5m' }),
   },
 
   contributes: {
+    // Core has no staff topic yet, so stock alerts have one of their own that a person may switch off.
+    'core.notification-topic': [{ id: 'bar.stock-alerts', side: 'members' as const, order: 92 }],
     // A floating tab's receipt to the address typed for it (BAR-28); a staff tab's holder, reminded of an
     // old unpaid tab (BAR-27); the person who started an opening the task closed (BAR-21), inbox only.
     'core.notification-type': [{
@@ -196,6 +202,15 @@ export default defineModule({
         body: 'The opening you started at **{{ outlet }}** had been left open with no sales, so it was closed automatically. Anything left unpaid in it was voided.',
         action: 'See bar sales',
       } },
+    }, {
+      id: 'bar.stock-item-low',
+      category: 'optional' as const,
+      side: 'members' as const,
+      topic: 'bar.stock-alerts',
+      channels: ['inbox' as const, 'email' as const],
+      link: '/console/bar/stock?show=low',
+      variables: { item: 'text' as const },
+      wording: { 'en-GB': { subject: '{{ item }} is running low', body: 'The bar\'s stock of **{{ item }}** has gone below its reorder level.', action: 'See what is low' } },
     }],
     'core.merge-handler': [{ id: 'bar.staff-tabs', file: 'staff-tabs' }],
     // Floating tabs found by the digest of one of the person's verified addresses (BAR-28): no account
