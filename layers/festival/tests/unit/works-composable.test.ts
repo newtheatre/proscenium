@@ -1,5 +1,6 @@
 // The console's works list and every change to it, with Nuxt's auto-imports stood in for.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ref } from 'vue'
 import { stubApp } from '../../../../tests/unit/app-stubs'
 import { useDescribedUpload } from '../../../core/app/composables/useDescribedUpload'
 import type { ExhibitionSettings, Work, WorkFields, WorksView } from '../../shared/works'
@@ -90,13 +91,15 @@ describe('usePrintedWorks', () => {
     const works = [{ ...work('a'), sale: 'for-sale', price: 4500 }, { ...work('b'), sale: 'not-for-sale', price: null }, { ...work('c'), state: 'withdrawn' }]
     stubApp({ title: 'Open Studios', currency: 'GBP', works } as unknown as WorksView)
     vi.stubGlobal('useRoute', () => ({ params: { production: 'prd_1' } }))
-    const p = await usePrintedWorks()
+    const titles: string[] = []
+    const print = vi.fn((count: number) => count)
+    vi.stubGlobal('usePrint', (title: () => string) => ({ printedAt: ref(0), print: () => print(titles.push(title())) }))
+    const p = await usePrintedWorks(() => 'Labels')
     expect(p.printed.value.map(w => w.id)).toEqual(['a', 'b'])
     expect(p.printed.value.map(w => p.price(w))).toEqual(['GBP 45.00', 'festival.works.sale.not-for-sale'])
     expect(p.back.value[0]).toEqual({ label: 'Open Studios', to: '/console/programme/productions/prd_1?tab=festival.works' })
-    const print = vi.fn()
-    vi.stubGlobal('window', { print })
     p.actions.value[0]!.onSelect()
     expect(print).toHaveBeenCalled()
+    expect(titles).toEqual(['Labels - Open Studios'])
   })
 })
