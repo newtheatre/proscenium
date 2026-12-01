@@ -12,6 +12,7 @@ const { toRefusal, fieldErrors } = useRefusal()
 const { day, dateTime } = useDates()
 const awardDate = useAwardDate()
 const toast = useToast()
+const { offer } = useUndo()
 const { data, status, error, refresh } = await useAPI<{ award: Award, canUpdate: boolean, canRevoke: boolean }>(() => `/api/awards/awards/${id.value}`, { key: `awards:award:${id.value}` })
 const a = computed(() => data.value?.award)
 
@@ -66,9 +67,12 @@ async function save() {
 // An award left off the roll for a holder who has not signed in: staff may list it for them.
 async function listForHolder() {
   try {
-    await $api(`/api/awards/awards/${id.value}` as string, { method: 'PATCH', body: { visibility: a.value!.typeDefaultVisibility } })
-    toast.add({ title: t('awards.screens.award.listed-toast'), color: 'success' })
-    await Promise.all([refresh(), refreshNuxtData('awards:list')])
+    const was = a.value!.visibility
+    const set = (visibility: Award['visibility']) => $api(`/api/awards/awards/${id.value}` as string, { method: 'PATCH', body: { visibility } })
+    const reload = () => Promise.all([refresh(), refreshNuxtData('awards:list')])
+    await set(a.value!.typeDefaultVisibility)
+    offer(t('awards.screens.award.listed-toast'), async () => (await set(was), await reload()))
+    await reload()
   }
   catch (e) {
     const r = toRefusal(e)

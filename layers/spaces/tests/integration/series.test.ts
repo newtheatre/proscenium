@@ -2,8 +2,9 @@
 // clashes left out by choice, the whole series saved or nothing, the wall-clock time kept across a
 // clock change, changing or cancelling later or all, and a series decided at once.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { newId, setAccessProvider, setClock, type Actor } from '#kit'
-import { call, deliver, person, rows, server, testAccess } from '../../../../tests/integration/helpers'
+import { createUnit, newId, setAccessProvider, setClock, type Actor } from '#kit'
+import { call, deliver, inContext, person, rows, server, testAccess } from '../../../../tests/integration/helpers'
+import { sweepBookings } from '../../server/changes'
 import book from '../../server/api/spaces/bookings/index.post'
 import checkSeries from '../../server/api/spaces/series/check.post'
 import makeSeries from '../../server/api/spaces/series/index.post'
@@ -228,5 +229,27 @@ describe('deciding a series (A7, SP-29)', () => {
     expect(code(await req(decider(), 'POST', `/api/spaces/series/${b.seriesId}/decline`, {}))).toBe('spaces.booking.note-needed')
     expect((await req(decider(), 'POST', `/api/spaces/series/${b.seriesId}/decline`, { note: 'Not this term.' })).body).toMatchObject({ declined: 3 })
     expect(await states(b.seriesId)).toEqual(['declined', 'declined', 'declined'])
+  })
+})
+
+describe('the sweep ends a spent series (part 3, the sweep; I-22)', () => {
+  it('ends a series once no date is left to come, and leaves one with dates ahead', async () => {
+    const r = await room()
+    const p = await purpose()
+    const who = member()
+    setClock(NOV_24)
+    const spent = (await req(who, 'POST', '/api/spaces/series', weekly(r.id, p, '2027-01-04', '2027-01-11'))).body.seriesId
+    const going = (await req(member(), 'POST', '/api/spaces/series', weekly((await room()).id, p, '2027-01-05', '2027-01-19'))).body.seriesId
+    const sweep = () => inContext(async () => {
+      const unit = createUnit()
+      const done = await sweepBookings(unit.view(), 500)
+      await unit.commit()
+      return done
+    })
+    setClock(Date.UTC(2027, 0, 13, 9))
+    expect((await sweep()).ended).toBeGreaterThanOrEqual(1)
+    expect((await sweep()).ended).toBe(0)
+    setClock(NOV_24)
+    expect(await rows('SELECT id, state FROM spaces_booking_series WHERE id IN (?, ?) ORDER BY first_date', spent, going)).toEqual([{ id: spent, state: 'ended' }, { id: going, state: 'active' }])
   })
 })

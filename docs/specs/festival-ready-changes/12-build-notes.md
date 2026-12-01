@@ -51,7 +51,7 @@ What the build settled that the parts above leave open, and where it differs fro
 
 - **Where it lives.** Contracts in `layers/public-site/server/points/` and `layers/core/server/points/public-lines.ts`; reading them in `layers/public-site/server/shape.ts` and `layers/core/server/programme/public-lines.ts`. `docs/kit/interface.md` ("What other modules add to the public site") is the guide for a contributor.
 - **Name.** The spec's `core.production.public-lines` became `core.public-lines`, because a point is `<module>.<noun>`.
-- **Failing contributors.** A contributor that throws counts as not applying (and a menu that throws adds nothing), so the theatre's own site always shows.
+- **Failing contributors.** A contributor that throws counts as not applying (and a menu that throws adds nothing), so the theatre's own site always shows. Each failure is logged as `public-site.contributor-failed`, or `core.public-lines.contributor-failed` for a billing line, naming the contributor (corrected 1 December 2026; before, failures left no trace).
 - **Shape.** `/api/public-site/shape` answers `{ frontPage, menu, footer, productionBase }`. The public-site plugin reads it once, before the first page with the default layout, into core's `usePublicShape()`; the layout puts the menu and footer entries before the theatre's own, and the catch-all page draws the front page's component at `/`.
 - **Address (C-73).** While a contributor applies, the show page answers `base`; `PublicSiteProduction` redirects `/whats-on` and `/shows` there (302), and the canonical link, event data and the sitemap use it. The contributor owns the page at its base. Emails and in-app links still name `/whats-on` and `/shows` and rely on the redirect, since core cannot read a public-site point.
 - **Health.** More than one applying contributor for the front page or the address gives a warning on the health page; the first in manifest order is used.
@@ -71,7 +71,7 @@ What the build settled that the parts above leave open, and where it differs fro
 - **Where it lives.** The contract in `layers/core/server/points/public-wording.ts`; `publicWordingFor` and the clash check in `layers/core/server/programme/wording.ts`; the health check `core.public-wording`. On the public site, `usePublicWords` and the `public-site.words.*` defaults. `docs/kit/interface.md` ("A season's own public words") is the guide.
 - **What changes.** The production page (the about heading, the access and effects lines of a date, the "has no warnings" sentences) and the season page's empty state take the words. The public production and season answers carry `wording`.
 - **Emails and the feed.** No booking email names any of the eight words today (they say the show's title and date), so none changes. The calendar feed (C-70, lane A) should call `publicWordingFor` when it lands.
-- **Failing contributors** count as not applying.
+- **Failing contributors** count as not applying, and are logged as `core.public-wording.contributor-failed` (corrected 1 December 2026).
 - **A season's own words.** Added with Festival's first slice: `terms` may be a function of the season, and a term may be the word itself rather than a key, since a festival's words are free text on its row. `usePublicWords` shows a term as written when no catalogue has it as a key.
 - **Tests.** `layers/public-site/tests/integration/public-wording.test.ts`, through the `worded` fixture module.
 
@@ -163,3 +163,9 @@ What the build settled that the parts above leave open, and where it differs fro
 - **Frame list (VL5).** The site sends no content-security policy of its own, so a production page with a playable video sends `frame-src 'self'` and those players' origins, and other pages send none.
 - **Not done.** No module mints signed Stream tokens yet (Training will, for TR-56), and no Stream account is configured anywhere, so Stream counts as switched on only through the setting. Training's lesson sections still link out to their video rather than using `VideoPlayer`. The end-to-end cases (no request before Play, keyboard) are for the browser tier.
 - **Tests.** `layers/core/tests/unit/video.test.ts` (VL1 parsing), `layers/core/tests/integration/performance-video.test.ts` (VL1 refusals, VL2 for both kinds, a switched-off host).
+
+## DI7: scheduling a drop-in that has opened (ruling R5, 1 December 2026)
+
+- `schedulePerformance`, `reinstatePerformance` and `schedulePerformances` (the board's publish) refuse a timed performance that has started, as before, and a drop-in only once it has closed; the conditional update carries the same test (`CASE WHEN shape = 'drop-in' THEN ends_at ELSE starts_at END`). The production's dates menu offers Reinstate on the same terms.
+- Test: `layers/core/tests/integration/write-services.test.ts`, "schedules a drop-in that has opened until it closes".
+

@@ -54,7 +54,7 @@ async function decide() {
 // Which scheme and when, then why it waits: the second line is what staff act on.
 const describe = (a: Application) => [
   a.schemeName,
-  t('membership.screens.applications.applied', { date: day(new Date(a.appliedAt).toISOString().slice(0, 10)) }), // not-policy: the length of a date
+  t('membership.screens.applications.applied', { date: day(new Date(a.appliedAt)) }),
 ].join(' · ')
 const waitsFor = (a: Application) => a.waitsFor === 'approval'
   ? t('membership.screens.applications.reasons.approval')

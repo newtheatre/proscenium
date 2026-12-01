@@ -203,6 +203,27 @@ describe('the sweep and the calendar', () => {
     expect(await rows('SELECT kind FROM spaces_booking_events WHERE booking_id = ? ORDER BY at, id', done)).toEqual([{ kind: 'confirmed' }, { kind: 'completed' }])
   })
 
+  it('withdraws a suspended booker\'s open requests and leaves their confirmed bookings (L7)', async () => {
+    const r = await room()
+    const p = await purpose()
+    const slow = await purpose(5, { approval: 'approval' })
+    const who = member()
+    await rows('INSERT INTO core_accounts (id, name, origin, created_at, first_signed_in_at) VALUES (?, \'Sid Suspended\', \'self\', ?, ?)', who.accountId, NOV_24 - HOUR, NOV_24 - HOUR)
+    const kept = (await req(who, 'POST', '/api/spaces/bookings', ask(r.id, p, at(96 + 9), at(96 + 10)))).body.bookingId
+    const asked = (await req(who, 'POST', '/api/spaces/bookings', ask(r.id, slow, at(96 + 11), at(96 + 12)))).body.bookingId
+    await rows('UPDATE core_accounts SET disabled_at = ? WHERE id = ?', NOV_24, who.accountId)
+    for (let i = 0; i < 2; i++) {
+      await inContext(async () => {
+        const unit = createUnit()
+        await sweepBookings(unit.view(), 500)
+        await unit.commit()
+      })
+    }
+    expect(await rows('SELECT id, state FROM spaces_bookings WHERE id IN (?, ?) ORDER BY starts_at', kept, asked)).toEqual([{ id: kept, state: 'confirmed' }, { id: asked, state: 'withdrawn' }])
+    expect(await rows('SELECT kind, actor, detail FROM spaces_booking_events WHERE booking_id = ? ORDER BY at, id', asked))
+      .toEqual([{ kind: 'requested', actor: who.accountId, detail: null }, { kind: 'withdrawn', actor: null, detail: JSON.stringify({ reason: 'booker-suspended' }) }])
+  })
+
   it('shows others\' bookings by purpose, hides their requests, and shows everything to staff', async () => {
     const r = await room()
     const p = await purpose()
