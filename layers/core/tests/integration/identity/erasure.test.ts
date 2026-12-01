@@ -116,6 +116,8 @@ describe('asking for erasure (ID-16)', () => {
     expect(account.anonymised_at).toBeGreaterThan(0)
     for (const table of ['core_account_emails', 'core_passkeys', 'core_sessions', 'core_account_tokens', 'core_recovery_codes'])
       expect(await rows(`SELECT count(*) AS n FROM ${table} WHERE account_id = ?`, accountId)).toEqual([{ n: 0 }])
+    // The sign-in link that made the account was issued to the address before the account existed.
+    expect(await rows('SELECT count(*) AS n FROM core_account_tokens WHERE address = ?', mine)).toEqual([{ n: 0 }])
     expect(await rows('SELECT count(*) AS n FROM core_audit WHERE actor_account_id = ? AND actor_name IS NOT NULL AND actor_name <> \'Former member\'', accountId)).toEqual([{ n: 0 }])
     expect(await rows('SELECT count(*) AS n FROM core_notifications WHERE account_id = ? AND payload IS NOT NULL', accountId)).toEqual([{ n: 0 }])
     expect(await rows('SELECT state FROM core_data_requests WHERE id = ?', id)).toEqual([{ state: 'done' }])

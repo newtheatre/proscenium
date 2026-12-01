@@ -944,8 +944,13 @@ in the specification's "As built" list; this guide is the reference from here on
   record. `insertSet` has no conflict clause: a caller that must skip rows already written (a
   notification's dedupe key) reads them before building the unit and guards the set with
   `expect(n)` (U2, U4), so a duplicate written meanwhile rolls the unit back and the job retries.
-- Not yet checked by `bun run check`: the erasure scan, soft-dependency switching and navigation
-  coverage, which need the modules they check.
+- The erasure scan runs after every integration test file (`tests/integration/erasure-scan.ts`):
+  for each person the file erased, no column of any registry table may still hold their name (six
+  letters or more) or one of their addresses, unless the column is declared `retain` or a live
+  account still uses the same name or address. A finding fails the file and names `table.column`.
+  An erasure the registry cannot express, such as a row that holds an address but no account, is a
+  `core.erasure-handler` contribution; core's own delete sign-in links by address.
+- Not yet checked by `bun run check`: soft-dependency switching.
 
 ### Content warnings, staging effects and age
 
