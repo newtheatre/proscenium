@@ -2,7 +2,7 @@
 // the module is on, the rate limit, the challenge, the permission and then the input, so a caller
 // without the ability learns nothing about the input's shape; it opens the unit
 // of work, commits it after the handler returns, and shapes every refusal the same way.
-import { defineEventHandler, getHeader, getQuery, getRequestIP, getRouterParams, readRawBody, setResponseHeader, setResponseStatus, type H3Event } from 'h3'
+import { defineEventHandler, getHeader, getQuery, getRequestIP, getResponseStatus, getRouterParams, readRawBody, setResponseHeader, setResponseStatus, type H3Event } from 'h3'
 import type { z } from 'zod'
 import { runInContext, useContext, type Actor, type KitContext, type KitEnv } from './context'
 import { Refusal, isRefusal, DeclarationError, type RefusalBody } from './refusal'
@@ -254,10 +254,11 @@ export function defineRoute<I extends z.ZodType | undefined = undefined, R = unk
       if (!key || key.length > 200) throw new Refusal('core.idempotency.key-missing', 'This request needs an Idempotency-Key header.', { status: 400 }) // not-policy: a sane header length
       const route = withoutTokens(`${method} ${event.path.split('?')[0]}`)
       const hash = await sha256(rawBody)
-      const stored = await context.env.DB.prepare('SELECT request_hash, status, response, created_at FROM core_idempotency_keys WHERE key = ? AND route = ?').bind(key, route).first<{ request_hash: string, status: number, response: string, created_at: number }>()
+      const stored = await context.env.DB.prepare('SELECT account_id, request_hash, status, response, created_at FROM core_idempotency_keys WHERE key = ? AND route = ?').bind(key, route).first<{ account_id: string | null, request_hash: string, status: number, response: string, created_at: number }>()
       const keepFor = await useSetting('core.idempotency.keep-for') as number
       if (stored && stored.created_at > nowMs() - keepFor * 1000) { // not-policy: seconds to milliseconds
-        if (stored.request_hash !== hash) throw new Refusal('core.idempotency.key-reused', 'This Idempotency-Key was already used for a different request.', { status: 422, remedy: 'Use a new key for a new request.' })
+        // Another account's key is refused rather than replayed or overwritten: the key is the row's identity.
+        if (stored.request_hash !== hash || stored.account_id !== (actor.accountId ?? null)) throw new Refusal('core.idempotency.key-reused', 'This Idempotency-Key was already used for a different request.', { status: 422, remedy: 'Use a new key for a new request.' })
         setResponseStatus(event, stored.status)
         setResponseHeader(event, 'Idempotent-Replay', 'true')
         return JSON.parse(stored.response)
@@ -286,12 +287,12 @@ export function defineRoute<I extends z.ZodType | undefined = undefined, R = unk
       if (ability && ((writes && ability.audit) || (reads && ability.audit === 'read')) && !(unit as any).items.some((i: any) => i.kind === 'audit'))
         unit.audit({ action: reads ? 'read' : method === 'DELETE' ? 'delete' : method === 'POST' ? 'create' : 'update', record: record as any })
       if (idempotency) {
-        unit.add({ sql: 'INSERT OR REPLACE INTO core_idempotency_keys (key, route, account_id, request_hash, status, response, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)', params: [idempotency.key, idempotency.route, actor.accountId ?? null, idempotency.hash, 200, JSON.stringify(body), nowMs()] }) // not-policy: HTTP OK
+        unit.add({ sql: 'INSERT OR REPLACE INTO core_idempotency_keys (key, route, account_id, request_hash, status, response, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)', params: [idempotency.key, idempotency.route, actor.accountId ?? null, idempotency.hash, getResponseStatus(event), JSON.stringify(body), nowMs()] })
       }
       await unit.commit()
     }
     else if (idempotency) {
-      await context.env.DB.prepare('INSERT OR REPLACE INTO core_idempotency_keys (key, route, account_id, request_hash, status, response, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(idempotency.key, idempotency.route, actor.accountId ?? null, idempotency.hash, 200, JSON.stringify(body), nowMs()).run() // not-policy: HTTP OK // outside-unit: the replay record of a request whose unit has committed
+      await context.env.DB.prepare('INSERT OR REPLACE INTO core_idempotency_keys (key, route, account_id, request_hash, status, response, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(idempotency.key, idempotency.route, actor.accountId ?? null, idempotency.hash, getResponseStatus(event), JSON.stringify(body), nowMs()).run() // outside-unit: the replay record of a request whose unit has committed
     }
     if (context.practice && (!reads || decl.practice === 'ticks') && (await afterPracticeChange({ path: event.path.split('?')[0]!, body })).length)
       setResponseHeader(event, PRACTICE_TICKED_HEADER, '1')

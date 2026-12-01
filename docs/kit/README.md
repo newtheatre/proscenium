@@ -133,7 +133,7 @@ the reverse.
 export default defineRoute({
   ability: 'lost-property.items.record',   // or public: true, or 'signed-in'
   rateLimit: 'write',
-  idempotent: true,                        // needs an Idempotency-Key header; repeats replay
+  idempotent: true,                        // needs an Idempotency-Key header; the same account's repeats replay
   input: z.object({ description: z.string().max(500) }),
 }, async (event, { input, actor, unit }) => {
   unit.add(insertStatement).expect(1)
