@@ -970,7 +970,13 @@ in the specification's "As built" list; this guide is the reference from here on
   person erased (such as an approver's "claim to approve") keeps its words with each whole-word
   mention of the name or an address replaced by "a former member" (`core.mentions`; see "Mentions of
   a person erased" in the decisions).
-- Not yet checked by `bun run check`: soft-dependency switching.
+- The soft-dependency run (foundations M3), `bun run test:soft-dependencies [module]`, nightly in
+  CI: for each module and each module in its `uses`, the module's integration files that name that
+  module run again with it kept off (`TEST_MODULES_OFF`; a trigger in the test database turns it
+  straight back off, however a test switches it on). A test of what the link adds, which sets up
+  through the other module, skips itself with `it.skipIf(keptOff('<module>'))` from
+  `tests/integration/helpers`; anything else that fails means the module breaks without its soft
+  dependency, and the module is fixed.
 
 ### Content warnings, staging effects and age
 

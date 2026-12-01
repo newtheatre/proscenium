@@ -3,7 +3,7 @@
 import { env } from 'cloudflare:test'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { changeSetting, createUnit, newId, setClock } from '#kit'
-import { call, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
+import { call, inContext, keptOff, person, rows, server, setModule } from '../../../../tests/integration/helpers'
 import defaultFund from '../../server/listeners/default-fund'
 import optionsGet from '../../server/api/fundraising/grants/options.get'
 import listPost from '../../server/api/fundraising/grants/index.post'
@@ -53,7 +53,7 @@ const fields = (over: Record<string, unknown> = {}) => ({
 })
 
 describe('a grant funder from Companies', () => {
-  it('offers the companies on the form, and keeps the company chosen with the funder\'s name', async () => {
+  it.skipIf(keptOff('companies'))('offers the companies on the form, and keeps the company chosen with the funder\'s name', async () => {
     expect((await req('GET', '/api/fundraising/grants/options')).body.companies).toContainEqual({ id: trust, title: 'Arts Trust' })
     const id = (await req('POST', '/api/fundraising/grants', fields())).body.grantId
     expect((await req('GET', `/api/fundraising/grants/${id}`)).body.grant).toMatchObject({ funderCompanyId: trust, funderName: 'Arts Trust' })
@@ -61,7 +61,7 @@ describe('a grant funder from Companies', () => {
     expect((await req('GET', `/api/fundraising/grants/${id}`)).body.grant).toMatchObject({ funderCompanyId: null, funderName: 'A typed funder' })
   })
 
-  it('lists the applications made to a company on its Grants tab', async () => {
+  it.skipIf(keptOff('companies'))('lists the applications made to a company on its Grants tab', async () => {
     const id = (await req('POST', '/api/fundraising/grants', fields({ title: 'Studio seating' }))).body.grantId
     const listed = (await req('GET', `/api/fundraising/companies/${trust}/grants`)).body.grants
     expect(listed).toContainEqual(expect.objectContaining({ id, title: 'Studio seating', funderName: 'Arts Trust' }))

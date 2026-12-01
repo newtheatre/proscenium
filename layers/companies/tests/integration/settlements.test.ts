@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createUnit, newId, setAccessProvider, setClock } from '#kit'
 import type { Actor } from '#kit'
 import { postEntries } from '../../../finance/server/services'
-import { call, inContext, person, rows, server, setModule, testAccess } from '../../../../tests/integration/helpers'
+import { call, inContext, keptOff, person, rows, server, setModule, testAccess } from '../../../../tests/integration/helpers'
 import { house, NOV_16, ready } from '../../../box-office/tests/integration/stage'
 import settlementsGet from '../../server/api/companies/engagements/[id]/settlements.get'
 import settlementsPost from '../../server/api/companies/engagements/[id]/settlements.post'
@@ -277,7 +277,7 @@ describe('correcting (CO-36, S10)', () => {
     expect(await rows('SELECT state FROM companies_engagements WHERE id = ?', s.engagementId)).toEqual([{ state: 'settled' }])
   })
 
-  it('with Invoices on, withdraws an approved version whose document is not issued yet, and leaves an issued one to be credited', async () => {
+  it.skipIf(keptOff('invoicing'))('with Invoices on, withdraws an approved version whose document is not issued yet, and leaves an issued one to be credited', async () => {
     await setModule('invoicing', true)
     try {
       const s = await stage({ dealType: 'guarantee', guaranteeMinor: 30_000 })

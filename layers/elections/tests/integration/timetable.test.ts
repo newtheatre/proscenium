@@ -3,7 +3,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createUnit, newId, nowMs, setAccessProvider, setClock } from '#kit'
 import { resetRateLimits } from '#kit/ratelimit'
-import { env, inContext, person, rows, server, setModule, testAccess } from '../../../../tests/integration/helpers'
+import { env, inContext, keptOff, person, rows, server, setModule, testAccess } from '../../../../tests/integration/helpers'
 import listGet from '../../server/api/elections/index.get'
 import createPost from '../../server/api/elections/index.post'
 import electionGet from '../../server/api/elections/[id].get'
@@ -86,7 +86,7 @@ afterAll(() => {
 })
 
 describe('switching Elections on (EL-01)', () => {
-  it('says so when who may vote names a fact of a module that is off', async () => {
+  it.skipIf(keptOff('membership'))('says so when who may vote names a fact of a module that is off', async () => {
     expect((await inContext(() => electorate.check())).state).toBe('ok')
     await setModule('membership', false)
     try {
@@ -122,7 +122,7 @@ describe('a draft election (EL-02)', () => {
 })
 
 describe('who may vote (EL-19, E4)', () => {
-  it('offers the requirements switched on, with only the facts whose holders can be counted, and the default', async () => {
+  it.skipIf(keptOff('membership'))('offers the requirements switched on, with only the facts whose holders can be counted, and the default', async () => {
     const r = await req('GET', '/api/elections/electorate-options')
     expect(r.status, JSON.stringify(r.body)).toBe(200)
     const values = r.body.options.map((o: { value: string }) => o.value)

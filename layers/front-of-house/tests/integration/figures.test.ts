@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { newId, setClock } from '#kit'
 import { readMeasure } from '#modules/core'
 import { readyMadeFor } from '../../../reports/server/ready-made'
-import { inContext, person, rows, setModule } from '../../../../tests/integration/helpers'
+import { inContext, keptOff, person, rows, setModule } from '../../../../tests/integration/helpers'
 import { MINUTE, duty, performance, ready, shift, shiftRow, type Made } from './stage'
 
 const reader = person(['front-of-house.shift.view', 'front-of-house.night-report.view'])
@@ -34,7 +34,7 @@ afterAll(async () => {
   await setModule('reports', false)
 })
 
-it('offers the ready-made Volunteers and Incidents reports to someone who may read their figures', async () => {
+it.skipIf(keptOff('reports'))('offers the ready-made Volunteers and Incidents reports to someone who may read their figures', async () => {
   const viewer = person(['reports.report.view', 'front-of-house.shift.view', 'front-of-house.night-report.view'])
   const ids = (await inContext(() => readyMadeFor(viewer), viewer)).map(r => r.report.id)
   expect(ids).toEqual(expect.arrayContaining(['front-of-house.volunteers', 'front-of-house.incidents']))

@@ -45,7 +45,7 @@ async function partWayOn(course: Course): Promise<PartWay[]> {
 }
 
 /** People whose failed tries at a quiz now reach its limit (Q3, TR-45), each confirmed by their quiz state. */
-async function triesUsedOn(course: Course, step: Step): Promise<TriesUsed[]> {
+export async function triesUsedOn(course: Course, step: Step): Promise<TriesUsed[]> {
   if (step.maxAttempts === null) return []
   const from = nowMs() - (step.retryAfter ?? 0) * 1000 // not-policy: settings are whole seconds
   const people = await all<{ accountId: string, name: string | null }>(

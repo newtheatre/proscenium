@@ -7,7 +7,9 @@ import { all, first, linkTokens, newId, openSpecial, refuse, sealSpecial, today,
 import { accountScopeSql } from '#kit/accounts'
 import type { Answers, CalculationType, DataClass, Definition, Entry, Evaluation, Marked, Question, Stage, Value } from '../shared/engine'
 import { moneyWords } from '../shared/words'
-import { OTHER, SUBMIT, evaluate, firstStage, hasAnswerKey, isEmpty, isFinal, mark, otherKey, questionsOf } from '../shared/engine'
+import { OTHER, SUBMIT, evaluate, firstStage, hasAnswerKey, isEmpty, isFinal, mark, otherKey, questionsOf, respondentAddress, respondentOf, withoutRespondent } from '../shared/engine'
+import { z } from 'zod'
+import { answeredDefinition, asksWho } from './versions'
 import { answers as answersTable } from './db/schema'
 import type { FormRow, VersionRow } from './forms'
 import { openRound } from './review'
@@ -163,7 +165,6 @@ export interface Sending {
   version: VersionRow
   link: LinkRow
   actor: Actor
-  email: string | null
   answers: Answers
   /** The person's own working copy this sends, if it is one. */
   draft: ResponseRow | null
@@ -182,15 +183,18 @@ export const markingColumns = (marked: Marked | null): [number | null, number | 
 export interface Arrived { response: ResponseRow, def: Definition, stage: Stage, answers: Answers, marking: Marked | null }
 
 export async function writeSubmission(unit: UnitView, s: Sending): Promise<{ reference: string, marking: Marked | null, arrived: Arrived }> {
-  const def = JSON.parse(s.version.definition) as Definition
+  const def = answeredDefinition(s.form, s.version.definition)
   // Each file answer is read back from core's store first, so the engine checks what core holds; a file must have passed its check.
   const fileProblems = await settleFileAnswers(def, s.answers, s.responseId)
-  const evaluation = evaluate(def, s.answers, { today: await today() })
+  const guest = asksWho(s.form) && !s.actor.accountId
+  const evaluation = evaluate(def, s.answers, { today: await today(), guest })
   const fileIds = refuseFileProblems(def, evaluation.answers, fileProblems)
   refuseInvalid(evaluation)
 
   const personId = s.form.anonymous ? null : s.actor.accountId ?? null
-  const email = s.form.anonymous || personId ? null : s.email
+  // A guest's address is the respondent item's answer: the response's, and never one of its answers.
+  const email = guest ? respondentAddress(def, evaluation.answers) : null
+  const kept = withoutRespondent(def, evaluation.answers)
   const uniqueKey = await uniqueKeyOf(s.link, personId ?? undefined, email)
   const reference = s.draft?.reference ?? newReference()
   // A response starts in the form's first stage; its retention period runs once it reaches a final one.
@@ -222,11 +226,11 @@ export async function writeSubmission(unit: UnitView, s: Sending): Promise<{ ref
     }).expect(1, once)
   }
 
-  const rows = await answerRows(def, evaluation.answers, s.responseId, 1)
+  const rows = await answerRows(def, kept, s.responseId, 1)
   if (rows.length) unit.insertSet(answersTable, rows as unknown as Record<string, unknown>[])
   attachFileAnswers(unit, s.responseId, fileIds, s.at)
   recordMove(unit, { responseId: s.responseId, from: null, to: stage, transitionKey: SUBMIT, revision: 1, actorId: s.actor.accountId ?? null, at: s.at })
-  await openRound(unit, { def, stage, formId: s.form.id, title: s.form.title, responseId: s.responseId, personId, revision: 1, at: s.at, answers: evaluation.answers })
+  await openRound(unit, { def, stage, formId: s.form.id, title: s.form.title, responseId: s.responseId, personId, revision: 1, at: s.at, answers: kept })
   unit.audit({ action: 'create', record: ['forms.response', s.responseId], detail: { formId: s.form.id, version: s.version.number } })
   unit.announce('forms.response.submitted', { responseId: s.responseId, formId: s.form.id }, { record: ['forms.response', s.responseId] })
   await tellReceived(unit, s.form, { id: s.responseId, reference, personId, respondentEmail: email })
@@ -235,24 +239,27 @@ export async function writeSubmission(unit: UnitView, s: Sending): Promise<{ ref
     personId, respondentEmail: email, state: 'submitted', stageKey: stage.key, stageKind: stage.kind, stageNote: null, currentRevision: 1,
     submittedAt: s.at, decidedAt: null, decisionReason: null, calculated, score, outOf, passed, createdAt: s.draft?.createdAt ?? s.at,
   }
-  return { reference, marking, arrived: { response, def, stage, answers: evaluation.answers, marking } }
+  return { reference, marking, arrived: { response, def, stage, answers: kept, marking } }
 }
 
 /**
  * Sends a response on a place, with every check the public route makes (FB-301, FB-302): a repeat
  * of the same submission stores nothing and gets the same reply; an id that is somebody else's
  * reads as no response; the place must be open to this person now; the answers must fit the size
- * limit; somebody signed out gives an address unless the form is anonymous. Then the response is
+ * limit; somebody signed out gives an address, the respondent item's answer, unless the form is anonymous. Then the response is
  * written in the caller's unit by writeSubmission. Shared by POST /api/forms/open/:slug/responses
  * and the addResponse service another module calls.
  */
-export async function sendResponse(unit: UnitView, input: { form: FormRow, version: VersionRow, link: LinkRow, actor: Actor, responseId: string, answers: Answers, email: string | null, at: number }): Promise<{ responseId: string, reference: string, marking: Marked | null, arrived?: Arrived }> {
+export async function sendResponse(unit: UnitView, input: { form: FormRow, version: VersionRow, link: LinkRow, actor: Actor, responseId: string, answers: Answers, at: number }): Promise<{ responseId: string, reference: string, marking: Marked | null, arrived?: Arrived }> {
   const { form, link, actor } = input
+  const guest = asksWho(form) && !actor.accountId
+  const def = answeredDefinition(form, input.version.definition)
+  const email = guest ? respondentAddress(def, input.answers) : null
   const existing = await getResponse(input.responseId)
   const theirs = existing ? await owns(existing, actor) : false
   if (existing) {
     // Sent before: the same reply, and nothing written. A signed-out person's is known by the address it carried.
-    const same = existing.formId === form.id && (theirs || (!existing.personId && !actor.accountId && existing.respondentEmail === (form.anonymous ? null : input.email)))
+    const same = existing.formId === form.id && (theirs || (!existing.personId && !actor.accountId && existing.respondentEmail === email))
     if (existing.state === 'submitted' && same) return { responseId: existing.id, reference: existing.reference, marking: await markingOf(existing) }
     // Somebody else's id reads the same as one that was never an id.
     if (!(existing.state === 'draft' && theirs && existing.formId === form.id)) return refuse('forms.response.not-found', 'There is no response here.', { status: 404 }) // not-policy: HTTP status
@@ -261,10 +268,11 @@ export async function sendResponse(unit: UnitView, input: { form: FormRow, versi
   const why = await shut(form, link, actor, input.at)
   if (why) refuseShut(why)
   if (JSON.stringify(input.answers).length > await answersLimit()) return refuse('forms.response.too-large', 'These answers are too long to send.', { status: 413 }) // not-policy: HTTP status
-  if (!form.anonymous && !actor.accountId && !input.email)
-    return refuse('forms.response.email-needed', 'Give an email address so we know who these answers are from.', { status: 422, fields: { email: 'forms.response.email-needed' } }) // not-policy: HTTP status
+  // The engine asks for it too; this also holds when a route somehow passed it by, and to the longest address there can be.
+  if (guest && !z.email().max(254).safeParse(email).success) // not-policy: the longest address there can be
+    return refuse('forms.response.email-needed', 'Give an email address so we know who these answers are from.', { status: 422, fields: { [respondentOf(def)?.item.id ?? 'email']: 'forms.response.email-needed' } }) // not-policy: HTTP status
 
-  const { reference, marking, arrived } = await writeSubmission(unit, { responseId: input.responseId, form, version: input.version, link, actor, email: input.email, answers: input.answers, draft: existing, at: input.at })
+  const { reference, marking, arrived } = await writeSubmission(unit, { responseId: input.responseId, form, version: input.version, link, actor, answers: input.answers, draft: existing, at: input.at })
   return { responseId: input.responseId, reference, marking, arrived }
 }
 

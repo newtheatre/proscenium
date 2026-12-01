@@ -17,7 +17,7 @@ import { hashOf, randomToken } from './codes'
 import { cancellations, orderLines } from './db/schema'
 import { siteUrl } from './links'
 import { movePassEntries } from './pass-entries'
-import { liveLines, ORDER, wordsFor, type LineRow, type OrderRow } from './orders'
+import { liveLines, ORDER, sayMoney, wordsFor, type LineRow, type OrderRow } from './orders'
 import { pricesFor } from './prices'
 import { refundOrder, type OrderRefund } from './refunds'
 import { poolsOf } from './setup'
@@ -284,7 +284,7 @@ export async function prepareExchange(unit: UnitView, orderId: string, input: Ex
   const differenceMinor = moves.reduce((sum, m) => sum + m.priceMinor, 0) - chosen.reduce((sum, l) => sum + l.amount_minor, 0) + (input.feeEachMinor ?? 0) * chosen.length
   if (differenceMinor <= 0) refuse('box-office.exchange.nothing-to-pay', 'These tickets cost no more, so there is no difference to take.', { status: 409, remedy: 'Exchange them from the booking\'s page.' })
   if (differenceMinor !== input.expectedDifferenceMinor)
-    refuse('box-office.exchange.price-changed', 'The difference to pay has changed.', { status: 409, remedy: 'Choose the tickets again to see what is due.' })
+    refuse('box-office.exchange.price-changed', `The difference to pay is now ${await sayMoney(differenceMinor, order.currency)}, not ${await sayMoney(input.expectedDifferenceMinor, order.currency)}.`, { status: 409, remedy: 'Choose the tickets again to see what is due.' })
   const at = nowMs()
   const holdId = newId('hold')
   const exchangeId = newId('exch')

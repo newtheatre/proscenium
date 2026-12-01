@@ -3,7 +3,7 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { sql } from 'drizzle-orm'
 import { setAccessProvider, useDb, type Actor } from '#kit'
-import { call, inContext, rows, server, setModule, testAccess } from '../../../../tests/integration/helpers'
+import { call, inContext, keptOff, rows, server, setModule, testAccess } from '../../../../tests/integration/helpers'
 import targetsGet from '../../../availability/server/api/availability/targets/index.get'
 import openPost from '../../../availability/server/api/availability/targets/[id]/open.post'
 import waitingGroup from '../../server/contributions/availability.group/course-waiting'
@@ -60,7 +60,7 @@ describe('a course\'s waiting list as a group', () => {
 })
 
 describe('a training session from a found time (T-AV-22)', () => {
-  it('is offered for one course\'s waiting list to its session managers only', async () => {
+  it.skipIf(keptOff('availability'))('is offered for one course\'s waiting list to its session managers only', async () => {
     const manager = await planner(MANAGER, 'Max')
     const other = await planner(['training.course.view'], 'Olly')
     const c = await waitingFor(manager)
@@ -70,7 +70,7 @@ describe('a training session from a found time (T-AV-22)', () => {
     expect(await offered(manager, [c.group, 'productions.team:pr_none'])).not.toContainEqual(expect.objectContaining({ id: 'training.session' }))
   })
 
-  it('opens an unpublished session of the course at that time, holding no places', async () => {
+  it.skipIf(keptOff('availability'))('opens an unpublished session of the course at that time, holding no places', async () => {
     const manager = await planner(MANAGER, 'Max')
     const c = await waitingFor(manager)
     const opened = await avail(manager, 'POST', '/api/availability/targets/training.session/open', { date: '2026-12-02', start: 1080, end: 1200, title: 'Extra session', groupIds: [c.group], accountIds: [] })

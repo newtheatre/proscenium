@@ -12,7 +12,7 @@ import issuePost from '../../server/api/invoicing/invoices/[id]/issue.post'
 import billPost from '../../server/api/invoicing/bills/index.post'
 import billNewGet from '../../server/api/invoicing/bills/new.get'
 import billPartyGet from '../../server/api/invoicing/bills/party.get'
-import { call, env, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
+import { call, env, inContext, keptOff, person, rows, server, setModule } from '../../../../tests/integration/helpers'
 
 const NOV_30 = Date.UTC(2026, 10, 30, 12)
 const handle = server({
@@ -92,7 +92,7 @@ describe('a person\'s standing terms (IE-29)', () => {
 })
 
 describe('a company\'s standing terms (IE-29)', () => {
-  it('sets them for a company Companies keeps, with no address of its own', async () => {
+  it.skipIf(keptOff('companies'))('sets them for a company Companies keeps, with no address of its own', async () => {
     const id = newId('cpy')
     await rows('INSERT INTO companies_companies (id, name, address, created_at, updated_at) VALUES (?, \'Lamps Ltd\', \'4 Wharf Road\', 0, 0)', id)
     expect((await send('PUT', `/api/invoicing/parties/companies/${newId('cpy')}`, terms)).status).toBe(404)
@@ -111,7 +111,7 @@ describe('a supplier\'s expense account, and a company or person on a bill or in
     await rows('INSERT INTO companies_companies (id, name, legal_name, address, postcode, invoice_email, created_at, updated_at) VALUES (?, ?, \'Lamps Hire Limited\', \'9 Canal Street\', \'NG1 7AA\', \'accounts@lamps.test\', 0, 0)', lamps, `Lamps ${lamps}`)
   })
 
-  it('keeps an expense account for new bill lines, only one that bills post to', async () => {
+  it.skipIf(keptOff('companies'))('keeps an expense account for new bill lines, only one that bills post to', async () => {
     expect((await send('PUT', `/api/invoicing/parties/companies/${lamps}`, { ...terms, defaultAccountId: income })).body.code).toBe('invoicing.party.account')
     expect((await send('PUT', `/api/invoicing/parties/companies/${lamps}`, { ...terms, defaultAccountId: expense })).status).toBe(200)
     expect((await send('GET', `/api/invoicing/parties/companies/${lamps}`)).body).toMatchObject({ terms: { defaultAccountId: expense }, expenseAccounts: expect.arrayContaining([expect.objectContaining({ id: expense })]) })
@@ -120,7 +120,7 @@ describe('a supplier\'s expense account, and a company or person on a bill or in
     expect((await send('GET', '/api/invoicing/bills/new', undefined, logger)).body.choices.companies).toBe(true)
   })
 
-  it('logs a bill from a company or a person, named as the theatre keeps them unless typed over', async () => {
+  it.skipIf(keptOff('companies'))('logs a bill from a company or a person, named as the theatre keeps them unless typed over', async () => {
     const line = { description: 'Lamp hire', unitMinor: 4000, accountId: expense }
     expect((await send('POST', '/api/invoicing/bills', { party: { kind: 'company', companyId: newId('cpy') }, lines: [line] }, logger)).body.code).toBe('invoicing.invoice.party')
     const fromCompany = await send('POST', '/api/invoicing/bills', { party: { kind: 'company', companyId: lamps }, supplierNumber: 'L-1', lines: [line] }, logger)
@@ -131,7 +131,7 @@ describe('a supplier\'s expense account, and a company or person on a bill or in
       .toEqual([{ module: 'companies', id: lamps, name: 'Lamps Hire Limited' }, { module: 'core', id: ada, name: 'Ada Hirer Lighting' }])
   })
 
-  it('drafts an invoice to a company with its address, invoice email and standing reference', async () => {
+  it.skipIf(keptOff('companies'))('drafts an invoice to a company with its address, invoice email and standing reference', async () => {
     const made = await send('POST', '/api/invoicing/invoices', { party: { kind: 'company', companyId: lamps }, lines: [{ description: 'Studio hire', quantityMilli: 1000, unitMinor: 6000, accountId: income }] })
     expect(made.status, JSON.stringify(made.body)).toBe(200)
     expect((await send('GET', `/api/invoicing/invoices/${made.body.invoiceId}`)).body.invoice).toMatchObject({ partyModule: 'companies', partyId: lamps, billToName: 'Lamps Hire Limited', billToAddress: '9 Canal Street\nNG1 7AA', billToEmail: 'accounts@lamps.test', reference: 'PO 7781' })

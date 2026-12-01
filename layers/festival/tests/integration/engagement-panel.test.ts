@@ -3,7 +3,7 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { newId } from '#kit'
 import type { Actor } from '#kit'
-import { call, person, server, setModule } from '../../../../tests/integration/helpers'
+import { call, keptOff, person, server, setModule } from '../../../../tests/integration/helpers'
 import companiesPost from '../../../companies/server/api/companies/index.post'
 import engagementsPost from '../../../companies/server/api/companies/[id]/engagements.post'
 import panelsGet from '../../../companies/server/api/companies/engagements/[id]/panels.get'
@@ -33,7 +33,7 @@ beforeAll(async () => {
 })
 
 describe('the festival on an act\'s engagement (FE-26)', () => {
-  it('gives the festival\'s days, the act\'s slots in order and the visitor information', async () => {
+  it.skipIf(keptOff('companies'))('gives the festival\'s days, the act\'s slots in order and the visitor information', async () => {
     const f = await withDays(['2027-06-11', '2027-06-12'])
     await req(director, 'PATCH', `/api/festival/festivals/${f.id}`, { info: 'Parking is behind the hall.' })
     const act = await production(f.seasonId, { title: 'The Juggling Few' })
@@ -51,7 +51,7 @@ describe('the festival on an act\'s engagement (FE-26)', () => {
     expect(panel.data.slots.map((s: { startsAt: number, cancelled: boolean }) => [s.startsAt, s.cancelled])).toEqual([[early, true], [late, false]])
   })
 
-  it('shows nothing on an engagement outside a festival, and refuses someone who may not see it', async () => {
+  it.skipIf(keptOff('companies'))('shows nothing on an engagement outside a festival, and refuses someone who may not see it', async () => {
     const plain = await production((await season()).id)
     const id = await engagement(plain.id)
     expect((await ask(admin, 'GET', `/api/companies/engagements/${id}/panels`)).body).toEqual({ panels: [] })

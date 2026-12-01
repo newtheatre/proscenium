@@ -3,7 +3,7 @@
 // calculated values and the route through the pages. The server runs it again on submission and
 // stores `answers` from its own result, never anything the browser worked out.
 import { otherKey } from './types'
-import type { Answers, Context, Definition, Ending, Entry, Evaluation, Issue, Question, Transition, Value } from './types'
+import type { Answers, Context, Definition, Ending, Entry, Evaluation, Issue, Item, Question, Transition, Value } from './types'
 import { movesFrom } from './workflow'
 import { calculate } from './calculations'
 import type { Scope } from './conditions'
@@ -11,6 +11,7 @@ import { holds } from './conditions'
 import { check } from './validation'
 import { indexOf } from './values'
 import type { Index } from './values'
+import { respondentQuestion, respondentsOf } from './respondent'
 
 interface Shown { visible: Record<string, boolean>, route: string[], ending: Ending | null }
 
@@ -41,55 +42,62 @@ const entriesOf = (answers: Answers, group: string): Entry[] => {
   return Array.isArray(v) ? (v as unknown[]).filter((e): e is Entry => !!e && typeof e === 'object' && !Array.isArray(e)) : []
 }
 
+type Visible = Record<string, boolean>
+const shows = (q: Question, parent: boolean, scope: Scope): boolean => parent && (!q.visibleWhen || holds(q.visibleWhen, scope))
+/** Whether one item of a page is shown, and each question inside it. `on`: whether its page is. */
+function markItem(visible: Visible, it: Item, on: boolean, scope: Scope): void {
+  if (it.kind === 'question') return void (visible[it.id] = shows(it, on, scope))
+  if (it.kind === 'content') return void (visible[it.id] = on && (!it.visibleWhen || holds(it.visibleWhen, scope)))
+  // Nothing in the form decides this one: only whether the person is signed out.
+  if (it.kind === 'respondent') return void (visible[it.id] = on && !!scope.context.guest)
+  if (it.kind === 'row') {
+    for (const q of it.items) visible[q.id] = shows(q, on, scope)
+    return void (visible[it.id] = it.items.some(q => visible[q.id]))
+  }
+  const shown = on && (!it.visibleWhen || holds(it.visibleWhen, scope))
+  visible[it.id] = shown
+  entriesOf(scope.answers, it.id).forEach((values, i) => {
+    const inner = { ...scope, entry: { group: it.id, values } }
+    for (const q of it.items) visible[`${it.id}.${i}.${q.id}`] = shows(q, shown, inner)
+  })
+}
+
+/** Where a page leads: the first route whose condition holds, forward only; the next page when none does. */
+function leadsTo(def: Definition, p: number, scope: Scope): { next: number, ending: Ending | null } {
+  const taken = def.pages[p]!.routes?.find(r => holds(r.when, scope))
+  if (taken && 'ending' in taken.to) {
+    const id = taken.to.ending
+    return { next: p + 1, ending: def.endings?.find(e => e.id === id) ?? null }
+  }
+  // A route back is refused at publish and ignored here.
+  const target = taken && 'page' in taken.to ? scope.index.pageOf.get(taken.to.page) : undefined
+  return { next: target !== undefined && target > p ? target : p + 1, ending: null }
+}
+
 /** Steps 4 and 8: page by page in order, following the routes forward. */
 function show(def: Definition, scope: Scope): Shown {
-  const visible: Record<string, boolean> = {}
+  const visible: Visible = {}
   const route: string[] = []
   let ending: Ending | null = null
-  const question = (q: Question, path: string, parent: boolean, inner: Scope) => {
-    visible[path] = parent && (!q.visibleWhen || holds(q.visibleWhen, inner))
-  }
   const page = (p: number, on: boolean) => {
     const pg = def.pages[p]!
     visible[pg.id] = on
-    for (const it of pg.items) {
-      if (it.kind === 'question') question(it, it.id, on, scope)
-      else if (it.kind === 'content') visible[it.id] = on && (!it.visibleWhen || holds(it.visibleWhen, scope))
-      else if (it.kind === 'row') {
-        for (const q of it.items) question(q, q.id, on, scope)
-        visible[it.id] = it.items.some(q => visible[q.id])
-      }
-      else {
-        const shown = on && (!it.visibleWhen || holds(it.visibleWhen, scope))
-        visible[it.id] = shown
-        entriesOf(scope.answers, it.id).forEach((values, i) => {
-          const inner = { ...scope, entry: { group: it.id, values } }
-          for (const q of it.items) question(q, `${it.id}.${i}.${q.id}`, shown, inner)
-        })
-      }
-    }
+    for (const it of pg.items) markItem(visible, it, on, scope)
   }
 
   let p = 0
-  let stopped = false
   while (p < def.pages.length) {
     const pg = def.pages[p]!
-    const on = !stopped && (!pg.visibleWhen || holds(pg.visibleWhen, scope))
-    page(p, on)
+    const on = ending === null && (!pg.visibleWhen || holds(pg.visibleWhen, scope))
+    // A page that only asks a guest's address is passed over by anybody else; its routes still apply.
+    const asksNothing = !scope.context.guest && pg.items.length > 0 && pg.items.every(it => it.kind === 'respondent')
+    page(p, on && !asksNothing)
     let next = p + 1
     if (on) {
-      route.push(pg.id)
-      const taken = pg.routes?.find(r => holds(r.when, scope))
-      if (taken && 'ending' in taken.to) {
-        const id = taken.to.ending
-        ending = def.endings?.find(e => e.id === id) ?? null
-        stopped = ending !== null
-      }
-      else if (taken && 'page' in taken.to) {
-        // Only forward: a route back is refused at publish and ignored here.
-        const target = scope.index.pageOf.get(taken.to.page)
-        if (target !== undefined && target > p) next = target
-      }
+      if (!asksNothing) route.push(pg.id)
+      const led = leadsTo(def, p, scope)
+      next = led.next
+      ending = led.ending
     }
     for (let skipped = p + 1; skipped < next; skipped++) page(skipped, false)
     p = next
@@ -107,6 +115,7 @@ function clean(def: Definition, index: Index, input: Answers, visible: Record<st
     if (q.allowOther && other !== undefined) to[otherKey(q.id)] = other
   }
   for (const { question, group } of index.questions.values()) if (!group) keep(question, input, out, question.id)
+  for (const { item } of respondentsOf(def)) if (visible[item.id] && input[item.id] !== undefined) out[item.id] = input[item.id]!
   for (const { group } of index.groups.values()) {
     if (!visible[group.id] || !Array.isArray(input[group.id])) continue
     out[group.id] = entriesOf(input, group.id).map((entry, i) => {
@@ -145,6 +154,7 @@ export function evaluate(def: Definition, input: Answers, context: Context): Eva
     if (found.length) issues[path] = found
   }
   for (const { question, group } of index.questions.values()) if (!group) judge(question, question.id, answers, scope)
+  for (const { item } of respondentsOf(def)) judge(respondentQuestion(item), item.id, answers, scope)
   for (const { group } of index.groups.values()) {
     if (!shown.visible[group.id]) continue
     const entries = entriesOf(answers, group.id)
@@ -180,7 +190,7 @@ export function issuesOnPage(def: Definition, evaluation: Evaluation, pageId: st
   if (!page) return out
   const owners = new Set<string>()
   for (const it of page.items) {
-    if (it.kind === 'question' || it.kind === 'group') owners.add(it.id)
+    if (it.kind === 'question' || it.kind === 'group' || it.kind === 'respondent') owners.add(it.id)
     if (it.kind === 'row') for (const q of it.items) owners.add(q.id)
   }
   for (const [path, found] of Object.entries(evaluation.issues)) if (owners.has(path.split('.')[0]!)) out[path] = found

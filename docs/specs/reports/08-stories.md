@@ -39,7 +39,7 @@ Forty-five stories, REP-01 to REP-45 (a new prefix, REP, unused elsewhere): 5 ga
 | REP-25 | The committee sees the season and the year at a glance | Ready-made Season at a glance and Committee year in numbers, contributed by Reports only (K3) |
 | REP-26 | An incoming officer finds last year's numbers in their handover pack | Pins by `reports.report.manage`; the `governance.handover-section` contribution runs each pinned report for the post's committee year; Governance's snapshot keeps it |
 | REP-27 | I print a report for a meeting | A4 print stylesheet with the question, the theatre's name and the date |
-| REP-28 | Erasing or merging a person keeps schedules right | Erasure deletes recipient rows and pauses an emptied schedule; merge moves and de-duplicates; privacy record line present |
+| REP-28 | Erasing or merging a person keeps schedules right | Erasure deletes recipient rows and pauses an emptied schedule; merge moves and de-duplicates; privacy record line present. Built: pause reason `no-recipients`, owner told |
 | REP-29 | Problems with schedules are visible | Health check warns on a schedule paused by failures or a run queued for over an hour |
 | REP-30 | Every contributing module's figures appear as it is switched on | A module switched off hides its ready-made reports and shows its figures unavailable in saved ones; switching it on restores both with no migration |
 | REP-33 | I split by two things at once | A pivot: a shared key across the top, each column repeated under each value, where every figure allows both keys; refused past reports.builder.max-columns cells across, naming the count (rule B2). Totals row and column both right for sum, distinct and level figures |

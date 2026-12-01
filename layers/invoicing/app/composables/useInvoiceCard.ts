@@ -1,8 +1,8 @@
-// Paying an invoice by card from its public page (IE-12): start, show Payments' card form or go to the
-// provider's page, then ask the server for the answer and show the invoice afresh.
+// Paying an invoice by card from its public page (IE-12), sending the owed figure shown (decision 0004);
+// then Payments' card form or the provider's page, the server's answer and the invoice afresh.
 interface CardStep { kind: 'client-secret', provider: string, secret: string, publishableKey: string }
 
-export function useInvoiceCard(token: Ref<string>, refresh: () => Promise<void>) {
+export function useInvoiceCard(token: Ref<string>, owedMinor: Ref<number>, refresh: () => Promise<void>) {
   const { $api } = useNuxtApp()
   const { toRefusal } = useRefusal()
   const card = ref<CardStep | null>(null)
@@ -15,7 +15,7 @@ export function useInvoiceCard(token: Ref<string>, refresh: () => Promise<void>)
     refusal.value = null
     starting.value = true
     try {
-      const started = await $api<{ intentId: string, next: { kind: string, url?: string } }>(`/api/invoicing/pay/${token.value}/card` as string, { method: 'POST', body: {}, headers: { 'idempotency-key': crypto.randomUUID() } })
+      const started = await $api<{ intentId: string, next: { kind: string, url?: string } }>(`/api/invoicing/pay/${token.value}/card` as string, { method: 'POST', body: { expectedOwedMinor: owedMinor.value }, headers: { 'idempotency-key': crypto.randomUUID() } })
       intentId.value = started.intentId
       if (started.next.kind === 'client-secret') card.value = started.next as unknown as CardStep
       else if ((started.next.kind === 'redirect' || started.next.kind === 'handoff') && started.next.url) await navigateTo(started.next.url, { external: true })

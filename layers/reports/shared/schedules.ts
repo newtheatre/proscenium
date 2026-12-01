@@ -16,7 +16,7 @@ export interface ScheduleListed {
   recipients: { accountId: string, name: string }[]
   owner: { accountId: string, name: string, me: boolean }
   state: 'active' | 'paused' | 'ended'
-  pausedReason: 'by-person' | 'owner-lost-ability' | 'failed-three-times' | 'report-archived' | null
+  pausedReason: 'by-person' | 'owner-lost-ability' | 'failed-three-times' | 'report-archived' | 'no-recipients' | null
   nextDueAt: number | null
   mayManage: boolean
 }
