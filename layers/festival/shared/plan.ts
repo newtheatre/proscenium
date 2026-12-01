@@ -29,3 +29,16 @@ export function clashesOf(entries: readonly Clashable[], travelMs: number): { wi
   })
   return { with: found, pairs }
 }
+
+/** A1: one festival's plan on My plan, every festival. `toCome` counts starred events not yet ended or cancelled. */
+export interface MyPlan {
+  festivalId: string
+  slug: string
+  name: string
+  state: 'announced' | 'archived'
+  firstDay: string | null
+  lastDay: string | null
+  events: number
+  toCome: number
+  next: { title: string, startsAt: number } | null
+}
