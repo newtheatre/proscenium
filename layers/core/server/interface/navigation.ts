@@ -94,16 +94,15 @@ export async function mayOpen(actor: Actor, entry: Pick<NavigationEntry, 'abilit
 }
 
 export async function allowedEntries(actor: Actor, shell: ShellName): Promise<DeclaredEntry[]> {
-  const out: DeclaredEntry[] = []
-  for (const entry of await declaredEntries()) {
-    if (entry.menu !== shell) continue
-    if (!holds(await mayOpen(actor, entry))) continue
+  // Asked together, in the declared order: each answer, and each count, can wait on the database.
+  const rows = await Promise.all((await declaredEntries()).filter(e => e.menu === shell).map(async (entry) => {
+    if (!holds(await mayOpen(actor, entry))) return null
     // Hiding an empty entry is tidiness: the address still opens (the guard does not look at counts).
     const { show, value } = await shows(entry, actor)
-    if (!show) continue
-    out.push({ ...entry, countValue: value, ...(entry.attention ? { attentionValue: await countOf(entry.attention, actor) } : {}) })
-  }
-  return out
+    if (!show) return null
+    return { ...entry, countValue: value, ...(entry.attention ? { attentionValue: await countOf(entry.attention, actor) } : {}) }
+  }))
+  return rows.filter(r => r !== null)
 }
 
 const byOrder = (a: NavItem, b: NavItem) => a.order - b.order || a.id.localeCompare(b.id)

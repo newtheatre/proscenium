@@ -386,6 +386,10 @@ say `pin: true`: the theatre can then map it to abilities for one named record o
 Roles > Automatic access, "For one post only"), and the fact is judged against that record whatever
 record the ability is used on. The type's `core.record-resolver` offers the records to pick from
 with `choices(limit)`. A pinned mapping whose record has gone grants nothing and shows as broken.
+Within one request, `can` asks each fact once (for one person and record) and enumerates each fact's
+holders once, so a menu that checks dozens of abilities sharing a few facts costs a few queries, not
+one per entry; the menus also ask their entries together rather than one after another. A fact read
+after a write in the same request is read again only through `fact()` or `factHolders()`.
 A fact's `defaults` name its own module's or core's abilities. A module may also offer its own
 abilities to another module's fact with `factOffers: { '<fact>': ['<own ability>'] }` (R3-28), such
 as Rehearsals giving `productions.team-lead` its `rehearsals.schedule.manage`. The fact must belong
