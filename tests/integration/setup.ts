@@ -12,6 +12,7 @@ import { runInContext, SYSTEM, type KitEnv } from '#kit/context'
 import { saveKey, sent, modulesKeptOff, testAccess } from './helpers'
 import { credentialEntry } from '#kit/secrets'
 import { auditSeen } from './audit-watch'
+import { erasureScan } from './erasure-scan'
 import { freshStart, migrate, reloadModules } from './fresh'
 
 installRegistry(registry)
@@ -38,4 +39,7 @@ afterAll(() => { reloadModules() })
 // The audit ratchet (U10): the file's unit records travel to tests/audit/reporter.ts in its metadata.
 afterAll(async ({}, suite) => {
   (suite.meta as { audit?: unknown }).audit = await auditSeen()
+  // The erasure scan: whatever this file erased is gone from every column (foundations test plan).
+  const left = await erasureScan()
+  if (left.length) throw new Error(`Erasure left personal data behind:\n${left.join('\n')}`)
 })

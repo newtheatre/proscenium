@@ -116,6 +116,8 @@ describe('asking for erasure (ID-16)', () => {
     expect(account.anonymised_at).toBeGreaterThan(0)
     for (const table of ['core_account_emails', 'core_passkeys', 'core_sessions', 'core_account_tokens', 'core_recovery_codes'])
       expect(await rows(`SELECT count(*) AS n FROM ${table} WHERE account_id = ?`, accountId)).toEqual([{ n: 0 }])
+    // The sign-in link that made the account was issued to the address before the account existed.
+    expect(await rows('SELECT count(*) AS n FROM core_account_tokens WHERE address = ?', mine)).toEqual([{ n: 0 }])
     expect(await rows('SELECT count(*) AS n FROM core_audit WHERE actor_account_id = ? AND actor_name IS NOT NULL AND actor_name <> \'Former member\'', accountId)).toEqual([{ n: 0 }])
     expect(await rows('SELECT count(*) AS n FROM core_notifications WHERE account_id = ? AND payload IS NOT NULL', accountId)).toEqual([{ n: 0 }])
     expect(await rows('SELECT state FROM core_data_requests WHERE id = ?', id)).toEqual([{ state: 'done' }])
@@ -149,6 +151,29 @@ describe('asking for erasure (ID-16)', () => {
     expect(await rows('SELECT id FROM core_inbox_items WHERE account_id = ?', merged)).toEqual([])
     expect(await rows<{ id: string, anonymised: number }>('SELECT id, anonymised_at IS NOT NULL AS anonymised FROM core_accounts WHERE id IN (?, ?) ORDER BY id', survivor, merged)).toEqual(
       [survivor, merged].sort().map(id => ({ id, anonymised: 1 })))
+  })
+
+  it('replaces the person\'s name and addresses in someone else\'s messages and keeps the rest', async () => {
+    const erased = await unclaimedAccount()
+    const other = await unclaimedAccount()
+    await env.DB.prepare('UPDATE core_accounts SET name = \'Rosalind Quaile\' WHERE id = ?').bind(erased).run()
+    const [{ address }] = await rows<{ address: string }>('SELECT address FROM core_account_emails WHERE account_id = ?', erased)
+    const later = Date.now() + 86_400_000
+    await env.DB.batch([
+      env.DB.prepare('INSERT INTO core_inbox_items (id, account_id, side, title, body, expires_at, created_at) VALUES (?, ?, \'members\', ?, ?, ?, ?)')
+        .bind('inb_aaaaaaaaaaaaaaaaaaaaaaaaab', other, 'Claim to approve from rosalind quaile', `Rosalind Quaile's receipt. Reply to ${address}.`, later, Date.now()),
+      env.DB.prepare('INSERT INTO core_notifications (id, type_key, side, account_id, locale, payload, created_at) VALUES (?, \'notify.news-item\', \'members\', ?, \'en-GB\', ?, ?)')
+        .bind('ntf_aaaaaaaaaaaaaaaaaaaaaaaaab', other, JSON.stringify({ claimant: 'Rosalind Quaile', lines: ['From Rosalind Quaile', 3] }), Date.now()),
+    ])
+    await inContext(async () => {
+      await eraseAccount(erased)
+    })
+    expect(await rows('SELECT title, body FROM core_inbox_items WHERE id = ?', 'inb_aaaaaaaaaaaaaaaaaaaaaaaaab')).toEqual([{
+      title: 'Claim to approve from a former member',
+      body: 'a former member\'s receipt. Reply to a former member.',
+    }])
+    const [note] = await rows<{ payload: string }>('SELECT payload FROM core_notifications WHERE id = ?', 'ntf_aaaaaaaaaaaaaaaaaaaaaaaaab')
+    expect(JSON.parse(note!.payload)).toEqual({ claimant: 'a former member', lines: ['From a former member', 3] })
   })
 
   it('clears an internal column declared erase: \'clear\' with the row\'s personal columns, and leaves it out of a download', async () => {
