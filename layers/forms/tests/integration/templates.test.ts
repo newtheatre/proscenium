@@ -62,7 +62,7 @@ describe('templates', () => {
     await save(formId, definition(question('name')), keeper)
     const made = await req('POST', '/api/forms/forms', { title: 'Summer workshop', template: saved.body.templateId }, keeper)
     const def = await draftOf(made.body.formId, keeper)
-    expect(def.pages[0].items.map((i: { id: string }) => i.id)).toEqual(['respondent', 'name'])
+    expect(def.pages[0].items.map((i: { id: string }) => i.id)).toEqual(['respondent', 'name', 'why'])
     expect(def.workflow.stages[1].review.reviewers).toEqual({ role: 'administrator' })
 
     // Removed, it can be put back from what the reply carried; forms made from it stay.

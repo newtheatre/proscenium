@@ -13,7 +13,7 @@ describe('starting a form', () => {
     const id = await form('Auditions')
     const { body } = await req('GET', `/api/forms/forms/${id}`)
     expect(body.form).toMatchObject({ slug: 'auditions', title: 'Auditions', status: 'draft', mode: 'submission', liveVersion: null })
-    expect(body.draft).toMatchObject({ editRevision: 0, editedBy: 'Ada Author', definition: { format: 1, pages: [{ id: 'page-1', items: [] }] } })
+    expect(body.draft).toMatchObject({ editRevision: 0, editedBy: 'Ada Author', definition: { format: 1, pages: [{ id: 'page-1', items: [{ kind: 'respondent', id: 'respondent' }] }] } })
     expect(body.versions).toEqual([])
   })
 

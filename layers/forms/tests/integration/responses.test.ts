@@ -1,8 +1,9 @@
 // Answering and reading responses (FB-301 to FB-304, FB-401, FB-402, FB-601): a form on a link is
 // answered by the people the link allows, within its dates and its cap; sending stores everything
 // together and once; special-category answers are held sealed and opened only on purpose.
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { advanceClock, newId } from '#kit'
+import { resetRateLimits } from '#kit/ratelimit'
 import { inContext, person, rows } from '../../../../tests/integration/helpers'
 import { eraseAccount } from '../../../core/server/identity/erasure'
 import { NOV_17, account, definition, form, offered, publish, question, raw, ready, req, save, send } from './stage'
@@ -323,6 +324,8 @@ describe('the responses table', () => {
 })
 
 describe('erasing a person', () => {
+  // The file publishes many forms as one author, more than a minute's writes allow.
+  beforeEach(() => resetRateLimits())
   it('treats each answer by its class, unlinks the response and removes working copies', async () => {
     const gone = person([], { name: 'Gil Gone' })
     await account(gone)
