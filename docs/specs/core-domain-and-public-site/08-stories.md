@@ -62,7 +62,7 @@ Each story has an id, who it is for, and acceptance criteria that a test can che
 | C-30 | As a person I read my inbox. | The bell shows my unread count for the side I am on. Opening a message marks it read. A message links only inside the application. | First |
 | C-31 | As marketing I reword a message. | I edit beside a preview using sample data and the brand. A variable the type does not declare is refused at save. Publishing makes a new version; the log still shows the old wording for old sends. I can go back to the shipped wording. | First |
 | C-32 | As an administrator I choose who mail comes from. | Each topic can use a named sender. Nothing is sent until the sending domain is set and verified, and the health check says so. | First |
-| C-33 | As a person I get a digest in place of many messages. | With a topic set to daily, its messages are held and arrive as one at the digest time in the theatre's time zone, each listed once. | Later |
+| C-33 | As a person I get a digest in place of many messages. | With a topic set to daily, its messages are held and arrive as one at the digest time in the theatre's time zone, each listed once. | First (built 1 December 2026; see `docs/kit/README.md`, "Round-ups") |
 | C-34 | As a person I get notifications on my phone's lock screen. | Web push as a third channel, through the channel point. | Later |
 
 ## Branding and organisation
