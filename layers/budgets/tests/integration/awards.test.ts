@@ -162,6 +162,19 @@ describe('BC-38: drafting and offering an award', () => {
   })
 })
 
+describe('offering within budget (ruling 10, C3)', () => {
+  it.skipIf(keptOff('companies'))('refuses whoever looks after awards an offer that takes the line over, counting other offers, and lets the treasurer make it', async () => {
+    const { lineId } = await approvedBudget()
+    const first = (await ok('POST', '/api/budgets/awards', fields(lineId, { amountMinor: 70_000 }), manager)).awardId
+    expect((await step(first, 'offer')).status).toBe(200)
+    const second = (await ok('POST', '/api/budgets/awards', fields(lineId, { amountMinor: 40_000 }), manager)).awardId
+    const refused = await step(second, 'offer')
+    expect(refused.body).toMatchObject({ code: 'budgets.award.over-budget', detail: { overMinor: '10000' } })
+    const byTreasurer = await req('POST', `/api/budgets/awards/${second}/step`, { step: 'offer', note: null }, treasurer)
+    expect(byTreasurer.status, JSON.stringify(byTreasurer.body)).toBe(200)
+  })
+})
+
 describe('BC-38: an accepted award is committed', () => {
   it.skipIf(keptOff('companies'))('counts on its line once accepted, keeps the budget open, and closes after its last day to claim', async () => {
     const { budgetId, lineId } = await approvedBudget()
