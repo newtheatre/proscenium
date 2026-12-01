@@ -40,6 +40,8 @@ export default defineModule({
     'stocktake.blind': setting.boolean({ default: true, change, audience: 'staff' }),
     'stocktake.self-approve-under': setting.money({ default: 2000, min: 0, max: 100000, change, audience: 'staff', onChange: 'confirm' }),
     'stocktake.reason-over': setting.money({ default: 1000, min: 0, max: 100000, change, audience: 'staff' }),
+    // An opening older than this, with no sale for an hour, is closed by the task (BAR-21).
+    'openings.close-after': setting.duration({ default: '12h', min: '2h', max: '72h', units: ['hour'], change, audience: 'staff' }),
     // Bar tabs (tab 3, "Bar tabs"): off until switched on; the limits are copied onto a tab when it opens, 0 for none.
     'tabs.enabled': setting.boolean({ default: false, change, audience: 'staff' }),
     'tabs.limit': setting.money({ default: 5000, min: 0, max: 100000, change, audience: 'staff' }),
@@ -133,9 +135,25 @@ export default defineModule({
   tasks: {
     // Erases descriptions of people refused once their rows pass the register's retention.
     'bar.sweep-retention': task({ dailyAt: '04:40' }),
+    // Closes openings left open (BAR-21).
+    'bar.close-openings': task({ every: '5m' }),
   },
 
   contributes: {
+    // The person who started an opening the task closed (BAR-21): in their inbox, not by email.
+    'core.notification-type': [{
+      id: 'bar.opening-closed',
+      category: 'transactional' as const,
+      side: 'members' as const,
+      channels: ['inbox' as const],
+      variables: { outlet: 'text' as const },
+      link: '/console/bar/sales',
+      wording: { 'en-GB': {
+        subject: '{{ outlet }} was closed for you',
+        body: 'The opening you started at **{{ outlet }}** had been left open with no sales, so it was closed automatically. Anything left unpaid in it was voided.',
+        action: 'See bar sales',
+      } },
+    }],
     // Figures for Reports (REP-21), with the keys only the bar breaks down by.
     'core.measure': ['takings', 'items-sold'].map(file => ({ id: `bar.${file}`, file })),
     'reports.key': [{ id: 'bar.outlet', file: 'outlet' }, { id: 'bar.category', file: 'category' }, { id: 'bar.price-list', file: 'price-list' }],
@@ -279,12 +297,13 @@ export default defineModule({
     // The console's Bar group for everyday work; set-up screens are tabs of the bar's page in Admin.
     // Sizes on sale whose labels are not all read, as a card on the console home for whoever records allergens.
     // A refusals register not signed within bar.age-check.review-every, as an overdue card for whoever may sign it.
-    'core.count': [{ id: 'bar.allergens-unchecked', file: 'allergens-unchecked' }, { id: 'bar.register-overdue', file: 'register-overdue' }],
+    'core.count': [{ id: 'bar.allergens-unchecked', file: 'allergens-unchecked' }, { id: 'bar.register-overdue', file: 'register-overdue' }, { id: 'bar.openings-held', file: 'openings-held' }],
     // Tonight's bar takings, on the console home's grid.
     'core.home-figure': [{ id: 'bar.takings', file: 'takings' }],
     'core.home-card': [
       { id: 'bar.allergens', home: 'console', ability: 'bar.allergens.manage', component: 'BarAllergensCard', urgency: 'info', count: 'bar.allergens-unchecked' },
       { id: 'bar.register', home: 'console', ability: 'bar.age-check.review', component: 'BarRegisterCard', urgency: 'overdue', count: 'bar.register-overdue' },
+      { id: 'bar.openings', home: 'console', ability: 'bar.opening.manage', component: 'BarOpeningsCard', urgency: 'today', count: 'bar.openings-held' },
     ],
     // ::allergen-chart in a theatre's own page: a link to the public chart, there only while it is published.
     'core.public-component': [
