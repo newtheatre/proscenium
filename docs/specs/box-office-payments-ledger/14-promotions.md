@@ -16,7 +16,8 @@ sells the item: ticket types in Box office, price lists in Bar. A promotion says
 - **What it applies to.** Its targets, each a kind of item that a selling module describes through
   `promotions.target`, narrowed by that module's own pickers. The kinds are tickets (by production,
   performance, section and ticket type), passes sold (by pass and price; a pass's entries are never
-  discounted) and bar items.
+  discounted), bar items, and membership fees (by scheme, and joining or renewing; a code is typed
+  on the join page).
 - **What else the sale must have** ("Only with"). Optional targets of the same kind, each with a
   quantity, such as two tickets for a programme at a set price. The form shows these and keeps
   them when a promotion is changed.

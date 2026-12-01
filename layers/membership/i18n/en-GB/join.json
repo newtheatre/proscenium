@@ -9,6 +9,8 @@
   "membership.join.sign-in-first": "Sign in to see this membership and join it. If you do not have an account yet, use your email address to create one.",
   "membership.join.form-title": "Join now",
   "membership.join.submit": "Join {scheme}",
+  "membership.join.promo-code": "Promo code",
+  "membership.join.promo-code-ask": "Have a promo code?",
   "membership.join.holding": "You are already a member of {scheme}.",
   "membership.join.waiting": "Your application to join {scheme} is in.",
   "membership.join.waiting-payment": "It is waiting for your payment.",

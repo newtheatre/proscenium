@@ -70,7 +70,7 @@ async function undoMerge(unit: UnitView, ref: MergeRef): Promise<MergeUndoAnswer
       continue
     }
     unit.add({ sql: "UPDATE membership_memberships SET state = 'pending', end_reason = NULL, ended_at = NULL, updated_at = ? WHERE id = ? AND state = 'ended' AND end_reason = 'superseded'", params: [at, m.id] })
-    if (m.needs_payment && !m.paid_at) await fees!.open(unit, { membershipId: m.id, schemeId: m.scheme_id, lengthOptionId: m.length_option_id, kind: m.renews_id ? 'renew' : 'join', on: day! })
+    if (m.needs_payment && !m.paid_at) await fees!.open(unit, { membershipId: m.id, schemeId: m.scheme_id, lengthOptionId: m.length_option_id, kind: m.renews_id ? 'renew' : 'join', on: day!, accountId: m.account_id })
   }
   return notRestored ? { notRestored, reason: 'membership.merge.application-not-restored' } : { notRestored: 0 }
 }

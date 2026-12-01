@@ -16,6 +16,7 @@ export default defineModule({
   since: '0.1.0',
   stability: 'experimental',
   requires: ['membership', 'payments', 'finance'],
+  uses: ['promotions'],
   // Fees has no console pages of its own: its tabs are in the Membership pages' settings window.
   settingsIn: ['membership.members'],
 
@@ -70,6 +71,8 @@ export default defineModule({
     'payments.settlement': [{ id: 'membership-fees' }],
     // Its panel in the till: an application waiting for its fee, paid alone or with tickets (P8).
     'payments.desk-basket': [{ id: 'membership-fees' }],
+    // A fee is a kind of item a promotion can apply to: an offer on joining, or a code typed there.
+    'promotions.target': [{ id: 'membership-fees.fee', file: 'fee' }],
     // Setting up fees (MEM-45): a price for each scheme that requires payment, set on the scheme's page.
     'core.setup-step': [{ id: 'membership-fees.prices', required: false, to: '/admin/modules/membership/schemes', order: 42 }],
     'core.record-resolver': [{ id: 'membership-fees.charge', file: 'charge' }, { id: 'membership-fees.price', file: 'price' }],
