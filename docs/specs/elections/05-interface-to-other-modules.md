@@ -74,7 +74,7 @@ Named exports of `layers/elections/server/services.ts`.
 | `core.health-check` | An election in candidates with no returning officer; an election closed for more than 7 days without declaration; a final result not applied |
 | `core.measure` | `elections.ballots-cast` (sum), `elections.eligible-voters` (level: during voting, those entitled now; after close, eligible_at_close), `elections.turnout` (ratio of the two). `by`: `elections.election`, `committee-year`, `month`. Any row from fewer than `elections.secrecy.minimum-group` ballots answers `unsupported` (agreed with the Reports thread) |
 | `communications.audience-source` | `elections.register`: everyone entitled to vote in one election, worked out when the mailing is sent. Never "has not voted"; reminders go only through `notify` |
-| `core.realtime` channel | `elections:<id>:turnout`, the running count of papers cast, for the meeting screen; numbers only, sent no more than once every 10 seconds |
+| A realtime channel | `elections:<id>:turnout`, the running count of papers cast, for the meeting screen. Not built: the desk reads its figures every ten seconds instead (as-built note) |
 
 ## Facts
 
@@ -90,21 +90,17 @@ Announced (payloads ids, counts and enums only):
 | `elections.election.voting-opened` | Voting opens | `electionId`, `entitledNow` |
 | `elections.election.voting-closed` | Voting closes | `electionId`, `turnout` |
 | `elections.election.cancelled` | Cancelled | `electionId` |
-| `elections.nomination.decided` | Valid or rejected | `nominationId`, `contestId`, `state` |
-| `elections.result.declared` | Declared | `electionId`, `resultIds` |
-| `elections.result.final` | Made final | `resultId`, `contestId`, `subjectRef`, `applied` |
-| `elections.result.voided` | Voided | `resultId` |
+| `elections.election.declared` | Declared | `electionId` |
+| `elections.election.final` | Made final | `electionId` |
 
 No event is announced when a ballot is cast (B3).
 
-Heard: `governance.post.vacant` (`postId`, `vacancies`) puts "Hold a by-election" on officials' home card with the post pre-filled. Nothing else.
+Heard: nothing. The by-election card that would hear `governance.post.vacant` is EL-35, a later story.
 
 ## Jobs and tasks
 
 | Name | Kind | Lane or schedule | Does |
 | --- | --- | --- | --- |
-| `elections.count-entitled` | job | bulk | At voting close, counts the accounts entitled (R5) in chunks and writes eligible_at_close; the election cannot be declared until it reports done |
 | `elections.send-notices` | job | bulk | Fans out a notice to those entitled now through `notify`, in chunks |
-| `elections.count-contest` | job | prompt | Runs one count; stores it; or records that a tie needs resolving |
 | `elections.advance-elections` | task | every 5 minutes | Moves elections whose time has come (tab 3) and queues their notices |
-| `elections.prune` | task | daily at 03:30 | Deletes ballots and anonymises register rows past their retention after final |
+| `elections.prune-elections` | task | daily | Deletes ballots and anonymises register rows past their retention after final, each election in its own unit |

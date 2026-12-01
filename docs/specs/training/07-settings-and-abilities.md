@@ -24,8 +24,8 @@ None declares `onChange`: none of them changes a training record already held.
 
 | Credential | Entered by | Manage | Note |
 | --- | --- | --- | --- |
-| `training.stream-token` | A person, on Training's settings page through the kit's keys card | `training.settings.manage`, with confirm | A Cloudflare API token with Stream edit permission on that account. Never a Worker secret |
-| `training.stream-signing-key` | Training itself, on the first upload (VD4) | Not editable; cleared with the token | Stream's signing key for playback tokens; never shown |
+| `TRAINING_STREAM_TOKEN` | A person, on Training's settings page through the kit's keys card | `training.settings.manage`, with confirm | A Cloudflare API token with Stream edit permission on that account. Never a Worker secret |
+| `TRAINING_STREAM_SIGNING_KEY` | Training itself, on the first upload (VD4) | Not editable; cleared with the token | Stream's signing key for playback tokens; never shown |
 
 The four sit in group `videos` on Training's page, with the minutes stored (VD9) beside them. Removing the token keeps every row and turns playback off (VD5) until a token is saved again.
 
@@ -42,7 +42,7 @@ The course service also refuses a quiz step whose own `retry_after` is not short
 | New act | Ability | Why it fits |
 | --- | --- | --- |
 | Write lessons, attach a quiz or a declaration form, choose an activity source, list recognised qualifications | `training.course.manage` at the course | All are editing a course version's steps |
-| Create the quiz or declaration form itself | Forms' own `forms.form.manage`, as for any form; the slot limits where it can be used | Forms owns forms |
+| Create the quiz or declaration form itself | Forms' own `forms.form.create` and `forms.form.edit`, as for any form; the slot limits where it can be used | Forms owns forms |
 | Add, reorder or retire routes; add recognised items | `training.competency.manage` (privileged) | Changes who meets every requirement that names the competency, exactly as changing its courses did |
 | Take a lesson or a quiz, declare experience | No ability beyond `training.course.view`; own rows, signed-in routes that only touch the caller's rows | A person's own progress, as before |
 | Allow another quiz attempt | `training.sign-off.record` at the course | The trainer who signs people off is the person who judges whether to let them try again |

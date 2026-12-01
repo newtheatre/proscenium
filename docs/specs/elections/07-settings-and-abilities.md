@@ -1,6 +1,6 @@
 # 6. Settings and abilities
 
-Elections has 18 settings in eight groups, 10 abilities and 4 facts. No ability lets anyone see how a person voted; that is not a permission that exists (B9).
+Elections has 18 settings in eight groups, 6 abilities and 4 facts (the exports and nomination abilities wait for their later stories; see the as-built note). No ability lets anyone see how a person voted; that is not a permission that exists (B9).
 
 ## Settings
 
@@ -37,11 +37,7 @@ The challenge window, notice and voting floor usually come from the theatre's co
 | `elections.election.manage` | site | privileged | ignored | election.view | Create and set up elections, appoint and stand down officials, cancel | `membership-officer`; `administrator` |
 | `elections.election.run` | `elections.election` | privileged | ignored | election.view, count.view, register.check-in | Publish the notice, decide nominations, let in or strike off one person, extend voting, count, resolve ties, declare, answer challenges, make final, void, apply | Fact `elections.returning-officer` |
 | `elections.register.check-in` | `elections.election` | normal | ignored |  | Find one voter by name and mark them voted in person; enter paper ballots and show-of-hands tallies | Fact `elections.teller` |
-| `elections.register.export` | `elections.election` | privileged; `fresh: false`, `audit: 'read'` | ignored |  | After final, download who voted and by which channel, never choices | Fact `elections.returning-officer` |
-| `elections.ballot.export` | `elections.election` | privileged; `fresh: false`, `audit: 'read'` | ignored |  | After declaration, download the shuffled ballots, choices only, for scrutiny | Fact `elections.official` |
 | `elections.count.view` | `elections.election` | normal | ignored |  | See counts and stages before results are declared | Fact `elections.official` |
-| `elections.nomination.view` | `elections.nomination` | normal | grants |  | See a nomination in full, including a rejection reason | Owner; fact `elections.returning-officer` |
-| `elections.nomination.redact` | site | privileged | ignored |  | Search nominations for a person and redact them, for a data request | `administrator` |
 | `elections.settings.manage` | site | privileged | ignored |  | Change the settings above | `administrator` |
 
 Notes:
@@ -68,6 +64,6 @@ All four declare a holders resolver, so `factHolders` can list an election's off
 | --- | --- | --- | --- |
 | `committee-member` | election.view | election.view | election.view |
 | `membership-officer` | election.view, election.manage | election.view, election.manage | not created |
-| `administrator` | election.manage, nomination.redact, settings.manage | the same | the same |
+| `administrator` | election.manage, settings.manage | the same | the same |
 
 Module on by default for the student-society and amateur presets; off for the small-venue preset, which rarely has a membership that votes.

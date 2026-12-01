@@ -193,7 +193,7 @@ As a reviewer answering an email or a phone call, I get the person to the form o
 
 As a person on the scheme, I book and my arrangements are simply there.
 
-- Identity declares the fact `core.access-scheme`, true while the person's application is accepted, and the value `core.access-scheme.companions`, the number of companions accepted (nought while verification is required and missing). Box office names them in a ticket type's requirements through `core.requirement`.
+- Identity declares the fact `core.access-scheme`, true while the person's application is accepted, and the value `core.access-scheme:companions`, the number of companions accepted (nought while verification is required and missing). Box office names them in a ticket type's requirements through `core.requirement`.
 - At checkout the person's own session reads their own entitlement, so companion tickets are offered up to their number with no staff read and no audit entry.
 - At the desk, staff see the entitlement only through the box office purpose and its ability, audited.
 - A person not on the scheme is not offered a ticket type that requires it, and is shown how to apply.
