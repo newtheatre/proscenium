@@ -1,12 +1,13 @@
 <!-- Bar sales (S3): newest first, found by reference, filtered by outlet, opening, state and whether
      refunded, all kept in the address. A row opens the sale. A table on a laptop, a list on a phone.
      Above them, for someone who may close an outlet, what is trading now (S5): closing voids the sales
-     left unpaid, and waits while a payment is still being taken. -->
+     left unpaid, and waits while a payment is still being taken; where the outlet asks something of its
+     sellers, a manager may allow one who does not meet it for that opening (BAR-23). -->
 <script setup lang="ts">
 import { watchDebounced } from '@vueuse/core'
 
 type State = 'open' | 'awaiting_payment' | 'on_tab' | 'paid' | 'void'
-interface Opening { id: string, outlet: string, operatingDay: string, state: 'open' | 'closed', openedAt: number, closedAt: number | null, paidMinor: number, sales: number, waiting: number, unpaid: number }
+interface Opening { id: string, outletId: string, required: number, outlet: string, operatingDay: string, state: 'open' | 'closed', openedAt: number, closedAt: number | null, paidMinor: number, sales: number, waiting: number, unpaid: number }
 interface Row { reference: string, at: number, outlet: string, items: number, totalMinor: number, refundedMinor: number, state: State }
 
 const { t } = useT()
@@ -126,6 +127,11 @@ const columns = computed(() => [
           :label="t('bar.screens.openings.close-title', { outlet: o.outlet })"
           :disabled="o.waiting > 0"
           @click="close(o)"
+        />
+        <BarAllowSeller
+          v-if="o.state === 'open' && o.required"
+          :outlet-id="o.outletId"
+          :outlet="o.outlet"
         />
       </RecordListItem>
     </RecordList>

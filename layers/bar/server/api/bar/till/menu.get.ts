@@ -1,10 +1,12 @@
 // What an outlet sells, at its prices, for the till's bar panel, with how the age check is asked.
 // The till names the list it sells from, and whether the seller may sell from it: a restricted list
-// (committee prices) needs bar.sale.use-restricted-price-list at the outlet.
+// (committee prices) needs bar.sale.use-restricted-price-list at the outlet. It says, too, whether the
+// seller meets the outlet's sell requirement, and whether they may discount a line (BAR-17) and by how much.
 import { z } from 'zod'
-import { can, defineRoute } from '#kit'
+import { can, defineRoute, useSetting } from '#kit'
 import { ageCheckSettings } from '../../../age-checks'
 import { menu, priceLists } from '../../../catalogue'
+import { sellerVerdict } from '../../../sell-requirement'
 
 export default defineRoute({
   ability: 'bar.sale.sell',
@@ -20,5 +22,8 @@ export default defineRoute({
     priceListRestricted: restricted,
     priceListAllowed: !restricted || (await can(actor, 'bar.sale.use-restricted-price-list', ['bar.outlet', input.outlet])).allowed,
     ageCheck: await ageCheckSettings(),
+    // Whether this seller meets the outlet's sell requirement (BAR-23), so the till says so before a sale.
+    seller: await sellerVerdict(input.outlet, actor.accountId ?? null),
+    discount: { allowed: (await can(actor, 'bar.sale.discount', ['bar.outlet', input.outlet])).allowed, maxPercent: await useSetting('bar.sales.max-discount-percent') as number },
   }
 })

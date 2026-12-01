@@ -3,15 +3,18 @@
 // one intent with one part pays it. The money marks every sale on it, and on tabs joined to it, paid
 // and returns their income in Payments' batch; a payment that ends without the money opens it again.
 import { z } from 'zod'
-import { all, first, nowMs, refuse, requireAbility, useContext, type UnitView } from '#kit'
+import { all, dayInWords, first, localDate, nowMs, refuse, requireAbility, useContext, type UnitView } from '#kit'
+import { notifyAddress } from '#modules/core'
 import type { OwnerEntry, Part, SummaryLine } from '#modules/payments'
 import { incomeOf } from './income'
+import { receiptEmail } from './input'
 import { refunded } from './refunds'
+import { receiptAddress, say } from './tabs'
 
 const id = z.string().min(1).max(64) // not-policy: an id's length
 
 /** The bar panel's value while it is settling a tab: the tab and the total the seller was shown. */
-export const settleInput = z.object({ outletId: id, tabId: id, expectedTotalMinor: z.number().int().min(1) }).strict()
+export const settleInput = z.object({ outletId: id, tabId: id, expectedTotalMinor: z.number().int().min(1), email: receiptEmail.optional() }).strict()
 
 /** Whether a payment part, or the panel's value, is a tab's. */
 export const isTab = (record: string) => record.startsWith('btab_')
@@ -38,9 +41,12 @@ export async function prepareSettle(unit: UnitView, value: unknown): Promise<{ o
   if (tab!.state !== 'open') refuse(NOT_OPEN.code, NOT_OPEN.reason, { status: 409, remedy: NOT_OPEN.remedy })
   if (tab!.total_minor !== input.expectedTotalMinor)
     refuse('bar.tab.total-changed', `The tab owes ${tab!.total_minor} now, not ${input.expectedTotalMinor}.`, { status: 409, remedy: 'Look at the tab again and settle it.' })
+  if (input.email && tab!.kind !== 'floating') refuse('bar.tab.staff-receipt', 'A staff tab\'s receipt is the holder\'s own "My bar tab".', { status: 422, fields: { email: 'not-for-staff' } })
+  const email = await receiptAddress(input.email)
   unit.add({
-    sql: "UPDATE bar_tabs SET state = 'settling', updated_at = ? WHERE id = ? AND state = 'open' AND total_minor = ?",
-    params: [nowMs(), tab!.id, tab!.total_minor],
+    sql: `UPDATE bar_tabs SET state = 'settling', holder_email = coalesce(?1, holder_email), holder_email_digest = coalesce(?2, holder_email_digest), updated_at = ?3
+          WHERE id = ?4 AND state = 'open' AND total_minor = ?5`, // not-policy: numbered parameters
+    params: [email.address, email.digest, nowMs(), tab!.id, tab!.total_minor],
   }).expect(1, NOT_OPEN)
   unit.audit({ action: 'state', record: ['bar.tab', tab!.id], detail: { to: 'settling', totalMinor: tab!.total_minor } })
   return { owner: { module: 'bar', record: tab!.id }, amountMinor: tab!.total_minor }
@@ -53,13 +59,16 @@ export function attachSettle(unit: UnitView, tabId: string, intentId: string): v
 
 /** What the tab is for, item by item across its sales, adding up to what it owes. Reads only. */
 export async function settleSummary(value: unknown): Promise<{ lines: SummaryLine[], amountMinor: number }> {
-  const input = settleInput.parse(value)
+  return await linesOf(settleInput.parse(value).tabId)
+}
+
+async function linesOf(tabId: string): Promise<{ lines: SummaryLine[], amountMinor: number }> {
   const lines = await all<{ item: string, quantity: number, amountMinor: number }>(
     `SELECT CASE WHEN v.name = 'Each' THEN p.name ELSE p.name || ', ' || v.name END || coalesce(' · ' || (SELECT group_concat(c.label, ', ') FROM bar_sale_line_choices c WHERE c.sale_line_id = l.id), '') AS item,
             sum(l.quantity) AS quantity, sum(l.amount_minor) AS amountMinor
        FROM bar_sale_lines l JOIN bar_sales s ON s.id = l.sale_id JOIN bar_variants v ON v.id = l.variant_id JOIN bar_products p ON p.id = v.product_id
       WHERE ${SALES_OF} GROUP BY item ORDER BY min(l.created_at), item`,
-    input.tabId, input.tabId,
+    tabId, tabId,
   )
   return {
     lines: lines.map(l => ({ label: l.quantity > 1 ? `${l.quantity} × ${l.item}` : l.item, amountMinor: l.amountMinor, quantity: l.quantity, item: l.item })),
@@ -86,7 +95,34 @@ export async function settleTab(unit: UnitView, part: Part): Promise<OwnerEntry[
   }).expect(1, NOT_WAITING)
   for (const s of sales) unit.announce('bar.sale.paid', { saleId: s.id, openingId: s.opening_id }, { record: ['bar.sale', s.id] })
   unit.audit({ action: 'state', record: ['bar.tab', tab!.id], detail: { to: 'settled', totalMinor: tab!.total_minor } })
+  await sendReceipt(unit, tab!.id, at)
   return income
+}
+
+/**
+ * The receipt for a paid floating tab, once (BAR-28): items and total to the typed address, which is
+ * then cleared in the same batch; the digest stays, for the person's own history.
+ */
+async function sendReceipt(unit: UnitView, tabId: string, at: number): Promise<void> {
+  const tab = await first<{ email: string | null, outlet: string, currency: string }>(
+    `SELECT t.holder_email AS email, o.name AS outlet, t.currency FROM bar_tabs t JOIN bar_outlets o ON o.id = t.outlet_id
+      WHERE t.id = ? AND t.kind = 'floating' AND t.receipt_sent_at IS NULL`,
+    tabId,
+  )
+  if (!tab?.email) return
+  const { lines, amountMinor } = await linesOf(tabId)
+  await notifyAddress(unit, 'bar.tab-receipt', {
+    address: tab.email,
+    variables: {
+      outlet: tab.outlet,
+      day: dayInWords(await localDate(at)),
+      items: lines.map(l => `${l.label}: ${say(l.amountMinor, tab.currency)}`).join('\n'),
+      total: say(amountMinor, tab.currency),
+    },
+    dedupeKey: `bar.tab-receipt:${tabId}`,
+    record: ['bar.tab', tabId],
+  })
+  unit.add({ sql: 'UPDATE bar_tabs SET holder_email = NULL, receipt_sent_at = ?, updated_at = ? WHERE id = ? AND receipt_sent_at IS NULL', params: [at, at, tabId] })
 }
 
 /** The payment did not complete: the tab is open again, to add to or pay another way. */

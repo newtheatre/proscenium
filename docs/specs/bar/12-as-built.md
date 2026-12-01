@@ -20,7 +20,7 @@ Where the build departs from, or is narrower than, parts 1 to 10. The build is t
 - **The till.** The bar panel's "Tabs" button (labelled "Add to tab" while the sale has drinks) opens the tabs open at this outlet, each with what it owes against its limit. With drinks in the sale, each tab offers "Add 10.20", and a name can be typed to open a tab and add to it at once. A charge that needs the age check asks it first. A tab that would pass its limit cannot be chosen, and the server refuses a charge past it with both figures. The basket is charged at its list prices: the till's codes and promotions apply to payments, not to charges.
 - **What a charge does,** in one batch: the outlet's opening if it was not trading, the sale and its lines, the move to the tab, the age check and the stock, by the recipes current at the charge. Nothing is posted to the ledger.
 - **Abilities and settings.** `bar.tab.open` (on an outlet), `bar.sale.void-any` (on a sale, refused to its own seller), `bar.tab.view` and `bar.tab.write-off` are declared. `bar.tab.hold` comes with staff tabs, as the conformance check requires. The settings `bar.tabs.*` and `bar.retention.tab-names` are declared with part 6's defaults; tabs are off until `bar.tabs.enabled` is switched on.
-- **Not yet built:** staff tabs and "My bar tab" (BAR-27), and receipts (BAR-28).
+- Staff tabs and "My bar tab" (BAR-27) and receipts (BAR-28) came later; see their sections below.
 
 ## Bar tabs: settling and taking off (BAR-25, 30 November 2026)
 
@@ -41,7 +41,7 @@ Where the build departs from, or is narrower than, parts 1 to 10. The build is t
 - **A tab's page** has the summary strip (total, limit, opened by, kind and outlet), the tabs "Bar sales" and "Payment", and the kit's history button in place of a History tab. It takes no payment: a tab is paid at a bar till (BAR-25), so part 6's "Settle" action is not on this page.
 - **Writing off and raising the limit** are in the page's menu for `bar.tab.write-off`, never for the person who opened the tab (checked on the statement, across merged accounts) or its holder (the ability refuses its owner). Either is told why and who can. Writing off needs a reason from `bar.write-off-reason`, names the amount and says that stock is not returned; the sales stay on the tab, unpaid, and nothing is posted. Only a floating tab's limit is raised, and only upwards; a staff tab's limit is the setting.
 - **A tab holds no more sales than one set** (`core.units.set-rows-limit`), because settling pays them in one statement: a charge past it is refused with "Settle this tab and open a new one."
-- **Names.** `bar_tabs` declares `bar.retention.tab-names`, and the daily task `bar.sweep-retention` clears the name, address and digest on tabs settled, written off or joined longer ago than that, keeping the rows and the money. An erasure clears the name on tabs the person holds through the kit's subject column; an open or settling tab they hold is a `core.erasure-hold` (`bar.unpaid-tab`). Tabs matched by an address digest come with receipts (BAR-28). The privacy notice gains the bar's tab line.
+- **Names.** `bar_tabs` declares `bar.retention.tab-names`, and the daily task `bar.sweep-retention` clears the name, address and digest on tabs settled, written off or joined longer ago than that, keeping the rows and the money. An erasure clears the name on tabs the person holds through the kit's subject column; an open or settling tab they hold is a `core.erasure-hold` (`bar.unpaid-tab`). Tabs matched by an address digest are erased by the bar itself (BAR-28, below). The privacy notice gains the bar's tab line.
 
 ## Bar tabs: staff tabs and My bar tab (BAR-27, 30 November 2026)
 
@@ -52,6 +52,47 @@ Where the build departs from, or is narrower than, parts 1 to 10. The build is t
 - **Reminders.** The daily task `bar.remind-staff-tabs` (11:00) sends `bar.staff-tab-reminder` by email and to the inbox for an open staff tab with something on it that is older than `bar.tabs.staff-reminder-after`, at most once a week.
 - **When two accounts merge** (`core.merge-handler` `bar.staff-tabs`), as part 5 describes: the merged-away live staff tab is joined to the survivor's and stamped with the merge (`joined_by_merge`), tabs an earlier merge joined to it follow it, and the step waits while either tab is being paid. Undo reopens the joined tab, or settles it (with the survivor's payment, so a refund still finds it) or writes it off as the survivor's tab was, and tabs that followed it go back to it. One case is not restored and is reported on the merge: a survivor's tab written off by the person who opened or holds the joined tab (`bar.tab-closed-by-holder`), since the tab's own rule forbids it. A sale cannot be taken off a joined tab; take it off before the merge, or settle the survivor's tab.
 - **Not yet:** an opening started from My bar tab carries no occasion.
+
+## Bar tabs: receipts (BAR-28, 30 November 2026)
+
+- **An address for the receipt** may be typed when a floating tab is opened ("Email for a receipt (optional)" beside the name) or while it is being settled (a field above the till's menu). It is stored trimmed and in lower case, with its digest from the core's `addressDigest(address, 'bar.tab-receipt')`. A staff tab takes none (`bar.tab.staff-receipt`).
+- **When the tab is paid**, in the batch that settles it, the bar sends `bar.tab-receipt` to that address with the outlet, the day, each item with its amount and the total, then clears the address and records `receipt_sent_at`; the digest stays. A replayed payment answer is refused by Payments and the dedupe key would send nothing more anyway.
+- **The person's own history.** "My bar tab" lists, under "Tabs you paid with a receipt", the floating tabs whose digest matches one of the account's verified addresses (`verifiedAddressDigests`). It is only on that page, so only for staff tab holders; the receipt itself reaches everyone else.
+- **Download and erasure.** `core.export-contributor` `bar.tabs` gives the person's staff tabs and digest-matched floating tabs with their lines as `bar-tabs.json`; `core.erasure-handler` `bar.tabs` clears the name, address and digest on digest-matched tabs. The money and the sales stay.
+- **The core's part.** `addressDigest(address, keyName)` and `verifiedAddressDigests(accountId, keyName)` are in `#modules/core` (identity part 5). Each key name is an HMAC-SHA-256 key derived from `CORE_SESSION_KEY`, so there is no secret to set; rotating that key makes earlier digests unmatchable. An account that is disabled, merged away or erased gives no digests.
+
+## Reports: what bar tabs owe (30 November 2026)
+
+- `core.measure` `bar.tabs-owed`: money, a level, for `bar.tab.view`. It is the sum of open and settling tabs' totals, staff and floating, by currency; a joined tab counts once, through the tab it joined. It answers no breakdown or scope yet (Reports says "unsupported"); the Bar tabs screen's "Owed" view lists the staff tabs by holder, age and amount.
+
+
+## Who may sell at an outlet (BAR-23, 30 November 2026)
+
+- **The requirement.** An outlet's form has "Sellers must meet", a requirement or none, from any switched-on `core.requirement` source or declared fact except the access scheme (which is about customers). It is stored as `bar_outlets.sell_requirement`; a reference no source knows is refused with `bar.outlet.requirement-unknown`. A reference whose module is later switched off stays chosen, and the form says it is not being checked. The change is audited with its old and new value.
+- **At the till and the desk.** Every bar sale but a holder's self-served one is checked for the seller through `requirements.check` with an unavailable source counting as met, so a switched-off module never closes the bar. A seller who does not meet it is refused with `bar.sale.requirement-not-met` and the source's reason and remedy. The till's menu answers `seller` first, so the panel says so before a sale, and says when the requirement is not being checked. The requirement never grants anything: a seller still needs `bar.sale.sell`.
+- **Allowing a seller for one opening.** On the Sales screen, an open opening at an outlet with a requirement has "Allow a seller". Someone with `bar.sale.override-requirement` on the outlet (privileged) picks the person, who may then sell there until that opening closes. It is a row in `bar_sell_overrides`, audited on the outlet; nobody may allow themselves (`bar.override.self`), there must be an open opening (`bar.override.not-trading`), and allowing someone twice is refused (`bar.override.done`).
+- **Not yet:** the override is per opening, so an outlet that has not sold yet tonight has no opening to allow anyone for; the first sale by someone who meets the requirement opens it.
+
+## Sales with nothing to pay (BAR-20, 30 November 2026)
+
+- **At the till.** When every line in the bar panel's basket is priced at zero (tap water, a drink on a zero price list), the panel says "Nothing to pay" with "Complete sale", in the console and in live mode. An age check that is needed is answered first. The till's ways to pay stay as they are; taking payment for a zero basket is refused with `bar.sale.zero` and the remedy to complete it instead.
+- **On the server.** `POST /api/bar/sales/free` (`bar.sale.sell`, idempotent) writes the basket and moves the sale from open to paid in one batch, guarded on `state = 'open' AND total_minor = 0`: no intent, no posting, the age check recorded and the stock moved from the outlet's stock location as for a paid sale. It announces `bar.sale.paid` and audits the sale. A basket that costs something is refused with `bar.sale.not-free`.
+- **Not yet:** a basket that reaches zero only through a Promotions discount still goes to the till's payment, since the bar's own total is above zero.
+
+## Parked sales (BAR-15, 30 November 2026)
+
+- **Parking.** "Park" in the bar panel sets the basket aside under a term of `bar.park-label` (starter terms "Coming back" and "Table 1" to "Table 4") or "Give it a number", the opening's next number. `POST /api/bar/sales/park` writes the basket as an open sale (as for a payment, but any total, and the age check waits for the recall) and sets `parked_at` with `park_label_term` or `park_number`. The number is worked out in the same statement, so two sellers parking at once do not share one.
+- **Deviation from the data model:** the spec's single `label` column ("a term or a number") is two, `park_label_term` (a term reference, so retiring and merging terms reach it) and `park_number`, with `parked_at` saying the sale is parked.
+- **Recalling.** "Parked (n)" lists the outlet's parked sales for anyone with `bar.sale.sell` there. "Recall" (`POST /api/bar/sales/{id}/recall`) clears the parking, guarded so only one seller gets it (`bar.sale.not-parked` for the other), and the panel takes up the basket with its key, so paying it pays the same sale. A parked sale cannot be paid for or charged to a tab until it is recalled (`bar.sale.parked`). Recall is not offered while the panel has a basket of its own.
+- **Prices.** The recalled basket is priced again when it is paid; a price changed in between shows as a changed total, as for any basket.
+- **Closing.** Closing the opening voids parked sales with the other open ones (BAR-10).
+
+## Discounts on a line (BAR-17, 30 November 2026)
+
+- **At the till.** A seller with `bar.sale.discount` on the outlet has "Discount" in the bar panel: a line, the amount off and a reason from `bar.discount-reason`, up to `bar.sales.max-discount-percent` (default 100; 0 hides the button and refuses discounts). The line shows net, with "£1.00 off: Long wait" under it. Fewer of a discounted line never leaves more off it than it costs.
+- **On the server.** The panel's line carries `discount: { amountMinor, reasonTermId }`. Every route that writes a basket checks it: the ability (`bar.discount.self` for a tab holder serving themselves), a current reason (`bar.discount.reason-unknown`), and the cap, rounded down to the penny (`bar.discount.over-limit`, `bar.discount.off`). The line stores `discount_minor` as the seller's discount plus any promotion's, `discount_reason_term`, and `amount_minor` net, so income is posted net. A discount already on a recalled or retried sale is not checked again, so whoever recalls a parked sale may pay it.
+- **Promotions.** The till prices promotions on the line's full unit price and caps what they take at what is left of the line.
+- A fully discounted basket totals zero and is completed with nothing to pay (BAR-20).
 
 ## Exports: the sales list and the licensing file (BAR-40, BAR-44, 30 November 2026)
 

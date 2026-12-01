@@ -15,7 +15,7 @@ const emit = defineEmits<{
   /** The basket needs its age check answered before it can go on a tab. */
   askAge: []
   /** Pay this tab: the panel puts it on the till's receipt instead of a basket. */
-  settle: [{ id: string, name: string | null, totalMinor: number }]
+  settle: [{ id: string, kind: 'staff' | 'floating', name: string | null, totalMinor: number }]
 }>()
 
 const { t } = useT()
@@ -29,6 +29,9 @@ const data = ref<Tabs | null>(null)
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 const busy = ref(false)
 const name = ref('')
+// Where the tab's receipt goes once it is paid (BAR-28); optional.
+const email = ref('')
+const typedEmail = () => email.value.trim() || undefined
 
 async function load() {
   try {
@@ -81,12 +84,13 @@ const startFor = (person: { accountId: string, name: string }) => run(async () =
 })
 function settle(tab: Tab) {
   open.value = false
-  emit('settle', { id: tab.id, name: tab.name, totalMinor: tab.totalMinor })
+  emit('settle', { id: tab.id, kind: tab.kind, name: tab.name, totalMinor: tab.totalMinor })
 }
 const openTab = () => run(async () => {
   const typed = name.value.trim()
-  const made = await $api<{ id: string }>('/api/bar/tabs', { method: 'POST', body: { outletId: props.outletId, name: typed } })
+  const made = await $api<{ id: string }>('/api/bar/tabs', { method: 'POST', body: { outletId: props.outletId, name: typed, email: typedEmail() } })
   name.value = ''
+  email.value = ''
   if (adding.value) return await charge({ id: made.id, name: typed })
   toast.add({ title: t('bar.tabs.opened', { name: typed }), color: 'success', icon: 'i-lucide-notebook-pen' })
   await load()
@@ -138,9 +142,9 @@ const openTab = () => run(async () => {
         <UForm
           v-if="data?.mayOpen"
           novalidate
-          :state="{ name }"
-          :validate="() => bodyErrors(openTabInput, { outletId, name })"
-          class="flex items-end gap-2"
+          :state="{ name, email }"
+          :validate="() => bodyErrors(openTabInput, { outletId, name, email: typedEmail() })"
+          class="flex flex-wrap items-end gap-2"
           @submit="openTab"
         >
           <UFormField
@@ -151,6 +155,18 @@ const openTab = () => run(async () => {
             <UInput
               v-model="name"
               :placeholder="t('bar.tabs.new.placeholder')"
+            />
+          </UFormField>
+          <UFormField
+            :label="t('bar.tabs.receipt.label')"
+            name="email"
+            class="min-w-0 flex-1"
+          >
+            <UInput
+              v-model="email"
+              type="email"
+              autocomplete="off"
+              :placeholder="t('bar.tabs.receipt.placeholder')"
             />
           </UFormField>
           <UButton

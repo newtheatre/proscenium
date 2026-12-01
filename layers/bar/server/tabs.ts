@@ -4,11 +4,11 @@
 import type { z } from 'zod'
 import { all, first, newId, nowMs, refuse, requireAbility, useContext, useSetting, type UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
-import { accountLabel, canonicalAccount, holdersOf } from '#modules/core'
+import { accountLabel, addressDigest, canonicalAccount, holdersOf } from '#modules/core'
 import type { openTabInput } from './input'
 import { ensureOpening } from './openings'
 import { recordChecked, writeBasket, type WrittenBasket } from './selling'
-import { movementsOf, writeMovements } from './stock'
+import { moveForBasket, writeMovements } from './stock'
 
 export interface TabRow { id: string, kind: 'staff' | 'floating', name: string | null, state: string, totalMinor: number, limitMinor: number | null, currency: string, sales: number, openedAt: number }
 
@@ -24,8 +24,17 @@ async function limitFor(kind: 'staff' | 'floating'): Promise<number | null> {
   return limit > 0 ? limit : null
 }
 
+/** The key name the bar's receipt digests are made under, here and in Identity's matching. */
+export const RECEIPT_KEY = 'bar.tab-receipt'
+
 const NOT_HERE = { code: 'bar.tab.not-here', reason: 'Bar tabs are kept at a bar till, not at the box office desk.', remedy: 'Open or settle the tab at the bar.' }
 const NAME_TAKEN = { code: 'bar.tab.name-taken', reason: 'A tab is already open under that name here.', remedy: 'Add to that tab, or give this one another name.' }
+
+/** A receipt address as the bar keeps it: normalised, with the core's digest that outlives it (BAR-28). */
+export async function receiptAddress(email: string | undefined): Promise<{ address: string | null, digest: string | null }> {
+  if (!email) return { address: null, digest: null }
+  return { address: email.trim().toLowerCase(), digest: await addressDigest(email, RECEIPT_KEY) }
+}
 
 /** Opens a floating tab under a name at an outlet, starting the outlet's opening if it is not trading. */
 export async function openFloatingTab(unit: UnitView, input: z.infer<typeof openTabInput>): Promise<string> {
@@ -37,13 +46,14 @@ export async function openFloatingTab(unit: UnitView, input: z.infer<typeof open
   if (outlet!.kind === 'desk') refuse(NOT_HERE.code, NOT_HERE.reason, { status: 409, remedy: NOT_HERE.remedy })
   const at = nowMs()
   const id = newId('btab')
+  const email = await receiptAddress(input.email)
   await ensureOpening(unit, input.outletId, actor.accountId ?? null, at)
   unit.add({
-    sql: `INSERT INTO bar_tabs (id, kind, realm, outlet_id, opening_id, holder_name, state, limit_minor, total_minor, currency, opened_by, opened_at, created_at, updated_at)
-          SELECT ?, 'floating', 'audience', o.outlet_id, o.id, ?, 'open', ?, 0, ?, ?, ?, ?, ? FROM bar_openings o
+    sql: `INSERT INTO bar_tabs (id, kind, realm, outlet_id, opening_id, holder_name, holder_email, holder_email_digest, state, limit_minor, total_minor, currency, opened_by, opened_at, created_at, updated_at)
+          SELECT ?, 'floating', 'audience', o.outlet_id, o.id, ?, ?, ?, 'open', ?, 0, ?, ?, ?, ?, ? FROM bar_openings o
            WHERE o.outlet_id = ? AND o.state = 'open'
              AND NOT EXISTS (SELECT 1 FROM bar_tabs t WHERE t.outlet_id = o.outlet_id AND t.kind = 'floating' AND t.state IN ('open', 'settling') AND lower(t.holder_name) = lower(?))`,
-    params: [id, input.name, await limitFor('floating'), await useSetting('core.locale.currency') as string, actor.accountId, at, at, at, input.outletId, input.name],
+    params: [id, input.name, email.address, email.digest, await limitFor('floating'), await useSetting('core.locale.currency') as string, actor.accountId, at, at, at, input.outletId, input.name],
   }).expect(1, NAME_TAKEN)
   unit.audit({ action: 'create', record: ['bar.tab', id], detail: { kind: 'floating', outletId: input.outletId } })
   return id
@@ -92,8 +102,7 @@ export async function putOnTab(unit: UnitView, tab: TabState, basket: WrittenBas
             AND EXISTS (SELECT 1 FROM bar_tabs t WHERE t.id = ? AND t.state = 'open' AND (t.limit_minor IS NULL OR t.total_minor + ? <= t.limit_minor))`,
     params: [tab.id, selfServed ? 1 : 0, at, basket.saleId, basket.totalMinor, tab.id, basket.totalMinor],
   }).expect(1, over)
-  const place = await first<{ location_id: string | null }>('SELECT stock_location_id AS location_id FROM bar_outlets WHERE id = ?', basket.outletId)
-  if (place?.location_id) writeMovements(unit, await movementsOf({ locationId: place.location_id, soldBy: actor.accountId!, lines: basket.lines, picks: basket.picks }), at)
+  await moveForBasket(unit, basket, actor.accountId!, at)
   recordChecked(unit, basket, actor.accountId ?? null, at)
   unit.audit({ action: 'create', record: ['bar.sale', basket.saleId], detail: { outletId: basket.outletId, totalMinor: basket.totalMinor, tabId: tab.id, selfServed } })
   return { saleId: basket.saleId, totalMinor: after }

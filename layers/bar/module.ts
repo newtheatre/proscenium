@@ -43,6 +43,8 @@ export default defineModule({
     // An opening older than this, with no sale for an hour, is closed by the task (BAR-21).
     'openings.close-after': setting.duration({ default: '12h', min: '2h', max: '72h', units: ['hour'], change, audience: 'staff' }),
     // Bar tabs (tab 3, "Bar tabs"): off until switched on; the limits are copied onto a tab when it opens, 0 for none.
+    // The largest share of a line a seller may take off it, with a reason (BAR-17); 0 switches line discounts off.
+    'sales.max-discount-percent': setting.integer({ default: 100, min: 0, max: 100, change, audience: 'staff' }),
     'tabs.enabled': setting.boolean({ default: false, change, audience: 'staff' }),
     'tabs.limit': setting.money({ default: 5000, min: 0, max: 100000, change, audience: 'staff' }),
     'tabs.staff-limit': setting.money({ default: 3000, min: 0, max: 100000, change, audience: 'staff' }),
@@ -93,10 +95,14 @@ export default defineModule({
     'stocktake.approve': ability({ implies: ['stock.count'] }),
     // Use the bar's panel in the till, at an outlet.
     'sale.sell': ability({ on: 'bar.outlet' }),
+    // Take some off a line at the till, with a reason, up to bar.sales.max-discount-percent.
+    'sale.discount': ability({ on: 'bar.outlet' }),
     // Sell from an outlet whose price list is restricted, such as committee prices.
     'sale.use-restricted-price-list': ability({ on: 'bar.outlet' }),
     // Close an outlet's opening; the person who opened it may close it.
     'opening.manage': ability({ on: 'bar.outlet' }),
+    // Let a seller who does not meet the outlet's sell requirement sell for this opening; never yourself.
+    'sale.override-requirement': ability({ on: 'bar.outlet', risk: 'privileged' }),
     'settings.manage': ability({ risk: 'privileged' }),
     // The refusals register: reading it, and signing it as checked (which may erase a description).
     // Bar sales: reading them, and asking for a refund of one (approval and sending are Payments').
@@ -154,9 +160,19 @@ export default defineModule({
   },
 
   contributes: {
-    // A staff tab's holder, reminded of an old unpaid tab (BAR-27); the person who started an opening
-    // the task closed (BAR-21), in their inbox only.
+    // A floating tab's receipt to the address typed for it (BAR-28); a staff tab's holder, reminded of an
+    // old unpaid tab (BAR-27); the person who started an opening the task closed (BAR-21), inbox only.
     'core.notification-type': [{
+      id: 'bar.tab-receipt',
+      category: 'transactional' as const,
+      side: 'audience' as const,
+      channels: ['email' as const],
+      variables: { outlet: 'text' as const, day: 'text' as const, items: 'text' as const, total: 'text' as const },
+      wording: { 'en-GB': {
+        subject: 'Your receipt from {{ outlet }}',
+        body: 'Thank you for paying your tab at **{{ outlet }}** on {{ day }}.\n\n{{ items }}\n\n**Total paid: {{ total }}**',
+      } },
+    }, {
       id: 'bar.staff-tab-reminder',
       category: 'transactional' as const,
       side: 'members' as const,
@@ -182,8 +198,13 @@ export default defineModule({
       } },
     }],
     'core.merge-handler': [{ id: 'bar.staff-tabs', file: 'staff-tabs' }],
-    // Figures for Reports (REP-21), with the keys only the bar breaks down by.
-    'core.measure': ['takings', 'items-sold'].map(file => ({ id: `bar.${file}`, file })),
+    // Floating tabs found by the digest of one of the person's verified addresses (BAR-28): no account
+    // column names them, so the bar finds them for the download and the erasure itself.
+    'core.export-contributor': [{ id: 'bar.tabs', file: 'tabs' }],
+    'core.erasure-handler': [{ id: 'bar.tabs', file: 'tabs' }],
+    // Figures for Reports (REP-21), with the keys only the bar breaks down by. What open tabs owe is a
+    // level: the ledger holds nothing until a tab is paid.
+    'core.measure': ['takings', 'items-sold', 'tabs-owed'].map(file => ({ id: `bar.${file}`, file })),
     'reports.key': [{ id: 'bar.outlet', file: 'outlet' }, { id: 'bar.category', file: 'category' }, { id: 'bar.price-list', file: 'price-list' }],
     'reports.report': [{
       id: 'bar.takings',
@@ -213,7 +234,7 @@ export default defineModule({
     }],
     // The bar's line of the privacy notice's "what we hold" table (/policies/privacy).
     'core.privacy-record': [
-      { id: 'bar.tabs', holds: 'The name a bar tab is kept under, and who holds a staff tab', why: 'To know whose tab it is and who owes it', basis: 'Our legitimate interests in being paid for what we sell', keptFor: 'bar.retention.tab-names', order: 310 },
+      { id: 'bar.tabs', holds: 'The name a bar tab is kept under, who holds a staff tab, and the address a tab\'s receipt goes to until it is sent', why: 'To know whose tab it is and who owes it', basis: 'Our legitimate interests in being paid for what we sell', keptFor: 'bar.retention.tab-names', order: 310 },
       { id: 'bar.age-checks', holds: 'That a sale at the bar was refused because of age', why: 'Licensing good practice expects a record of refusals', basis: 'Our legitimate interests in selling alcohol responsibly', keptFor: 'bar.retention.age-checks', order: 300 },
     ],
     'core.vocabulary': [{
@@ -226,6 +247,27 @@ export default defineModule({
         { slug: 'changed-mind', label: 'Customer changed their mind' },
         { slug: 'goodwill', label: 'Goodwill' },
         { slug: 'other', label: 'Other' },
+      ],
+    }, {
+      id: 'bar.discount-reason',
+      label: 'Reasons for discounting a bar sale',
+      terms: [
+        { slug: 'damaged', label: 'Damaged or poor serve' },
+        { slug: 'long-wait', label: 'Long wait' },
+        { slug: 'complaint', label: 'Complaint' },
+        { slug: 'end-of-stock', label: 'End of stock' },
+        { slug: 'other', label: 'Other' },
+      ],
+    }, {
+      id: 'bar.park-label',
+      label: 'Names for a parked bar sale',
+      description: 'Where a sale set aside at the till is waiting, such as a table. A sale may be numbered instead.',
+      terms: [
+        { slug: 'coming-back', label: 'Coming back' },
+        { slug: 'table-1', label: 'Table 1' },
+        { slug: 'table-2', label: 'Table 2' },
+        { slug: 'table-3', label: 'Table 3' },
+        { slug: 'table-4', label: 'Table 4' },
       ],
     }, {
       id: 'bar.write-off-reason',

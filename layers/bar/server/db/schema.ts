@@ -333,6 +333,10 @@ export const sales = defineTable('bar_sales', {
   tabId: col.internal(text('tab_id')),
   // Charged by the tab's holder from "My bar tab", not by a seller.
   selfServed: col.internal(integer('self_served', { mode: 'boolean' }).notNull().default(false)),
+  // Parked (BAR-15): set aside, still open, under a term of bar.park-label or the opening's next number.
+  parkedAt: col.timestamp('parked_at'),
+  parkLabelTerm: col.ref('core_terms', { nullable: true }),
+  parkNumber: col.internal(integer('park_number')),
   channel: col.internal(text('channel', { enum: CHANNELS }).notNull()),
   soldBy: col.account('sold_by', { role: 'actor', onMerge: 'alias' }),
   // Made on the device, so a repeated request makes one sale.
@@ -368,6 +372,8 @@ export const saleLines = defineTable('bar_sale_lines', {
   unitMinor: col.minor('unit_minor').notNull(),
   discountMinor: col.minor('discount_minor').notNull().default(0),
   amountMinor: col.minor('amount_minor').notNull(),
+  // Why the seller took some off the line (BAR-17); the rest of discount_minor is a promotion's.
+  discountReasonTerm: col.ref('core_terms', { nullable: true }),
   // The first promotion's use behind the discount, kept by Promotions (payments.pricing's redeem).
   promotionRedemptionId: col.internal(text('promotion_redemption_id')),
   createdAt: col.createdAt(),

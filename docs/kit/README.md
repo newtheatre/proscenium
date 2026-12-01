@@ -923,7 +923,8 @@ in the specification's "As built" list; this guide is the reference from here on
   is not a form the kit allows, and the `address` column is used only once `notifyAddress` joins
   the pipeline. Phase 1's `notifyAddress` still sends at once and records nothing.
 - The suppression list's keyed hash uses `CORE_SESSION_KEY`, so rotating that secret empties
-  the list in effect.
+  the list in effect, and orphans every module's address digests (`addressDigest`, such as the
+  bar's receipt addresses on tabs), which then match no verified address.
 - Digests are not built yet: a preference of `daily` or `weekly` is treated as `immediate`.
 - On a merge, a notification preference moves to the survivor unless the survivor has one for the
   same topic and channel, which stands; it is not restored by undoing the merge.

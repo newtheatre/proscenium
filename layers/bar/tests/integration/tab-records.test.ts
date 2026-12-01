@@ -18,6 +18,7 @@ import closePost from '../../server/api/bar/openings/[id]/close.post'
 import standardListener from '../../server/listeners/standard-price-list'
 import { addCategory, addOutlet, addProduct } from '../../server/catalogue'
 import { sweepTabNames } from '../../server/tab-records'
+import owed from '../../server/contributions/core.measure/tabs-owed'
 
 const DAY = 86_400_000 // not-policy: a test's day
 const NOW = Date.UTC(2026, 10, 30, 21) // not-policy: a test's moment
@@ -89,6 +90,12 @@ describe('the Bar tabs screen (S17)', () => {
     expect((await send('GET', '/api/bar/tabs/list?owed=yes', undefined, viewer)).body.rows.map((r: { id: string }) => r.id)).toEqual([s.staff])
     expect((await send('GET', '/api/bar/tabs/list?name=pri', undefined, viewer)).body.rows.map((r: { id: string }) => r.id)).toEqual([s.tab])
     expect((await send('GET', '/api/bar/tabs/list?kind=floating&from=2026-12-01', undefined, viewer)).body.rows).toEqual([])
+  })
+
+  it('gives Reports what open tabs owe, now, and nothing it cannot break down', async () => {
+    const query = { from: '2026-11-01', to: '2026-11-30', by: [] }
+    expect(await inContext(() => owed.read!(query))).toEqual({ rows: [{ keys: {}, currency: 'GBP', value: 300 }] })
+    expect(await inContext(() => owed.read!({ ...query, by: ['performance'] }))).toBe('unsupported')
   })
 
   it('shows a tab with its sales, and tells the person who opened it why they cannot change it', async () => {
