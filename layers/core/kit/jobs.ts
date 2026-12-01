@@ -227,9 +227,17 @@ async function endSpentJobs(at: number, startedBefore: number): Promise<void> {
   const ids = JSON.stringify(spent.map(j => j.id))
   const unit = createUnit()
   unit.add({ sql: "UPDATE core_jobs SET state = 'dead', finished_at = ?1, last_error = 'Stopped without finishing on every attempt' WHERE id IN (SELECT value FROM json_each(?2)) AND state = 'running'", params: [at, ids] })
+    .expect(spent.length, { code: 'core.job.lost', reason: 'A spent job finished while the sweep ended it.' })
   unit.add({ sql: "UPDATE core_task_runs SET finished_at = ?1, outcome = 'failed' WHERE job_id IN (SELECT value FROM json_each(?2)) AND finished_at IS NULL", params: [at, ids] })
   unit.announce('core.job.died', spent.map(j => ({ payload: { jobId: j.id, name: j.name } })))
-  await unit.commit()
+  try {
+    await unit.commit()
+  }
+  catch (error) {
+    // One finished meanwhile: the next minute's sweep ends the rest, and none is announced wrongly.
+    if (isRefusal(error) && error.code === 'core.job.lost') return
+    throw error
+  }
   for (const j of spent) log.error('core.jobs.died', { jobId: j.id, job: j.name, error: 'Stopped without finishing on every attempt' })
 }
 
