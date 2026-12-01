@@ -864,6 +864,7 @@
   "bar.tabs.new.open-and-add": "Open and add {total}",
   "bar.tabs.added": "Added to the tab for {name}. It now owes {total}.",
   "bar.tabs.opened": "Tab opened for {name}.",
+  "bar.tabs.settle-only-help": "Bar tabs are switched off. Settle the tabs still open here; nothing more can go on them.",
   "bar.desk.stock.low": "Low",
   "bar.desk.stock.out": "Out",
   "bar.screens.sale.take-off.verb": "Take off",
