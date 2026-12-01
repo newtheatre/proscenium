@@ -56,10 +56,13 @@ async function prepare(contestId: string, options: { recount?: boolean } = {}): 
 
 interface CountRow { id: string, methodVersion: string, ballotDigest: string, outcome: string }
 
-async function latestCount(contestId: string): Promise<CountRow | null> {
-  return first<CountRow>(`SELECT id, method_version AS methodVersion, ballot_digest AS ballotDigest, outcome FROM elections_counts c
-    WHERE contest_id = ? AND NOT EXISTS (SELECT 1 FROM elections_counts r WHERE r.recount_of = c.id) ORDER BY created_at DESC, id DESC LIMIT 1`, contestId)
+/** A contest's latest count, the newest that no recount has replaced, read as the given columns. */
+export function latestCountOf<T>(contestId: string, columns: string): Promise<T | null> {
+  return first<T>(`SELECT ${columns} FROM elections_counts c WHERE contest_id = ?
+    AND NOT EXISTS (SELECT 1 FROM elections_counts r WHERE r.recount_of = c.id) ORDER BY created_at DESC, id DESC LIMIT 1`, contestId)
 }
+
+const latestCount = (contestId: string) => latestCountOf<CountRow>(contestId, 'id, method_version AS methodVersion, ballot_digest AS ballotDigest, outcome')
 
 type Counted = { countId: string, outcome: CountOutcome } | { tieNeeded: NonNullable<CountResult['tieNeeded']> }
 
@@ -128,8 +131,7 @@ export async function resolveTie(unit: UnitView, actor: Actor, contestId: string
 
 /** The latest count of a contest for its officials, with the options' ballot names. */
 export async function countView(contestId: string): Promise<Record<string, unknown> | null> {
-  const row = await first<Record<string, string | number | null>>(`SELECT id, method, method_version AS methodVersion, ballots, blank, invalid, quota, stages, outcome, created_at AS countedAt
-    FROM elections_counts c WHERE contest_id = ? AND NOT EXISTS (SELECT 1 FROM elections_counts r WHERE r.recount_of = c.id) ORDER BY created_at DESC, id DESC LIMIT 1`, contestId)
+  const row = await latestCountOf<Record<string, string | number | null>>(contestId, 'id, method, method_version AS methodVersion, ballots, blank, invalid, quota, stages, outcome, created_at AS countedAt')
   if (!row) return null
   const names = await all<{ id: string, ballotName: string }>('SELECT id, ballot_name AS ballotName FROM elections_nominations WHERE contest_id = ?', contestId)
   return { ...row, stages: JSON.parse(row.stages as string), outcome: JSON.parse(row.outcome as string), names: Object.fromEntries(names.map(n => [n.id, n.ballotName])) }
