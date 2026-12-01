@@ -18,6 +18,16 @@ export default {
     { key: 'rights', label: 'programme-planning.forms.make-entry.rights', types: ['yesno'] },
     { key: 'needs', label: 'programme-planning.forms.make-entry.needs', types: ['choice.multiple'] },
     { key: 'slots', label: 'programme-planning.forms.make-entry.slots', types: ['record'] },
+    { key: 'collections', label: 'programme-planning.forms.make-entry.collections', types: ['record'] },
+    {
+      key: 'windows',
+      label: 'programme-planning.forms.make-entry.windows',
+      fields: [
+        { key: 'kind', label: 'programme-planning.forms.make-entry.window-kind', types: ['choice.single', 'choice.dropdown'] },
+        { key: 'from', label: 'programme-planning.forms.make-entry.window-from', required: true, types: ['datetime'] },
+        { key: 'to', label: 'programme-planning.forms.make-entry.window-to', required: true, types: ['datetime'] },
+      ],
+    },
   ],
 
   async preview(call: Omit<CallAnswers, 'runId'>) {

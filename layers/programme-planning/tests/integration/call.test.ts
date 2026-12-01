@@ -72,6 +72,36 @@ describe('the call', () => {
     expect(await needsOf(entry.id)).toEqual([{ slug: 'blackout', level: 'required' }, { slug: 'piano', level: 'required' }])
   })
 
+  it('keeps the times a proposer can and cannot play, and the collections asked for that the season allows (PP-09)', async () => {
+    const { id: seasonId } = await season()
+    const collection = async (state: string, ofSeason: string | null) => {
+      const id = newId('cln')
+      await rows('INSERT INTO core_collections (id, slug, name, colour, season_id, state, sort, created_at) VALUES (?, ?, ?, \'#336699\', ?, ?, 0, 0)', id, id, `Strand ${id}`, ofSeason, state)
+      return id
+    }
+    const [strand, anySeason, elsewhere] = [await collection('published', seasonId), await collection('published', null), await collection('published', (await season()).id)]
+    const at = await attached(seasonId)
+    const windows = [
+      { 'window-kind': 'cannot', 'window-from': '2027-02-03T00:00', 'window-to': '2027-02-05T00:00' },
+      { 'window-kind': 'can', 'window-from': '2027-02-01T18:00', 'window-to': '2027-02-01T23:00' },
+      { 'window-kind': 'can', 'window-from': '2027-02-09T18:00', 'window-to': '2027-02-09T17:00' },
+    ]
+    const responseId = await proposed(at, proposer, { windows, collections: [strand, elsewhere, anySeason] })
+    const entry = await entryOf(responseId)
+    expect(await rows('SELECT kind, starts_at, ends_at FROM programme_planning_entry_windows WHERE entry_id = ? ORDER BY starts_at', entry.id)).toEqual([
+      { kind: 'can', starts_at: Date.UTC(2027, 1, 1, 18), ends_at: Date.UTC(2027, 1, 1, 23) },
+      { kind: 'cannot', starts_at: Date.UTC(2027, 1, 3), ends_at: Date.UTC(2027, 1, 5) },
+    ])
+    const kept = JSON.parse((await rows<{ ids: string }>('SELECT collection_ids AS ids FROM programme_planning_entries WHERE id = ?', entry.id))[0]!.ids) as string[]
+    expect(kept.sort()).toEqual([strand, anySeason].sort())
+
+    expect((await move(at.formId, responseId, 'return')).status).toBe(200)
+    expect((await forms('PUT', `/api/forms/mine/${responseId}`, { answers: { ...answers, windows: [windows[1]] } }, proposer)).status).toBe(200)
+    await deliver()
+    expect(await rows('SELECT kind FROM programme_planning_entry_windows WHERE entry_id = ?', entry.id)).toEqual([{ kind: 'can' }])
+    expect(await rows('SELECT collection_ids AS ids FROM programme_planning_entries WHERE id = ?', entry.id)).toEqual([{ ids: '[]' }])
+  })
+
   it('updates a candidate from changes sent back, and leaves one the programmer has decided', async () => {
     const { id: seasonId, slug } = await season()
     const planId = await started(slug)

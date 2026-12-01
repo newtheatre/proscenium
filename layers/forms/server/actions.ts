@@ -8,7 +8,7 @@ import type { ActionUse, Definition, Transition } from '../shared/engine'
 import { questionsOf } from '../shared/engine'
 import { getVersion } from './versions'
 import type { ActionAnswer, ActionPreview, OutcomeAction } from './points/outcome-action'
-import { getResponse, readAnswers, words, type ResponseRow } from './responses'
+import { getResponse, readAnswers, words, type ResponseRow, type StoredAnswer } from './responses'
 
 export async function actions(): Promise<OutcomeAction[]> {
   return (await usePoint<OutcomeAction>('forms.outcome-action')).map(c => c.value).filter(a => !!a?.key)
@@ -16,7 +16,8 @@ export async function actions(): Promise<OutcomeAction[]> {
 
 /** The actions as the builder and the publish check need them: what each asks for, and nothing that runs. */
 export async function actionList() {
-  return (await actions()).map(a => ({ key: a.key, label: a.label, slot: a.slot ?? null, inputs: a.inputs.map(i => ({ key: i.key, label: i.label, required: !!i.required, ...(i.types ? { types: i.types } : {}) })) }))
+  const shape = (i: { key: string, label: string, required?: boolean, types?: string[] }) => ({ key: i.key, label: i.label, required: !!i.required, ...(i.types ? { types: i.types } : {}) })
+  return (await actions()).map(a => ({ key: a.key, label: a.label, slot: a.slot ?? null, inputs: a.inputs.map(i => ({ ...shape(i), ...(i.fields ? { fields: i.fields.map(shape) } : {}) })) }))
 }
 
 /** Writes a run for each action on a move, and queues it, in the move's own unit. */
@@ -41,14 +42,29 @@ function finish(unit: UnitView, run: Pick<RunRow, 'id' | 'responseId' | 'formId'
   unit.audit({ action: 'update', record: ['forms.response', run.responseId], detail: { formId: run.formId, [state === 'done' ? 'ran' : 'skipped']: run.actionKey } })
 }
 
-/** The answers a run's map names, as the response stood at the revision the move was made on. */
+const given = (a: StoredAnswer | undefined): a is StoredAnswer => !!a && !a.restricted && a.value !== null && a.value !== undefined && a.value !== ''
+
+/** The answers a run's map names, as the response stood at the revision the move was made on. A field is mapped as `<input>.<field>`. */
 async function inputsOf(def: Definition, run: { responseId: string, map: string, revision: number }): Promise<Record<string, ActionAnswer | undefined>> {
-  const types = new Map(questionsOf(def).map(({ question }) => [question.id, question.type]))
+  const questions = questionsOf(def)
+  const types = new Map(questions.map(({ question }) => [question.id, question.type]))
   const stored = (await readAnswers([run.responseId], types, false, run.revision)).get(run.responseId) ?? []
+  const map = Object.entries(JSON.parse(run.map) as Record<string, string>)
+  const answer = (questionId: string, index: number): ActionAnswer | undefined => {
+    const found = stored.find(a => a.questionId === questionId && a.repeatIndex === index)
+    return given(found) ? { value: found.value, text: words(found, types.get(questionId)) } : undefined
+  }
   const out: Record<string, ActionAnswer | undefined> = {}
-  for (const [key, questionId] of Object.entries(JSON.parse(run.map) as Record<string, string>)) {
-    const answer = stored.find(a => a.questionId === questionId && a.repeatIndex === 0 && !a.restricted)
-    if (answer && answer.value !== null && answer.value !== undefined && answer.value !== '') out[key] = { value: answer.value, text: words(answer, types.get(questionId)) }
+  for (const [key, id] of map.filter(([key]) => !key.includes('.'))) {
+    const fields = map.filter(([k]) => k.startsWith(`${key}.`)).map(([k, q]) => [k.slice(key.length + 1), q] as const)
+      .filter(([, q]) => questions.some(x => x.question.id === q && x.group?.id === id))
+    if (!questions.some(x => x.group?.id === id)) {
+      out[key] = answer(id, 0)
+      continue
+    }
+    const indexes = [...new Set(stored.filter(a => fields.some(([, q]) => q === a.questionId)).map(a => a.repeatIndex))].sort((a, b) => a - b)
+    const entries = indexes.map(i => Object.fromEntries(fields.map(([field, q]) => [field, answer(q, i)]))).filter(e => Object.values(e).some(Boolean))
+    if (entries.length) out[key] = { value: null, text: entries.map(e => Object.values(e).filter(Boolean).map(a => a!.text).join(', ')).join('; '), entries }
   }
   return out
 }

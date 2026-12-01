@@ -139,3 +139,9 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 ## Search (30 November 2026)
 
 - **Sources.** Two `core.search-source` entries, console only, as part 5: claims by number or title, never a draft, for holders of `budgets.claim.view-all`; and budgets by name, under `budgets.budget.view`. Each answers up to 20 ids, newest first.
+
+## Awards follow a company merge: Companies G5 (1 December 2026)
+
+- **Merging.** Budgets listens to `companies.company.merged`. A merge moves every award whose `company_id` is the merged-away company to the company kept, and records each award it moved in `budgets_company_moves` (merge id, award id); a second delivery moves nothing more. Claims against an award follow, since their payee is read from the award.
+- **Undoing.** The undo moves back exactly the awards that merge moved, so an award offered to the kept company since stays there, and the moves are deleted. Both are audited on the company kept.
+

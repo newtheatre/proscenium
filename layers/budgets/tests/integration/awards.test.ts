@@ -36,6 +36,7 @@ import receiptsPost from '../../server/api/budgets/claims/[id]/items/[itemId]/re
 import submitPost from '../../server/api/budgets/claims/[id]/submit.post'
 import claimApprovePost from '../../server/api/budgets/claims/[id]/approve.post'
 import settlementsGet from '../../../companies/server/api/companies/engagements/[id]/settlements.get'
+import companyMerged from '../../server/listeners/company-merged'
 
 const handle = server({
   'POST /api/budgets/budgets': budgetsPost,
@@ -392,5 +393,33 @@ describe('BC-39: the company\'s contacts answer an offer', () => {
       const { awardId: lump } = await acceptedAward({ paidAs: 'lump-sum' })
       expect((await req('POST', `/api/budgets/funding/${lump}/claims`, { title: 'Twice' }, contact)).body.code).toBe('budgets.award.wrong-state')
     })
+  })
+})
+
+describe('a company merge (Companies G5)', () => {
+  const merged = (mergeId: string, from: string, to: string, undone: boolean) => inContext(async () => {
+    const unit = createUnit()
+    await companyMerged({ name: 'companies.company.merged', payload: { mergeId, survivorId: to, mergedId: from, undone } } as never, unit.view())
+    await unit.commit()
+  })
+  const companyOf = async (id: string) => (await rows<{ company_id: string }>('SELECT company_id FROM budgets_awards WHERE id = ?', id))[0]!.company_id
+
+  it('moves the merged company\'s awards to the company kept, and its undo moves back exactly those', async () => {
+    const duplicate = newId('com')
+    await rows('INSERT INTO companies_companies (id, name, created_at, updated_at) VALUES (?, ?, 0, 0)', duplicate, 'Lantern Theatre Co')
+    const { lineId } = await approvedBudget()
+    const { awardId: moved } = await ok('POST', '/api/budgets/awards', fields(lineId, { companyId: duplicate }), manager)
+    const { awardId: stays } = await ok('POST', '/api/budgets/awards', fields(lineId), manager)
+    await merged('cpm_awards', duplicate, company, false)
+    expect(await rows("SELECT 1 FROM core_audit WHERE record_id = ? AND detail LIKE '%cpm_awards%'", company)).toHaveLength(1)
+    // Delivered twice, it moves nothing more.
+    await merged('cpm_awards', duplicate, company, false)
+    expect(await companyOf(moved)).toBe(company)
+    expect(await companyOf(stays)).toBe(company)
+    expect((await ok('GET', `/api/budgets/awards/${moved}`, undefined, manager)).award.companyName).toBe('Lantern Theatre Company')
+
+    await merged('cpm_awards', duplicate, company, true)
+    expect(await companyOf(moved)).toBe(duplicate)
+    expect(await companyOf(stays)).toBe(company)
   })
 })

@@ -1,6 +1,6 @@
 // The locations tree drawn as a list: each location after its parent, indented by depth, with its
 // full path ("Costume store › Rail 3") for pickers.
-import type { Location } from '../../shared/setup'
+import { LOCATION_DEPTH, type Location } from '../../shared/setup'
 
 type Place = Pick<Location, 'id' | 'name' | 'parentId'>
 export interface TreeRow<L extends Place = Location> { location: L, depth: number, path: string }
@@ -34,4 +34,20 @@ export function insideOf(locations: Place[], id: string): Set<string> {
     }
   }
   return found
+}
+
+export type Drop = { parentId: string | null } | { refused: 'inside' | 'too-deep' | 'unchanged' }
+
+// INV-07: a location dragged onto another goes inside it, or onto the top level with null; the
+// server checks the same rules (I5), this only says so before asking.
+export function dropInto(locations: Place[], id: string, target: string | null): Drop {
+  const moving = locations.find(l => l.id === id)
+  if (!moving || moving.parentId === target) return { refused: 'unchanged' }
+  const inside = insideOf(locations, id)
+  if (target && inside.has(target)) return { refused: 'inside' }
+  const rows = locationTree(locations)
+  const depthOf = (lid: string) => rows.find(r => r.location.id === lid)?.depth ?? 1
+  const levels = Math.max(...[...inside].map(depthOf)) - depthOf(id) + 1
+  const landing = target ? depthOf(target) + 1 : 1
+  return landing + levels - 1 > LOCATION_DEPTH ? { refused: 'too-deep' } : { parentId: target }
 }
