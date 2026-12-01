@@ -26,6 +26,13 @@ export async function getRefund(id: string): Promise<RefundRow | null> {
   return first<RefundRow>('SELECT * FROM payments_refunds WHERE id = ?', id)
 }
 
+/** The succeeded attempt to refund: the one named, or the first with room once waiting requests are counted. */
+async function attemptFor(intentId: string, input: RefundRequest) {
+  const attempts = await all<AttemptRow & { refunded_minor: number, answered_at: number | null }>("SELECT * FROM payments_attempts WHERE intent_id = ? AND state = 'succeeded' ORDER BY started_at", intentId)
+  for (const a of attempts) a.refunded_minor += await waitingOn('attempt_id', a.id)
+  return input.attemptId ? attempts.find(a => a.id === input.attemptId) : attempts.find(a => a.amount_minor - a.refunded_minor >= input.amountMinor)
+}
+
 /** What refunds waiting for approval hold of a part or an attempt. */
 async function waitingOn(column: 'part_id' | 'attempt_id', id: string): Promise<number> {
   return (await first<{ n: number }>(`SELECT coalesce(sum(amount_minor), 0) AS n FROM payments_refunds WHERE ${column} = ? AND state = 'requested'`, id))!.n
@@ -76,9 +83,7 @@ export async function requestRefund(unit: UnitView, input: RefundRequest): Promi
   // A request holds its money from the moment it is made, so two cannot ask for the same money.
   const partLeft = part.amount_minor - part.refunded_minor - await waitingOn('part_id', part.id)
   if (input.amountMinor > partLeft) throw new Refusal('payments.refund.too-much', `At most ${partLeft} of this part can be refunded.`, { status: 422, fields: { amountMinor: 'payments.refund.too-much' } })
-  const attempts = await all<AttemptRow & { refunded_minor: number, answered_at: number | null }>("SELECT * FROM payments_attempts WHERE intent_id = ? AND state = 'succeeded' ORDER BY started_at", intent.id)
-  for (const a of attempts) a.refunded_minor += await waitingOn('attempt_id', a.id)
-  const attempt = input.attemptId ? attempts.find(a => a.id === input.attemptId) : attempts.find(a => a.amount_minor - a.refunded_minor >= input.amountMinor)
+  const attempt = await attemptFor(intent.id, input)
   if (!attempt) throw new Refusal('payments.refund.no-payment', 'No payment for this has enough left to refund that amount.', { status: 422 })
   if (input.requestedBy) {
     const window = await useSetting('payments.refunds.window') as number
