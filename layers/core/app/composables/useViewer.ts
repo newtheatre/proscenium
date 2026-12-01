@@ -10,6 +10,8 @@ export interface Viewer {
   navigation: (NavItem & { shell: ShellName })[]
   /** Something the person holds needs a stronger sign-in: two-step to set up, or their passkey to use. */
   strongerSignIn?: 'set-up' | 'confirm'
+  /** The shift the person is on now (UI-05): a translation key and values, its end, and its part of Tonight. */
+  onShift?: { performanceId: string, label: string, params?: Record<string, string>, until: number, to: string }
 }
 
 const ANONYMOUS: Viewer = { signedIn: false, sides: ['audience'], navigation: [] }

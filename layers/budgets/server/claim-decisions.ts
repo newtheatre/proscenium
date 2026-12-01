@@ -8,7 +8,7 @@ import { accountLabel, holdersOf, notify } from '#modules/core'
 import { postEntries, reversePosting, type EntryInput } from '#modules/finance'
 import { budgetLines, requireBudget, requireLine } from './budgets'
 import { budgetsOf, changed, COLUMNS, heldBudgets, isClaimant, itemsOf, logEvent, marksOf, type Claim, type Item } from './claims'
-import { pendingOn } from './pending'
+import { coverOf, pendingOn } from './pending'
 import { formatMoney } from './money'
 import { approvedVat } from './claim-vat'
 
@@ -57,12 +57,13 @@ async function overByLine(claim: Claim, decided: { lineId: string, amountMinor: 
     const { lines } = await budgetLines(budget)
     const own = await pendingOn(budgetId)
     const others = await pendingOn(budgetId, claim.id)
+    const covered = await coverOf(claim.id)
     for (const line of lines) {
       const asked = byLine.get(line.id)
       if (asked === undefined) continue
-      // The line's remaining already counts this claim as pending; take it back out before adding what is approved.
+      // Remaining counts this claim as pending and its request as committed: approving spends both.
       const ownPending = (own.get(line.id) ?? 0) - (others.get(line.id) ?? 0)
-      const left = line.figures.remainingMinor + ownPending
+      const left = line.figures.remainingMinor + ownPending + Math.min(asked, covered.get(line.id) ?? 0)
       if (asked > left) over.set(line.id, asked - Math.max(0, left))
     }
   }

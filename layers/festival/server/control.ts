@@ -1,6 +1,6 @@
 // Festival control (L1, FE-22, AT-1 to AT-4): every shown column at once, with what is on, inside
 // against capacity from other modules' door counts, and what starts next. Nothing here writes.
-import { all, first, localDate, nowMs, usePoint, useSetting } from '#kit'
+import { all, first, localDate, log, nowMs, usePoint, useSetting } from '#kit'
 import { capacityOf, dayRule, operatingDayAt } from '#modules/core'
 import { festivalById, seasonById } from './festivals'
 import { columnsShown } from './timetable'
@@ -48,13 +48,16 @@ async function itemsOn(f: Chosen, day: string): Promise<Map<string, TileItem[]>>
   return by
 }
 
-/** AT-1: inside, summed over every contributor, for each performance; a failing contributor adds nothing. */
-async function insideOf(sources: readonly Headcount[], ids: readonly string[]): Promise<Map<string, number>> {
+/** AT-1: inside, summed over every contributor, for each performance; a failing contributor adds nothing and is logged. */
+async function insideOf(sources: readonly { id: string, value: Headcount }[], ids: readonly string[]): Promise<Map<string, number>> {
   const inside = new Map<string, number>()
   for (let i = 0; i < ids.length; i += CHUNK) {
     const chunk = ids.slice(i, i + CHUNK)
     for (const source of sources) {
-      const counts = await source.counts(chunk).catch(() => ({}) as Awaited<ReturnType<Headcount['counts']>>)
+      const counts = await source.value.counts(chunk).catch((error: unknown) => {
+        log.warn('festival.headcount-failed', { contributor: source.id, error: error instanceof Error ? error.message : String(error) })
+        return {} as Awaited<ReturnType<Headcount['counts']>>
+      })
       for (const [id, figures] of Object.entries(counts)) inside.set(id, (inside.get(id) ?? 0) + figures.inside)
     }
   }
@@ -88,7 +91,7 @@ export async function controlOf(id: string): Promise<ControlView> {
   const base = { readAt: at, refreshMs: Number(refresh) * SECOND, warnAt: Number(warnAt) }
   const f = await chosen(id, today)
   const day = f ? await dayFrom(f, today) : null
-  const sources = (await usePoint<Headcount>('festival.headcount')).map(c => c.value)
+  const sources = await usePoint<Headcount>('festival.headcount')
   if (!f || !day) return { ...base, festival: f && { id: f.id, name: f.name, slug: f.slug }, day: null, running: false, counting: sources.length > 0, tiles: [] }
   const [columns, items] = await Promise.all([columnsShown(f.id), itemsOn(f, day)])
   const onNow = [...items.values()].flat().filter(i => isOnAt(i, at)).map(i => i.id)

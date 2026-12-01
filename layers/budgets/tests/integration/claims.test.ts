@@ -316,6 +316,27 @@ describe('a claim fulfils its request (BC-27), and the marks (BC-28)', () => {
     expect(await rows('SELECT state, fulfilled_minor FROM budgets_spending_requests WHERE id = ?', requestId)).toEqual([{ state: 'fulfilled', fulfilled_minor: 1_000 }])
   })
 
+  it('counts a request\'s money once, so a claim spending it is not over budget', async () => {
+    const { budgetId, lineId, holder } = await approvedBudget()
+    const claimant = await member()
+    const { requestId } = await ok('POST', '/api/budgets/requests', { lineId, amountMinor: 6_000, description: 'Timber' }, claimant)
+    await ok('POST', `/api/budgets/requests/${requestId}/approve`, {}, holder)
+    const { claimId, itemIds } = await claimWith(claimant, [item(lineId, 6_000)], { requestId })
+    expect(await figures(budgetId, lineId)).toMatchObject({ committedMinor: 6_000, pendingMinor: 0, remainingMinor: 4_000, over: false })
+    expect((await view(claimId, holder)).review.overMinor).toBe(0)
+    await ok('POST', `/api/budgets/claims/${claimId}/approve`, { version: (await view(claimId, holder)).claim.version, items: whole(itemIds, lineId, [6_000]) }, holder)
+    expect(await figures(budgetId, lineId)).toMatchObject({ committedMinor: 0, actualMinor: 6_000, remainingMinor: 4_000 })
+  })
+
+  it('counts only what a request does not cover as pending', async () => {
+    const { budgetId, lineId, holder } = await approvedBudget()
+    const claimant = await member()
+    const { requestId } = await ok('POST', '/api/budgets/requests', { lineId, amountMinor: 3_000, description: 'Paint' }, claimant)
+    await ok('POST', `/api/budgets/requests/${requestId}/approve`, {}, holder)
+    await claimWith(claimant, [item(lineId, 5_000)], { requestId })
+    expect(await figures(budgetId, lineId)).toMatchObject({ committedMinor: 3_000, pendingMinor: 2_000, remainingMinor: 5_000 })
+  })
+
   it('marks old items late and a large claim with no request "not asked first"; neither is refused', async () => {
     const { lineId, holder } = await approvedBudget()
     await inContext(async () => {

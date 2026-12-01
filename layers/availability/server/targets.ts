@@ -6,7 +6,7 @@ import { instantOfLocal } from '#kit/clock'
 import { addDays, clockOf, DAY_MINUTES } from '../shared/grid'
 import type { OpenTargetInput } from './inputs'
 import { peopleOf } from './find'
-import { decidedSlot } from './polls'
+import { decidedSlot, ONE_OUTCOME } from './polls'
 import type { AvailabilityTarget, TargetSlot } from './points/target'
 
 async function targets(): Promise<{ id: string, value: AvailabilityTarget }[]> {
@@ -45,7 +45,7 @@ export async function openTarget(unit: UnitView, actor: Actor, targetId: string,
   if (!await target.value.offered(actor, slot)) refuse('core.access.denied', 'You cannot make one of these for this group.', { status: 403 })
   const { ref, link } = await target.value.open(unit, actor, slot)
   if ('findId' in input) {
-    unit.add(sql`UPDATE availability_finds SET target_id = ${targetId}, outcome_ref = ${`${ref[0]}:${ref[1]}`}, updated_at = ${nowMs()} WHERE id = ${input.findId}`)
+    unit.add(sql`UPDATE availability_finds SET target_id = ${targetId}, outcome_ref = ${`${ref[0]}:${ref[1]}`}, updated_at = ${nowMs()} WHERE id = ${input.findId} AND outcome_ref IS NULL`).expect(1, ONE_OUTCOME)
     unit.audit({ action: 'update', record: ['availability.find', input.findId], detail: { target: targetId } })
   }
   return { link }

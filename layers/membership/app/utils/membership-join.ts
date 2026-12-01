@@ -21,11 +21,6 @@ export interface OfferedScheme {
   applicationForm?: boolean
 }
 
-/** A fee in the theatre's way of writing money. */
-export function membershipMoney(fee: MembershipFee): string {
-  return new Intl.NumberFormat('en-GB', { style: 'currency', currency: fee.currency }).format(fee.amountMinor / 100) // not-policy: minor units to units
-}
-
 /** The words a scheme's terms are written with, already translated. */
 export interface TermsWords { money: (fee: MembershipFee) => string, free: string, noEnd: string }
 

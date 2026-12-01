@@ -12,3 +12,9 @@ What was built differs from, or adds to, the parts above in the ways listed here
 
 - **A flag on the duty.** `front_of_house_duties.sells_alcohol` (migration `front-of-house-alcohol-duty`), set by "This duty sells alcohol" on the duty form and sent as `sellsAlcohol`. Existing duties start unmarked.
 - **On the rota.** For the same viewers as FH-56, an under 18 on a shift of such a duty carries `alcohol: true`, shown as "Duty sells alcohol". It never blocks: Licensing Act 2003, s153, allows an under 18 to sell alcohol when each sale is approved, and the bar's banner (BAR-62) reminds them of that at the till.
+
+## The on-shift bar (FH-18, UI-05, 1 December 2026)
+
+- **The contribution.** `core.on-shift-bar` from `server/contributions/core.on-shift-bar/on-shift.ts` reads the same `onShift()` as the `front-of-house.on-shift` fact, so the bar shows exactly while the fact holds: "You're on shift: {duty} for {title}, called for {call}" (call time in the theatre's zone), with "Open Tonight" to `/live/front-of-house/<performance>`, until just after the window closes.
+- **Core's part.** The viewer description carries the first contribution's bar as `onShift`; `OnShiftBar` draws it above the header in the public and members' layouts and asks for the viewer again when `until` passes, so the bar and Tonight in the account menu go together. Sign-in with no page to return to lands on that address.
+- **Tests.** `tests/integration/on-shift-bar.test.ts`: absent one minute before the window, present inside it, absent one minute after, each agreeing with the fact; absent for someone with standing abilities and no shift, and for a visitor.
