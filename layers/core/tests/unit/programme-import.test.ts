@@ -62,6 +62,37 @@ describe('reading a spreadsheet', () => {
   })
 })
 
+describe('a festival\'s own spreadsheet and schedule', () => {
+  it('reads a Venue column as the room and a duration in minutes where there is no end', () => {
+    const { items, refused } = readSheet([
+      ['reference', 'title', 'venue', 'date', 'starts', 'duration_minutes'],
+      ['A1', 'Kathak solo', 'Main Stage', '2027-06-12', '19:50', '8'],
+      ['A2', 'Playathon', 'Main Stage', '2027-06-12', '10:00', '480'],
+      ['A3', 'No length', 'Main Stage', '2027-06-12', '11:00', ''],
+    ], LONDON, 'imp_d')
+    expect(items.map(i => [i.room, (i.endsAt - i.startsAt) / 60_000])).toEqual([['Main Stage', 8], ['Main Stage', 480]])
+    expect(refused).toEqual([{ line: 4, reason: 'bad-time' }])
+  })
+
+  it('takes a duration written as hours and minutes, and prefers an end where both are given', () => {
+    const { items } = readSheet([
+      ['Title', 'Date', 'Start', 'End', 'Duration', 'Room'],
+      ['Long', '2027-06-12', '10:00', '', '1:30', 'Studio'],
+      ['Ended', '2027-06-12', '12:00', '13:00', '15', 'Studio'],
+    ], LONDON, 'imp_e')
+    expect(items.map(i => (i.endsAt - i.startsAt) / 60_000)).toEqual([90, 60])
+  })
+
+  it('reads a pretalx duration that carries seconds', () => {
+    const json = { schedule: { conference: { acronym: 'fest27', days: [{ rooms: { 'Hall A': [
+      { code: 'SECS01', title: 'Workshop', date: '2027-06-01T12:00:00+01:00', duration: '01:30:00', room: 'Hall A' },
+    ] } }] } } }
+    const { items, refused } = readPretalx(json)
+    expect(refused).toEqual([])
+    expect(items[0]!.endsAt - items[0]!.startsAt).toBe(90 * 60_000)
+  })
+})
+
 describe('reading a pretalx schedule', () => {
   it('reads each session as one production with one date, with its speakers\' public names and nothing else', () => {
     const json = { schedule: { conference: { acronym: 'fest27', days: [{ rooms: { 'Hall A': [
