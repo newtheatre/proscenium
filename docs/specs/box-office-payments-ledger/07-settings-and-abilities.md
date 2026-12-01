@@ -65,7 +65,7 @@ On saving, a fresh sign-in follows the setting and not the ability, so each sett
 
 When scanning opens is not a setting here: it is the core's `doors_at` for the performance, which the core defaults from its own setting.
 
-**Rules across settings.** `baskets.hold-for` and `baskets.pay-within` are independent; neither limits the other. Two rules are checked when a setting is saved. `waiting-list.offer-for` must be shorter than `waiting-list.stop-before` plus `sales.close-before`, or an offer could outlive the sale. `checkout.payment-timing` may be `pay-now` or `buyer-chooses` only while an online provider is connected.
+**Rules across settings.** `baskets.hold-for` and `baskets.pay-within` are independent; neither limits the other. Two rules are checked when a setting is saved. `waiting-list.offer-for` must be no longer than `waiting-list.stop-before` plus `sales.close-before`, or an offer could outlive the sale (as built: "shorter than" would refuse the defaults, two hours and two hours plus nothing, so equal is allowed). `checkout.payment-timing` may be `pay-now` or `buyer-chooses` only while an online provider is connected.
 
 ## Settings: payments
 

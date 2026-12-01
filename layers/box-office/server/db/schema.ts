@@ -884,4 +884,44 @@ export const exchanges = defineTable('box_office_exchanges', {
   ],
 })
 
-export const tables = { performanceSales, bands, ticketTypes, ticketPresets, spaceTicketPresets, seatingLayouts, runLayouts, passTypes, passShows, passPrices, passes, passRedemptions, passCovers, prices, pools, orders, holds, claims, orderLines, tickets, scans, headcountTaps, cancellations, compRequests, exchanges }
+/**
+ * A place on the waiting list for a sold-out performance (BO-60, BO-61; part 2, "Box office: waiting
+ * list"): only an address and a party size, so no account. Seats that come back are offered in
+ * queue order, held under a waiting-list hold until the offer is taken or lapses.
+ */
+export const waitlistEntries = defineTable('box_office_waitlist_entries', {
+  id: col.id(),
+  performanceId: col.internal(text('performance_id').notNull()),
+  // Null means any part of the house.
+  bandId: col.ref('box_office_bands', { nullable: true }),
+  partySize: col.internal(integer('party_size').notNull()),
+  contactEmail: col.email('contact_email').notNull(),
+  state: col.internal(text('state', { enum: ['waiting', 'offered', 'accepted', 'lapsed', 'left', 'closed'] }).notNull().default('waiting')),
+  offerHoldId: col.ref('box_office_holds', { nullable: true }),
+  offerTokenHash: col.internal(text('offer_token_hash')),
+  offerExpiresAt: col.timestamp('offer_expires_at'),
+  // Opens the link in the joining email that takes the place off the list.
+  leaveTokenHash: col.internal(text('leave_token_hash').notNull()),
+  joinedAt: col.timestamp('joined_at').notNull(),
+  createdAt: col.createdAt(),
+  updatedAt: col.updatedAt(),
+}, {
+  id: 'wle',
+  realm: 'audience',
+  subject: { email: 'contact_email' },
+  onErasure: 'delete-row',
+  retention: 'box-office.retention.waiting-list',
+  extra: t => [
+    index('box_office_waitlist_entries_queue').on(t.performanceId, t.state, t.joinedAt),
+    index('box_office_waitlist_entries_email').on(t.contactEmail),
+    uniqueIndex('box_office_waitlist_entries_offer').on(t.offerTokenHash).where(sql`offer_token_hash IS NOT NULL`),
+    uniqueIndex('box_office_waitlist_entries_leave').on(t.leaveTokenHash),
+    // One place in the queue for an address at a performance.
+    uniqueIndex('box_office_waitlist_entries_once').on(t.performanceId, t.contactEmail).where(sql`state IN ('waiting', 'offered')`),
+    check('box_office_waitlist_entries_state', sql`${t.state} IN ('waiting', 'offered', 'accepted', 'lapsed', 'left', 'closed')`),
+    check('box_office_waitlist_entries_party', sql`${t.partySize} > 0`),
+    check('box_office_waitlist_entries_offered', sql`${t.state} <> 'offered' OR (${t.offerHoldId} IS NOT NULL AND ${t.offerTokenHash} IS NOT NULL AND ${t.offerExpiresAt} IS NOT NULL)`),
+  ],
+})
+
+export const tables = { performanceSales, bands, ticketTypes, ticketPresets, spaceTicketPresets, seatingLayouts, runLayouts, passTypes, passShows, passPrices, passes, passRedemptions, passCovers, prices, pools, orders, holds, claims, orderLines, tickets, scans, headcountTaps, cancellations, compRequests, exchanges, waitlistEntries }
