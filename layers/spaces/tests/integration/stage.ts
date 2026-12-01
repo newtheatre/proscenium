@@ -1,9 +1,9 @@
 // Shared set-up for the room booking tests: the module on, a venue with a space, bookables and
 // purposes written as setup would, and a way to try a write and see what it answered.
 import { expect } from 'vitest'
-import { changeSetting, createUnit, isRefusal, newId, setClock, type UnitView } from '#kit'
+import { changeSetting, createUnit, isRefusal, newId, setAccessProvider, setClock, type UnitView } from '#kit'
 import { resetRateLimits } from '#kit/ratelimit'
-import { call, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
+import { call, inContext, person, rows, server, setModule, testAccess } from '../../../../tests/integration/helpers'
 import createProduction from '../../../core/server/api/core/productions/index.post'
 import addPerformance from '../../../core/server/api/core/productions/[id]/performances/index.post'
 import schedulePerformance from '../../../core/server/api/core/performances/[id]/schedule.post'
@@ -87,3 +87,24 @@ export async function attempt(write: (unit: UnitView) => unknown | Promise<unkno
 
 export const booking = (id: string): Promise<Booking> => inContext(async () => (await getBooking(id))!)
 export const member = () => newId('acc')
+
+// holdersOf asks the access provider for each candidate's grants: these accounts hold booking.decide.
+const deciders = new Set<string>()
+
+/** Lets holdersOf find the accounts realDecider makes; undo with setAccessProvider(testAccess). */
+export function withRealDeciders(): void {
+  setAccessProvider({ ...testAccess, grants: async actor => (actor.accountId && deciders.has(actor.accountId) ? [{ ability: 'spaces.booking.decide', via: 'role' }] : actor.grants ?? []) as never })
+}
+
+/** A real account holding spaces.booking.decide site-wide, so holdersOf finds it. */
+export async function realDecider(): Promise<string> {
+  const accountId = newId('acc')
+  const roleId = newId('rol')
+  const now = NOV_24 - 60_000
+  await rows('INSERT INTO core_accounts (id, name, origin, created_at, first_signed_in_at) VALUES (?, \'Dee Decider\', \'self\', ?, ?)', accountId, now, now)
+  await rows('INSERT INTO core_roles (id, key, name, fixed, opens_members_area, needs_managed_identity, expiry_rule, created_at) VALUES (?, ?, \'Rooms\', 0, 1, 0, \'none\', ?)', roleId, `rooms-${roleId.slice(-8)}`, now)
+  await rows('INSERT INTO core_role_abilities (role_id, ability) VALUES (?, \'spaces.booking.decide\')', roleId)
+  await rows('INSERT INTO core_grants (id, account_id, role_id, scope, starts_at, granted_by, granted_at) VALUES (?, ?, ?, \'site\', ?, \'acc_testgranter\', ?)', newId('gra'), accountId, roleId, now - 1000, now - 1000)
+  deciders.add(accountId)
+  return accountId
+}

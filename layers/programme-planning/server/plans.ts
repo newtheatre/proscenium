@@ -133,13 +133,13 @@ export function touchAt(unit: UnitView, plan: Plan, version: number, at = nowMs(
     .expect(1, STALE)
 }
 
-export interface EntryRow { id: string, planId: string, state: EntryState, title: string, kind: EntryKind, categoryTermId: string | null, productionId: string | null, minutes: number | null, shape: 'timed' | 'drop-in', collectionIds: string, rightsStatus: string, applicantAccountId: string | null, companyId: string | null }
+export interface EntryRow { id: string, planId: string, state: EntryState, title: string, kind: EntryKind, categoryTermId: string | null, productionId: string | null, minutes: number | null, shape: 'timed' | 'drop-in', collectionIds: string, rightsStatus: string, applicantAccountId: string | null, companyId: string | null, sourceRef: string | null }
 
 /** One of the plan's entries, or a 404. */
 export async function requireEntry(plan: Plan, id: string | undefined): Promise<EntryRow> {
   const entry = id
     ? await first<EntryRow>(`SELECT id, plan_id AS planId, state, title, kind, category_term_id AS categoryTermId, production_id AS productionId, minutes, shape,
-      collection_ids AS collectionIds, rights_status AS rightsStatus, applicant_account_id AS applicantAccountId, company_id AS companyId
+      collection_ids AS collectionIds, rights_status AS rightsStatus, applicant_account_id AS applicantAccountId, company_id AS companyId, source_ref AS sourceRef
     FROM programme_planning_entries WHERE id = ? AND plan_id = ?`, id, plan.id)
     : null
   if (!entry) refuse('core.not-found', 'There is no such entry.', { status: 404 })

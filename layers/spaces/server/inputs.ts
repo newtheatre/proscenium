@@ -99,3 +99,13 @@ export const seriesInput = askInput.omit({ startsAt: true, endsAt: true }).exten
 export type SeriesInput = z.infer<typeof seriesInput>
 
 export const seriesCheckInput = seriesInput.extend({ title: z.string().max(120).optional(), notes: z.string().max(1000).nullish(), attendees: z.number().int().nullish() }).strict() // not-policy: shape bound
+
+// R6: the dates of a series from one of them on, or all not yet started, to another time or room.
+export const seriesChangeInput = z.object({
+  from: z.string().min(1).max(40).nullish(), // not-policy: shape bound
+  bookableId: askInput.shape.bookableId,
+  startsLocal: seriesInput.shape.startsLocal,
+  lengthMinutes: seriesInput.shape.lengthMinutes,
+  leaveOut: seriesInput.shape.leaveOut,
+}).strict()
+export type SeriesChangeInput = z.infer<typeof seriesChangeInput>
