@@ -207,6 +207,7 @@ export default defineModule({
       category: 'optional' as const,
       side: 'members' as const,
       topic: 'bar.stock-alerts',
+      digest: true,
       channels: ['inbox' as const, 'email' as const],
       link: '/console/bar/stock?show=low',
       variables: { item: 'text' as const },

@@ -956,7 +956,10 @@ in the specification's "As built" list; this guide is the reference from here on
   person and side listing each held message's subject once; each held delivery becomes sent with
   `rolled_into_id` naming it. A topic switched off since drops what it held; one set back to "As it
   happens" sends it on the next run. Both settings are on the Email screen under "Round-ups". Types
-  that join so far: `core.credit.added`.
+  that join: `core.credit.added`, `training.record-awarded`, `training.record-expiring`,
+  `training.evidence-submitted`, `front-of-house.rota-published`,
+  `front-of-house.night-report-ready`, `reports.scheduled-sent`, `bar.stock-item-low` and
+  `festival.plan-changed` (`layers/core/tests/unit/digests.test.ts` holds the list).
 - On a merge, a notification preference moves to the survivor unless the survivor has one for the
   same topic and channel, which stands; it is not restored by undoing the merge.
 - Vocabulary terms keep `slug`, `label`, `description` and `icon` as public columns rather than per-row
