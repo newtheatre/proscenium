@@ -13,7 +13,7 @@ const { t, act, refusal, busy, formEl, finish } = useGovernanceDialog(open, () =
   Object.assign(form, { file: null, changeNote: '' })
   failed.value = ''
 })
-const { send } = useVersionUpload(computed(() => props.document?.id ?? null))
+const { send } = useCheckedUpload()
 const validate = () => needs({ file: form.file })
 
 async function save() {
@@ -22,7 +22,7 @@ async function save() {
   sending.value = true
   let fileId: string
   try {
-    fileId = await send(form.file)
+    fileId = await send('governance.document-version', props.document.id, form.file)
   }
   catch (e) {
     failed.value = e instanceof Error ? e.message : t('governance.version-form.refused')
