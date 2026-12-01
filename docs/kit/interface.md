@@ -554,6 +554,9 @@ PageForm's `radio` takes `options: [{ value, label }]` (values may be numbers) a
 with the field's label as its legend. `ticks` takes `options` and, if short notes are allowed,
 `notes: { max, label }`; its value is an array of `{ value, note? }` for the ticked options, in the
 order of the options, and a note box opens under a tick only when `notes` is given.
+`requirements` takes `options` as the requirement references on offer (a source's labels may be
+translation keys) and draws `FieldRequirements`, a searchable multiple choice; its value is the array
+of chosen references.
 
 A `checkbox` shows its `help` under its own label. A field with `showIf` is a follow-up and is set in
 under the question it follows. A long form can be divided into parts: `heading: true` on a `radio` or
