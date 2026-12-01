@@ -282,3 +282,9 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 ## Search (30 November 2026)
 
 - **Sources.** Four `core.search-source` entries, console only, as part 5: gifts by reference or donor (`fundraising.donation.view`), campaigns by title or slug (`fundraising.campaign.manage`), sponsorships by sponsor (`fundraising.sponsorship.view`) and grant applications by title or funder (`fundraising.grant.view`). Each answers up to 20 ids, newest first, for the record resolvers to show.
+
+## Campaign managers for one production: part 7 (1 December 2026)
+
+- **The grant.** A campaign tied to a show has its production as its parent record, so a grant of `fundraising.campaign.manage` on a production covers that production's campaigns and nothing else. A site-wide or module grant covers every campaign, as before.
+- **What it allows.** Such a manager sees only those campaigns in Console > Money > Campaigns, opens and changes them, and sees the production's Fundraising tab. A new campaign, or moving one to another show, needs the ability on that production; a campaign tied to no show needs it site-wide. Choosing the checkout campaign stays with `fundraising.settings.manage`, and campaign search stays site-wide.
+
