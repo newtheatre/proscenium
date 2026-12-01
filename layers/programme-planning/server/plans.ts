@@ -228,3 +228,34 @@ export async function bringProduction(unit: UnitOfWork, plan: Plan, input: z.inf
   unit.announce('programme-planning.entry.added', { entryId: id, planId: plan.id }, { record: ['programme-planning.entry', id] })
   return id
 }
+
+const MOST_AT_ONCE = 200 // not-policy: one bring-all is one batch, and a json_each set this size stays well inside D1's limits
+
+/** R2: every draft production of the season not yet on the board comes on at once, as bringProduction brings one. */
+export async function bringAll(unit: UnitOfWork, plan: Plan): Promise<number> {
+  const drafts = (await bringable(plan)).slice(0, MOST_AT_ONCE)
+  if (!drafts.length) return 0
+  const at = nowMs()
+  touch(unit, plan, at)
+  const set = drafts.map(p => ({ id: newId('ppen'), productionId: p.id }))
+  const json = JSON.stringify(set)
+  unit.add({
+    sql: `INSERT INTO programme_planning_entries (id, plan_id, source, title, kind, category_term_id, state, production_id, minutes,
+            performances_wanted, decided_at, created_at, updated_at)
+          SELECT json_extract(j.value, '$.id'), ?, 'manual', p.title, p.kind, p.category_term_id, 'accepted', p.id, p.running_minutes,
+            max(1, (SELECT count(*) FROM core_performances f WHERE ${ADOPTABLE})), ?, ?, ?
+          FROM json_each(?) j JOIN core_productions p ON p.id = json_extract(j.value, '$.productionId')
+          WHERE p.state = 'draft' AND p.season_id = ? AND NOT EXISTS (SELECT 1 FROM programme_planning_entries e WHERE e.production_id = p.id)`,
+    params: [plan.id, at, at, at, json, plan.seasonId],
+  }).expect(set.length, { code: 'programme-planning.entry.changed', reason: 'The season\'s drafts changed while you were bringing them.', remedy: 'Open the list again and bring what is left.' })
+  unit.add({
+    sql: `INSERT INTO programme_planning_placements (performance_id, entry_id, created_at, updated_at)
+          SELECT f.id, e.id, ?, ? FROM programme_planning_entries e JOIN core_productions p ON p.id = e.production_id
+            JOIN core_performances f ON ${ADOPTABLE}
+          WHERE e.id IN (SELECT json_extract(value, '$.id') FROM json_each(?))`,
+    params: [at, at, json],
+  })
+  unit.audit(set.map(r => ({ action: 'create' as const, record: ['programme-planning.entry', r.id] as const, detail: { source: 'production', productionId: r.productionId } })))
+  unit.announce('programme-planning.entry.added', set.map(r => ({ payload: { entryId: r.id, planId: plan.id }, record: ['programme-planning.entry', r.id] as const })))
+  return set.length
+}
