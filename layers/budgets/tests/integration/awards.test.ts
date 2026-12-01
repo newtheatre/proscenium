@@ -404,7 +404,7 @@ describe('a company merge (Companies G5)', () => {
   })
   const companyOf = async (id: string) => (await rows<{ company_id: string }>('SELECT company_id FROM budgets_awards WHERE id = ?', id))[0]!.company_id
 
-  it('moves the merged company\'s awards to the company kept, and its undo moves back exactly those', async () => {
+  it.skipIf(keptOff('companies'))('moves the merged company\'s awards to the company kept, and its undo moves back exactly those', async () => {
     const duplicate = newId('com')
     await rows('INSERT INTO companies_companies (id, name, created_at, updated_at) VALUES (?, ?, 0, 0)', duplicate, 'Lantern Theatre Co')
     const { lineId } = await approvedBudget()
