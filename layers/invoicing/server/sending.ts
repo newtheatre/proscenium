@@ -4,7 +4,7 @@
 // a send after it lapses makes a new link and the old one dies.
 import { all, first, linkTokens, newId, nowMs, refuse, siteUrl, theatreTimeZone, today, useSetting, type UnitView } from '#kit'
 import { localParts, previousDate } from '#kit/clock'
-import { notifyAddress } from '#modules/core'
+import { closuresBetween, notifyAddress } from '#modules/core'
 import { requireInvoice, type Invoice } from './invoices'
 import { formatDay, formatMoney } from './money'
 import { makePdf } from './document'
@@ -81,8 +81,11 @@ export function stepDue(dueOn: string, on: string, days: { before: number, first
 /** The hourly task: once the day's sending time has passed, each open invoice's step that is due, once. */
 export async function sendReminders(unit: UnitView): Promise<number> {
   if (await useSetting('invoicing.reminders.enabled') !== true) return 0
-  const parts = localParts(nowMs(), await theatreTimeZone())
+  const now = nowMs()
+  const parts = localParts(now, await theatreTimeZone())
   if (`${String(parts.hour).padStart(2, '0')}:${String(parts.minute).padStart(2, '0')}` < (await useSetting('invoicing.reminders.send-at') as string)) return 0
+  // I-33: none while the whole theatre is closed; a public holiday only warns, so it sends.
+  if ((await closuresBetween(now, now + 1)).some(c => c.venueId === null && c.kind === 'closure')) return 0
   const on = await today()
   const days = {
     before: Math.floor((await useSetting('invoicing.reminders.before-due') as number) / DAY),

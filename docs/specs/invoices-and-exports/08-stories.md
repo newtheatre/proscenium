@@ -138,8 +138,10 @@ differs from the parts above:
 - `invoicing_reminders` records the first send as step `sent` as well as the reminder steps, each
   unique per invoice, so a retried job never sends twice. Only an invoice whose first email went is
   chased; one marked to send by hand waits for a person, who can send it from S2.
-- Reminders run hourly and send once the theatre's local time passes `reminders.send-at`. Core has
-  no closed days yet, so I-33's closed-day rule waits for it.
+- Reminders run hourly and send once the theatre's local time passes `reminders.send-at`. None go
+  while a closure of the whole theatre in Core covers the moment (I-33, from 1 December 2026); a
+  venue's closure or a public holiday stops nothing, so those days send as usual. A day missed is
+  caught up on the next open day, since each step is sent once it is due.
 - Ageing adds a "Not yet due" band before I-34's four. S5's creditors tab follows with bills.
 - `/invoice` joins the reserved address prefixes.
 
@@ -344,8 +346,11 @@ Where the build differs from the parts above:
   entries must reach, and the action `approve`.
 - **Events.** A bill paid in full announces `invoicing.invoice.paid` with its source, as an invoice does.
   `invoicing.invoice.credited` gains `inFull`, true when nothing is left to credit.
-- **Deferred.** `companies.settlement.withdrawn` (Companies part 5) is not built: Companies cannot yet
-  supersede an approved settlement, so there is no draft to withdraw.
+- **Withdrawn (1 December 2026).** When Companies supersedes an approved settlement whose document is
+  not issued yet, it announces `companies.settlement.withdrawn`, and Invoices deletes what it raised
+  from it: a draft invoice, or a raised bill still a draft or waiting for approval (neither has posted
+  anything). Each deletion is audited on the document. An issued invoice or approved bill is left alone,
+  since Companies refuses to supersede once its document is issued; it is credited by a person.
 
 ## As built: a party's standing terms (IE-29)
 

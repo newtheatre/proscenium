@@ -23,6 +23,7 @@ import givePost from '../../server/api/fundraising/give/index.post'
 import payPost from '../../server/api/fundraising/give/[token]/pay.post'
 import donationsGet from '../../server/api/fundraising/donations/index.get'
 import openCampaignsGet from '../../server/api/fundraising/productions/[id]/open-campaigns.get'
+import productionCampaignsGet from '../../server/api/fundraising/productions/[id]/campaigns.get'
 import showSection from '../../server/contributions/public-site.production-section/campaigns'
 
 const NOV_24 = Date.UTC(2026, 10, 24, 12) // not-policy: a test's moment
@@ -42,6 +43,7 @@ const handle = server({
   'POST /api/fundraising/give/:token/pay': payPost,
   'GET /api/fundraising/donations': donationsGet,
   'GET /api/fundraising/productions/:id/open-campaigns': openCampaignsGet,
+  'GET /api/fundraising/productions/:id/campaigns': productionCampaignsGet,
 })
 const lead = person(['fundraising.campaign.manage', 'fundraising.fund.manage', 'fundraising.donation.view'])
 const visitor = null
@@ -240,6 +242,38 @@ describe('a show\'s campaigns on its public page (FR-13)', () => {
     expect(await opened(newId('prd'))).toEqual([])
     await req('PATCH', `/api/fundraising/campaigns/${open}`, { step: 'close' })
     expect(await opened(show)).toEqual([])
+  })
+})
+
+describe('a campaign manager for one production (part 7)', () => {
+  it('sees, makes and changes only the campaigns tied to that production', async () => {
+    const [ours, theirs] = [newId('prd'), newId('prd')]
+    for (const [id, slug] of [[ours, 'twelfth-night'], [theirs, 'macbeth']]) {
+      await env.DB.prepare("INSERT INTO core_productions (id, slug, title, kind, state, listed, credits_public, interval_count, advisories_confirmed_none, created_at) VALUES (?, ?, ?, 'own', 'published', 1, 1, 0, 0, ?)").bind(id, slug, slug, NOV_24).run()
+    }
+    const scoped = person([], { grants: [{ ability: 'fundraising.campaign.manage', via: 'grant', record: { type: 'core.production', id: ours } }] } as never)
+    const theirsMade = (await req('POST', '/api/fundraising/campaigns', fields({ slug: 'macbeth-appeal', productionId: theirs }))).body.campaignId
+    const unscoped = (await req('POST', '/api/fundraising/campaigns', fields({ slug: 'general-appeal' }))).body.campaignId
+
+    expect((await req('POST', '/api/fundraising/campaigns', fields({ slug: 'not-mine', productionId: theirs }), scoped)).status).toBe(403)
+    expect((await req('POST', '/api/fundraising/campaigns', fields({ slug: 'no-show' }), scoped)).status).toBe(403)
+    const made = await req('POST', '/api/fundraising/campaigns', fields({ slug: 'twelfth-night-appeal', productionId: ours }), scoped)
+    expect(made.status, JSON.stringify(made.body)).toBe(200)
+    const mine = made.body.campaignId
+
+    expect((await req('GET', '/api/fundraising/campaigns', undefined, scoped)).body.campaigns.map((c: { id: string }) => c.id)).toEqual([mine])
+    expect((await req('GET', `/api/fundraising/campaigns/${mine}`, undefined, scoped)).status).toBe(200)
+    expect((await req('GET', `/api/fundraising/campaigns/${theirsMade}`, undefined, scoped)).status).toBe(403)
+    expect((await req('GET', `/api/fundraising/campaigns/${unscoped}`, undefined, scoped)).status).toBe(403)
+    expect((await req('PATCH', `/api/fundraising/campaigns/${mine}`, fields({ slug: 'twelfth-night-appeal', productionId: ours, title: 'Twelfth Night appeal' }), scoped)).status).toBe(200)
+    expect((await req('PATCH', `/api/fundraising/campaigns/${mine}`, fields({ slug: 'twelfth-night-appeal', productionId: theirs }), scoped)).status).toBe(403)
+    expect((await req('PATCH', `/api/fundraising/campaigns/${theirsMade}`, { step: 'publish' }, scoped)).status).toBe(403)
+    expect((await req('GET', `/api/fundraising/productions/${ours}/campaigns`, undefined, scoped)).status).toBe(200)
+    expect((await req('GET', `/api/fundraising/productions/${theirs}/campaigns`, undefined, scoped)).status).toBe(403)
+
+    // Someone holding it for the whole site still sees every campaign.
+    expect((await req('GET', '/api/fundraising/campaigns')).body.campaigns.map((c: { id: string }) => c.id)).toEqual(expect.arrayContaining([mine, theirsMade, unscoped]))
+    expect((await req('GET', '/api/fundraising/campaigns', undefined, person([]))).status).toBe(403)
   })
 })
 

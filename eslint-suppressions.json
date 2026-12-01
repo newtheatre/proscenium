@@ -580,11 +580,6 @@
       "count": 3
     }
   },
-  "layers/box-office/server/promotions.ts": {
-    "max-params": {
-      "count": 1
-    }
-  },
   "layers/box-office/server/refunds.ts": {
     "max-params": {
       "count": 1

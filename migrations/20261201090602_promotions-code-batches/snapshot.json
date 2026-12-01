@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "112b8a26-423e-4046-a975-28f8c5f68f91",
+  "id": "73bb3e71-011e-4dd8-80ac-d4f34f6af2df",
   "prevIds": [
-    "9b37efe0-9a51-42da-b4a4-e5f905d785aa"
+    "4a83ce05-e557-4b5c-b5ec-eb28811882e0"
   ],
   "ddl": [
     {
@@ -324,10 +324,6 @@
     },
     {
       "name": "budgets_claims",
-      "entityType": "tables"
-    },
-    {
-      "name": "budgets_company_moves",
       "entityType": "tables"
     },
     {
@@ -5588,6 +5584,16 @@
     },
     {
       "table": "bar_stock_items",
+      "name": "ran_low_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "bar_stock_items",
       "name": "full_weight_g",
       "type": "integer",
       "notNull": false,
@@ -10719,36 +10725,6 @@
     {
       "table": "budgets_claims",
       "name": "updated_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "budgets_company_moves",
-      "name": "merge_id",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "budgets_company_moves",
-      "name": "award_id",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "budgets_company_moves",
-      "name": "created_at",
       "type": "integer",
       "notNull": true,
       "autoincrement": false,
@@ -27338,16 +27314,6 @@
     },
     {
       "table": "fundraising_campaigns",
-      "name": "image_file_id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "fundraising_campaigns",
       "name": "fund_id",
       "type": "text",
       "notNull": true,
@@ -34758,6 +34724,26 @@
     },
     {
       "table": "membership_fees_charges",
+      "name": "discount_minor",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "membership_fees_charges",
+      "name": "promo_redemption_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "membership_fees_charges",
       "name": "currency",
       "type": "text",
       "notNull": true,
@@ -40038,6 +40024,16 @@
     },
     {
       "table": "promotions_codes",
+      "name": "batch_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "promotions_codes",
       "name": "created_at",
       "type": "integer",
       "notNull": true,
@@ -40359,6 +40355,16 @@
     {
       "table": "promotions_redemptions",
       "name": "code_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "promotions_redemptions",
+      "name": "account_id",
       "type": "text",
       "notNull": false,
       "autoincrement": false,
@@ -54779,6 +54785,20 @@
       "entityType": "indexes"
     },
     {
+      "table": "promotions_codes",
+      "name": "promotions_codes_batch",
+      "columns": [
+        {
+          "value": "batch_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "promotions_promotions",
       "name": "promotions_promotions_live",
       "columns": [
@@ -54802,6 +54822,28 @@
       "columns": [
         {
           "value": "promotion_id",
+          "isExpression": false
+        },
+        {
+          "value": "state",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "promotions_redemptions",
+      "name": "promotions_redemptions_account",
+      "columns": [
+        {
+          "value": "promotion_id",
+          "isExpression": false
+        },
+        {
+          "value": "account_id",
           "isExpression": false
         },
         {
@@ -60487,21 +60529,6 @@
     },
     {
       "table": "fundraising_campaigns",
-      "name": "fk_fundraising_campaigns_image_file_id_core_files_id_fk",
-      "columns": [
-        "image_file_id"
-      ],
-      "tableTo": "core_files",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
-      "table": "fundraising_campaigns",
       "name": "fk_fundraising_campaigns_fund_id_fundraising_funds_id_fk",
       "columns": [
         "fund_id"
@@ -64290,16 +64317,6 @@
       "columns": [
         "stock_item_id",
         "location_id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "table": "budgets_company_moves",
-      "name": "budgets_company_moves_pk",
-      "columns": [
-        "merge_id",
-        "award_id"
       ],
       "nameExplicit": false,
       "entityType": "pks"

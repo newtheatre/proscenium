@@ -3,11 +3,12 @@ import { getRouterParam } from 'h3'
 import { z } from 'zod'
 import { defineRoute } from '#kit'
 import { requireCampaign } from '../../../../campaigns'
+import { campaignRecord } from '../../../../campaign-access'
 import { removeImage } from '../../../../campaign-image'
 
 export default defineRoute({
   ability: 'fundraising.campaign.manage',
-  record: event => ['fundraising.campaign', getRouterParam(event, 'id')],
+  record: campaignRecord,
   rateLimit: 'write',
   input: z.object({}).strict(),
 }, async (_event, { record, unit }) => {

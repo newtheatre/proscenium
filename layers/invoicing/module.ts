@@ -106,7 +106,7 @@ export default defineModule({
       'invoicing.invoice.paid': event({ version: 1, payload: z.object({ invoiceId: z.string(), sourceModule: code().nullable(), sourceType: code().nullable(), sourceId: z.string().nullable() }), internal: false }),
     },
     // I-19: a sponsorship agreed with an amount, or a settlement approved, is drafted from its owner's lines.
-    listens: { 'core.module.enabled': 'starter-profile', 'fundraising.sponsorship.agreed': 'raise-sponsorship', 'companies.settlement.approved': 'raise-settlement' },
+    listens: { 'core.module.enabled': 'starter-profile', 'fundraising.sponsorship.agreed': 'raise-sponsorship', 'companies.settlement.approved': 'raise-settlement', 'companies.settlement.withdrawn': 'withdraw-settlement' },
   },
 
   jobs: {
