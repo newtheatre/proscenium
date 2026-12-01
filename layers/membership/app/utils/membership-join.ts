@@ -25,3 +25,21 @@ export interface OfferedScheme {
 export function membershipMoney(fee: MembershipFee): string {
   return new Intl.NumberFormat('en-GB', { style: 'currency', currency: fee.currency }).format(fee.amountMinor / 100) // not-policy: minor units to units
 }
+
+/** The words a scheme's terms are written with, already translated. */
+export interface TermsWords { money: (fee: MembershipFee) => string, free: string, noEnd: string }
+
+/** How long a scheme lasts and what it costs, under its name: each length with its price. */
+export function schemeTerms(s: OfferedScheme, words: TermsWords): string {
+  // A scheme that checks a list is bought where the list is kept, so no fee here is not free.
+  const price = (fee: MembershipFee | null) => fee ? words.money(fee) : s.requiresPayment || s.asksFor ? null : words.free
+  if (!s.options.length) return [words.noEnd, price(s.fee)].filter(Boolean).join(', ')
+  return s.options.map(o => [o.name, price(o.fee ?? (s.options.length === 1 ? s.fee : null))].filter(Boolean).join(', ')).join(' · ')
+}
+
+/** The open schemes a page shows: those keys alone when it names some, in the order it names them. */
+export function chosenSchemes(schemes: OfferedScheme[], keys: string | undefined): OfferedScheme[] {
+  const wanted = (keys ?? '').split(',').map(k => k.trim()).filter(Boolean)
+  if (!wanted.length) return schemes
+  return wanted.map(k => schemes.find(s => s.key === k)).filter((s): s is OfferedScheme => !!s)
+}

@@ -46,7 +46,7 @@ export const priceInput = z.object({
 export const priceListInput = z.object({ name, restricted: z.boolean().optional(), fallsBack: z.boolean().optional() }).strict()
 export const priceListPatch = priceListInput.partial().extend({ active: z.boolean().optional() }).strict()
 
-export const outletInput = z.object({ name, kind: z.enum(OUTLET_KINDS), priceListId: id.nullable().optional(), spaceId: id.nullable().optional(), stockLocationId: id.nullable().optional(), tillLayout: z.enum(TILL_LAYOUTS).optional() }).strict()
+export const outletInput = z.object({ name, kind: z.enum(OUTLET_KINDS), priceListId: id.nullable().optional(), spaceId: id.nullable().optional(), stockLocationId: id.nullable().optional(), tillLayout: z.enum(TILL_LAYOUTS).optional(), selfService: z.boolean().optional() }).strict()
 export const outletPatch = outletInput.partial().extend({ active: z.boolean().optional() }).strict()
 
 // The sizes pinned to the front of an outlet's till, in order. Replaces the whole set.
@@ -112,3 +112,6 @@ export type SetupInput = z.infer<typeof setupInput>
 
 /** Opening a floating bar tab under a name at an outlet (BAR-24). */
 export const openTabInput = z.object({ outletId: id, name }).strict()
+
+/** A staff tab for a person picked with the core's person picker, opened if they have none. */
+export const staffTabInput = z.object({ accountId: id }).strict()

@@ -570,7 +570,7 @@ One try at collecting an intent by one method. A split payment is several attemp
 | `fee_minor` | integer | the provider's fee once known; null until then | Internal | keep |
 | `refunded_minor` | integer | default 0; **CHECK (refunded\_minor >= 0 AND refunded\_minor <= amount\_minor)**; trigger-kept | Internal | keep |
 | `tendered_minor` | integer | cash only, for the change calculation | Internal | keep |
-| `card_entry` | text | `contactless`, `chip` or `other`, as the provider reported how the card was presented (PAY-09); null when it did not say | Internal | keep |
+| `card_entry` | text | `contactless`, `chip` or `other`, as the provider reported how the card was presented, or `contactless` when the seller ticked it on a card machine or SumUp app payment (PAY-09); null when nobody said | Internal | keep |
 | `answered_by` | text | account; who attested, for attested methods | Personal | keep reference |
 | `failure_code` | text | a code from a fixed list, never the provider's free text | Internal | keep |
 | `started_at`, `answered_at` | integer |  | Internal | keep |
