@@ -46,6 +46,8 @@ export default defineConfig({
           testTimeout: 20_000, // not-policy: a test runner limit
           // Off because the pool inlines every cached module into one message, past workerd's 32 MiB limit.
           fsModuleCache: false,
+          // One runtime per worker, not per file: setup.ts reloads the modules and empties storage.
+          isolate: false,
         },
       },
     ],
