@@ -6,7 +6,14 @@ import { CALL_SLOT } from './call'
 
 const q = (id: string, type: string, label: string, more: Record<string, unknown> = {}) => ({ kind: 'question', id, key: id.replace(/-/g, '_'), type, label, dataClass: 'internal', ...more })
 const whole = (min: number, max: number) => ({ validation: [{ rule: 'whole' }, { rule: 'min', value: min }, { rule: 'max', value: max }] })
-const make = { action: 'programme-planning.make-entry', map: { title: 'title', minutes: 'minutes', getIn: 'get-in', getOut: 'get-out', wanted: 'wanted', rights: 'rights', needs: 'needs', slots: 'slots' } }
+const make = {
+  action: 'programme-planning.make-entry',
+  map: {
+    'title': 'title', 'minutes': 'minutes', 'getIn': 'get-in', 'getOut': 'get-out', 'wanted': 'wanted', 'rights': 'rights', 'needs': 'needs', 'slots': 'slots', 'collections': 'collections',
+    'windows': 'windows', 'windows.kind': 'window-kind', 'windows.from': 'window-from', 'windows.to': 'window-to',
+  },
+}
+const KINDS = [{ id: 'can', label: 'It can play then' }, { id: 'cannot', label: 'It cannot play then' }, { id: 'prefer', label: 'It would rather play then' }]
 
 interface Wording { key: string, name: string, description: string, what: string, wanted: string, submit: string, thanks: string }
 
@@ -38,6 +45,15 @@ export function callTemplate(w: Wording) {
             q('get-out', 'number', 'How long do you need to clear away, in minutes?', whole(0, ENTRY_LIMITS.getInOut)),
             q('needs', 'choice.multiple', 'Which of these does it need?', { options: NEEDS_OFFERED.map(label => ({ id: label.toLowerCase().replaceAll(' ', '-'), label })) }),
             q('slots', 'record', 'Which of our slots would suit it?', { source: 'programme-planning.offered-slot', multiple: true, help: 'Your first choice first. Leave it blank if any time suits.' }),
+            {
+              kind: 'group', id: 'windows', key: 'windows', label: 'Times it can or cannot play', help: 'Leave it empty if any time suits.',
+              items: [
+                q('window-kind', 'choice.single', 'Can it play then?', { required: true, options: KINDS }),
+                q('window-from', 'datetime', 'From', { required: true }),
+                q('window-to', 'datetime', 'Until', { required: true }),
+              ],
+            },
+            q('collections', 'record', 'Is it part of any of these?', { source: 'programme-planning.collection', multiple: true, help: 'A festival, a strand or a series. Leave it blank if not.' }),
           ],
         },
       ],

@@ -1,5 +1,5 @@
 <!-- Campaign (C6, FR-10 to FR-12, FR-14): its state with the next step (publish, close or reopen), raised
-     against target, whether checkout gifts go to it, its page as the public will read it, and its gifts. -->
+     against target, whether checkout gifts go to it, its page as the public will read it with its image, and its gifts. -->
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
 import type { Campaign } from '../../../../composables/useCampaignText'
@@ -13,7 +13,7 @@ const { toRefusal } = useRefusal()
 const toast = useToast()
 const route = useRoute()
 const id = computed(() => String(route.params.id))
-const { data, status, error, refresh } = await useAPI<{ campaign: Campaign, canViewGifts: boolean, checkout: { chosen: boolean, canChoose: boolean } }>(() => `/api/fundraising/campaigns/${id.value}`, { key: `fundraising:campaign:${id.value}` })
+const { data, status, error, refresh } = await useAPI<{ campaign: Campaign, image: { url: string, alt: string | null } | null, canViewGifts: boolean, checkout: { chosen: boolean, canChoose: boolean } }>(() => `/api/fundraising/campaigns/${id.value}`, { key: `fundraising:campaign:${id.value}` })
 const { data: lists } = await useAPI<{ funds: { id: string, name: string }[] }>('/api/fundraising/campaigns', { key: 'fundraising:campaigns' })
 const c = computed(() => data.value?.campaign)
 const editing = ref<Campaign | undefined>(undefined)
@@ -97,10 +97,21 @@ const tabs = computed(() => [{ id: 'page', label: t('fundraising.campaign.page')
       @primary="primary && move(primary.step)"
     >
       <template #tab-page>
-        <FundraisingCampaignPage
-          :campaign="c"
-          :refusal="refusal"
-        />
+        <div class="space-y-8">
+          <FundraisingCampaignPage
+            :campaign="c"
+            :refusal="refusal"
+          />
+          <FundraisingPicture
+            kind="campaign-image"
+            :endpoint="`/api/fundraising/campaigns/${c.id}/image`"
+            :owner-id="c.id"
+            :default-alt="c.title"
+            :picture="data?.image ?? null"
+            :can-manage="c.state !== 'archived'"
+            @changed="refresh()"
+          />
+        </div>
       </template>
       <template #tab-gifts>
         <FundraisingCampaignGifts :campaign-id="c.id" />
