@@ -117,3 +117,9 @@ What the build has settled that the parts above leave open, slice by slice.
 ## Searching companies (IE-29, 30 November 2026)
 
 - **Source.** `core.search-source` `companies.companies` (`GET /api/companies/search`, `companies.company.view`, console only) finds companies by name or legal name, up to 20, archived ones last and merged ones never. The command palette uses it, and so does `FieldRecord` with `record="companies.company"`, which Invoices uses to make a company the customer on an invoice or the supplier on a bill.
+
+## Completing engagements, corrected (1 December 2026)
+
+- **E4 waits for a show that has happened.** The daily task completed a confirmed engagement whose production had no held performance yet (only drafts, as an accepted call entry's has until its plan is published), because the production's last end was empty and counted as past. It now needs the production's last held performance to have ended and no draft of it still to come.
+- **A hire with no production settles.** A hire need not have a production (E1), but drafting its settlement refused for want of one, and that refusal stopped the whole day's run. A hire with no production now settles its fee with no statement to read, from its first booking or call.
+- **Audited.** The task's moves to completed and settled are audited like every other move.

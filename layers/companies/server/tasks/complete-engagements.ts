@@ -8,7 +8,9 @@ import { bookingsEnded, hireSource } from '../hires'
 import { prepareSettlement } from '../settlement-draft'
 
 const SYSTEM: Actor = { kind: 'system' }
-const ENDED = `coalesce((SELECT p.last_ends_at FROM core_productions p WHERE p.id = e.production_id), 0) < ?1
+// A production that has not yet been performed (drafts only, as an accepted call entry's before publishing) has no last end, so it waits.
+const ENDED = `(e.production_id IS NULL OR (SELECT p.last_ends_at FROM core_productions p WHERE p.id = e.production_id) < ?1)
+  AND NOT EXISTS (SELECT 1 FROM core_performances f WHERE f.production_id = e.production_id AND f.state = 'draft' AND f.ends_at >= ?1)
   AND NOT EXISTS (SELECT 1 FROM companies_calls c WHERE c.engagement_id = e.id AND c.ends_at >= ?1)
   AND (e.production_id IS NOT NULL OR EXISTS (SELECT 1 FROM companies_calls c WHERE c.engagement_id = e.id)
     OR EXISTS (SELECT 1 FROM companies_hire_bookings h WHERE h.engagement_id = e.id))`
@@ -27,6 +29,7 @@ export default defineTask(async (unit) => {
       sql: 'INSERT INTO companies_engagement_events (id, engagement_id, kind, from_state, to_state, actor_id, at, created_at) VALUES (?, ?, \'moved\', \'confirmed\', ?, NULL, ?, ?)',
       params: [newId('cpev'), id, to, at, at],
     })
+    unit.audit({ action: 'state', record: ['companies.engagement', id], detail: { from: 'confirmed', to } })
     unit.announce('companies.engagement.changed', { engagementId: id, from: 'confirmed', to }, { record: ['companies.engagement', id] })
     if (deal && to === 'completed') await prepareSettlement(unit, SYSTEM, { ...engagement, state: 'completed' }, { depositKeptMinor: 0, adjustments: [] })
   }
