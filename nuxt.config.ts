@@ -51,6 +51,10 @@ export default defineNuxtConfig({
       nodeCompat: true,
       wrangler: {
         compatibility_date: COMPATIBILITY_DATE,
+        // Simulation spike: reachable only on its Access-protected custom domain.
+        workers_dev: false,
+        preview_urls: false,
+        routes: [{ pattern: 'wsaf-sim.matt-is.gay', custom_domain: true }],
         observability: { enabled: true },
         d1_databases: [{ binding: 'DB' }],
         r2_buckets: [{ binding: 'FILES' }],
