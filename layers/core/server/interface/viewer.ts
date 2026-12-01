@@ -3,6 +3,7 @@
 // gives the whole answer, in this shape, so no component ever tests a role or an ability: it
 // draws from the name, the sides that are open and the entries the viewer may open.
 import { usePoint, useSetting } from '#kit'
+import { log } from '#kit/log'
 import { useAccessProvider } from '#kit/access'
 import { useRegistry } from '#kit/registry'
 import type { Actor } from '#kit'
@@ -44,7 +45,10 @@ async function strongerSignIn(actor: Actor): Promise<ViewerDescription['stronger
 async function onShiftBar(actor: Actor): Promise<OnShiftBar | undefined> {
   if (actor.kind !== 'person') return undefined
   for (const source of await usePoint<OnShiftBarSource>('core.on-shift-bar')) {
-    const bar = await source.value.bar(actor).catch(() => null)
+    const bar = await source.value.bar(actor).catch((error: unknown) => {
+      log.warn('core.on-shift-bar.failed', { contribution: source.id, error: String(error) })
+      return null
+    })
     if (bar) return bar
   }
   return undefined
