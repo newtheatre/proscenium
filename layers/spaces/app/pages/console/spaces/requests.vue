@@ -27,6 +27,7 @@ interface Row {
   clashes: number
   own: boolean
   record: { noShows: number, lateCancels: number }
+  bookerFlag: 'suspended' | 'no-standing' | null
 }
 
 const { t } = useT()
@@ -169,6 +170,12 @@ async function markAsked(row: Row) {
                     color="warning"
                     variant="subtle"
                     :label="t('spaces.requests.bumps', { count: r.bumps.length })"
+                  />
+                  <UBadge
+                    v-if="r.bookerFlag"
+                    color="warning"
+                    variant="subtle"
+                    :label="t(`spaces.requests.booker-${r.bookerFlag}`)"
                   />
                   <UBadge
                     v-if="r.seriesId"

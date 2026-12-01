@@ -17,8 +17,11 @@ const MOST_PEOPLE = 10 // not-policy: credits made for one session, so one item 
 const MOST_ITEMS = 50 // not-policy: the specification's largest chunk
 const UNDO_CHUNK = 10 // not-policy: productions removed in one unit, three statements each
 
-/** Applies the previewed import once the person has confirmed the counts it shows now. */
-export async function applyImport(unit: UnitView, id: string, expected: { new: number, updated: number }): Promise<void> {
+/**
+ * Applies the previewed import once the person has confirmed the counts it shows now. With
+ * `confirmNone`, their own explicit answer, what it makes is marked as having no effects or warnings to list.
+ */
+export async function applyImport(unit: UnitView, id: string, expected: { new: number, updated: number, confirmNone?: boolean }): Promise<void> {
   const row = await importRow(id)
   if (row.state !== 'previewed') refuse('core.import.not-previewed', 'This import has already been applied.', { status: 409 })
   const summary = await previewOf(await sourceOf(row), JSON.parse(row.mapping) as ImportMapping)
@@ -26,8 +29,9 @@ export async function applyImport(unit: UnitView, id: string, expected: { new: n
     refuse('core.import.rows-refused', `${summary.refused.length === 1 ? 'One row' : `${summary.refused.length} rows`} cannot be imported.`, { status: 422, remedy: 'Fix them in the file and import it again, or map their room to Skip.' })
   if (summary.new !== expected.new || summary.updated !== expected.updated)
     refuse('core.import.counts-changed', `The preview now shows ${summary.new} new and ${summary.updated} updated, not ${expected.new} and ${expected.updated}.`, { status: 409, remedy: 'Check the preview again, then apply.' })
-  unit.add(sql`UPDATE core_imports SET state = 'applying', done = 0, failure = NULL, summary = ${JSON.stringify(summary)} WHERE id = ${id} AND state = 'previewed'`).expect(1, CHANGED)
-  unit.audit({ action: 'update', record: ['core.import', id], detail: { to: 'applying', new: summary.new, updated: summary.updated } })
+  const confirmNone = expected.confirmNone === true && summary.new > 0
+  unit.add(sql`UPDATE core_imports SET state = 'applying', done = 0, failure = NULL, summary = ${JSON.stringify({ ...summary, confirmNone })} WHERE id = ${id} AND state = 'previewed'`).expect(1, CHANGED)
+  unit.audit({ action: 'update', record: ['core.import', id], detail: { to: 'applying', new: summary.new, updated: summary.updated, confirmNone } })
   unit.enqueue('core.apply-import', { importId: id, from: 0 }, { dedupeKey: `${id}:apply:0` })
 }
 
@@ -50,6 +54,8 @@ interface ChunkContext {
   made: Map<string, string>
   touched: Set<string>
   slugs: Set<string>
+  /** Ruling R3: the person said, when applying, that nothing new here has effects or warnings to list. */
+  confirmNone: boolean
 }
 
 async function newProduction(unit: UnitView, item: ImportItem, ctx: ChunkContext): Promise<string> {
@@ -58,7 +64,7 @@ async function newProduction(unit: UnitView, item: ImportItem, ctx: ChunkContext
   const id = await createProduction(unit, {
     title: item.title, slug, kind: ctx.row.kind === 'pretalx' ? 'event' : 'own', summary: item.summary, description: item.description,
     categoryTermId: item.category ? ctx.mapping.categories[item.category] ?? null : null, seasonId: ctx.row.season_id,
-    importId: ctx.row.id, externalRef: item.productionRef,
+    importId: ctx.row.id, externalRef: item.productionRef, ...(ctx.confirmNone ? { effectsConfirmedNone: true, advisoriesConfirmedNone: true } : {}),
   }, ctx.row.created_by)
   const collections = [ctx.row.collection_id, item.track ? ctx.mapping.tracks[item.track] : null].filter((c): c is string => !!c)
   await joinCollections(unit, id, ctx.row.season_id, collections)
@@ -120,7 +126,7 @@ export async function applyChunk(unit: UnitView, importId: string, from: number,
     const ctx: ChunkContext = {
       row, mapping, actor, venues: new Map((await spacesOpen()).map(s => [s.id, s.venueId])),
       section: (await first<{ id: string }>('SELECT id FROM core_terms WHERE vocabulary_key = \'core.credit-section\' AND slug = \'cast\''))?.id ?? null,
-      made: new Map(), touched: new Set(), slugs: new Set(),
+      made: new Map(), touched: new Set(), slugs: new Set(), confirmNone: (JSON.parse(row.summary) as { confirmNone?: boolean }).confirmNone === true,
     }
     for (const item of share) await writeItem(chunk, item, ctx)
     const next = from + share.length

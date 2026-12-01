@@ -133,6 +133,16 @@ describe('email sign-in (ID-01)', () => {
     expect((await elsewhere.get('/api/core/me')).body.signedIn).toBe(false)
   })
 
+  it('a code asked for from another browser does not spoil this browser\'s own code (I2)', async () => {
+    const mine = new Browser()
+    const to = address()
+    const { message } = await emailSignIn(mine, to)
+    await emailSignIn(new Browser(), to)
+    const used = await mine.post('/api/core/sign-in/code', { address: to, code: message!.variables.code })
+    expect(used.status, JSON.stringify(used.body)).toBe(200)
+    expect(await rows('SELECT attempts FROM core_account_tokens WHERE address = ? ORDER BY created_at', to)).toEqual([{ attempts: 0 }, { attempts: 0 }])
+  })
+
   it('the code dies after the allowed wrong tries', async () => {
     const browser = new Browser()
     const to = address()

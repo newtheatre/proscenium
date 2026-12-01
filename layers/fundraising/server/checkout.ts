@@ -7,6 +7,7 @@ import { changeSetting, first, newId, nowMs, refuse, useSetting, type UnitView }
 import type { CheckoutContext } from '#modules/payments'
 import { getCampaign, type Campaign } from './campaigns'
 import { declarationFields, declare } from './declarations'
+import { refreshDonor } from './gift-aid'
 import { defaultFund } from './funds'
 import { giftAidOffer, type GiftAidOffer } from './giving'
 
@@ -104,7 +105,11 @@ export async function checkoutPrepare(unit: UnitView, input: unknown, context: C
     params: [id, context.accountId, gift.amountMinor, context.currency, to.fundId, to.campaignId, to.productionId, `${context.owner.module}:${context.owner.record}`, at, at],
   })
   unit.audit({ action: 'create', record: ['fundraising.donation', id], detail: { channel: 'checkout', amountMinor: gift.amountMinor } })
-  if (gift.giftAid) await declare(unit, { donor: { accountId: context.accountId, email: null }, fields: gift.giftAid, donationId: id, method: 'online' })
+  if (gift.giftAid) {
+    const donor = { accountId: context.accountId, email: null }
+    const { change } = await declare(unit, { donor, fields: gift.giftAid, donationId: id, method: 'online' })
+    await refreshDonor(unit, donor, change)
+  }
   return { owner: { module: 'fundraising', record: id }, amountMinor: gift.amountMinor }
 }
 

@@ -20,6 +20,7 @@ import locationPost from '../../server/api/bar/stock/locations/index.post'
 import recipePost from '../../server/api/bar/variants/[id]/recipe.post'
 import standardListener from '../../server/listeners/standard-price-list'
 import { addCategory, addOutlet, addProduct } from '../../server/catalogue'
+import { stockUsed } from '../../server/takings'
 
 const NOW = Date.UTC(2026, 10, 30, 20) // not-policy: a test's moment
 const handle = server({
@@ -62,6 +63,10 @@ const settle = (tabId: string, expectedTotalMinor: number, actor = seller) =>
 const tab = async (id: string) => (await rows<{ state: string, total_minor: number, intent_id: string | null, part_id: string | null }>('SELECT state, total_minor, intent_id, part_id FROM bar_tabs WHERE id = ?', id))[0]!
 const salesOn = (id: string) => rows<{ state: string }>('SELECT state FROM bar_sales WHERE tab_id = ? ORDER BY id', id)
 const income = async () => (await rows<{ total: number | null }>("SELECT sum(e.amount_minor) AS total FROM finance_entries e JOIN finance_accounts a ON a.id = e.account_id WHERE a.system_key = 'bar.income'"))[0]!.total ?? 0
+const kegUsed = async (tabId: string) => {
+  const opening = (await rows<{ opening_id: string }>('SELECT opening_id FROM bar_tabs WHERE id = ?', tabId))[0]!.opening_id
+  return (await inContext(() => stockUsed({ opening }))).find(u => u.stockItemId === s.keg)?.quantity ?? 0
+}
 const kegLevel = async () => (await rows<{ quantity: number }>('SELECT quantity FROM bar_stock_levels WHERE stock_item_id = ? AND location_id = ?', s.keg, s.location))[0]?.quantity ?? 0
 const referenceOf = async (saleId: string) => (await rows<{ reference: string }>('SELECT reference FROM bar_sales WHERE id = ?', saleId))[0]!.reference
 
@@ -153,8 +158,10 @@ describe('taking a sale off a tab', () => {
   it('voids it and puts its stock back, and only while the tab is open', async () => {
     const id = await openTab('Alex')
     const level = await kegLevel()
+    const used = await kegUsed(id)
     const charged = await charge(id, basket([[s.pint, 1]], 450))
     expect(await kegLevel()).toBe(level - 568)
+    expect(await kegUsed(id)).toBe(used + 568)
     const reference = await referenceOf(charged.body.saleId)
     expect((await send('GET', `/api/bar/sales/${reference}`, undefined, supervisor)).body.canTakeOff).toBe(true)
     expect((await send('POST', `/api/bar/sales/${reference}/take-off`, {}, seller)).status).toBe(403)
@@ -164,6 +171,7 @@ describe('taking a sale off a tab', () => {
     expect(await salesOn(id)).toEqual([{ state: 'void' }])
     expect(await tab(id)).toMatchObject({ state: 'open', total_minor: 0 })
     expect(await kegLevel()).toBe(level)
+    expect(await kegUsed(id)).toBe(used)
     expect((await send('POST', `/api/bar/sales/${reference}/take-off`, {}, supervisor)).body.code).toBe('bar.tab.not-on-tab')
 
     const kept = await charge(id, basket([[s.crisps, 1]], 120))

@@ -9,6 +9,7 @@ import type { EngagementKind, EngagementState, Move } from '../shared/companies'
 import type { Company } from './companies'
 import { releaseHolds } from './guests'
 import { hireBookings, hireSource } from './hires'
+import { history } from './history'
 
 export interface Engagement {
   id: string
@@ -45,12 +46,6 @@ export async function requireEngagement(id: string): Promise<Engagement> {
 }
 
 /** One history row for the engagement, in the same batch as the change it records. */
-function history(unit: UnitOfWork, actor: Actor, row: { engagementId: string, kind: string, from: string | null, to: string | null, at: number }) {
-  unit.add({
-    sql: 'INSERT INTO companies_engagement_events (id, engagement_id, kind, from_state, to_state, actor_id, at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-    params: [newId('cpev'), row.engagementId, row.kind, row.from, row.to, actor.accountId ?? null, row.at, row.at],
-  })
-}
 
 /** Rule E6: a production has at most one engagement that is not cancelled; a second refuses naming the first. */
 async function productionTitle(productionId: string): Promise<string> {
