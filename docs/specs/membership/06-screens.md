@@ -188,7 +188,7 @@ The wireframe shows Length and renewal with its Lengths offered table (rule D8).
 
 New scheme asks for the name only: the key is made from the name (with a number added when it is taken) and the draft starts as a members' scheme of rolling length, all of which its page changes before it opens (Matt, 21 November 2026). Adding and importing members are on Members only, not on the scheme's page.
 
-Opening a scheme runs the checks of rule S4 and lists what is missing. Open scheme can always be pressed: with something missing it moves to that list instead of opening. Closing or archiving shows the change-impact line: "214 current members keep their membership. 3 open applications will continue."
+Opening a scheme runs the checks of rule S4 and lists what is missing. Open scheme can always be pressed: with something missing it moves to that list instead of opening. Closing or archiving asks first, and the confirmation says what the change means and who it touches, from `GET /api/membership/schemes/<id>/affected`: "Nobody new can join. Current members keep their membership and can still renew. 214 people hold it now. 3 applications are waiting on it." The applications line is left out when none wait.
 
 ### Verification lists
 

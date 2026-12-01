@@ -104,6 +104,8 @@
   "membership.screens.scheme.moved-archived": "Scheme archived",
   "membership.screens.scheme.affected.one": "{count} person holds it now.",
   "membership.screens.scheme.affected.other": "{count} people hold it now.",
+  "membership.screens.scheme.affected-pending.one": "{count} application is waiting on it.",
+  "membership.screens.scheme.affected-pending.other": "{count} applications are waiting on it.",
   "membership.screens.scheme.delete": "Delete draft",
   "membership.screens.lengths.title": "Lengths",
   "membership.screens.lengths.help": "What people can hold this scheme for, such as 1 year and 3 years. Counted in {unit}.",
