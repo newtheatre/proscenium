@@ -99,6 +99,18 @@ describe('with no online payment provider', () => {
     expect(sent.doors).toMatch(/^\d\d:\d\d$/)
   })
 
+  it('sends a booking of several tickets its reference as one code for everyone, and one ticket none', async () => {
+    const f = await house(4)
+    await free(f)
+    const two = await basket(f, 2)
+    expect((await checkout(two)).status).toBe(200)
+    const reference = (await order(two.orderId)).reference
+    expect((await mail('box-office.order-confirmed', two.orderId)).booking).toBe(`Everyone on this booking, in one scan\t${reference}`)
+    const one = await basket(f, 1)
+    expect((await checkout(one)).status).toBe(200)
+    expect((await mail('box-office.order-confirmed', one.orderId)).booking).toBe(' ')
+  })
+
   it('books a production only for people over an age once the buyer says everyone is', async () => {
     const f = await house(4)
     await free(f)
