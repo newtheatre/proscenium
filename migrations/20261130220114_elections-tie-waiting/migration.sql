@@ -1,0 +1,1 @@
+ALTER TABLE `elections_contests` ADD `tie_waiting_at` integer;

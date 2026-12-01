@@ -16,6 +16,7 @@ import { entitle, holderVerdict } from './entitlement'
 import { signing } from '#kit/signing'
 import { sellableTypes } from './ticket-types'
 import { claimSeats } from './capacity'
+import { sellFromHold } from './staff-holds'
 import { carryPassEntries } from './pass-entries'
 import { passCodeHashes } from './pass-holding'
 import { hashOf, newReference, randomToken } from './codes'
@@ -63,6 +64,8 @@ const saleInput = z.object({
   admit: z.boolean().optional(),
   email: z.email().max(254).optional(), // not-policy: the longest address
   accountId: id.optional(),
+  // A staff hold the tickets are sold from (BO-36): its places come back to sale in the same batch.
+  fromHold: id.optional(),
 }).strict()
   .refine(sale => !(sale.email && sale.accountId), { message: 'A sale goes to an address or a person, not both.' })
   .refine(sale => sale.lines.length || sale.passes?.length || sale.buy?.length || sale.collect?.length, { message: 'There is nothing in the sale.' })
@@ -247,6 +250,7 @@ export async function deskPrepare(unit: UnitView, context: DeskContext): Promise
  */
 async function writeDeskOrder(unit: UnitView, sale: SaleInput, plan: OrderPlan, at: number, expiresAt: number, taken: { channel: 'desk' | 'phone', accountId?: string } = { channel: 'desk' }): Promise<{ order: OrderRow, lineIds: string[] }> {
   const actor = useContext().actor
+  if (sale.fromHold) await sellFromHold(unit, { performanceId: sale.performanceId, fromHold: sale.fromHold, lines: sale.lines })
   const holdId = newId('hold')
   const order: OrderRow = {
     id: newId('ord'), reference: newReference(), state: 'basket', account_id: taken.accountId ?? await deskBuyer(unit, sale), currency: plan.currency, total_minor: plan.totalMinor, expires_at: expiresAt,

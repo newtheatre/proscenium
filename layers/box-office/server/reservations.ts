@@ -14,7 +14,7 @@ import { assertMayReserve, passSalesMinor, passSalesOn, sendNewPasses, settlePas
 import { getPass, movePass, sendPass } from './pass-holding'
 import { stampTerms } from './terms'
 import { sql } from 'drizzle-orm'
-import { all, first, inAccountScope, isEnabled, nowMs, refuse, useContext, useDb, useSetting, type UnitView } from '#kit'
+import { all, first, inAccountScope, isEnabled, nowMs, refuse, useContext, useSetting, type UnitView } from '#kit'
 import { canSendClaimLink, claimLink, findOrCreateAccount, getPerformance, getProduction, getVenue, notify, notifyAddress, latecomersAt, placeName, type LatecomerRule } from '#modules/core'
 import { methodsFor } from '#modules/payments'
 import { cancelLines } from './cancel'
@@ -24,6 +24,8 @@ import { confirmOrder, type Confirmed } from './confirm'
 import { siteUrl } from './links'
 import { lineKey, unnamedLines, withSections } from './line-names'
 import { assertAgeConfirmed, liveLines, ORDER, RAN_OUT, visitFor, wordsFor, type LineRow, type OrderRow } from './orders'
+import { orderFor, type OrderKey } from './order-key'
+import { buyerExchangeTerms, type BuyerExchangeTerms } from './buyer-exchange'
 import { releaseTime, salesOf } from './setup'
 import { doorCodesForOrder, ticketNumbers } from './tickets'
 import { extrasOn, type ExtraLine } from './extras'
@@ -229,6 +231,8 @@ export interface OrderView {
   buyerCancel: { feeMinor: number, until: number } | null
   /** The booking fee in the total (BO-15), when there is one. */
   bookingFeeMinor?: number
+  /** Whether the buyer may swap tickets here (BO-55), on what terms and to which performances. Null when the box office does it. */
+  buyerExchange?: BuyerExchangeTerms | null
   /** The buyer has never signed in, so the page may offer to open their account. Says nothing else about them. */
   accountUnclaimed?: boolean
   /**
@@ -317,21 +321,6 @@ export async function buyerCancelTerms(order: Pick<OrderRow, 'state' | 'sold_by'
 }
 
 /**
- * How a booking is opened: by the token in the link from its messages, or by its id for the signed-in
- * person whose booking it is (through the account scope, so a booking on an account merged into
- * theirs opens too). Anyone else gets what a wrong link gets, so an id tells them nothing.
- */
-export type OrderKey = { token: string } | { orderId: string, accountId: string | null }
-
-async function orderFor(key: OrderKey): Promise<OrderRow | null> {
-  if ('token' in key) return key.token ? await first<OrderRow>(`${ORDER} WHERE link_token_hash = ? AND state <> 'basket'`, await hashOf(key.token)) : null
-  if (!key.orderId || !key.accountId) return null
-  const own = await useDb().get<{ id: string }>(sql`SELECT id FROM box_office_orders
-    WHERE id = ${key.orderId} AND state <> 'basket' AND ${inAccountScope('account_id', key.accountId)}`)
-  return own ? await first<OrderRow>(`${ORDER} WHERE id = ?`, own.id) : null
-}
-
-/**
  * An order, for whoever holds the link from its message or for its signed-in owner, in any state it
  * reaches after the basket. No name or address shown.
  */
@@ -350,6 +339,7 @@ export async function orderByLink(key: OrderKey): Promise<OrderView | null> {
     lines: await lineViews(lines),
     buyerCancel: await buyerCancelTerms(order, lines),
     bookingFeeMinor: await feeMinorOf(order.id),
+    buyerExchange: await buyerExchangeTerms(order, lines),
     // Only where the booking's email could carry the link that opens it, so the page never promises one that did not come.
     accountUnclaimed: order.account_id ? await canSendClaimLink(order.account_id) : false,
     tickets: await ticketsToShow(order),

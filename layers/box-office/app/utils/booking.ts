@@ -16,6 +16,8 @@ export interface BookingView {
   releaseAt: number | null
   lines: BookingLine[]
   buyerCancel: { feeMinor: number, until: number } | null
+  /** Whether the buyer may swap tickets here (BO-55): the fee for each paid ticket, the cut-off and the performances offered. */
+  buyerExchange?: { feeMinor: number, until: number, to: { performanceId: string, startsAt: number }[] } | null
   tickets?: BookingTicket[]
   show?: BookingShow | null
   /** Passes bought with the booking; `buyers` while the buyer still holds it. */

@@ -198,8 +198,7 @@ values: which keys a figure honours is still declared once, on the figure's own 
 `core.measure`, which core enforces. A key whose values are account ids or email addresses is refused
 with `reports.key.lists-people`, because figures per person go only through `core.person-measure`
 (R3-27). Deviations: the filter on a shared
-record key (venue, production) takes one record; archiving says nothing of pins until REP-26 is
-built; the builder has no live preview, as the saved report opens straight after saving.
+record key (venue, production) takes one record; the builder has no live preview, as the saved report opens straight after saving.
 See `layers/reports/tests/integration/builder.test.ts` and `layers/reports/tests/unit/formula.test.ts`.
 
 REP-35, REP-44 and REP-45 are built in Reports. The builder offers "Named people" as the report's kind
@@ -251,6 +250,21 @@ on the schedule (`onMerge: 'move'`) and a send reads recipients distinct, rather
 handler dropping the duplicate; a schedule whose recipients were all erased pauses with `by-person`
 at its next send rather than in the erasure step; the scope is stored as `<kind>:<id>`. See `layers/reports/tests/integration/schedules.test.ts`,
 `layers/reports/tests/unit/cadence.test.ts` and `tests/e2e/reports-schedules.spec.ts`.
+
+REP-26 is built in Reports (30 November 2026). A holder of `reports.report.manage` pins a report from
+its page ("Pin to a post") to one or more committee posts, which `core.record-resolver`'s
+`governance.post` names and lists, so Reports never reads Governance's tables; the page offers it only
+while Governance is on. `reports_pins` keeps the report (a saved report's id or a ready-made key), the
+post and who pinned it, once per post. Reports declares `uses: ['governance']` and contributes the
+handover section `reports.pinned`, "Numbers for the year": for the post, each pinned report run as the
+system for the committee year handed over, as its headline totals (up to six) and a link to the report
+for that year; Governance freezes it when the pack is marked ready. Archiving a saved report says which
+posts it is pinned to, and an archived report is left out of their packs until it is restored.
+Deviations: only a figures report about the whole theatre (scope kind none) can be pinned, refused
+otherwise with `reports.pin.needs-whole-theatre`, because the pack has a year but no record to run it
+for; unpinning is `DELETE /api/reports/pins/<id>`, with `GET /api/reports/pins?report=` listing a
+report's pins and the posts it could be pinned to; the reports list's right-click menu does not offer
+Pin, as the list does not know each report's scope. See `layers/reports/tests/integration/pins.test.ts`.
 
 REP-29 is built in Reports (30 November 2026). The health check `reports.schedules` warns, naming the
 counts, while any schedule is paused after three failed runs or any copy has been queued for over an
@@ -304,7 +318,9 @@ REP-25 is built in Reports, which alone may present other modules' figures (K3):
 committee year, by month), both in the area year under `reports.report.view`. Each rests on core's
 performances and seats scheduled (REP-24), always there, and names Box office's, the Bar's and
 Membership's figures as extra figures (K4), which join only where their module is on and the reader
-may see them.
+may see them. Season at a glance also names Budgets' spent, beside Box office's net, within K4's six
+extras; budgeted and committed stay on Per-show finance. The year report names no budget figure, as
+budgets do not break down by month.
 
 REP-22 is built in Membership, absorbing MEM-50: figures `membership.holders`, `membership.joiners`,
 `membership.renewals` and `membership.lapsed` under `membership.membership.view`, which the members'

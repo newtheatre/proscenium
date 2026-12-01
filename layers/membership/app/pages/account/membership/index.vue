@@ -11,7 +11,7 @@ import type { OfferedScheme } from '../../../utils/membership-join'
 
 interface Fee { amountMinor: number, currency: string }
 interface RenewAsks { options: { id: string, name: string, fee: Fee | null }[], fee: Fee | null, asksFor: string | null, endsByList: boolean, online: boolean }
-interface Mine { card: boolean, fields: boolean, applications: { id: string, schemeId: string, schemeName: string, appliedAt: number, waiting: 'staff' | 'approval' | 'payment', reason: string | null, charge: { state: string, amountMinor: number, currency: string } | null }[], number: { label: string, since: string } | null, memberships: { id: string, schemeId: string, schemeName: string, side: string, length: string | null, startsOn: string, endsOn: string | null, mayEnd: boolean, renewal: { opensOn: string, closesOn: string, open: boolean, asks?: RenewAsks | null } | null, renewed: boolean, status: 'upcoming' | 'current' | 'in-grace' | 'lapsed' }[] }
+interface Mine { card: boolean, fields: boolean, applications: { id: string, schemeId: string, schemeName: string, appliedAt: number, waiting: 'staff' | 'address' | 'approval' | 'payment', reason: string | null, charge: { state: string, amountMinor: number, currency: string } | null }[], number: { label: string, since: string } | null, memberships: { id: string, schemeId: string, schemeName: string, side: string, length: string | null, startsOn: string, endsOn: string | null, mayEnd: boolean, renewal: { opensOn: string, closesOn: string, open: boolean, asks?: RenewAsks | null } | null, renewed: boolean, status: 'upcoming' | 'current' | 'in-grace' | 'lapsed' }[] }
 type Offered = OfferedScheme
 
 const { t } = useT()
@@ -49,13 +49,7 @@ const heldLine = (m: Mine['memberships'][number]) => [
 ].filter(Boolean).join(' · ')
 const { money: moneyText } = useMoneyText()
 const money = (fee: Fee) => moneyText(fee.amountMinor, fee.currency)
-/** How long a scheme lasts and what it costs, under its name: each length with its price. */
-function terms(s: Offered): string {
-  // A scheme that checks a list is bought where the list is kept, so no fee here is not free.
-  const price = (fee: Fee | null) => fee ? money(fee) : s.requiresPayment || s.asksFor ? null : t('membership.screens.mine.free')
-  if (!s.options.length) return [t('membership.screens.mine.no-end'), price(s.fee)].filter(Boolean).join(', ')
-  return s.options.map(o => [o.name, price(o.fee ?? (s.options.length === 1 ? s.fee : null))].filter(Boolean).join(', ')).join(' · ')
-}
+const terms = (s: Offered) => schemeTerms(s, { money, free: t('membership.screens.mine.free'), noEnd: t('membership.screens.mine.no-end') })
 
 // Joining: Join opens a dialog that says what is being joined and holds the join form, the same
 // form as the scheme's join page.
@@ -207,8 +201,14 @@ const joinForm = useTemplateRef('joinForm')
               v-for="a in mine.data.value.applications"
               :key="a.id"
               :name="a.schemeName"
-              :description="a.waiting === 'payment' && a.charge ? t('membership.screens.mine.waiting-payment', { amount: money(a.charge) }) : waitingText(a.waiting === 'approval' ? 'approval' : a.reason)"
+              :description="a.waiting === 'payment' && a.charge ? t('membership.screens.mine.waiting-payment', { amount: money(a.charge) }) : a.waiting === 'address' ? t('membership.screens.mine.waiting-address') : waitingText(a.waiting === 'approval' ? 'approval' : a.reason)"
             >
+              <UButton
+                v-if="a.waiting === 'address'"
+                size="sm"
+                to="/account/details"
+                :label="t('membership.screens.mine.add-address')"
+              />
               <UButton
                 v-if="a.waiting === 'payment' && a.charge"
                 size="sm"

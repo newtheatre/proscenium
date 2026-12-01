@@ -196,6 +196,24 @@ export async function performanceTotals(module: string, performances: SQL): Prom
   return rows.map(r => ({ performanceId: r.performance_id, currency: r.currency, kind: r.kind, creditsMinor: r.credits, taxMinor: r.tax }))
 }
 
+/** A module's money in a window of instants: credits less debits on its own accounts, with the VAT split out of them added back (an entry's tax carries its sign). */
+export async function moduleTakings(module: string, from: number, to: number): Promise<{ currency: string, grossMinor: number }[]> {
+  const rows = await all<{ currency: string, gross: number }>(
+    `SELECT e.currency, -sum(e.amount_minor + e.tax_minor) AS gross
+      FROM finance_entries e JOIN finance_postings p ON p.id = e.posting_id JOIN finance_accounts a ON a.id = e.account_id
+      WHERE a.module = ? AND p.occurred_at >= ? AND p.occurred_at < ? AND ${SEALED} GROUP BY e.currency ORDER BY e.currency`, module, from, to)
+  return rows.map(r => ({ currency: r.currency, grossMinor: Number(r.gross) }))
+}
+
+/** Credits less debits on one of a module's accounts, posting by posting, in a window of instants: for a figure by day that no performance carries. */
+export async function accountMovements(module: string, systemKey: string, from: number, to: number): Promise<{ occurredAt: number, currency: string, creditsMinor: number }[]> {
+  const rows = await all<{ occurred_at: number, currency: string, credits: number }>(
+    `SELECT p.occurred_at, e.currency, -sum(e.amount_minor) AS credits
+      FROM finance_entries e JOIN finance_postings p ON p.id = e.posting_id JOIN finance_accounts a ON a.id = e.account_id
+      WHERE a.module = ? AND a.system_key = ? AND p.occurred_at >= ? AND p.occurred_at < ? AND ${SEALED} GROUP BY p.id, e.currency`, module, systemKey, from, to)
+  return rows.map(r => ({ occurredAt: r.occurred_at, currency: r.currency, creditsMinor: Number(r.credits) }))
+}
+
 export interface Taking { module: string, systemKey: string | null, postingKind: string, currency: string, creditsMinor: number }
 
 /** A production's sealed entries posted by `asOf`, by account and kind of posting, credits less debits: what a settlement reads (Companies S2). */

@@ -10,7 +10,7 @@ import { orderLines } from './db/schema'
 import { claimSeats } from './capacity'
 import { hashOf, newReference, randomToken } from './codes'
 import { pricesFor, type Price } from './prices'
-import { poolsOf, salesOf } from './setup'
+import { poolsOf, salesOf, type SalesRecord } from './setup'
 import { entitle, type Buyer, type Requirement } from './entitlement'
 import { describeSavings, priceTickets, redeemTickets, unpriced, type PricedTickets } from './promotions'
 import { sellableTypes, soldOn } from './ticket-types'
@@ -20,6 +20,7 @@ import { judgePasses, letGoBaskets, passEntryTypeId, redeemPasses, type JudgedPa
 import { WHEELCHAIR_TYPE } from './prices'
 import { offSaleAt } from './sales-close'
 import { extrasOn, type ExtraLine } from './extras'
+import { extensionOffered } from './basket-extension'
 import { addFeeLine, bookingFee, feeMinorOf } from './fees'
 
 /**
@@ -240,15 +241,23 @@ export async function writeOrder(unit: UnitView, plan: OrderPlan, order: { order
   return lineIds
 }
 
-/** Adds an online basket to the unit: every ticket asked for is held together, or nothing is. */
-export async function createBasket(unit: UnitView, input: BasketInput): Promise<Basket> {
-  const sales = await salesOf(input.performanceId)
+/** The performance's sales, refusing unless it is on sale online now; the unit's guard keeps it so as the batch runs. */
+export async function onSaleOnline(performanceId: string, at = nowMs()): Promise<{ sales: SalesRecord, performance: Awaited<ReturnType<typeof getPerformance>>, guard: (unit: UnitView) => void }> {
+  const sales = await salesOf(performanceId)
   if (!sales) refuse('box-office.sales.none', 'This performance is not sold here.', { status: 404 })
-  const performance = await getPerformance(input.performanceId)
-  const at = nowMs()
+  const performance = await getPerformance(performanceId)
   const closes = await offSaleAt(sales, performance.startsAt)
   if (performance.state !== 'scheduled' || at >= closes) refuse(NOT_ON_SALE.closed!.code, NOT_ON_SALE.closed!.reason)
   if (sales.state !== 'on_sale') refuse(NOT_ON_SALE[sales.state]!.code, NOT_ON_SALE[sales.state]!.reason)
+  const guard = (unit: UnitView) => unit.add({ sql: "UPDATE box_office_performance_sales SET updated_at = updated_at WHERE id = ? AND state = 'on_sale' AND (off_sale_at IS NULL OR off_sale_at > ?)", params: [sales.id, at] })
+    .expect(1, NOT_ON_SALE.paused)
+  return { sales, performance, guard }
+}
+
+/** Adds an online basket to the unit: every ticket asked for is held together, or nothing is. */
+export async function createBasket(unit: UnitView, input: BasketInput): Promise<Basket> {
+  const at = nowMs()
+  const { sales, performance, guard: onSale } = await onSaleOnline(input.performanceId, at)
 
   const quantity = input.lines.reduce((sum, l) => sum + l.quantity, 0) + (input.passes ?? []).length + (input.buy ?? []).length
   const cap = sales.maxPerOrder ?? await useSetting('box-office.orders.seat-cap') as number
@@ -258,8 +267,7 @@ export async function createBasket(unit: UnitView, input: BasketInput): Promise<
   // Online, a pass is always bought with a booking, and gives its first entry there.
   const plan = await planOrder({ ...input, buy: (input.buy ?? []).map(({ entry: _, accountId: __, ...b }) => b) }, { channel: 'online', account }, at, performance)
 
-  unit.add({ sql: "UPDATE box_office_performance_sales SET updated_at = updated_at WHERE id = ? AND state = 'on_sale' AND (off_sale_at IS NULL OR off_sale_at > ?)", params: [sales.id, at] })
-    .expect(1, NOT_ON_SALE.paused)
+  onSale(unit)
 
   const orderId = newId('ord')
   const holdId = newId('hold')
@@ -298,12 +306,14 @@ export interface BasketView {
   passSales: { name: string, priceName: string, amountMinor: number, fresh: boolean, reserveUnpaid: boolean }[]
   /** What rides in its payment beside the tickets, once checkout has begun, such as a gift. */
   extras: ExtraLine[]
+  /** Seconds the one extension would add in the basket's last minute (BO-24), or null when none is on offer. */
+  extendBy: number | null
 }
 
 /** A basket, for whoever holds its token. A lapsed basket holds nothing and says so. */
 export async function basketByToken(orderId: string, token: string): Promise<BasketView | null> {
-  const order = await first<{ id: string, reference: string, state: string, expires_at: number | null, currency: string, total_minor: number, intent_id: string | null }>(
-    'SELECT id, reference, state, expires_at, currency, total_minor, intent_id FROM box_office_orders WHERE id = ? AND basket_token_hash = ?', orderId, await hashOf(token))
+  const order = await first<{ id: string, reference: string, state: string, expires_at: number | null, currency: string, total_minor: number, intent_id: string | null, extended_at: number | null }>(
+    'SELECT id, reference, state, expires_at, currency, total_minor, intent_id, extended_at FROM box_office_orders WHERE id = ? AND basket_token_hash = ?', orderId, await hashOf(token))
   if (!order) return null
   const lapsed = order.state === 'basket' && order.expires_at !== null && order.expires_at <= nowMs()
   const lines = lapsed
@@ -329,6 +339,7 @@ export async function basketByToken(orderId: string, token: string): Promise<Bas
     bookingFeeMinor: lapsed ? 0 : await feeMinorOf(order.id),
     passSales: lapsed ? [] : (await passSalesOn(order.id)).map(s => ({ name: s.name, priceName: s.priceName, amountMinor: s.amountMinor, fresh: s.fresh, reserveUnpaid: s.reserveUnpaid })),
     extras: await extrasOn(order.intent_id),
+    extendBy: lapsed ? null : await extensionOffered(order),
   }
 }
 

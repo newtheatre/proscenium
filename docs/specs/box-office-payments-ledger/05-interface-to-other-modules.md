@@ -228,7 +228,7 @@ An account merge needs no listener. Identity moves or aliases every row from the
 
 | Type | Sent to | When |
 | --- | --- | --- |
-| `box-office.order-confirmed` | the buyer | Confirmed, with tickets, and a line thanking the buyer for each checkout extra paid with them (`gifts`, a space when there is none) |
+| `box-office.order-confirmed` | the buyer | Confirmed, with tickets, the booking's reference as one QR code for two or more tickets (`booking`, a space otherwise), and a line thanking the buyer for each checkout extra paid with them (`gifts`, a space when there is none) |
 | box-office.reservation-confirm | the buyer | The link a buyer who is not signed in must press before their basket becomes a reservation (part 3, "Confirming by email"). Email only: the link is a sealed variable. Sent with notifyAddress to the address the basket holds, because no account exists until the link is pressed. A sealed message cannot be sent again once cleared, so "send it again" issues a new link |
 | `box-office.order-reserved`, `box-office.reservation-reminder`, `box-office.reservation-released` | the buyer | Reserved, by email only because it carries the desk code and the order's link, both declared as sealed variables (Core part 4, "A variable that carries a secret"); the reminder with the amount due; released unclaimed |
 | `box-office.order-cancelled` | the buyer | Lines cancelled, with any refund; email and inbox |
@@ -348,7 +348,7 @@ Agreed with Communications. The sources ship with the Communications module; the
 | `box-office.ticket-holders-of-performance` | Accounts with a confirmed or reserved order for the performance | Cancelled and expired orders excluded |
 | `box-office.ticket-holders-of-production` | The same across a production's performances | The same |
 | `box-office.booked-recently` | Accounts with a confirmed order in the last N months | N cannot exceed the order retention period |
-| `box-office.waiting-list-of-performance` | Waiting-list entries for the performance | Returns email subjects, since an entry has no account. Usable only for a message about that performance, never for marketing: the source declares `purpose: 'service'` |
+| `box-office.waiting-list-of-performance` | Waiting-list entries for the performance, waiting or offered | Returns email subjects, since an entry has no account. Usable only for a message about that performance, never for marketing: the source declares `notices: true`, Communications' form of `purpose: 'service'`. Needs `box-office.waitlist.manage` on the performance |
 
 An order with no account appears in no source. There is nobody to write to.
 

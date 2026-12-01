@@ -11,7 +11,7 @@ import type { BookingDoneOutcome } from '../utils/booking'
 import type { ExtraInput, ExtrasAdded } from './BoxOfficeCheckoutExtras.vue'
 
 type Timing = 'pay-now' | 'reserve' | 'buyer-chooses'
-interface Basket { orderId: string, reference: string, state: string, expiresAt: number | null, currency: string, totalMinor: number, lines: { id: string, performanceId: string, bandId: string, ticketTypeId: string, amountMinor: number, listMinor?: number, pass?: string }[], passSales?: { name: string, priceName: string, amountMinor: number, fresh: boolean, reserveUnpaid: boolean }[], promo?: { code: string, savingMinor: number } | null, bookingFeeMinor?: number, extras?: { label: string, amountMinor: number }[] }
+interface Basket { orderId: string, reference: string, state: string, expiresAt: number | null, currency: string, totalMinor: number, lines: { id: string, performanceId: string, bandId: string, ticketTypeId: string, amountMinor: number, listMinor?: number, pass?: string }[], passSales?: { name: string, priceName: string, amountMinor: number, fresh: boolean, reserveUnpaid: boolean }[], promo?: { code: string, savingMinor: number } | null, bookingFeeMinor?: number, extras?: { label: string, amountMinor: number }[], extendBy?: number | null }
 interface Page { performance: { startsAt: number, venue: string }, production: { title: string, ageMin: number | null, ageRestricted: boolean }, timing: Timing, bands: { bandId: string, name: string, types: { ticketTypeId: string, name: string, unmet?: string }[] }[] }
 type Outcome
   = | (BookingDoneOutcome & { state: 'confirmed', totalMinor: number })
@@ -338,6 +338,13 @@ watch(title, value => emit('title', value), { immediate: true })
       >
         {{ spoken }}
       </p>
+      <BoxOfficeBasketMoreTime
+        v-if="basket.state === 'basket' && basket.extendBy && left > 0 && left <= 60"
+        :order-id="basket.orderId"
+        :headers="headers"
+        :by="basket.extendBy"
+        @extended="basket = { ...basket, expiresAt: $event, extendBy: null }"
+      />
 
       <section
         v-if="page"
