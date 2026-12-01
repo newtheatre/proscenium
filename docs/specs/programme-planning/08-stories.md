@@ -113,7 +113,7 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - **PP-12.** `POST /api/programme-planning/plans/<id>/pencils` pencils a candidate (`programme-planning.pencil.not-candidate` once decided; `.no-length` without a running time) in an active, performable space for its running time, with `option` 1 to 3; `PATCH` and `DELETE .../pencils/<pencil>` move it, keeping its length, and rub it out. Each carries the board's version (P8). A candidate in the tray drags onto a space as a pencil, or "Pencil in" from its menu; a pencil drags like a draft, and Move and Rub out sit in "Placed on this day". Pencils are drawn dotted, an option 2 or 3 labelled "Option 2".
 - Pencils reach everyone else through `core.space-busy` (kind `pencil`, yielding), so core, Spaces' calendar and Rehearsals' planner show "Pencilled" and are never stopped by one; the entry's title shows only to holders of `entry.view` on its plan. Only candidates' pencils are offered.
 - **E4 to E7.** Accepting turns the entry's option-1 pencils (not line-up ones) into draft performances of the new production in the same unit, and every pencil of the entry goes; declining and withdrawing rub them all out.
-- **Not yet:** pencils into an offered slot (PP-17); warnings on pencils. Pencils into a line-up came later, below.
+- **Not yet:** pencils into an offered slot (PP-17). Pencils into a line-up and warnings on pencils came later, below.
 
 ## As built: planning spaces, PP-23 (29 November 2026)
 
@@ -139,7 +139,7 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - **W8, tech needs.** Each required need the space does not offer warns, naming it; a preferred one is a note. **W10.** A placement more than five minutes off the running time is a note.
 - **Severity.** Every warning now says `hard`, `note` and its `key`. Hard warnings label the block "Will not publish"; a soft one still asking for attention labels it "Needs a look"; notes are said in the day's list and ask for nothing. The publish review lists only soft warnings still asking for attention.
 - **W11, acknowledging (PP-16).** `POST /api/programme-planning/plans/<id>/acknowledgements` with `key` and an optional `note`, or `withdraw: true`, under `placement.manage`. Rows are appended; the latest for a key stands. A hard warning or a note refuses with `programme-planning.warning.hard`. The key is the kind, the placement and core's `shortHash` of every fact the warning rests on (both shows' times, the changeover, the windows, the need), so moving either show, or changing a window, makes a new warning that asks again. In the day's list, each soft warning is acknowledged from the placement's menu, with a note, or the acknowledgement withdrawn.
-- **W7 (in two places)** is built with the entry's people (see below); warnings on pencils and the board's side panel of warnings come later.
+- **W7 (in two places)** is built with the entry's people (see below). Warnings on pencils and the board's side panel of warnings came later, below.
 
 ## As built: the entries list, screen 5 (29 November 2026)
 
@@ -231,7 +231,7 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 
 - **Has warnings.** Yes lists the entries with a draft placement that will not publish or asks for a look (a hard warning, or a soft one not acknowledged), worked out as the publish review does from the board's occupancy; No lists the rest. The warnings are only read when the filter is on, since they are not stored.
 - **Collection.** An entry is in a collection when its own collections name it or its production is in it. The choices are the collections of the plan's season and those of no season, not archived (`GET /api/programme-planning/plans/<id>/collections`).
-- **Not yet:** setting an entry's own collections from its page; until then they come from its production.
+- **Its own collections (1 December 2026).** On the entry page, "Collections" sets them from the same choices, replaced as a set (`PUT .../entries/<id>/collections`), checked on the statement so a collection of another season, an archived one or an unknown one is refused (`programme-planning.entry.collection`). Accepting puts the production in them (E4); from then they are the production's, shown read-only and changed on the production (`programme-planning.entry.production-owns`).
 
 ## As built: an entry's people, title search and company merges (30 November 2026)
 
@@ -246,7 +246,7 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 
 ## As built: in two places, W7 and P2 (30 November 2026)
 
-- **Who counts.** A placement's people are its entry's people (contacts and members) and, once the entry is accepted, the accounts credited on that performance. Line-up acts are not read yet.
+- **Who counts.** A placement's people are its entry's people (contacts and members) and, once the entry is accepted, the accounts credited on that performance. A host's line-up acts came later, below.
 - **Busy elsewhere.** One read per board or review asks `person-busy` (now in this module's `requires`, so it comes on with it) about every placement's people over the window, widened by the largest get-in and get-out, at most 400 days at a time. Each of a person's other placements on the plan, widened by its own get-in and get-out, and each commitment from `core.person-busy` that overlaps the widened placement, is one warning of kind `two-places`: soft, acknowledgeable, its key resting on the person, the other commitment and its times. Touching times do not clash (U-04). The placement's own performance and its entry's own pencils are left out.
 - **Names.** The warning names the person and what holds them ("Sam would be in two places: Rehearsal call") only to readers holding `entry.view`; anyone else reads "Someone would be in two places".
 - **Pencils hold people (P2).** The module contributes `core.person-busy` for the people of a candidate entry with pencils, never firm, so Rehearsals' planner and Availability see them too.
@@ -259,3 +259,9 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - **A drop-in in a slot (PP-19).** It runs once on each of the slot's days, for that day's opening hours, however many times the slot has that day, up to the performances it still wants. It needs no running time.
 - **Pencils in a slot (P1 with P4).** A candidate dropped on a slot's band, or sent there with "Pencil in a slot" from its menu, is pencilled at each of the slot's runs (once a day for a drop-in) up to the performances it wants as that option, through `POST .../slots/<slot>/pencil`; more is refused (`programme-planning.pencil.enough`). Pencils never fill a slot. When the entry is accepted, each option-1 pencil in a slot becomes a draft placed in that slot while the slot has room for one more entry, and on its own otherwise.
 - **Not yet:** proposers choosing slots in the call.
+
+## As built: the side panel of warnings, warnings on pencils and line-up acts in W7 (1 December 2026)
+
+- **Line-up acts (PP-18 with W7).** A host performance's people now include the people of every act in its line-up, so an act's member busy elsewhere warns on the host, and the host's people warn on their other commitments.
+- **Warnings on pencils.** A pencil that takes a space of its own is weighed as a placement is: against what else is in the space (never against other pencils, since its own options may overlap), its entry's windows, needs and running time, and W7 for its entry's people. Every one is a note: a pencil never publishes, so its warnings ask for nothing, cannot be acknowledged and give the block no bar. They are said in "Placed on this day". A line-up pencil takes its host's.
+- **The side panel (screen 3).** "Warnings" beside the day's heading, with how many need a look, opens a side panel listing every warning on the days read, grouped by kind in the spec's order with the hard kinds marked "Will not publish". Each row names the show or pencil, its day, time and space, and offers "Show on the board", which goes to its day, and, to whoever may change the plan, Acknowledge or Withdraw. The spec's count on each block's bar is not built: the block is a drag handle, so the panel opens from the heading instead.

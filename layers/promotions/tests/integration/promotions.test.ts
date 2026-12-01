@@ -5,12 +5,17 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { advanceClock, createUnit, nowMs, setClock, type Actor } from '#kit'
 import { resetRateLimits } from '#kit/ratelimit'
+import { operatingDayOf, readMeasure } from '#modules/core'
+import { previousDate } from '#kit/clock'
 import { call, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
 import { members } from '../../../../tests/fixtures/modules/seats/server/contributions/core.requirement/seats'
 import listGet from '../../server/api/promotions/index.get'
 import createPost from '../../server/api/promotions/index.post'
 import updatePut from '../../server/api/promotions/[id].put'
 import activePost from '../../server/api/promotions/[id]/active.post'
+import batchPost from '../../server/api/promotions/[id]/batches/index.post'
+import batchCodesGet from '../../server/api/promotions/[id]/batches/[batch]/codes.get'
+import batchRetirePost from '../../server/api/promotions/[id]/batches/[batch]/retire.post'
 import promoGet from '../../../box-office/server/api/box-office/book/performances/[id]/promo.get'
 import bookGet from '../../../box-office/server/api/box-office/book/performances/[id].get'
 import { basketByToken, createBasket } from '../../../box-office/server/baskets'
@@ -22,6 +27,9 @@ const handle = server({
   'POST /api/promotions': createPost,
   'PUT /api/promotions/:id': updatePut,
   'POST /api/promotions/:id/active': activePost,
+  'POST /api/promotions/:id/batches': batchPost,
+  'GET /api/promotions/:id/batches/:batch/codes': batchCodesGet,
+  'POST /api/promotions/:id/batches/:batch/retire': batchRetirePost,
   'GET /api/box-office/book/performances/:id/promo': promoGet,
   'GET /api/box-office/book/performances/:id': bookGet,
 })
@@ -297,6 +305,100 @@ describe('an automatic offer before checkout', () => {
     expect((await offered(last))(last.fullId).offer).toMatchObject({ amountMinor: 1080 })
     expect(total(await hold(last, undefined, 1))).toBe(1080)
     expect((await offered(last))(last.fullId).offer).toBeUndefined()
+  })
+})
+
+describe('the report', () => {
+  const reader = person(['promotions.promotion.manage'])
+  // Earlier tests move the clock on, so the day is whatever today is.
+  let day = ''
+  const read = (id: string, query: Partial<Parameters<typeof readMeasure>[1]> = {}, actor = reader) =>
+    inContext(() => readMeasure(`promotions.${id}`, { from: day, to: day, by: [], ...query }, actor), actor)
+
+  it('counts each promotion\'s uses and the money it took off, by day, leaving out savings on tickets given back', async () => {
+    await setModule('reports', true)
+    day = await inContext(() => operatingDayOf(nowMs()))
+    const p = await promotion({ value: 2500 })
+    const q = await promotion({ effect: 'amount_off', value: 100 })
+    await hold(h, p.code, 2)
+    const lapsing = await hold(h, q.code, 1)
+    const filter = { key: 'promotions.promotion' as const, values: [p.id, q.id] }
+    const byPromotion = { by: ['promotions.promotion' as const], filter }
+    expect(await read('uses', byPromotion)).toEqual({ state: 'ok', rows: expect.arrayContaining([{ keys: { 'promotions.promotion': p.id }, value: 2 }, { keys: { 'promotions.promotion': q.id }, value: 1 }]) })
+    expect(await read('given', byPromotion)).toEqual({ state: 'ok', rows: expect.arrayContaining([{ keys: { 'promotions.promotion': p.id }, value: 600, currency: 'GBP' }, { keys: { 'promotions.promotion': q.id }, value: 100, currency: 'GBP' }]) })
+    expect(await read('given', { by: ['day'], filter })).toEqual({ state: 'ok', rows: [{ keys: { day }, value: 700, currency: 'GBP' }] })
+    expect(await read('uses', { from: previousDate(day, -1), to: previousDate(day, -14), filter })).toEqual({ state: 'ok', rows: [] })
+
+    // A basket that lapses gives its saving back, so it no longer counts.
+    advanceClock(86_400_000)
+    await inContext(async () => {
+      const unit = createUnit()
+      expireBasket(unit.view(), (lapsing as { orderId: string }).orderId)
+      await unit.commit()
+    })
+    expect(await read('given', { filter })).toEqual({ state: 'ok', rows: [{ keys: {}, value: 600, currency: 'GBP' }] })
+    expect(await read('uses', {}, person([])).catch(e => e.code)).toBe('core.access.denied')
+  })
+
+  it('names every promotion as a breakdown', async () => {
+    const p = await promotion({ name: 'Report name' })
+    const keys = await inContext(async () => (await import('../../server/contributions/reports.key/promotion')).default.values())
+    expect(keys).toEqual(expect.arrayContaining([{ value: p.id, label: 'Report name' }]))
+  })
+})
+
+describe('batches of codes', () => {
+  const codesOf = async (id: string, batch: string) => {
+    const response = await call(handle, 'GET', `/api/promotions/${id}/batches/${batch}/codes`, { actor: staff })
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-disposition')).toContain('.csv')
+    const [header, ...lines] = (await response.text()).trim().split(/\r?\n/)
+    expect(header).toBe('Code')
+    return lines
+  }
+
+  it('makes single-use codes that each work once, kept apart from the codes on the form', async () => {
+    const p = await promotion({ value: 5000 })
+    const made = await api('POST', `/api/promotions/${p.id}/batches`, { count: 4, prefix: 'flyer' })
+    expect(made.status, JSON.stringify(made.body)).toBe(200)
+    expect(made.body).toMatchObject({ batchId: expect.any(String), count: 4 })
+    const codes = await codesOf(p.id, made.body.batchId)
+    expect(codes).toHaveLength(4)
+    for (const code of codes) expect(code).toMatch(/^FLYER-[A-HJ-NP-Z2-9]{8}$/)
+    expect(new Set(codes).size).toBe(4)
+
+    expect(total(await hold(h, codes[0], 1))).toBe(600)
+    expect(await hold(h, codes[0], 1)).toMatchObject({ code: 'promotions.code.used-up' })
+    expect(total(await hold(h, codes[1]!.toLowerCase(), 1))).toBe(600)
+
+    const listed = (await api('GET', '/api/promotions')).body.rows.find((r: { id: string }) => r.id === p.id)
+    expect(listed.codes).toEqual([expect.objectContaining({ code: p.code })])
+    expect(listed.batches).toEqual([{ id: made.body.batchId, prefix: 'FLYER', count: 4, used: 2, left: 2, createdAt: expect.any(Number) }])
+    // Saving the form, which lists only its own codes, leaves the batch alone.
+    const saved = await api('PUT', `/api/promotions/${p.id}`, { ...body(p.code, { value: 5000 }), codes: [{ id: listed.codes[0].id, code: p.code }] })
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200)
+    expect(total(await hold(h, codes[2], 1))).toBe(600)
+
+    expect((await api('POST', `/api/promotions/${p.id}/batches/${made.body.batchId}/retire`, {})).status).toBe(200)
+    expect(await hold(h, codes[3], 1)).toMatchObject({ code: 'promotions.code.expired' })
+    expect((await api('GET', '/api/promotions')).body.rows.find((r: { id: string }) => r.id === p.id).batches[0]).toMatchObject({ used: 3, left: 0 })
+  })
+
+  it('can start a promotion with a batch and no typed code, and is refused where it does not fit', async () => {
+    const started = await api('POST', '/api/promotions', body(`TEST${++made}`, { codes: [], batch: { count: 2 } }))
+    expect(started.status, JSON.stringify(started.body)).toBe(200)
+    const listed = (await api('GET', '/api/promotions')).body.rows.find((r: { id: string }) => r.id === started.body.id)
+    expect(listed.batches).toEqual([expect.objectContaining({ prefix: null, count: 2, used: 0 })])
+    for (const code of await codesOf(started.body.id, listed.batches[0].id)) expect(code).toMatch(/^[A-HJ-NP-Z2-9]{8}$/)
+    // With its batch it needs no typed code when it is saved again.
+    expect((await api('PUT', `/api/promotions/${started.body.id}`, body(null, { trigger: 'code', codes: [] }))).status).toBe(200)
+
+    expect((await api('POST', '/api/promotions', body(`TEST${++made}`, { codes: [] }))).body.code).toBe('promotions.promotion.no-code')
+    const auto = await promotion({}, true)
+    expect((await api('POST', `/api/promotions/${auto.id}/batches`, { count: 2 })).body.code).toBe('promotions.batch.not-code')
+    expect((await api('POST', `/api/promotions/${started.body.id}/batches`, { count: 1001 })).status).toBe(422)
+    expect((await api('POST', `/api/promotions/${started.body.id}/batches`, { count: 2 }, person([]))).status).toBe(403)
+    await api('POST', `/api/promotions/${auto.id}/active`, { active: false })
   })
 })
 
