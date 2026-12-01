@@ -1,12 +1,13 @@
 // What the practice screens read and do (Practice mode, part 5): the scenario list, starting and
 // leaving, and inside a store the panel's tasks, outbox and waiting card reader.
-import { createUnit, nowMs, refuse, useContext, useSetting, type Actor } from '#kit'
+import { createUnit, nowMs, refuse, useContext, usePoint, useSetting, type Actor } from '#kit'
 import { bundleHash } from '#kit/migrations'
 import { answerPracticeCall } from '#kit/external'
 import { newId } from '#kit/ids'
 import { useRegistry } from '#kit/registry'
 import { checking, mayPractise, scenario, scenarios, tasksFor, unavailable, type PracticeScenario, type Unavailable } from './scenarios'
 import { lastEnded, readSession, startPractice, type SessionRow, type StartOptions } from './session'
+import type { PracticeOpener } from '../points/practice-opener'
 
 export interface ScenarioCard {
   id: string
@@ -17,15 +18,27 @@ export interface ScenarioCard {
   routes: string[]
   /** Why it cannot start here, or null. */
   unavailable: Unavailable | null
+  /** The course and lesson that open it to this person, or null (an administrator checking it). */
+  openedBy: { course: string, lesson: number } | null
+}
+
+/** The first course each scenario is opened through, from every core.practice-opener. */
+async function openings(actor: Actor): Promise<Map<string, { course: string, lesson: number }>> {
+  const found = new Map<string, { course: string, lesson: number }>()
+  for (const { value } of await usePoint<PracticeOpener>('core.practice-opener')) {
+    for (const o of await value.openedBy(actor)) if (!found.has(o.scenarioId)) found.set(o.scenarioId, { course: o.course, lesson: o.lesson })
+  }
+  return found
 }
 
 /** PM-S1: the scenarios open to this person, their active session, and why the last one ended. */
 export async function practiceList(actor: Actor) {
   const admin = await checking(actor)
   const cards: ScenarioCard[] = []
+  const opened = await openings(actor)
   for (const s of await scenarios()) {
     if (!admin && !(await mayPractise(actor, s.id))) continue
-    cards.push({ id: s.id, label: s.label, summary: s.summary, minutes: s.minutes, routes: s.routes, unavailable: await unavailable(s) })
+    cards.push({ id: s.id, label: s.label, summary: s.summary, minutes: s.minutes, routes: s.routes, unavailable: await unavailable(s), openedBy: opened.get(s.id) ?? null })
   }
   const session = actor.accountId ? await readSession(actor.accountId) : null
   return {
