@@ -326,15 +326,19 @@ async function send(row: ScheduleRow, runId: string, question: RunQuestion, head
 
 /** Up to six headline figures as lines of the email (S8): a name and a value, never the table. */
 async function figureLines(question: RunQuestion, headline: Headline[]): Promise<string> {
+  return (await headlineRows(question, headline)).map(r => `- ${r.label}: ${r.value}`).join('\n')
+}
+
+/** Each headline figure's label and value in words, as an email or a handover pack shows them. */
+export async function headlineRows(question: RunQuestion, headline: Headline[]): Promise<{ label: string, value: string }[]> {
   const say = siteWords()
   const language = (await useSetting('core.locale.language') as string | null) ?? 'en-GB'
   const currency = (await useSetting('core.locale.currency') as string | null) ?? 'GBP'
   const columns = new Map(question.columns.filter(c => c.kind === 'figure').map(c => [c.id, c]))
   return headline.map((h) => {
     const c = columns.get(h.measure)
-    const label = c && c.kind === 'figure' ? say(c.label) : h.measure
-    return `- ${label}: ${valueText(c?.unit ?? 'count', h, language, h.currency ?? currency)}`
-  }).join('\n')
+    return { label: c && c.kind === 'figure' ? say(c.label) : h.measure, value: valueText(c?.unit ?? 'count', h, language, h.currency ?? currency) }
+  })
 }
 
 function valueText(unit: string, h: Headline, language: string, currency: string): string {

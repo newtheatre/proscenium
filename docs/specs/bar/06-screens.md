@@ -100,11 +100,15 @@ The panel has no bar tabs: a bar tab is charged and settled at the till only.
 
 **Record.** Title "Foyer bar, Hamlet, Thu 14 Mar". Summary strip: takings, bar sales, average sale, refunds, discounts given, age-check refusals. Tabs: Summary (takings by category and by method, top sellers), Bar sales, Stock used (movements of kind sale, summed by item), Age checks, History. Primary action while open: "Close outlet", which names what will be voided ("2 parked sales will be voided"). It is refused while a floating tab is open or settling, and lists each with its total; a staff tab never blocks it.
 
+**As built (BAR-41).** The record is at `/console/bar/sales/openings/<id>`, reached from an opening on Bar sales, for `bar.sale.view` like the list it comes from. Its strip and sections are as above, every figure being paid sales less refunds that went through, as Reports counts them; takings by method share a payment split between ways of paying by the amount each took. Its sales open on Bar sales filtered to it rather than in a tab, and its refusals on the register. The title names the show when the opening traded for one (part 5's as-built note says how that is chosen).
+
 ## S7 and S8. Stock
 
 **List.** One row per stock item: name, category, a level per location in count units ("4 bottles and 300 ml"), total, low mark, last counted. A negative level is red with the words "3 below zero". Filters: category, location, low only, below zero only. Primary action: "Record a delivery". Row actions: Record wastage, Move between locations (short forms in a panel).
 
 **Record.** Summary strip: on hand, reorder level, pack, last cost, last counted. Tabs: Movements (a List: time, kind, quantity, location, source link, by), Sold as (the variants whose recipes use it), History.
+
+**As built (BAR-43).** S14's four stock reports are one page, the Reports tab of Stock (`/console/bar/stock/reports`, for `bar.stock.view` like the levels): for a range of days in the address (this month until one is chosen) and one location or all. Held now is today's levels valued at each item's last pack cost, whatever the days; an item with no cost shows "No cost recorded" and counts as nothing in the total. Movement runs each item from its level at the start of the first day to its level at the end of the last, by kind (delivered, sold less refunds that returned stock, written off, counted or corrected, moved between locations), so a range that ends today closes on the level table. Written off is by reason and item, and Counts approved lists each count approved in the range with how many items differed and the variance it recorded; the variance by item is on the count itself. CSV export of these reports is not built yet.
 
 ## S9. Deliveries
 
@@ -141,6 +145,8 @@ Each is a List with filters in the address and CSV export.
 | Variance | Each stocktake's variance by item and in total, over time |
 | Wastage | By reason and item |
 | Licensing export | For a date range: openings with times, the refusals register with the product refused and the reason, the managers' signatures, and sales of restricted products by day. The layout is a plain CSV a theatre adapts to its licensing authority |
+
+**As built (BAR-42).** Takings by method is a page of its own, Bar > Takings (`/console/bar/takings`, for `bar.report.view`): for a range of days in the address (this month until one is chosen), what came through each payment-method account less refunds that went back through it, each on the day the money moved, beside the bar's income in the ledger for the same instants with VAT added back. The two should agree; a difference is shown with what usually causes it. Sales by any of the bar's keys is the ready-made report "Bar sales" in Reports (takings and items sold, by category for last month). The other reports in the table, and CSV export, are not built yet.
 
 ## S15. Refusals register
 

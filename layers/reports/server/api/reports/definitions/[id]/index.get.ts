@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { getRouterParam } from 'h3'
 import { defineRoute } from '#kit'
 import { viewOf } from '../../../../runs'
+import { mayPin } from '../../../../pins'
 import { dateParam, periodParam, scopeParam, scopeRecord } from '../../../../query'
 
 export default defineRoute({
@@ -11,4 +12,7 @@ export default defineRoute({
   record: scopeRecord,
   rateLimit: 'default',
   input: z.object({ scope: scopeParam.optional(), period: periodParam.optional(), from: dateParam.optional(), to: dateParam.optional() }),
-}, async (event, { actor, input }) => viewOf(getRouterParam(event, 'id')!, actor, input))
+}, async (event, { actor, input }) => {
+  const view = await viewOf(getRouterParam(event, 'id')!, actor, input)
+  return { ...view, mayPin: view.kind === 'figures' && view.scopeKind === 'none' && await mayPin(actor) }
+})

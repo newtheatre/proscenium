@@ -4,7 +4,7 @@
 import { all, first, newId, nowMs, refuse, useSetting, type UnitView } from '#kit'
 import { listTaxCodes } from '#modules/finance'
 import { priceOn, nextChange, type ListRule, type PriceRow } from './pricing'
-import type { OUTLET_KINDS, TILL_LAYOUTS } from './db/schema'
+import { outlets as outletsTable, type OUTLET_KINDS, type TILL_LAYOUTS } from './db/schema'
 import { choiceGroups, groupsByProduct, priceGroups, type ChoiceGroup } from './choices'
 import { allergenAnswers, allergenSettings, stockLinks, tillAllergens, type ItemAllergens, type OptionAllergens } from './allergens'
 
@@ -390,18 +390,18 @@ export async function updatePriceList(unit: UnitView, id: string, input: Partial
 
 export type OutletKind = typeof OUTLET_KINDS[number]
 export type TillLayout = typeof TILL_LAYOUTS[number]
-export interface Outlet { id: string, name: string, kind: OutletKind, priceListId: string, priceList: string, spaceId: string | null, stockLocationId: string | null, tillLayout: TillLayout, favourites: string[], active: boolean }
-export interface OutletInput { name: string, kind: OutletKind, priceListId?: string | null, spaceId?: string | null, stockLocationId?: string | null, tillLayout?: TillLayout, active?: boolean }
+export interface Outlet { id: string, name: string, kind: OutletKind, priceListId: string, priceList: string, spaceId: string | null, stockLocationId: string | null, tillLayout: TillLayout, favourites: string[], active: boolean, selfService: boolean, sellRequirement: string | null }
+export interface OutletInput { name: string, kind: OutletKind, priceListId?: string | null, spaceId?: string | null, stockLocationId?: string | null, tillLayout?: TillLayout, selfService?: boolean, sellRequirement?: string | null, active?: boolean }
 
 export async function outlets(): Promise<Outlet[]> {
-  const rows = await all<{ id: string, name: string, kind: OutletKind, price_list_id: string, list: string, space_id: string | null, stock_location_id: string | null, till_layout: TillLayout, active: number }>(
-    'SELECT o.id, o.name, o.kind, o.price_list_id, l.name AS list, o.space_id, o.stock_location_id, o.till_layout, o.active FROM bar_outlets o JOIN bar_price_lists l ON l.id = o.price_list_id ORDER BY o.active DESC, lower(o.name), o.id',
+  const rows = await all<{ id: string, name: string, kind: OutletKind, price_list_id: string, list: string, space_id: string | null, stock_location_id: string | null, till_layout: TillLayout, active: number, self_service: number, sell_requirement: string | null }>(
+    'SELECT o.id, o.name, o.kind, o.price_list_id, l.name AS list, o.space_id, o.stock_location_id, o.till_layout, o.active, o.self_service, o.sell_requirement FROM bar_outlets o JOIN bar_price_lists l ON l.id = o.price_list_id ORDER BY o.active DESC, lower(o.name), o.id',
   )
   const favourites = new Map<string, string[]>()
   for (const f of await all<{ outlet_id: string, variant_id: string }>('SELECT outlet_id, variant_id FROM bar_outlet_favourites ORDER BY outlet_id, position')) {
     favourites.set(f.outlet_id, [...favourites.get(f.outlet_id) ?? [], f.variant_id])
   }
-  return rows.map(r => ({ id: r.id, name: r.name, kind: r.kind, priceListId: r.price_list_id, priceList: r.list, spaceId: r.space_id, stockLocationId: r.stock_location_id, tillLayout: r.till_layout, favourites: favourites.get(r.id) ?? [], active: !!r.active }))
+  return rows.map(r => ({ id: r.id, name: r.name, kind: r.kind, priceListId: r.price_list_id, priceList: r.list, spaceId: r.space_id, stockLocationId: r.stock_location_id, tillLayout: r.till_layout, favourites: favourites.get(r.id) ?? [], active: !!r.active, selfService: !!r.self_service, sellRequirement: r.sell_requirement }))
 }
 
 const OUTLET_REFUSED = { code: 'bar.outlet.refused', reason: 'Another outlet in use has that name, the box office desk already has an outlet, or the price list or stock location is not in use.', remedy: 'Check the name, the kind and the list.' }
@@ -412,18 +412,18 @@ export function addOutlet(unit: UnitView, input: OutletInput): string {
   const at = nowMs()
   const list = input.priceListId ? '?' : "(SELECT id FROM bar_price_lists WHERE system_key = 'standard')"
   unit.add({
-    sql: `INSERT INTO bar_outlets (id, name, kind, price_list_id, space_id, stock_location_id, till_layout, active, created_at, updated_at)
-          SELECT ?, ?, ?, l.id, ?, ?, ?, 1, ?, ? FROM bar_price_lists l WHERE l.id = ${list} AND l.active = 1
+    sql: `INSERT INTO bar_outlets (id, name, kind, price_list_id, space_id, stock_location_id, till_layout, self_service, sell_requirement, active, created_at, updated_at)
+          SELECT ?, ?, ?, l.id, ?, ?, ?, ?, ?, 1, ?, ? FROM bar_price_lists l WHERE l.id = ${list} AND l.active = 1
           AND (? IS NULL OR EXISTS (SELECT 1 FROM bar_stock_locations WHERE id = ? AND active = 1))
           AND NOT EXISTS (SELECT 1 FROM bar_outlets WHERE active = 1 AND (lower(name) = lower(?) OR (kind = 'desk' AND ? = 'desk')))`,
-    params: [id, input.name, input.kind, input.spaceId ?? null, input.stockLocationId ?? null, input.tillLayout ?? 'chips', at, at, ...(input.priceListId ? [input.priceListId] : []), input.stockLocationId ?? null, input.stockLocationId ?? null, input.name, input.kind],
+    params: [id, input.name, input.kind, input.spaceId ?? null, input.stockLocationId ?? null, input.tillLayout ?? 'chips', input.selfService && input.kind !== 'desk' ? 1 : 0, input.sellRequirement ?? null, at, at, ...(input.priceListId ? [input.priceListId] : []), input.stockLocationId ?? null, input.stockLocationId ?? null, input.name, input.kind],
   }).expect(1, OUTLET_REFUSED)
   unit.audit({ action: 'create', record: ['bar.outlet', id] })
   return id
 }
 
 export async function updateOutlet(unit: UnitView, id: string, input: Partial<OutletInput>): Promise<void> {
-  const row = await first<{ name: string, kind: OutletKind, price_list_id: string, space_id: string | null, stock_location_id: string | null, till_layout: TillLayout, active: number }>('SELECT name, kind, price_list_id, space_id, stock_location_id, till_layout, active FROM bar_outlets WHERE id = ?', id)
+  const row = await first<{ name: string, kind: OutletKind, price_list_id: string, space_id: string | null, stock_location_id: string | null, till_layout: TillLayout, active: number, self_service: number, sell_requirement: string | null }>('SELECT name, kind, price_list_id, space_id, stock_location_id, till_layout, active, self_service, sell_requirement FROM bar_outlets WHERE id = ?', id)
   if (!row) refuse(GONE('outlet').code, GONE('outlet').reason, { status: 404 })
   const name = input.name ?? row!.name
   const kind = input.kind ?? row!.kind
@@ -431,13 +431,20 @@ export async function updateOutlet(unit: UnitView, id: string, input: Partial<Ou
   const listId = input.priceListId ?? row!.price_list_id
   const locationId = input.stockLocationId === undefined ? row!.stock_location_id : input.stockLocationId
   unit.add({
-    sql: `UPDATE bar_outlets SET name = ?, kind = ?, price_list_id = ?, space_id = ?, stock_location_id = ?, till_layout = ?, active = ?, updated_at = ?
+    sql: `UPDATE bar_outlets SET name = ?, kind = ?, price_list_id = ?, space_id = ?, stock_location_id = ?, till_layout = ?, self_service = ?, active = ?, updated_at = ?
           WHERE id = ? AND EXISTS (SELECT 1 FROM bar_price_lists WHERE id = ? AND active = 1)
           AND (? IS NULL OR ? IS ? OR EXISTS (SELECT 1 FROM bar_stock_locations WHERE id = ? AND active = 1))
           AND (? = 0 OR NOT EXISTS (SELECT 1 FROM bar_outlets WHERE active = 1 AND id <> ? AND (lower(name) = lower(?) OR (kind = 'desk' AND ? = 'desk'))))`,
-    params: [name, kind, listId, input.spaceId === undefined ? row!.space_id : input.spaceId, locationId, input.tillLayout ?? row!.till_layout, active ? 1 : 0, nowMs(), id, listId, locationId, locationId, row!.stock_location_id, locationId, active ? 1 : 0, id, name, kind],
+    params: [name, kind, listId, input.spaceId === undefined ? row!.space_id : input.spaceId, locationId, input.tillLayout ?? row!.till_layout, (input.selfService ?? !!row!.self_service) && kind !== 'desk' ? 1 : 0, active ? 1 : 0, nowMs(), id, listId, locationId, locationId, row!.stock_location_id, locationId, active ? 1 : 0, id, name, kind],
   }).expect(1, OUTLET_REFUSED)
-  unit.audit({ action: 'update', record: ['bar.outlet', id] })
+  unit.audit({ action: 'update', record: ['bar.outlet', id], change: setRequirement(unit, id, row!.sell_requirement, input.sellRequirement) })
+}
+
+/** Writes a changed sell requirement (BAR-23) and answers the audited change; nothing when it was not sent. */
+function setRequirement(unit: UnitView, id: string, before: string | null, after: string | null | undefined) {
+  if (after === undefined) return undefined
+  unit.add({ sql: 'UPDATE bar_outlets SET sell_requirement = ?, updated_at = ? WHERE id = ?', params: [after, nowMs(), id] })
+  return { table: outletsTable, before: { sellRequirement: before }, after: { sellRequirement: after } }
 }
 
 /** Pins sizes to the front of an outlet's till, in order, replacing what was pinned. A mixer measure is never pinned. */

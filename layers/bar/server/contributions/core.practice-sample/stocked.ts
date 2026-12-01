@@ -76,8 +76,8 @@ async function seed(unit: UnitView, by: string, tonight: string | undefined): Pr
   const [place] = await all<{ space_id: string }>('SELECT space_id FROM core_performances WHERE id = ?', tonight)
   const made = await catalogue(place?.space_id ?? null, by)
   await receiveDelivery(unit, await recipesAndDelivery(made, by), by)
-  // Refusing after the age check is a task only where the theatre has the check on.
-  return await useSetting('bar.age-check.enabled') ? { ageCheck: 'yes' } : {}
+  // Refusing after the age check, and a drink on a tab, are tasks only where the theatre has them on.
+  return { ...await useSetting('bar.age-check.enabled') ? { ageCheck: 'yes' } : {}, ...await useSetting('bar.tabs.enabled') ? { tabs: 'yes' } : {} }
 }
 
 export default definePracticeSample({

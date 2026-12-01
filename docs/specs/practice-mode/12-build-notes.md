@@ -92,7 +92,7 @@ Three scenarios with their sample sets and checks, tested in
   would repeat them.
 - **"Find a booking by surname"** is "find a booking by name and let them in", ticked by the door's
   own answer to an admission from its list, since searching the list writes nothing.
-- **The bar till's tab** is not built in Bar yet, so `bar.till` has no tab task when it comes.
+- **The bar till's tab task** is "open a tab under a name and add a drink to it", shown where the theatre has bar tabs on (`bar.tabs.enabled`). Settling a tab is not built in Bar yet, so settling waits for it.
 - **Checks may read the change just made** (`context.answer`), and a task may depend on a result
   (`when`), so turning a ticket away and taking cash can be tasks without new tables.
 

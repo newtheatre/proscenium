@@ -16,12 +16,16 @@ export interface BookingView {
   releaseAt: number | null
   lines: BookingLine[]
   buyerCancel: { feeMinor: number, until: number } | null
+  /** Whether the buyer may swap tickets here (BO-55): the fee for each paid ticket, the cut-off and the performances offered. */
+  buyerExchange?: { feeMinor: number, until: number, to: { performanceId: string, startsAt: number }[] } | null
   tickets?: BookingTicket[]
   show?: BookingShow | null
   /** Passes bought with the booking; `buyers` while the buyer still holds it. */
   passes?: BookingPass[]
   /** What was paid for beside the tickets, such as a gift, each as its own module words it. */
   extras?: { label: string, amountMinor: number }[]
+  /** The booking fee in the total, when the theatre charges one (BO-15). */
+  bookingFeeMinor?: number
 }
 
 export interface BookingPass { id: string, name: string, priceName: string, code: string | null, buyers: boolean }

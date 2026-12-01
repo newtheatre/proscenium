@@ -13,10 +13,12 @@ import { cancellations } from './db/schema'
 import { liveLines, ORDER, wordsFor, type OrderRow } from './orders'
 import { refundOrder } from './refunds'
 import { codedLines, uncoded } from './vat'
+import { dropFee, feeEntries, feeLines } from './fees'
 
 const DEFERRED = { key: 'box-office.deferred-ticket-income' }
 const INCOME = { key: 'box-office.ticket-income' }
 const FEES = { key: 'box-office.booking-fee-income' }
+// A cancellation fee kept goes to booking fee income as well, net of VAT.
 const REASONS = 'box-office.cancellation-reason'
 
 export interface CancelInput {
@@ -137,18 +139,39 @@ export async function refundEntries(orderId: string, refund: { id: string, amoun
   // A refund asked for with a cancellation is for that cancellation's lines. One asked for on its
   // own, from Payments' screens, is set against the order's cancelled lines first.
   // A booking split off this one at the till was paid by this part, so its lines count as this booking's.
-  const lines = await all<{ id: string, performance_id: string, amount_minor: number }>(
-    'SELECT id, performance_id, amount_minor FROM box_office_order_lines WHERE kind = \'ticket\' AND (order_id = ?1 OR order_id IN (SELECT id FROM box_office_orders WHERE split_from_id = ?1 AND intent_id = (SELECT intent_id FROM box_office_orders WHERE id = ?1))) ORDER BY (state = \'live\'), id', orderId)
+  const lines = await all<{ id: string, kind: string, performance_id: string, amount_minor: number }>(
+    'SELECT id, kind, performance_id, amount_minor FROM box_office_order_lines WHERE kind IN (\'ticket\', \'booking_fee\') AND (order_id = ?1 OR order_id IN (SELECT id FROM box_office_orders WHERE split_from_id = ?1 AND intent_id = (SELECT intent_id FROM box_office_orders WHERE id = ?1))) ORDER BY (state = \'live\'), id', orderId)
   const ids = cancellation ? new Set(JSON.parse(cancellation.line_ids) as string[]) : null
-  const totals = spread(await codedLines(ids ? lines.filter(l => ids.has(l.id)) : lines), refund.amountMinor)
-  if (!totals.size) return [{ account: DEFERRED, amountMinor: refund.amountMinor, performanceId: null, taxCode: await defaultTaxCode() }]
-  return takenBack(totals)
+  // A booking fee given back with its cancellation comes off booking fee income (BO-15), before the tickets.
+  const fee = ids ? await feeEntries(lines.filter(l => l.kind === 'booking_fee' && ids.has(l.id)), 1, refund.amountMinor) : []
+  const rest = refund.amountMinor - fee.reduce((sum, e) => sum + e.amountMinor, 0)
+  const tickets = lines.filter(l => l.kind === 'ticket')
+  const totals = spread(await codedLines(ids ? tickets.filter(l => ids.has(l.id)) : tickets), rest)
+  if (!totals.size) return rest ? [...fee, { account: DEFERRED, amountMinor: rest, performanceId: null, taxCode: await defaultTaxCode() }] : fee
+  return [...fee, ...await takenBack(totals)]
 }
 
 /** The fee kept: off what was deferred, net of VAT, and onto booking fee income, performance by performance. */
-async function keptFee(keptBack: Map<string, number>): Promise<OwnerEntry[]> {
+export async function keptFee(keptBack: Map<string, number>): Promise<OwnerEntry[]> {
   const { entries, byPerformance } = await takenBackNet(keptBack)
   return [...entries, ...await tagged(FEES, byPerformance, -1)]
+}
+
+/**
+ * The booking fee once every ticket goes (BO-15): an unpaid one simply comes off; a paid one goes back
+ * when the theatre cancelled the performance (unless switched off) or staff refund in full, and is
+ * otherwise kept. A booking keeping some tickets keeps its fee.
+ */
+async function bookingFeeBack(orderId: string, asked: { whole: boolean, paid: boolean, input: CancelInput }): Promise<{ offMinor: number, backMinor: number, lineIds: string[] }> {
+  const lines = asked.whole ? await feeLines(orderId) : []
+  const minor = lines.reduce((sum, l) => sum + l.amount_minor, 0)
+  if (!minor) return { offMinor: 0, backMinor: 0, lineIds: [] }
+  if (!asked.paid) return { offMinor: minor, backMinor: 0, lineIds: [] }
+  const { kind, refund } = asked.input
+  const back = refund !== 'none' && (kind === 'performance'
+    ? !!await useSetting('box-office.cancellations.refund-fee-on-cancelled-show')
+    : (!kind || kind === 'staff') && refund === 'full')
+  return back ? { offMinor: minor, backMinor: minor, lineIds: lines.map(l => l.id) } : { offMinor: 0, backMinor: 0, lineIds: [] }
 }
 
 /** Cancels lines of a reserved or confirmed order for a member of staff, with any refund. */
@@ -186,8 +209,9 @@ export async function cancelLines(unit: UnitView, orderId: string, input: Cancel
   const chosenMinor = chosen.reduce((sum, l) => sum + l.amount_minor, 0)
   const fee = input.refund === 'less-fee' ? await useSetting('box-office.cancellations.fee') as number : 0
   const feeMinor = paid && input.refund !== 'none' ? chosen.reduce((sum, l) => sum + Math.min(fee, l.amount_minor), 0) : 0
-  const refundMinor = paid && input.refund !== 'none' ? chosenMinor - feeMinor : 0
-  const totalMinor = order.total_minor - chosenMinor
+  const booking = await bookingFeeBack(order.id, { whole: !kept.length, paid, input })
+  const refundMinor = (paid && input.refund !== 'none' ? chosenMinor - feeMinor : 0) + booking.backMinor
+  const totalMinor = order.total_minor - chosenMinor - booking.offMinor
   const at = nowMs()
 
   let refund: Cancelled['refund'] = null
@@ -208,7 +232,9 @@ export async function cancelLines(unit: UnitView, orderId: string, input: Cancel
     ? sql`UPDATE box_office_orders SET total_minor = ${totalMinor}, updated_at = ${at} WHERE ${still}`
     : sql`UPDATE box_office_orders SET state = 'cancelled', total_minor = ${totalMinor}, cancelled_at = ${at}, release_at = NULL, updated_at = ${at} WHERE ${still}`)
     .expect(1, changed)
-  const [cancellationId] = unit.insertSet(cancellations, [{ orderId: order.id, kind: byPerformance ? 'performance_cancelled' : byBuyer ? 'customer' : 'staff', reasonTermId: input.reasonTermId ?? null, note: input.note ?? null, lineIds: ids, refundId: refund?.id ?? null, feeMinor, by: input.by }])
+  if (booking.offMinor) dropFee(unit, order.id, at)
+  const recorded = booking.backMinor ? JSON.stringify([...chosen.map(l => l.id), ...booking.lineIds]) : ids
+  const [cancellationId] = unit.insertSet(cancellations, [{ orderId: order.id, kind: byPerformance ? 'performance_cancelled' : byBuyer ? 'customer' : 'staff', reasonTermId: input.reasonTermId ?? null, note: input.note ?? null, lineIds: recorded, refundId: refund?.id ?? null, feeMinor, by: input.by }])
 
   // The fee kept stops being owed to the audience now. It is whatever of each performance's lines
   // the refund does not take back, so the two together always empty what the lines had deferred.

@@ -1,6 +1,6 @@
 // Practice mode at the bar (BAR-59, PM-20): bar.till opens the till on a bar outlet stocked by
-// bar.stocked, with a float and the practice card reader. Selling a recipe drink and refusing a sale
-// after a failed age check each tick once done; nothing reaches the real database.
+// bar.stocked, with a float and the practice card reader. Selling a recipe drink, refusing a sale after
+// a failed age check and, with tabs on, a drink on a tab each tick once done; nothing reaches the real database.
 import { env } from 'cloudflare:test'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { changeSetting, createUnit, type Actor } from '#kit'
@@ -22,6 +22,8 @@ import attest from '../../../payments/server/api/payments/intents/[id]/attest.po
 import outlets from '../../server/api/bar/till/outlets.get'
 import menu from '../../server/api/bar/till/menu.get'
 import refusals from '../../server/api/bar/age-checks/refusals.post'
+import tabsPost from '../../server/api/bar/tabs/index.post'
+import chargePost from '../../server/api/bar/tabs/[id]/charge.post'
 import { call, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
 
 const handle = server({
@@ -36,6 +38,8 @@ const handle = server({
   'GET /api/bar/till/outlets': outlets,
   'GET /api/bar/till/menu': menu,
   'POST /api/bar/age-checks/refusals': refusals,
+  'POST /api/bar/tabs': tabsPost,
+  'POST /api/bar/tabs/:id/charge': chargePost,
 })
 const MARK = { 'proscenium-practice': '1', 'referer': 'http://test/practice/live/till' }
 const marked = async (actor: Actor, method: string, path: string, body?: unknown) => {
@@ -137,5 +141,29 @@ describe('practising the bar till (bar.till)', () => {
     expect((await marked(me, 'POST', `/api/core/practice/calls/${waiting[0].attemptId}`, { outcome: 'approved' })).body.state).toBe('succeeded')
     expect(await passed(me)).toEqual(['recipe-drink', 'refuse-age'])
     expect(await rows('SELECT count(*) AS n FROM bar_age_checks')).toEqual([{ n: 0 }])
+  })
+
+  it('with tabs on, ticks a tab with a drink on it once it is settled, and not before', async () => {
+    await inContext(async () => {
+      const unit = createUnit()
+      await changeSetting(unit.view(), 'bar.tabs.enabled', true, { reason: 'test' })
+      await unit.commit()
+    })
+    const me = person(['core.practice.manage'])
+    const bar = await atTheBar(me)
+    expect((await marked(me, 'GET', '/api/core/practice/session')).body.tasks.map((t: any) => t.id)).toEqual(['recipe-drink', 'refuse-age', 'tab-drink'])
+    const opened = await marked(me, 'POST', '/api/bar/tabs', { outletId: bar.outletId, name: 'Priya' })
+    expect(opened.status, JSON.stringify(opened.body)).toBe(200)
+    expect(await passed(me)).toEqual([])
+    const crisps = [...bar.items.values()].find(i => !i.ageRestricted)!
+    const charged = await marked(me, 'POST', `/api/bar/tabs/${opened.body.id}/charge`, { outletId: bar.outletId, clientKey: newId('bkt'), lines: [{ variantId: crisps.variantId, quantity: 1 }], expectedTotalMinor: crisps.amountMinor })
+    expect(charged.status, JSON.stringify(charged.body)).toBe(200)
+    expect(await passed(me)).toEqual([])
+    const settled = await marked(me, 'POST', '/api/payments/till/sale', { panels: [{ basket: 'bar', input: { outletId: bar.outletId, tabId: opened.body.id, expectedTotalMinor: crisps.amountMinor } }] })
+    expect(settled.status, JSON.stringify(settled.body)).toBe(200)
+    const cash = bar.offer('cash')
+    expect((await marked(me, 'POST', `/api/payments/intents/${settled.body.intentId}/attest`, { providerAccountId: cash.providerAccountId, method: 'cash', tenderedMinor: crisps.amountMinor })).status).toBe(200)
+    expect(await passed(me)).toEqual(['tab-drink'])
+    expect(await rows('SELECT count(*) AS n FROM bar_tabs')).toEqual([{ n: 0 }])
   })
 })

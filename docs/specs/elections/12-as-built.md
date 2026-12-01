@@ -381,11 +381,11 @@ A notice to many people goes through the job `elections.send-notices` (bulk lane
 - **Home cards.** Each card is absent while its count is nought:
   - Members' home: `elections.vote` ("You can vote in …", with Vote), on the count `elections.open-for-me` (elections in voting that the person may vote in and has not).
   - Console: `elections.nominations` ("Nominations to decide"), on `elections.nominations-waiting`. It counts submitted nominations in elections where the person is the returning officer or deputy.
+  - Console: `elections.ties` ("waits for a lot to break a tie"), on `elections.ties-waiting`. It counts contests whose count stopped at a tie, in closed or declared elections the person runs. A count that stops at a tie sets the contest's `tie_waiting_at` (migration `elections-tie-waiting`), audited on the contest; the next count stored clears it, so the card stays until the lot is drawn and the contest counted again.
   - Console: `elections.declare` ("waiting for their results"), on `elections.ready-to-declare`. It counts closed elections where the person is the returning officer or deputy.
 
 ### Where this differs
 
-- **No "Ties to resolve" card yet.** A tie shows on the Count tab when the count stops at one, and nothing stores a waiting tie to count.
 - **No "Hold a by-election" card.** By-elections are EL-35, which is Later; the card needs a listener for `governance.post.vacant`.
 - **The open list is the person's electorate only.** Whether they may stand in a contest is checked on the Stand page, as before.
 

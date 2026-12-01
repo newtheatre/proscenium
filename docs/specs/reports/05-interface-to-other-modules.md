@@ -37,10 +37,10 @@ defineModule({
 
 | Module | Figures (all `core.measure`) | Status |
 | --- | --- | --- |
-| Box office | `tickets-sold`, `tickets-comp`, `tickets-issued`, `admitted`, `capacity` (level), `capacity-filled` (ratio of issued over capacity), `gross`, `refunds`, `net`, `net-of-vat`, `orders`, `bookers` (distinct); by performance, production, season, venue, day, month, `box-office.ticket-type`, `box-office.channel` | One Box office amendment story, BO-76 (Integration ruling R3-19); door headcount figures are BO-74; Productions reads `gross`, `net-of-vat` and `tickets-sold` for royalty returns |
+| Box office | `tickets-sold`, `tickets-comp`, `tickets-issued`, `admitted`, `capacity` (level), `capacity-filled` (ratio of issued over capacity), `gross`, `refunds`, `net`, `net-of-vat`, `orders`, `bookers` (distinct), `pass-entries`; by performance, production, season, venue, day, month, `box-office.ticket-type` (a pass's entries under `pass:<pass type>`, named "<pass> (pass entry)"), `box-office.channel`; and `passes-sold` (by day, month, `box-office.pass-type`) and `pass-income` (by day, month, from the Pass income account), which no performance carries | One Box office amendment story, BO-76 (Integration ruling R3-19); door headcount figures are BO-74; Productions reads `gross`, `net-of-vat` and `tickets-sold` for royalty returns |
 | Payments | `takings` by `payments.method-account` and till; `refunds-paid` | Built (REP-20): ledger spec part 13 |
 | Finance | `income` and `deferred-income` from sealed postings, by production, performance and `finance.account-kind` | Built (REP-20), with the ready-made Per-show finance: ledger spec part 13; Finance's statement screen stays |
-| Bar | `bar.takings`, `bar.items-sold`, `bar.wastage-value`, `bar.tabs-owed` (level); by performance, day, month, `bar.category`, `bar.price-list`, `bar.outlet` | Replaces the later point `bar.report` (change to the Bar spec, below) |
+| Bar | `bar.takings`, `bar.items-sold`, `bar.wastage-value`, `bar.tabs-owed` (level); by performance, day, month, `bar.category`, `bar.price-list`, `bar.outlet` | Replaces the later point `bar.report` (change to the Bar spec, below). `bar.tabs-owed` is built (30 November 2026): money, a level, with no breakdowns yet |
 | Front of house | `shifts`, `shifts-filled`, `shifts-unfilled`, `time-worked` (from `minutes_worked`), `no-shows`, `incidents` by `front-of-house.incident-kind`, `front-of-house.severity` and `front-of-house.incident-category`, `volunteers` (distinct); ready-made Volunteers and Incidents | Built (REP-19); absorbs FH-45 |
 | Training | `training.holders` (level, by competency), `training.lapsing`, `training.completions` (by `training.route-kind`), `training.session-attendance` (by `training.place-outcome`), `training.quiz-first-attempts`, `training.quiz-first-passes`, ratio `training.quiz-pass-rate` | Agreed with the Training (amended) thread |
 | Membership | `membership.holders` (level, by scheme), `membership.joiners`, `membership.renewals`, `membership.lapsed` | Through Integration; absorbs MEM-50 |
@@ -104,7 +104,7 @@ The ability and purpose names are proposals for those specs to confirm. Training
 | `POST /api/reports/runs` (idempotent) | `reports.report.view` | export |
 | `GET /api/reports/runs`, `GET /api/reports/runs/<id>` | `reports.run.view` | default |
 | `GET, POST, PATCH /api/reports/schedules...` | `reports.schedule.manage`, or view for a schedule to oneself | write |
-| `POST, DELETE /api/reports/pins` | `reports.report.manage` | write |
+| `GET, POST /api/reports/pins`, `DELETE /api/reports/pins/<id>` | `reports.report.manage` | write |
 
 People reports add three routes: `GET /api/reports/people` (a live read through `readPersonMeasure`, needs `reports.people.view`), `POST /api/reports/people/runs` (keep a copy) and `GET /api/reports/people/runs/:id/csv` (made on the fly, needs `reports.people.export`). Each writes one audit row. The figures route `GET /api/reports/figures` gains an optional `filter` and `across` query, and formulas are worked out from its answer in the browser.
 

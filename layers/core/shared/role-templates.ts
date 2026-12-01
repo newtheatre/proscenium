@@ -23,7 +23,7 @@ export const ROLE_TEMPLATES: RoleTemplate[] = [
     abilities: [
       'core.production.view', 'core.account.find',
       'box-office.order.view', 'box-office.order.sell', 'box-office.order.take-payment', 'box-office.order.release', 'box-office.order.exchange',
-      'box-office.ticket.admit', 'box-office.comp.request',
+      'box-office.ticket.admit', 'box-office.comp.request', 'box-office.waitlist.manage', 'box-office.hold.manage',
       'payments.session.open', 'payments.session.view',
       'membership.card.check',
     ],

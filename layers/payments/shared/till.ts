@@ -31,7 +31,7 @@ export interface Pricing { codes: string[], staff: { promotionId: string, label:
 /** A promotion the seller may pick (payments.pricing's choices). */
 export interface Choice { promotionId: string, label: string, name: string, needsReason: boolean }
 
-export interface Offer { providerAccountId: string, provider: string, label: string, method: string, mode: 'live' | 'test', readers?: { id: string, label: string }[] }
+export interface Offer { providerAccountId: string, provider: string, label: string, method: string, mode: 'live' | 'test', askContactless?: boolean, readers?: { id: string, label: string }[] }
 
 /** One person's share of a split sale. */
 export interface Share { position: number, amountMinor: number, items: { label: string, quantity: number, amountMinor: number }[], paid: boolean }

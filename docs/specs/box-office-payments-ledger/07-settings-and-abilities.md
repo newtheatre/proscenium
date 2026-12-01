@@ -40,11 +40,12 @@ On saving, a fresh sign-in follows the setting and not the ability, so each sett
 | `box-office.fees.booking-fee-per` | choice | order | order, ticket | BO | public | No | Whether the fee is charged once or per ticket |
 | `box-office.fees.booking-fee-at-desk` | boolean | false |  | BO | staff | No | Whether the desk charges the fee too |
 | `box-office.cancellations.by-buyer` | boolean | false |  | BO | public | Yes | Buyers may cancel their own paid tickets online. Built in the first release, shipped off (Matt, question 6) |
-| `box-office.cancellations.until-before` | duration | 24h | 0m to 30d | BO | public | Yes | Latest a buyer may cancel or exchange |
+| `box-office.cancellations.until-before` | duration | 24h | 0m to 30d | BO | public | Yes | Latest a buyer may cancel |
 | `box-office.cancellations.fee` | money | 0 | 0 to 5000 | BO | public | Yes | Fee kept per ticket on a buyer's cancellation |
 | `box-office.cancellations.refund-fee-on-cancelled-show` | boolean | true |  | BO | public | Yes | Refund the booking fee too when the theatre cancels |
-| `box-office.exchanges.by-buyer` | boolean | false |  | BO | public | Yes | Buyers may exchange their own tickets online |
-| `box-office.exchanges.fee` | money | 0 | 0 to 5000 | BO | public | Yes | Fee per ticket exchanged |
+| `box-office.exchanges.by-buyer` | boolean | false |  | BO | public | Yes | Buyers may exchange their own tickets online (BO-55). Built in the first release, shipped off (Matt, question 6) |
+| `box-office.exchanges.fee` | money | 0 | 0 to 5000 | BO | public | Yes | Fee per paid ticket a buyer exchanges; a reservation is exchanged free |
+| `box-office.exchanges.until-before` | duration | 24h | 0m to 30d | BO | public | No | Latest a buyer may exchange online, and the latest the terms say the box office takes a swap |
 | `box-office.waiting-list.enabled` | boolean | true |  | BO | public | No | Offer a waiting list when sold out |
 | `box-office.waiting-list.offer-for` | duration | 2h | 10m to 48h | BO | public | Yes | How long a waiting-list offer holds seats |
 | `box-office.waiting-list.stop-before` | duration | 2h | 0m to 7d | BO | public | No | Stop automatic offers this long before curtain |
@@ -64,7 +65,7 @@ On saving, a fresh sign-in follows the setting and not the ability, so each sett
 
 When scanning opens is not a setting here: it is the core's `doors_at` for the performance, which the core defaults from its own setting.
 
-**Rules across settings.** `baskets.hold-for` and `baskets.pay-within` are independent; neither limits the other. Two rules are checked when a setting is saved. `waiting-list.offer-for` must be shorter than `waiting-list.stop-before` plus `sales.close-before`, or an offer could outlive the sale. `checkout.payment-timing` may be `pay-now` or `buyer-chooses` only while an online provider is connected.
+**Rules across settings.** `baskets.hold-for` and `baskets.pay-within` are independent; neither limits the other. Two rules are checked when a setting is saved. `waiting-list.offer-for` must be no longer than `waiting-list.stop-before` plus `sales.close-before`, or an offer could outlive the sale (as built: "shorter than" would refuse the defaults, two hours and two hours plus nothing, so equal is allowed). `checkout.payment-timing` may be `pay-now` or `buyer-chooses` only while an online provider is connected.
 
 ## Settings: payments
 
@@ -128,7 +129,7 @@ A grant on a production covers its performances and so their orders: a visiting 
 | Ability | Acts on | Risk | Owner | Implies | Purpose | Suggested holders |
 | --- | --- | --- | --- | --- | --- | --- |
 | `box-office.order.view` | `box-office.order` | normal | grants | `core.account.find` (Identity's, for search by name or email) | See an order and its tickets | `box-office-staff`; fact `front-of-house.on-shift` |
-| `box-office.order.view-access-note` | `box-office.order` | privileged | grants | `order.view` | Read access needs: the order's copy, the access list for a performance, and a check of the access scheme on a customer's behalf. Declared with audit 'read', and the ability of the purpose box-office.booking | `box-office-manager`, `front-of-house-manager` |
+| `box-office.order.view-access-note` | `box-office.order` | privileged | grants | `order.view` | Read access needs: the order's copy, the access list for a performance, and a check of the access scheme on a customer's behalf. Declared with audit 'read', and the ability of the purpose box-office.booking | `box-office-manager`, `front-of-house-manager` Not built: see part 5, "Access needs", as built (BO-19). |
 | `box-office.order.sell` | `core.performance` | normal |  | `order.view` | Sell at the desk and by phone | `box-office-staff` |
 | `box-office.order.reserve` | `core.performance` | normal |  | `order.view` | Reserve for a customer at the desk or by phone | `box-office-staff` |
 | `box-office.order.take-payment` | `box-office.order` | normal |  | `order.view` | Take payment for a reserved order, and adjust it first | `box-office-staff` |

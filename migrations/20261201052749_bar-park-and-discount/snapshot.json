@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "c5ac0a4d-5d80-4f9d-85bf-523bc6845f8c",
+  "id": "9b37efe0-9a51-42da-b4a4-e5f905d785aa",
   "prevIds": [
-    "2329e51d-7401-4b61-9787-00600a226ca7"
+    "2561ad03-4a27-4566-9ae1-dc9517c54561"
   ],
   "ddl": [
     {
@@ -296,6 +296,10 @@
     },
     {
       "name": "box_office_tickets",
+      "entityType": "tables"
+    },
+    {
+      "name": "box_office_waitlist_entries",
       "entityType": "tables"
     },
     {
@@ -1444,6 +1448,10 @@
     },
     {
       "name": "reports_person_rows",
+      "entityType": "tables"
+    },
+    {
+      "name": "reports_pins",
       "entityType": "tables"
     },
     {
@@ -4986,6 +4994,16 @@
     },
     {
       "table": "bar_sale_lines",
+      "name": "discount_reason_term",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "bar_sale_lines",
       "name": "promotion_redemption_id",
       "type": "text",
       "notNull": false,
@@ -5231,6 +5249,36 @@
       "notNull": true,
       "autoincrement": false,
       "default": "false",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "bar_sales",
+      "name": "parked_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "bar_sales",
+      "name": "park_label_term",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "bar_sales",
+      "name": "park_number",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
       "generated": null,
       "entityType": "columns"
     },
@@ -5527,16 +5575,6 @@
     {
       "table": "bar_stock_items",
       "name": "reorder_level",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "bar_stock_items",
-      "name": "ran_low_at",
       "type": "integer",
       "notNull": false,
       "autoincrement": false,
@@ -9626,6 +9664,136 @@
     },
     {
       "table": "box_office_tickets",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "box_office_waitlist_entries",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "box_office_waitlist_entries",
+      "name": "performance_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "box_office_waitlist_entries",
+      "name": "band_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "box_office_waitlist_entries",
+      "name": "party_size",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "box_office_waitlist_entries",
+      "name": "contact_email",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "box_office_waitlist_entries",
+      "name": "state",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'waiting'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "box_office_waitlist_entries",
+      "name": "offer_hold_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "box_office_waitlist_entries",
+      "name": "offer_token_hash",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "box_office_waitlist_entries",
+      "name": "offer_expires_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "box_office_waitlist_entries",
+      "name": "leave_token_hash",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "box_office_waitlist_entries",
+      "name": "joined_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "box_office_waitlist_entries",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "box_office_waitlist_entries",
       "name": "updated_at",
       "type": "integer",
       "notNull": true,
@@ -20797,6 +20965,16 @@
     {
       "table": "elections_contests",
       "name": "withdrawn_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "elections_contests",
+      "name": "tie_waiting_at",
       "type": "integer",
       "notNull": false,
       "autoincrement": false,
@@ -41595,6 +41773,76 @@
       "entityType": "columns"
     },
     {
+      "table": "reports_pins",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_pins",
+      "name": "definition_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_pins",
+      "name": "report_key",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_pins",
+      "name": "post_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_pins",
+      "name": "sort",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_pins",
+      "name": "pinned_by",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "reports_pins",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "reports_runs",
       "name": "id",
       "type": "text",
@@ -47183,6 +47431,88 @@
       ],
       "isUnique": false,
       "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "box_office_waitlist_entries",
+      "name": "box_office_waitlist_entries_queue",
+      "columns": [
+        {
+          "value": "performance_id",
+          "isExpression": false
+        },
+        {
+          "value": "state",
+          "isExpression": false
+        },
+        {
+          "value": "joined_at",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "box_office_waitlist_entries",
+      "name": "box_office_waitlist_entries_email",
+      "columns": [
+        {
+          "value": "contact_email",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "box_office_waitlist_entries",
+      "name": "box_office_waitlist_entries_offer",
+      "columns": [
+        {
+          "value": "offer_token_hash",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": "offer_token_hash IS NOT NULL",
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "box_office_waitlist_entries",
+      "name": "box_office_waitlist_entries_leave",
+      "columns": [
+        {
+          "value": "leave_token_hash",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "box_office_waitlist_entries",
+      "name": "box_office_waitlist_entries_once",
+      "columns": [
+        {
+          "value": "performance_id",
+          "isExpression": false
+        },
+        {
+          "value": "contact_email",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": "state IN ('waiting', 'offered')",
       "origin": "manual",
       "entityType": "indexes"
     },
@@ -54755,6 +55085,56 @@
       "entityType": "indexes"
     },
     {
+      "table": "reports_pins",
+      "name": "reports_pins_saved",
+      "columns": [
+        {
+          "value": "post_id",
+          "isExpression": false
+        },
+        {
+          "value": "definition_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": "definition_id IS NOT NULL",
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "reports_pins",
+      "name": "reports_pins_ready_made",
+      "columns": [
+        {
+          "value": "post_id",
+          "isExpression": false
+        },
+        {
+          "value": "report_key",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": "report_key IS NOT NULL",
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "reports_pins",
+      "name": "reports_pins_definition",
+      "columns": [
+        {
+          "value": "definition_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "reports_runs",
       "name": "reports_runs_requested",
       "columns": [
@@ -56441,6 +56821,21 @@
       "entityType": "fks"
     },
     {
+      "table": "bar_sale_lines",
+      "name": "fk_bar_sale_lines_discount_reason_term_core_terms_id_fk",
+      "columns": [
+        "discount_reason_term"
+      ],
+      "tableTo": "core_terms",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "bar_sale_reversals",
       "name": "fk_bar_sale_reversals_sale_line_id_bar_sale_lines_id_fk",
       "columns": [
@@ -56492,6 +56887,21 @@
         "price_list_id"
       ],
       "tableTo": "bar_price_lists",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "bar_sales",
+      "name": "fk_bar_sales_park_label_term_core_terms_id_fk",
+      "columns": [
+        "park_label_term"
+      ],
+      "tableTo": "core_terms",
       "columnsTo": [
         "id"
       ],
@@ -57467,6 +57877,36 @@
         "order_line_id"
       ],
       "tableTo": "box_office_order_lines",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "box_office_waitlist_entries",
+      "name": "fk_box_office_waitlist_entries_band_id_box_office_bands_id_fk",
+      "columns": [
+        "band_id"
+      ],
+      "tableTo": "box_office_bands",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "box_office_waitlist_entries",
+      "name": "fk_box_office_waitlist_entries_offer_hold_id_box_office_holds_id_fk",
+      "columns": [
+        "offer_hold_id"
+      ],
+      "tableTo": "box_office_holds",
       "columnsTo": [
         "id"
       ],
@@ -62912,6 +63352,21 @@
       "entityType": "fks"
     },
     {
+      "table": "reports_pins",
+      "name": "fk_reports_pins_definition_id_reports_definitions_id_fk",
+      "columns": [
+        "definition_id"
+      ],
+      "tableTo": "reports_definitions",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "reports_runs",
       "name": "fk_reports_runs_definition_id_reports_definitions_id_fk",
       "columns": [
@@ -64923,6 +65378,15 @@
     {
       "table": "box_office_tickets",
       "name": "box_office_tickets_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "box_office_waitlist_entries",
+      "name": "box_office_waitlist_entries_pk",
       "columns": [
         "id"
       ],
@@ -67045,6 +67509,15 @@
       "entityType": "pks"
     },
     {
+      "table": "reports_pins",
+      "name": "reports_pins_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
       "table": "reports_runs",
       "name": "reports_runs_pk",
       "columns": [
@@ -68284,6 +68757,24 @@
       "table": "box_office_tickets",
       "name": "box_office_tickets_requirement",
       "value": "\"requirement_ref\" IS NULL OR \"requirement_account_id\" IS NOT NULL OR \"requirement_evidence_id\" IS NOT NULL",
+      "entityType": "checks"
+    },
+    {
+      "table": "box_office_waitlist_entries",
+      "name": "box_office_waitlist_entries_state",
+      "value": "\"state\" IN ('waiting', 'offered', 'accepted', 'lapsed', 'left', 'closed')",
+      "entityType": "checks"
+    },
+    {
+      "table": "box_office_waitlist_entries",
+      "name": "box_office_waitlist_entries_party",
+      "value": "\"party_size\" > 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "box_office_waitlist_entries",
+      "name": "box_office_waitlist_entries_offered",
+      "value": "\"state\" <> 'offered' OR (\"offer_hold_id\" IS NOT NULL AND \"offer_token_hash\" IS NOT NULL AND \"offer_expires_at\" IS NOT NULL)",
       "entityType": "checks"
     },
     {
@@ -73234,6 +73725,12 @@
       "table": "reports_person_rows",
       "name": "reports_person_rows_value",
       "value": "\"value\" >= 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "reports_pins",
+      "name": "reports_pins_one_report",
+      "value": "(\"definition_id\" IS NULL) <> (\"report_key\" IS NULL)",
       "entityType": "checks"
     },
     {
