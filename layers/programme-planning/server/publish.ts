@@ -7,6 +7,7 @@ import { occupancy } from '#modules/occupancy'
 import type { Warning } from '../shared/warnings'
 import { touchAt } from './plans'
 import type { Plan } from './plans'
+import { peopleToTell } from './notices'
 import { contextsFor } from './warning-context'
 import { warningsIn } from './warnings'
 
@@ -19,6 +20,8 @@ export interface Review {
   drafts: DraftPlacement[]
   /** Productions publishing makes public (when the plan says so), and those that stay drafts with what they still need. */
   productions: { publish: { id: string, title: string }[], stay: { id: string, title: string, needs: string[] }[] }
+  /** The acts' people the scheduled slots will be told to, at once or when the programmer presses Tell acts (N1, N5). */
+  told: { people: number, manual: boolean }
 }
 
 function draftsOf(plan: Plan) {
@@ -58,10 +61,11 @@ async function productionsOf(plan: Plan, drafts: DraftPlacement[]): Promise<Revi
   return out
 }
 
-/** U2: what publishing will schedule, what stops it, and what it makes public. */
+/** U2: what publishing will schedule, what stops it, what it makes public and how many people it tells. */
 export async function reviewOf(plan: Plan, actor: Actor): Promise<Review> {
   const drafts = await withWarnings(plan, await draftsOf(plan), actor)
-  return { version: plan.version, count: drafts.length, drafts, productions: await productionsOf(plan, drafts) }
+  const told = { people: await peopleToTell([...new Set(drafts.map(d => d.entryId))]), manual: await useSetting('programme-planning.notices.send') === 'manual' }
+  return { version: plan.version, count: drafts.length, drafts, productions: await productionsOf(plan, drafts), told }
 }
 
 async function described() {
