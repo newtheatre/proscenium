@@ -228,7 +228,7 @@ An account merge needs no listener. Identity moves or aliases every row from the
 
 | Type | Sent to | When |
 | --- | --- | --- |
-| `box-office.order-confirmed` | the buyer | Confirmed, with tickets, and a line thanking the buyer for each checkout extra paid with them (`gifts`, a space when there is none) |
+| `box-office.order-confirmed` | the buyer | Confirmed, with tickets, the booking's reference as one QR code for two or more tickets (`booking`, a space otherwise), and a line thanking the buyer for each checkout extra paid with them (`gifts`, a space when there is none) |
 | box-office.reservation-confirm | the buyer | The link a buyer who is not signed in must press before their basket becomes a reservation (part 3, "Confirming by email"). Email only: the link is a sealed variable. Sent with notifyAddress to the address the basket holds, because no account exists until the link is pressed. A sealed message cannot be sent again once cleared, so "send it again" issues a new link |
 | `box-office.order-reserved`, `box-office.reservation-reminder`, `box-office.reservation-released` | the buyer | Reserved, by email only because it carries the desk code and the order's link, both declared as sealed variables (Core part 4, "A variable that carries a secret"); the reminder with the amount due; released unclaimed |
 | `box-office.order-cancelled` | the buyer | Lines cancelled, with any refund; email and inbox |
