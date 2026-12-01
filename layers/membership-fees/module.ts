@@ -34,7 +34,8 @@ export default defineModule({
 
   records: defineRecords('membership-fees', {
     price: { table: 'membership_fees_prices' },
-    charge: { table: 'membership_fees_charges' },
+    // A fee is its membership's holder's, so nobody waives or takes their own (MEM-40).
+    charge: { table: 'membership_fees_charges', parent: 'membership.membership', ownerVia: 'membership_id' },
   }),
   abilities: defineAbilities('membership-fees', {
     // Privileged: a price is what members are asked to pay.
@@ -42,11 +43,11 @@ export default defineModule({
     // A membership's charge and payment, on its page.
     'charge.view': ability({ on: 'membership-fees.charge' }),
     // Marking a fee as waived, with a reason (P9). Privileged: it gives a membership away.
-    'charge.waive': ability({ on: 'membership-fees.charge', risk: 'privileged', implies: ['charge.view'] }),
+    'charge.waive': ability({ on: 'membership-fees.charge', risk: 'privileged', owner: 'refuses', implies: ['charge.view'] }),
     // Taking a fee at the desk, through the till (P8). Nobody takes their own.
-    'payment.take': ability({ on: 'membership-fees.charge', implies: ['charge.view', 'core.account.find'] }),
+    'payment.take': ability({ on: 'membership-fees.charge', owner: 'refuses', implies: ['charge.view', 'core.account.find'] }),
     // Asking for a refund of a fee. Approval follows Payments' own rule (P7).
-    'refund.request': ability({ on: 'membership-fees.charge', implies: ['charge.view'] }),
+    'refund.request': ability({ on: 'membership-fees.charge', owner: 'refuses', implies: ['charge.view'] }),
     'settings.manage': ability({ risk: 'privileged' }),
   }),
 

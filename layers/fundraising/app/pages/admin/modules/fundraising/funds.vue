@@ -1,10 +1,11 @@
 <!-- Funds (FR-05): where gifts go, in the order donors see them, one the default for gifts with no
      fund chosen. A restricted fund says what it is for, and stays restricted once it has received
-     a gift. Archived funds sit below a divider. -->
+     a gift. Archived funds sit below a divider. A fund shows the conditions of grants credited to it (GR4). -->
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
 
-interface Fund { id: string, name: string, purpose: string | null, restricted: boolean, isDefault: boolean, offered: boolean, state: 'active' | 'archived', received: boolean }
+interface Condition { grantId: string, title: string, funderName: string, conditions: string }
+interface Fund { id: string, name: string, purpose: string | null, restricted: boolean, isDefault: boolean, offered: boolean, state: 'active' | 'archived', received: boolean, conditions: Condition[] }
 
 const { t } = useT()
 const { $api } = useNuxtApp()
@@ -73,6 +74,23 @@ const actions = (f: Fund): DropdownMenuItem[] => [
               :items="actions(f)"
               :label="t('fundraising.funds.actions', { name: f.name })"
             />
+            <template
+              v-if="f.conditions.length"
+              #below
+            >
+              <ul
+                class="space-y-1 text-sm text-muted"
+                :aria-label="t('fundraising.funds.conditions', { name: f.name })"
+              >
+                <li
+                  v-for="c in f.conditions"
+                  :key="c.grantId"
+                  class="whitespace-pre-line"
+                >
+                  {{ t('fundraising.funds.condition', { funder: c.funderName, title: c.title, conditions: c.conditions }) }}
+                </li>
+              </ul>
+            </template>
           </RecordListItem>
         </RecordList>
         <CollapsibleDivider

@@ -42,6 +42,8 @@
   "membership.settings.verification.names-keep-for.help": "How long the name on an uploaded list is kept after that entry's end date, so staff can still compare it with the person in front of them.",
   "membership.settings.retention.ended-after.label": "Anonymise an ended membership after",
   "membership.settings.retention.ended-after.help": "When an ended or lapsed membership loses the details of who held it. The counts of members stay.",
+  "membership.settings.retention.export-keep-for.label": "Keep a members export for",
+  "membership.settings.retention.export-keep-for.help": "How long a download of the members list stays available after it is made. Only the person who asked for it can open it, and it is removed after this.",
   "membership.settings.ending.by-holder.label": "Holders may end their own membership",
   "membership.settings.ending.by-holder.help": "What a new scheme starts as. Turn it off where another body, such as a students' union, owns the membership.",
   "membership.settings.help.link.label": "Where to send someone whose membership is not found",

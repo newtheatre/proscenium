@@ -318,7 +318,9 @@ REP-25 is built in Reports, which alone may present other modules' figures (K3):
 committee year, by month), both in the area year under `reports.report.view`. Each rests on core's
 performances and seats scheduled (REP-24), always there, and names Box office's, the Bar's and
 Membership's figures as extra figures (K4), which join only where their module is on and the reader
-may see them.
+may see them. Season at a glance also names Budgets' spent, beside Box office's net, within K4's six
+extras; budgeted and committed stay on Per-show finance. The year report names no budget figure, as
+budgets do not break down by month.
 
 REP-22 is built in Membership, absorbing MEM-50: figures `membership.holders`, `membership.joiners`,
 `membership.renewals` and `membership.lapsed` under `membership.membership.view`, which the members'
