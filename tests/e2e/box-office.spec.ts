@@ -13,6 +13,8 @@ const office = person('acc_officeboss', 'Office Boss', ['payments.session.open',
 const producer = person('acc_compproducer', 'Pat Producer', ['box-office.comp.request'])
 const canceller = person('acc_deskcanceller', 'Cass Canceller', ['box-office.order.view', 'box-office.order.cancel', 'box-office.order.refund'])
 const approver = person('acc_compapprover', 'Alex Approver', ['box-office.comp.request', 'box-office.comp.approve'])
+const deskComper = person('acc_deskcomper', 'Dee Desk', ['box-office.order.view', 'box-office.order.take-payment', 'box-office.comp.request'])
+const figures = person('acc_compfigures', 'Fran Figures', ['box-office.report.view', 'box-office.order.view'])
 const as = (actor: object) => ({ extraHTTPHeaders: { 'x-test-actor': JSON.stringify(actor) } })
 const key = () => ({ 'idempotency-key': crypto.randomUUID() })
 // Names are unique to a run, so a retry in a fresh worker can set the stage again.
@@ -565,7 +567,7 @@ test.describe('complimentary tickets', () => {
     await form.getByRole('button', { name: 'Send request' }).click()
     await expect(form).toBeHidden()
     await expect(asking.getByText('Request sent').first()).toBeVisible()
-    await expect(asking.getByText('For Rita Reviewer').first()).toBeVisible()
+    await expect(asking.getByText('1 ticket for Rita Reviewer').first()).toBeVisible()
     await askingContext.close()
 
     const decidingContext = await browser.newContext(as(approver))
@@ -574,11 +576,44 @@ test.describe('complimentary tickets', () => {
     await expect(deciding.getByRole('heading', { name: 'Waiting for a decision' })).toBeVisible()
     await noViolations(deciding)
     await deciding.getByRole('button', { name: 'Approve and send' }).first().click()
-    // The approver is told who was sent what, and finds it again under Decided by you.
+    // The approver is told who was sent what, and finds it under Given.
     await expect(deciding.getByText('Sent 1 complimentary ticket to Rita Reviewer').first()).toBeVisible()
-    await deciding.getByRole('button', { name: /^Decided by you \(\d+\)$/ }).click()
-    await expect(deciding.getByText(/For Rita Reviewer/).first()).toBeVisible()
+    const given = deciding.getByRole('region', { name: 'Given' })
+    await expect(given.getByRole('cell', { name: 'Rita Reviewer' }).first()).toBeVisible()
     await noViolations(deciding)
     await decidingContext.close()
+  })
+
+  test('tickets made free on a booking at the desk show under Given, with the booking', async ({ browser, playwright }) => {
+    const base = { baseURL: 'http://localhost:8788' }
+    const settings = await playwright.request.newContext({ ...base, ...as(owner) })
+    const needsApproval = (value: boolean) => settings.put('/api/core/settings', { data: { changes: [{ key: 'box-office.comps.needs-approval', value }], confirm: true } })
+    const buyer = await playwright.request.newContext({ ...base, extraHTTPHeaders: {} })
+    const basket = await post(buyer, '/api/box-office/baskets', { performanceId, lines: [{ ...premium, quantity: 1 }] })
+    const reserved = await post(buyer, `/api/box-office/baskets/${basket.orderId}/reserve`, { expectedTotalMinor: basket.totalMinor, email: `desk.comp.${stamp}@example.org`, name: 'Desk Comp' }, { 'x-basket-token': basket.token })
+    await buyer.dispose()
+    const desk = await playwright.request.newContext({ ...base, ...as(deskComper) })
+    const reasons = (await (await desk.get('/api/core/vocabularies/box-office.comp-reason/terms')).json()).terms as { id: string, label: string }[]
+    const lineIds = (await (await desk.get(`/api/box-office/desk/orders?q=${reserved.reference}`)).json()).orders[0].lines.map((l: { id: string }) => l.id)
+    // The till makes a ticket free only where comps need no approval; the setting goes back after.
+    expect((await needsApproval(false)).ok()).toBe(true)
+    try {
+      await post(desk, `/api/box-office/orders/${reserved.orderId}/comp-lines`, { lineIds, reasonTermId: reasons.find(r => r.label === 'Cast')!.id })
+    }
+    finally {
+      expect((await needsApproval(true)).ok()).toBe(true)
+      await settings.dispose()
+      await desk.dispose()
+    }
+
+    // Whoever sees the show's figures finds it, though they neither gave nor decided it.
+    const context = await browser.newContext(as(figures))
+    const page = await context.newPage()
+    await visit(page, '/console/box-office/comps')
+    const given = page.getByRole('region', { name: 'Given' })
+    await expect(given.getByText(`on booking ${reserved.reference}`)).toBeVisible()
+    await expect(given.getByRole('cell', { name: 'Desk Comp' })).toBeVisible()
+    await noViolations(page)
+    await context.close()
   })
 })
