@@ -71,13 +71,13 @@ export function takingsByMethod(scope: Scope): Promise<MethodTaking[]> {
   return methodTakings('bar', sales)
 }
 
-/** Stock its sales took, less what refunds put back, by item. */
+/** Stock its sales took, less what refunds and sales taken off a tab put back, by item. */
 export async function stockUsed(scope: Scope): Promise<StockUsed[]> {
   const w = where(scope)
   const rows = await all<StockUsed>(
     `SELECT i.id AS stockItemId, i.name, i.base_unit AS baseUnit, i.count_unit_size AS countUnitSize, i.pack_size AS packSize, i.pack_name AS packName, -sum(m.quantity) AS quantity
        FROM bar_stock_movements m JOIN bar_stock_items i ON i.id = m.stock_item_id
-      WHERE (m.kind = 'sale' AND m.source_type = 'bar.sale-line' AND m.source_id IN (
+      WHERE (m.kind IN ('sale', 'sale_reversal') AND m.source_type = 'bar.sale-line' AND m.source_id IN (
                SELECT l.id FROM bar_sale_lines l JOIN bar_sales s ON s.id = l.sale_id JOIN bar_openings o ON o.id = s.opening_id WHERE ${w.clause}))
          OR (m.kind = 'sale_reversal' AND m.source_type = 'bar.sale-reversal' AND m.source_id IN (
                SELECT r.id FROM bar_sale_reversals r JOIN bar_sale_lines l ON l.id = r.sale_line_id JOIN bar_sales s ON s.id = l.sale_id JOIN bar_openings o ON o.id = s.opening_id WHERE ${w.clause}))

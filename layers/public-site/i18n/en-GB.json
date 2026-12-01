@@ -105,6 +105,7 @@
   "public-site.production.credits": "Cast and team",
   "public-site.production.photos": "Photos",
   "public-site.booking.book": "Book",
+  "public-site.booking.turn-up": "Free, just turn up",
   "public-site.booking.for": " for {when}",
   "public-site.booking.book-with": "Book with {company}",
   "public-site.booking.book-elsewhere": "Book elsewhere",

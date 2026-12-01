@@ -111,6 +111,39 @@ describe('the tray (PP-02, E2, W9)', () => {
     expect(list.body.entries[0]).toMatchObject({ title: 'Imported gig', performancesWanted: 2, placed: 2, inTray: false })
   })
 
+  it('brings every draft of the season at once, with its dates, and leaves the rest alone (R2)', async () => {
+    const spring = await season()
+    const planId = await started(spring.slug)
+    const [gig, play] = [await production(spring.id, { title: 'All gig' }), await production(spring.id, { title: 'All play' })]
+    const already = await production(spring.id, { title: 'Already on' })
+    await production(spring.id, { title: 'All published', state: 'published' })
+    await production((await season()).id, { title: 'All elsewhere' })
+    expect((await req(programmer, 'POST', `/api/programme-planning/plans/${planId}/bring`, { productionId: already })).status).toBe(200)
+    const place = await venue('All venue')
+    const date = newId('perf')
+    await env.DB.prepare('INSERT INTO core_performances (id, production_id, venue_id, space_id, starts_at, ends_at, operating_day, state, created_at) VALUES (?, ?, ?, ?, ?, ?, \'2027-01-12\', \'draft\', 0)')
+      .bind(date, gig, place.venueId, place.spaceId, NOV_24 + 86_400_000, NOV_24 + 90_000_000).run()
+    const brought = await req(programmer, 'POST', `/api/programme-planning/plans/${planId}/bring-all`, {})
+    expect(brought.status, JSON.stringify(brought.body)).toBe(200)
+    expect(brought.body.brought).toBe(2)
+    const entries = await rows('SELECT production_id AS id, state, performances_wanted AS wanted FROM programme_planning_entries WHERE plan_id = ? ORDER BY title', planId)
+    expect(entries).toEqual([{ id: gig, state: 'accepted', wanted: 1 }, { id: play, state: 'accepted', wanted: 1 }, { id: already, state: 'accepted', wanted: 1 }])
+    expect((await rows('SELECT p.performance_id AS id FROM programme_planning_placements p JOIN programme_planning_entries e ON e.id = p.entry_id WHERE e.production_id = ?', gig)).map(r => r.id)).toEqual([date])
+    expect((await rows('SELECT count(*) AS n FROM core_audit WHERE record_type = \'programme-planning.entry\' AND record_id IN (SELECT id FROM programme_planning_entries WHERE plan_id = ?)', planId))[0]!.n).toBe(3)
+    const again = await req(programmer, 'POST', `/api/programme-planning/plans/${planId}/bring-all`, {})
+    expect(again.body.brought).toBe(0)
+  })
+
+  it('refuses to bring all onto a closed plan (R2)', async () => {
+    const spring = await season()
+    const planId = await started(spring.slug)
+    await production(spring.id, { title: 'Too late' })
+    await env.DB.prepare('UPDATE programme_planning_plans SET state = \'closed\' WHERE id = ?').bind(planId).run()
+    const refused = await req(programmer, 'POST', `/api/programme-planning/plans/${planId}/bring-all`, {})
+    expect(refused.status).toBe(409)
+    expect(refused.body.code).toBe('programme-planning.plan.closed')
+  })
+
   it('refuses a production from another season or no longer a draft', async () => {
     const spring = await season()
     const planId = await started(spring.slug)

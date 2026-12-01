@@ -28,7 +28,7 @@ export async function useProgrammeImport(id: Ref<string>) {
     }
   }
   const map = (mapping: ImportMapping) => send('/mapping', 'PUT', mapping)
-  const apply = () => send('/apply', 'POST', { new: data.value!.summary.new, updated: data.value!.summary.updated })
+  const apply = (confirmNone = false) => send('/apply', 'POST', { new: data.value!.summary.new, updated: data.value!.summary.updated, confirmNone })
   const undo = () => send('/undo', 'POST', {})
   return { data, status, error, refresh, refusal, working, map, apply, undo }
 }
