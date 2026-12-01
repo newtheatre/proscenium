@@ -1,14 +1,14 @@
-// The latest emails to one address, newest first, for the driver. Simulation only.
-import { getQuery } from 'h3'
+// The latest emails to one address, newest first, for the driver and the inbox page. Simulation only.
+import { z } from 'zod'
+import { defineRoute } from '#kit'
 import { useContext } from '#kit/context'
 import { mailKey, requireSimKey } from '../../utils/sim'
 
-export default defineEventHandler(async (event) => {
+export default defineRoute({ public: true, rateLimit: 'default', input: z.object({ to: z.string().max(254) }) }, async (event, { input: query }) => {
   requireSimKey(event)
-  const to = String(getQuery(event).to ?? '')
-  if (!to.endsWith('.invalid')) return []
+  if (!query.to.endsWith('.invalid')) return []
   const bucket = useContext().env.FILES!
-  const listed = await bucket.list({ prefix: mailKey(to), limit: 1000 })
+  const listed = await bucket.list({ prefix: mailKey(query.to), limit: 1000 })
   const keys = listed.objects.map(o => o.key).sort().reverse().slice(0, 5)
   const out = []
   for (const key of keys) {
