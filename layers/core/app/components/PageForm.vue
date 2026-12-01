@@ -14,13 +14,14 @@ export interface FormField {
   name: string
   label: string
   /** date holds "2027-09-01"; daterange { start, end } of those; datetime an instant in milliseconds, entered in
-   *  the theatre's time zone; money an amount in the currency's minor unit (pence). */
-  kind: 'text' | 'email' | 'textarea' | 'number' | 'money' | 'date' | 'daterange' | 'datetime' | 'select' | 'checkbox' | 'radio' | 'ticks'
+   *  the theatre's time zone; money an amount in the currency's minor unit (pence); requirements a list
+   *  of requirement references, chosen from `options`. */
+  kind: 'text' | 'email' | 'textarea' | 'number' | 'money' | 'date' | 'daterange' | 'datetime' | 'select' | 'checkbox' | 'radio' | 'ticks' | 'requirements'
   help?: string
   optional?: boolean
   placeholder?: string
   /**
-   * Choices for select, radio and ticks. A radio's values may be numbers (0, 1 or 2 companions).
+   * Choices for select, radio, ticks and requirements. A radio's values may be numbers (0, 1 or 2 companions).
    * A description sits under its label, for radio and ticks. Ticks with a group sit under its small heading.
    */
   options?: { value: string | number, label: string, description?: string, group?: string | null }[]
@@ -489,6 +490,11 @@ useLeaveGuard(() => dirty.value && !saved.value)
                   v-model="state[g.name]"
                   :items="g.options ?? []"
                   value-key="value"
+                />
+                <FieldRequirements
+                  v-else-if="g.kind === 'requirements'"
+                  v-model="state[g.name]"
+                  :choices="(g.options ?? []).map(o => ({ value: String(o.value), label: o.label }))"
                 />
                 <UCheckbox
                   v-else-if="g.kind === 'checkbox'"
