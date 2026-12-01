@@ -138,6 +138,16 @@ describe('own-refund-not-approved', () => {
     await setLimit(0)
   })
 
+  it('split-refund-over-the-limit: the requester cannot approve a piece under the limit', async () => {
+    await setLimit(500)
+    const paid = await paidInCash(450)
+    const asked = await commit(unit => requestRefund(unit.view(), { partId: paid.ticketsPart, amountMinor: 450, wholeMinor: 900, requestedBy: 'acc_carol' }))
+    expect(asked.state).toBe('requested')
+    await expect(commit(unit => approveRefund(unit.view(), asked.refundId, 'acc_carol'))).rejects.toMatchObject({ code: 'payments.refund.own' })
+    await expect(env.DB.prepare("UPDATE payments_refunds SET state = 'approved', approved_by = requested_by WHERE id = ?").bind(asked.refundId).run()).rejects.toThrow(/two_people|CHECK/)
+    await setLimit(0)
+  })
+
   it('compares resolved accounts: once A is merged into B, B cannot approve what A asked for', async () => {
     await setLimit(0)
     const a = newId('acc')
