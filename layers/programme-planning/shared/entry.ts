@@ -31,6 +31,10 @@ export interface EntryDetail {
   people: { accountId: string, name: string | null, role: PersonRole, told: boolean }[]
   /** Its placements and pencils, soonest first; a pencil's state is its option, such as `option-2`. */
   placed: { kind: 'placement' | 'pencil', id: string, space: string, startsAt: number, endsAt: number, state: string }[]
+  /** Its own collections, and its production's once it has one. */
+  collections: { id: string, label: string }[]
   may: { manage: boolean }
   needOptions: { id: string, label: string }[]
+  /** Empty once its production owns its collections. */
+  collectionOptions: { id: string, label: string }[]
 }
