@@ -2,7 +2,7 @@
 // through core's readPersonMeasure, which checks both abilities and audits every read. A copy keeps
 // account ids and numbers, never names; names are looked up today, and the CSV is made on the fly.
 import { sql } from 'drizzle-orm'
-import { can, createUnit, exactAccount, newId, nowMs, refuse, siteWords, useDb, useSetting, type Actor, type MergeRef, type SharedBreakdown, type UnitView } from '#kit'
+import { can, createUnit, csvFile, exactAccount, newId, nowMs, refuse, siteWords, useDb, useSetting, type Actor, type MergeRef, type SharedBreakdown, type UnitView } from '#kit'
 import { accountLabels, listMeasures, listPersonMeasures, readPersonMeasure } from '#modules/core'
 import { readFigure, labelsFor } from './figures'
 import { measureScope, type ViewQuery } from './ready-made'
@@ -142,11 +142,6 @@ export async function peopleCopy(run: RunRow): Promise<PeopleTable | null> {
   return await named(columns, [...found.values()], { totals, unavailable, key: question.rowsBy, keyLabels: question.keyLabels })
 }
 
-const csvCell = (value: string | number | null | undefined) => {
-  const text = value === null || value === undefined ? '' : String(value)
-  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
-}
-
 /** The people CSV (REP-45, P4): made now from the stored rows and today's names, never stored, audited as an export. */
 export async function peopleCsv(unit: UnitView, actor: Actor, id: string): Promise<{ name: string, text: string }> {
   const run = await runById(id)
@@ -171,7 +166,7 @@ export async function peopleCsv(unit: UnitView, actor: Actor, id: string): Promi
     })],
   ]
   unit.audit({ action: 'export', ability: 'reports.people.export', record: [OWNER, id], detail: { people: run.rows_count ?? 0 } })
-  return { name: `people-${question.period.from}-to-${question.period.to}.csv`, text: `${lines.map(l => l.map(csvCell).join(',')).join('\r\n')}\r\n` }
+  return { name: `people-${question.period.from}-to-${question.period.to}.csv`, text: csvFile(lines) }
 }
 
 /** Rule P7: every copy holding the merged-away person is marked stale, before core moves the rows. */

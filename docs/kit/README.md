@@ -259,6 +259,10 @@ Any module may import core's services without listing core: `import { notifyAddr
   export it audits). A slot with `access: 'record'` is served only to
   someone your `core.file-access` contribution allows: key it by the owning record type and export
   `{ canRead(actor, record, file) }` (type `FileAccess` from `#modules/core`).
+- `csvFile(lines)` from `#kit` writes a CSV: text a spreadsheet would run as a
+  formula (starting `=`, `+`, `-`, `@`, a tab or a return) starts with a quote mark, a number (even
+  one written as text, such as `-12.50`) is left to add up, and lines end CRLF. Use them for any
+  file a person downloads, since names and other text people typed reach it.
 - Write services for productions, performances and credits (C-68), each adding to your unit and
   checking no ability (your route checks its own): `createProduction(unit, { title, kind, seasonId?,
   summary?, categoryTermId?, companyName?, runningMinutes?, credits? })` and `createPerformance(unit,
