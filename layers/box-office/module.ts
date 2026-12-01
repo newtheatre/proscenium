@@ -230,7 +230,7 @@ export default defineModule({
       { id: 'box-office.confirm', prefix: '/api/box-office/reservations/confirm' },
     ],
     // Tickets, as a kind of item a promotion can apply to or require.
-    'promotions.target': [{ id: 'box-office.ticket', file: 'ticket' }],
+    'promotions.target': [{ id: 'box-office.ticket', file: 'ticket' }, { id: 'box-office.pass', file: 'pass' }],
     // The box office's lines of the privacy notice's "what we hold" table (/policies/privacy).
     // The terms a buyer agrees to by booking. Their text is content/policies/tickets/*.md.
     'core.policy': [

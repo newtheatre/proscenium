@@ -29,7 +29,7 @@ import { attachExchange, exchangeDifference, isExchangeRecord, prepareExchange }
 import { liveLines, ORDER, type LineRow, type OrderRow } from './orders'
 import { withSections } from './line-names'
 import { pricesFor } from './prices'
-import { moveTicketSavings, pricedTickets, ticketItems, unpriced, type PricedTickets } from './promotions'
+import { moveTicketSavings, passItems, pricedTickets, ticketItems, unpriced, type PricedTickets } from './promotions'
 import { availability } from './availability'
 import { salesOf } from './setup'
 
@@ -112,7 +112,7 @@ async function deskSale(input: SaleInput, at: number, priced?: PricedSale): Prom
     const cap = await useSetting('box-office.orders.desk-seat-cap') as number
     if (quantity > cap) refuse('box-office.order.too-many', `At most ${cap} tickets in one desk order.`, { status: 422 })
   }
-  const plan = await planOrder({ performanceId: input.performanceId, lines: input.lines, passes: input.passes, buy: input.buy, cover: input.cover }, { channel: 'desk', account: null }, at, undefined, lines => deskDiscounts(lines, priced))
+  const plan = await planOrder({ performanceId: input.performanceId, lines: input.lines, passes: input.passes, buy: input.buy, cover: input.cover }, { channel: 'desk', account: null }, at, undefined, (lines, passes) => deskDiscounts(lines, priced, passes.length))
   // A pass paid for on its own: what it owes is collected here, unless a live booking already waits to.
   const collecting = await owedHere(await Promise.all((input.collect ?? []).map(code => passOwing(code))), at)
   const owed = [...plan.owed]
@@ -143,8 +143,8 @@ function saleLines(plan: OrderPlan, names: Map<string, string>): SummaryLine[] {
 }
 
 /** The sale's tickets as the till priced them with its other panels (payments.pricing); at list prices when it did not. */
-function deskDiscounts(lines: readonly unknown[], priced: PricedSale | undefined): PricedTickets {
-  return priced ? pricedTickets(lines, priced) : unpriced(lines.length)
+function deskDiscounts(lines: readonly unknown[], priced: PricedSale | undefined, passes: number): PricedTickets {
+  return priced ? pricedTickets(lines, priced, passes) : unpriced(lines.length, passes)
 }
 
 /** The panel's tickets for the till to price with the rest of the sale: a sale's only, since a reservation and an exchange are priced already. Reads only. */
@@ -152,8 +152,9 @@ export async function deskItems(context: Pick<DeskContext, 'input'>): Promise<Pr
   const input = panelInput(context.input)
   if (!('sale' in input)) return []
   const plan = await deskSale(input.sale, nowMs())
-  // Only the tickets bought: a pass's entry is never discounted.
-  return ticketItems(input.sale.performanceId, plan.lines.slice(0, plan.bought))
+  // The tickets bought and the passes sold: a pass's entry is never discounted.
+  const passes = plan.planned.map(p => ({ passTypeId: p.judged.passTypeId, passPriceId: p.buy.passPriceId, listMinor: p.listMinor, reduced: p.reduced }))
+  return [...await ticketItems(input.sale.performanceId, plan.lines.slice(0, plan.bought)), ...passItems(passes)]
 }
 
 /**

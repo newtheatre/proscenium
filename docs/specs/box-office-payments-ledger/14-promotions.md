@@ -14,7 +14,9 @@ sells the item: ticket types in Box office, price lists in Bar. A promotion says
 - **What it takes off.** A percentage, an amount, a set price, a multi-buy, or an amount off the
   whole sale over a smallest spend.
 - **What it applies to.** Its targets, each a kind of item that a selling module describes through
-  `promotions.target`, narrowed by that module's own pickers.
+  `promotions.target`, narrowed by that module's own pickers. The kinds are tickets (by production,
+  performance, section and ticket type), passes sold (by pass and price; a pass's entries are never
+  discounted) and bar items.
 - **What else the sale must have** ("Only with"). Optional targets of the same kind, each with a
   quantity, such as two tickets for a programme at a set price. The form shows these and keeps
   them when a promotion is changed.
@@ -23,7 +25,8 @@ sells the item: ticket types in Box office, price lists in Bar. A promotion says
 - **Who may have it,** and its limits (below).
 
 Selling modules price a sale through Payments' `priceSale`, and Promotions answers it. Each module
-writes the saving on its own lines. The last use of a limited promotion or code is given once,
+writes the saving on its own lines. A pass sold for less is held at what was paid for it, so what it
+owes on a reservation, and what tickets it covers can credit, is the lower amount. The last use of a limited promotion or code is given once,
 however many sales ask for it at the same moment.
 
 ## Who may have it

@@ -12,7 +12,7 @@ import { hashOf, newReference, randomToken } from './codes'
 import { pricesFor, type Price } from './prices'
 import { poolsOf, salesOf } from './setup'
 import { entitle, type Buyer, type Requirement } from './entitlement'
-import { describeSavings, priceTickets, redeemTickets, unpriced, type PricedTickets } from './promotions'
+import { describeSavings, priceTickets, redeemTickets, unpriced, type PassToPrice, type PricedTickets } from './promotions'
 import { sellableTypes, soldOn } from './ticket-types'
 import { addPassSales, carryOwed, owedHere, passSalesOn, planPassBuys, type Owed, type PassBuy, type PlannedPass } from './pass-sales'
 import { holdCovers, planCovers, type PlannedCover } from './pass-covers'
@@ -179,7 +179,7 @@ export interface OrderPlan {
  * the others are lines of their own at no charge, last. A pass bought here gives its first entry here
  * too, after those of the passes typed, unless it is bought on its own. Reads only.
  */
-export async function planOrder(input: Omit<BasketInput, 'performanceId'> & { performanceId: string }, buyer: Buyer, at: number, known?: { productionId: string }, price?: (lines: PricedLine[]) => PricedTickets): Promise<OrderPlan> {
+export async function planOrder(input: Omit<BasketInput, 'performanceId'> & { performanceId: string }, buyer: Buyer, at: number, known?: { productionId: string }, price?: (lines: PricedLine[], passes: PassToPrice[]) => PricedTickets): Promise<OrderPlan> {
   const performance = known ?? await getPerformance(input.performanceId)
   const typed = input.passes ?? []
   const used = await judgePasses(typed, input.performanceId, buyer, at)
@@ -193,7 +193,15 @@ export async function planOrder(input: Omit<BasketInput, 'performanceId'> & { pe
   const bought = priced.lines.length - passes.asks.length
   // Priced through Payments' pricing: online, the code the buyer typed and any offer on its own; at
   // the desk, as the till priced the whole sale.
-  const tickets = !bought ? unpriced(0) : price ? price(priced.lines.slice(0, bought)) : await priceTickets(input.performanceId, priced.lines.slice(0, bought), 'online', input.promoCode)
+  const selling = planned.map(p => ({ passTypeId: p.judged.passTypeId, passPriceId: p.buy.passPriceId, listMinor: p.listMinor, reduced: p.reduced }))
+  const tickets = !bought && !planned.length
+    ? unpriced(0)
+    : price ? price(priced.lines.slice(0, bought), selling) : await priceTickets(input.performanceId, priced.lines.slice(0, bought), { channel: 'online', code: input.promoCode, passes: selling })
+  // A pass sold for less owes less: its covers, its total and what it carries to a later booking.
+  for (const [i, p] of planned.entries()) {
+    p.amountMinor = p.listMinor - (tickets.passDiscounts[i] ?? 0)
+    p.judged.owedMinor = p.amountMinor
+  }
   const discounts = [...tickets.discounts, ...passes.asks.map(() => 0)]
   const ordinary = passes.entries.filter(e => !e.wheelchair)
   const entryTypeId = ordinary.length ? await passEntryTypeId() : ''
@@ -215,14 +223,16 @@ export async function planOrder(input: Omit<BasketInput, 'performanceId'> & { pe
 export async function writeOrder(unit: UnitView, plan: OrderPlan, order: { orderId: string, holdId: string, expiresAt: number, issuedBy: string | null }, at: number): Promise<string[]> {
   const { orderId } = order
   // What is paid for the passes themselves: those bought here, and any used here that is still owed.
-  await addPassSales(unit, orderId, plan.planned, order.issuedBy)
+  const passLines = await addPassSales(unit, orderId, plan.planned, order.issuedBy)
   carryOwed(unit, orderId, plan.owed, at)
   holdCovers(unit, orderId, plan.covers, plan.planned, order.issuedBy)
   // A basket left holding an entry of one of these passes would stand in the way: it is let go.
   await letGoBaskets(unit, plan.entryOf.filter(p => p !== null), plan.performanceId, plan.productionId, at)
   const claimed = plan.requests.length ? (await claimSeats(unit, { holdId: order.holdId, requests: plan.requests, expiresAt: order.expiresAt })).flat() : []
   plan.guard(unit)
-  const redemptions = await redeemTickets(unit, plan.tickets, orderId, claimed.slice(0, plan.bought))
+  const redemptions = await redeemTickets(unit, plan.tickets, { orderId, claimIds: claimed.slice(0, plan.bought), passLineIds: passLines })
+  for (const [i, id] of redemptions.passes.entries())
+    if (id) unit.add({ sql: 'UPDATE box_office_order_lines SET promo_redemption_id = ? WHERE id = ?', params: [id, passLines[i]!] })
   const entries = redeemPasses(unit, orderId, plan.performanceId, plan.productionId, plan.entryOf.flatMap((pass, i) => pass ? [{ pass, claimId: claimed[i]! }] : []))
   if (!plan.lines.length) return []
   let entry = 0
@@ -230,7 +240,7 @@ export async function writeOrder(unit: UnitView, plan: OrderPlan, order: { order
     orderId, kind: 'ticket', performanceId: plan.performanceId, bandId: l.bandId, ticketTypeId: l.ticketTypeId, claimId: claimed[i], priceId: l.priceId, listMinor: l.amountMinor,
     // A pass covers the whole of its ticket's price, which is nothing except for a wheelchair space's.
     discountMinor: plan.entryOf[i] ? l.amountMinor : plan.discounts[i] ?? 0, amountMinor: plan.charged[i]!, state: 'live',
-    requirementRef: l.requirement?.ref ?? null, requirementAccountId: l.requirement?.accountId ?? null, requirementEvidenceId: l.requirement?.evidence ?? null, promoRedemptionId: redemptions[i] ?? null, passRedemptionId: plan.entryOf[i] ? entries[entry++]! : null,
+    requirementRef: l.requirement?.ref ?? null, requirementAccountId: l.requirement?.accountId ?? null, requirementEvidenceId: l.requirement?.evidence ?? null, promoRedemptionId: redemptions.tickets[i] ?? null, passRedemptionId: plan.entryOf[i] ? entries[entry++]! : null,
   })))
   unit.expect(plan.lines.length)
   return lineIds

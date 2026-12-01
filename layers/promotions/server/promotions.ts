@@ -377,9 +377,10 @@ export async function priceWithPromotions(input: PricingInput): Promise<PricedSa
     }
   }
   const byId = new Map(found.map(c => [c.row.id, c]))
+  const kindOf = new Map(input.items.map(i => [i.key, i.kind]))
   const savings: PricedSaving[] = priced.savings.map((s) => {
     const staff = byId.get(s.ruleId)?.staff
-    return { key: s.key, promotionId: s.ruleId, codeId: s.codeId, minor: s.minor, uses: s.uses, ...(staff ? { reason: staff.reason } : {}) }
+    return { key: s.key, kind: kindOf.get(s.key), promotionId: s.ruleId, codeId: s.codeId, minor: s.minor, uses: s.uses, ...(staff ? { reason: staff.reason } : {}) }
   })
   const named = [...new Set([...savings.map(s => s.promotionId), ...(input.preview ? typed.map(c => c.row.id) : [])])]
   const applied = named.map((id) => {
@@ -418,7 +419,7 @@ export function redeemPromotions(unit: UnitView, priced: PricedSale, owner: { ki
     unit.add(sql`UPDATE promotions_codes SET updated_at = updated_at WHERE id = ${id} AND active = 1 AND (max_uses IS NULL OR used + ${n} <= max_uses)`).expect(1, { ...USED_UP, reason: 'That code has just been used up.' })
   }
   const ids = unit.insertSet(redemptionsTable, savings.map(s => ({
-    promotionId: s.promotionId, codeId: s.codeId, accountId: buyer, kind: owner.kind, saleRef: owner.saleRef, ref: owner.refs[s.key]!, uses: s.uses, discountMinor: s.minor, state: 'live', createdAt: at, updatedAt: at,
+    promotionId: s.promotionId, codeId: s.codeId, accountId: buyer, kind: s.kind ?? owner.kind, saleRef: owner.saleRef, ref: owner.refs[s.key]!, uses: s.uses, discountMinor: s.minor, state: 'live', createdAt: at, updatedAt: at,
     // A promotion the seller picked records who gave it and why.
     ...(s.reason !== undefined ? { reason: s.reason, appliedBy: useContext().actor.accountId ?? null } : {}),
   })))

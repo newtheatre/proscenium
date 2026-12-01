@@ -4,7 +4,7 @@
 // that must be paid for first cannot be reserved. A pass still owed whose reservation came to
 // nothing is collected with the next booking it is used on.
 import { beforeAll, describe, expect, it } from 'vitest'
-import { changeSetting, createUnit, newId, setClock } from '#kit'
+import { advanceClock, changeSetting, createUnit, newId, setClock } from '#kit'
 import { resetRateLimits } from '#kit/ratelimit'
 import { addAttempt } from '../../../payments/server/answers'
 import { recordAnswer } from '../../../payments/server/services'
@@ -16,6 +16,8 @@ import { passesOnSale } from '../../server/pass-sales'
 import { listPassTypes } from '../../server/passes'
 import { salesSummary } from '../../server/reports'
 import { ensureManagedTicketTypes } from '../../server/ticket-types'
+import { expireBasket } from '../../server/release'
+import { createPromotion } from '../../../promotions/server/promotions'
 import { house, NOV_16, ready, req, type House } from './stage'
 
 const handle = server({ 'POST /api/box-office/pass-types': typesPost })
@@ -169,5 +171,51 @@ describe('a pass bought with a booking', () => {
     expect(none).toMatchObject({ ok: false, code: 'box-office.pass.not-on-sale' })
     const elsewhere = await house(10)
     expect(await hold({ performanceId: elsewhere.performanceId, lines: [], buy: [{ passTypeId: type.id, passPriceId: type.prices[0]!.id }] })).toMatchObject({ ok: false, code: 'box-office.pass.not-covered' })
+  })
+})
+
+describe('a promotion on a pass', () => {
+  let promos = 0
+  async function promo(passTypeId: string, fields: Record<string, unknown> = {}): Promise<string> {
+    const code = `PASSOFF${++promos}`
+    await inContext(async () => {
+      const unit = createUnit()
+      await createPromotion(unit.view(), { name: code, label: code, trigger: 'code', effect: 'amount_off', value: 500, codes: [{ code }], targets: [{ role: 'applies', kind: 'box-office.pass', scope: { passTypeId } }], ...fields }, null)
+      await unit.commit()
+    })
+    return code
+  }
+  const saleLine = async (orderId: string) => (await rows<Record<string, number>>("SELECT list_minor, discount_minor, amount_minor, promo_redemption_id IS NOT NULL AS kept FROM box_office_order_lines WHERE order_id = ? AND kind = 'pass_sale'", orderId))[0]
+
+  it('takes its saving off the pass sold, which then owes only the rest, and leaves the tickets alone', async () => {
+    const type = await passType()
+    const code = await promo(type.id)
+    const made = await hold({ performanceId: a.performanceId, lines: [{ bandId: a.bandId, ticketTypeId: a.fullId, quantity: 1 }], buy: [{ passTypeId: type.id, passPriceId: type.prices[0]!.id }], promoCode: code })
+    if (!made.ok) throw new Error(made.code)
+    expect(made.totalMinor).toBe(3000 + 1200)
+    expect(await saleLine(made.orderId)).toEqual({ list_minor: 3500, discount_minor: 500, amount_minor: 3000, kept: 1 })
+    expect(await pass(made.orderId)).toMatchObject({ amount_minor: 3000 })
+    const done = await reserve(made)
+    expect(done.body).toMatchObject({ state: 'reserved', amountDueMinor: 4200 })
+
+    const other = await passType()
+    expect(await hold({ performanceId: a.performanceId, lines: [], buy: [{ passTypeId: other.id, passPriceId: other.prices[0]!.id }], promoCode: code })).toMatchObject({ ok: false, code: 'promotions.code.no-items' })
+  })
+
+  it('gives its use back when the basket lapses', async () => {
+    const type = await passType()
+    const code = await promo(type.id, { maxUses: 1 })
+    const buy = { performanceId: a.performanceId, lines: [], buy: [{ passTypeId: type.id, passPriceId: type.prices[0]!.id }], promoCode: code }
+    const first = await hold(buy)
+    if (!first.ok) throw new Error(first.code)
+    expect(await hold(buy)).toMatchObject({ ok: false, code: 'promotions.code.used-up' })
+    advanceClock(86_400_000)
+    await inContext(async () => {
+      const unit = createUnit()
+      expireBasket(unit.view(), first.orderId)
+      await unit.commit()
+    })
+    const again = await hold(buy)
+    expect(again.ok && again.totalMinor).toBe(3000)
   })
 })
