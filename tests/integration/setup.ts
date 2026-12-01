@@ -1,7 +1,7 @@
 // Runs before each integration test file: installs the test registry (core plus the fixture
 // modules), applies migrations through the kit's own runner, switches the fixtures on, and replaces
 // the queues with a recorder so a test decides when jobs run.
-import { afterAll, vi } from 'vitest'
+import { afterAll } from 'vitest'
 import { env } from 'cloudflare:workers'
 import { registry, migrations, release } from '#test-registry'
 import { installRegistry } from '#kit/registry'
@@ -12,7 +12,7 @@ import { runInContext, SYSTEM, type KitEnv } from '#kit/context'
 import { saveKey, sent, testAccess } from './helpers'
 import { credentialEntry } from '#kit/secrets'
 import { auditSeen } from './audit-watch'
-import { freshStart, migrate } from './fresh'
+import { freshStart, migrate, reloadModules } from './fresh'
 
 installRegistry(registry)
 installMigrations(migrations, release)
@@ -30,7 +30,7 @@ await runInContext({ env: env as unknown as KitEnv, actor: SYSTEM, cache: {} }, 
   }
 })
 // Next file evaluates every module afresh, as in its own runtime; the transformed code stays cached.
-afterAll(() => { vi.resetModules() })
+afterAll(() => { reloadModules() })
 // The audit ratchet (U10): the file's unit records travel to tests/audit/reporter.ts in its metadata.
 afterAll(async ({}, suite) => {
   (suite.meta as { audit?: unknown }).audit = await auditSeen()

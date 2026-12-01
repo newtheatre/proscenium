@@ -44,7 +44,7 @@ export async function freshStart(): Promise<void> {
   if (storage.CACHE) await emptyNamespace(storage.CACHE)
 }
 
-interface Schema { tables: string[], rows: { table: string, columns: string[], values: unknown[] }[], later: string[], virtual: string[] }
+interface Schema { tables: string[], rows: { table: string, columns: string[], values: unknown[] }[], later: string[], virtual: string[], options: { table: string, key: string, value: unknown }[] }
 
 const SHADOW = /_(data|idx|content|docsize|config)$/
 
@@ -59,8 +59,13 @@ async function readSchema(db: D1Database): Promise<Schema> {
       rows.push({ table: t.name, columns: Object.keys(row), values: Object.values(row) })
     }
   }
+  // An FTS5 table's options (secure-delete, say) live in its config shadow table.
+  const options: Schema['options'] = []
+  for (const v of virtual.filter(v => results.some(t => t.name === `${v}_config`))) {
+    for (const o of (await db.prepare(`SELECT k, v FROM "${v}_config" WHERE k <> 'version'`).all<{ k: string, v: unknown }>()).results) options.push({ table: v, key: o.k, value: o.v })
+  }
   const later = ['index', 'view', 'trigger'].flatMap(type => results.filter(o => o.type === type).map(o => o.sql))
-  return { tables: tables.map(t => t.sql), rows, later, virtual }
+  return { tables: tables.map(t => t.sql), rows, later, virtual, options }
 }
 
 // Kept on globalThis, which outlives the module reload between files.
@@ -79,7 +84,28 @@ export async function migrate(db: D1Database): Promise<void> {
     db.prepare('PRAGMA defer_foreign_keys = ON'),
     ...s.tables.map(sql => db.prepare(sql)),
     ...s.rows.map(r => db.prepare(`INSERT INTO ${quote(r.table)} (${r.columns.map(quote).join(', ')}) VALUES (${r.columns.map(() => '?').join(', ')})`).bind(...r.values)),
+    // Inlined: FTS5 refuses a bound number here, which D1 sends as a REAL.
+    ...s.options.map(o => typeof o.value === 'number'
+      ? db.prepare(`INSERT INTO ${quote(o.table)} (${quote(o.table)}, rank) VALUES (?, ${o.value})`).bind(o.key)
+      : db.prepare(`INSERT INTO ${quote(o.table)} (${quote(o.table)}, rank) VALUES (?, ?)`).bind(o.key, o.value)),
     ...s.virtual.map(v => db.prepare(`INSERT INTO ${quote(v)} (${quote(v)}) VALUES ('rebuild')`)),
     ...s.later.map(sql => db.prepare(sql)),
   ])
+}
+
+type ModuleNode = { promise?: unknown, exports?: unknown, evaluated: boolean, importers: Set<string> }
+// Vitest's own modules, and the Worker entry: a Durable Object built from it breaks if its class changes.
+const KEEP = [/\/vitest\/dist\//, /vitest-virtual-\w+\/dist/, /@vitest\/dist/, /^mock:/, /\/tests\/integration\/worker\.ts$/]
+
+/** What vi.resetModules does, keeping the Worker entry and so the Durable Object classes it exports. */
+export function reloadModules(): void {
+  const state = (globalThis as { __vitest_worker__?: { evaluatedModules: { idToModuleMap: Map<string, ModuleNode> } } }).__vitest_worker__
+  if (!state) throw new Error('reloadModules runs inside a Vitest worker')
+  for (const [path, node] of state.evaluatedModules.idToModuleMap) {
+    if (KEEP.some(re => re.test(path))) continue
+    node.promise = undefined
+    node.exports = undefined
+    node.evaluated = false
+    node.importers.clear()
+  }
 }

@@ -849,6 +849,16 @@ modules in `tests/fixtures/modules` (their migrations are in `tests/fixtures/mig
 written with `bun run db:generate -- --name <what> --owner fixtures`). Browser tests run the built
 Worker under wrangler. Everything runs on Linux.
 
+Integration files share one workerd runtime per test worker rather than starting one each, which
+is most of what made the suite slow. Each file still starts as if alone: `setup.ts` reloads every
+module after the file (so module-level state in a helper or fixture never carries over), and
+`tests/integration/fresh.ts` empties D1, R2, KV and the rate-limit counters before it. The first
+file in a runtime applies the migrations with the kit's runner; later files replay the schema it
+left in one batch. A Durable Object other than the rate-limit counter keeps its storage between
+files, so a test that uses one names its objects with fresh ids. On CI the unit and integration
+tests run in four shards and the browser tests in four more, against one shared build; coverage
+thresholds and the audit ratchet judge the merged report.
+
 In an integration test that calls a route, send a `Host` header (the `call()` helper does): h3
 builds the request URL from it, and without one origin checks see `localhost`.
 
