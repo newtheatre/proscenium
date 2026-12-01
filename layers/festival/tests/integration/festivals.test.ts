@@ -7,7 +7,7 @@ import { publicWordingFor } from '../../../core/server/programme/wording'
 import openTimetables from '../../server/tasks/open-timetables'
 import daysOutside from '../../server/contributions/core.health-check/days-outside-season'
 import noColumns from '../../server/contributions/core.health-check/no-columns'
-import { day, director, made, NOV_29, previewer, req, season, seasons, setting, space, state, stranger, withDays, runTask } from './stage'
+import { day, director, made, NOV_29, previewer, production, req, season, seasons, setting, showing, space, state, stranger, withDays, runTask } from './stage'
 
 const events = async (id: string, name: string) => (await rows('SELECT id FROM core_events WHERE record_id = ? AND name = ?', id, name)).length
 
@@ -158,6 +158,23 @@ describe('announcing (FE-13, FS-2)', () => {
     await published(seasonId)
     await deliver()
     expect(await events(id, 'festival.festival.announced')).toBe(1)
+  })
+
+  it('announces a with-plan festival when its season is published after its programme', async () => {
+    const early = await withDays(['2027-06-12'], { state: 'draft' })
+    const empty = await withDays(['2027-06-13'], { state: 'draft' })
+    const act = await production(early.seasonId)
+    await showing(act.id, await space(), { startsAt: Date.UTC(2027, 5, 12, 18), endsAt: Date.UTC(2027, 5, 12, 19), day: '2027-06-12' })
+    await runTask(async (unit) => {
+      unit.announce('programme-planning.plan.published', { planId: 'pp-plan-early', seasonId: early.seasonId, scheduledCount: 1 }, { record: ['programme-planning.plan', 'pp-plan-early'] })
+    })
+    await deliver()
+    expect(await state(early.id)).toBe('draft')
+    for (const s of [early.seasonId, empty.seasonId]) expect((await req(seasons, 'POST', `/api/core/seasons/${s}/state`, { to: 'published' })).status).toBe(200)
+    await deliver()
+    expect(await state(early.id)).toBe('announced')
+    expect(await state(empty.id)).toBe('draft')
+    expect(await events(early.id, 'festival.festival.announced')).toBe(1)
   })
 
   it('leaves a with-plan festival in draft when its programme is published with no days', async () => {
