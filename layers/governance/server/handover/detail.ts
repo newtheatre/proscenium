@@ -5,7 +5,7 @@ import type { Actor } from '#kit'
 import { accountLabel } from '#modules/core'
 import { listDocuments } from '../register/documents'
 import { attachmentsOf, type PackAttachment } from './attachments'
-import { graceEnds, packAccess, requireAccess } from './packs'
+import { graceEnds, incomingHolder, packAccess, requireAccess } from './packs'
 import type { PackAccess, PackRow } from './packs'
 import { sectionsFor } from './sections'
 import type { SectionView } from './sections'
@@ -41,9 +41,14 @@ async function notes(packId: string): Promise<PackNote[]> {
   return Promise.all(rows.map(async ({ authorId, ...r }) => ({ ...r, author: await accountLabel(authorId) })))
 }
 
+/** Who received it: the holder of the term recorded on receiving. */
+async function receiver(pack: PackRow): Promise<string | null> {
+  const [row] = await all<{ id: string }>('SELECT account_id AS id FROM governance_terms WHERE id = ?', pack.incomingTermId)
+  return row?.id ?? null
+}
+
 async function incoming(pack: PackRow): Promise<string | null> {
-  const [row] = await all<{ id: string }>('SELECT account_id AS id FROM governance_terms WHERE id = ?1 OR (?1 IS NULL AND post_id = ?2 AND starts_on >= ?3) ORDER BY starts_on LIMIT 1', pack.incomingTermId, pack.postId, pack.yearFrom)
-  return label(row?.id ?? null)
+  return label(pack.state === 'received' ? await receiver(pack) : await incomingHolder(pack))
 }
 
 export async function packDetail(actor: Actor, pack: PackRow): Promise<PackDetail> {

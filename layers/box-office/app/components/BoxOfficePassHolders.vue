@@ -17,6 +17,7 @@ const { money } = await useMoney()
 const { dateTime } = useDates()
 const { confirm } = useConfirm()
 const toast = useToast()
+const { offer } = useUndo()
 
 const rows = ref<Holder[] | null>(null)
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
@@ -57,14 +58,23 @@ async function show(id: string) {
     refusal.value = toRefusal(e)
   }
 }
+// Cancelling and restoring undo each other; the other acts are not offered back.
+const UNDO: Record<string, string> = { cancel: 'restore', restore: 'cancel' }
 async function act(body: Record<string, unknown>, done: string) {
   if (!picked.value) return
+  const id = picked.value.pass.id
   refusal.value = null
-  try {
-    await $api(`/api/box-office/passes/${picked.value.pass.id}`, { method: 'POST', body, headers: key() })
-    toast.add({ title: done, color: 'success' })
-    await Promise.all([show(picked.value.pass.id), load()])
+  const send = (b: Record<string, unknown>) => $api(`/api/box-office/passes/${id}`, { method: 'POST', body: b, headers: key() })
+  const reload = async () => {
+    await Promise.all([show(id), load()])
     emit('changed')
+  }
+  try {
+    await send(body)
+    const back = UNDO[body.action as string]
+    if (back) offer(done, async () => (await send({ action: back }), await reload()))
+    else toast.add({ title: done, color: 'success' })
+    await reload()
   }
   catch (e) {
     refusal.value = toRefusal(e)

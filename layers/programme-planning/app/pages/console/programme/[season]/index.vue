@@ -60,8 +60,27 @@ const actions = computed(() => {
   ]
 })
 
-// Screen 7 sits in the ellipsis menu, so the bar keeps room for the season's name.
-const menu = computed(() => plan.value && data.value?.may.manage ? [{ label: t('programme-planning.call-page.open'), icon: 'i-lucide-megaphone', to: `/console/programme/${data.value.season.slug}/call` }] : [])
+// Screen 7 and closing (U8) sit in the ellipsis menu, so the bar keeps room for the season's name.
+const menu = computed(() => {
+  if (!plan.value || !data.value?.may.manage) return []
+  const call = { label: t('programme-planning.call-page.open'), icon: 'i-lucide-megaphone', to: `/console/programme/${data.value.season.slug}/call` }
+  return plan.value.state === 'closed'
+    ? [call, { label: t('programme-planning.plan.reopen'), icon: 'i-lucide-lock-open', onSelect: () => { void setClosed(false) } }]
+    : [call, { label: t('programme-planning.plan.close'), icon: 'i-lucide-lock', onSelect: () => { void setClosed(true) } }]
+})
+
+async function setClosed(closed: boolean, undoing = false) {
+  try {
+    await $api(`/api/programme-planning/plans/${plan.value!.id}/${closed ? 'close' : 'reopen'}` as string, { method: 'POST', body: {} })
+    await refresh()
+    toast.add(closed
+      ? { title: t('programme-planning.plan.closed-toast'), description: t('programme-planning.plan.closed-toast-description'), color: 'neutral', actions: undoing ? [] : [{ label: t('core.undo.button'), icon: 'i-lucide-undo-2', color: 'neutral', variant: 'outline', onClick: () => { void setClosed(false, true) } }] }
+      : { title: t('programme-planning.plan.reopened-toast'), color: 'neutral' })
+  }
+  catch (e) {
+    toast.add({ title: toRefusal(e).reason, color: 'error' })
+  }
+}
 
 function describe(e: Entry): string {
   return [

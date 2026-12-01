@@ -5,7 +5,7 @@ import createVenue from '../../server/api/core/venues/index.post'
 import addSpace from '../../server/api/core/venues/[id]/spaces/index.post'
 import createClosure from '../../server/api/core/closures/index.post'
 import { addCredit, createPerformance, createProduction, listCredits, movePerformance, removeCredit, schedulePerformances, setProductionCompanyName, updateCredit } from '../../server/services'
-import { changeSetting, createUnit, type UnitView } from '#kit'
+import { changeSetting, createUnit, setClock, type UnitView } from '#kit'
 import { resetRateLimits } from '#kit/ratelimit'
 import { call, env, inContext, person, rows, server } from '../../../../tests/integration/helpers'
 
@@ -109,6 +109,23 @@ describe('schedulePerformances', () => {
       return createPerformance(unit, { productionId, made: {}, spaceId: v.main, startsAt: at('2020-01-01T19:00:00Z'), endsAt: at('2020-01-01T21:00:00Z') })
     })
     expect(await inUnit(unit => schedulePerformances(unit, [id]))).toEqual({ scheduled: [], refused: [{ id, reason: 'started' }] })
+  })
+
+  it('schedules a drop-in that has opened until it closes (ruling R5)', async () => {
+    const v = await venue()
+    setClock(at('2031-06-01T13:00:00Z'))
+    try {
+      const { open, shut } = await inUnit(async (unit) => {
+        const productionId = await createProduction(unit, { title: 'Pop-up', kind: 'own' })
+        const dropIn = (spaceId: string, endsAt: string) => createPerformance(unit, { productionId, made: {}, spaceId, shape: 'drop-in', startsAt: at('2031-06-01T09:00:00Z'), endsAt: at(endsAt) })
+        return { open: await dropIn(v.main, '2031-06-01T17:00:00Z'), shut: await dropIn(v.studio, '2031-06-01T12:00:00Z') }
+      })
+      expect(await inUnit(unit => schedulePerformances(unit, [open, shut]))).toEqual({ scheduled: [open], refused: [{ id: shut, reason: 'started' }] })
+      expect(await state(open)).toBe('scheduled')
+    }
+    finally {
+      setClock(undefined)
+    }
   })
 })
 

@@ -50,6 +50,7 @@ const productionFields = z.object({
   capacity: z.number().int().min(1).max(100_000).nullable(), // not-policy: a sane ceiling on a house
   usualSpaceId: z.string().min(1).nullable(),
   externalBookingUrl: z.string().trim().url().startsWith('https://').max(2000).nullable(), // not-policy: an address's bound
+  freeTurnUp: z.boolean(),
   // Null takes the theatre's usual practice.
   latecomers: z.enum(LATECOMER_RULES).nullable(),
   creditsPublic: z.boolean(),
