@@ -9,6 +9,7 @@ import { codes as codesTable, redemptions as redemptionsTable, targets as target
 import { priceItems, type EngineItem, type EngineRule } from './engine'
 import type { PromotionTarget, Scope, TargetField } from './points/target'
 import { parseSchedule, scheduleInput, type Schedule } from './schedule'
+import { batchesOf, batchInput, makeBatch, type CodeBatch } from './batches'
 import { CODE_FIELDS, PER_PERSON, forBuyer, least, personUses, refsOf, refuseUnlessForBuyer, runsNow, staleOf } from './eligible'
 
 export type Trigger = typeof TRIGGERS[number]
@@ -46,6 +47,8 @@ export interface Promotion {
   active: boolean
   note: string | null
   codes: PromotionCode[]
+  /** Batches of single-use codes, kept apart from `codes`, which the form edits. */
+  batches: CodeBatch[]
   targets: PromotionTargetRow[]
 }
 
@@ -78,11 +81,12 @@ interface Row {
 interface TargetRow { promotion_id: string, role: 'applies' | 'requires', kind: string, scope: string | null, quantity: number }
 interface CodeRow { id: string, promotion_id: string, code: string, max_uses: number | null, used: number, active: number, note: string | null }
 
-const toPromotion = (r: Row, codes: CodeRow[], targets: PromotionTargetRow[]): Promotion => ({
+const toPromotion = (r: Row, codes: CodeRow[], targets: PromotionTargetRow[], batches: CodeBatch[] = []): Promotion => ({
   id: r.id, name: r.name, label: r.label, trigger: r.trigger, effect: r.effect, value: r.value, buyQuantity: r.buy_quantity, freeQuantity: r.free_quantity, channel: r.channel,
   validFrom: r.valid_from, validUntil: r.valid_until, schedule: parseSchedule(r.schedule), minSpendMinor: r.min_spend_minor, maxUses: r.max_uses, used: r.used, countBy: r.count_by, maxPerSale: r.max_per_sale,
   requirementRefs: refsOf(r), maxPerPerson: r.max_per_person, combines: !!r.combines, notWithRequirements: !!r.not_with_requirements, needsReason: !!r.needs_reason, active: !!r.active, note: r.note,
   codes: codes.map(c => ({ id: c.id, code: c.code, maxUses: c.max_uses, used: c.used, active: !!c.active, note: c.note })),
+  batches,
   targets,
 })
 
@@ -129,21 +133,24 @@ export const promotionInput = z.object({
     scope: scope.optional(),
     quantity: z.number().int().min(1).max(50).optional(), // not-policy: more than any sale holds of one thing
   }).strict()).min(1).max(20), // not-policy: more than a form shows
+  /** A batch of single-use codes to make with it, for a code promotion. */
+  batch: batchInput.optional(),
 }).strict()
 export type PromotionInput = z.infer<typeof promotionInput>
 
 export async function listPromotions(): Promise<Promotion[]> {
-  const [rows, codes, targets, kinds] = await Promise.all([
+  const [rows, codes, targets, kinds, batches] = await Promise.all([
     all<Row>('SELECT * FROM promotions_promotions ORDER BY active DESC, name'),
-    all<CodeRow>('SELECT * FROM promotions_codes ORDER BY code'),
+    all<CodeRow>('SELECT * FROM promotions_codes WHERE batch_id IS NULL ORDER BY code'),
     all<TargetRow>('SELECT promotion_id, role, kind, scope, quantity FROM promotions_targets ORDER BY sort, id'),
     targetKinds(),
+    batchesOf(),
   ])
   const words = await Promise.all(targets.map(async (t) => {
     const s = t.scope ? JSON.parse(t.scope) as Scope : {}
     return { promotionId: t.promotion_id, row: { role: t.role, kind: t.kind, scope: s, quantity: t.quantity, words: await kinds.get(t.kind)?.describe(s).catch(() => null) ?? null } }
   }))
-  return rows.map(r => toPromotion(r, codes.filter(c => c.promotion_id === r.id), words.filter(w => w.promotionId === r.id).map(w => w.row)))
+  return rows.map(r => toPromotion(r, codes.filter(c => c.promotion_id === r.id), words.filter(w => w.promotionId === r.id).map(w => w.row), batches.get(r.id)))
 }
 
 /** The kinds of item a promotion can be for, with each one's pickers, for the form. */
@@ -154,7 +161,7 @@ export async function formKinds(): Promise<{ kind: string, label: string, fields
 
 const TAKEN = { code: 'promotions.code.taken', reason: 'Another promotion already has that code.', fields: { codes: 'Choose another code.' } }
 
-async function checked(input: PromotionInput): Promise<PromotionInput> {
+async function checked(input: PromotionInput, hasBatch = false): Promise<PromotionInput> {
   const fail = (code: string, reason: string, field: string, words: string): never => refuse(`promotions.promotion.${code}`, reason, { status: 422, fields: { [field]: words } })
   if (input.effect === 'percent_off' && (input.value < 1 || input.value > 10000)) // not-policy: basis points, 1 to 100 per cent
     fail('percent', 'A percentage off is between 1 and 100.', 'value', 'Between 1 and 100.')
@@ -170,7 +177,7 @@ async function checked(input: PromotionInput): Promise<PromotionInput> {
     const known = await requirements.describe(refs)
     if (refs.some(r => !known[r])) fail('requirement', 'One of those is not provided by anything switched on.', 'requirementRefs', 'Choose from the list.')
   }
-  if (input.trigger === 'code' && !input.codes?.length) fail('no-code', 'A promotion started by a code needs a code.', 'codes', 'Add a code.')
+  if (input.trigger === 'code' && !input.codes?.length && !input.batch && !hasBatch) fail('no-code', 'A promotion started by a code needs a code.', 'codes', 'Add a code.')
   if (!input.targets.some(t => t.role === 'applies')) fail('no-target', 'Say what the promotion applies to.', 'targets', 'Add what it applies to.')
   const kinds = await targetKinds()
   const targets = await Promise.all(input.targets.map(async (t) => {
@@ -200,7 +207,7 @@ function writeChildren(unit: UnitView, promotionId: string, input: PromotionInpu
   }
   // A code left out is retired, not removed: sales it was used on still name it.
   const kept = (input.codes ?? []).filter(c => c.id).map(c => c.id!)
-  unit.add(sql`UPDATE promotions_codes SET active = 0, updated_at = ${at} WHERE promotion_id = ${promotionId} AND active = 1 AND id NOT IN (SELECT value FROM json_each(${JSON.stringify(kept)}))
+  unit.add(sql`UPDATE promotions_codes SET active = 0, updated_at = ${at} WHERE promotion_id = ${promotionId} AND active = 1 AND batch_id IS NULL AND id NOT IN (SELECT value FROM json_each(${JSON.stringify(kept)}))
     AND code NOT IN (SELECT value FROM json_each(${JSON.stringify((input.codes ?? []).map(c => c.code))}))`)
 }
 
@@ -220,13 +227,14 @@ export async function createPromotion(unit: UnitView, input: PromotionInput, act
   unit.add(sql`INSERT INTO promotions_promotions (id, name, label, trigger, effect, value, buy_quantity, free_quantity, channel, valid_from, valid_until, schedule, min_spend_minor, max_uses, count_by, max_per_sale, requirement_refs, max_per_person, combines, not_with_requirements, needs_reason, note, active, created_by, created_at, updated_at)
     VALUES (${id}, ${v.name}, ${v.label}, ${v.trigger}, ${v.effect}, ${v.value}, ${v.buyQuantity}, ${v.freeQuantity}, ${v.channel}, ${v.validFrom}, ${v.validUntil}, ${v.schedule}, ${v.minSpendMinor}, ${v.maxUses}, ${v.countBy}, ${v.maxPerSale}, ${v.requirementRefs}, ${v.maxPerPerson}, ${v.combines}, ${v.notWithRequirements}, ${v.needsReason}, ${v.note}, 1, ${actorId}, ${at}, ${at})`)
   writeChildren(unit, id, c, at)
+  if (c.batch && c.trigger === 'code') await makeBatch(unit, id, c.batch, c.trigger)
   unit.audit({ action: 'create', record: ['promotions.promotion', id] })
   return id
 }
 
 /** Changes a promotion. Sales already made keep their prices; its uses so far stay, and a limit below them is refused. */
 export async function updatePromotion(unit: UnitView, id: string, input: PromotionInput): Promise<void> {
-  const c = await checked(input)
+  const c = await checked(input, !!await first('SELECT 1 FROM promotions_codes WHERE promotion_id = ? AND batch_id IS NOT NULL AND active = 1', id))
   const now = await first<{ used: number }>('SELECT used FROM promotions_promotions WHERE id = ?', id)
   if (!now) refuse('promotions.promotion.not-found', 'There is no such promotion.', { status: 404 })
   if (c.maxUses !== null && c.maxUses !== undefined && c.maxUses < now.used)
@@ -243,6 +251,7 @@ export async function updatePromotion(unit: UnitView, id: string, input: Promoti
     requirement_refs = ${v.requirementRefs}, max_per_person = ${v.maxPerPerson}, combines = ${v.combines}, not_with_requirements = ${v.notWithRequirements}, needs_reason = ${v.needsReason}, note = ${v.note}, updated_at = ${at}
     WHERE id = ${id} AND (${v.maxUses} IS NULL OR used <= ${v.maxUses})`).expect(1, { code: 'promotions.promotion.below-used', reason: 'This promotion has just been used more often than that limit.' })
   writeChildren(unit, id, c, at)
+  if (c.batch && c.trigger === 'code') await makeBatch(unit, id, c.batch, c.trigger)
   unit.audit({ action: 'update', record: ['promotions.promotion', id] })
 }
 
