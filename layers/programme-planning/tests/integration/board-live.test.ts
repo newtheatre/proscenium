@@ -1,6 +1,7 @@
 // P8: an open board hears that someone else changed the plan. Whoever may view the plan gets a pass to
 // its own room, good only for them; anyone else gets nothing.
 import { describe, expect, it } from 'vitest'
+import { nowMs } from '#kit'
 import { readTicket } from '#kit/realtime'
 import ticketPost from '../../../core/server/api/core/realtime/ticket.post'
 import liveGet from '../../server/api/programme-planning/plans/[id]/board/live.get'
@@ -17,7 +18,7 @@ describe('the live board (P8)', () => {
     expect(pass.status).toBe(200)
     const { grant } = await pass.json() as { grant: string }
     const ticket = await call(app, 'POST', '/api/core/realtime/ticket', { actor: looker, body: { grant }, headers: { 'idempotency-key': crypto.randomUUID() } })
-    const read = await readTicket(KEY, (await ticket.json() as { ticket: string }).ticket, Date.now())
+    const read = await readTicket(KEY, (await ticket.json() as { ticket: string }).ticket, nowMs())
     expect(read?.room).toBe(`programme-planning.plan:${planId}`)
     expect(read?.accountId).toBe(looker.accountId)
 
