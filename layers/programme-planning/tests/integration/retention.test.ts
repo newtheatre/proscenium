@@ -1,9 +1,11 @@
 // PP-24: declined and withdrawn entries go, with their windows, needs, choices, pencils and placements,
-// once the retention period has passed since they were decided; nothing else is touched.
+// once the retention period has passed since they were decided; nothing else is touched. Shortening
+// the period says in its confirmation how many would go.
 import { describe, expect, it } from 'vitest'
 import { createUnit, newId } from '#kit'
-import { env, inContext, rows } from '../../../../tests/integration/helpers'
+import { call, env, inContext, rows, server } from '../../../../tests/integration/helpers'
 import sweep from '../../server/tasks/sweep-unsuccessful'
+import notesGet from '../../server/api/programme-planning/retention/notes.get'
 import { programmer, req, season, setting, started, venue } from './stage'
 
 const DAY = 86_400_000
@@ -68,5 +70,21 @@ describe('keeping unsuccessful entries only as long as needed', () => {
     await setting('programme-planning.retention.unsuccessful', 182 * 86_400)
     await runTask()
     expect(await left([declined])).toEqual([])
+  })
+
+  it('says in the confirmation how many entries a shorter period would delete', async () => {
+    const app = server({ 'GET /api/programme-planning/retention/notes': notesGet })
+    const notes = async (days: number) => {
+      const response = await call(app, 'GET', `/api/programme-planning/retention/notes?value=${days * 86_400}`, { actor: programmer })
+      expect(response.status).toBe(200)
+      return (await response.json() as { notes: Record<string, string> }).notes[String(days * 86_400)]!
+    }
+    const going = (text: string) => Number(/^(\d+) /.exec(text)?.[1] ?? 0)
+    const planId = await started((await season()).slug)
+    const before = going(await notes(182))
+    await entry(planId, 'Counted', 'declined', 200)
+    await entry(planId, 'Not counted', 'candidate', null)
+    expect(going(await notes(182))).toBe(before + 1)
+    expect(await notes(36_500)).toBe('No declined or withdrawn entry was decided longer ago than this, so nothing is deleted yet.')
   })
 })

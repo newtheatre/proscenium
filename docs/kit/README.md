@@ -722,8 +722,10 @@ components use `usePublicSettings()`, which sees only public settings. A value o
 cannot be saved. A quotable public setting can be quoted in content as
 `:setting{name="box-office.fees.booking"}`. `onChange: 'reason'` makes a change need a written
 reason and `onChange: 'confirm'` a second confirmation; the `change` ability still decides who may.
-A confirmed choice may name `confirmNotes`, a GET route answering `{ notes: { [option]: sentence } }`:
-the confirmation adds the sentence for the value chosen, such as what the public will then see.
+A confirmed choice or duration may name `confirmNotes`, a GET route asked with `?value=` (the new value,
+seconds for a duration) and answering `{ notes: { [value]: sentence } }`: the confirmation adds the
+sentence for the value chosen, such as what the public will then see or how many records a shorter
+retention period deletes.
 Saving a setting asks for a fresh sign-in (`core.access.fresh-within`) only when it declares
 `onChange`, whatever the ability's own `fresh` says (Matt, 16 November); `can(..., { fresh })`
 is the override, and only the kit's settings code may pass it (the conformance run checks). It
