@@ -1,5 +1,17 @@
 # The public menu. Each link is a label and where it goes: a page on this site, such as /about
 # (site/content/pages/about.md), or an https address. `bun run check` fails a link to a missing page.
 # The theatre's name in the header already goes home, so the menu needs no Home link.
-header: []
-footer: []
+header:
+  - label: Perform
+    to: /perform
+  - label: Crew
+    to: /crew
+  - label: FAQ
+    to: /faq
+footer:
+  - label: About WSAF
+    to: /about
+  - label: Accessibility
+    to: /accessibility
+  - label: History
+    to: /history

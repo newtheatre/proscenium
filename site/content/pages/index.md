@@ -1,14 +1,13 @@
 ---
-title: Welcome
-placeholder: true
-description: This is the home page. Edit site/content/pages/index.md to change it.
+title: Warwick Student Arts Festival
+description: A free, four-day, fully student-run showcase and celebration of the arts at Warwick.
 ---
 
-# Welcome
+# Warwick Student Arts Festival
 
-This theatre runs on Proscenium. Edit `site/content/pages/index.md` to change this page.
+A free, four-day, fully student-run showcase and celebration of the arts at Warwick: theatre, music, dance, comedy, film, spoken word, workshops and an art gallery, across stages all over campus.
 
 ## What's on
 
-::whats-on{limit="3"}
+::whats-on{limit="6"}
 ::
