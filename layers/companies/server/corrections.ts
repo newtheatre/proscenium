@@ -23,10 +23,12 @@ export async function paidSigned(engagementId: string): Promise<number> {
 }
 
 /** S10: drafting a correction replaces the approved version in the batch; a settled engagement is completed again until it is paid. */
-export function beginCorrection(unit: UnitView, actor: Actor, final: { id: string, engagementId: string, state: string }): void {
+export function beginCorrection(unit: UnitView, actor: Actor, final: { id: string, engagementId: string, state: string, withdrawing: boolean }): void {
   const at = nowMs()
-  unit.add({ sql: 'UPDATE companies_settlements SET state = \'superseded\', updated_at = ? WHERE id = ? AND state = ?', params: [at, final.id, final.state] })
+  // With Invoices on, only while its document is not issued; Invoicing then deletes its draft.
+  unit.add({ sql: `UPDATE companies_settlements SET state = 'superseded', updated_at = ? WHERE id = ? AND state = ?${final.withdrawing ? ' AND invoice_ref IS NULL' : ''}`, params: [at, final.id, final.state] })
     .expect(1, { code: 'companies.settlement.changed-elsewhere', reason: 'Someone changed this settlement just now.', remedy: 'Reload the page.' })
+  if (final.withdrawing) unit.announce('companies.settlement.withdrawn', { settlementId: final.id }, { record: ['companies.settlement', final.id] })
   unit.add({
     sql: `INSERT INTO companies_engagement_events (id, engagement_id, kind, from_state, to_state, detail, actor_id, at, created_at)
           SELECT ?, id, 'moved', state, 'completed', ?, ?, ?, ? FROM companies_engagements WHERE id = ? AND state = 'settled'`,
