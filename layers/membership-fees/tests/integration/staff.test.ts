@@ -4,7 +4,7 @@
 // membership.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { changeSetting, createUnit, setClock } from '#kit'
-import { deliver, inContext, person, rows } from '../../../../tests/integration/helpers'
+import { deliver, inContext, owner, person, rows } from '../../../../tests/integration/helpers'
 import { world } from '../../../../tests/fixtures/modules/cardco/server/contributions/payments.provider/cardco'
 import { NOV_17, applicant, req } from '../../../membership/tests/integration/stage'
 import { charge, fees, income, membership, paid, pay, ready } from './stage'
@@ -70,6 +70,21 @@ describe('waiving an applicant\'s fee', () => {
     expect(await membership(m)).toMatchObject({ state: 'active', starts_on: '2026-11-17' })
     expect(await rows('SELECT note FROM membership_memberships WHERE id = ?', m)).toEqual([{ note: 'Hardship' }])
     expect(await charge(m)).toMatchObject({ state: 'void' })
+  })
+
+  it('is refused for the waiver\'s own fee, and not offered to them, unless they are an Owner (MEM-40)', async () => {
+    const id = await paid()
+    const who = await applicant('Waives Their Own')
+    const m = (await req('POST', `/api/membership/schemes/${id}/join`, {}, who)).body.membershipId as string
+    const self = person(['membership-fees.charge.waive', 'membership-fees.payment.take'], { accountId: who.accountId, reassertedAt: NOV_17 })
+    const shown = await fees('GET', `/api/membership-fees/memberships/${m}/charge`, undefined, self)
+    expect(shown.body).toMatchObject({ canWaive: false })
+    const chargeId = shown.body.charge.id as string
+    const refused = await fees('POST', `/api/membership-fees/charges/${chargeId}/waive`, { note: 'Mine' }, self)
+    expect(refused.body.code).toBe('core.access.own-record')
+    expect(await charge(m)).toMatchObject({ state: 'open' })
+    const theOwner = owner(['membership-fees.charge.waive'], { accountId: who.accountId, reassertedAt: NOV_17 })
+    expect((await fees('POST', `/api/membership-fees/charges/${chargeId}/waive`, { note: 'Owner' }, theOwner)).body).toEqual({ membershipState: 'active' })
   })
 })
 

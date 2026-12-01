@@ -14,7 +14,7 @@ interface Row { id: string, accountId: string, name: string, number: string | nu
 
 const { t } = useT()
 const { day } = useDates()
-const access = await useAPI<{ canExport: boolean }>('/api/membership/members/access', { key: 'membership:members:access', default: () => ({ canExport: false }) })
+const access = await useAPI<{ canExport: boolean, fieldColumns: { key: string, label: string }[] }>('/api/membership/members/access', { key: 'membership:members:access', default: () => ({ canExport: false, fieldColumns: [] }) })
 const { data: choices } = await useAPI<{ schemes: MembershipSchemeChoice[] }>('/api/membership/members/schemes', { key: 'membership:members:schemes', default: () => ({ schemes: [] }) })
 const canAdd = computed(() => !!choices.value?.schemes.some(s => s.canAdd))
 const canImport = computed(() => !!choices.value?.schemes.some(s => s.canImport))
@@ -32,9 +32,14 @@ const list = computed(() => ({
   filters: {
     status: { ...membersList.filters.status, label: t('membership.members.column.status'), options: membersList.filters.status.options.map(o => ({ value: o.value, label: t(`membership.members.status.${o.value}`) })) },
     scheme: { ...membersList.filters.scheme, label: t('membership.members.column.scheme') },
+    side: { ...membersList.filters.side, label: t('membership.members.filter.side'), options: membersList.filters.side.options.map(o => ({ value: o.value, label: t(`membership.screens.sides.${o.value}`) })) },
   },
   sorts: { joined: { ...membersList.sorts.joined, label: t('membership.members.column.joined') } },
-  columns: Object.fromEntries(Object.entries(membersList.columns).map(([key, c]) => [key, { ...c, label: t(`membership.members.column.${key}`) }])),
+  // MEM-26: the custom fields kept about members follow, for whoever may read them.
+  columns: {
+    ...Object.fromEntries(Object.entries(membersList.columns).map(([key, c]) => [key, { ...c, label: t(`membership.members.column.${key}`) }])),
+    ...Object.fromEntries((access.data.value?.fieldColumns ?? []).map(c => [c.key, { label: c.label }])),
+  },
   views: Object.fromEntries(Object.entries(membersList.views).map(([key, v]) => [key, { ...v, label: t(`membership.members.view.${key}`) }])),
 }))
 </script>

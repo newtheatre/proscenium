@@ -190,7 +190,7 @@ export default defineModule({
         period: 'scope',
         breakdown: 'production',
         figures: ['core.performances-count', 'core.capacity-scheduled'],
-        extraFigures: ['box-office.tickets-sold', 'box-office.admitted', 'box-office.capacity-filled', 'box-office.net', 'bar.takings'],
+        extraFigures: ['box-office.tickets-sold', 'box-office.admitted', 'box-office.capacity-filled', 'box-office.net', 'bar.takings', 'budgets.spent'],
         chart: 'bar',
         ability: 'reports.report.view',
         order: 10,

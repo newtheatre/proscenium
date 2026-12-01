@@ -453,6 +453,8 @@ function tender(minor: number) {
 // What an "other" payment was, such as a voucher number or an invoice.
 const otherNote = ref('')
 const readerId = ref<string | undefined>(undefined)
+// Never ticked for the seller: only they can say the card was tapped (PAY-09).
+const contactless = ref(false)
 // What this payment takes: the paying person's share in a split sale, otherwise all that is due.
 const taken = computed(() => payingFor.value?.amountMinor ?? due.value)
 const splitOf = () => (isSplit.value && paying.value !== null
@@ -462,6 +464,7 @@ watch(splitting, () => keep())
 watch(chosen, (m) => {
   tendered.value = undefined
   otherNote.value = ''
+  contactless.value = false
   readerId.value = m?.readers?.length === 1 ? m.readers[0]!.id : undefined
 })
 // A way to pay is named by its method alone ("Card", "Other"); the provider's name is in its tooltip,
@@ -499,6 +502,7 @@ onBeforeUnmount(() => {
   clearTimeout(timer)
 })
 
+const tapped = (m: Offer, succeeded: boolean) => (m.askContactless && succeeded && contactless.value ? { contactless: true } : {})
 async function pay(succeeded = true) {
   const m = chosen.value
   if (!sale.value || !m) return
@@ -510,10 +514,11 @@ async function pay(succeeded = true) {
       const handed = m.method === 'cash' ? tenderedMinor.value : undefined
       const answer = await $api<{ settled: boolean, unfulfilled: boolean, changeMinor: number }>(`/api/payments/intents/${sale.value.intentId}/attest` as string, {
         method: 'POST',
-        body: { providerAccountId: m.providerAccountId, method: m.method, ...splitOf(), tenderedMinor: handed, note: m.method === 'other_attested' ? otherNote.value.trim() || undefined : undefined, succeeded: m.method === 'cash' ? undefined : succeeded },
+        body: { providerAccountId: m.providerAccountId, method: m.method, ...splitOf(), tenderedMinor: handed, note: m.method === 'other_attested' ? otherNote.value.trim() || undefined : undefined, succeeded: m.method === 'cash' ? undefined : succeeded, ...tapped(m, succeeded) },
         headers: { 'idempotency-key': sale.value.key },
       })
       sale.value.key = crypto.randomUUID()
+      contactless.value = false
       changeMinor.value = answer.changeMinor
       if (answer.unfulfilled) return undone()
       if (!succeeded) result.value = { kind: 'declined' }
@@ -523,10 +528,11 @@ async function pay(succeeded = true) {
       const started = await $api<{ next: Next, state: string, settled: boolean, unfulfilled: boolean }>(`/api/payments/intents/${sale.value.intentId}/start` as string, {
         method: 'POST',
         // The SumUp app sends the seller back to this screen, which picks the sale up again (resume).
-        body: { providerAccountId: m.providerAccountId, method: m.method, readerId: readerId.value, ...splitOf(), returnTo: route.path },
+        body: { providerAccountId: m.providerAccountId, method: m.method, readerId: readerId.value, ...splitOf(), returnTo: route.path, ...tapped(m, true) },
         headers: { 'idempotency-key': sale.value.key },
       })
       sale.value.key = crypto.randomUUID()
+      contactless.value = false
       if (started.unfulfilled) return undone()
       if (started.settled) return check()
       if (started.state === 'failed') {
@@ -1323,6 +1329,7 @@ function ended() {
                     v-model:tendered="tendered"
                     v-model:note="otherNote"
                     v-model:reader="readerId"
+                    v-model:contactless="contactless"
                     :method="chosen"
                     :label="methodLabel(chosen)"
                     :provider="!shared(chosen) && chosen.method !== 'cash' ? chosen.label : null"
