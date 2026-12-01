@@ -223,7 +223,7 @@ Enforced in the database:
 | `state` | text | `basket`, `reserved`, `awaiting_payment`, `confirmed`, `cancelled`, `expired` | Internal | keep |
 | `account_id` | account (subject) | required to confirm or reserve an online or phone order; null for a basket not yet checked out and for an anonymous desk sale. Declared `unlinked: 'staff'` | Personal | keep reference |
 | `signed_in` | boolean | false when the order was made without signing in | Internal | keep |
-| `access_note` | text, encrypted | optional; a list of `{ term, note? }` whose terms come from the core vocabulary `core.access-need`, as the buyer gave them for this booking (part 4, "Access needs"). Never set on an order with no account | Special category | clear |
+| `access_note` | text, encrypted | optional; a list of `{ term, note? }` whose terms come from the core vocabulary `core.access-need`, as the buyer gave them for this booking (part 4, "Access needs"). Never set on an order with no account | Special category | clear Not built: see part 5, "Access needs", as built (BO-19). |
 | `currency` | currency | not null | Internal | keep |
 | `total_minor` | minor units | at least 0; the sum of live lines, rewritten in the same batch as any line change | Internal | keep |
 | `sold_by` | account (actor) | desk and phone orders | Personal | keep reference |

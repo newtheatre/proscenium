@@ -431,6 +431,7 @@ watch(title, value => emit('title', value), { immediate: true })
         :locked="busy"
         @added="added = $event"
       />
+      <BoxOfficeCheckoutAccess v-if="basket.state === 'basket' && !card && !checking" />
       <p
         v-if="checking"
         class="flex items-center gap-2"
