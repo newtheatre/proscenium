@@ -1,6 +1,22 @@
-# Box office as built: names and story trace
+# Box office as built
 
 A documentation check on 1 December 2026 compared the names in parts 3 to 7 with the build. Where they differ for Box office, the build is the reference, and the differences are below. Payments and Finance are in [15-as-built-payments.md](15-as-built-payments.md), promotions in [14-promotions.md](14-promotions.md) and VAT in [12-vat-report.md](12-vat-report.md).
+
+## Behaviour that differs from parts 1 to 9
+
+Written on 1 December 2026, from the build and the rulings made while it was built. The build is the reference.
+
+- **The last seat (part 4, claims).** A basket's claims are one batch. It first releases lapsed claims lazily, then runs one guarded update per pool (`capacity - claimed >= n`, refusing `box-office.capacity.not-enough` or `.sold-out`), then inserts the claims set-wise (`server/capacity.ts`). A trigger keeps `claimed` equal to the live claims, and the pool's CHECK is the backstop. Proof: [11-proof-last-seat-on-d1.md](11-proof-last-seat-on-d1.md).
+- **Orders start as baskets.** Every order is inserted as `basket` and moved on in the same batch, so one trigger guards every way in. Holds of kind `payment` are ended only by Payments, through the settlement handler, never by Box office's sweep.
+- **Prices.** A performance's own price row outranks the production-wide one in force at the same moment. A performance's row that `inherits` hands the price back to the production (`server/prices.ts`). Prices can be scheduled with `effective_from`, and a ticket type and a price each carry a channel (`all`, `desk` or `online`).
+- **Reservations confirmed by email (R-1).** The confirmation link is a random token stored hashed on the basket (`confirm_token_hash`), with the address and name it was asked for. The account is made when the link is pressed, and a bad or spent link gets one 404 answer. There are no sealed tokens.
+- **Releasing unpaid reservations (R-6).** Part 4 leaves `box-office.reservations.release-before` unset, so nothing would release on its own. As built, it defaults to 10 minutes before the start (Matt, 18 November 2026: 30 minutes is when the foyer opens). A performance can set its own `release_minutes`; one order can be marked to keep; and the door list has "Release unpaid no-shows". A released booking stays on the door list as Released and can be found at the till. "Seat them again" takes free seats only.
+- **Amending and splitting at the till.** A reservation can be amended just before paying (more, fewer or other tickets: `amendReservation` in `server/desk.ts`). It can also be split so members of a group pay separately (Matt, 17 November 2026). The split makes a new order with `split_from_id`; the lines are copied as new lines and the old ones become `exchanged`, with the claims released and claimed again in one batch.
+- **Exchanges** keep each line's ticket type, line by line.
+- **Complimentary tickets.** `box-office.comps.needs-approval` (on by default) is not in part 7. When it is off, asking issues the tickets at once with `decided_by` empty, since the table forbids deciding one's own request.
+- **The door.** A ticket whose type needs a requirement is checked again at entry, as part 5 says. Staff may admit anyway with a reason from the vocabulary `box-office.override-reason`; the scan records `admitted_by_override`. A reservation not yet paid for shows a Not paid banner with what is owed, and nobody on it is admitted.
+- **Refunds after recognition.** A refund, or a fee kept, debits deferred ticket income only as far as that performance still has some deferred. The rest comes off ticket income, which the daily task has already recognised (`server/cancel.ts`), so deferred income never goes below nothing.
+- **Buyer cancellations** exist but are off by default (`box-office.cancellations.by-buyer`).
 
 ## Names
 
