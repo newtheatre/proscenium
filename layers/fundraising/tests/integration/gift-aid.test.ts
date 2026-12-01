@@ -125,6 +125,14 @@ describe('declaring on the Give page (FR-20)', () => {
     expect(abroad.status, JSON.stringify(abroad.body)).toBe(200)
   })
 
+  it('covers the donor\'s earlier gifts too, with an enduring declaration made on the Give page (G1, G6)', async () => {
+    const earlier = await give({ email: 'mary@example.org' })
+    expect(await gift(earlier.id)).toMatchObject({ gift_aid: 'ineligible', gift_aid_reason: 'no-declaration' })
+    await give({ email: 'mary@example.org', giftAid: declaration({ firstName: 'Mary', lastName: 'Somerville' }) })
+    const [made] = await rows<{ id: string }>("SELECT id FROM fundraising_declarations WHERE contact_email = 'mary@example.org'")
+    expect(await gift(earlier.id)).toEqual({ gift_aid: 'eligible', gift_aid_reason: null, declaration_id: made!.id })
+  })
+
   it('supersedes the declaration in force when the donor makes a new one', async () => {
     const [before] = await rows<{ id: string }>("SELECT id FROM fundraising_declarations WHERE contact_email = 'ada@example.org' AND kind = 'enduring'")
     await give({ giftAid: declaration({ house: 'Flat 3' }) })

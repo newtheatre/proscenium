@@ -1,30 +1,8 @@
 <!-- The person's private calendar address (C-70, CF1): made the first time it is asked for, copied
-     from a read-only box, and replaceable, which stops the old address at once. -->
+     from a read-only box, and replaceable once confirmed, which stops the old address at once. -->
 <script setup lang="ts">
 const { t } = useT()
-const write = useAct()
-const { toRefusal } = useRefusal()
-const toast = useToast()
-
-const address = ref<string | null>(null)
-const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
-
-async function show(reset: boolean) {
-  refusal.value = null
-  try {
-    address.value = (await write<{ url: string }>(`/api/calendar-feed/me${reset ? '/reset' : ''}`, { method: 'POST', body: {} })).url
-    if (reset) toast.add({ title: t('calendar-feed.panel.reset-done'), color: 'success' })
-  }
-  catch (e) {
-    refusal.value = toRefusal(e)
-  }
-}
-
-async function copy() {
-  if (!address.value) return
-  await navigator.clipboard.writeText(address.value)
-  toast.add({ title: t('calendar-feed.panel.copied'), color: 'success' })
-}
+const { address, refusal, show, reset, copy } = useCalendarFeed()
 </script>
 
 <template>
@@ -40,7 +18,7 @@ async function copy() {
       icon="i-lucide-calendar-sync"
       :label="t('calendar-feed.panel.show')"
       loading-auto
-      @click="show(false)"
+      @click="show"
     />
     <template v-else>
       <UFieldGroup class="w-full">
@@ -62,7 +40,7 @@ async function copy() {
         variant="link"
         :label="t('calendar-feed.panel.reset')"
         loading-auto
-        @click="show(true)"
+        @click="reset"
       />
     </template>
   </div>

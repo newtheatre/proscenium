@@ -102,7 +102,8 @@ export async function sumMoney(query: MeasureQuery, pick: (totals: PerformanceTo
   return { rows: [...out.values()] }
 }
 
-const credits = (totals: PerformanceTotal[], kind?: string) => totals.filter(t => !kind || t.kind === kind).reduce((sum, t) => sum + t.creditsMinor, 0)
+// Box office's accounts hold money net of VAT; the VAT split out at posting is added back for a price paid.
+const credits = (totals: PerformanceTotal[], kind?: string) => totals.filter(t => !kind || t.kind === kind).reduce((sum, t) => sum + t.creditsMinor + t.taxMinor, 0)
 
 /** What was paid for tickets and everything sold with them. */
 export const gross = (totals: PerformanceTotal[]) => credits(totals, 'sale')
@@ -110,8 +111,8 @@ export const gross = (totals: PerformanceTotal[]) => credits(totals, 'sale')
 export const refunds = (totals: PerformanceTotal[]) => -credits(totals, 'refund')
 /** What was kept: every kind of posting, so a move between Box office's own accounts nets to nothing. */
 export const net = (totals: PerformanceTotal[]) => credits(totals)
-/** What was kept, less the tax within it. */
-export const netOfVat = (totals: PerformanceTotal[]) => credits(totals) - totals.reduce((sum, t) => sum + t.taxMinor, 0)
+/** What was kept, less the VAT within it. */
+export const netOfVat = (totals: PerformanceTotal[]) => totals.reduce((sum, t) => sum + t.creditsMinor, 0)
 
 /**
  * People counted in with the door counter (BO-73), less presses undone, on performances in the

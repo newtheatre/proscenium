@@ -3,7 +3,7 @@
 import { sql } from 'drizzle-orm'
 import { inAccountScope, refuse, useDb, type Actor, type UnitView } from '#kit'
 import { accountLabel, notify } from '#modules/core'
-import { createException, entryDates, type ExceptionInput } from './entries'
+import { createException, entryDates, restoreException, type ExceptionInput, type RemovedEntry } from './entries'
 import { plannable } from './planning'
 import { dayWords } from './words'
 
@@ -23,6 +23,13 @@ export async function createOnBehalf(unit: UnitView, actor: Actor, accountId: st
   const period = e.firstDate === e.lastDate ? await dayWords(e.firstDate) : `${await dayWords(e.firstDate)} to ${await dayWords(e.lastDate)}`
   await notify(unit, 'availability.entry-added-for-you', { to: [{ accountId, variables: { planner: await accountLabel(actor.accountId!), period, level: e.level }, dedupeKey: `on-behalf:${id}` }] })
   return id
+}
+
+/** Undoes a planner's removal (A3), only while they still plan for the person and never as free. */
+export async function restoreOnBehalf(unit: UnitView, actor: Actor, r: RemovedEntry): Promise<void> {
+  if (r.level === 'free') refuse('availability.on-behalf.level', 'Only busy or maybe can be entered for someone else.', { status: 422 })
+  await plansFor(actor, r.accountId)
+  await restoreException(unit, r, actor.accountId!)
 }
 
 /** What this planner added for the person, today onwards, for the planner to check or remove. */
