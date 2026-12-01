@@ -1,10 +1,10 @@
 {
   "core.seasons.seasons": "Seasons",
-  "core.seasons.description-a-season-groups": "A season groups productions under a name and dates. A new season is a draft: only staff see it. Publish it to show its name on its productions on the public site. Archived seasons leave what's on and stay in the archive.",
+  "core.seasons.description-a-season-groups": "A season is when productions are on, such as Autumn 2027 or a festival. Each production is in one at most, and budgets, passes, programme plans and reports work from it. A new season is a draft: only staff see it. Publish it to show its name on its productions on the public site. Archived seasons leave what's on and stay in the archive.",
   "core.seasons.search-seasons": "Search seasons",
   "core.seasons.new-season": "New season",
   "core.seasons.no-seasons-yet": "No seasons yet",
-  "core.seasons.description-seasons-are-optional": "Seasons are optional. Use them to group productions, such as Autumn 2027.",
+  "core.seasons.description-seasons-are-optional": "Seasons are optional. Use them for when productions are on, such as Autumn 2027 or a festival.",
   "core.seasons.publish": "Publish",
   "core.seasons.archived-seasons": "Archived seasons",
   "core.seasons.name": "Name",

@@ -11,6 +11,8 @@ import { ENTRY_LIMITS, SLOT_CHOICES, TECH_NEED, WINDOW_KINDS } from '../shared/p
 import type { WindowKind } from '../shared/entry'
 import { accept, decline, withdraw } from './decisions'
 import { entryWindows } from './db/schema'
+import { creditLater, creditsFor, teamFrom, writeTeam } from './call-team'
+import type { Proposed } from './call-team'
 import { planOfSeason, requireEntry, requirePlan, seasonByKey, startPlan } from './plans'
 import type { EntryRow, Plan } from './plans'
 
@@ -26,7 +28,7 @@ export interface CallAnswers {
 }
 
 export interface CallFields extends CallLists { title: string, minutes: number | null, getInMinutes: number, getOutMinutes: number, performancesWanted: number, rightsStatus: string, needs: string[] }
-interface CallLists { slots: string[], windows: { kind: WindowKind, startsAt: number, endsAt: number }[], collections: string[] }
+interface CallLists { slots: string[], windows: { kind: WindowKind, startsAt: number, endsAt: number }[], collections: string[], team: Proposed[] }
 
 const whole = (answer: Answer | undefined, least: number, most: number): number | null => {
   const n = typeof answer?.value === 'number' ? Math.round(answer.value) : Number.NaN
@@ -52,9 +54,9 @@ export async function callFields(input: CallAnswers['input']): Promise<CallField
   }
 }
 
-/** The answers that are lists: slots chosen, entry windows and collections asked for. */
+/** The answers that are lists: slots chosen, entry windows, collections asked for and the team. */
 async function listsFrom(input: CallAnswers['input']): Promise<CallLists> {
-  return { slots: chosen(input.slots?.value), windows: await windowsFrom(input.windows?.entries ?? []), collections: chosen(input.collections?.value, COLLECTIONS) }
+  return { slots: chosen(input.slots?.value), windows: await windowsFrom(input.windows?.entries ?? []), collections: chosen(input.collections?.value, COLLECTIONS), team: teamFrom(input.team) }
 }
 
 const COLLECTIONS = 40 // not-policy: the bound an entry's page puts on its collections
@@ -117,6 +119,15 @@ function writeCollections(unit: UnitView, entry: { id: string, planId: string },
   })
 }
 
+/** Everything an entry holds as a list, from the answers: needs, slots chosen, windows, collections and team. */
+async function writeLists(unit: UnitView, entry: { id: string, planId: string }, fields: CallFields, at: number): Promise<void> {
+  writeNeeds(unit, entry.id, fields.needs, at)
+  writeChoices(unit, entry, fields.slots, at)
+  writeWindows(unit, entry.id, fields.windows)
+  writeCollections(unit, entry, fields.collections, at)
+  await writeTeam(unit, entry.id, fields.team, at)
+}
+
 function bump(unit: UnitView, planId: string, at: number): void {
   unit.add({ sql: 'UPDATE programme_planning_plans SET version = version + 1, updated_at = ? WHERE id = ? AND state <> \'closed\'', params: [at, planId] })
     .expect(1, { code: 'programme-planning.plan.closed', reason: 'This plan is closed.', remedy: 'Reopen the plan to take proposals.' })
@@ -138,10 +149,7 @@ export async function makeEntry(unit: UnitView, call: CallAnswers): Promise<{ sk
             WHERE id = ? AND state = 'candidate'`,
       params: [fields.title, fields.minutes, fields.getInMinutes, fields.getOutMinutes, fields.performancesWanted, fields.rightsStatus, at, existing.id],
     }).expect(1, { code: 'programme-planning.entry.decided', reason: 'This entry has just been decided.' })
-    writeNeeds(unit, existing.id, fields.needs, at)
-    writeChoices(unit, existing, fields.slots, at)
-    writeWindows(unit, existing.id, fields.windows)
-    writeCollections(unit, existing, fields.collections, at)
+    await writeLists(unit, existing, fields, at)
     unit.audit({ action: 'update', record: ['programme-planning.entry', existing.id], detail: { source: 'call', runId: call.runId } })
     return { record: ['programme-planning.entry', existing.id] }
   }
@@ -155,10 +163,7 @@ export async function makeEntry(unit: UnitView, call: CallAnswers): Promise<{ sk
           VALUES (?, ?, 'call', ?, ?, 'own', 'candidate', ?, ?, ?, ?, ?, ?, ?, ?)`,
     params: [id, plan.id, ref, fields.title, call.response.personId, fields.minutes, fields.getInMinutes, fields.getOutMinutes, fields.performancesWanted, fields.rightsStatus, at, at],
   })
-  writeNeeds(unit, id, fields.needs, at)
-  writeChoices(unit, { id, planId: plan.id }, fields.slots, at)
-  writeWindows(unit, id, fields.windows)
-  writeCollections(unit, { id, planId: plan.id }, fields.collections, at)
+  await writeLists(unit, { id, planId: plan.id }, fields, at)
   unit.audit({ action: 'create', record: ['programme-planning.entry', id], detail: { source: 'call', runId: call.runId } })
   unit.announce('programme-planning.entry.added', { entryId: id, planId: plan.id }, { record: ['programme-planning.entry', id] })
   return { record: ['programme-planning.entry', id] }
@@ -172,16 +177,20 @@ export async function callEntry(responseId: string): Promise<{ plan: Plan, entry
   return { plan, entry: await requireEntry(plan, found.id) }
 }
 
-/** E4 from the review (PP-10): accepted once; a second run finds it decided and says so. */
-export async function acceptEntry(unit: UnitView, call: Pick<CallAnswers, 'response' | 'actorId'>): Promise<{ skipped: string } | { record: [string, string] }> {
+/** E4 from the review (PP-10): accepted once, with the proposed team credited; a second run finds it decided and says so. */
+export async function acceptEntry(unit: UnitView, call: Pick<CallAnswers, 'response' | 'actorId' | 'input'>): Promise<{ skipped: string } | { record: [string, string] }> {
   const found = await callEntry(call.response.id)
   if (!found) refuse('programme-planning.entry.not-yet', 'This proposal is not on the board yet.', { status: 409, remedy: 'Wait a moment and run it again.' })
   const { plan, entry } = found!
-  if (entry.state === 'accepted' && entry.productionId) return { record: ['core.production', entry.productionId] }
+  const team = teamFrom(call.input.team)
+  if (entry.state === 'accepted' && entry.productionId) {
+    await creditLater(unit, entry.productionId, team)
+    return { record: ['core.production', entry.productionId] }
+  }
   if (entry.state !== 'candidate') return { skipped: 'No production was made: the entry has been declined or withdrawn.' }
   if (call.actorId && entry.applicantAccountId && await first(`SELECT 1 WHERE ?1 IN (${accountScopeSql('?2')})`, entry.applicantAccountId, call.actorId))
     return { skipped: 'No production was made: nobody can accept their own proposal. Somebody else can accept it from the board.' }
-  const productionId = await accept(unit, plan, entry, plan.version)
+  const productionId = await accept(unit, plan, entry, { version: plan.version, credits: await creditsFor(team) })
   return { record: ['core.production', productionId] }
 }
 

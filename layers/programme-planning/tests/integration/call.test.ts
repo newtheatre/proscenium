@@ -14,6 +14,7 @@ const decide = server({ 'POST /api/programme-planning/plans/:id/entries/:entry/:
 
 const mover = person(['forms.response.move', 'forms.response.decide'], { name: 'Mia Mover' })
 const proposer = person([], { name: 'Pat Proposer' })
+const teamMate = person([], { name: 'Tia Team' })
 const decider = person(['programme-planning.plan.manage', 'programme-planning.entry.decide', 'forms.response.decide'], { name: 'Dee Decider' })
 const board = (actor: typeof programmer, planId: string, entryId: string, decision: string, version: number) =>
   callRoute(decide, 'POST', `/api/programme-planning/plans/${planId}/entries/${entryId}/${decision}`, { actor, body: { version }, headers: { 'idempotency-key': newId('req') } })
@@ -23,7 +24,7 @@ const stageOf = async (responseId: string) => (await rows<{ stage_key: string }>
 beforeAll(async () => {
   await formsReady()
   await setModule('forms', true)
-  for (const who of [mover, proposer, decider]) await account(who)
+  for (const who of [mover, proposer, teamMate, decider]) await account(who)
 })
 
 // Started from the template, as a programmer would, so its arrival move is kept (system moves are a marker's to write).
@@ -188,6 +189,29 @@ describe('the call', () => {
     expect((await forms('PUT', `/api/forms/mine/${responseId}`, { answers: { ...answers, slots: [week1] } }, proposer)).status).toBe(200)
     await deliver()
     expect(await choices()).toEqual([{ offered_slot_id: week1, rank: 1 }])
+  })
+
+  it('puts the proposed team with a verified account on the entry, and credits everyone by name when the show is accepted (PP-09, PP-10)', async () => {
+    const { id: seasonId } = await season()
+    const at = await attached(seasonId)
+    const address = `lead-${newId('adr').slice(-8).toLowerCase()}@example.org`
+    await rows('INSERT INTO core_account_emails (id, account_id, address, verified_at, added_by, created_at) VALUES (?, ?, ?, 1, \'self\', 0)', newId('aem'), teamMate.accountId, address)
+    const team = [
+      { 'team-name': 'Ann Lead', 'team-role': 'Director', 'team-section': 'creative-team', 'team-email': address.toUpperCase() },
+      { 'team-name': 'Bo Player', 'team-role': 'Hamlet', 'team-section': 'cast', 'team-email': 'nobody-here@example.org' },
+    ]
+    const responseId = await proposed(at, proposer, { team })
+    const entry = await entryOf(responseId)
+    expect(await rows('SELECT account_id, role, told FROM programme_planning_entry_people WHERE entry_id = ?', entry.id)).toEqual([{ account_id: teamMate.accountId, role: 'member', told: 0 }])
+
+    expect((await move(at.formId, responseId, 'accept')).status).toBe(200)
+    await deliver()
+    const { production_id: productionId } = await entryOf(responseId)
+    expect(await rows(`SELECT c.credited_name, c.role, t.slug AS section, c.account_id FROM core_production_credits c JOIN core_terms t ON t.id = c.section_term_id
+      WHERE c.production_id = ? ORDER BY c.credited_name`, productionId)).toEqual([
+      { credited_name: 'Ann Lead', role: 'Director', section: 'creative-team', account_id: null },
+      { credited_name: 'Bo Player', role: 'Hamlet', section: 'cast', account_id: null },
+    ])
   })
 
   it('moves the proposal\'s response when the board accepts or declines it, as its review would', async () => {

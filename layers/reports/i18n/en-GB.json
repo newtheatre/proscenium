@@ -312,7 +312,7 @@
   "reports.figures.filters": "Narrowed by {keys}",
   "reports.figures.per-person": "Counted per person",
   "reports.by.week": "Week",
-  "reports.by.collection": "Collection",
+  "reports.by.collection": "Collection (rows can overlap)",
   "reports.by.committee-year": "Committee year",
   "reports.record-tabs.production.label": "Numbers",
   "reports.numbers.open": "Open in Reports",
