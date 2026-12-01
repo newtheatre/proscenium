@@ -776,11 +776,11 @@ VAT on sales (FIN-07, stories BO-78 and BAR-60). Till and ticket prices include 
 
 | Design choice | Source |
 | --- | --- |
-| Capacity as a constraint, not a check in code | Proscenium [decision 0006](https://github.com/newtheatre/proscenium/blob/main/docs/decisions/0006-capacity-is-a-database-constraint.md); taken further here, from a conditional write to a CHECK |
-| Append-only money in integer minor units | Proscenium [decision 0004](https://github.com/newtheatre/proscenium/blob/main/docs/decisions/0004-append-only-ledger-in-pence.md); changed here from a single-entry list to double entry |
-| A period close is an appended row | Proscenium [decision 0064](https://github.com/newtheatre/proscenium/blob/main/docs/decisions/0064-a-period-close-is-a-row-appended-never-a-flag-on-the-ledger.md) |
-| Every charge is an attempt with a recorded answer | Proscenium [decision 0096](https://github.com/newtheatre/proscenium/blob/main/docs/decisions/0096-every-till-charge-is-an-attempt-answered-by-sumup-or-by-the-person-at-the-reader.md) |
-| Raising capacity above the venue is confirmed by a person | Proscenium [decision 0124](https://github.com/newtheatre/proscenium/blob/main/docs/decisions/0124-selling-a-performance-above-its-venue-is-confirmed-not-typed.md) |
+| Capacity as a constraint, not a check in code | Proscenium [decision 0006](https://github.com/newtheatre/proscenium-old/blob/main/docs/decisions/0006-capacity-is-a-database-constraint.md); taken further here, from a conditional write to a CHECK |
+| Append-only money in integer minor units | Proscenium [decision 0004](https://github.com/newtheatre/proscenium-old/blob/main/docs/decisions/0004-append-only-ledger-in-pence.md); changed here from a single-entry list to double entry |
+| A period close is an appended row | Proscenium [decision 0064](https://github.com/newtheatre/proscenium-old/blob/main/docs/decisions/0064-a-period-close-is-a-row-appended-never-a-flag-on-the-ledger.md) |
+| Every charge is an attempt with a recorded answer | Proscenium [decision 0096](https://github.com/newtheatre/proscenium-old/blob/main/docs/decisions/0096-every-till-charge-is-an-attempt-answered-by-sumup-or-by-the-person-at-the-reader.md) |
+| Raising capacity above the venue is confirmed by a person | Proscenium [decision 0124](https://github.com/newtheatre/proscenium-old/blob/main/docs/decisions/0124-selling-a-performance-above-its-venue-is-confirmed-not-typed.md) |
 | Baskets and waiting-list places count against capacity while they last | pretix counts paid and pending orders, unexpired cart positions, blocking vouchers and the waiting list against a quota ([pretix concepts](https://docs.pretix.eu/dev/development/concepts.html)) |
 | An idempotency key on every call to a provider | Stripe: retries with the same key return the saved result, and keys may be pruned after 24 hours ([Stripe idempotent requests](https://docs.stripe.com/api/idempotent_requests)) |
 | Webhook events stored by provider event id and never trusted for order | Stripe: endpoints "might occasionally receive the same event more than once" and delivery order is not guaranteed ([Stripe webhooks](https://docs.stripe.com/webhooks)) |

@@ -148,7 +148,10 @@ console it is the page's own dashboard panel: the title in the top bar, with the
 account menu (**ShellTools**) beside it; elsewhere it is a page header in a container. Its slots are
 the same in both: `status` beside the title, `primary` for the page's main action, `toolbar` for
 filters under the top bar, the default slot for the body and `footer` for the buttons that act on
-the whole page, which stay in view while the body scrolls. `width` is `reading`, `standard` or `full`.
+the whole page, which stay in view while the body scrolls. In the console the body is a region named
+for the page that takes keyboard focus, so a page with no control in it still scrolls from the
+keyboard (axe's `scrollable-region-focusable`); a page needs to add nothing for it. `width` is
+`reading`, `standard` or `full`.
 On a phone a page below another shows its parent's name above its own title (the last entry of `trail`),
 so "Responses" says whose. The console body scrolls inside its own padding: something that sticks to
 the top of it uses `top-0`, not `top-4`.

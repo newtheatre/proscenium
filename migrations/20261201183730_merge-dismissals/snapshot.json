@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "314d4844-ed15-4105-bd6d-16cfe156cb6a",
+  "id": "7eb9e8d3-d19c-415a-b8c6-f96034b778b2",
   "prevIds": [
-    "296ad101-c97c-43f7-92dd-e3e983f0d487"
+    "a2c3824d-9329-4d45-ae33-dbd97da100a0"
   ],
   "ddl": [
     {
@@ -604,6 +604,14 @@
     },
     {
       "name": "core_notification_routing",
+      "entityType": "tables"
+    },
+    {
+      "name": "core_notification_template_drafts",
+      "entityType": "tables"
+    },
+    {
+      "name": "core_notification_templates",
       "entityType": "tables"
     },
     {
@@ -17631,6 +17639,186 @@
       "entityType": "columns"
     },
     {
+      "table": "core_notification_template_drafts",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "core_notification_template_drafts",
+      "name": "type_key",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "core_notification_template_drafts",
+      "name": "locale",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "core_notification_template_drafts",
+      "name": "subject",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "core_notification_template_drafts",
+      "name": "body",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "core_notification_template_drafts",
+      "name": "action",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "core_notification_template_drafts",
+      "name": "updated_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "core_notification_template_drafts",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "core_notification_templates",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "core_notification_templates",
+      "name": "type_key",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "core_notification_templates",
+      "name": "locale",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "core_notification_templates",
+      "name": "version",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "core_notification_templates",
+      "name": "use_shipped",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "false",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "core_notification_templates",
+      "name": "subject",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "core_notification_templates",
+      "name": "body",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "core_notification_templates",
+      "name": "action",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "core_notification_templates",
+      "name": "published_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "core_notification_templates",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "core_notifications",
       "name": "id",
       "type": "text",
@@ -25873,6 +26061,16 @@
     {
       "table": "front_of_house_duties",
       "name": "is_lead",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "false",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "front_of_house_duties",
+      "name": "sells_alcohol",
       "type": "integer",
       "notNull": true,
       "autoincrement": false,
@@ -49497,6 +49695,46 @@
       "entityType": "indexes"
     },
     {
+      "table": "core_notification_template_drafts",
+      "name": "core_notification_template_drafts_type",
+      "columns": [
+        {
+          "value": "type_key",
+          "isExpression": false
+        },
+        {
+          "value": "locale",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "core_notification_templates",
+      "name": "core_notification_templates_version",
+      "columns": [
+        {
+          "value": "type_key",
+          "isExpression": false
+        },
+        {
+          "value": "locale",
+          "isExpression": false
+        },
+        {
+          "value": "version",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "core_notifications",
       "name": "core_notifications_dedupe_account",
       "columns": [
@@ -66116,6 +66354,24 @@
       "entityType": "pks"
     },
     {
+      "table": "core_notification_template_drafts",
+      "name": "core_notification_template_drafts_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "core_notification_templates",
+      "name": "core_notification_templates_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
       "table": "core_notifications",
       "name": "core_notifications_pk",
       "columns": [
@@ -69968,6 +70224,36 @@
       "table": "core_notification_preferences",
       "name": "core_notification_preferences_digest",
       "value": "\"digest\" IN ('immediate', 'daily', 'weekly')",
+      "entityType": "checks"
+    },
+    {
+      "table": "core_notification_template_drafts",
+      "name": "core_notification_template_drafts_subject",
+      "value": "length(\"subject\") BETWEEN 1 AND 200",
+      "entityType": "checks"
+    },
+    {
+      "table": "core_notification_template_drafts",
+      "name": "core_notification_template_drafts_body",
+      "value": "length(\"body\") BETWEEN 1 AND 10000",
+      "entityType": "checks"
+    },
+    {
+      "table": "core_notification_template_drafts",
+      "name": "core_notification_template_drafts_action",
+      "value": "\"action\" IS NULL OR length(\"action\") BETWEEN 1 AND 60",
+      "entityType": "checks"
+    },
+    {
+      "table": "core_notification_templates",
+      "name": "core_notification_templates_version_positive",
+      "value": "\"version\" > 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "core_notification_templates",
+      "name": "core_notification_templates_words",
+      "value": "\"use_shipped\" = 1 OR (\"subject\" IS NOT NULL AND \"body\" IS NOT NULL)",
       "entityType": "checks"
     },
     {

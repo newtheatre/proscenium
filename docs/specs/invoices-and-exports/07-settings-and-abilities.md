@@ -9,8 +9,7 @@ Sixteen settings and thirteen abilities, in Foundations' formats. Every number i
 | `invoicing.terms.days` | integer | 30 | 0 to 120 | Invoices | Days from issue to due, where the party has no terms of its own |
 | `invoicing.issue.backdate-limit` | duration | 30d | 0d to 365d | Invoices | How far before today an issue date may be set (rule I-08) |
 | `invoicing.issue.second-person-over` | money | unset | £1 upwards | Invoices | An invoice out above this needs someone other than its creator to issue it. Unset: anyone with the ability issues any invoice |
-| `invoicing.tax.default-code` | choice | standard | Finance's active codes other than none | Invoices | The VAT code a new line starts on when neither its party nor its owner suggests one (rule I-06). Shown only while finance.tax.registered is true |
-| `invoicing.pay-online` | boolean | false |  | Payment | Offer card payment on the public invoice page. Off until the treasurer turns it on, even when a Stripe provider account exists; shown only when one does |
+| `invoicing.pay.online` | boolean | false |  | Payment | Offer card payment on the public invoice page. Off until the treasurer turns it on, even when a Stripe provider account exists; shown only when one does |
 | `invoicing.pay.bank-details` | text | unset | 400 characters | Payment | The theatre's own details for a bank transfer, printed on every invoice. Not a secret, and never a Worker secret (Matt, 19 November 2026) |
 | `invoicing.pay.link-valid-for` | duration | 180d | 30d to 730d | Payment | How long the link on an invoice and its reminders works; a reminder issues a fresh one |
 | `invoicing.reminders.enabled` | boolean | true |  | Reminders | Off stops every scheduled reminder; manual ones still work |
@@ -46,6 +45,7 @@ The theatre's VAT registration, its VAT number and its scheme (standard or cash 
 | `invoicing.invoice.issue` | `invoicing.invoice` | privileged |  | `invoice.draft` | Issue invoices and credit notes out, send them again (rule I-09 adds a second person above a threshold) | `treasurer` |
 | `invoicing.invoice.credit` | `invoicing.invoice` | privileged | refuses | `invoice.view` | Make a credit note against an invoice or bill. Never on an invoice one issued oneself, an Owner included, so cancelling takes two people (ruling R3-17, guard in the service) | `treasurer`, `owner` |
 | `invoicing.invoice.write-off` | `invoicing.invoice` | privileged | refuses | `invoice.view` | Write off what is outstanding | `owner` (the treasurer asks the chair, who is given it per year) |
+| `invoicing.vat.claim` | `invoicing.invoice` | privileged |  | `invoice.view` | Record that bad debt relief on a written-off VAT invoice was claimed (rule I-45, slice 5) | `treasurer` |
 | `invoicing.payment.record` | `invoicing.invoice` | privileged |  | `invoice.view` | Record a bank transfer or cheque received; with `payments.disbursement.record`, record a bill paid | `treasurer` |
 | `invoicing.bill.view` | `invoicing.invoice` | normal | grants |  | See bills; the person who logged a bill always sees it | `treasurer`, `owner` |
 | `invoicing.bill.log` | site | normal |  | `bill.view` | Log and submit a bill | `treasurer`, `technical-manager`, `producer` |
@@ -53,7 +53,6 @@ The theatre's VAT registration, its VAT number and its scheme (standard or cash 
 | `invoicing.export.take` | site | privileged |  |  | Take an export, see past runs and download kept files. Also needs finance.ledger.view, checked on every export and, for a schedule, against its creator at each send, because Finance's entryRows returns every sealed entry (F-A2). `fresh: false`, `audit: 'read'` | `treasurer` |
 | `invoicing.export.manage` | `invoicing.export-profile` | privileged |  | `export.take` | Make and change profiles and code maps, and schedules | `treasurer` |
 | `invoicing.settings.manage` | site | privileged |  |  | Settings and invoice series | `treasurer`, `owner` |
-| `invoicing.invoice.redact` | site | privileged |  | `invoice.view` | Search unlinked invoices for a person and redact them; `grantAt: site` | `owner` |
 
 Payments' P-A1 abilities (`payments.disbursement.record`, `payments.payee.read`, `payments.payee.manage`) go to `treasurer` in the presets.
 

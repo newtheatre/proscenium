@@ -39,7 +39,7 @@ Thirty-six named cases. Tests use the stack Foundations proved: Vitest in worker
 |---|---|
 | Fixed once submitted | Editing an item of a submitted or approved claim is refused; of a returned claim, allowed |
 | Submit guards | No items, an item without a line, a missing receipt with no reason, or no declaration each refuse with a field error |
-| Closed line | Charging a line of a draft, proposed or closed budget is refused with `budgets.line.not-open` |
+| Closed line | Charging a line of a draft, proposed or closed budget is refused with `budgets.claim.line` (or `budgets.request.line`, `invoicing.bill.budget-line`) |
 | Budget uniqueness | A second live budget for one production, season, or department and year is refused |
 | Close guard | Closing a budget with an open claim, request or award is refused, listing them |
 | Request lapse | An approved request lapses the day after `lapses_on`, in the theatre's time zone, across a clock change |

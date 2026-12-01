@@ -161,3 +161,16 @@ Tests: `layers/availability/tests/integration/gate.test.ts` (through the routes 
 - **AV-24 is complete**: Governance's body groups and Training's waiting-list groups were built earlier (above).
 
 Integration tests: `layers/availability/tests/integration/production-tab.test.ts`.
+
+## Names and story trace (documentation check), 1 December 2026
+
+A documentation check compared the names in parts 1, 4, 5 and 7 with the build. The build is the reference.
+
+- **Tasks.** `availability.daily` is `availability.sweep-requests`, and `availability.reminders` is `availability.send-reminders`. `availability.calendar-sync` is as written.
+- **Measures.** `availability.requests.on-time` and `availability.people.current` were not built, nor was the setting `availability.entry.stale-after`. Find a time does not mark anybody as out of date.
+- **Notification types.** `availability.request.asked` is `availability.request-opened`; `availability.request.reminder` is `availability.request-reminder`; `availability.entry.added-for-you` is `availability.entry-added-for-you`; `availability.poll.abandoned` is `availability.poll-abandoned`.
+- **Events.** `availability.updated` is `availability.entry.updated`.
+- **Abilities.** `availability.own.manage` and `availability.meeting.view` are not abilities. Your own availability needs only a sign-in, and a meeting is opened by its organiser and invitees, which the service checks.
+- **Not names.** `rehearsals_conflicts` and `rehearsals.conflict.view` are named in parts 1, 5 and 7 as removed from Rehearsals.
+
+AV-12 (best times) was built under "Find a time (AV-11 to AV-13)" above, and is tested in `find.test.ts` ("…ranks slots where every must-have person is free").

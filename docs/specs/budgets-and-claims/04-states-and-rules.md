@@ -10,7 +10,7 @@ The expense is posted at approval; payment only clears the debt. A claim may als
 
 | From | To | Who | Guard |
 |---|---|---|---|
-| (none) | draft | Claimant | Holds `budgets.claim.make`, or `budgets.award.claim` for a claim against an award |
+| (none) | draft | Claimant | Holds `budgets.claim.make`, or is a contact of the award's company (point `budgets.award-company`, part 12) for a claim against an award |
 | draft | submitted | Claimant | At least one item; every item has a receipt or a `no_receipt_reason` (unless `budgets.claims.receipt-required` is off); every item names a line in an approved budget; declaration ticked. Gets its number here |
 | submitted | returned | Approver | A note. The claim is editable again by its claimant |
 | returned | submitted | Claimant | As draft to submitted. Logged as resubmitted |
@@ -80,7 +80,7 @@ _Diagram in the source doc: budget life cycle · 4 states_
 | approved | closed | `budgets.budget.approve` | No claim or request on it is submitted, requested or approved-unpaid; no award on it is offered or accepted. Production budgets are offered for closing `budgets.close.after` past the last performance |
 | closed | approved | Treasurer | A reason. For a late bill |
 
-Charges are refused on a line of a budget that is not approved, with `budgets.line.not-open`. A sub-budget funded from a parent line counts its approved total as committed on that parent line, so a season's "Productions" line shows what is handed out.
+Charges are refused on a line of a budget that is not approved: `budgets.claim.line`, `budgets.request.line` or Invoices' `invoicing.bill.budget-line`. A sub-budget funded from a parent line counts its approved total as committed on that parent line, so a season's "Productions" line shows what is handed out.
 
 ## The award (later release)
 

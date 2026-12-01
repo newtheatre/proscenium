@@ -9,6 +9,7 @@ interface Duty {
   name: string
   description: string | null
   isLead: boolean
+  sellsAlcohol: boolean
   callBeforeMinutes: number
   stayAfterMinutes: number
   requirements: string[]
@@ -27,7 +28,7 @@ const said = (label: string) => te(label) ? t(label) : label
 const requirementItems = computed(() => (data.value?.requirementOptions ?? []).map(o => ({ value: o.value, label: said(o.label) })))
 const requirementLabel = (ref: string) => said(data.value?.requirementLabels?.[ref] ?? ref)
 
-const blank = () => ({ name: '', description: '', isLead: false, callBeforeMinutes: 60 as number | null, stayAfterMinutes: 30 as number | null, requirements: [] as string[] }) // not-policy: a new duty's starting values
+const blank = () => ({ name: '', description: '', isLead: false, sellsAlcohol: false, callBeforeMinutes: 60 as number | null, stayAfterMinutes: 30 as number | null, requirements: [] as string[] }) // not-policy: a new duty's starting values
 const form = ref(blank())
 const editing = ref<Duty | null>(null)
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
@@ -35,7 +36,7 @@ const open = ref(false)
 
 function edit(duty: Duty) {
   editing.value = duty
-  form.value = { name: duty.name, description: duty.description ?? '', isLead: duty.isLead, callBeforeMinutes: duty.callBeforeMinutes, stayAfterMinutes: duty.stayAfterMinutes, requirements: [...duty.requirements] }
+  form.value = { name: duty.name, description: duty.description ?? '', isLead: duty.isLead, sellsAlcohol: duty.sellsAlcohol, callBeforeMinutes: duty.callBeforeMinutes, stayAfterMinutes: duty.stayAfterMinutes, requirements: [...duty.requirements] }
   refusal.value = null
   open.value = true
 }
@@ -126,7 +127,7 @@ const fhDutyForm = useFormRef('fhDutyForm')
                 v-for="duty in d.duties"
                 :key="duty.id"
                 :name="duty.name"
-                :description="[duty.isLead ? t('front-of-house.duties.leads') : null, t('front-of-house.duties.times', { before: minutes(duty.callBeforeMinutes), after: minutes(duty.stayAfterMinutes) }), duty.requirements.length ? t('front-of-house.duties.only-for', { what: duty.requirements.map(requirementLabel).join(t('front-of-house.duties.and')) }) : null, duty.description].filter(Boolean).join(' · ')"
+                :description="[duty.isLead ? t('front-of-house.duties.leads') : null, duty.sellsAlcohol ? t('front-of-house.duties.sells-alcohol-short') : null, t('front-of-house.duties.times', { before: minutes(duty.callBeforeMinutes), after: minutes(duty.stayAfterMinutes) }), duty.requirements.length ? t('front-of-house.duties.only-for', { what: duty.requirements.map(requirementLabel).join(t('front-of-house.duties.and')) }) : null, duty.description].filter(Boolean).join(' · ')"
               >
                 <RowActions
                   :items="actions(duty)"
@@ -144,7 +145,7 @@ const fhDutyForm = useFormRef('fhDutyForm')
                   v-for="duty in d.archived"
                   :key="duty.id"
                   :name="duty.name"
-                  :description="[duty.isLead ? t('front-of-house.duties.leads') : null, t('front-of-house.duties.times', { before: minutes(duty.callBeforeMinutes), after: minutes(duty.stayAfterMinutes) }), duty.requirements.length ? t('front-of-house.duties.only-for', { what: duty.requirements.map(requirementLabel).join(t('front-of-house.duties.and')) }) : null, duty.description].filter(Boolean).join(' · ')"
+                  :description="[duty.isLead ? t('front-of-house.duties.leads') : null, duty.sellsAlcohol ? t('front-of-house.duties.sells-alcohol-short') : null, t('front-of-house.duties.times', { before: minutes(duty.callBeforeMinutes), after: minutes(duty.stayAfterMinutes) }), duty.requirements.length ? t('front-of-house.duties.only-for', { what: duty.requirements.map(requirementLabel).join(t('front-of-house.duties.and')) }) : null, duty.description].filter(Boolean).join(' · ')"
                   muted
                 >
                   <UButton
@@ -223,6 +224,11 @@ const fhDutyForm = useFormRef('fhDutyForm')
             v-model="form.isLead"
             :label="t('front-of-house.duties.is-lead')"
             :description="t('front-of-house.duties.is-lead-help')"
+          />
+          <UCheckbox
+            v-model="form.sellsAlcohol"
+            :label="t('front-of-house.duties.sells-alcohol')"
+            :description="t('front-of-house.duties.sells-alcohol-help')"
           />
           <UFormField
             v-if="requirementItems.length"

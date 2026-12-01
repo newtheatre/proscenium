@@ -189,3 +189,28 @@ Integration tests: `layers/rehearsals/tests/integration/mine.test.ts`.
 - **P4.** Part 5's P4 address is a section of the Rehearsals tab, "Availability", below the planner, because the workspace page cannot have pages beneath it. It shows whether the team has been asked and how many have answered, with Ask the team (a dialog with the answer date and a message), Close the request, or Ask again. Below, four weeks at a time with earlier and later, the team down and the days across: busy cells are red, maybe amber and not said hatched, each with a word ("Out", "late 20:00", "Maybe", "?") and a key, and every cell names the person, the day, the level, the wording and any reason to a screen reader and on hover. A line says how many on the team are not shown.
 
 Integration tests: `layers/rehearsals/tests/integration/availability-grid.test.ts`.
+
+## Names and story trace (documentation check), 1 December 2026
+
+A documentation check compared the names in parts 5 and 7 with the build. The build is the reference.
+
+- **Events.** There is no `rehearsals.call.done`: the sweep (`rehearsals.sweep-calls`) marks a finished call Done and announces nothing. The events are `rehearsals.call.published`, `.changed`, `.cancelled` and `.room-lost`, and `rehearsals.report.sent`.
+- **Measures.** `rehearsals.calls-held`, `rehearsals.hours-scheduled`, `rehearsals.calls-lost-room` and `rehearsals.attendance-rate` were not built. The one figure is the person measure `rehearsals.person-hours-attended` (`core.person-measure`), with attendance on.
+- **Counts.** There is no `rehearsals.to-sort`. The counts are `rehearsals.mine`, `rehearsals.this-week` and `rehearsals.actions`, and the home cards use the last two.
+- **Tasks.** `rehearsals.sweep` is `rehearsals.sweep-calls`, which also deletes long-past drafts. There is no `rehearsals.retention` task: the same sweep deletes a call's `rehearsals_call_people` rows (who was called, their answers and attendance) once the call ended more than `rehearsals.attendance.keep-for` ago, fifty calls a run, and keeps the call itself. The table declares that setting as its retention. Until 1 December 2026 nothing deleted those rows.
+- **Abilities.** `rehearsals.call-kind.manage` is `rehearsals.settings.manage`, which opens Admin > Modules > Rehearsals > Call kinds. `rehearsals.overview.view` and screen C2 were not built; the week's calls at `/console/rehearsals` need `rehearsals.schedule.view`.
+
+These first-release stories were built, but no code, commit or note named them on their own:
+
+| Story | Where | Tested in |
+| --- | --- | --- |
+| RH-02, RH-03 | The gate, above: a call and its room booking in one save, moved and cancelled together | `gate.test.ts` |
+| RH-07 | The settings declared in `module.ts`, shown together on the kit's settings page for the module | `settings-window.spec.ts` (the page); each setting is exercised where it acts, such as `attendance.test.ts` and `mine.test.ts` |
+| RH-19 | The planner reads Availability's `levels()` (the strip and the warnings) | `strip.test.ts`, `warnings.test.ts` |
+| RH-21 | The contributions `availability.group` (`rehearsals.units`) and `availability.target` (`rehearsals.call`) | `target.test.ts` |
+| RH-25 | `core.person-busy` (`rehearsals.calls`), published calls only | `warnings.test.ts` ("gives core.person-busy the people called to published calls only…") |
+| RH-27 | `POST /api/rehearsals/calls/:id/publish` | `gate.test.ts`, `lifecycle.test.ts` |
+| RH-28 | The job `rehearsals.tell-changes`, coalescing edits | `notices.test.ts` ("tells only those a change affects, once however many edits…") |
+| RH-29 | `rehearsals.changes.short-notice` | `notices.test.ts` ("tells everyone of a move at once within short notice…") |
+| RH-41 | Attendance, off by default (`rehearsals.attendance.enabled`) | `attendance.test.ts` |
+| RH-42 | Reports by department, with actions | `reports.test.ts` |

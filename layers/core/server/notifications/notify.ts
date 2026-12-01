@@ -198,13 +198,14 @@ export async function notify(unit: UnitView, typeKey: string, options: NotifyOpt
       const { state, reason } = stateFor(r.accountId, 'inbox')
       return { notificationId: ids[i]!, side: type.side, channel: 'inbox', state, reason, sentAt: state === 'sent' ? at : null }
     })
-    const made = unit.insertSet(deliveries, rows)
     const delivered = fresh.map((r, i) => ({ r, i })).filter(({ i }) => rows[i]!.state === 'sent')
+    const worded = await Promise.all(delivered.map(async d => ({ ...d, words: await wordsFor(type, module, { payload: d.r.values, accountId: d.r.accountId, locale: localeOf(d.r.accountId) }) })))
+    const templateOf = new Map(worded.map(({ i, words }) => [i, words?.templateId ?? null]))
+    const made = unit.insertSet(deliveries, rows.map((row, i) => ({ ...row, templateId: templateOf.get(i) ?? null })))
     if (delivered.length) {
       const brand = await brandTokens()
       const theatre = await theatreName('The theatre')
       const keepFor = await useSetting('core.delivery.inbox-retention') as number
-      const worded = await Promise.all(delivered.map(async d => ({ ...d, words: await wordsFor(type, module, { payload: d.r.values, accountId: d.r.accountId, locale: localeOf(d.r.accountId) }) })))
       unit.insertSet(inboxItems, worded.filter(d => d.words).map(({ r, i, words }) => {
         const message = render(words!.wording, { values: words!.values, kinds: words!.kinds, accent: brand.light.link, theatre, images: words!.images })
         return {

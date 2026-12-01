@@ -392,6 +392,8 @@
   "festival.site.past.title": "Past festivals",
   "festival.site.past.none": "No festivals are over yet.",
   "festival.site.no-days": "This festival has no days yet.",
+  "festival.site.none-yet.title": "No programme yet",
+  "festival.site.none-yet.description": "The events will be here once the festival is announced.",
   "festival.site.venue.heading": "At {festival}",
   "festival.information.title": "Festival information",
   "festival.information.festival": "Festival",

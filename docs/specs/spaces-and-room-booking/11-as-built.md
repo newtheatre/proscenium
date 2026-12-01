@@ -143,3 +143,15 @@ Integration tests: `layers/spaces/tests/integration/setup.test.ts` (requirements
 - **No actor and no labels.** It is figures only; the reading ability is the figure's (`spaces.report.view`). `listBookings` as the spec names it is not built; this read is what Reports needed from it.
 
 Integration tests: `layers/spaces/tests/integration/room-use.test.ts`.
+
+## Names and story trace (documentation check), 1 December 2026
+
+A documentation check compared the names in parts 5 and 6 with the build. The build is the reference.
+
+- **Notification types.** `spaces.booking.cancelled-by-staff` is `spaces.booking-cancelled`; `spaces.booking.reminder` is `spaces.booking-reminder`; `spaces.request.new` is `spaces.request-new`; `spaces.request.waiting` is `spaces.requests-waiting`. `spaces.booking.made-for-you` and `spaces.series.summary` were not built. The other types are `spaces.booking-bumped` and `spaces.request-confirmed`, `-declined` and `-expired`.
+- **Counts.** `spaces.requests-open` (part 6) is `spaces.requests-waiting`.
+- **Guards.** There is no `core.delete-guard`. Core's spaces are archived, not deleted, and Spaces refuses to archive a bookable with bookings still to come (`spaces.bookable.has-bookings`).
+- **Form slots.** `spaces.booking-request` was not built; a request has a purpose and a note.
+- **Refusal codes.** `spaces.rule` is a family: each rule refuses with its own code under `spaces.request.` (such as `spaces.request.past` and `spaces.request.off-slot`) and names the rule. `spaces.too-late` is `spaces.request.past`. A booking inside the minimum notice is refused `spaces.request.short-notice` (rule P7) unless a holder of `spaces.booking.override` gives a reason. `spaces.clash` and `spaces.not-bookable` are as written.
+
+SP-02 (a confirmed booking is mine alone) was built under "Gate (SP-01 to SP-04)" above, and is tested in `gate.test.ts` (P-1 and P-2).

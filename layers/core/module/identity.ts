@@ -376,7 +376,7 @@ export const identityContributions = {
     wording: {
       'en-GB': {
         subject: 'Sign in to {{ theatre }}',
-        body: 'Use this link to sign in. It works once, in the browser where you asked for it.\n\n[Sign in]({{ link }})\n\nOr type this code on any device: **{{ code }}**\n\nThe link and the code work for {{ lasts }}.\n\nIf you did not ask to sign in, you can ignore this email.',
+        body: 'Use this link to sign in. It works once, in the browser where you asked for it.\n\n[Sign in]({{ link }})\n\nOr type this code in the same browser, where you asked to sign in: **{{ code }}**\n\nThe link and the code work for {{ lasts }}.\n\nIf you did not ask to sign in, you can ignore this email.',
       },
     },
   }, {

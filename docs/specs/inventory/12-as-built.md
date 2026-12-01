@@ -161,3 +161,19 @@ Integration tests: `layers/inventory/tests/integration/hire-fees.test.ts`; the c
 - **S12.** Each item in the members' catalogue shows its first photo that core has passed (the oldest), or the package icon when it has none. The catalogue answer gains `photo`, the photo's address or null.
 
 Integration tests: `layers/inventory/tests/integration/item-files.test.ts`; the first photo in `borrowing.test.ts`. Browser test: `tests/e2e/inventory-items.spec.ts` adds an item with a photo.
+
+## Names and story trace (documentation check), 1 December 2026
+
+A documentation check compared the names in parts 3, 5 and 8 with the build. The build is the reference.
+
+- **Document kinds.** The `governance.document-kind` contributions `inventory.risk-assessment` and `inventory.item-risk-assessment` were not built. A risk assessment can be kept as an item's file.
+- **Events.** `inventory.item.added`, `inventory.loan.checked-out` and `inventory.loan.returned` were not built. The events are `inventory.loan.requested`, `.approved`, `.declined` and `.cancelled`; `inventory.item.withdrawn` and `.restored`; `inventory.inspection.recorded`; `inventory.fault.reported` and `.closed`; and `inventory.disposal.done`.
+- **Not names.** Part 5's `/api/inventory/...` is a path pattern, and part 3's `core.departmen` is `core.department` split by formatting. INV-50's `forms.field-type` point does not exist yet; that story is later.
+
+These first-release stories were built under a range of ids ("Gate (INV-01 to INV-04)" above), which the check did not read as naming them:
+
+| Story | Where | Tested in |
+| --- | --- | --- |
+| INV-02 | Overlapping windows refused, overdue loans open-ended | `gate.test.ts` (P-2, touching windows) |
+| INV-03 | A counted item never lent beyond its quantity | `gate.test.ts` (P-4) |
+| INV-35 | `inventory.hired-in.remind-before` and the notification `inventory.hired-in-due` | `reminders.test.ts` ("…tells the department when hired-in kit is due back to its owner") |

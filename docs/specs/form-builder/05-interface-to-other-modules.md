@@ -9,7 +9,7 @@ This tab follows the formats in the foundations draft ([Module manifest](https:/
 | Point | Kind | A contribution is | Example contributor |
 | --- | --- | --- | --- |
 | `forms.slot` | data | A place a form can be attached: id, the record type it is about, mode (`submission` or `record`), who answers, how many forms it takes, and the abilities that may attach one | Membership: an application to join a scheme. Forms itself: custom fields on a production |
-| `forms.field-type` | code | A picker question type: search for candidates the respondent may see, check an id is valid, give its label | Core: person, production, performance, space. Inventory: item |
+| `forms.source` | code | A picker question type: search for candidates the respondent may see, check an id is valid, give its label | Core: person, production, performance, space. Inventory: item |
 | `forms.bindable` | code | An attribute an answer can prefill from and write to: its type, its data class, a reader, and a writer that adds statements to a unit of work | Identity: phone number, emergency contact. Membership: course and year |
 | `forms.outcome-action` | code | Something to do when a response reaches a stage: an input schema the form designer maps answers to, and a runner that is safe to call twice | Core: create a production. Membership: start a membership. Finance: raise an expense claim |
 | `forms.template` | data | A ready-made form a module ships: id, the slot it suits, and its definition file | Front of house: incident report |
@@ -99,7 +99,7 @@ Each is written in the same unit of work as the change. Payloads hold identifier
 | `forms.response.moved` | A response changes stage | response id, from kind, to kind, transition key |
 | `forms.response.decided` | A response reaches `approved` or `declined` | response id, form id, slot, subject, outcome |
 | `forms.response.withdrawn` | The submitter or a host withdraws it | response id, subject |
-| `forms.response.revised` | A record's custom fields change | response id, subject, revision |
+| `forms.response.changed` | A response is changed | response id, subject, revision |
 | forms.response.shared | A response to a form that has opted in is submitted, decided or withdrawn. The only response event that is not internal | response id, form id, what happened |
 | `forms.review.requested` | A reviewer is assigned | assignment id, response id |
 | `forms.review.released` | A review round is opened to the panel | response id, round |

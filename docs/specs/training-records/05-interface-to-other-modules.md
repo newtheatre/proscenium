@@ -52,12 +52,11 @@ Other modules need one thing from Training, the answer to "is this person traine
 | Core point used | `core.requirement` |
 | Requirement source | `training` (references read `training:<competency id>`) |
 | Events | `training.course.published`, `training.course.retired`, `training.session.published`, `training.session.changed`, `training.session.cancelled`, `training.session.completed`, `training.place.booked`, `training.place.promoted`, `training.place.cancelled`, `training.sign-off.recorded`, `training.sign-off.voided`, `training.record.awarded`, `training.record.expiring`, `training.record.lapsed`, `training.record.cut-short`, `training.record.revoked`, `training.evidence.submitted`, `training.evidence.decided` |
-| Jobs | `training.notify-holders`, `training.build-export` |
-| Tasks | `training.sweep-records`, `training.send-reminders`, `training.sweep-retention`, `training.send-digest` |
-| Form slots | `training.session-signup`; `training.knowledge-check` (later) |
-| Outcome action | `training.sign-off-step` (later) |
-| File slots | `training.step-material`, `training.evidence-file` |
-| Vocabulary | `training.course-category` |
+| Jobs | `training.notify-holders` (exports are built in the request; see Training's as-built note) |
+| Tasks | `training.sweep-records`, `training.send-reminders`, `training.sweep-retention`, `training.sweep-videos` |
+| Form slots | `training.quiz`, `training.declaration` (Training spec, part 5); questions at sign-up wait for TR-33 |
+| Outcome action | None (the knowledge check was withdrawn by the Training spec) |
+| File slots | `training.evidence-file`, `training.lesson-media` |
 | Notification topic | `training` |
 | Id prefixes | `tcrs`, `tver`, `tstp`, `tcmp`, `tses`, `tplc`, `tsof`, `trec`, `tevd` |
 | Secrets, credentials | None |
@@ -145,7 +144,7 @@ Each is written in the same unit of work as its change. Payloads carry ids and i
 
 ## Events listened for
 
-None in the first release. A merge is handled by Training's contribution to `core.merge-handler` as a step of the staged merge that is safe to repeat; an erasure by the registry and `core.erasure-handler`; a space disappearing by `core.delete-guard`.
+None in the first release. A merge is handled by Training's contribution to `core.merge-handler` as a step of the staged merge that is safe to repeat; an erasure by the registry and `core.erasure-handler`. Nothing yet stops a space with a published future session from being archived.
 
 ## Points offered
 
@@ -164,11 +163,9 @@ None in the first release. A merge is handled by Training's contribution to `cor
 | `core.home-card` | Members' home: "First aid expires in 20 days. Renew"; "You are on Till training on Thursday"; "3 people are waiting for you to sign them off". Console home: "4 certificates to check"; "2 sessions have attendance to mark"; "7 training records lapse this month" |
 | `core.search-source` | Courses and sessions, for holders of `training.course.view` |
 | `core.notification-topic`, `core.notification-type` | The topic `training` and the types listed below |
-| `core.vocabulary` | `training.course-category`, the theatre's own list |
-| `core.file-slot` | `training.step-material` (one file per step) and `training.evidence-file` (one file per evidence row; images and PDF) |
+| `core.file-slot` | `training.evidence-file` (one file per evidence row; images and PDF) and `training.lesson-media` (a lesson's images and videos) |
 | `core.file-access` | Step material: anyone with `training.course.view`. Evidence: its subject and holders of `training.evidence.verify`, each other opening audited |
 | `core.space-busy` | A published session with a space is busy there from start to end. The contribution carries the module id and the label "Training session", so the room calendar can name it. Training calls core's isSpaceFree before publishing a session into a space and refuses if the space is taken; a session never bumps a booking |
-| `core.delete-guard` | A space with a published future session cannot be deleted; the guard names the sessions |
 | `core.merge-handler` | Places only, where two merged accounts hold a place on one session (part 2). Every other account column is alias and is read through the kit's account scope (part 3, C7). The handler also gives the undo that Identity asks of it (part 2) |
 | `core.erasure-handler` | Deletes evidence files |
 | `core.export-contributor` | Adds evidence files to a person's download |
@@ -193,19 +190,16 @@ All go to the members' side of the person's account, through core's notification
 | `training.record-cut-short`, `training.record-revoked` | The person | No |
 | `training.evidence-submitted` | Holders of `training.evidence.verify`, through `holdersOf` | Yes |
 | `training.evidence-decided` | The person | No |
-| `training.attendance-overdue` | The session's trainers | Yes |
-| `training.weekly-digest` | Holders of `training.record.view` site-wide, when `training.records.digest` is on | Yes |
 
 ## Jobs and scheduled tasks
 
 | Name | Kind | Does |
 | --- | --- | --- |
 | `training.notify-holders` | Job, bulk lane | Tells each holder of a course that it was cut short, in pages, so publishing a version is one quick write however many people hold it |
-| `training.build-export` | Job, bulk lane | Builds a people or matrix export and stores it through Files |
 | `training.sweep-records` | Task, daily at 06:00 | Sends expiry warnings and announces lapses (part 3, L3) |
 | `training.send-reminders` | Task, every 30 minutes | Sends session reminders that have come due |
+| `training.sweep-videos` | Task, daily at 03:45 | Deletes videos Stream holds that no version needs any more (Training spec, VD7) |
 | `training.sweep-retention` | Task, daily at 03:30 | Anonymises ended training records and their sign-offs past `retention_due_at`; deletes evidence past its date |
-| `training.send-digest` | Task, weekly on Monday at 08:00 | The weekly digest of lapsing training records and unmarked sessions |
 
 Every task is safe to run twice: each acts only on rows whose marker column is still empty. Each writes set-wise, as part 3, rule T4, requires.
 

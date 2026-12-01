@@ -14,6 +14,7 @@ const steward = person(['front-of-house.shift.sign-up'])
 const search = server({ 'GET /api/box-office/search': searchGet })
 
 let tonight: House
+let elsewhere: House
 let ours: { orderId: string, reference: string }
 let theirs: { orderId: string, reference: string }
 let opensAt: number
@@ -38,11 +39,12 @@ beforeAll(async () => {
   })
   tonight = await house(20)
   ours = await reserve(tonight, 'Rosalind Tonight')
-  theirs = await reserve(await house(20), 'Rosalind Elsewhere')
+  elsewhere = await house(20)
+  theirs = await reserve(elsewhere, 'Rosalind Elsewhere')
   const id = await shift(tonight.performanceId, await duty('Steward'))
   expect((await foh('POST', `/api/front-of-house/shifts/${id}/sign-up`, {}, steward)).body).toMatchObject({ state: 'confirmed' })
   opensAt = Number((await shiftRow(id)).window_opens_at)
-  setAccessProvider({ ...testAccess, factAbilities: async () => ({ 'front-of-house.on-shift': ['box-office.order.view'] }) })
+  setAccessProvider({ ...testAccess, factAbilities: async () => ({ 'front-of-house.on-shift': ['box-office.order.view', 'box-office.ticket.admit'] }) })
 })
 
 afterAll(() => {
@@ -57,6 +59,15 @@ describe('a booking, opened by someone on shift', () => {
     setClock(opensAt)
     expect((await req('GET', `/api/box-office/orders/${ours.orderId}`, undefined, steward)).status).toBe(200)
     expect((await req('GET', `/api/box-office/orders/${theirs.orderId}`, undefined, steward)).status).toBe(403)
+  })
+})
+
+describe('the door, for someone on shift (BO-44)', () => {
+  it.skipIf(keptOff('front-of-house'))('admits to the performance being worked and to no other', async () => {
+    setClock(opensAt)
+    const scan = (h: House) => req('POST', `/api/box-office/performances/${h.performanceId}/scan`, { code: 'not-a-ticket' }, steward)
+    expect((await scan(tonight)).status).toBe(200)
+    expect((await scan(elsewhere)).status).toBe(403)
   })
 })
 
