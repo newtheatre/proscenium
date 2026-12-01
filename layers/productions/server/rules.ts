@@ -45,7 +45,7 @@ export async function ruleHoldsNow(productionId: string, ref: string): Promise<{
   if (ref === 'reports:all-submitted')
     return yes(await first<{ id: string }>(`SELECT r.id FROM productions_show_reports r WHERE r.production_id = ? AND r.state = 'submitted'
       AND NOT EXISTS (SELECT 1 FROM core_performances f LEFT JOIN productions_show_reports o ON o.performance_id = f.id
-        WHERE f.production_id = ? AND f.state <> 'cancelled' AND (f.state = 'scheduled' AND f.ends_at >= ? OR coalesce(o.state, 'none') <> 'submitted'))
+        WHERE f.production_id = ? AND f.state NOT IN ('cancelled', 'draft') AND (f.state = 'scheduled' AND f.ends_at >= ? OR coalesce(o.state, 'none') <> 'submitted'))
       ORDER BY r.submitted_at DESC LIMIT 1`, productionId, productionId, nowMs()))
   if (ref === 'box-office:on-sale' && await isEnabled('box-office'))
     return yes(await first<{ id: string }>('SELECT s.performance_id AS id FROM box_office_performance_sales s JOIN core_performances p ON p.id = s.performance_id WHERE p.production_id = ? AND s.state = \'on_sale\'', productionId))

@@ -101,6 +101,18 @@ describe('fees (PD-24)', () => {
     expect(after.find(f => f.id === deposit.body.id)!.withdrawn).toBe(false)
     expect(await announced('productions.licence.fee-withdrawn', flat!.id)).toHaveLength(1)
   })
+
+  it('withdraws one fee from its row, audited and announced, and refuses changing it after', async () => {
+    const p = await production()
+    const id = await granted(p, { feeBasis: 'flat', flatMinor: 30_000 })
+    const [flat] = await fees(p)
+    const path = `/api/productions/${p}/licences/${id}/fees/${flat!.id}`
+    expect((await req('PATCH', path, { withdrawn: true })).status).toBe(200)
+    expect((await fees(p))[0]!.withdrawn).toBe(true)
+    expect(await announced('productions.licence.fee-withdrawn', flat!.id)).toHaveLength(1)
+    expect(await rows('SELECT id FROM core_audit WHERE record_type = ? AND record_id = ? AND detail LIKE ?', 'productions.licence', id, `%${flat!.id}%withdrawn%`)).toHaveLength(1)
+    expect((await req('PATCH', path, { settledOn: '2027-01-15' })).body.code).toBe('productions.fee.withdrawn')
+  })
 })
 
 describe('materials (PD-25)', () => {

@@ -50,7 +50,7 @@ The checks run in this order, and the first failure is the one reported.
 
 **P10, override.** A person holding `spaces.booking.override` may pass P5 to P9 by giving a reason. The reason is stored on the booking and the act is audited. An override never passes P1 to P4 or C1.
 
-**P11, on behalf.** A person holding `spaces.booking.manage` may make a booking for another member. Rules P2 to P9 are checked against the person the booking is for, so staff cannot hand someone a purpose they could not choose themselves, except by override.
+**P11, on behalf.** A person holding `spaces.booking.manage` may make a booking for another member. Rules P2 to P9 are checked against the person the booking is for, with one exception: a `staff` purpose (P2) is checked against the person making the booking, since choosing a staff-only purpose for someone, such as a get-in, is a staff decision. Otherwise staff cannot hand someone a booking they could not make themselves, except by override.
 
 **P12, capacity is advice.** If `attendees` is above the space's default capacity the form warns and the approver sees it. It never refuses: the capacity of a room for a rehearsal is not its seated capacity.
 
