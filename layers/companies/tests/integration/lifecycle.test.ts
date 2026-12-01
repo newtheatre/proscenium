@@ -135,13 +135,13 @@ describe('completing after the last date (CO-17, E4)', () => {
     expect(await rows('SELECT action FROM core_audit WHERE record_type = \'companies.engagement\' AND record_id = ?', hire)).toEqual([{ action: 'state' }])
   })
 
-  it('settles a deal of none straight away, and completes one with no agreement without a settlement', async () => {
+  it('settles a deal of none, and one with no accepted agreement, straight away with no settlement', async () => {
     const none = await confirmed('none')
     const bare = await confirmed(null)
     setClock(Math.max(none.lastEndsAt, bare.lastEndsAt) + HOUR)
     await run()
     expect(await state(none.engagementId)).toBe('settled')
-    expect(await state(bare.engagementId)).toBe('completed')
+    expect(await state(bare.engagementId)).toBe('settled')
     expect(await rows('SELECT id FROM companies_settlements WHERE engagement_id IN (?, ?)', none.engagementId, bare.engagementId)).toEqual([])
   })
 })

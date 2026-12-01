@@ -1,6 +1,5 @@
-// Rule E4 (CO-17): the day after its last date, a confirmed engagement is completed, once its
-// production's performances, its calls and its hire bookings have all ended. It then has a draft
-// settlement to check, or is settled at once when its deal is `none`. One unit for the day's batch.
+// Rule E4 (CO-17): once its performances, calls and hire bookings have ended, a confirmed engagement
+// gets a draft settlement, or is settled at once (deal `none` or no accepted agreement). One unit.
 import { all, defineTask, first, newId, nowMs } from '#kit'
 import type { Actor } from '#kit'
 import { requireEngagement } from '../engagements'
@@ -23,7 +22,7 @@ export default defineTask(async (unit) => {
     if (!await bookingsEnded(id, source, at)) continue
     const engagement = await requireEngagement(id)
     const deal = await first<{ dealType: string }>('SELECT deal_type AS dealType FROM companies_agreements WHERE engagement_id = ? AND state = \'accepted\' ORDER BY version DESC LIMIT 1', id)
-    const to = deal?.dealType === 'none' ? 'settled' : 'completed'
+    const to = !deal || deal.dealType === 'none' ? 'settled' : 'completed'
     unit.add({ sql: 'UPDATE companies_engagements SET state = ?, updated_at = ? WHERE id = ? AND state = \'confirmed\'', params: [to, at, id] }).expect(1)
     unit.add({
       sql: 'INSERT INTO companies_engagement_events (id, engagement_id, kind, from_state, to_state, actor_id, at, created_at) VALUES (?, ?, \'moved\', \'confirmed\', ?, NULL, ?, ?)',
@@ -31,6 +30,6 @@ export default defineTask(async (unit) => {
     })
     unit.audit({ action: 'state', record: ['companies.engagement', id], detail: { from: 'confirmed', to } })
     unit.announce('companies.engagement.changed', { engagementId: id, from: 'confirmed', to }, { record: ['companies.engagement', id] })
-    if (deal && to === 'completed') await prepareSettlement(unit, SYSTEM, { ...engagement, state: 'completed' }, { depositKeptMinor: 0, adjustments: [] })
+    if (to === 'completed') await prepareSettlement(unit, SYSTEM, { ...engagement, state: 'completed' }, { depositKeptMinor: 0, adjustments: [] })
   }
 })
