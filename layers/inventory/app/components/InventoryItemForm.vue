@@ -8,7 +8,7 @@ const props = defineProps<{ item: ItemDetail | null }>()
 
 const { t } = useT()
 const { $api } = useNuxtApp()
-const { data: options } = await useAPI<ItemOptions>('/api/inventory/items/options', { key: 'inventory:item-options' })
+const { data: options } = await useAPI<ItemOptions>('/api/inventory/items/options', { key: `inventory:item-options:${props.item?.id ?? 'new'}`, query: props.item ? { item: props.item.id } : {} })
 const { fields, initial, body } = useItemForm(options, props.item)
 const title = computed(() => props.item ? t('inventory.setup.edit-title', { name: `${props.item.tag} · ${props.item.name}` }) : t('inventory.items.add'))
 const trail = computed(() => [
