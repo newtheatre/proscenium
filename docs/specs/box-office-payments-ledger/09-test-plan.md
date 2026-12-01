@@ -74,7 +74,7 @@ Named cases, filed under the tier that runs them, as Foundations asks. A **never
 | `closed-period-refuses-postings` | FIN-02 | A posting into a closed period is refused by trigger; the service routes a late fact to the next open period with its true date |
 | `sales-reconcile-to-the-penny` | FIN-01 | After a generated season of sales, refunds, cancellations, fees and exchanges, box office totals equal ledger movements per performance and overall, and every clearing account equals payments less refunds less payouts |
 | `deferred-income-clears` | FIN-01 | After every performance has completed, `box-office.deferred-ticket-income` is zero |
-| `reversal-is-exact-and-once` | FIN-03 | A reversal mirrors the original; a second reversal of the same posting is refused |
+| `reversal-is-exact-and-once` | FIN-03 | A reversal mirrors the original; a second reversal of the same posting, or a reversal of a reversal, is refused |
 
 ### The door (integration and unit)
 
