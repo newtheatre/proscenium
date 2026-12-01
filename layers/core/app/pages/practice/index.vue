@@ -88,6 +88,12 @@ async function begin(id: string, options: { again?: boolean } = {}) {
                 <p class="text-pretty text-muted">
                   {{ t(s.summary) }}
                 </p>
+                <p
+                  v-if="s.openedBy"
+                  class="text-sm text-muted"
+                >
+                  {{ t('core.practice.list.opened-by', { course: s.openedBy.course, lesson: s.openedBy.lesson }) }}
+                </p>
                 <p class="text-sm text-muted">
                   {{ t('core.practice.list.minutes', { count: s.minutes }) }}
                 </p>

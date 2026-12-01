@@ -104,7 +104,7 @@ export async function settlementVersions(engagementId: string, options: { staff:
   const [rows, lines, payments, corrects] = await Promise.all([
     all<Omit<SettlementVersion, 'lines' | 'payments' | 'outstandingMinor' | 'paysOut' | 'corrects' | 'canApprove' | 'canRecordPayment'>>(`SELECT s.id, s.version, s.state, s.statement_as_of AS statementAsOf,
         s.gross_minor AS grossMinor, s.refunds_minor AS refundsMinor, s.fees_minor AS feesMinor, s.basis_minor AS basisMinor, s.balance_minor AS balanceMinor,
-        s.currency, s.proposed_at AS proposedAt, s.answered_at AS answeredAt, s.query_note AS queryNote,
+        s.currency, s.proposed_at AS proposedAt, s.answered_at AS answeredAt, s.query_note AS queryNote, s.invoice_ref IS NOT NULL AS invoiced,
         (SELECT ${PERSON} FROM core_accounts a WHERE a.id = s.prepared_by) AS preparer
       FROM companies_settlements s WHERE s.engagement_id = ? ${options.staff ? '' : 'AND s.proposed_at IS NOT NULL AND s.state NOT IN (\'draft\', \'superseded\', \'void\')'} ORDER BY s.version DESC`, engagementId),
     linesOf(engagementId),
@@ -121,6 +121,7 @@ export async function settlementVersions(engagementId: string, options: { staff:
     return {
       ...r,
       queryNote: options.staff ? r.queryNote : null,
+      invoiced: !!r.invoiced,
       lines: lines.filter(l => l.settlementId === r.id).map(({ settlementId: _, ...l }) => ({ ...l, rateBp: l.rateBp ?? null, ofMinor: l.ofMinor ?? null })),
       payments: shown,
       outstandingMinor: Math.abs(owed),

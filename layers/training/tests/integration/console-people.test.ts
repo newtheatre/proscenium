@@ -53,6 +53,9 @@ describe('the people list (K5)', () => {
 
     expect(names((await req(manager, 'GET', `/api/training/console/records?course=${courseId}&q=findable`)).body)).toEqual(['Priya Findable'])
     expect(names((await req(manager, 'GET', `/api/training/console/records?competency=${id}&q=priya`)).body)).toEqual(['Priya Findable'])
+    // Filtered by a competency, each row says which way it is held through (R11).
+    expect((await req(manager, 'GET', `/api/training/console/records?competency=${id}&q=priya`)).body.rows.map((r: any) => r.heldThrough)).toEqual(['Course'])
+    expect((await req(manager, 'GET', `/api/training/console/records?course=${courseId}&q=findable`)).body.rows.map((r: any) => r.heldThrough)).toEqual([null])
     expect((await req(await someone(['training.course.view']), 'GET', '/api/training/console/records')).status).toBe(403)
   })
 

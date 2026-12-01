@@ -122,6 +122,8 @@ Left to the owning modules: their stock and prices, and whether their items can 
 
 **The total.** A line's amount is its list price less its discount, both fixed when the line is written. The order total is the sum of live lines, rewritten in the same batch as any line change. Booking fees are lines, so the total a buyer sees is the total they pay.
 
+**The booking fee (BO-15), as built.** None unless the theatre sets `box-office.fees.booking-fee`. It is one `booking_fee` line on the order, written with the first basket's lines and fixed then: once a booking, or once for each paid ticket when `box-office.fees.booking-fee-per` is `ticket`, and nothing for a booking of free tickets only. The desk charges it only with `box-office.fees.booking-fee-at-desk` on. Paid, it is `box-office.booking-fee-income` for the performance. Changing or cancelling some tickets leaves it as it was. It comes off, with nothing to refund, when a reservation is let go or released, or made wholly complimentary or covered by passes. Once paid it is given back only when every ticket goes and either the theatre cancelled the performance (unless `box-office.cancellations.refund-fee-on-cancelled-show` is off) or staff refund the whole booking in full; a buyer's own cancellation, or staff refunding less the fee, keeps it.
+
 **Born a basket.** Every order row is inserted in state `basket`, and a trigger refuses any other. A desk sale or a reservation that never shows a basket to anyone still inserts one and moves it on in the same batch, so every order passes the same guarded transitions.
 
 ## A claim
@@ -365,6 +367,16 @@ Ruled by Matt on 19 November: at the door, the till and the bar a holder may sho
 | any to closed | The performance closes |
 
 Offers go in queue order by `joined_at`, skipping entries too large for what is free. Automatic offers stop `box-office.waiting-list.stop-before` ahead of the performance, after which freed seats simply return to sale.
+
+As built (BO-60, BO-61):
+
+- **When offers are made.** The task `box-office.sweep-holds` (every five minutes) lapses offers past their time, closes places at a performance that has started or is no longer scheduled, then offers seats at each performance with people waiting. The task `box-office.release-reservations` offers at once the seats of the reservations it has just released (R-6). Seats freed any other way (a basket lapsing, a cancellation, a staff release) reach the waiting list at the next sweep, so for up to five minutes they may also be bought by anyone.
+- **What is free.** Each ordinary part of the house's free seats as a buyer would see them (`availability`), seats kept back for wheelchair spaces left out. A wheelchair space is never waited for. A place for "any part" takes the first part, in the house's order, with room for the whole party.
+- **Joining.** Refused while the list is off, the performance is not on sale online, or the stop point has passed; refused for a party over the order cap; and refused when the part asked for (or any part) can seat the party, which the screen answers with "Book the seats". An address already in the queue for that performance is answered the same and sent nothing, so joining never tells who else is waiting.
+- **The offer.** It holds the party's seats until `waiting-list.offer-for` later, or until online sales close if sooner, and emails the address the link `/book/offer/<token>`. Staff with `box-office.waitlist.manage` may offer by hand, out of turn or after the stop point, while the performance is on sale.
+- **Taking it.** The visitor chooses a ticket type for each held seat, from one up to the party's size, in the held seats' part of the house. In one batch the entry becomes accepted, the held seats are let go and taken again as the basket's, the hold becomes kind `basket`, and the basket gets its ordinary `baskets.hold-for` from that moment. Seats not chosen go back on sale.
+- **Leaving.** From the joining email's link, while waiting or offered; an open offer's seats go back. Leaving twice is no error.
+- **Forgetting.** The sweep deletes places no longer waiting or offered once `retention.waiting-list` has passed since their performance.
 
 ## Complimentary tickets
 

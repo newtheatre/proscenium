@@ -36,6 +36,7 @@ export default defineModule({
     'verification.list-keep-for': setting.duration({ default: '400d', min: '30d', max: '800d', change, audience: 'public', quotable: true, onChange: 'confirm' }),
     'verification.names-keep-for': setting.duration({ default: '365d', min: '0d', max: '800d', change, audience: 'public', quotable: true, onChange: 'confirm' }),
     'retention.ended-after': setting.duration({ default: '2190d', min: '365d', max: '3650d', change, audience: 'public', quotable: true, onChange: 'confirm' }),
+    'retention.export-keep-for': setting.duration({ default: '7d', min: '1d', max: '30d', change, audience: 'staff', onChange: 'confirm' }),
     'ending.by-holder': setting.boolean({ default: true, change, audience: 'staff' }),
     'help.link': setting.text({ default: '', maxLength: 300, change, audience: 'public' }),
   }),
@@ -117,6 +118,11 @@ export default defineModule({
       }),
       lane: 'bulk',
     }),
+    // A members export (MEM-27), made in the background and delivered through Files.
+    'membership.export-members': job({
+      payload: z.object({ accountId: z.string(), query: z.record(z.string(), z.union([z.string(), z.array(z.string())]).optional()) }),
+      lane: 'bulk',
+    }),
   },
 
   tasks: {
@@ -171,7 +177,24 @@ export default defineModule({
       { id: 'membership.mine', menu: 'account', group: 'theatre', to: '/account/membership', icon: 'i-lucide-id-card', ability: 'signed-in', order: 35, forNonMembers: true },
     ],
     // Renewal reminders (R7 to R9): service messages about something the person holds.
+    // A members export (MEM-27): on the requester's account, which only they can open.
+    'core.file-slot': [{ id: 'membership.members-export', owner: 'core.account', ability: 'membership.membership.export', accepts: ['csv' as const], limit: 'core.files.document-limit', access: 'record' as const, textClass: 'personal' as const, clean: false, source: 'server' as const }],
     'core.notification-type': [{
+      // A members export is ready to download (MEM-27).
+      id: 'membership.export-ready',
+      category: 'transactional' as const,
+      side: 'members' as const,
+      channels: ['inbox' as const, 'email' as const],
+      link: '/files/{{ file }}',
+      variables: { file: 'text' as const, rows: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: 'Your members export is ready',
+          body: 'The members list you exported is ready to download: {{ rows }} rows. Only you can open it, and it is kept for a limited time.',
+          action: 'Download the file',
+        },
+      },
+    }, {
       // A new membership has started, by joining, an approved application, a paid fee or staff adding the person.
       id: 'membership.welcome',
       category: 'transactional' as const,
@@ -253,6 +276,10 @@ export default defineModule({
       { id: 'membership.verification-list', required: false, to: '/admin/modules/membership/lists', order: 41 },
     ],
     // Applications waiting on staff: beside the Members entry, and as a card on the console home.
+    // ::membership-schemes in a theatre's own "Join us" page (MEM-10).
+    'core.public-component': [
+      { id: 'membership-schemes', component: 'MembershipSchemes', alias: 'membership-schemes', description: 'The open schemes with what each costs and a button to join (schemes, keys split by commas to show those alone; fees="false" to leave the prices out).' },
+    ],
     'core.count': [{ id: 'membership.applications-waiting', file: 'applications-waiting' }, { id: 'membership.cards-held', file: 'cards-held' }],
     // Current members and joins by month, on the console home's grid.
     'core.home-figure': [{ id: 'membership.members', file: 'members' }],
@@ -295,6 +322,8 @@ export default defineModule({
     listens: {
       // AP2: approved or declined at the application form's decision stage.
       'forms.response.decided': 'application-decided',
+      // MEM-19: verifying an address finishes an application waiting for one.
+      'core.account-email.verified': 'address-verified',
     },
   },
 })

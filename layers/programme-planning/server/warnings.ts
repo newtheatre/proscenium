@@ -21,6 +21,8 @@ export interface SpaceContext extends SpaceRule {
   turnaroundMs: number
   /** Every placement of the plan, by performance id. */
   placed: ReadonlyMap<string, PlacedFacts>
+  /** Every pencil of the plan with a space of its own, by pencil id. */
+  pencilled: ReadonlyMap<string, PlacedFacts>
   acknowledged: ReadonlyMap<string, { note: string | null }>
   elsewhere: BusyElsewhere
 }
@@ -105,23 +107,32 @@ export function preferMet(p: Span, facts: PlacedFacts | undefined): boolean {
   return facts.windows.some(w => w.kind === 'prefer' && within(widened, w))
 }
 
-/** Each placement's warnings in one space, keyed by its performance id. */
+const PENCIL = 'programme-planning.pencil'
+const factsOf = (p: OccupancyItem, ctx: SpaceContext) => p.record.type === 'core.performance' ? ctx.placed.get(p.record.id) : p.record.type === PENCIL ? ctx.pencilled.get(p.record.id) : undefined
+
+/** What else in the space stands in its way. A pencil is weighed against what is not a pencil: its own options may overlap. */
+function againstOthers(p: OccupancyItem, items: readonly OccupancyItem[], ctx: SpaceContext): Found[] {
+  return items.flatMap((other) => {
+    if (other === p || (other.record.type === p.record.type && other.record.id === p.record.id) || (p.record.type === PENCIL && other.record.type === PENCIL)) return []
+    const kind = kindAgainst(p, other, ctx)
+    return kind ? [{ kind, with: { ...other.record, label: other.label }, facts: [other.record.id, other.from, other.to, ctx.changeoverMs, ctx.turnaroundMs].join(',') }] : []
+  })
+}
+
+/**
+ * Each placement's and pencil's warnings in one space, keyed by its performance or pencil id. A
+ * pencil's are all notes: it never publishes and blocks nothing, so it is told and asked nothing.
+ */
 export function warningsIn(items: readonly OccupancyItem[], ctx: SpaceContext): Map<string, Warning[]> {
   const found = new Map<string, Warning[]>()
   for (const p of items) {
-    const facts = p.record.type === 'core.performance' ? ctx.placed.get(p.record.id) : undefined
+    const facts = factsOf(p, ctx)
     if (!facts) continue
-    const list: Found[] = []
-    for (const other of items) {
-      if (other === p || (other.record.type === p.record.type && other.record.id === p.record.id)) continue
-      const kind = kindAgainst(p, other, ctx)
-      if (kind) list.push({ kind, with: { ...other.record, label: other.label }, facts: [other.record.id, other.from, other.to, ctx.changeoverMs, ctx.turnaroundMs].join(',') })
-    }
-    list.push(...ownFacts(p, facts, ctx))
-    found.set(p.record.id, list.map(({ facts: about, ...w }) => {
+    const pencil = p.record.type === PENCIL
+    found.set(p.record.id, [...againstOthers(p, items, ctx), ...ownFacts(p, facts, ctx)].map(({ facts: about, ...w }) => {
       const key = warningKey(w.kind, p, about)
-      const soft = !HARD[w.kind] && !NOTES.has(w.kind)
-      return { ...w, key, hard: HARD[w.kind], note: NOTES.has(w.kind), acknowledged: soft ? ctx.acknowledged.get(key) ?? null : null }
+      const note = pencil || NOTES.has(w.kind)
+      return { ...w, key, hard: !pencil && HARD[w.kind], note, acknowledged: !note && !HARD[w.kind] ? ctx.acknowledged.get(key) ?? null : null }
     }))
   }
   return found

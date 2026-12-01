@@ -1,6 +1,6 @@
 // Invoices raised by other modules (I-19, I-36 to I-38): a draft made from the owner's lines, never
 // issued unattended; on issue or credit each owned line posts the owner's entries, checked to the penny.
-import { first, newId, nowMs, refuse, today, useSetting, type UnitView } from '#kit'
+import { all, first, newId, nowMs, refuse, today, useSetting, type UnitView } from '#kit'
 import { listTaxCodes, type EntryInput } from '#modules/finance'
 import { lineNet, lineTax } from '../shared/invoices'
 import { lines as lineTable } from './db/schema'
@@ -58,6 +58,20 @@ export async function raiseFrom(unit: UnitView, module: string, sourceType: stri
   unit.insertSet(lineTable, lines.map(l => ({ invoiceId: id, ...l, accountId: null, performanceId: null, budgetLineId: null, budgetRequestId: null })))
   unit.audit({ action: 'create', record: ['invoicing.invoice', id], detail: { raisedBy: module, sourceType, direction: answer.direction, totalMinor: net + tax } })
   return id
+}
+
+// Not issued: a draft, or a raised bill still waiting for approval, which has posted nothing.
+const UNISSUED = "(state = 'draft' OR (direction = 'in' AND state = 'submitted'))"
+
+/** The owner withdrew its record: what it raised goes unless issued, which a person credits instead. */
+export async function withdrawRaised(unit: UnitView, module: string, sourceType: string, sourceId: string): Promise<number> {
+  const docs = await all<{ id: string }>(`SELECT id FROM invoicing_invoices WHERE source_module = ? AND source_type = ? AND source_id = ? AND kind = 'invoice' AND ${UNISSUED}`, module, sourceType, sourceId)
+  for (const { id } of docs) {
+    unit.add({ sql: `DELETE FROM invoicing_lines WHERE invoice_id IN (SELECT id FROM invoicing_invoices WHERE id = ? AND ${UNISSUED})`, params: [id] })
+    unit.add({ sql: `DELETE FROM invoicing_invoices WHERE id = ? AND ${UNISSUED}`, params: [id] })
+    unit.audit({ action: 'delete', record: ['invoicing.invoice', id], detail: { withdrawnBy: module, sourceType } })
+  }
+  return docs.length
 }
 
 type Owned = Pick<Line, 'ownerKey' | 'netMinor' | 'taxCode' | 'taxMinor'>

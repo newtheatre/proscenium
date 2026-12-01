@@ -288,8 +288,9 @@ Any module may import core's services without listing core: `import { notifyAddr
 - `getBrand()`: the theatre's name, logos and colour tokens for light and dark.
 - Vocabularies, the shared lists of options such as production categories and advisories. Declare
   yours, with its starting terms, as a contribution to `core.vocabulary` (`id` is
-  `<module>.<name>`); it is made the first time the module is on and from then on its terms are the
-  theatre's. A record stores the term's id in a `col.ref('core_terms')` column, never the label.
+  `<module>.<name>`); it is made the first time the module is on, each vocabulary in a unit of its
+  own so a new site with every module on stays under the statement limit, and from then on its
+  terms are the theatre's. A record stores the term's id in a `col.ref('core_terms')` column, never the label.
   `listTerms(key, { includeRetired?, group? })` gives a picker's options in order; `group` narrows
   to the terms under one declared heading by its slug (made from the declared label, and kept when
   the theatre renames the heading), which is how `core.department`'s kinds, `production` and
@@ -377,15 +378,31 @@ or off, `core.module.enabled` or `.disabled` is announced for it too. Its migrat
 module's. Admin > Modules lists it under "Comes on with other modules", with its state and the
 modules that need it, and no switch.
 
+Switching a module off asks first. The confirmation also says how many people would lose the
+members' area: holders of a `standing: true` fact of the modules going off whom no role and no
+other module's standing keeps (`GET /api/core/modules/:id/impact`). A module adds nothing for this;
+it declares its standing fact's `holders`. When the going modules' holders cannot all be listed
+the count says "at least"; when another module's cannot, no count is shown, since it would be too high.
+
 `uses` may name a module that is not written yet if the design has reserved its id
 (`RESERVED_MODULE_IDS` in the registry); listening to it or contributing to its points then does
 nothing. A record type may have no table and a fixed list of ids (`record({ ids: ['site'] })`). A
+record type's owner, for an ability's `owner: 'refuses'`, is a column of its table (`owner`), or
+`ownerVia`, the column holding its `parent`'s id, so the parent's owner counts: a membership fee
+is its membership's holder's. A
 fact resolver may give the accounts that hold it, `defineFact(resolve, { holders })`, read with
 `factHolders(name, record?)`; without it the fact cannot be enumerated. A fact on a record type may
 say `pin: true`: the theatre can then map it to abilities for one named record of that type (Admin >
 Roles > Automatic access, "For one post only"), and the fact is judged against that record whatever
 record the ability is used on. The type's `core.record-resolver` offers the records to pick from
 with `choices(limit)`. A pinned mapping whose record has gone grants nothing and shows as broken.
+`lineage(record)` gives a record and its ancestors, nearest first, through each type's resolver `parent`;
+access checks walk the same chain.
+
+Within one request, `can` asks each fact once (for one person and record) and enumerates each fact's
+holders once, so a menu that checks dozens of abilities sharing a few facts costs a few queries, not
+one per entry; the menus also ask their entries together rather than one after another. A fact read
+after a write in the same request is read again only through `fact()` or `factHolders()`.
 A fact's `defaults` name its own module's or core's abilities. A module may also offer its own
 abilities to another module's fact with `factOffers: { '<fact>': ['<own ability>'] }` (R3-28), such
 as Rehearsals giving `productions.team-lead` its `rehearsals.schedule.manage`. The fact must belong
@@ -709,8 +726,10 @@ components use `usePublicSettings()`, which sees only public settings. A value o
 cannot be saved. A quotable public setting can be quoted in content as
 `:setting{name="box-office.fees.booking"}`. `onChange: 'reason'` makes a change need a written
 reason and `onChange: 'confirm'` a second confirmation; the `change` ability still decides who may.
-A confirmed choice may name `confirmNotes`, a GET route answering `{ notes: { [option]: sentence } }`:
-the confirmation adds the sentence for the value chosen, such as what the public will then see.
+A confirmed choice or duration may name `confirmNotes`, a GET route asked with `?value=` (the new value,
+seconds for a duration) and answering `{ notes: { [value]: sentence } }`: the confirmation adds the
+sentence for the value chosen, such as what the public will then see or how many records a shorter
+retention period deletes.
 Saving a setting asks for a fresh sign-in (`core.access.fresh-within`) only when it declares
 `onChange`, whatever the ability's own `fresh` says (Matt, 16 November); `can(..., { fresh })`
 is the override, and only the kit's settings code may pass it (the conformance run checks). It
@@ -924,7 +943,8 @@ in the specification's "As built" list; this guide is the reference from here on
   is not a form the kit allows, and the `address` column is used only once `notifyAddress` joins
   the pipeline. Phase 1's `notifyAddress` still sends at once and records nothing.
 - The suppression list's keyed hash uses `CORE_SESSION_KEY`, so rotating that secret empties
-  the list in effect.
+  the list in effect, and orphans every module's address digests (`addressDigest`, such as the
+  bar's receipt addresses on tabs), which then match no verified address.
 - Digests are not built yet: a preference of `daily` or `weekly` is treated as `immediate`.
 - On a merge, a notification preference moves to the survivor unless the survivor has one for the
   same topic and channel, which stands; it is not restored by undoing the merge.

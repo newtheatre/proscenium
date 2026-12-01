@@ -35,7 +35,7 @@ interface Scan {
   pass?: { reason: string, remedy: string | null }
   viaPass?: { booked: boolean }
 }
-interface Row { id: string, reference: string, buyer: string | null, channel?: string, at?: number, tickets: number, admitted: number, unpaid?: { amountDueMinor: number, currency: string } }
+interface Row { id: string, reference: string, buyer: string | null, channel?: string, at?: number, tickets: number, admitted: number, unpaid?: { amountDueMinor: number, currency: string }, access?: true }
 type Tone = 'success' | 'warning' | 'info' | 'error'
 // `who` names the booking a result was about, for Last scans; `collect` is a reservation to send to the till.
 interface Shown { tone: Tone, icon: string, headline: string, line: string, at: number, who?: string, collect?: string, override?: { ticketId: string, ticketType: string, reason: string | null } }
@@ -665,6 +665,10 @@ async function admit(row: Row, count: number): Promise<number> {
               :name="nameOf(row)"
             >
               <template #description>
+                <BoxOfficeAccessMark
+                  v-if="row.access"
+                  class="me-2"
+                />
                 <span
                   v-if="row.unpaid"
                   class="flex flex-wrap items-center gap-2"

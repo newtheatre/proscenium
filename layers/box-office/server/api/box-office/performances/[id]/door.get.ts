@@ -34,6 +34,10 @@ export default defineRoute({
   const reserved = sql`(SELECT count(*) FROM box_office_order_lines l WHERE l.order_id = box_office_orders.id AND l.performance_id = ${performanceId}
     AND l.kind = 'ticket' AND l.state = 'live' AND (box_office_orders.state IN ('reserved', 'awaiting_payment')
       OR (box_office_orders.state = 'expired' AND box_office_orders.reserved_at IS NOT NULL)))`
+  // BO-19: a buyer on the access scheme who shares with front of house on the night (core's on-the-night
+  // purpose, as Needs tonight reads it). Only the mark: what they need stays with that panel's audited read.
+  const access = sql<number>`EXISTS (SELECT 1 FROM core_access_shares s JOIN core_access_profiles p ON p.account_id = s.account_id
+    WHERE s.account_id = box_office_orders.account_id AND s.purpose = 'box-office.on-the-night' AND p.status = 'accepted')`
   const arrived = read.filters.arrived
   const where = and(
     read.where(),
@@ -43,18 +47,23 @@ export default defineRoute({
   )
 
   const db = useDb()
-  const found = await db.select({ id: orders.id, reference: orders.reference, accountId: orders.accountId, channel: orders.channel, at: sql<number>`coalesce(${orders.confirmedAt}, ${orders.createdAt})`, totalMinor: orders.totalMinor, currency: orders.currency, state: orders.state, tickets, reserved, unused: unusedTickets(performanceId) })
+  const found = await db.select({ id: orders.id, reference: orders.reference, accountId: orders.accountId, channel: orders.channel, at: sql<number>`coalesce(${orders.confirmedAt}, ${orders.createdAt})`, totalMinor: orders.totalMinor, currency: orders.currency, state: orders.state, tickets, reserved, unused: unusedTickets(performanceId), access })
     .from(orders).where(where).orderBy(...read.orderBy()).limit(read.limit).offset(read.offset)
   const [{ n: total }] = await db.select({ n: count() }).from(orders).where(where) as [{ n: number }]
   const rows = []
-  for (const o of found) {
-    const unpaid = Number(o.reserved) > 0
-    rows.push({
-      id: o.id, reference: o.reference, buyer: o.accountId ? await accountLabel(o.accountId) : null, channel: o.channel, at: Number(o.at),
-      tickets: unpaid ? Number(o.reserved) : Number(o.tickets), admitted: unpaid ? 0 : Number(o.tickets) - Number(o.unused),
-      ...unpaid ? { unpaid: { amountDueMinor: o.totalMinor, currency: o.currency } } : {},
-      ...o.state === 'expired' ? { released: true } : {},
-    })
-  }
+  for (const o of found) rows.push(await doorRow(o))
   return { rows, total, dropped: read.dropped, ignoredWords, searchTooShort }
 })
+
+interface Found { id: string, reference: string, accountId: string | null, channel: string, at: number, totalMinor: number, currency: string, state: string, tickets: unknown, reserved: unknown, unused: unknown, access: unknown }
+
+async function doorRow(o: Found) {
+  const unpaid = Number(o.reserved) > 0
+  return {
+    id: o.id, reference: o.reference, buyer: o.accountId ? await accountLabel(o.accountId) : null, channel: o.channel, at: Number(o.at),
+    tickets: unpaid ? Number(o.reserved) : Number(o.tickets), admitted: unpaid ? 0 : Number(o.tickets) - Number(o.unused),
+    ...unpaid ? { unpaid: { amountDueMinor: o.totalMinor, currency: o.currency } } : {},
+    ...o.state === 'expired' ? { released: true } : {},
+    ...o.access ? { access: true } : {},
+  }
+}

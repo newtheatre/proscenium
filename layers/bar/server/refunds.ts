@@ -99,7 +99,7 @@ export interface SaleRow { reference: string, at: number, outlet: string, items:
 const PAGE = 100 // not-policy: one screen of sales
 
 /** Bar sales, newest first. */
-export async function listSales(filters: z.infer<typeof salesFilters>): Promise<SaleRow[]> {
+export async function listSales(filters: z.infer<typeof salesFilters>, limit = PAGE): Promise<SaleRow[]> {
   const q = filters.q ? `%${filters.q.toUpperCase()}%` : null
   return await all<SaleRow>(
     `SELECT s.reference, s.created_at AS at, t.name AS outlet, s.total_minor AS totalMinor, ${STATE} AS state,
@@ -109,7 +109,7 @@ export async function listSales(filters: z.infer<typeof salesFilters>): Promise<
       WHERE (? IS NULL OR s.reference LIKE ?) AND (? IS NULL OR o.outlet_id = ?) AND (? IS NULL OR ${STATE} = ?) AND (? IS NULL OR s.opening_id = ?)
         AND (? IS NULL OR EXISTS (SELECT 1 FROM bar_sale_reversals r JOIN bar_sale_lines l ON l.id = r.sale_line_id WHERE l.sale_id = s.id AND r.state <> 'failed'))
       ORDER BY s.created_at DESC, s.id DESC LIMIT ?`,
-    q, q, filters.outlet ?? null, filters.outlet ?? null, filters.state ?? null, filters.state ?? null, filters.opening ?? null, filters.opening ?? null, filters.refunded ?? null, PAGE,
+    q, q, filters.outlet ?? null, filters.outlet ?? null, filters.state ?? null, filters.state ?? null, filters.opening ?? null, filters.opening ?? null, filters.refunded ?? null, limit,
   )
 }
 
@@ -134,7 +134,12 @@ export async function refundSale(unit: UnitView, reference: string, input: Refun
   const sale = await saleByReference(reference)
   if (!sale) refuse('core.not-found', 'There is no such bar sale.', { status: 404 })
   if (sale!.state !== 'paid') refuse('bar.refund.not-paid', 'Only a paid bar sale can be refunded.', { status: 409 })
-  const part = await first<{ part_id: string | null }>('SELECT part_id FROM bar_sales WHERE id = ?', sale!.id)
+  // A sale paid through a bar tab is refunded against the tab's part, or the part of the tab it was joined to.
+  const part = await first<{ part_id: string | null }>(
+    `SELECT coalesce(s.part_id, t.part_id, (SELECT j.part_id FROM bar_tabs j WHERE j.id = t.joined_to)) AS part_id
+       FROM bar_sales s LEFT JOIN bar_tabs t ON t.id = s.tab_id WHERE s.id = ?`,
+    sale!.id,
+  )
   if (!part?.part_id) refuse('bar.refund.not-paid', 'Only a paid bar sale can be refunded.', { status: 409 })
 
   const byId = new Map(sale!.lines.map(l => [l.id, l]))

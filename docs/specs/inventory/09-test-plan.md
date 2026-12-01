@@ -39,6 +39,7 @@ Pure functions, no database.
 | State moves | Every pair of states for items, loans, lines, faults and disposals: the allowed moves succeed, every other pair is refused |
 | Shaping | The members' catalogue never carries value, serial or owner; a loan view without the ability never carries contact details |
 | Labels | Each size fits its sheet; a long name is cut, never wrapped over the QR code |
+| Dropping a location | Onto another location goes inside it, onto the top level makes it a store; onto itself or a place inside it, deeper than four levels, or where it already is, is refused (INV-07, I5) |
 
 ## Integration tests
 
@@ -88,6 +89,7 @@ Against local D1, through the routes, with the clock replaced.
 | I-40 | Take a bookable item out of service; dispose of one | Spaces pauses the first, archives the second | B4 |
 | I-41 | Run the export as a holder of `inventory.item.export` and as one without | Schedule with values; refused | I9 |
 | I-42 | Read each measure with and without its ability | Aggregates only; refused without | part 4 |
+| I-43 | Add photos and documents to an item as an editor and as a viewer; a ninth photo and a sixth document; remove one; read each as a viewer, a borrower and a stranger | Pending, then listed on the item, audited; refused for the viewer; the ninth and sixth refused; removed by an editor only; a borrower sees photos of lendable kit only | INV-10 |
 
 ## End-to-end tests
 

@@ -53,11 +53,13 @@ Run before anything else is built, against Spaces' real services (or its gate bu
 | I-17 erasure | Erasing a cast member removes future call rows, anonymises past rows and keeps the call counts | part 2 |
 | I-18 milestones | Publishing a technical call announces `rehearsals.call.published` with kind `technical`; cancelling it announces `cancelled` | part 4 |
 | I-19 availability request | Asking the team opens one Availability request with sourceRef rehearsals.schedule:\<id>; closing the schedule closes it; a team member can still enter availability after it closes | F1, L5 |
+| I-19a availability grid | Four weeks of the period from a day: each planned person's cell is busy, maybe, unknown or free over the usual call time, worded, with a reason only where shared; a day outside the period is refused; asking twice while open is refused; closing and asking again opens a new request | F1, F2, P4 |
 | I-20 one report per call | A report can be started only once the call has started, and a second report for the same call is refused; each note names a core.department term | R1 |
 | I-21 sending a report | Sending marks it sent and gives each recipient chosen by rehearsals.reports.send-to one message with the whole report; a department's actions reach its lead's home card, or the production's leads when it has no lead | R2 |
 | I-22 after sending | The summary and sent notes cannot be edited; a new note is marked added_after_send and sent to the same recipients as a short addition; an action can be ticked by its department or a manager only | R3 |
 | I-23 attendance changes nothing else | Marking someone absent changes no role, grant, eligibility or Productions fact; erasing them anonymises their marks and keeps the call's counts | A5, part 2 |
 | I-24 per-person hours | rehearsals.person-hours-attended sums only calls marked present or late; with attendance off it returns no rows; a read without rehearsals.person-hours.read is refused, and Reports' read writes a read audit row with its purpose key | A5, RH-51 (R3-27) |
+| I-25 the rooms' other uses | The planner's room uses for a week list what else takes the schedule's default room and the rooms the week's calls use, from Occupancy, day by day; the production's own calls and rooms it does not use are left out | P1, RH-15 |
 
 ## End-to-end
 

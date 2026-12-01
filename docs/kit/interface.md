@@ -127,7 +127,9 @@ contributes: {
 ## Page types
 
 - **PageList**: filters, sort and page live in the address; table on a laptop, cards on a phone;
-  export of what is filtered; bulk actions once rows are selected.
+  export of what is filtered; bulk actions once rows are selected. With `export-queued`, Export sends
+  the list's query to the export route by POST and says the file will follow, for an export made by a
+  job and delivered through Files (the members list does this).
 - **PageForm**: validates with the schema the server validates with; a panel up to six fields, a
   page beyond; a stale save shows both versions and asks which to keep; leaving with changes asks once.
 - **PageSettings**: the generated page for a module's settings, one section at a time with a stated
@@ -552,6 +554,9 @@ PageForm's `radio` takes `options: [{ value, label }]` (values may be numbers) a
 with the field's label as its legend. `ticks` takes `options` and, if short notes are allowed,
 `notes: { max, label }`; its value is an array of `{ value, note? }` for the ticked options, in the
 order of the options, and a note box opens under a tick only when `notes` is given.
+`requirements` takes `options` as the requirement references on offer (a source's labels may be
+translation keys) and draws `FieldRequirements`, a searchable multiple choice; its value is the array
+of chosen references.
 
 A `checkbox` shows its `help` under its own label. A field with `showIf` is a follow-up and is set in
 under the question it follows. A long form can be divided into parts: `heading: true` on a `radio` or

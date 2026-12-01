@@ -16,6 +16,7 @@ export default defineModule({
   since: '0.1.0',
   stability: 'experimental',
   requires: ['membership', 'payments', 'finance'],
+  uses: ['promotions'],
   // Fees has no console pages of its own: its tabs are in the Membership pages' settings window.
   settingsIn: ['membership.members'],
 
@@ -33,7 +34,8 @@ export default defineModule({
 
   records: defineRecords('membership-fees', {
     price: { table: 'membership_fees_prices' },
-    charge: { table: 'membership_fees_charges' },
+    // A fee is its membership's holder's, so nobody waives or takes their own (MEM-40).
+    charge: { table: 'membership_fees_charges', parent: 'membership.membership', ownerVia: 'membership_id' },
   }),
   abilities: defineAbilities('membership-fees', {
     // Privileged: a price is what members are asked to pay.
@@ -41,11 +43,11 @@ export default defineModule({
     // A membership's charge and payment, on its page.
     'charge.view': ability({ on: 'membership-fees.charge' }),
     // Marking a fee as waived, with a reason (P9). Privileged: it gives a membership away.
-    'charge.waive': ability({ on: 'membership-fees.charge', risk: 'privileged', implies: ['charge.view'] }),
+    'charge.waive': ability({ on: 'membership-fees.charge', risk: 'privileged', owner: 'refuses', implies: ['charge.view'] }),
     // Taking a fee at the desk, through the till (P8). Nobody takes their own.
-    'payment.take': ability({ on: 'membership-fees.charge', implies: ['charge.view', 'core.account.find'] }),
+    'payment.take': ability({ on: 'membership-fees.charge', owner: 'refuses', implies: ['charge.view', 'core.account.find'] }),
     // Asking for a refund of a fee. Approval follows Payments' own rule (P7).
-    'refund.request': ability({ on: 'membership-fees.charge', implies: ['charge.view'] }),
+    'refund.request': ability({ on: 'membership-fees.charge', owner: 'refuses', implies: ['charge.view'] }),
     'settings.manage': ability({ risk: 'privileged' }),
   }),
 
@@ -70,6 +72,8 @@ export default defineModule({
     'payments.settlement': [{ id: 'membership-fees' }],
     // Its panel in the till: an application waiting for its fee, paid alone or with tickets (P8).
     'payments.desk-basket': [{ id: 'membership-fees' }],
+    // A fee is a kind of item a promotion can apply to: an offer on joining, or a code typed there.
+    'promotions.target': [{ id: 'membership-fees.fee', file: 'fee' }],
     // Setting up fees (MEM-45): a price for each scheme that requires payment, set on the scheme's page.
     'core.setup-step': [{ id: 'membership-fees.prices', required: false, to: '/admin/modules/membership/schemes', order: 42 }],
     'core.record-resolver': [{ id: 'membership-fees.charge', file: 'charge' }, { id: 'membership-fees.price', file: 'price' }],

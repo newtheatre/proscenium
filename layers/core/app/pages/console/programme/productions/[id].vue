@@ -425,7 +425,7 @@ const openTab = (tab: string) => navigateTo({ query: { ...route.query, tab } }, 
                   <UFormField
                     name="categoryTermId"
                     :label="t('core.production.fields.category')"
-                    :help="t('core.production.fields.needed')"
+                    :help="t('core.production.fields.category-help')"
                   >
                     <USelectMenu
                       v-model="details.categoryTermId"
@@ -437,6 +437,7 @@ const openTab = (tab: string) => navigateTo({ query: { ...route.query, tab } }, 
                   <UFormField
                     name="seasonId"
                     :label="t('core.productions.season')"
+                    :help="t('core.production.fields.season-help')"
                   >
                     <USelectMenu
                       v-model="details.seasonId"

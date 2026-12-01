@@ -5,6 +5,7 @@ import { itemDisposal } from '../../../../disposal-reading'
 import { itemFaults } from '../../../../fault-reading'
 import { itemInspections } from '../../../../inspection-reading'
 import { dueWindow, itemDetail } from '../../../../reading'
+import { itemFiles } from '../../../../item-files'
 import type { ItemPage } from '../../../../../shared/items'
 
 export default defineRoute({
@@ -18,5 +19,5 @@ export default defineRoute({
   const item = await itemDetail(id, editable || (await can(actor, 'inventory.item.export', ['inventory.item', id])).allowed)
   const reporting = (await can(actor, 'inventory.fault.report')).allowed
   const managing = (await can(actor, 'inventory.fault.manage', ['inventory.item', id])).allowed
-  return { item, editable, inspecting, inspections: await itemInspections(id), reporting, managing, faults: await itemFaults(id), disposal: await itemDisposal(id, actor), ...await dueWindow() } satisfies ItemPage
+  return { item, editable, inspecting, inspections: await itemInspections(id), reporting, managing, faults: await itemFaults(id), disposal: await itemDisposal(id, actor), files: await itemFiles(id), ...await dueWindow() } satisfies ItemPage
 })

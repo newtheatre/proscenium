@@ -125,24 +125,30 @@ export async function ensureVocabularies(moduleId?: string): Promise<number> {
   if (!moduleId) context.cache.vocabulariesEnsured = true
   const adopted = await adoptHeadings(declared)
   if (!missing.length) return adopted
+  // One unit each: a site with many modules on declares more than one unit's statement limit holds.
+  let made = 0
+  for (const { module, decl } of missing) if (await makeVocabulary(module, decl)) made++
+  return made + adopted
+}
+
+/** Makes one declared vocabulary with its starting terms; false when another request made it first. */
+async function makeVocabulary(module: string, decl: VocabularyDecl): Promise<boolean> {
   const unit = createUnit()
-  for (const { module, decl } of missing) {
-    unit.add(sql`INSERT INTO core_vocabularies (key, owner, label, description, ordering, locked, term_class, grouped)
-      VALUES (${decl.id}, ${module}, ${decl.label}, ${decl.description ?? null}, ${decl.ordering ?? 'manual'}, ${decl.locked ? 1 : 0}, ${decl.termClass ?? 'public'}, ${decl.groups ? 1 : 0})`)
-    const groupIds = new Map((decl.groups ?? []).map(label => [label, newId('tgr')]))
-    if (groupIds.size) unit.insertSet(termGroups, [...groupIds].map(([label, id], sort) => ({ id, vocabularyKey: decl.id, label, slug: slugFrom(label), sort })))
-    unit.insertSet(terms, decl.terms.map((t, sort) => ({ vocabularyKey: decl.id, slug: t.slug, label: t.label, description: t.description ?? null, icon: t.icon ?? null, sort, seeded: true, groupId: t.group ? groupIds.get(t.group) ?? null : null })))
-  }
-  unit.audit(missing.map(({ decl }) => ({ action: 'create', record: ['core.vocabulary', decl.id] as const, detail: { seeded: true } })))
+  unit.add(sql`INSERT INTO core_vocabularies (key, owner, label, description, ordering, locked, term_class, grouped)
+    VALUES (${decl.id}, ${module}, ${decl.label}, ${decl.description ?? null}, ${decl.ordering ?? 'manual'}, ${decl.locked ? 1 : 0}, ${decl.termClass ?? 'public'}, ${decl.groups ? 1 : 0})`)
+  const groupIds = new Map((decl.groups ?? []).map(label => [label, newId('tgr')]))
+  if (groupIds.size) unit.insertSet(termGroups, [...groupIds].map(([label, id], sort) => ({ id, vocabularyKey: decl.id, label, slug: slugFrom(label), sort })))
+  unit.insertSet(terms, decl.terms.map((t, sort) => ({ vocabularyKey: decl.id, slug: t.slug, label: t.label, description: t.description ?? null, icon: t.icon ?? null, sort, seeded: true, groupId: t.group ? groupIds.get(t.group) ?? null : null })))
+  unit.audit({ action: 'create', record: ['core.vocabulary', decl.id], detail: { seeded: true } })
   try {
     await unit.commit()
+    return true
   }
   catch (error) {
-    // Another request made them at the same moment; theirs stands.
-    if (/UNIQUE|PRIMARY KEY/i.test(String((error as Error)?.message))) return 0
+    // Another request made it at the same moment; theirs stands.
+    if (/UNIQUE|PRIMARY KEY/i.test(String((error as Error)?.message))) return false
     throw error
   }
-  return missing.length + adopted
 }
 
 /** Adds the declared terms an existing vocabulary lacks, by slug, leaving any whose label a live term already has. Set-wise, so the batch stays small. */

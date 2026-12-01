@@ -423,6 +423,11 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
             @changed="refresh()"
           />
 
+          <BoxOfficeWaitingQueue
+            :performance-id="d.performance.id"
+            :bands="d.bands"
+          />
+
           <PageSection
             id="own"
             :title="t('box-office.setup.own.title')"

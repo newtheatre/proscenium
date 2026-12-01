@@ -25,7 +25,7 @@ Plain named exports (R3-09). Every read takes the viewer and returns only what A
 | `freshness(accountIds, viewerId)` | read | `{ accountId, changedAt, checkedTo }` for the same people |
 | `openRequest({ sourceRef, groupIds, accountIds, from, to, dueOn, title, message, openedBy })` | write, in the caller's unit | Opens a request, or returns the open one for that `sourceRef`. Rehearsals uses `rehearsals.schedule:<id>` |
 | `closeRequest(sourceRef)` | write | Closes it (R7). Closing a closed request does nothing |
-| `requestStatus(sourceRef, viewerId)` | read | Counts by state and, for a planner, each person's state |
+| `requestStatus(sourceRef, viewerId)` | read | The request's state and answer date, counts by state and, for a planner, each person's state |
 
 ## Points declared
 
@@ -64,7 +64,7 @@ Front of house contributes no target: shifts are never started from a found time
 | `core.person-busy` (C-66) | Stated busy time, from patterns, exceptions and calendar imports (I6): `firm` false, kind `unavailable`, labelKey `availability.unavailable`, never a reason or label. Arranged meetings: `firm` true, kind `meeting`, for each invitee not answering not going. Maybe and unknown are not contributed. Every row carries `source: 'availability'` |
 | `core.calendar-feed` (C-70) | Contribution { id: 'availability', events(accountId, from, to) }: arranged meetings in each invitee's personal feed, key the meeting id. UIDs are \<contributor>.\<key>@\<site marker> (C-70, spec 15, CF3); I4 drops imports by that suffix (agreed with Integration, 24 November) |
 | `productions.schedule-entry` | `read(productionId, from, to)` returns `{ at, endsAt, title, kind: 'meeting', to }` for meetings whose context is that production; ability `productions.task.view`, so the whole team sees them |
-| `productions.workspace-tab` | "Availability": the person's own levels for the production's dates and any open request for it |
+| `productions.workspace-tab` | "Availability": the person's own busy and maybe times from today to the production's last performance, and the open requests asking them that belong to the production (one of its groups, or a source under it) |
 | `front-of-house.person-levels` (FH-48) | `levels(accountIds, from, to, viewer)`: the `levels()` read for the rota grid and Add a person, blocks without reasons, the same A7 limits and `hidden` count |
 | `core.record-resolver` | Record types `availability.meeting`, `availability.request`, `availability.find` |
 | `core.measure` (Reports) | Aggregates only: `availability.requests.on-time` (ratio of people asked who answered by the due date), `availability.people.current` (share of people in requests whose availability changed within `availability.entry.stale-after`). No per-person figure |

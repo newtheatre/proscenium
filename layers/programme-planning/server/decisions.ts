@@ -3,6 +3,7 @@
 import { all, nowMs, refuse } from '#kit'
 import type { UnitView } from '#kit'
 import { createProduction, deletePerformance } from '#modules/core'
+import type { CreditInput } from '#modules/core'
 import { pencilsToDrafts, rubOut } from './pencils'
 import { clearLineUp, leaveLineUps, lineUpPencilsToActs } from './line-ups'
 import { touchAt } from './plans'
@@ -15,12 +16,12 @@ function decided(unit: UnitView, entry: EntryRow, sql: string, params: unknown[]
 }
 
 /** E4: the draft production from the entry's details, its first-option pencils made drafts, then the entry accepted and announced. */
-export async function accept(unit: UnitView, plan: Plan, entry: EntryRow, version: number): Promise<string> {
+export async function accept(unit: UnitView, plan: Plan, entry: EntryRow, how: { version: number, credits?: CreditInput[] }): Promise<string> {
   if (entry.state !== 'candidate') refuse(CANDIDATE.code, CANDIDATE.reason, { status: 409, remedy: CANDIDATE.remedy })
-  touchAt(unit, plan, version)
+  touchAt(unit, plan, how.version)
   const productionId = await createProduction(unit, {
     title: entry.title, kind: entry.kind, seasonId: plan.seasonId, categoryTermId: entry.categoryTermId ?? undefined,
-    runningMinutes: entry.minutes ?? undefined, collectionIds: JSON.parse(entry.collectionIds) as string[],
+    runningMinutes: entry.minutes ?? undefined, collectionIds: JSON.parse(entry.collectionIds) as string[], credits: how.credits ?? [],
   })
   await lineUpPencilsToActs(unit, entry, productionId)
   await pencilsToDrafts(unit, entry, productionId)

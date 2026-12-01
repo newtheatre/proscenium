@@ -3,8 +3,9 @@
 // address through findAccounts. Applications are in their own queue, so pending rows are left out.
 // The list route reads a page; the export reads the whole view.
 import { and, count, inArray, ne, or, sql, type SQL } from 'drizzle-orm'
-import { all, readListQuery, searchWords, useDb, useSetting, type Actor, type UnitView } from '#kit'
+import { all, can, readListQuery, searchWords, useDb, useSetting, type Actor, type UnitView } from '#kit'
 import { accountLabel, findAccounts } from '#modules/core'
+import { recordFieldColumns, recordFieldValues } from '#modules/forms'
 import { memberships } from './db/schema'
 import source from './lists/members'
 import { membersList } from '../shared/lists'
@@ -19,6 +20,11 @@ function statusWhere(status: string, day: string): SQL {
   switch (status) {
     case 'upcoming': return sql`${active} AND ${memberships.startsOn} > ${day}`
     case 'current': return sql`${active} AND ${memberships.startsOn} <= ${day} AND (${memberships.endsOn} IS NULL OR ${memberships.endsOn} >= ${day})`
+    // Its renewal window is open (R1) and nothing renews it yet.
+    case 'renewing': return sql`${active} AND ${memberships.startsOn} <= ${day} AND ${memberships.endsOn} >= ${day}
+      AND date(${memberships.endsOn}, '-' || (SELECT renewal_opens_days FROM membership_schemes s WHERE s.id = ${memberships.schemeId}) || ' days') <= ${day}
+      AND (SELECT renewal_opens_days FROM membership_schemes s WHERE s.id = ${memberships.schemeId}) > 0
+      AND NOT EXISTS (SELECT 1 FROM membership_memberships r WHERE r.renews_id = membership_memberships.id AND r.state IN ('pending', 'active'))`
     case 'in-grace': return sql`${active} AND ${memberships.endsOn} < ${day} AND ${ENDS} >= ${day}`
     case 'lapsed': return sql`${active} AND ${ENDS} < ${day}`
     default: return sql`${memberships.state} = 'ended'`
@@ -28,7 +34,15 @@ function statusWhere(status: string, day: string): SQL {
 /** The most rows one export holds. */
 export const EXPORT_LIMIT = 10_000 // not-policy: a bound on one export
 
-export interface MemberRow { id: string, accountId: string | null, name: string, number: string | null, scheme: string, status: string, until: string | null, joined: string | null }
+export interface MemberRow { id: string, accountId: string | null, name: string, number: string | null, scheme: string, status: string, until: string | null, joined: string | null, [field: `field:${string}`]: string }
+
+const FIELDS = 'membership.member-fields'
+
+/** The custom fields kept about members (MEM-34) as list columns, for whoever may read them. */
+export async function memberFieldColumns(actor: Actor): Promise<{ key: `field:${string}`, label: string }[]> {
+  if (!(await can(actor, 'membership.membership.fields')).allowed) return []
+  return (await recordFieldColumns(FIELDS)).map(c => ({ key: `field:${c.name}` as const, label: c.label }))
+}
 
 /** The members list as the query asks for it: one page, or with `whole`, the whole view. */
 export async function readMembers(query: Record<string, string | string[] | undefined>, actor: Actor, unit: UnitView, whole = false) {
@@ -71,5 +85,13 @@ export async function readMembers(query: Record<string, string | string[] | unde
       joined: first[0]?.since ?? m.startsOn,
     })
   }
+  await addFields(rows, actor)
   return { rows, total, dropped: read.dropped, ignoredWords, searchTooShort }
+}
+
+/** Each custom field as words, under its column's key, where the actor may read them. */
+async function addFields(rows: MemberRow[], actor: Actor): Promise<void> {
+  if (!(await memberFieldColumns(actor)).length) return
+  const values = await recordFieldValues(FIELDS, rows.map(r => r.id))
+  for (const r of rows) for (const [name, v] of Object.entries(values[r.id] ?? {})) r[`field:${name}`] = v.text
 }

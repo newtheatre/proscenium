@@ -3,11 +3,14 @@
 import { getRouterParam } from 'h3'
 import { can, defineRoute, useSetting } from '#kit'
 import { requireCampaign } from '../../../../campaigns'
+import { campaignRecord } from '../../../../campaign-access'
+import { pictureOf } from '../../../../pictures'
 
-export default defineRoute({ ability: 'fundraising.campaign.manage', rateLimit: 'default' }, async (event, { actor }) => {
+export default defineRoute({ ability: 'fundraising.campaign.manage', record: campaignRecord, rateLimit: 'default' }, async (event, { actor }) => {
   const campaign = await requireCampaign(getRouterParam(event, 'id')!)
   return {
     campaign,
+    image: await pictureOf(campaign.imageFileId),
     canViewGifts: (await can(actor, 'fundraising.donation.view')).allowed,
     checkout: {
       chosen: await useSetting('fundraising.checkout.campaign') === campaign.id,

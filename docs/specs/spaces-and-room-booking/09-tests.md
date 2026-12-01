@@ -11,7 +11,7 @@ Spaces is tested in the three tiers Foundations fixed: unit tests for pure rules
 | Run | Attempts | Pass when |
 | --- | --- | --- |
 | P-1 | 50 identical new bookings for one window | 1 Confirmed, 49 refused `spaces.clash`, no error of any other kind |
-| P-2 | 50 new bookings, each overlapping its neighbour by one slot | No two Confirmed bookings overlap; at least 25 are Confirmed |
+| P-2 | 50 new bookings, each overlapping its neighbour by one slot | No two Confirmed bookings overlap, and every refused one overlaps one that was Confirmed: between 17 and 25 stand, and 25 when they are written in time order |
 | P-3 | 20 requests for one window, all decided "confirm" at once | 1 Confirmed, 19 still Requested, each decider told of the clash |
 | P-4 | A booking moved into a window while another is made there | Exactly one holds the window; the moved booking, if it lost, still holds its old time |
 | P-5 | Back-to-back windows: 14:00 to 15:00 and 15:00 to 16:00, at once | Both Confirmed |
@@ -20,7 +20,29 @@ Spaces is tested in the three tiers Foundations fixed: unit tests for pure rules
 
 P-1 to P-6 are run locally and then against a deployed D1, as Box office's was. P-7 rests on core's `assertSpaceFree` predicate on the booking's own statement: a booking made over a scheduled performance is refused, and a performance scheduled a moment after a booking is confirmed bumps it. The result is recorded in this tab, dated.
 
-**Not yet run.** This part specifies the proof; no code exists.
+**Results.** P-1 to P-5 and P-7 pass on local D1 (`layers/spaces/tests/integration/gate.test.ts`) and P-6 does (`series.test.ts`), with every attempt fired at once.
+
+**P-6 on a deployed D1, 1 December 2026: passed.** The batches the routes commit for a daily series of 12 and for one booking on its sixth date were recorded statement for statement from the real code, then replayed with fresh ids on a throwaway D1 in Cloudflare whose schema was copied from the test instance's database. 20 rounds each, in one isolate and as separate requests from outside Cloudflare:
+
+| Case | One isolate | Separate requests |
+| --- | --- | --- |
+| Series against a single booking | 20 of 20 whole: series saved 13 times, refused 7 | 20 of 20 whole: series saved 6 times, refused 14 |
+| Control: the series insert without its guard | 12 of 20 left 11 of 12 dates | 11 of 20 left 11 of 12 dates |
+
+Every refusal came from the unit's guard on the bookings insert. The control shows the race reaches the write and that the per-date clash predicate alone would save 11 of 12; the guard is what makes the series whole or nothing. The scripts and raw output are in the project files under `proofs/spaces-p6/`; the Worker and database were deleted afterwards.
+
+**P-1 to P-5 on a deployed D1, 1 December 2026: passed.** The same method as P-6. The batches were recorded from the real routes: a booking, a request and its confirmation, and a move. Each attempt captured in a room of its own was aimed at one room, and the batches were replayed with fresh ids for each round and attempt on a throwaway D1. That D1 had the test instance's schema (all 1,303 objects matched). There were 20 rounds of each run, in one isolate and as separate requests from outside Cloudflare, and the firing order alternated between rounds.
+
+| Run | One isolate | Separate requests |
+| --- | --- | --- |
+| P-1, 50 identical bookings | 20 of 20: 1 Confirmed, 49 refused by the clash guard | 20 of 20, the same |
+| P-2, 50 bookings each overlapping the next | 20 of 20: 20 to 24 stand, none overlap, every refusal overlaps one that stood | 20 of 20: 19 to 24 stand, the same |
+| P-3, 20 requests confirmed at once | 20 of 20: 1 Confirmed, 19 still Requested and their deciders refused | 20 of 20, the same |
+| P-4, a move against a new booking | 20 of 20: the move won 9 times, the new booking 11 (the loser kept 09:00) | 20 of 20: 12 and 8 |
+| P-5, back to back | 20 of 20: both Confirmed | 20 of 20, the same |
+| Control for P-1: a read for clashes, then the insert without its condition | 0 of 20 held one booking: all 50 stood every time | 1 of 20: 46 to 50 stood in the rest |
+
+No attempt ended in an error of any other kind. The control shows that the attempts really do race on a deployed D1, and that only the condition on the statement keeps a window to one booking. P-2's earlier figure, "at least 25", held locally only because the attempts were written in time order. In random order the bookings that stand are a maximal set, between 17 and 25 of them. The pass condition above now says so, and so does the local test. The scripts and raw output are in the project files under `proofs/spaces-p1-p5/`, and the Worker and database were deleted afterwards.
 
 ## Unit tests
 
@@ -66,6 +88,7 @@ Against local D1, through the routes, with the clock replaced.
 | I-17 | Cancel outside and inside the notice | `late_cancel` false, then true; the time is free at once | X4 |
 | I-18 | A series of 12 with 2 clashing dates, left out | 10 bookings, one series, one summary message | R1, R4 |
 | I-19 | "This and later" cancelled from the fifth of ten | Four stand, six Cancelled, the series still Active | R6 |
+| I-19a | "This and later" moved from the second of four, then all moved; a date that would clash left out; a change needing approval, declined, then asked again and confirmed | Each date keeps its day; the left-out date keeps its time; the confirmed dates keep their times until the change is confirmed, then the old ones are Cancelled; declining leaves the series Active; approvers told once | R6, X3, A7 |
 | I-20 | A series decided once | Every Requested occurrence Confirmed; one clashing occurrence reported and left Requested | A7 |
 | I-21 | An external bookable: asked, marked as placed, confirmed with a reference | Requested throughout until the answer; the booker sees "asked" | E1, E2 |
 | I-22 | The sweep with a past confirmed booking, a past request and a spent series, run twice | Completed, Expired, Ended; the second run changes nothing | sweeps |

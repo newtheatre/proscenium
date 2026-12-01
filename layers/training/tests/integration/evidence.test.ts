@@ -217,11 +217,31 @@ describe('declarations (TR-46, TR-47; E5, E9)', () => {
     expect(step!.form_version_id).toMatch(/^fver_/)
 
     const person = await learner()
+    // M12 asks the pinned version's questions beside the statement.
+    const asked = await req(person, 'GET', `/api/training/courses/${courseId}/steps/${step!.id}/declaration`)
+    expect(asked.status, JSON.stringify(asked.body)).toBe(200)
+    expect(asked.body.definition.pages[0].items.map((i: any) => i.id)).toEqual(['venues'])
+    expect(asked.body.today).toMatch(/^\d{4}-\d{2}-\d{2}$/)
     expect((await req(person, 'POST', `/api/training/courses/${courseId}/evidence`, { stepId: step!.id, statement: 'Three years behind a bar.' })).body.fields).toHaveProperty('answers')
     const sent = await req(person, 'POST', `/api/training/courses/${courseId}/evidence`, { stepId: step!.id, statement: 'Three years behind a bar.', answers: { venues: 'The Grand' } })
     expect(sent.status, JSON.stringify(sent.body)).toBe(200)
     const [evidence] = await rows<{ response_id: string }>('SELECT response_id FROM training_evidence WHERE id = ?', sent.body.evidenceId)
     expect(evidence!.response_id).toMatch(/^fres_/)
+
+    // K9 shows the answers to a verifier, and to nobody else but the person.
+    const read = await req(manager, 'GET', `/api/training/evidence/${sent.body.evidenceId}/answers`)
+    expect(read.status, JSON.stringify(read.body)).toBe(200)
+    expect(read.body.definition.pages[0].items.map((i: any) => i.id)).toEqual(['venues'])
+    expect(read.body.answers.map((a: any) => [a.questionId, a.value])).toEqual([['venues', 'The Grand']])
+    expect((await req(person, 'GET', `/api/training/evidence/${sent.body.evidenceId}/answers`)).status).toBe(200)
+    expect((await req(await learner(), 'GET', `/api/training/evidence/${sent.body.evidenceId}/answers`)).status).toBe(404)
+  })
+
+  it('has no questions to ask on a declaration step without a form', async () => {
+    const manager = await someone(VERIFIER)
+    const { courseId } = await liveCourse(manager, [DECLARATION])
+    const stepId = await stepOf(courseId)
+    expect((await req(await learner(), 'GET', `/api/training/courses/${courseId}/steps/${stepId}/declaration`)).status).toBe(404)
   })
 })
 

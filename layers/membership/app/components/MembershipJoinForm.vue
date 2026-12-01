@@ -20,7 +20,9 @@ const { $api } = useNuxtApp()
 const { toRefusal, fieldErrors } = useRefusal()
 const toast = useToast()
 
-const state = reactive({ lengthOptionId: undefined as string | undefined, reference: '' })
+const state = reactive({ lengthOptionId: undefined as string | undefined, reference: '', promoCode: '' })
+// A promotion's code for the fee, behind a link since most joiners have none.
+const codeOpen = ref(false)
 // A list that sets the end date leaves no length to choose (finding: a chosen length was ignored).
 const options = computed(() => props.scheme.endsByList ? [] : props.scheme.options)
 const choosing = computed(() => options.value.length > 1)
@@ -65,23 +67,27 @@ function fieldsGiven(): boolean {
   return !errors.length
 }
 /** Why an application waits on the theatre, in the applicant's words. */
-const waitingText = (reason: string | undefined) => t(reason === 'entry-already-used' || reason === 'name-differs' || reason === 'not-on-list' || reason === 'approval' ? `membership.screens.mine.waiting-${reason}` : 'membership.screens.mine.waiting-staff')
+const waitingText = (reason: string | undefined) => reason === 'needs-address' ? t('membership.screens.mine.waiting-address') : t(reason === 'entry-already-used' || reason === 'name-differs' || reason === 'not-on-list' || reason === 'approval' ? `membership.screens.mine.waiting-${reason}` : 'membership.screens.mine.waiting-staff')
 
-/** The answers last sent, so asking staff to check an ID sends them again. */
+function joinBody(given: Answers | undefined, waits: { askStaff?: boolean, awaitAddress?: boolean }) {
+  return {
+    lengthOptionId: props.scheme.endsByList ? null : state.lengthOptionId ?? (options.value.length === 1 ? options.value[0]!.id : null),
+    reference: props.scheme.asksFor ? state.reference.trim() : undefined,
+    ...(given && form.value ? { form: { formId: form.value.formId, answers: given } } : {}),
+    ...waits,
+    ...(props.scheme.requiresPayment && state.promoCode.trim() ? { promoCode: state.promoCode.trim() } : {}),
+  }
+}
+/** The answers last sent, so asking staff to check an ID, or waiting for an address, sends them again. */
 let lastAnswers: Answers | undefined
-async function join(given?: Answers, askStaff = false): Promise<boolean> {
+async function join(given?: Answers, waits: { askStaff?: boolean, awaitAddress?: boolean } = {}): Promise<boolean> {
   lastAnswers = given
   refusal.value = null
   try {
     const joined = await $api<{ pending: boolean, membershipId: string, waiting?: string, opensMembersArea?: boolean }>(`/api/membership/schemes/${props.scheme.id}/join` as string, {
       method: 'POST',
       headers: { 'idempotency-key': crypto.randomUUID() },
-      body: {
-        lengthOptionId: props.scheme.endsByList ? null : state.lengthOptionId ?? (options.value.length === 1 ? options.value[0]!.id : null),
-        reference: props.scheme.asksFor ? state.reference.trim() : undefined,
-        ...(given && form.value ? { form: { formId: form.value.formId, answers: given } } : {}),
-        ...(askStaff ? { askStaff: true } : {}),
-      },
+      body: joinBody(given, waits),
     })
     if (joined.waiting === 'payment') {
       await navigateTo(`/account/membership/${joined.membershipId}/pay`)
@@ -104,6 +110,8 @@ async function join(given?: Answers, askStaff = false): Promise<boolean> {
   }
 }
 const askStaff = computed(() => refusal.value?.code === 'membership.join.not-on-list' && !!props.scheme.asksFor)
+// MEM-19: no address that passes yet, so the application can wait for one to be verified.
+const awaitAddress = computed(() => refusal.value?.code === 'membership.join.no-address-at-domain' || (refusal.value?.code === 'membership.join.not-on-list' && !props.scheme.asksFor))
 const ownButton = computed(() => !props.formId && !props.scheme.applicationForm)
 </script>
 
@@ -152,14 +160,33 @@ const ownButton = computed(() => !props.formId && !props.scheme.applicationForm)
         />
       </template>
     </UFormField>
-    <p
-      v-if="scheme.requiresPayment"
-      class="text-sm text-muted"
-    >
-      {{ t('membership.screens.mine.join-pays') }}
-    </p>
+    <template v-if="scheme.requiresPayment">
+      <UFormField
+        v-if="codeOpen"
+        :label="t('membership.join.promo-code')"
+        name="promoCode"
+      >
+        <UInput
+          v-model="state.promoCode"
+          maxlength="32"
+          autocomplete="off"
+          class="w-48 uppercase"
+        />
+      </UFormField>
+      <UButton
+        v-else
+        :label="t('membership.join.promo-code-ask')"
+        color="neutral"
+        variant="link"
+        class="px-0"
+        @click="codeOpen = true"
+      />
+      <p class="text-sm text-muted">
+        {{ t('membership.screens.mine.join-pays') }}
+      </p>
+    </template>
     <div
-      v-if="ownButton || askStaff"
+      v-if="ownButton || askStaff || awaitAddress"
       class="flex flex-wrap items-center gap-2"
     >
       <UButton
@@ -174,9 +201,23 @@ const ownButton = computed(() => !props.formId && !props.scheme.applicationForm)
         variant="outline"
         loading-auto
         :label="t('membership.join.ask-staff')"
-        @click="join(lastAnswers, true)"
+        @click="join(lastAnswers, { askStaff: true })"
+      />
+      <UButton
+        v-if="awaitAddress"
+        color="neutral"
+        variant="outline"
+        loading-auto
+        :label="t('membership.join.await-address')"
+        @click="join(lastAnswers, { awaitAddress: true })"
       />
     </div>
+    <p
+      v-if="awaitAddress"
+      class="text-sm text-muted"
+    >
+      {{ t('membership.join.await-address-help') }}
+    </p>
   </UForm>
   <template v-if="scheme.applicationForm">
     <p
