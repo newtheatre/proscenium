@@ -22,7 +22,7 @@
   "core.imports.kinds.pretalx-help": "A public pretalx event: each session becomes a production with one date.",
   "core.imports.file": "File",
   "core.imports.file-drop": "Drop a CSV or XLSX file here, or choose one",
-  "core.imports.file-help": "The first row names the columns: Title, Date, Start, End and Room, and optionally Reference, Category, Track, Summary, Description and People. Rows with the same Reference, or the same title, are one production.",
+  "core.imports.file-help": "The first row names the columns: Title, Date, Start, End and Room, and optionally Reference, Category, Track, Summary, Description and People. Duration (in minutes) may stand in for End, and Venue for Room. Rows with the same Reference, or the same title, are one production.",
   "core.imports.file-needed": "Choose a file.",
   "core.imports.url": "Schedule address",
   "core.imports.url-help": "The event's public address on pretalx. Importing it again later updates what it made.",
