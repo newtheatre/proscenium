@@ -58,7 +58,7 @@ type Pinned = Awaited<ReturnType<typeof slotFormVersion>>['definition']
 
 /** Each question's label by id, so a result can name the questions it marks (M11). */
 function questionLabels(def: Pinned): Map<string, string> {
-  const items = def.pages.flatMap(p => p.items.flatMap(i => i.kind === 'question' ? [i] : i.kind === 'content' ? [] : i.items))
+  const items = def.pages.flatMap(p => p.items.flatMap(i => i.kind === 'question' ? [i] : i.kind === 'row' || i.kind === 'group' ? i.items : []))
   return new Map(items.map(q => [q.id, q.label]))
 }
 

@@ -11,3 +11,4 @@ playwright-report/
 *.log
 .claude/settings.local.json
 .vitest/
+.cache/

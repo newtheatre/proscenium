@@ -2,7 +2,7 @@
      checks; a page's title and where it leads; a group's limits; a text block's words. -->
 <script setup lang="ts">
 import { CHOICE_TYPES, change, earlier, find, keyFrom } from '../../shared/builder/edit'
-import { DATA_CLASSES, MARKING_SHOWS, PATTERNS, QUESTION_TYPES, RULES_FOR, isMarkable, totalPoints, type AnswerKey, type Condition, type Content, type Ending, type Group, type Marking, type Option, type Page, type Question, type QuestionType, type Route, type Rule, type RuleName } from '../../shared/engine'
+import { DATA_CLASSES, MARKING_SHOWS, PATTERNS, QUESTION_TYPES, RULES_FOR, isMarkable, totalPoints, type AnswerKey, type Condition, type Content, type Ending, type Group, type Marking, type Option, type Page, type Question, type QuestionType, type Respondent, type Route, type Rule, type RuleName } from '../../shared/engine'
 
 const { t } = useT()
 const builder = useBuilder()
@@ -14,6 +14,13 @@ const question = computed(() => found.value && found.value.kind !== 'page' && fo
 const group = computed(() => found.value?.kind === 'item' && found.value.item.kind === 'group' ? found.value.item : null)
 const content = computed(() => found.value?.kind === 'item' && found.value.item.kind === 'content' ? found.value.item : null)
 const page = computed(() => found.value?.kind === 'page' ? found.value.page : null)
+const respondent = computed(() => found.value?.kind === 'item' && found.value.item.kind === 'respondent' ? found.value.item : null)
+const openSettings = inject(FORMS_SETTINGS, undefined)
+/** The respondent item's own words; left empty, the platform's stand in. */
+const setWords = (key: 'label' | 'help', value: string) => edit<Respondent>((r) => {
+  if (value.trim()) r[key] = value
+  else Reflect.deleteProperty(r, key)
+}, key)
 const end = computed(() => builder.selected.value === FORMS_START ? 'start' : builder.selected.value === FORMS_END ? 'end' : null)
 const shown = computed(() => def.value.presentation ?? {})
 /** What is read before and after is part of the draft: saved like any other edit, published with the form. */
@@ -565,6 +572,52 @@ const TIPS = [{ key: 'tip-drag', icon: 'i-lucide-grip-vertical' }, { key: 'tip-s
           @update:model-value="edit<Content>((c) => { c.visibleWhen = $event })"
         />
       </UFormField>
+    </template>
+
+    <!-- The address of whoever answers -->
+    <template v-else-if="respondent">
+      <UAlert
+        color="info"
+        variant="subtle"
+        icon="i-lucide-lock"
+        :title="t('forms.screens.respondent.title')"
+        :description="t('forms.screens.respondent.about')"
+      />
+      <UFormField
+        :label="t('forms.screens.details.label')"
+        :hint="t('forms.screens.details.optional')"
+      >
+        <UTextarea
+          :model-value="respondent.label ?? ''"
+          :placeholder="t('forms.screens.answer.email')"
+          :rows="1"
+          autoresize
+          @update:model-value="setWords('label', text($event))"
+        />
+      </UFormField>
+      <UFormField
+        :label="t('forms.screens.details.help')"
+        :hint="t('forms.screens.details.optional')"
+      >
+        <UTextarea
+          :model-value="respondent.help ?? ''"
+          :placeholder="t('forms.screens.answer.email-help')"
+          :rows="1"
+          autoresize
+          @update:model-value="setWords('help', text($event))"
+        />
+      </UFormField>
+      <p class="text-sm text-muted">
+        {{ t('forms.screens.respondent.remove') }}
+      </p>
+      <UButton
+        v-if="openSettings"
+        :label="t('forms.screens.respondent.settings')"
+        icon="i-lucide-settings-2"
+        color="neutral"
+        variant="outline"
+        @click="openSettings()"
+      />
     </template>
 
     <!-- A page -->

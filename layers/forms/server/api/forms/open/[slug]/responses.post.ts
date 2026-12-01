@@ -15,7 +15,6 @@ import { shownMarking } from '../../../../../shared/engine'
 const input = z.object({
   responseId: idSchema('fres'),
   answers: z.record(z.string().max(200), z.unknown()), // not-policy: shape bound
-  email: z.string().trim().toLowerCase().pipe(z.email().max(254)).nullish(), // not-policy: the longest address there can be
 })
 
 export default defineRoute({ public: true, rateLimit: 'public-form', protect: 'turnstile', input }, async (event, { input, actor, unit }) => {
@@ -25,7 +24,7 @@ export default defineRoute({ public: true, rateLimit: 'public-form', protect: 't
   if (!form || !link || !version) return refuse('forms.form.not-found', 'There is no form here.', { status: 404 })
 
   const at = nowMs()
-  const sent = await sendResponse(unit, { form, version, link, actor, responseId: input.responseId, answers: input.answers as Answers, email: input.email ?? null, at })
+  const sent = await sendResponse(unit, { form, version, link, actor, responseId: input.responseId, answers: input.answers as Answers, at })
   await arrive(unit, form, sent, at)
   // MK4: the person is told only what the form says to show; a crafted score in the request is never read.
   const marking = sent.marking ? shownMarking(JSON.parse(version.definition) as Definition, sent.marking) : null

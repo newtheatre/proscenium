@@ -2,11 +2,11 @@
 import { getRouterParam } from 'h3'
 import { all, can, defineRoute, isRefusal, today, useSetting } from '#kit'
 import { accountLabel } from '#modules/core'
-import type { Definition } from '../../../../shared/engine'
+import { withRespondent, type Definition } from '../../../../shared/engine'
 import { sources } from '../../../sources'
 import { actionList } from '../../../actions'
 import { getLink } from '../../../responses'
-import { accountName, authorDefinition, getDraft, getFields, listVersions, mayMark, requireForm } from '../../../forms'
+import { accountName, asksWho, authorDefinition, getDraft, getFields, listVersions, mayMark, requireForm } from '../../../forms'
 
 export default defineRoute({ ability: 'forms.form.edit', record: event => ['forms.form', getRouterParam(event, 'id')], rateLimit: 'default' }, async (_event, { record, actor }) => {
   const form = await requireForm(record!.id)
@@ -17,7 +17,8 @@ export default defineRoute({ ability: 'forms.form.edit', record: event => ['form
     throw error
   })
   const live = versions.find(v => v.id === form.liveVersionId)
-  const definition = JSON.parse(draft.definition) as Definition
+  // A draft saved before the respondent item existed shows it where it is asked from now on.
+  const definition = withRespondent(JSON.parse(draft.definition) as Definition, asksWho(form))
   // For the stages editor: the roles a stage's reviewers can be the holders of, and the names of the people it names.
   const named = [...new Set((definition.workflow?.stages ?? []).flatMap(s => s.review?.reviewers.people ?? []))]
   const people: Record<string, string> = {}

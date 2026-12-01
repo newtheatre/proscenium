@@ -52,6 +52,11 @@ async function waiting(chargeId: string): Promise<WaitingFee> {
   return fee
 }
 
+async function moneyWords(currency: string): Promise<(minor: number) => string> {
+  const format = new Intl.NumberFormat((await useSetting('core.locale.language') as string | null) ?? 'en-GB', { style: 'currency', currency })
+  return minor => format.format(minor / 100) // not-policy: minor units to units
+}
+
 /** The panel's line, for the till to show. Reads only. */
 export async function deskSummary(context: Pick<DeskContext, 'input'>): Promise<{ lines: { label: string, amountMinor: number }[], amountMinor: number }> {
   const fee = await waiting(panelInput(context.input).chargeId)
@@ -63,7 +68,10 @@ export async function deskPrepare(_unit: UnitView, context: DeskContext): Promis
   const { chargeId, expectedAmountMinor } = panelInput(context.input)
   await requireAbility(useContext().actor, 'membership-fees.payment.take', ['membership-fees.charge', chargeId])
   const fee = await waiting(chargeId)
-  if (fee.amountMinor !== expectedAmountMinor) refuse('membership-fees.desk.amount-changed', 'The fee for this membership has changed.', { status: 409, remedy: 'Find it again and check what is due.' })
+  if (fee.amountMinor !== expectedAmountMinor) {
+    const say = await moneyWords(fee.currency)
+    refuse('membership-fees.desk.amount-changed', `The fee for this membership is now ${say(fee.amountMinor)}, not ${say(expectedAmountMinor)}.`, { status: 409, remedy: 'Find it again and check what is due.' })
+  }
   return { owner: { module: 'membership-fees', record: chargeId }, amountMinor: fee.amountMinor }
 }
 
