@@ -103,6 +103,8 @@ export default defineModule({
     // Seeing orders includes finding them by the buyer's name or address.
     'order.view': ability({ on: 'box-office.order', owner: 'grants', implies: ['core.account.find'] }),
     'order.sell': ability({ on: 'core.performance', implies: ['order.view'] }),
+    // Staff holds (BO-36): seats kept off sale with a label, given back or sold from at the desk.
+    'hold.manage': ability({ on: 'core.performance' }),
     'order.take-payment': ability({ on: 'box-office.order', implies: ['order.view'] }),
     'order.release': ability({ on: 'box-office.order', implies: ['order.view'] }),
     // Cancelling does not imply refunding: staff with only the first cancel with no refund.
@@ -195,7 +197,7 @@ export default defineModule({
   },
 
   tasks: {
-    // Expires baskets whose hold has lapsed and that no purchase has cleaned up on its way past.
+    // Expires baskets whose hold has lapsed that no purchase cleaned up, and gives back ended staff holds.
     'box-office.sweep-holds': task({ every: '5m' }),
     // Moves ticket money from deferred to income once its performance has taken place. The one trigger for it.
     'box-office.recognise-income': task({ dailyAt: '04:10' }),
