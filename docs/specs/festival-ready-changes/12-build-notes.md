@@ -163,3 +163,9 @@ What the build settled that the parts above leave open, and where it differs fro
 - **Frame list (VL5).** The site sends no content-security policy of its own, so a production page with a playable video sends `frame-src 'self'` and those players' origins, and other pages send none.
 - **Not done.** No module mints signed Stream tokens yet (Training will, for TR-56), and no Stream account is configured anywhere, so Stream counts as switched on only through the setting. Training's lesson sections still link out to their video rather than using `VideoPlayer`. The end-to-end cases (no request before Play, keyboard) are for the browser tier.
 - **Tests.** `layers/core/tests/unit/video.test.ts` (VL1 parsing), `layers/core/tests/integration/performance-video.test.ts` (VL1 refusals, VL2 for both kinds, a switched-off host).
+
+## DI7: scheduling a drop-in that has opened (ruling R5, 1 December 2026)
+
+- `schedulePerformance`, `reinstatePerformance` and `schedulePerformances` (the board's publish) refuse a timed performance that has started, as before, and a drop-in only once it has closed; the conditional update carries the same test (`CASE WHEN shape = 'drop-in' THEN ends_at ELSE starts_at END`). The production's dates menu offers Reinstate on the same terms.
+- Test: `layers/core/tests/integration/write-services.test.ts`, "schedules a drop-in that has opened until it closes".
+
