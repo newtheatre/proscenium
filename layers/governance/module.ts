@@ -31,7 +31,7 @@ export default defineModule({
     'documents.due-warning': setting.duration({ default: '30d', min: '1d', max: '6mo', units: ['day', 'week', 'month'], change, audience: 'staff' }),
     'feedback.shells': setting.list({ of: 'choice', default: ['console', 'live'], options: [...FEEDBACK_SHELLS], change, audience: 'staff' }),
     'feedback.per-day': setting.integer({ default: 10, min: 1, max: 100, change, audience: 'staff' }),
-    'feedback.keep-for': setting.duration({ default: '2y', min: '1mo', max: '7y', units: ['month', 'year'], change, audience: 'staff', onChange: 'confirm' }),
+    'feedback.keep-for': setting.duration({ default: '2y', min: '1mo', max: '7y', units: ['month', 'year'], change, audience: 'public', quotable: true, onChange: 'confirm' }),
     // M2: sending the agenda later than this before the start asks for a reason; GV-23.6: minutes unwritten after this show on health.
     'meetings.agenda-notice': setting.duration({ default: '7d', min: '0d', max: '1mo', units: ['day', 'week'], change, audience: 'staff' }),
     'meetings.minutes-due': setting.duration({ default: '14d', min: '1d', max: '3mo', units: ['day', 'week', 'month'], change, audience: 'staff' }),
@@ -216,6 +216,11 @@ export default defineModule({
     'core.requirement': [{ id: 'governance.member-of', file: 'member-of' }, { id: 'governance.post-holder', file: 'post-holder' }],
     // A holder who has not yet said whether they are named publicly is asked on My account (GV-06.1).
     'core.account-notice': [{ id: 'governance.listing', file: 'listing' }],
+    // Governance's lines of the privacy notice's "what we hold" table (/policies/privacy).
+    'core.privacy-record': [
+      { id: 'governance.listing', holds: 'The name, photo and short line about you shown with your role on the public committee page', why: 'So members and visitors know who runs the theatre', basis: 'Your agreement, which you can take back at any time', keptFor: 'While you hold the role and agree to be shown', order: 600 },
+      { id: 'governance.feedback', holds: 'Bug reports and ideas you send from the site, with the page you were on and your browser', why: 'To find and fix what went wrong', basis: 'Our legitimate interests in keeping the site working', keptFor: 'governance.feedback.keep-for', order: 610 },
+    ],
     'core.notification-type': [{
       id: 'governance.agenda-sent',
       category: 'transactional' as const,

@@ -236,7 +236,9 @@ the moves its state allows; Forward asks for a link.
 `tests/e2e/governance-feedback.spec.ts` sends a report from the console's bar (refused empty first)
 and acknowledges it then marks it done in the queue, with axe on each screen.
 
-**Not yet:** a home card for new reports, and the members' area is off until a theatre adds it.
+A console home card, "Feedback waiting", counts new reports for whoever may triage them.
+
+**Not yet:** the members' area is off until a theatre adds it.
 
 
 ## Handover packs, server side (GV-12 to GV-14; H1 to H5)
@@ -578,3 +580,7 @@ Both are on the members' side, send no notices of their own, and need `governanc
 - **Deviation.** A committee is small, so holders are paged from a list held in memory, in id order, rather than read by a subquery per page. Communications is a soft dependency, so the source's contract is typed in `server/audiences.ts`.
 
 `tests/integration/audiences.test.ts` covers both sources and a term that has ended.
+
+## Privacy notice lines, 1 December 2026
+
+Governance contributes two lines to `core.privacy-record`, so the privacy notice's "what we hold" table names them (data model, "Privacy record"): the public committee listing (the name, photo and line shown with a role; basis the holder's agreement; kept while they hold the role and agree to be shown) and feedback reports (basis legitimate interests; kept for `governance.feedback.keep-for`). That setting is now public and quotable, so the notice shows its live value. `tests/integration/feedback.test.ts` reads both lines from the notice's table.

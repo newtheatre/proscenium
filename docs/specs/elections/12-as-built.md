@@ -424,3 +424,7 @@ An election counts in the period its voting closes in, from voting onwards; draf
 
 - **Committee year needs the year end.** The `committee-year` key is the first day of the committee year the voting closed in (`committeeYearKey` from the kit, from `core.organisation.year-end`). While the theatre has not set its year end, a question by committee year answers unsupported. Month and election stay on offer as well.
 - **No scope.** The figures are the whole theatre's; a scoped question answers unsupported.
+
+## Privacy notice lines, 1 December 2026
+
+Elections contributes three lines to `core.privacy-record` (part 5): the register (whether a person voted and by which channel, never what they voted for; kept for `elections.retention.register`), nominations and their supporters, statements and photos (kept for `elections.retention.manifestos`, those elected staying as the theatre's history), and ballots, which name nobody (kept for `elections.retention.ballots`). The three retention settings are now public and quotable, so the notice shows their live values. `tests/integration/erasure.test.ts` reads the lines from the notice's table.
