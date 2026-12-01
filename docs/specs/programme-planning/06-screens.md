@@ -11,7 +11,7 @@ Eleven console screens and one in the account. The board is the screen that matt
 | 3 | Board, Day view: spaces across, time down, tray, warnings | `/console/programme/<season>/board` | `plan.view`; dragging needs `placement.manage` | Gate |
 | 4 | Board, Season view: spaces as rows, days across, each cell a count and a bar of use; offered slots drawn as bands; drop a run onto a slot | same, `?view=season` | as 3 | First |
 | 5 | Entries: a list (search, state, source, placed or not, has warnings, collection), right-click to accept, decline, open | `/console/programme/<season>/entries` | `entry.view` | Gate |
-| 6 | Entry: details, people, entry windows as a small timeline, needs, rights, slot choices, the response read through the form builder's panel, placements, notices sent, warnings | `/console/programme/entries/<id>` | `entry.view`; the response panel follows the form builder's own read rules, so reviewers' scores show only to those who may see them | Gate |
+| 6 | Entry: details, people, entry windows as a small timeline, needs, collections, rights, slot choices, the response read through the form builder's panel, placements, notices sent, warnings | `/console/programme/entries/<id>` | `entry.view`; the response panel follows the form builder's own read rules, so reviewers' scores show only to those who may see them | Gate |
 | 7 | Call: attach a form to the call slot (the form builder's placement control), its dates, the offered slots list | `/console/programme/<season>/call` | `plan.manage` | First |
 | 8 | Offered slot editor: label, space, days, pattern (start from a run preset), takes | side panel on 7 | `plan.manage` | First |
 | 9 | Publish review | modal over 3 | `plan.publish` | Gate |
@@ -31,7 +31,7 @@ The tray lists entries with fewer placements than they want: accepted first, the
 | Drop on a block | Into that performance's line-up (P5), after asking "Add to the line-up of Dance Showcase?" |
 | Drag a block | Moves it; get-in and get-out show as faint bands either side while dragging; warnings recalculate on release |
 | A block's menu (right-click or the three-dot button) | Open entry, Use option 2, Acknowledge warning, Remove, Show in core |
-| Warnings | A red bar on the block for hard, amber for a warning, none for notes; the bar's count opens a side panel listing all, grouped by kind, each with Show and Acknowledge |
+| Warnings | A red bar on the block for hard, amber for a warning, none for notes; "Warnings" beside the day's heading, with how many need a look, opens a side panel listing all on the days read, grouped by kind, each with Show and Acknowledge. A pencil's warnings are all notes |
 | Day tabs | The plan's days, or Festival's days when it contributes them; a festival opens on today during the festival |
 | Keyboard | Every drag has a keyboard route: select a card, choose space and time from two dropdowns, Place. The board is usable without a mouse |
 | Phone | Read-only list by space and time with warnings; placing needs a wider screen, and the page says so |

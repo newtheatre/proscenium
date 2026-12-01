@@ -1,22 +1,33 @@
 <!-- K9's panel (TR-47; E4 to E7): one certificate or declaration with what was sent and its file, then
-     "Verify" or "Not approved", which needs a reason the person reads. Opening it is audited. -->
+     "Verify" or "Not approved", which needs a reason the person reads. Opening it is audited. A
+     declaration's answers to its step's own questions are read back below what was sent (E5). -->
 <script setup lang="ts">
+import type { FormsAnswers } from '#components'
 import type { EvidenceView } from '../../server/evidence'
+
+type AnswersProps = InstanceType<typeof FormsAnswers>['$props']
+interface Declared { definition: AnswersProps['definition'] | null, answers: AnswersProps['answers'] }
 
 const props = defineProps<{ evidence: EvidenceView | null }>()
 const emit = defineEmits<{ close: [], decided: [] }>()
 const { t } = useT()
 const { day } = useDates()
 const act = useTrainingAct()
+const { $api } = useNuxtApp()
 const toast = useToast()
 const { refusal, busy, attempt } = useDialogAct()
 const rejecting = ref(false)
 const reason = ref('')
-watch(() => props.evidence?.id, () => {
+const declared = ref<Declared | null>(null)
+watch(() => props.evidence?.id, async () => {
   rejecting.value = false
   reason.value = ''
   refusal.value = null
-})
+  declared.value = null
+  const e = props.evidence
+  if (!e?.responseId) return
+  declared.value = await $api<Declared>(`/api/training/evidence/${encodeURIComponent(e.id)}/answers`).catch(() => null)
+}, { immediate: true })
 const open = computed({ get: () => !!props.evidence, set: (v) => { if (!v) emit('close') } })
 const person = computed(() => props.evidence?.person ?? t('training.teaching.no-name'))
 
@@ -81,6 +92,18 @@ async function decide(verdict: 'verify' | 'reject') {
             </dd>
           </template>
         </dl>
+        <div
+          v-if="declared?.definition"
+          class="space-y-2"
+        >
+          <h3 class="font-medium">
+            {{ t('training.evidence-review.answers') }}
+          </h3>
+          <FormsAnswers
+            :definition="declared.definition"
+            :answers="declared.answers"
+          />
+        </div>
         <div class="flex flex-wrap gap-2">
           <UButton
             v-if="evidence.fileUrl"

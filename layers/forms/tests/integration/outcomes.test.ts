@@ -34,14 +34,24 @@ const issue: OutcomeAction = {
   },
 }
 
+const listed: ActionCall[] = []
+const list: OutcomeAction = {
+  key: 'forms.test-list',
+  label: 'forms.test.list',
+  inputs: [{ key: 'people', label: 'forms.test.people', required: true, fields: [{ key: 'name', label: 'forms.test.name', required: true, types: ['text.short'] }, { key: 'years', label: 'forms.test.years', types: ['number'] }] }],
+  async run(_unit, call) {
+    listed.push(call)
+  },
+}
+
 let restore = () => {}
 beforeAll(async () => {
   await ready()
   for (const who of [keeper, decider, member, other]) await account(who)
   const entry = useRegistry().modules.get('forms')!
   const before = { contributes: entry.manifest.contributes, handlers: entry.handlers.contributions }
-  ;(entry.manifest as any).contributes = { ...before.contributes, 'forms.slot': [{ id: 'forms.test-slot', subject: 'core.venue', attach: 'forms.settings.manage', label: 'forms.test.slot', limit: 2, source: 'core.venue' }], 'forms.outcome-action': [{ id: 'forms.test-issue', file: 'issue' }] }
-  ;(entry.handlers as any).contributions = { ...before.handlers, 'forms.outcome-action': { issue } }
+  ;(entry.manifest as any).contributes = { ...before.contributes, 'forms.slot': [{ id: 'forms.test-slot', subject: 'core.venue', attach: 'forms.settings.manage', label: 'forms.test.slot', limit: 2, source: 'core.venue' }], 'forms.outcome-action': [{ id: 'forms.test-issue', file: 'issue' }, { id: 'forms.test-list', file: 'list' }] }
+  ;(entry.handlers as any).contributions = { ...before.handlers, 'forms.outcome-action': { issue, list } }
   restore = () => {
     ;(entry.manifest as any).contributes = before.contributes
     ;(entry.handlers as any).contributions = before.handlers
@@ -259,5 +269,37 @@ describe('an action on a move', () => {
     await deliver()
     expect(calls).toHaveLength(1)
     expect((await runs(responseId))[0].state).toBe('done')
+  })
+
+  it('hands a repeating group to an input made of fields, one entry at a time, once it is mapped group and questions together', async () => {
+    const group = { kind: 'group' as const, id: 'team', key: 'team', label: 'Who is in it', items: [question('who'), question('years', { type: 'number' }), question('note')] }
+    const listing = (map: Record<string, string>): Definition => {
+      const workflow = reviewWorkflow(names)
+      workflow.transitions.find(t => t.key === 'approve')!.actions = [{ id: 'action_1', action: 'forms.test-list', map }]
+      return { format: 1, pages: [{ id: 'page-1', title: 'The team', items: [question('lead'), group] }], workflow }
+    }
+    const formId = await form()
+    await req('PATCH', `/api/forms/forms/${formId}`, { retentionDays: 365 })
+    const actions = (await req('GET', `/api/forms/forms/${formId}`)).body.actions
+    expect(actions.find((a: any) => a.key === 'forms.test-list').inputs[0].fields).toEqual([{ key: 'name', label: 'forms.test.name', required: true, types: ['text.short'] }, { key: 'years', label: 'forms.test.years', required: false, types: ['number'] }])
+    const codes = async (def: Definition) => {
+      await save(formId, def)
+      expect((await publish(formId, def)).body.code).toBe('forms.publish.problems')
+      return (await req('GET', `/api/forms/forms/${formId}/publish`)).body.problems.filter((p: any) => p.level === 'error').map((p: any) => `${p.code}@${p.params?.input}`)
+    }
+    expect(await codes(listing({ people: 'lead' }))).toEqual(['action-wrong-question@people'])
+    expect(await codes(listing({ people: 'team' }))).toEqual(['action-unmapped@people.name'])
+    expect(await codes(listing({ 'people': 'team', 'people.name': 'lead' }))).toEqual(['action-wrong-question@people.name'])
+    expect(await codes(listing({ 'people': 'team', 'people.name': 'who', 'people.years': 'note' }))).toEqual(['action-wrong-question@people.years'])
+    const live = await offered(listing({ 'people': 'team', 'people.name': 'who', 'people.years': 'years' }))
+    const sentResponse = await req('POST', `/api/forms/open/${live.slug}/responses`, { responseId: newId('fres'), answers: { lead: 'Lee', team: [{ who: 'Ann', years: 3, note: 'Lights' }, { note: 'Nobody named' }, { who: 'Bo' }] } }, member)
+    expect(sentResponse.status, JSON.stringify(sentResponse.body)).toBe(200)
+    const responseId = sentResponse.body.responseId as string
+    listed.length = 0
+    await move(live.formId, responseId, 'start_review')
+    await move(live.formId, responseId, 'approve')
+    await deliver()
+    expect(listed).toHaveLength(1)
+    expect(listed[0]!.input.people).toEqual({ value: null, text: 'Ann, 3; Bo', entries: [{ name: { value: 'Ann', text: 'Ann' }, years: { value: 3, text: '3' } }, { name: { value: 'Bo', text: 'Bo' }, years: undefined }] })
   })
 })

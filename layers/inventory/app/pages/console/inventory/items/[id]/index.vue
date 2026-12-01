@@ -91,6 +91,12 @@ const tabs = computed(() => [
                 </li>
               </ul>
             </PageSection>
+            <InventoryItemFiles
+              :item-id="d.item.id"
+              :files="d.files"
+              :editable="editable"
+              @changed="refresh()"
+            />
             <PageSection
               v-if="d.item.contents.length"
               :title="t('inventory.item.contents')"

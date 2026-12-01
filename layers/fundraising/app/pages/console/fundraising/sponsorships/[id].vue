@@ -125,11 +125,13 @@ const tabs = computed(() => [
       <template #tab-details>
         <div class="space-y-8">
           <FundraisingSponsorshipDetails :sponsorship="s" />
-          <FundraisingSponsorLogo
+          <FundraisingPicture
             v-if="s.acknowledge"
-            :sponsorship-id="s.id"
-            :sponsor-name="s.sponsorName"
-            :logo="data?.logo ?? null"
+            kind="sponsor-logo"
+            :endpoint="`/api/fundraising/sponsorships/${s.id}/logo`"
+            :owner-id="s.id"
+            :default-alt="t('fundraising.sponsor-logo.default-alt', { sponsor: s.sponsorName })"
+            :picture="data?.logo ?? null"
             :can-manage="!!data?.canManage && s.state !== 'withdrawn' && s.state !== 'lapsed'"
             @changed="refresh()"
           />

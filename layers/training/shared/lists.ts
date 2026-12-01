@@ -1,12 +1,13 @@
 // Training's declared lists (training-records part 5, "Console"): what a manager can filter, sort and
 // search by. The sources in server/lists bind each key to the table.
 import { defineList } from '#kit/list-declaration'
-import { COMPETENCY_STATES, COURSE_STATES, SESSION_STATES } from './states'
+import { COMPETENCY_STATES, COURSE_STATES, SESSION_STATES, WAYS } from './states'
 
 /** K1: every course with its state, live version, holders and those lapsing soon. */
 export const coursesList = defineList('training.courses', {
   filters: {
     status: { kind: 'choices', label: 'State', options: COURSE_STATES.map(value => ({ value, label: value })) },
+    way: { kind: 'choice', label: 'Way to learn', options: WAYS.map(value => ({ value, label: value })) },
   },
   sorts: {
     title: { label: 'Title', type: 'text', natural: 'asc' },
@@ -14,6 +15,7 @@ export const coursesList = defineList('training.courses', {
   columns: {
     title: { label: 'Title', sort: 'title', always: true },
     status: { label: 'State', card: true },
+    ways: { label: 'Ways to learn', card: true },
     version: { label: 'Version', card: true },
     current: { label: 'Holders', card: true },
     lapsing: { label: 'Lapsing soon', card: true },
@@ -100,6 +102,7 @@ export const recordsList = defineList('training.records', {
     standing: { label: 'Standing', card: true },
     awarded: { label: 'Awarded', sort: 'awarded', card: true },
     expires: { label: 'Expires', sort: 'expires', card: true },
+    through: { label: 'Held through', card: true },
   },
   views: {
     held: { label: 'Held', filters: { standing: 'held' }, sort: 'expires', order: 'asc' },

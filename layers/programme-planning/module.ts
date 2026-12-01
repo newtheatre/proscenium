@@ -30,7 +30,7 @@ export default defineModule({
     'notices.send': setting.choice({ default: 'automatic', options: ['automatic', 'manual'], change, audience: 'staff' }),
     'notices.gather': setting.duration({ default: '30m', min: '0m', max: '24h', change, audience: 'staff' }),
     'plans.close-after': setting.duration({ default: '1d', min: '0d', max: '90d', change, audience: 'staff' }),
-    'retention.unsuccessful': setting.duration({ default: '730d', min: '182d', max: '2555d', change, audience: 'staff', onChange: 'confirm' }),
+    'retention.unsuccessful': setting.duration({ default: '730d', min: '182d', max: '2555d', change, audience: 'staff', onChange: 'confirm', confirmNotes: '/api/programme-planning/retention/notes' }),
   }),
 
   records: defineRecords('programme-planning', {
@@ -115,7 +115,7 @@ export default defineModule({
     'forms.outcome-action': [{ id: 'programme-planning.make-entry', file: 'make-entry' }, { id: 'programme-planning.accept-entry', file: 'accept-entry' }],
     'forms.template': [{ id: 'programme-planning.call', file: 'call' }, { id: 'programme-planning.festival-call', file: 'festival-call' }],
     // PP-17: a call can ask which offered slots a proposer would like.
-    'forms.source': [{ id: 'programme-planning.offered-slot', file: 'offered-slot' }],
+    'forms.source': [{ id: 'programme-planning.offered-slot', file: 'offered-slot' }, { id: 'programme-planning.collection', file: 'collection' }],
     'core.record-resolver': [
       { id: 'programme-planning.plan', file: 'plan' },
       { id: 'programme-planning.entry', file: 'entry' },

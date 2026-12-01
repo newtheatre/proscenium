@@ -8,6 +8,7 @@ import entryGet from '../../server/api/programme-planning/entries/[entry]/index.
 import entryPatch from '../../server/api/programme-planning/entries/[entry]/index.patch'
 import windowsPut from '../../server/api/programme-planning/entries/[entry]/windows.put'
 import needsPut from '../../server/api/programme-planning/entries/[entry]/needs.put'
+import collectionsPut from '../../server/api/programme-planning/entries/[entry]/collections.put'
 import decisionPost from '../../server/api/programme-planning/plans/[id]/entries/[entry]/[decision].post'
 import { TECH_NEED } from '../../shared/plans'
 import { looker, programmer, req, season, started } from './stage'
@@ -17,6 +18,7 @@ const app = server({
   'PATCH /api/programme-planning/entries/:entry': entryPatch,
   'PUT /api/programme-planning/entries/:entry/windows': windowsPut,
   'PUT /api/programme-planning/entries/:entry/needs': needsPut,
+  'PUT /api/programme-planning/entries/:entry/collections': collectionsPut,
   'POST /api/programme-planning/plans/:id/entries/:entry/:decision': decisionPost,
 })
 
@@ -31,6 +33,12 @@ async function need(slug: string): Promise<string> {
   const { ensureVocabularies } = await import('../../../core/server/vocabularies/service')
   await inContext(() => ensureVocabularies('programme-planning'))
   return (await rows<{ id: string }>('SELECT id FROM core_terms WHERE vocabulary_key = ? AND slug = ?', TECH_NEED, slug))[0]!.id
+}
+
+async function collection(name: string, seasonId: string | null, state = 'published'): Promise<string> {
+  const id = newId('cln')
+  await rows('INSERT INTO core_collections (id, slug, name, colour, season_id, state, sort, created_at) VALUES (?, ?, ?, \'#336699\', ?, ?, 0, 0)', id, id, `${name} ${id}`, seasonId, state)
+  return id
 }
 
 describe('the entry page (screen 6)', () => {
@@ -75,5 +83,33 @@ describe('the entry page (screen 6)', () => {
     expect((await ask(programmer, 'PATCH', `/api/programme-planning/entries/${yes}`, { getOutMinutes: 20 })).status).toBe(200)
     expect((await ask(programmer, 'PATCH', `/api/programme-planning/entries/${no}`, { getOutMinutes: 20 })).body.code).toBe('programme-planning.entry.closed')
     expect((await ask(programmer, 'GET', `/api/programme-planning/entries/${no}`)).body.may.manage).toBe(false)
+  })
+
+  it('sets an entry\'s own collections from the season\'s and those of no season, until its production owns them', async () => {
+    const s = await season()
+    const planId = await started(s.slug)
+    const entryId = (await req(programmer, 'POST', `/api/programme-planning/plans/${planId}/entries`, { title: 'Collected', kind: 'own', minutes: 60 })).body.entryId as string
+    const path = `/api/programme-planning/entries/${entryId}`
+    const [tour, anytime, elsewhere, old] = [await collection('Tour', s.id), await collection('Anytime', null), await collection('Elsewhere', (await season()).id), await collection('Old', null, 'archived')]
+
+    expect((await ask(looker, 'PUT', `${path}/collections`, { collectionIds: [tour] })).status).toBe(403)
+    expect((await ask(programmer, 'PUT', `${path}/collections`, { collectionIds: [tour, anytime, tour] })).status).toBe(200)
+    expect(await rows('SELECT collection_ids AS ids FROM programme_planning_entries WHERE id = ?', entryId)).toEqual([{ ids: JSON.stringify([tour, anytime]) }])
+    const read = (await ask(programmer, 'GET', path)).body
+    expect(read.collections.map((c: { id: string }) => c.id).sort()).toEqual([tour, anytime].sort())
+    expect(read.collectionOptions.map((c: { id: string }) => c.id)).toEqual(expect.arrayContaining([tour, anytime]))
+    expect(read.collectionOptions.map((c: { id: string }) => c.id)).not.toContain(elsewhere)
+    for (const wrong of [elsewhere, old, 'cln_nothing'])
+      expect((await ask(programmer, 'PUT', `${path}/collections`, { collectionIds: [tour, wrong] })).body.code).toBe('programme-planning.entry.collection')
+    expect((await ask(programmer, 'PUT', `${path}/collections`, { collectionIds: [] })).status).toBe(200)
+    expect((await ask(programmer, 'GET', path)).body.collections).toEqual([])
+
+    expect((await ask(programmer, 'PUT', `${path}/collections`, { collectionIds: [tour] })).status).toBe(200)
+    const version = (await rows<{ version: number }>('SELECT version FROM programme_planning_plans WHERE id = ?', planId))[0]!.version
+    expect((await ask(programmer, 'POST', `/api/programme-planning/plans/${planId}/entries/${entryId}/accept`, { version })).status).toBe(200)
+    expect((await ask(programmer, 'PUT', `${path}/collections`, { collectionIds: [anytime] })).body.code).toBe('programme-planning.entry.production-owns')
+    const after = (await ask(programmer, 'GET', path)).body
+    expect(after.collections.map((c: { id: string }) => c.id)).toEqual([tour])
+    expect(after.collectionOptions).toEqual([])
   })
 })
