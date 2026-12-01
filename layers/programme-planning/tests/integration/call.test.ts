@@ -194,7 +194,7 @@ describe('the call', () => {
   it('puts the proposed team with a verified account on the entry, and credits everyone by name when the show is accepted (PP-09, PP-10)', async () => {
     const { id: seasonId } = await season()
     const at = await attached(seasonId)
-    const address = `lead-${newId('x').slice(-8)}@example.org`
+    const address = `lead-${newId('adr').slice(-8).toLowerCase()}@example.org`
     await rows('INSERT INTO core_account_emails (id, account_id, address, verified_at, added_by, created_at) VALUES (?, ?, ?, 1, \'self\', 0)', newId('aem'), teamMate.accountId, address)
     const team = [
       { 'team-name': 'Ann Lead', 'team-role': 'Director', 'team-section': 'creative-team', 'team-email': address.toUpperCase() },
