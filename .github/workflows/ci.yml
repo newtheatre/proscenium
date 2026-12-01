@@ -60,9 +60,11 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bunx playwright install --with-deps chromium
       # The interface's browser tests need the gallery fixture module, which only this build includes.
+      # Its heap is raised on CI only (the runner has 16 GB); Workers Builds keeps the 5 GB default.
       - run: bun run build
         env:
           PROSCENIUM_GALLERY: '1'
+          BUILD_HEAP_MB: '12288'
       # The Worker and browser bundles, compared with metrics.json (5% growth allowed per change).
       - run: bun run metrics worker
       - run: bunx playwright test
