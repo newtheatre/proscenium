@@ -96,6 +96,21 @@ describe('calendar-feed-token', () => {
     expect((await fetchFeed(fresh)).status).toBe(200)
   })
 
+  it('after a merge shows the survivor\'s address, keeps both opening, and a reset ends both', async () => {
+    const [kept, merged] = [volunteer(), volunteer()]
+    for (const p of [kept, merged]) await rows('INSERT OR IGNORE INTO core_accounts (id, name, origin, created_at) VALUES (?, ?, \'self\', 0)', p.accountId, p.name)
+    const keptAddress = (await req('POST', '/api/calendar-feed/me', {}, kept)).body.url as string
+    const mergedAddress = (await req('POST', '/api/calendar-feed/me', {}, merged)).body.url as string
+    await rows('UPDATE core_accounts SET merged_into_id = ? WHERE id = ?', kept.accountId, merged.accountId)
+    expect((await req('POST', '/api/calendar-feed/me', {}, merged)).body.url).toBe(keptAddress)
+    expect((await fetchFeed(mergedAddress)).status).toBe(200)
+    const fresh = (await req('POST', '/api/calendar-feed/me/reset', {}, merged)).body.url as string
+    expect((await fetchFeed(keptAddress)).status).toBe(404)
+    expect((await fetchFeed(mergedAddress)).status).toBe(404)
+    expect((await fetchFeed(fresh)).status).toBe(200)
+    expect(await rows('SELECT account_id FROM calendar_feed_tokens WHERE account_id IN (?, ?)', kept.accountId, merged.accountId)).toEqual([{ account_id: kept.accountId }])
+  })
+
   it('answers not found, never an empty calendar, for a token nobody holds', async () => {
     expect((await call(handle, 'GET', '/calendar/not-a-real-token.ics')).status).toBe(404)
   })

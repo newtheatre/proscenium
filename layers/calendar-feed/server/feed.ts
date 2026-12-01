@@ -16,7 +16,9 @@ const tokenOf = (accountId: string, generation: number) => linkTokens.hash(`fron
 
 const addressOf = async (accountId: string, generation: number) => siteUrl(`/calendar/${await tokenOf(accountId, generation)}.ics`)
 
-const held = (accountId: string) => first<{ account_id: string, generation: number }>(`SELECT account_id, generation FROM calendar_feed_tokens WHERE account_id IN (${accountScopeSql('?1')})`, accountId)
+// After a merge both accounts may hold an address; the survivor's is the one shown.
+const held = (accountId: string) => first<{ account_id: string, generation: number }>(`SELECT account_id, generation FROM calendar_feed_tokens WHERE account_id IN (${accountScopeSql('?1')})
+  ORDER BY account_id = (SELECT coalesce(merged_into_id, id) FROM core_accounts WHERE id = ?1) DESC, created_at DESC LIMIT 1`, accountId)
 
 async function write(unit: UnitView, accountId: string, generation: number): Promise<string> {
   const hash = await linkTokens.hash(await tokenOf(accountId, generation))
@@ -37,10 +39,12 @@ export async function feedAddress(unit: UnitView, accountId: string): Promise<st
   return existing ? addressOf(existing.account_id, existing.generation) : write(unit, accountId, 1)
 }
 
-/** A new address; the old one stops working at once. */
+/** A new address; the old one, and any a merged account brought, stop working at once. */
 export async function resetFeed(unit: UnitView, accountId: string): Promise<string> {
   const existing = await held(accountId)
-  return write(unit, existing?.account_id ?? accountId, (existing?.generation ?? 0) + 1)
+  const kept = existing?.account_id ?? accountId
+  unit.add({ sql: `DELETE FROM calendar_feed_tokens WHERE account_id IN (${accountScopeSql('?1')}) AND account_id <> ?2`, params: [accountId, kept] }) // exact-account: every other row in the scope but the one kept
+  return write(unit, kept, (existing?.generation ?? 0) + 1)
 }
 
 /** The account a presented token opens, or null for an unknown or reset one. */
