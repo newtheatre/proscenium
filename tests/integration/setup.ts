@@ -1,17 +1,18 @@
 // Runs before each integration test file: installs the test registry (core plus the fixture
 // modules), applies migrations through the kit's own runner, switches the fixtures on, and replaces
 // the queues with a recorder so a test decides when jobs run.
-import { afterAll } from 'vitest'
+import { afterAll, vi } from 'vitest'
 import { env } from 'cloudflare:workers'
 import { registry, migrations, release } from '#test-registry'
 import { installRegistry } from '#kit/registry'
-import { applyMigrations, installMigrations } from '#kit/migrations'
+import { installMigrations } from '#kit/migrations'
 import { setAccessProvider } from '#kit/access'
 import { setDispatcher } from '#kit/dispatch'
 import { runInContext, SYSTEM, type KitEnv } from '#kit/context'
 import { saveKey, sent, testAccess } from './helpers'
 import { credentialEntry } from '#kit/secrets'
 import { auditSeen } from './audit-watch'
+import { freshStart, migrate } from './fresh'
 
 installRegistry(registry)
 installMigrations(migrations, release)
@@ -19,7 +20,8 @@ setAccessProvider(testAccess)
 setDispatcher(async (messages) => {
   sent.push(...messages)
 })
-await runInContext({ env: env as unknown as KitEnv, actor: SYSTEM, cache: {} }, () => applyMigrations(env.DB))
+await freshStart()
+await migrate(env.DB)
 await env.DB.batch(['seats', 'notify'].map(id => env.DB.prepare('INSERT INTO core_modules (module_id, enabled) VALUES (?, 1) ON CONFLICT (module_id) DO UPDATE SET enabled = 1').bind(id)))
 // Keys a theatre saves in the app: the challenge is on, and lists can be hashed, unless a test removes them.
 await runInContext({ env: env as unknown as KitEnv, actor: SYSTEM, cache: {} }, async () => {
@@ -27,6 +29,8 @@ await runInContext({ env: env as unknown as KitEnv, actor: SYSTEM, cache: {} }, 
     if (credentialEntry(name!)) await saveKey(name!, value!)
   }
 })
+// Next file evaluates every module afresh, as in its own runtime; the transformed code stays cached.
+afterAll(() => { vi.resetModules() })
 // The audit ratchet (U10): the file's unit records travel to tests/audit/reporter.ts in its metadata.
 afterAll(async ({}, suite) => {
   (suite.meta as { audit?: unknown }).audit = await auditSeen()
