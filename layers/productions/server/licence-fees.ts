@@ -89,4 +89,5 @@ export async function withdrawFees(unit: UnitView, licence: Licence, feeId?: str
     unit.add({ sql: 'UPDATE productions_licence_fees SET withdrawn_at = ?, updated_at = ? WHERE id = ? AND withdrawn_at IS NULL', params: [at, at, id] })
     unit.announce('productions.licence.fee-withdrawn', { feeId: id, licenceId: licence.id, productionId: licence.productionId })
   }
+  if (ids.length) unit.audit({ action: 'update', record: ['productions.licence', licence.id], detail: { fees: ids, withdrawn: true } })
 }
