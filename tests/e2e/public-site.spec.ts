@@ -73,9 +73,16 @@ test.beforeAll(async ({ playwright }) => {
   await post(api, `/api/core/productions/${production.id}/publish`, {})
   slug = (await (await api.get(`/api/core/productions/${production.id}`)).json()).production.slug
 
+  // A later show, so the list under the billed one has a month of its own without other files' shows.
+  const later = await post(api, '/api/core/productions', { title: `The Later Show ${stamp}`, kind: 'own' })
+  await post(api, `/api/core/productions/${later.id}`, { summary: 'The show after.', categoryTermId: play.id, effectsConfirmedNone: true, advisoriesConfirmedNone: true, externalBookingUrl: 'https://tickets.example/later-show' }, 'patch')
+  const laterDate = await post(api, `/api/core/productions/${later.id}/performances`, { venueId: venue.venueId, spaceId: venue.spaceId, startsAt: at(40) })
+  await post(api, `/api/core/performances/${laterDate.id}/schedule`, {})
+  await post(api, `/api/core/productions/${later.id}/publish`, {})
+
   // A cancelled production is past at once, so it is in the archive with no waiting.
   const past = await post(api, '/api/core/productions', { title: pastTitle, kind: 'visiting' })
-  await post(api, `/api/core/productions/${past.id}`, { summary: 'A visiting show.', categoryTermId: play.id, effectsConfirmedNone: true, advisoriesConfirmedNone: true, companyName: `Lantern Company ${stamp}` }, 'patch')
+  await post(api, `/api/core/productions/${past.id}`, { summary: 'A visiting show.', categoryTermId: play.id, effectsConfirmedNone: true, advisoriesConfirmedNone: true, companyName: `Lantern Company ${stamp}`, externalBookingUrl: 'https://tickets.example/visiting-show' }, 'patch')
   const pastDate = await post(api, `/api/core/productions/${past.id}/performances`, { venueId: venue.venueId, spaceId: venue.spaceId, startsAt: at(2) })
   await post(api, `/api/core/performances/${pastDate.id}/schedule`, {})
   await post(api, `/api/core/productions/${past.id}/publish`, {})
