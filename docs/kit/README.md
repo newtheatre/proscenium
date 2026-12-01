@@ -946,10 +946,13 @@ in the specification's "As built" list; this guide is the reference from here on
   `expect(n)` (U2, U4), so a duplicate written meanwhile rolls the unit back and the job retries.
 - The erasure scan runs after every integration test file (`tests/integration/erasure-scan.ts`):
   for each person the file erased, no column of any registry table may still hold their name (six
-  letters or more) or one of their addresses, unless the column is declared `retain` or a live
-  account still uses the same name or address. A finding fails the file and names `table.column`.
-  An erasure the registry cannot express, such as a row that holds an address but no account, is a
-  `core.erasure-handler` contribution; core's own delete sign-in links by address.
+  letters or more) or one of their addresses, unless the column is declared `retain` or
+  `col.public` (a printed credit stays), or a live account still uses the same name or address. A
+  finding fails the file and names `table.column`. An erasure the registry cannot express, such as a
+  row that holds an address but no account, is a `core.erasure-handler` contribution; core's own
+  delete sign-in links by address. Findings awaiting a decision are listed in the scan with a reason
+  and reported, not failed: another person's inbox message or undelivered notification that names
+  the person erased (such as an approver's "claim to approve").
 - Not yet checked by `bun run check`: soft-dependency switching.
 
 ### Content warnings, staging effects and age
