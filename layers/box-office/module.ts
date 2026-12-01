@@ -347,6 +347,8 @@ export default defineModule({
     }],
     // Front of house's headline numbers for a performance, on the Tonight hub and the front of house board.
     'core.tonight-figure': [{ id: 'box-office.sold', file: 'sold' }, { id: 'box-office.unpaid', file: 'unpaid' }, { id: 'box-office.in', file: 'in' }, { id: 'box-office.inside', file: 'inside' }, { id: 'box-office.to-come', file: 'to-come' }, { id: 'box-office.left', file: 'left' }],
+    // So a steward on shift for one of a booking's performances may open it (0009).
+    'front-of-house.worked-at': [{ id: 'box-office.order', file: 'order' }],
     // BO-74: the door's figures for Festival's control and attendance, and the planners Box office tells itself.
     'festival.headcount': [{ id: 'box-office.door', file: 'door' }],
     'festival.told-elsewhere': [{ id: 'box-office.ticket-holders', file: 'ticket-holders' }],

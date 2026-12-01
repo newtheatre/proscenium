@@ -393,7 +393,11 @@ record type's owner, for an ability's `owner: 'refuses'`, is a column of its tab
 `ownerVia`, the column holding its `parent`'s id, so the parent's owner counts: a membership fee
 is its membership's holder's. A
 fact resolver may give the accounts that hold it, `defineFact(resolve, { holders })`, read with
-`factHolders(name, record?)`; without it the fact cannot be enumerated. A fact on a record type may
+`factHolders(name, record?)`; without it the fact cannot be enumerated. It may also give `records(actor)`,
+the ids of its record type it holds on for that person now. A check made with no record and allowed by
+such a fact reaches every record, so a search it opens asks `factReach(actor)`: null when a grant or
+the owner allowed it, otherwise the fact's type and the ids to keep to (none when the fact gives no
+`records`). Box office's searches keep to the performances a steward is on shift for this way (0009). A fact on a record type may
 say `pin: true`: the theatre can then map it to abilities for one named record of that type (Admin >
 Roles > Automatic access, "For one post only"), and the fact is judged against that record whatever
 record the ability is used on. The type's `core.record-resolver` offers the records to pick from
