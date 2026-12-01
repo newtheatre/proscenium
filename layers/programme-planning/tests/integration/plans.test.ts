@@ -96,6 +96,21 @@ describe('the tray (PP-02, E2, W9)', () => {
     expect(again.body.code).toBe('programme-planning.entry.already-on-board')
   })
 
+  it('brings an imported production with the dates it already has, so publishing schedules them (E2)', async () => {
+    const spring = await season()
+    const planId = await started(spring.slug)
+    const gig = await production(spring.id, { title: 'Imported gig' })
+    const place = await venue('Imported venue')
+    const [first, second] = [newId('perf'), newId('perf')]
+    const date = (id: string, at: number, state: string) => env.DB.prepare('INSERT INTO core_performances (id, production_id, venue_id, space_id, starts_at, ends_at, operating_day, state, created_at) VALUES (?, ?, ?, ?, ?, ?, \'2027-01-12\', ?, 0)').bind(id, gig, place.venueId, place.spaceId, at, at + 3_600_000, state)
+    await env.DB.batch([date(first, NOV_24 + 86_400_000, 'draft'), date(second, NOV_24 + 2 * 86_400_000, 'draft')])
+    const brought = await req(programmer, 'POST', `/api/programme-planning/plans/${planId}/bring`, { productionId: gig })
+    expect(brought.status, JSON.stringify(brought.body)).toBe(200)
+    expect((await rows('SELECT performance_id AS id FROM programme_planning_placements WHERE entry_id = ? ORDER BY performance_id', brought.body.entryId)).map(r => r.id)).toEqual([first, second].sort())
+    const list = await req(programmer, 'GET', `/api/programme-planning/plans/${planId}/entries`)
+    expect(list.body.entries[0]).toMatchObject({ title: 'Imported gig', performancesWanted: 2, placed: 2, inTray: false })
+  })
+
   it('refuses a production from another season or no longer a draft', async () => {
     const spring = await season()
     const planId = await started(spring.slug)
