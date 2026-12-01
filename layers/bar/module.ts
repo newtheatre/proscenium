@@ -152,7 +152,8 @@ export default defineModule({
   },
 
   contributes: {
-    // The person who started an opening the task closed (BAR-21): in their inbox, not by email.
+    // A staff tab's holder, reminded of an old unpaid tab (BAR-27); the person who started an opening
+    // the task closed (BAR-21), in their inbox only.
     'core.notification-type': [{
       id: 'bar.staff-tab-reminder',
       category: 'transactional' as const,
@@ -178,6 +179,7 @@ export default defineModule({
         action: 'See bar sales',
       } },
     }],
+    'core.merge-handler': [{ id: 'bar.staff-tabs', file: 'staff-tabs' }],
     // Figures for Reports (REP-21), with the keys only the bar breaks down by.
     'core.measure': ['takings', 'items-sold'].map(file => ({ id: `bar.${file}`, file })),
     'reports.key': [{ id: 'bar.outlet', file: 'outlet' }, { id: 'bar.category', file: 'category' }, { id: 'bar.price-list', file: 'price-list' }],
