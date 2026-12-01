@@ -161,12 +161,24 @@ describe('own-refund-not-approved', () => {
 })
 
 describe('double-refund-refused and declined-refund-moves-no-counter', () => {
-  it('approves one of two full refunds of one payment; the counters refuse the other', async () => {
+  it('holds a request\'s money when it is made, so a second request for the same money is refused', async () => {
+    const paid = await paidInCash(1500)
+    const first = await commit(unit => requestRefund(unit.view(), { partId: paid.ticketsPart, amountMinor: 1000, requestedBy: 'acc_c' }))
+    await expect(commit(unit => requestRefund(unit.view(), { partId: paid.ticketsPart, amountMinor: 1000, requestedBy: 'acc_d' }))).rejects.toMatchObject({ code: 'payments.refund.too-much' })
+    const rest = await commit(unit => requestRefund(unit.view(), { partId: paid.ticketsPart, amountMinor: 500, requestedBy: 'acc_d' }))
+    await commit(unit => approveRefund(unit.view(), first.refundId, 'acc_e'))
+    await commit(unit => approveRefund(unit.view(), rest.refundId, 'acc_e'))
+    expect(await counters(paid.ticketsPart, paid.attemptId)).toEqual({ part: 1500, attempt: 1500 })
+  })
+
+  it('refuses approving a request older than that rule clearly when its money has gone', async () => {
     const paid = await paidInCash(1500)
     const first = await commit(unit => requestRefund(unit.view(), { partId: paid.ticketsPart, amountMinor: 1500, requestedBy: 'acc_c' }))
-    const second = await commit(unit => requestRefund(unit.view(), { partId: paid.ticketsPart, amountMinor: 1500, requestedBy: 'acc_d' }))
+    const old = newId('rfd')
+    await env.DB.prepare("INSERT INTO payments_refunds (id, attempt_id, part_id, amount_minor, state, idempotency_key, requested_by, self_approve_limit_minor, created_at, updated_at) VALUES (?, ?, ?, 1500, 'requested', ?, 'acc_d', 0, ?, ?)")
+      .bind(old, paid.attemptId, paid.ticketsPart, `payments:refund:${old}`, NOV_16, NOV_16).run()
     await commit(unit => approveRefund(unit.view(), first.refundId, 'acc_e'))
-    await expect(commit(unit => approveRefund(unit.view(), second.refundId, 'acc_e'))).rejects.toThrow(/refunded|CHECK/)
+    await expect(commit(unit => approveRefund(unit.view(), old, 'acc_e'))).rejects.toMatchObject({ code: 'payments.refund.too-much', status: 409, message: expect.stringContaining('is left to refund') })
     expect(await counters(paid.ticketsPart, paid.attemptId)).toEqual({ part: 1500, attempt: 1500 })
   })
 

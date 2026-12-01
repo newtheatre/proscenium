@@ -166,8 +166,12 @@ export default defineModule({
       { id: 'governance.constitution', label: 'governance.kinds.constitution', reviewEvery: null, signOffAbility: 'governance.document.sign-off', separateSigner: true, required: false, mayBePublic: true },
       { id: 'governance.other', label: 'governance.kinds.other', reviewEvery: null, separateSigner: false, required: false, mayBePublic: false },
     ],
-    'core.file-slot': [{ id: 'governance.document-version', owner: 'governance.document', ability: 'governance.document.upload', many: true, accepts: ['pdf' as const, 'png' as const, 'jpeg' as const], limit: 'core.files.document-limit', access: 'record' as const, textClass: 'internal' as const, clean: true }],
-    'core.file-access': [{ id: 'governance.document', file: 'document' }],
+    'core.file-slot': [
+      { id: 'governance.document-version', owner: 'governance.document', ability: 'governance.document.upload', many: true, accepts: ['pdf' as const, 'png' as const, 'jpeg' as const], limit: 'core.files.document-limit', access: 'record' as const, textClass: 'internal' as const, clean: true },
+      // Part 5: files the outgoing holder leaves in a handover pack, read by whoever may open the pack.
+      { id: 'governance.handover-attachment', owner: 'governance.handover-pack', ability: 'governance.handover.write', many: true, accepts: ['pdf' as const, 'png' as const, 'jpeg' as const, 'webp' as const], limit: 'core.files.document-limit', access: 'record' as const, textClass: 'internal' as const, clean: true },
+    ],
+    'core.file-access': [{ id: 'governance.document', file: 'document' }, { id: 'governance.handover-pack', file: 'handover-pack' }],
     'core.navigation': [
       { id: 'governance.committee', menu: 'console', group: 'governance', section: 'everyday', to: '/console/governance', match: '/console/governance', icon: 'i-lucide-landmark', ability: 'governance.term.view', order: 10 },
       { id: 'governance.documents', menu: 'console', group: 'governance', section: 'everyday', to: '/console/governance/documents', match: '/console/governance/documents', icon: 'i-lucide-file-text', ability: 'governance.document.view', order: 20 },
