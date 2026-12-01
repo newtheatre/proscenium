@@ -11,5 +11,10 @@
   "calendar-feed.panel.copied": "Address copied",
   "calendar-feed.panel.reset": "Make a new address and stop the old one",
   "calendar-feed.panel.reset-done": "You have a new address",
+  "calendar-feed.panel.reset-verb": "Replace",
+  "calendar-feed.panel.reset-thing": "your calendar address",
+  "calendar-feed.panel.reset-consequence": "The address you have now stops working at once, so any calendar app subscribed to it stops updating. Subscribe again with the new one.",
+  "calendar-feed.panel.reset-button": "Make a new address",
+  "calendar-feed.panel.copy-failed": "Your browser would not copy it. Select the address in the box and copy it from there.",
   "calendar-feed.navigation.mine.label": "Your calendar"
 }

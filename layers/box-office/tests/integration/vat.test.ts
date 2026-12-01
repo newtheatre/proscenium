@@ -4,7 +4,7 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { changeSetting, createUnit, newId, openSpecial, setClock } from '#kit'
 import { resetRateLimits } from '#kit/ratelimit'
-import { listTerms } from '#modules/core'
+import { listTerms, readMeasure } from '#modules/core'
 import { addAttempt } from '../../../payments/server/answers'
 import { recordAnswer } from '../../../payments/server/services'
 import { ensureSystemAccounts } from '../../../finance/server/ledger'
@@ -16,6 +16,7 @@ import { buy, house, NOV_16, ready, req, type House } from './stage'
 const total = async (key: string) => (await rows<{ total: number }>('SELECT coalesce(sum(e.amount_minor), 0) AS total FROM finance_entries e JOIN finance_accounts a ON a.id = e.account_id WHERE a.system_key = ?', key))[0]!.total
 
 const boxOfficeManager = person(['box-office.order.cancel', 'box-office.order.refund'])
+const reader = person(['box-office.report.view'])
 const balance = async (key: string, performanceId: string) => (await rows<{ total: number }>('SELECT coalesce(sum(e.amount_minor), 0) AS total FROM finance_entries e JOIN finance_accounts a ON a.id = e.account_id WHERE a.system_key = ? AND e.performance_id = ?', key, performanceId))[0]!.total
 const lineIds = async (orderId: string) => (await rows<{ id: string }>("SELECT id FROM box_office_order_lines WHERE order_id = ? AND state = 'live' ORDER BY id", orderId)).map(r => r.id)
 let card: string
@@ -102,5 +103,20 @@ describe('VAT on ticket money', () => {
     expect(await total('finance.vat-output')).toBe(vat)
     expect(await balance('box-office.deferred-ticket-income', h.performanceId)).toBe(-2400)
     await commit(unit => updateTicketType(unit.view(), h.fullId, { taxCode: null }))
+  })
+
+  it('counts VAT in gross, refunds and net, and leaves it out of net of VAT', async () => {
+    const h = await house(5, { startsAt: Date.UTC(2026, 10, 20, 19, 30) })
+    await paid(h, 2)
+    const back = await paid(h, 1)
+    const done = await cancel(back.orderId, { refund: 'full' })
+    expect(done.status, JSON.stringify(done.body)).toBe(200)
+    await deliver()
+    const read = async (id: string) => (await inContext(() => readMeasure(`box-office.${id}`, { from: '2026-11-01', to: '2026-11-30', by: [], scope: { production: h.productionId } }, reader), reader) as { rows: { value: number }[] }).rows[0]!.value
+    // Three tickets at 1200 paid, one given back in full: 2400 kept, 400 of it VAT.
+    expect(await read('gross')).toBe(3600)
+    expect(await read('refunds')).toBe(1200)
+    expect(await read('net')).toBe(2400)
+    expect(await read('net-of-vat')).toBe(2000)
   })
 })

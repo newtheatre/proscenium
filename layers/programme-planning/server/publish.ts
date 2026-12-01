@@ -7,6 +7,7 @@ import { occupancy } from '#modules/occupancy'
 import type { Warning } from '../shared/warnings'
 import { touchAt } from './plans'
 import type { Plan } from './plans'
+import { peopleToTell } from './notices'
 import { contextsFor } from './warning-context'
 import { warningsIn } from './warnings'
 
@@ -19,6 +20,8 @@ export interface Review {
   drafts: DraftPlacement[]
   /** Productions publishing makes public (when the plan says so), and those that stay drafts with what they still need. */
   productions: { publish: { id: string, title: string }[], stay: { id: string, title: string, needs: string[] }[] }
+  /** The acts' people the scheduled slots will be told to, at once or when the programmer presses Tell acts (N1, N5). */
+  told: { people: number, manual: boolean }
 }
 
 function draftsOf(plan: Plan) {
@@ -28,6 +31,9 @@ function draftsOf(plan: Plan) {
       JOIN core_spaces s ON s.id = p.space_id JOIN core_productions pr ON pr.id = p.production_id
     WHERE e.plan_id = ? AND p.state = 'draft' AND pl.line_up_item_id IS NULL ORDER BY p.starts_at, s.name, p.id`, plan.id)
 }
+
+/** A draft read in two months keeps what each read found, once each. */
+const merged = (had: Warning[] = [], more: Warning[]) => [...had, ...more.filter(w => !had.some(h => h.key === w.key))]
 
 /** Each draft's warnings, read a space and a month at a time from the occupancy service. */
 async function withWarnings(plan: Plan, drafts: Awaited<ReturnType<typeof draftsOf>>, actor: Actor): Promise<DraftPlacement[]> {
@@ -39,7 +45,7 @@ async function withWarnings(plan: Plan, drafts: Awaited<ReturnType<typeof drafts
     const here = drafts.filter(d => d.spaceId === spaceId)
     for (let from = here[0]!.startsAt; from <= here.at(-1)!.startsAt; from += WINDOW) {
       const [space] = await occupancy({ spaceIds: [spaceId], from: from - gap, to: Math.min(from + WINDOW, here.at(-1)!.endsAt + gap) }, actor)
-      for (const [id, list] of warningsIn(space?.items ?? [], contexts.get(spaceId)!)) if (here.some(d => d.performanceId === id)) found.set(id, list)
+      for (const [id, list] of warningsIn(space?.items ?? [], contexts.get(spaceId)!)) if (here.some(d => d.performanceId === id)) found.set(id, merged(found.get(id), list))
     }
   }
   return drafts.map(d => ({ ...d, exclusive: !!d.exclusive, warnings: found.get(d.performanceId) ?? [] }))
@@ -58,10 +64,11 @@ async function productionsOf(plan: Plan, drafts: DraftPlacement[]): Promise<Revi
   return out
 }
 
-/** U2: what publishing will schedule, what stops it, and what it makes public. */
+/** U2: what publishing will schedule, what stops it, what it makes public and how many people it tells. */
 export async function reviewOf(plan: Plan, actor: Actor): Promise<Review> {
   const drafts = await withWarnings(plan, await draftsOf(plan), actor)
-  return { version: plan.version, count: drafts.length, drafts, productions: await productionsOf(plan, drafts) }
+  const told = { people: await peopleToTell([...new Set(drafts.map(d => d.entryId))]), manual: await useSetting('programme-planning.notices.send') === 'manual' }
+  return { version: plan.version, count: drafts.length, drafts, productions: await productionsOf(plan, drafts), told }
 }
 
 async function described() {

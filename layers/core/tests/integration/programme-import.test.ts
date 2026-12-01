@@ -55,7 +55,7 @@ afterEach(async () => {
 
 const sheet = (rows: string[][]) => csv([['Reference', 'Title', 'Date', 'Start', 'End', 'Room', 'People'].join(','), ...rows.map(r => r.join(','))])
 const start = (body: object) => req('POST', '/api/core/imports', { kind: 'spreadsheet', seasonId, collectionId: null, ...body })
-async function applied(id: string, counts: { new: number, updated: number }) {
+async function applied(id: string, counts: { new: number, updated: number, confirmNone?: boolean }) {
   const r = await req('POST', `/api/core/imports/${id}/apply`, counts)
   expect(r.status).toBe(200)
   await deliver()
@@ -83,6 +83,19 @@ describe('import-all-draft', () => {
     expect((await datesOf(r.body.id))[0]!.starts_at).toBe(Date.parse('2031-05-01T18:30:00Z'))
     const credits = await rows<{ credited_name: string, role: string }>('SELECT credited_name, role FROM core_production_credits WHERE production_id = ? ORDER BY credited_name', made[0]!.id)
     expect(credits).toEqual([{ credited_name: 'Ada Lovelace', role: 'Performer' }, { credited_name: 'Alan Turing', role: 'Performer' }])
+  })
+
+  it('marks what it makes as having no effects or warnings only when the person says so on applying (ruling R3)', async () => {
+    const plain = await start({ file: sheet([[`p${n}`, 'Plain', '2031-05-01', '19:30', '22:00', room, '']]) })
+    await applied(plain.body.id, { new: 1, updated: 0 })
+    expect(await rows('SELECT effects_confirmed_none AS e, advisories_confirmed_none AS a FROM core_productions WHERE import_id = ?', plain.body.id)).toEqual([{ e: 0, a: 0 }])
+
+    const said = await start({ file: sheet([[`s${n}`, 'Said', '2031-05-02', '19:30', '22:00', room, ''], [`t${n}`, 'Told', '2031-05-03', '19:30', '22:00', room, '']]) })
+    await applied(said.body.id, { new: 2, updated: 0, confirmNone: true })
+    expect(await rows('SELECT effects_confirmed_none AS e, advisories_confirmed_none AS a, state FROM core_productions WHERE import_id = ?', said.body.id)).toEqual([{ e: 1, a: 1, state: 'draft' }, { e: 1, a: 1, state: 'draft' }])
+    const [audit] = await rows<{ actor_account_id: string, detail: string }>("SELECT actor_account_id, detail FROM core_audit WHERE record_id = ? AND detail LIKE '%applying%'", said.body.id)
+    expect(JSON.parse(audit!.detail)).toMatchObject({ confirmNone: true })
+    expect(audit!.actor_account_id).toBeTruthy()
   })
 
   it('refuses to apply while a room is unmapped, or when the counts confirmed are no longer the preview\'s', async () => {

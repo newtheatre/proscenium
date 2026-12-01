@@ -56,12 +56,33 @@ export async function isOutgoing(actor: Actor, pack: PackRow): Promise<boolean> 
   return await same(actor, pack.outgoingId) && await today() <= await graceEnds(pack)
 }
 
-/** H4: a term of the post that starts in the year the pack hands over into, held by this person. */
+/** A term that holds office now or later: not recorded in error, and not ended before `?today`. */
+const LIVE = (today: string) => `(e.reason IS NULL OR e.reason <> 'recorded-in-error') AND coalesce(${LAST_DAY}, '9999-12-31') >= max(t.starts_on, ${today})`
+
+/**
+ * H4, G2, G3: the post's next live terms, the first to start within the year the pack hands over
+ * into, as SQL over `t` and `e` given the post, that year's first day and today.
+ */
+export const nextTerms = (post: string, from: string, on: string) => `FROM governance_terms t LEFT JOIN governance_term_ends e ON e.term_id = t.id WHERE t.post_id = ${post} AND ${LIVE(on)}
+  AND t.starts_on = (SELECT min(t.starts_on) FROM governance_terms t LEFT JOIN governance_term_ends e ON e.term_id = t.id
+    WHERE t.post_id = ${post} AND t.starts_on >= ${from} AND t.starts_on < date(${from}, '+1 year') AND ${LIVE(on)})`
+const NEXT_TERMS = nextTerms('?1', '?2', '?3')
+
+/** The holder to tell or name (G2): the pack's incoming term while it is a next live one, else another that is. */
+export async function incomingHolder(pack: Pick<PackRow, 'postId' | 'yearFrom' | 'incomingTermId'>): Promise<string | null> {
+  const row = await first<{ id: string }>(`SELECT t.account_id AS id ${NEXT_TERMS} ORDER BY t.id = ?4 DESC, t.id LIMIT 1`, pack.postId, pack.yearFrom, await today(), pack.incomingTermId)
+  return row?.id ?? null
+}
+
+/** Whether a term is one of the post's next live terms for the pack (G3). */
+export async function isNextTerm(pack: Pick<PackRow, 'postId' | 'yearFrom'>, termId: string | null): Promise<boolean> {
+  return !!termId && !!await first(`SELECT 1 ${NEXT_TERMS} AND t.id = ?4`, pack.postId, pack.yearFrom, await today(), termId)
+}
+
+/** H4: this person's term among the post's next live terms, if they hold one. */
 export async function incomingTermOf(actor: Actor, pack: Pick<PackRow, 'postId' | 'yearFrom'>): Promise<string | null> {
   if (actor.kind !== 'person' || !actor.accountId) return null
-  const row = await first<{ id: string }>(`SELECT t.id FROM governance_terms t LEFT JOIN governance_term_ends e ON e.term_id = t.id
-    WHERE t.post_id = ?1 AND t.starts_on >= ?2 AND coalesce(${LAST_DAY}, '9999-12-31') >= t.starts_on AND t.account_id IN (${accountScopeSql('?3')})
-    ORDER BY t.starts_on LIMIT 1`, pack.postId, pack.yearFrom, actor.accountId)
+  const row = await first<{ id: string }>(`SELECT t.id ${NEXT_TERMS} AND t.account_id IN (${accountScopeSql('?4')}) LIMIT 1`, pack.postId, pack.yearFrom, await today(), actor.accountId)
   return row?.id ?? null
 }
 

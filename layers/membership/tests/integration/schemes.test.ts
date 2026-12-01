@@ -98,6 +98,17 @@ describe('holding a scheme', () => {
     expect(JSON.parse(welcomes[0]!.payload)).toMatchObject({ scheme: 'Student member', until: 'It runs until 16 November 2029.' })
   })
 
+  it('makes one membership when two joins arrive at once, refusing the other on the insert (J4)', async () => {
+    const id = await scheme({ key: 'race', name: 'Race member' }, [12])
+    await req('POST', `/api/membership/schemes/${id}/state`, { to: 'open' })
+    const racer = person([])
+    const { options } = (await req('GET', `/api/membership/schemes/${id}`)).body
+    const both = await Promise.all([1, 2].map(() => req('POST', `/api/membership/schemes/${id}/join`, { lengthOptionId: options[0].id }, racer)))
+    expect(both.map(r => r.status).sort()).toEqual([200, 409])
+    expect(both.find(r => r.status === 409)!.body.code).toBe('membership.join.already-held')
+    expect(await rows("SELECT id FROM membership_memberships WHERE account_id = ? AND scheme_id = ? AND state = 'active'", racer.accountId, id)).toHaveLength(1)
+  })
+
   it('restates the lengths when the rule changes between months and scheme years, and refuses what cannot be', async () => {
     const id = await scheme({}, [12, 36])
     const fixed = await req('PATCH', `/api/membership/schemes/${id}`, { lengthRule: 'fixed', fixedEndMonth: 7, fixedEndDay: 31 })

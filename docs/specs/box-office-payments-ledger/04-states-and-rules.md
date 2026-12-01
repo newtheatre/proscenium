@@ -418,7 +418,7 @@ Positive is a debit, negative a credit. Account keys are `<module>.<key>`, decla
 
 - Every posting carries an idempotency key built from its source (`box-office:order:<id>:paid`), so replaying a batch cannot post twice.
 - Ticket income is always deferred until the performance takes place (Matt, question 4). It is one fixed rule with one trigger, the daily task; no event posts it. Advance sales for a show that is later cancelled are therefore never reported as income.
-- A correction is a new posting that reverses the old one (`reverses_id`) and, if needed, a second that states the right figures. Nothing is edited.
+- A correction is a new posting that reverses the old one (`reverses_id`); if the figures were wrong, the module that owns them posts them again through its own flow. A reversal is never itself reversed (`finance.posting.is-reversal`). Nothing is edited.
 
 ## Closing a period
 

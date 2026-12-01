@@ -13,6 +13,7 @@ import { guestIssuer } from './guests'
 import catalogue from '../i18n/en-GB.json'
 import type { Engagement } from './engagements'
 import { depositDue } from './deposits'
+import { history as writeHistory, type HistoryRow } from './history'
 
 const say = wordsFrom(catalogue)
 
@@ -76,12 +77,8 @@ export async function requireAgreement(id: string, engagementId?: string): Promi
 /** Who is acting, in which unit, on which engagement: what every step below is given first. */
 export interface Step { unit: UnitOfWork, actor: Actor, engagement: Engagement }
 
-function history(unit: UnitOfWork, actor: Actor, row: { engagementId: string, kind: string, from?: string | null, to?: string | null, agreementId: string }) {
-  const at = nowMs()
-  unit.add({
-    sql: 'INSERT INTO companies_engagement_events (id, engagement_id, kind, from_state, to_state, detail, actor_id, at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    params: [newId('cpev'), row.engagementId, row.kind, row.from ?? null, row.to ?? null, JSON.stringify({ agreementId: row.agreementId }), actor.accountId ?? null, at, at],
-  })
+function history(unit: UnitOfWork, actor: Actor, { agreementId, ...row }: HistoryRow & { agreementId: string }) {
+  writeHistory(unit, actor, { ...row, detail: { agreementId } })
 }
 
 /** Moves the engagement when its state is the one given; otherwise leaves it (renegotiating a confirmed engagement does not move it). */

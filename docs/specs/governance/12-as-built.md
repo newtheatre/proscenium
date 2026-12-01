@@ -270,8 +270,16 @@ post's terms in the year handed over, by dates and capacity. The incoming holder
 (`governance.handover-ready`) if their term is recorded; otherwise the listener on
 `governance.term.started` records them as incoming and tells them then.
 
-**Received.** `POST .../receive` is refused to anyone but the holder of a term of the post starting in
-the pack's year, and tells the outgoing holder (`governance.handover-received`). `governance.handing-over`
+**Who is incoming** (corrected 1 December 2026, G2 and G3). The incoming holder is the holder of the
+post's next live term: the first to start within the year the pack hands over into, leaving out a
+term recorded in error or one that has already ended. Telling them, the listener, the pack's
+"incoming" name, Your posts and the home card's count all use that one rule (`nextTerms` in
+`handover/packs.ts`), so someone whose term was recorded in error, or who holds a term a year or
+more further off, is neither told nor let in. A term the listener recorded as incoming gives way if
+it stops being live.
+
+**Received.** `POST .../receive` is refused to anyone but the holder of the post's next live term,
+records that term on the pack, and tells the outgoing holder (`governance.handover-received`). `governance.handing-over`
 ends `governance.handover.grace` (1 month) after the outgoing term's last day; the task then makes any
 pack still open ready, so the incoming holder still gets it.
 
