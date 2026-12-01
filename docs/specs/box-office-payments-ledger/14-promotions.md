@@ -30,6 +30,15 @@ writes the saving on its own lines. A pass sold for less is held at what was pai
 owes on a reservation, and what tickets it covers can credit, is the lower amount. The last use of a limited promotion or code is given once,
 however many sales ask for it at the same moment.
 
+## Shown before checkout
+
+On Choose tickets, an automatic offer the visitor may have shows on each price it brings down: the
+new price, the list price struck through, and the offer's label underneath. Each ticket is priced as
+if it were alone, so an offer on the whole sale (a multi-buy, an amount off over a smallest spend)
+shows only once tickets are held. An offer that is used up, out of its hours or not for this visitor
+is not shown. A typed code shows its prices the same way. The total on the button takes each saving
+off the dearest tickets first, as far as its limit for one sale goes, as checkout will.
+
 ## Who may have it
 
 | Setting | What it does |

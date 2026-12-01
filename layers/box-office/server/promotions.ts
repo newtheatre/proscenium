@@ -42,6 +42,27 @@ export async function priceTickets(performanceId: string, lines: readonly { band
   return pricedTickets(lines, await priceSale({ channel, preview, buyer, codes: typed ? [typed] : [], items }), passes.length)
 }
 
+/** What an automatic offer brings a ticket to before checkout, under its label and its limit for one order. */
+export interface TicketOffer { amountMinor: number, label: string, most: number | null }
+
+/**
+ * The automatic offers the visitor would get on each price, each ticket as if alone, by `bandId ticketTypeId`.
+ * A whole-sale offer (a multi-buy, an amount off the sale) shows only at checkout. Reads only.
+ */
+export async function offersOn(performanceId: string, prices: readonly { bandId: string, ticketTypeId: string, amountMinor: number }[]): Promise<Map<string, TicketOffer>> {
+  const each = prices.filter(p => p.amountMinor > 0)
+  if (!each.length) return new Map()
+  const { discounts, priced } = await priceTickets(performanceId, each, { channel: 'online', preview: true })
+  const applied = new Map(priced.applied.map(a => [a.promotionId, a]))
+  const out = new Map<string, TicketOffer>()
+  each.forEach((p, i) => {
+    const best = priced.savings.filter(s => s.key === String(i)).sort((a, b) => b.minor - a.minor)[0]
+    const offer = best && applied.get(best.promotionId)
+    if (offer && discounts[i]! > 0) out.set(`${p.bandId} ${p.ticketTypeId}`, { amountMinor: p.amountMinor - discounts[i]!, label: offer.label, most: offer.maxPerSale })
+  })
+  return out
+}
+
 /** Passes sold, as items to price after the tickets, keyed `pass:<place>`. */
 export const passItems = (passes: readonly PassToPrice[]): PricingItem[] => passes.map((p, i) => ({
   key: `pass:${i}`, kind: PASS_KIND, listMinor: p.listMinor, quantity: 1, reduced: p.reduced, facts: { passTypeId: p.passTypeId, passPriceId: p.passPriceId },

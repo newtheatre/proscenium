@@ -960,7 +960,7 @@
   "box-office.tickets.section.seats": "Seats in {name}",
   "box-office.tickets.section.seats-placeholder": "Rest of the house",
   "box-office.tickets.section.remove": "Remove {name}",
-  "box-office.book.type-with-code": "{type}, {price} (was {was})",
+  "box-office.book.was": "was",
   "box-office.book.promo.label": "Promo code",
   "box-office.book.promo.apply": "Apply",
   "box-office.book.promo.remove": "Remove code",

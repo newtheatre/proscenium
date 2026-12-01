@@ -12,9 +12,10 @@ import createPost from '../../server/api/promotions/index.post'
 import updatePut from '../../server/api/promotions/[id].put'
 import activePost from '../../server/api/promotions/[id]/active.post'
 import promoGet from '../../../box-office/server/api/box-office/book/performances/[id]/promo.get'
+import bookGet from '../../../box-office/server/api/box-office/book/performances/[id].get'
 import { basketByToken, createBasket } from '../../../box-office/server/baskets'
 import { expireBasket } from '../../../box-office/server/release'
-import { house, NOV_16, ready, type House } from '../../../box-office/tests/integration/stage'
+import { house, NOV_16, publish, ready, type House } from '../../../box-office/tests/integration/stage'
 
 const handle = server({
   'GET /api/promotions': listGet,
@@ -22,6 +23,7 @@ const handle = server({
   'PUT /api/promotions/:id': updatePut,
   'POST /api/promotions/:id/active': activePost,
   'GET /api/box-office/book/performances/:id/promo': promoGet,
+  'GET /api/box-office/book/performances/:id': bookGet,
 })
 const staff = person(['promotions.promotion.manage'])
 let keys = 0
@@ -250,6 +252,51 @@ describe('who may have it', () => {
     const both = await Promise.all([hold(h, p.code, 1, 0, buyer), hold(h, p.code, 1, 0, buyer)])
     expect(both.filter(r => r.ok)).toHaveLength(1)
     expect(both.find(r => !r.ok)).toMatchObject({ code: 'promotions.code.per-person' })
+  })
+})
+
+describe('an automatic offer before checkout', () => {
+  type Offered = { ticketTypeId: string, amountMinor: number, offer?: { amountMinor: number, label: string, most: number | null } }
+  const offered = async (on: House, actor?: ReturnType<typeof person>) => {
+    const page = await call(handle, 'GET', `/api/box-office/book/performances/${on.performanceId}`, { actor })
+    const shown = await page.json() as { bands: { types: Offered[] }[] }
+    expect(page.status, JSON.stringify(shown)).toBe(200)
+    return (typeId: string) => shown.bands[0]!.types.find(t => t.ticketTypeId === typeId)!
+  }
+  const onSale = async () => {
+    const made = await house(10)
+    expect((await publish(made)).status).toBe(200)
+    return made
+  }
+
+  it('shows on Choose tickets at its price, under its label, on the tickets it is for', async () => {
+    const other = await onSale()
+    const p = await promotion({ label: 'Early bird', maxPerSale: 4, targets: [{ role: 'applies', kind: TICKETS, scope: { productionId: other.productionId, ticketTypeId: other.fullId } }] }, true)
+    const type = await offered(other)
+    expect(type(other.fullId)).toMatchObject({ amountMinor: 1200, offer: { amountMinor: 1080, label: 'Early bird', most: 4 } })
+    expect(type(other.concessionId).offer).toBeUndefined()
+    // Elsewhere it is not shown, and once it is switched off it is not shown here either.
+    const elsewhere = await onSale()
+    expect((await offered(elsewhere))(elsewhere.fullId).offer).toBeUndefined()
+    await api('POST', `/api/promotions/${p.id}/active`, { active: false })
+    expect((await offered(other))(other.fullId).offer).toBeUndefined()
+  })
+
+  it('is shown only to those who may have it, and not once it is used up', async () => {
+    await setModule('seats', true)
+    const other = await onSale()
+    await promotion({ label: 'Members save', requirementRefs: ['seats:member'], targets: [{ role: 'applies', kind: TICKETS, scope: { productionId: other.productionId } }] }, true)
+    const member = person([])
+    members.add(member.accountId!)
+    expect((await offered(other))(other.fullId).offer).toBeUndefined()
+    expect((await offered(other, person([])))(other.fullId).offer).toBeUndefined()
+    expect((await offered(other, member))(other.fullId).offer).toMatchObject({ amountMinor: 1080, label: 'Members save' })
+
+    const last = await onSale()
+    await promotion({ label: 'First one', maxUses: 1, targets: [{ role: 'applies', kind: TICKETS, scope: { productionId: last.productionId } }] }, true)
+    expect((await offered(last))(last.fullId).offer).toMatchObject({ amountMinor: 1080 })
+    expect(total(await hold(last, undefined, 1))).toBe(1080)
+    expect((await offered(last))(last.fullId).offer).toBeUndefined()
   })
 })
 

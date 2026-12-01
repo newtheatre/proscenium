@@ -12,8 +12,9 @@ import type { ButtonProps } from '@nuxt/ui'
 import type { ChosenPass } from '~~/layers/box-office/app/components/BoxOfficePassBox.vue'
 import type { BoughtPass, PassOnSale } from '~~/layers/box-office/app/components/BoxOfficePassOffer.vue'
 import type { PassSwap } from '~~/layers/box-office/app/components/BoxOfficePassSwap.vue'
+import type { PricedTicket } from '~~/layers/box-office/app/utils/offers'
 
-interface TicketType { ticketTypeId: string, name: string, kind: string, proofNote: string | null, needsPaidTicket: boolean, amountMinor: number, most?: number, own?: number, unmet?: string, unmetHelp?: string, remedy?: { label: string, to: string }, reference?: { label: string, field?: string, noun?: string, shape: string } }
+interface TicketType { ticketTypeId: string, name: string, kind: string, proofNote: string | null, needsPaidTicket: boolean, amountMinor: number, offer?: { amountMinor: number, label: string, most: number | null }, most?: number, own?: number, unmet?: string, unmetHelp?: string, remedy?: { label: string, to: string }, reference?: { label: string, field?: string, noun?: string, shape: string } }
 interface Seats { state: 'available' | 'limited' | 'sold-out', seatsLeft?: number, sellingFast?: true }
 interface Page {
   performance: { id: string, startsAt: number, venue: string, state: string, latecomers?: string }
@@ -123,13 +124,13 @@ function dropCode() {
   promoInput.value = ''
   promoRefusal.value = null
 }
-// The saving, as the server will work it out: the dearest eligible tickets first, up to the code's limit for one order.
-const totalMinor = computed(() => {
-  const each = asked.value.lines.flatMap(c => Array.from({ length: c.quantity }, () => ({ full: c.type.amountMinor, with: promoPrice(c.band.bandId, c.type.ticketTypeId) })))
-  const eligible = each.filter(e => e.with !== undefined).sort((a, b) => b.full - a.full).slice(0, promo.value?.maxPerOrder ?? Infinity)
-  const saving = eligible.reduce((sum, e) => sum + e.full - e.with!, 0)
-  return each.reduce((sum, e) => sum + e.full, 0) - saving
-})
+// What a ticket comes to with the code typed, or else with an automatic offer, and that saving's limit for one order.
+function savingOn(bandId: string, type: TicketType): Omit<PricedTicket, 'full'> {
+  const coded = promoPrice(bandId, type.ticketTypeId)
+  if (coded !== undefined) return { with: coded, by: promo.value!.code, most: promo.value!.maxPerOrder }
+  return type.offer ? { with: type.offer.amountMinor, by: type.offer.label, most: type.offer.most } : {}
+}
+const totalMinor = computed(() => estimatedTotal(asked.value.lines.flatMap(c => Array.from({ length: c.quantity }, () => ({ full: c.type.amountMinor, ...savingOn(c.band.bandId, c.type) })))))
 const currency = computed(() => data.value?.currency ?? undefined)
 // The pass and promo code boxes open by themselves for somebody who already has one in play.
 const extrasOpen = ref(passes.value.length > 0 || (data.value?.passes.mine.length ?? 0) > 0)
@@ -163,12 +164,14 @@ const helpLink = (help: string) => `${help}${help.includes('?') ? '&' : '?'}next
 // With one type to book there is no need to name it.
 function labelOf(band: Page['bands'][number], type: TicketType): string {
   const only = groupsOf(band).own.length === 1 && !type.unmet
-  const promoted = promoPrice(band.bandId, type.ticketTypeId)
-  if (promoted !== undefined) return t('box-office.book.type-with-code', { type: only ? t('box-office.book.tickets') : type.name, price: price(promoted), was: price(type.amountMinor) })
-  return only ? t('box-office.book.only-type', { price: price(type.amountMinor) }) : t('box-office.book.type', { type: type.name, price: price(type.amountMinor) })
+  const amount = savingOn(band.bandId, type).with ?? type.amountMinor
+  return only ? t('box-office.book.only-type', { price: price(amount) }) : t('box-office.book.type', { type: type.name, price: price(amount) })
 }
+// An automatic offer is named under the price it brings; a code's saving is named by the code box.
+const offerNote = (band: Page['bands'][number], type: TicketType) => (type.offer && promoPrice(band.bandId, type.ticketTypeId) === undefined ? type.offer.label : '')
 // What a row says under its name: how to qualify or what to bring, and the limit once it is reached.
 const noteOf = (band: Page['bands'][number], type: TicketType) => [
+  offerNote(band, type),
   typing(type) ? type.reference!.label : (type.proofNote ?? (type.needsPaidTicket ? t('box-office.book.needs-paid') : '')),
   atMost(band.bandId, type) ? t('box-office.book.most', { count: type.most! }) : '',
   forFriends(type) && (counts.value[keyOf(band.bandId, type.ticketTypeId)] ?? 0) >= Math.max(type.own!, 1) ? friendsNote(type) : '',
@@ -464,6 +467,13 @@ async function hold() {
                 size="lg"
                 :ui="{ root: 'items-center gap-4', wrapper: 'min-w-0', container: 'w-36 shrink-0' }"
               >
+                <template #label>
+                  {{ labelOf(band, type) }}
+                  <s
+                    v-if="savingOn(band.bandId, type).with !== undefined"
+                    class="ms-1 font-normal text-muted"
+                  ><span class="sr-only">{{ t('box-office.book.was') }} </span>{{ price(type.amountMinor) }}</s>
+                </template>
                 <FieldNumber
                   v-model="counts[keyOf(band.bandId, type.ticketTypeId)]"
                   :min="0"
