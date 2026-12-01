@@ -150,6 +150,8 @@
   "core.settings.grants.allow-no-expiry.help": "When this is off, every role given must have an end date, except Owner.",
   "core.settings.grants.expiry-warning.label": "Warn before a role ends",
   "core.settings.grants.expiry-warning.help": "How far ahead the holder, and whoever can renew the role, are told that it is about to end.",
+  "core.settings.grants.handover-before.label": "Hand over roles from",
+  "core.settings.grants.handover-before.help": "A role that ends with the committee can never be given to run past the committee's end. From this long before that end, it can be given to run on to the next committee's end instead, so the new committee can have their roles before the old one leaves.",
   "core.settings.members-area.enabled.label": "Members' area",
   "core.settings.members-area.enabled.help": "Whether the members' area exists at all. When it is off nobody sees a link to it.",
   "core.settings.members-area.name.label": "What you call the members' area",
