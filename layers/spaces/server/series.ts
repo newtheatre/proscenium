@@ -122,12 +122,12 @@ export async function ownSeries(actor: Actor, series: SeriesRow): Promise<boolea
 }
 
 /** Closes a set of dates in one guarded update, with their history rows, audit entries and events. */
-export function closeDates(unit: UnitView, rows: readonly { id: string, bookable_id: string }[], move: { was: 'confirmed' | 'requested', to: 'cancelled' | 'withdrawn', reason: string, actor: string | null, at: number }): void {
+export function closeDates(unit: UnitView, rows: readonly { id: string, bookable_id: string }[], move: { was: 'confirmed' | 'requested', to: 'cancelled' | 'withdrawn', reason: string, actor: string | null, at: number, note?: string | null }): void {
   if (!rows.length) return
   const ids = JSON.stringify(rows.map(r => r.id))
   unit.add(sql`UPDATE spaces_bookings SET state = ${move.to}, closed_reason = ${move.reason}, updated_at = ${move.at} WHERE id IN (SELECT value FROM json_each(${ids})) AND state = ${move.was} AND starts_at > ${move.at}`)
     .expect(rows.length, { code: 'spaces.series.moved', reason: 'A date of the series changed just now.', remedy: 'Reload it.' })
-  unit.insertSet(bookingEvents, rows.map(r => ({ bookingId: r.id, kind: move.to, actor: move.actor, at: move.at })))
+  unit.insertSet(bookingEvents, rows.map(r => ({ bookingId: r.id, kind: move.to, actor: move.actor, at: move.at, note: move.note ?? null })))
   auditBookings(unit, rows.map(r => r.id), move.to)
   unit.announce(`spaces.booking.${move.to}`, rows.map(r => ({
     payload: { bookingId: r.id, bookableId: r.bookable_id, ...(move.to === 'cancelled' ? { reason: move.reason, late: false } : {}) },
@@ -139,22 +139,25 @@ export function closeDates(unit: UnitView, rows: readonly { id: string, bookable
  * R6 and R7: cancels the occurrences that have not started, from one of them on or all of them. A
  * request is withdrawn rather than cancelled. Cancelling all ends the series. Set-wise, as the sweep.
  */
-export async function cancelSeries(unit: UnitView, actor: Actor, id: string, fromId: string | null): Promise<{ cancelled: number }> {
+export async function cancelSeries(unit: UnitView, actor: Actor, id: string, scope: { from: string | null, note?: string | null }): Promise<{ cancelled: number, own: boolean, bookedFor: string, dates: string[] }> {
   const series = await requireSeries(id)
   const own = await ownSeries(actor, series)
+  const { from: fromId, note = null } = scope
+  if (!own && !note?.trim()) refuse('spaces.booking.note-needed', 'Say why, so the booker knows.', { status: 422 })
   const at = nowMs()
   const from = fromId ? (await first<{ starts_at: number }>('SELECT starts_at FROM spaces_bookings WHERE id = ? AND series_id = ?', fromId, id))?.starts_at : at
   if (from === undefined) refuse('spaces.series.not-in-series', 'That booking is not part of this series.', { status: 422 })
   const reason = own ? 'by-booker' : 'by-staff'
-  let n = 0
+  const closed: { id: string, starts_at: number }[] = []
   for (const [was, to] of [['confirmed', 'cancelled'], ['requested', 'withdrawn']] as const) {
-    const rows = await all<{ id: string, bookable_id: string }>('SELECT id, bookable_id FROM spaces_bookings WHERE series_id = ? AND state = ? AND starts_at > ? AND starts_at >= ? ORDER BY starts_at', id, was, at, from)
-    n += rows.length
-    closeDates(unit, rows, { was, to, reason, actor: actor.accountId ?? null, at })
+    const rows = await all<{ id: string, bookable_id: string, starts_at: number }>('SELECT id, bookable_id, starts_at FROM spaces_bookings WHERE series_id = ? AND state = ? AND starts_at > ? AND starts_at >= ? ORDER BY starts_at', id, was, at, from)
+    closed.push(...rows)
+    closeDates(unit, rows, { was, to, reason, actor: actor.accountId ?? null, at, note: note?.trim() || null })
   }
   if (!fromId || !(await first('SELECT 1 FROM spaces_bookings WHERE series_id = ? AND state IN (\'confirmed\', \'requested\') AND starts_at < ? LIMIT 1', id, from)))
     unit.add(sql`UPDATE spaces_booking_series SET state = 'ended', updated_at = ${at} WHERE id = ${id}`)
-  return { cancelled: n }
+  const dates = closed.sort((a, b) => a.starts_at - b.starts_at).map(r => r.id)
+  return { cancelled: dates.length, own, bookedFor: series.booked_for, dates }
 }
 
 /** The occurrences still waiting, refused unless the decider may decide them (A2: never their own). */
