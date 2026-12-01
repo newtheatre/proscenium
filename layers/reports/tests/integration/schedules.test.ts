@@ -1,14 +1,15 @@
 // REP-14 to REP-16: a schedule runs its report on a cadence as its owner, claims each slot once (S2),
 // skips missed slots (S3), emails headline figures to recipients checked at sending (S5, S8), and
-// pauses when its owner loses the report (S6) or after three failures (S7).
+// pauses when its owner loses the report (S6) or after three failures (S7). Erasure and merge keep them right (REP-28).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { changeSetting, createUnit, newId, setClock, type Actor } from '#kit'
+import { changeSetting, createUnit, moveAccountColumn, newId, setClock, type Actor } from '#kit'
 import { setAccessProvider } from '#kit/access'
 import { resetRateLimits } from '#kit/ratelimit'
 import makeSchedule from '../../server/api/reports/schedules/index.post'
 import listSchedules from '../../server/api/reports/schedules/index.get'
 import changeSchedule from '../../server/api/reports/schedules/[id].patch'
 import { afterScheduledRun, runDueSchedules } from '../../server/schedules'
+import { eraseAccount } from '../../../core/server/identity/erasure'
 import schedulesHealth from '../../server/contributions/core.health-check/schedules'
 import runResolver from '../../server/contributions/core.record-resolver/run'
 import definitionResolver from '../../server/contributions/core.record-resolver/definition'
@@ -218,5 +219,60 @@ describe('naming Reports\' records', () => {
     await rows("INSERT INTO reports_definitions (id, name, made_by, columns, period_rule, scope_kind, rows_by, state, created_at, updated_at) VALUES (?, 'Our own', ?, '[]', 'last-month', 'none', 'month', 'active', ?, ?)", definitionId, reader.accountId, NOV_16, NOV_16)
     expect(await inContext(() => definitionResolver.resolve(definitionId))).toEqual({ title: 'Our own', to: `/console/reports/${definitionId}` })
     expect(await inContext(() => runResolver.resolve('rpr_missing'))).toBeNull()
+  })
+})
+
+describe('erasing or merging a person (REP-28)', () => {
+  const someone = async (name: string) => {
+    const actor = person(READS)
+    known.set(actor.accountId!, actor)
+    await rows('INSERT INTO core_accounts (id, name, origin, created_at) VALUES (?, ?, \'self\', ?)', actor.accountId, name, NOV_16)
+    return actor
+  }
+
+  it('takes the person off every schedule, pauses one left with nobody to send to, and tells its owner once', async () => {
+    const owner = person([...READS, 'reports.schedule.manage'])
+    known.set(owner.accountId!, owner)
+    const leaving = await someone('Rae Leaving')
+    const alone = await make(owner, [leaving.accountId!])
+    const shared = await make(owner, [leaving.accountId!, reader.accountId!])
+    await inContext(() => eraseAccount(leaving.accountId!))
+    expect(await rows('SELECT count(*) AS n FROM reports_schedule_recipients WHERE account_id = ?', leaving.accountId)).toEqual([{ n: 0 }])
+    expect(await schedule(alone)).toMatchObject({ state: 'paused', paused_reason: 'no-recipients', next_due_at: null })
+    expect(await schedule(shared)).toMatchObject({ state: 'active', paused_reason: null })
+    expect(await sent('reports.schedule-paused', owner.accountId!)).toBe(1)
+    expect(await events('reports.schedule.paused', alone)).toBe(1)
+  })
+
+  it('pauses a schedule that finds nobody to send to with the same reason, not as if a person paused it', async () => {
+    const id = await make(manager, [manager.accountId!])
+    await rows('DELETE FROM reports_schedule_recipients WHERE schedule_id = ?', id)
+    setClock(MONDAY_23 + 60_000)
+    await tick()
+    await deliver()
+    expect(await schedule(id)).toMatchObject({ state: 'paused', paused_reason: 'no-recipients' })
+  })
+
+  it('moves a merged person to the survivor and sends to them once, even when both were on the schedule', async () => {
+    const owner = person([...READS, 'reports.schedule.manage'])
+    known.set(owner.accountId!, owner)
+    const survivor = await someone('Sam Survivor')
+    const merged = await someone('Sam Merged')
+    const id = await make(owner, [survivor.accountId!, merged.accountId!])
+    const mergeId = newId('mrg')
+    await rows('INSERT INTO core_account_merges (id, survivor_id, merged_account_id, started_by, performed_by, performed_at, undo_until) VALUES (?, ?, ?, \'staff\', ?, ?, ?)', mergeId, survivor.accountId, merged.accountId, owner.accountId, NOV_16, NOV_16 + 30 * 86_400_000)
+    await rows('UPDATE core_accounts SET merged_into_id = ? WHERE id = ?', survivor.accountId, merged.accountId)
+    await inContext(async () => {
+      const unit = createUnit()
+      moveAccountColumn(unit.view(), { mergeId, table: 'reports_schedule_recipients', column: 'account_id', survivorId: survivor.accountId!, mergedAccountId: merged.accountId! })
+      await unit.commit()
+    })
+    expect(await rows('SELECT DISTINCT account_id FROM reports_schedule_recipients WHERE schedule_id = ?', id)).toEqual([{ account_id: survivor.accountId }])
+    setClock(MONDAY_23 + 60_000)
+    await tick()
+    await deliver()
+    expect(await sent('reports.scheduled-sent', survivor.accountId!)).toBe(1)
+    const [listed] = (await send('GET', '/api/reports/schedules', owner)).body.schedules.filter((s: { id: string }) => s.id === id)
+    expect(listed.recipients).toHaveLength(1)
   })
 })

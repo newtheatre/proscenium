@@ -8,7 +8,7 @@ export const DEFINITION_KINDS = ['figures', 'people'] as const
 export const DEFINITION_STATES = ['active', 'archived'] as const
 export const RUN_STATES = ['queued', 'running', 'done', 'failed', 'expired', 'stale'] as const
 export const SCHEDULE_STATES = ['active', 'paused', 'ended'] as const
-export const PAUSE_REASONS = ['by-person', 'owner-lost-ability', 'failed-three-times', 'report-archived'] as const
+export const PAUSE_REASONS = ['by-person', 'owner-lost-ability', 'failed-three-times', 'report-archived', 'no-recipients'] as const
 const SCHEDULE_CADENCES = ['weekly', 'monthly', 'season-end', 'committee-year-end'] as const
 const SCHEDULE_PERIODS = ['scope', 'last-week', 'last-month', 'committee-year', 'last-committee-year'] as const
 
@@ -117,7 +117,7 @@ export const schedules = defineTable('reports_schedules', {
   ],
 })
 
-/** The people a schedule sends to. A merge may leave one person on a schedule twice, so a send reads them distinct. */
+/** The people a schedule sends to. A merge may leave one person on a schedule twice, so every read groups them (REP-28). */
 export const scheduleRecipients = defineTable('reports_schedule_recipients', {
   scheduleId: col.ref('reports_schedules'),
   accountId: col.account('account_id', { role: 'subject', onMerge: 'move', reason: 'A schedule sends to the person once, whichever account named them' }),

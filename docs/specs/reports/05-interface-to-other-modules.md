@@ -90,7 +90,7 @@ The ability and purpose names are proposals for those specs to confirm. Training
 | `core.notification-type` | `reports.scheduled-sent` (optional, members side, topic `reports`), `reports.schedule-paused` and `reports.recipient-skipped` to the owner, `reports.run-ready` when a person's own copy finishes |
 | `core.search-source`, `core.quick-action` | Saved reports in the palette; "New report" |
 | `core.health-check` | `reports.schedules`: warning while a schedule has failed three times or a run has been queued for over an hour |
-| `core.erasure-handler`, merge handler | Recipient rows (tab 2) |
+| `core.erasure-handler`, merge handler | Recipient rows (tab 2): erasure deletes them and pauses an emptied schedule; a merge moves them (built, REP-28) |
 | `core.privacy-record` | One line for schedule recipients |
 | `core.role-preset` | Not a point (Integration ruling R3-11): abilities join existing preset role keys through the manifest's presets role mappings (tab 6) |
 | `governance.handover-section` | `reports.pinned`: for a post and committee year, runs each pinned report and returns `{ kind: 'figures' }` blocks of its totals and a `links` block to each report. Declared by Governance with `render({ postId, committeeYear })`; Governance snapshots it when the pack is marked ready |
