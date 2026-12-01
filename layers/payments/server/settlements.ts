@@ -11,7 +11,7 @@ export async function settlements(): Promise<Map<string, Settlement>> {
   for (const c of await usePoint<Settlement>('payments.settlement')) {
     if (out.has(c.module)) throw new Error(`${c.module} contributes to payments.settlement twice; a module has one handler for all its parts`)
     const as = <T>(fn: () => T): T => runInContext({ ...useContext(), module: c.module }, fn)
-    const { settle, refunded, release, describe, receiptLink, kept } = c.value
+    const { settle, refunded, release, describe, receiptLink, kept, payer } = c.value
     out.set(c.module, {
       settle: (unit, part) => as(() => settle(unit, part)),
       refunded: (unit, part, refund) => as(() => refunded(unit, part, refund)),
@@ -19,6 +19,7 @@ export async function settlements(): Promise<Map<string, Settlement>> {
       describe: describe && (record => as(() => describe(record))),
       receiptLink: receiptLink && ((unit, part, person) => as(() => receiptLink(unit, part, person))),
       kept: kept && ((unit, part) => as(() => kept(unit, part))),
+      payer: payer && (record => as(() => payer(record))),
     })
   }
   return out

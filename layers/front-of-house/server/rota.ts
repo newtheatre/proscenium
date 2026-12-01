@@ -16,9 +16,9 @@ const live = LIVE_STATES.map(s => `'${s}'`).join(', ')
 
 export function updateDuty(unit: UnitView, id: string, input: DutyInput): void {
   unit.add({
-    sql: `UPDATE front_of_house_duties SET name = ?, description = ?, is_lead = ?, call_before_minutes = ?, stay_after_minutes = ?, requirements = ?, sort_order = ?, updated_at = ?
+    sql: `UPDATE front_of_house_duties SET name = ?, description = ?, is_lead = ?, sells_alcohol = ?, call_before_minutes = ?, stay_after_minutes = ?, requirements = ?, sort_order = ?, updated_at = ?
       WHERE id = ? AND archived_at IS NULL AND NOT EXISTS (SELECT 1 FROM front_of_house_duties WHERE name = ? AND archived_at IS NULL AND id <> ?)`,
-    params: [input.name, input.description ?? null, input.isLead ? 1 : 0, input.callBeforeMinutes, input.stayAfterMinutes, JSON.stringify(input.requirements ?? []), input.sortOrder ?? 0, nowMs(), id, input.name, id],
+    params: [input.name, input.description ?? null, input.isLead ? 1 : 0, input.sellsAlcohol ? 1 : 0, input.callBeforeMinutes, input.stayAfterMinutes, JSON.stringify(input.requirements ?? []), input.sortOrder ?? 0, nowMs(), id, input.name, id],
   }).expect(1, { code: 'front-of-house.duty-name-taken', reason: 'There is already a duty with that name, or this one is archived.' })
   unit.audit({ action: 'update', record: ['front-of-house.duty', id] })
 }

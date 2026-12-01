@@ -220,6 +220,19 @@ export default defineModule({
         },
       },
     }, {
+      // A refund that succeeded, to whoever paid (the owner's payer, else the till receipt's person).
+      id: 'payments.refund-sent',
+      category: 'transactional' as const,
+      side: 'audience' as const,
+      channels: ['email' as const, 'inbox' as const],
+      variables: { amount: 'text' as const, what: 'text' as const, how: 'text' as const },
+      wording: {
+        'en-GB': {
+          subject: 'Your refund from {{ theatre }}',
+          body: 'We have refunded **{{ amount }}** of {{ what }}, {{ how }}.',
+        },
+      },
+    }, {
       id: 'payments.till-receipt-link',
       category: 'transactional' as const,
       side: 'audience' as const,

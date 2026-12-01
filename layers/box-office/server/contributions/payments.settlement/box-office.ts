@@ -109,6 +109,14 @@ const handler = {
     if (!order) return null
     return { reference: order.reference, buyer: order.account_id ? await accountLabel(order.account_id) : null, to: `/console/box-office/orders/${order.id}` }
   },
+
+  // The buyer, at the address they booked with when signed out; nobody for a desk sale with no buyer.
+  async payer(record: string) {
+    const orderId = isExchangeRecord(record) ? await exchangeOrder(record) : record
+    const order = await first<{ account_id: string | null, booked_with: string | null }>('SELECT account_id, booked_with FROM box_office_orders WHERE id = ?', orderId)
+    if (order?.account_id) return { accountId: order.account_id, address: order.booked_with ?? undefined }
+    return order?.booked_with ? { address: order.booked_with } : null
+  },
 } satisfies Settlement
 
 export default handler

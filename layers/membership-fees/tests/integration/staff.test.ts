@@ -110,5 +110,8 @@ describe('refunding a fee', () => {
     expect(await rows('SELECT state, refunded_minor FROM membership_fees_charges WHERE id = ?', chargeId)).toEqual([{ state: 'refunded', refunded_minor: 1000 }])
     expect(await income()).toBe(before + 1000)
     expect(await rows('SELECT state, end_reason FROM membership_memberships WHERE id = ?', m)).toEqual([{ state: 'ended', end_reason: 'refunded' }])
+    // The member is told of each refund once it has gone back.
+    expect(await rows("SELECT account_id, json_extract(payload, '$.amount') AS amount FROM core_notifications WHERE type_key = 'payments.refund-sent' AND account_id = ? ORDER BY amount", who.accountId))
+      .toEqual([{ account_id: who.accountId, amount: '£4.00' }, { account_id: who.accountId, amount: '£6.00' }])
   })
 })

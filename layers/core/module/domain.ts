@@ -351,7 +351,7 @@ export const contributes = {
     // A programme import's source (C-63), kept for core.import.keep-files and never served.
     { id: 'core.programme-import', owner: 'core.import', ability: 'core.programme.import', accepts: ['csv', 'zip', 'json'], limit: 'core.files.document-limit', access: 'record', textClass: 'internal', clean: false, source: 'server' },
   ],
-  'core.erasure-handler': [{ id: 'core.files', file: 'files' }, { id: 'core.credits', file: 'credits' }],
+  'core.erasure-handler': [{ id: 'core.files', file: 'files' }, { id: 'core.credits', file: 'credits' }, { id: 'core.tokens', file: 'tokens' }, { id: 'core.mentions', file: 'mentions' }],
   // A person told their credit is linked (question 5). Optional, so they can switch it off.
   'core.notification-topic': [{ id: 'core.credits', side: 'members' as const, order: 50 }],
   'core.notification-type': [{

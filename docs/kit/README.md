@@ -990,6 +990,16 @@ in the specification's "As built" list; this guide is the reference from here on
   record. `insertSet` has no conflict clause: a caller that must skip rows already written (a
   notification's dedupe key) reads them before building the unit and guards the set with
   `expect(n)` (U2, U4), so a duplicate written meanwhile rolls the unit back and the job retries.
+- The erasure scan runs after every integration test file (`tests/integration/erasure-scan.ts`):
+  for each person the file erased, no column of any registry table may still hold their name (six
+  letters or more) or one of their addresses, unless the column is declared `retain` or
+  `col.public` (a printed credit stays), or a live account still uses the same name or address. A
+  finding fails the file and names `table.column`. An erasure the registry cannot express, such as a
+  row that holds an address but no account, is a `core.erasure-handler` contribution; core's own
+  delete sign-in links by address. Another person's inbox message or notification that names the
+  person erased (such as an approver's "claim to approve") keeps its words with each whole-word
+  mention of the name or an address replaced by "a former member" (`core.mentions`; see "Mentions of
+  a person erased" in the decisions).
 - The soft-dependency run (foundations M3), `bun run test:soft-dependencies [module]`, nightly in
   CI: for each module and each module in its `uses`, the module's integration files that name that
   module run again with it kept off (`TEST_MODULES_OFF`; a trigger in the test database turns it
@@ -997,7 +1007,6 @@ in the specification's "As built" list; this guide is the reference from here on
   through the other module, skips itself with `it.skipIf(keptOff('<module>'))` from
   `tests/integration/helpers`; anything else that fails means the module breaks without its soft
   dependency, and the module is fixed.
-- Not yet checked by `bun run check`: the erasure scan, which needs the modules it checks.
 
 ### Content warnings, staging effects and age
 

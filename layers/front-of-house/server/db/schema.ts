@@ -21,6 +21,8 @@ export const duties = defineTable('front_of_house_duties', {
   description: col.internal(text('description')),
   // Holding it confers front-of-house.leading-shift.
   isLead: col.internal(integer('is_lead', { mode: 'boolean' }).notNull().default(false)),
+  // An under 18 on it is warned of on the rota (FH-58).
+  sellsAlcohol: col.internal(integer('sells_alcohol', { mode: 'boolean' }).notNull().default(false)),
   callBeforeMinutes: col.internal(integer('call_before_minutes').notNull()),
   stayAfterMinutes: col.internal(integer('stay_after_minutes').notNull()),
   // A JSON list of requirement references, checked through the kit. Front of house never reads inside one.

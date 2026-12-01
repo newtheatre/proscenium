@@ -169,6 +169,8 @@
   "bar.desk.price-list": "{name} prices",
   "bar.desk.price-list-not-yours": "{name} prices are restricted",
   "bar.desk.price-list-not-yours-help": "You are not allowed to sell at this list, so a sale here will be refused. Ask a bar manager, or choose another outlet.",
+  "bar.desk.under-18-seller": "Each alcohol sale needs a responsible person's approval",
+  "bar.desk.under-18-seller-help": "As you are under 18, ask a responsible person aged 18 or over, such as the bar manager, to approve each sale of alcohol before you take payment.",
   "bar.desk.search.label": "Search products",
   "bar.desk.search.results": "Found: {count}",
   "bar.desk.search.none": "No product or choice by that name.",

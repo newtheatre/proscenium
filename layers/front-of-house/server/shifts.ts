@@ -12,6 +12,7 @@ export interface Duty {
   name: string
   description: string | null
   isLead: boolean
+  sellsAlcohol: boolean
   callBeforeMinutes: number
   stayAfterMinutes: number
   requirements: string[]
@@ -19,10 +20,10 @@ export interface Duty {
   archivedAt: number | null
 }
 
-interface DutyRow { id: string, name: string, description: string | null, is_lead: number, call_before_minutes: number, stay_after_minutes: number, requirements: string, sort_order: number, archived_at: number | null }
+interface DutyRow { id: string, name: string, description: string | null, is_lead: number, sells_alcohol: number, call_before_minutes: number, stay_after_minutes: number, requirements: string, sort_order: number, archived_at: number | null }
 
 const toDuty = (r: DutyRow): Duty => ({
-  id: r.id, name: r.name, description: r.description, isLead: !!r.is_lead, callBeforeMinutes: r.call_before_minutes,
+  id: r.id, name: r.name, description: r.description, isLead: !!r.is_lead, sellsAlcohol: !!r.sells_alcohol, callBeforeMinutes: r.call_before_minutes,
   stayAfterMinutes: r.stay_after_minutes, requirements: JSON.parse(r.requirements) as string[], sortOrder: r.sort_order, archivedAt: r.archived_at,
 })
 
@@ -40,6 +41,7 @@ export interface DutyInput {
   name: string
   description?: string | null
   isLead?: boolean
+  sellsAlcohol?: boolean
   callBeforeMinutes: number
   stayAfterMinutes: number
   requirements?: string[]
@@ -50,9 +52,9 @@ export function createDuty(unit: UnitView, input: DutyInput): string {
   const id = newId('dty')
   const at = nowMs()
   unit.add({
-    sql: `INSERT INTO front_of_house_duties (id, name, description, is_lead, call_before_minutes, stay_after_minutes, requirements, sort_order, created_at, updated_at)
-      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM front_of_house_duties WHERE name = ? AND archived_at IS NULL)`,
-    params: [id, input.name, input.description ?? null, input.isLead ? 1 : 0, input.callBeforeMinutes, input.stayAfterMinutes, JSON.stringify(input.requirements ?? []), input.sortOrder ?? 0, at, at, input.name],
+    sql: `INSERT INTO front_of_house_duties (id, name, description, is_lead, sells_alcohol, call_before_minutes, stay_after_minutes, requirements, sort_order, created_at, updated_at)
+      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM front_of_house_duties WHERE name = ? AND archived_at IS NULL)`,
+    params: [id, input.name, input.description ?? null, input.isLead ? 1 : 0, input.sellsAlcohol ? 1 : 0, input.callBeforeMinutes, input.stayAfterMinutes, JSON.stringify(input.requirements ?? []), input.sortOrder ?? 0, at, at, input.name],
   }).expect(1, { code: 'front-of-house.duty-name-taken', reason: 'There is already a duty with that name.', remedy: 'Choose another name, or edit the duty that exists.' })
   unit.audit({ action: 'create', record: ['front-of-house.duty', id] })
   return id
