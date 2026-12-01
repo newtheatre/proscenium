@@ -7,10 +7,10 @@ on:
   push:
     branches: [next, main]
 
-# A pull request's newer push cancels its older run. Each push to next or main is its own group, so
-# every merge commit gets a full run: a shared group with no cancelling would still drop queued ones.
+# A pull request's newer push cancels its older run. On next or main a running run finishes, and only
+# the newest waiting one is kept: it tests every merge before it, so the queue cannot pile up.
 concurrency:
-  group: ci-${{ github.event_name == 'push' && github.sha || github.ref }}
+  group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
