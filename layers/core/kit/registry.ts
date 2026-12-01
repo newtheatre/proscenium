@@ -227,19 +227,20 @@ export function buildRegistry(entries: ModuleEntry[]): Registry {
       }
       if (decl.owner && decl.owner !== 'ignored') {
         const rec = decl.on ? r.records.get(decl.on) : undefined
-        if (!rec?.decl.owner) fail(entry, `abilities.${key}.owner`, `owner: '${decl.owner}' needs a record type that declares an owner column`)
+        if (!rec?.decl.owner && !rec?.decl.ownerVia) fail(entry, `abilities.${key}.owner`, `owner: '${decl.owner}' needs a record type that declares an owner column`)
       }
     }
     for (const [key, { decl }] of [...r.records].filter(([, a]) => a.module === m.id)) {
       if (decl.parent && !r.records.has(decl.parent)) fail(entry, `records.${key}.parent`, `"${decl.parent}" is not a record type`)
+      if (decl.ownerVia && (decl.owner || !decl.parent || !r.records.get(decl.parent)?.decl.owner)) fail(entry, `records.${key}.ownerVia`, 'ownerVia needs a parent record type with an owner column, and no owner of its own')
       if (decl.point !== undefined) {
         if (r.points.get(decl.point)?.decl.kind !== 'data') fail(entry, `records.${key}.point`, `"${decl.point}" is not a data point, whose contributions' ids would be this type's ids`)
-        if (decl.owner) fail(entry, `records.${key}.owner`, 'a record type without a table has no owner column')
+        if (decl.owner || decl.ownerVia) fail(entry, `records.${key}.owner`, 'a record type without a table has no owner column')
         continue
       }
       if (decl.table === undefined) {
         if (!Array.isArray(decl.ids) || !decl.ids.length || !decl.ids.every(i => /^[a-z][a-z0-9-]*$/.test(i))) fail(entry, `records.${key}.ids`, 'a record type without a table lists its fixed ids, kebab-case')
-        if (decl.owner) fail(entry, `records.${key}.owner`, 'a record type without a table has no owner column')
+        if (decl.owner || decl.ownerVia) fail(entry, `records.${key}.owner`, 'a record type without a table has no owner column')
         continue
       }
       const table = r.tables.get(decl.table)

@@ -386,6 +386,9 @@ the count says "at least"; when another module's cannot, no count is shown, sinc
 `uses` may name a module that is not written yet if the design has reserved its id
 (`RESERVED_MODULE_IDS` in the registry); listening to it or contributing to its points then does
 nothing. A record type may have no table and a fixed list of ids (`record({ ids: ['site'] })`). A
+record type's owner, for an ability's `owner: 'refuses'`, is a column of its table (`owner`), or
+`ownerVia`, the column holding its `parent`'s id, so the parent's owner counts: a membership fee
+is its membership's holder's. A
 fact resolver may give the accounts that hold it, `defineFact(resolve, { holders })`, read with
 `factHolders(name, record?)`; without it the fact cannot be enumerated. A fact on a record type may
 say `pin: true`: the theatre can then map it to abilities for one named record of that type (Admin >
