@@ -49,7 +49,7 @@ What the code does, area by area, where it adds to or differs from parts 1 to 11
 ## Appearance and branding (UI-24, UI-33; part 5-2 "Appearance", part 6), 23 November 2026
 
 - **Colour mode.** `server/middleware/appearance.ts` applies the starting mode before the page renders (`modeToApply` in `shared/appearance.ts`): `core.appearance.default` for a first visit, a person's own choice (the `proscenium-mode-chosen` cookie, set by the account menu) when `core.appearance.let-people-choose` is on. `middleware/appearance.global.ts` pins public pages to light when `core.appearance.public-dark` is off.
-- **Live mode is dark.** The same middleware sets dark for the live layout unless the person has chosen a mode. It does not read `core.appearance.live-dark`, so turning that setting off changes nothing; part 6 says it should keep live screens light.
+- **Live mode is dark.** The same middleware sets dark for the live layout unless the person has chosen a mode; with `core.appearance.live-dark` off it sets light instead (`liveMode` in `shared/appearance.ts`).
 - **Brand.** `app.vue` puts the brand's stylesheet in the head of every page and `BrandMark` draws the logo or the name in every header; the fonts, self-hosted, are in docs/kit/interface.md. `core.brand.*` and `core.appearance.*` are drawn on the generated page at `/admin/branding` (`BrandPreview` shows the result there). `core.appearance.default` is therefore on Branding, where part 6 puts it on Theatre.
 - **Settings built.** `core.appearance.default`, `.let-people-choose`, `.public-dark` and `.live-dark`, and `core.lists.page-size` (choice of 25, 50 or 100, group `lists`, on Advanced), all public; `useListQuery` and `readList` both read the page size.
 
