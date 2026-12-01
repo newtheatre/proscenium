@@ -10,6 +10,7 @@ import { ageCheckSettings, recordSaleCheck } from './age-checks'
 import { priceLists, pricesFor } from './catalogue'
 import { choiceGroups, groupsByProduct, pickInput, priceGroups, resolvePicks, type Picked } from './choices'
 import { ensureOpening } from './openings'
+import { sayMoney } from './money'
 import type { SoldLine, SoldPick } from './stock'
 import { ID_TYPES, saleLineChoices, saleLines } from './db/schema'
 import { requireSeller } from './sell-requirement'
@@ -186,7 +187,7 @@ export async function writeBasket(unit: UnitView, value: unknown, how: { priced?
   if (list?.restricted) await requireAbility(actor, 'bar.sale.use-restricted-price-list', ['bar.outlet', input.outletId])
   // The panel knows its lines at their prices; what the till took off them is the till's to show.
   if (listMinor !== input.expectedTotalMinor)
-    refuse('bar.sale.total-changed', `The total is ${listMinor} now, not ${input.expectedTotalMinor}.`, { status: 409, remedy: 'Check the basket and take payment again.' })
+    refuse('bar.sale.total-changed', `The total is ${await sayMoney(listMinor)} now, not ${await sayMoney(input.expectedTotalMinor)}.`, { status: 409, remedy: 'Check the basket and take payment again.' })
   const given = await newDiscounts(lines, input.clientKey)
   if (given.length) await checkDiscounts(given, input.outletId, self)
   const discounts = discountsOf(lines, how.priced)
