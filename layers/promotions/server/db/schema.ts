@@ -107,6 +107,8 @@ export const codes = defineTable('promotions_codes', {
   used: col.internal(integer('used').notNull().default(0)),
   active: col.internal(integer('active', { mode: 'boolean' }).notNull().default(true)),
   note: col.internal(text('note')),
+  // A batch of single-use codes made together, which the form's list of codes leaves alone.
+  batchId: col.internal(text('batch_id')),
   createdAt: col.createdAt(),
   updatedAt: col.updatedAt(),
 }, {
@@ -116,6 +118,7 @@ export const codes = defineTable('promotions_codes', {
   extra: t => [
     uniqueIndex('promotions_codes_code').on(t.code),
     index('promotions_codes_promotion').on(t.promotionId),
+    index('promotions_codes_batch').on(t.batchId),
     check('promotions_codes_used', sql`${t.used} >= 0 AND (${t.maxUses} IS NULL OR ${t.used} <= ${t.maxUses})`),
   ],
 })
@@ -130,6 +133,8 @@ export const redemptions = defineTable('promotions_redemptions', {
   id: col.id(),
   promotionId: col.ref('promotions_promotions'),
   codeId: col.ref('promotions_codes', { nullable: true }),
+  // The buyer, where the seller knew them: a limit per person counts their live rows.
+  accountId: col.account('account_id', { role: 'subject', nullable: true }),
   kind: col.internal(text('kind').notNull()),
   saleRef: col.internal(text('sale_ref').notNull()),
   ref: col.internal(text('ref').notNull()),
@@ -144,9 +149,10 @@ export const redemptions = defineTable('promotions_redemptions', {
 }, {
   id: 'prdm',
   realm: 'operational',
-  subject: 'none',
+  subject: { account: 'account_id', unlinked: 'staff' },
   extra: t => [
     index('promotions_redemptions_promotion').on(t.promotionId, t.state),
+    index('promotions_redemptions_account').on(t.promotionId, t.accountId, t.state),
     index('promotions_redemptions_ref').on(t.kind, t.ref),
     index('promotions_redemptions_sale').on(t.saleRef),
     check('promotions_redemptions_state', sql`${t.state} IN ('live', 'released')`),

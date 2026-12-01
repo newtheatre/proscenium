@@ -34,7 +34,7 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **Moving (I5, I6).** A move names the destination; a container takes its contents, an item inside a container cannot move alone, and an item on loan cannot move here. Moving an item to its home clears where it is now.
 - **Reading (I9).** The list holds every item of the departments the person may see, filtered on the screen by department, category, store (with everything inside it), state and "inspection due", which means due on or before today plus `inventory.inspections.remind-before`. Typing or scanning a whole tag opens the item. Replacement value, serial number and owner reach only those who may change the item; `inventory.item.export` arrives with reporting.
 - **Screens.** S1 at `/console/inventory`, S2 at `/console/inventory/items/[id]` with Details, Inspections and History tabs, and S3 at `/console/inventory/items/new` and `.../[id]/edit`, one form validated with the schema the server uses. The category list names the inspections each brings; its training needs show on the item page. Right-click on a row offers Open and Move. Print label, Report a fault and Withdraw arrive with labels (S11), faults and disposals. A label's QR code is read as the tag, or an address ending in it.
-- **Not yet:** photos and attachments. An item's own requirements are on the form since 1 December (Requirements on screen, below).
+- **Since 1 December 2026:** photos and documents are on the item page (Photos and documents, below), and an item's own requirements are on its form (Requirements on screen, below).
 
 ## Labels (S11), 24 November 2026
 
@@ -150,3 +150,13 @@ Integration tests: `layers/inventory/tests/integration/setup.test.ts` (requireme
 - **The charge.** Inventory now lists Companies in `uses` and contributes `inventory.kit-hire` to `companies.settlement-charge`: each production loan approved, out or returned with a fee is one charge line, "Kit hire from <department>" (`inventory.kit-hire.label`), on the settlement of the engagement for that production. A production has one engagement at a time (Companies' unique index allows another only once the first is cancelled), and Companies leaves off a line already on another engagement's live settlement, so the fee is charged once.
 
 Integration tests: `layers/inventory/tests/integration/hire-fees.test.ts`; the charge in `layers/companies/tests/integration/settlements.test.ts`.
+
+## Photos and documents (INV-10), 1 December 2026
+
+- **Slots.** `inventory.item-photo` (PNG, JPEG or WebP, up to `core.files.image-limit`) and `inventory.item-document` (PDF, up to `core.files.document-limit`), both owned by `inventory.item`, many to an item. Both have `access: 'record'` and are stored as personal text, because a receipt may name a person.
+- **Routes.** `POST /api/inventory/items/<id>/files?kind=photo|document&name=<file name>` (`inventory.item.edit` on the item) takes the file's bytes and stores it pending until core's check passes it; it is refused as `inventory.item.files-full` once the item holds eight photos or five documents (refused files do not count). `DELETE /api/inventory/items/<id>/files/<file id>` removes one. Each writes an audit entry on the item. The item read gains `files`, its photos and documents with their state and address.
+- **Who reads them.** Whoever holds `inventory.item.view` on the item's department reads both. A holder of `inventory.catalogue.browse` reads the photos of an active, lendable item, for the members' catalogue (S12), and never its documents.
+- **S2.** The Details tab shows Photos as a row of pictures, each opening full size, and "Manuals and receipts" as a list. An editor adds several at once with "Add photos" or "Add manuals or receipts" and removes one with its cross; a file being checked or refused says so.
+- **Not yet:** photos on the add form itself (an item needs its id first, so they are added from its page) and the first photo in the members' catalogue (S12).
+
+Integration test: `layers/inventory/tests/integration/item-files.test.ts`.

@@ -86,7 +86,7 @@ export default defineModule({
 
   records: defineRecords('fundraising', {
     fund: { table: 'fundraising_funds' },
-    campaign: { table: 'fundraising_campaigns' },
+    campaign: { table: 'fundraising_campaigns', parent: 'core.production' },
     donation: { table: 'fundraising_donations', owner: 'account_id' },
     declaration: { table: 'fundraising_declarations', owner: 'account_id' },
     claim: { table: 'fundraising_claims' },
@@ -183,6 +183,7 @@ export default defineModule({
     'invoicing.counterparty': [{ id: 'fundraising' }],
     // FR-02: a gift is its own part of a payment.
     'payments.settlement': [{ id: 'fundraising' }],
+    'payments.disbursement': [{ id: 'fundraising' }],
     'payments.checkout-extra': [{ id: 'fundraising' }],
     // The command palette's searches (spec 05).
     'core.search-source': [

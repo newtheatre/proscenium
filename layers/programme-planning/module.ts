@@ -15,9 +15,10 @@ export default defineModule({
   since: '0.1.0',
   stability: 'experimental',
   // Occupancy is the board's one read of a space's time (OC-01); person-busy its read of people's (W7).
-  requires: ['occupancy', 'person-busy'],
-  // The call (PP-08): a form in the season's slot, read through forms' points only. Companies' merges move entries (G5).
-  uses: ['forms', 'companies'],
+  // The call (PP-08) is a form in the season's slot; the board's decisions move its response through forms.
+  requires: ['occupancy', 'person-busy', 'forms'],
+  // Companies' merges move entries (G5).
+  uses: ['companies'],
 
   // Part 6. Every number is a proposed default for the workshops.
   settings: defineSettings('programme-planning', {

@@ -157,7 +157,8 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - **What make-entry writes.** Title, running time, get-in, get-out and performances wanted, each kept inside the column's bounds; rights `needed` for yes, `none-needed` for no, `unknown` unanswered; tech needs whose chosen names match a current term of `programme-planning.tech-need`, as required. The kind is `own`, for the programmer to change. A resubmission updates a candidate (C5); once the entry is decided the run ends as skipped, saying the entry is the programmer's now.
 - **Accepting (PP-10)** is the action `programme-planning.accept-entry` on the Accept move: it makes the draft production through E4 and links the run to it (`core.production`); run twice, it finds the entry accepted and does nothing more. Forms itself refuses anyone deciding their own response, and the action skips a decider who is the applicant as a second guard.
 - **Declining and withdrawing (PP-11)** are listeners: `forms.response.decided` with `declined`, and `forms.response.withdrawn`, take a candidate off the board (E5, E6; reasons `call` and `applicant`) and rub out its pencils. A decided entry is left as it is. In the templates a proposer can withdraw only while the proposal is back with them, since forms allows withdrawing in a pending or returned stage.
-- **Not yet:** entry windows, people and collections from answers (slot choices came later, below; windows and people need repeating answers, which outcome actions are not handed; people come with `entry_people`); the board's own Accept and Decline still work on a call's entry, and do not move its response.
+- **Not yet:** entry windows, people and collections from answers (slot choices came later, below; windows and people need repeating answers, which outcome actions are not handed; people come with `entry_people`).
+- **The board deciding a call's entry (1 December 2026).** Accept and Decline on a call's entry also move its response to the form's Accepted or Not this time stage, in the same unit, through forms' `decideSlotResponse`: the decision move open from where the response is now, made as the decider would make it in review. So the decider also needs `forms.response.decide` on the form (`forms.decision.not-allowed`), and a proposal back with its proposer cannot be decided until the changes come back (`forms.decision.not-open`). The proposer is told as they would be from the review. The move then runs accept-entry, which finds the entry accepted and links its run to the production, and announces the decision, which leaves a decided entry alone. Withdraw on the board leaves the response where it is.
 
 ## As built: My entries, screen 12 and PP-22 (29 November 2026)
 
@@ -209,7 +210,7 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - **On the board.** A host's block says how many of the plan's acts it holds, and its row in "Placed on this day" names them, each with "Take <act> out of the line-up" (`DELETE .../line-ups/<item>`), which removes the core item and the placement together (I-12).
 - **Going with the host.** Removing a draft host removes its acts' placement rows, and core's items go with the performance. Withdrawing an act takes it out of every line-up it was in, even a scheduled host's.
 - **Kept apart.** Line-up rows are left out of everything read one row per performance: moving and removing placements, publishing's drafts, warnings and the board's own blocks.
-- **Not yet:** dropping an entry on a block to add it (after the Season view work lands, it shares the drag code); telling an act taken out of a line-up it was told of.
+- **Not yet:** dropping an entry on a block to add it (after the Season view work lands, it shares the drag code). Telling an act taken out of a line-up it was told of followed, under N7 below.
 
 ## As built: pencils in a line-up, PP-18 (30 November 2026)
 
@@ -218,12 +219,13 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - **E4.** Accepting the candidate adds an act to each option-1 line-up pencil's host that is not cancelled, with its placement row, in the same unit; then every pencil goes. Removing a draft host rubs out the pencils in its line-up.
 
 - **By pointer.** An accepted entry dragged from the tray onto one of this plan's shows in the Day view opens the line-up dialogue with that show chosen, so the programmer confirms before it joins the end of the line-up; the show is outlined while the entry is over it. A candidate, or a placement, dropped on a show does nothing there.
-- **Not yet:** telling an act taken out of a line-up it was told of; pencilling a candidate into a line-up (`line_up_of`).
+- **Not yet:** pencilling a candidate into a line-up (`line_up_of`). Telling an act taken out of a line-up followed, under N7 below.
 
 ## As built: telling acts in a line-up, N7 (30 November 2026)
 
 - **What it says.** An act's slot in a line-up reads "Number <place> in the line-up of <host>: <time, space and venue>", the host being the performance's production. Its told facts add the place to the space, start and end, so a new place is a change it is told of, the old place beside the new.
 - **When.** Programme planning also listens for core's `core.line-up.changed`, so a line-up's changes are gathered and sent as a performance's are (N4).
+- **Taken out (1 December 2026).** An act taken out of a line-up it was already told of keeps its placement, pointing at no core item, until it is told: its line reads "No longer in the line-up: Number <place> in the line-up of <host>: ...", and sending deletes the placement. Every count of where an entry is placed (the tray, the entries list, slots, the entry page and My entries) leaves such a placement out. An act never told is taken out at once, as before. Put back before it is told, it takes the new item and keeps what it was told, so only a change is sent.
 
 ## As built: the entries list's warnings and collection filters, screen 5 (29 November 2026)
 
