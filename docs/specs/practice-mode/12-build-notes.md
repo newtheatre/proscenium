@@ -56,8 +56,10 @@ The screens PM-S1 to PM-S9 in core's app, with the browser test `tests/e2e/pract
 
 - **The card reader sheet** does not show the amount: an external call's attempt keeps no amount,
   and the till behind the sheet shows it.
-- **PM-S1** lists scenarios in one list, not grouped under the live screen each opens, and names no
-  course: it does not yet ask Training which course opens each one.
+- **PM-S1** lists scenarios in one list, not grouped under the live screen each opens. Each card
+  names the course and lesson that open it ("Opened by Box office volunteer, lesson 3"), from the
+  code point `core.practice-opener` that Training contributes; an administrator's card for a
+  scenario no course opens names none.
 - **PM-S9** is a generated settings page: the scenarios switched off are the `core.practice.scenarios-off`
   list, not a switch on each scenario.
 - **Printing** carries "Practice: not valid" at the head of the first page. Signing practice codes

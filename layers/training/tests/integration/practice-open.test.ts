@@ -1,7 +1,10 @@
-// The fact training.practice-open (TR-58, T-PM-26): practice is reached only through a course.
+// The fact training.practice-open (TR-58, T-PM-26): practice is reached only through a course, and the
+// practice list names that course (PM-12).
 import { beforeEach, describe, expect, it } from 'vitest'
 import { fact, type Actor } from '#kit'
-import { inContext, rows } from '../../../../tests/integration/helpers'
+import { practiceList } from '../../../core/server/practice/service'
+import opener from '../../server/contributions/core.practice-opener/training'
+import { inContext, rows, setModule } from '../../../../tests/integration/helpers'
 import { MANAGER, ready, req, someone } from './stage'
 
 beforeEach(ready)
@@ -20,6 +23,16 @@ async function practiceCourse(manager: Actor): Promise<{ courseId: string, stepI
   })
   expect((await req(manager, 'POST', `/api/training/courses/${made.body.courseId}/publish`, {})).status).toBe(200)
   return { courseId: made.body.courseId, stepId: saved.body.stepIds[0] }
+}
+
+/** A live course called `title` whose lesson at `at` (from 1) has a practice section naming `scenario`. */
+async function teaching(manager: Actor, title: string, scenario: string, at: number): Promise<string> {
+  const steps = Array.from({ length: at }, (_, i) => ({ kind: 'lesson', title: `Lesson ${i + 1}` }))
+  const made = await req(manager, 'POST', '/api/training/courses', { title, expires: false })
+  const saved = await req(manager, 'PUT', `/api/training/courses/${made.body.courseId}/steps`, { steps })
+  await req(manager, 'PUT', `/api/training/courses/${made.body.courseId}/steps/${saved.body.stepIds[at - 1]}/sections`, { sections: [{ kind: 'practice', title: 'Try it', scenarioId: scenario }] })
+  expect((await req(manager, 'POST', `/api/training/courses/${made.body.courseId}/publish`, {})).status).toBe(200)
+  return made.body.courseId
 }
 
 /** Publishes a version of the course whose lesson no longer names the scenario. */
@@ -74,5 +87,41 @@ describe('training.practice-open (TR-58)', () => {
     const [record] = await rows<{ id: string }>('SELECT id FROM training_records WHERE account_id = ?', holder.accountId)
     expect((await req(manager, 'POST', `/api/training/records/${record!.id}/revoke`, { code: 'left', note: 'Moved away' })).status).toBe(200)
     expect(await open(holder)).toBe(false)
+  })
+})
+
+describe('the course that opens a scenario (PM-12, PM-S1)', () => {
+  const tag = () => Math.random().toString(36).slice(2, 8)
+
+  it('names the course and lesson, the person\'s own course before any other they may view', async () => {
+    const manager = await someone(MANAGER)
+    const anyone = `A course ${tag()}`
+    const theirs = `Z course ${tag()}`
+    await teaching(manager, anyone, SCENARIO, 1)
+    const own = await teaching(manager, theirs, SCENARIO, 3)
+    const viewer = await someone(['training.course.view'], 'Vic Viewer')
+    const holder = await someone(['training.course.view'], 'Hana Holder')
+    const outsider = await someone([], 'Owen Outside')
+    expect((await req(manager, 'POST', `/api/training/courses/${own}/awards`, { accountId: holder.accountId, reason: 'Trained before the system', expiresOn: null })).status).toBe(200)
+
+    const firstFor = async (actor: Actor) => (await inContext(() => opener.openedBy(actor))).find(o => o.scenarioId === SCENARIO)
+    expect(await firstFor(viewer)).toEqual({ scenarioId: SCENARIO, course: anyone, lesson: 1 })
+    expect(await firstFor(holder)).toEqual({ scenarioId: SCENARIO, course: theirs, lesson: 3 })
+    expect(await firstFor(outsider)).toBeUndefined()
+  })
+
+  it('puts it on the scenario\'s card in the practice list', async () => {
+    const manager = await someone(MANAGER)
+    const title = `Box office volunteer ${tag()}`
+    const courseId = await teaching(manager, title, 'box-office.desk-sale', 2)
+    for (const id of ['finance', 'payments', 'box-office']) await setModule(id, true)
+    // An administrator sees every card, so the one no course opens shows beside it.
+    const holder = await someone(['core.practice.manage'], 'Hana Holder')
+    expect((await req(manager, 'POST', `/api/training/courses/${courseId}/awards`, { accountId: holder.accountId, reason: 'Trained before the system', expiresOn: null })).status).toBe(200)
+
+    const cards = new Map((await inContext(() => practiceList(holder))).scenarios.map(s => [s.id, s.openedBy]))
+    expect(cards.get('box-office.desk-sale')).toEqual({ course: title, lesson: 2 })
+    expect(cards.get('box-office.door-scan')).toBeNull()
+    expect((await req(manager, 'POST', `/api/training/courses/${courseId}/retire`)).status).toBe(200)
   })
 })
