@@ -3,7 +3,8 @@
 // list can link to it. Checks that need more than the definition (retention, who may answer, which
 // modules are on) are added by the platform to the same list.
 import { OTHER, PATTERNS } from './types'
-import { unreached } from './reach'
+import { certainty, unreached } from './reach'
+import { respondentsOf } from './respondent'
 import { isDecision, isFinal } from './workflow'
 import { isMarkable, totalPoints } from './marking'
 import type { Comparison, Condition, Correct, Definition, Expression, Operand, Question, Rule, RuleName, Transition } from './types'
@@ -27,6 +28,7 @@ export type ProblemCode
     | 'answer-wrong-type' | 'answer-in-group' | 'answer-special' | 'answer-empty' | 'answer-unknown-option' | 'answer-range' | 'answer-never-right'
     | 'pass-mark-over' | 'marking-no-answers'
     | 'system-no-condition' | 'condition-not-system' | 'system-loop' | 'marking-unmarked'
+    | 'respondent-missing' | 'respondent-twice' | 'respondent-anonymous' | 'respondent-page-hidden' | 'respondent-skipped'
 export interface Problem { level: 'error' | 'warning', code: ProblemCode, at: string, params?: Record<string, string> }
 
 export interface CheckOptions {
@@ -39,6 +41,8 @@ export interface CheckOptions {
   attributes?: readonly string[]
   /** Whether a free regular expression may be used (a setting). */
   allowRegex?: boolean
+  /** Whether the form records who answers, and so must ask a guest's address once. Left out, only the item's placing is checked. */
+  respondent?: boolean
 }
 
 const CHOICES = ['choice.single', 'choice.multiple', 'choice.dropdown', 'choice.ranking']
@@ -336,6 +340,26 @@ export function checkDefinition(def: Definition, options: CheckOptions = {}): Pr
     const total = totalPoints(def)
     if (total === 0) problems.push({ level: 'warning', code: 'marking-no-answers', at: 'form:end' })
     if (def.marking.passMark !== undefined && def.marking.passMark > total) error('pass-mark-over', 'form:end', { total: String(total) })
+  }
+
+  // ---- the respondent item: once, and nothing may hide it or route anybody past it ----
+  const asked = respondentsOf(def)
+  for (const extra of asked.slice(1)) error('respondent-twice', extra.item.id)
+  // `settings`: the problem is the form's setting, which the builder opens.
+  if (options.respondent === true && !asked.length) error('respondent-missing', 'settings')
+  if (options.respondent === false) for (const r of asked) error('respondent-anonymous', r.item.id)
+  const home = asked[0] ? def.pages[asked[0].page]! : null
+  if (home?.visibleWhen) error('respondent-page-hidden', home.id)
+  if (home) {
+    def.pages.slice(0, asked[0]!.page).forEach((page) => {
+      for (const route of page.routes ?? []) {
+        if (certainty(route.when) === 'never') continue
+        const to = route.to
+        // Past its page, or to an ending that sends: either way the address is never asked.
+        const past = 'page' in to ? (index.pageOf.get(to.page) ?? -1) > asked[0]!.page : !!def.endings?.find(e => e.id === to.ending)?.submits
+        if (past) error('respondent-skipped', page.id, { reference: home.id })
+      }
+    })
   }
 
   // ---- what can never be reached or shown (warnings: they do not stop a publish) ----

@@ -43,7 +43,7 @@ async function linkIn(type: string, responseId: string): Promise<string> {
 async function returnedGuest(email: string) {
   setClock(NOV_17)
   const { formId, slug } = await offered(staged(), {}, { title: 'Show proposals' })
-  const { responseId, reference } = (await send(slug, { name: 'Gia' }, null, { email })).body
+  const { responseId, reference } = (await send(slug, { name: 'Gia', respondent: email }, null)).body
   await move(formId, responseId, 'start_review')
   expect((await move(formId, responseId, 'return', 'Please add your surname.')).status).toBe(200)
   return { formId, responseId, reference }
@@ -131,7 +131,7 @@ describe('files sent through the link', () => {
     setClock(NOV_17)
     const def = { ...definition(question('name', { required: true }), question('script', { type: 'file', dataClass: 'personal' })), workflow: staged().workflow }
     const { formId, slug } = await offered(def, {}, { title: 'Scripts' })
-    const { responseId } = (await send(slug, { name: 'Gia' }, null, { email: 'gia.files@example.org' })).body
+    const { responseId } = (await send(slug, { name: 'Gia', respondent: 'gia.files@example.org' }, null)).body
     await move(formId, responseId, 'start_review')
     await move(formId, responseId, 'return', 'Please attach your script.')
     const token = await linkIn('forms.returned-guest', responseId)

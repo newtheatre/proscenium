@@ -64,7 +64,8 @@ export interface FormBuilder {
 export const FORM_BUILDER: InjectionKey<FormBuilder> = Symbol('forms.builder')
 export const useBuilder = (): FormBuilder => inject(FORM_BUILDER)!
 
-export function useFormBuilder(data: BuilderData, fields: () => PublishedField[]): FormBuilder {
+/** `asks`: whether the form records who answers now, so its draft must ask a guest's address once. */
+export function useFormBuilder(data: BuilderData, fields: () => PublishedField[], asks: () => boolean): FormBuilder {
   const { $api } = useNuxtApp()
   const { toRefusal } = useRefusal()
   const definition = shallowRef<Definition>(data.draft.definition)
@@ -149,7 +150,7 @@ export function useFormBuilder(data: BuilderData, fields: () => PublishedField[]
     if (shownOn && definition.value.pages.some(p => p.id === shownOn)) pageId.value = shownOn
   }
 
-  const problems = computed(() => checkDefinition(definition.value, { ...(data.sources ? { sources: data.sources.map(s => s.key) } : {}), ...(data.actions ? { actions: data.actions } : {}) }))
+  const problems = computed(() => checkDefinition(definition.value, { respondent: asks(), ...(data.sources ? { sources: data.sources.map(s => s.key) } : {}), ...(data.actions ? { actions: data.actions } : {}) }))
   const problemsAt = computed(() => {
     const map = new Map<string, Problem[]>()
     for (const p of problems.value) map.set(p.at, [...(map.get(p.at) ?? []), p])

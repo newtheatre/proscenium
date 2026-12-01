@@ -101,6 +101,7 @@ const item = z.discriminatedUnion('kind', [
   group,
   z.strictObject({ kind: z.literal('row'), id, items: z.tuple([question, question]) }),
   z.strictObject({ kind: z.literal('content'), id, text: z.string().max(10000), visibleWhen: condition.optional() }),
+  z.strictObject({ kind: z.literal('respondent'), id, label: z.string().max(300).optional(), help: text.optional() }),
 ])
 
 const expression: z.ZodType<Expression> = z.lazy(() => z.union([
@@ -180,7 +181,7 @@ export function conditionsOf(def: Definition): { condition: Condition, path: (st
         if (it.kind === 'group' && it.visibleWhen) out.push({ condition: it.visibleWhen, path: [...path, 'visibleWhen'], owner: it.id })
         it.items.forEach((q, j) => ofQuestion(q, [...path, 'items', j]))
       }
-      else if (it.visibleWhen) out.push({ condition: it.visibleWhen, path: [...path, 'visibleWhen'], owner: it.id })
+      else if (it.kind === 'content' && it.visibleWhen) out.push({ condition: it.visibleWhen, path: [...path, 'visibleWhen'], owner: it.id })
     })
   })
   def.calculations?.forEach((c, i) => inExpression(c.expression, ['calculations', i, 'expression'], c.id))
@@ -230,7 +231,7 @@ export function parseDefinition(input: unknown, limits: Limits = DEFAULT_LIMITS)
         seeKey(it.key, path)
         limit('repeatEntries', (it.max ?? 0) > limits.repeatEntries, [...path, 'max'])
       }
-      if (it.kind !== 'content') it.items.forEach((q, j) => seeQuestion(q, [...path, 'items', j]))
+      if (it.kind === 'row' || it.kind === 'group') it.items.forEach((q, j) => seeQuestion(q, [...path, 'items', j]))
     })
   })
   def.calculations?.forEach((c, i) => {

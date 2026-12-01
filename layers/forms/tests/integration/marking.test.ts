@@ -109,11 +109,12 @@ describe('who may see and set the correct answers', () => {
     for (const path of [`/api/forms/forms/${formId}/versions/1`, `/api/forms/forms/${formId}/export`]) expect(JSON.stringify((await req('GET', path, undefined, editor)).body)).not.toMatch(KEY)
 
     const reworded = opened.body.draft.definition as Definition
-    reworded.pages[0]!.items[1] = { ...reworded.pages[0]!.items[1] as never, label: 'Where is the nearest exit?', answer: { correct: ['foyer'] } }
+    // The respondent item leads the page, so the exit question is third.
+    reworded.pages[0]!.items[2] = { ...reworded.pages[0]!.items[2] as never, label: 'Where is the nearest exit?', answer: { correct: ['foyer'] } }
     expect((await req('PUT', `/api/forms/forms/${formId}/draft`, { definition: reworded, editRevision: opened.body.draft.editRevision }, editor)).status).toBe(200)
     const after = (await req('GET', `/api/forms/forms/${formId}`, undefined, marker)).body
     expect(after.canMark).toBe(true)
-    expect(after.draft.definition.pages[0].items[1]).toMatchObject({ label: 'Where is the nearest exit?', answer: { correct: ['left'], points: 2 } })
+    expect(after.draft.definition.pages[0].items[2]).toMatchObject({ label: 'Where is the nearest exit?', answer: { correct: ['left'], points: 2 } })
     expect(after.draft.definition.marking).toEqual({ passMark: 2, show: 'score-and-feedback' })
   })
 
