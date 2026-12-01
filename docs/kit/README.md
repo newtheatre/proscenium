@@ -395,6 +395,8 @@ say `pin: true`: the theatre can then map it to abilities for one named record o
 Roles > Automatic access, "For one post only"), and the fact is judged against that record whatever
 record the ability is used on. The type's `core.record-resolver` offers the records to pick from
 with `choices(limit)`. A pinned mapping whose record has gone grants nothing and shows as broken.
+`lineage(record)` gives a record and its ancestors, nearest first, through each type's resolver `parent`;
+access checks walk the same chain.
 A fact's `defaults` name its own module's or core's abilities. A module may also offer its own
 abilities to another module's fact with `factOffers: { '<fact>': ['<own ability>'] }` (R3-28), such
 as Rehearsals giving `productions.team-lead` its `rehearsals.schedule.manage`. The fact must belong
