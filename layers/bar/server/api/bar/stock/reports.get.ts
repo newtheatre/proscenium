@@ -2,13 +2,13 @@
 // location or all: on hand now, movement, wastage and the counts approved in the range.
 import { z } from 'zod'
 import { all, defineRoute, useSetting } from '#kit'
-import { reportDays, reportDaysInput } from '../../../report-days'
+import { checkReportDays, REPORT_DAYS, reportDays } from '../../../report-days'
 import { movement, onHand, variance, wastage } from '../../../stock-reports'
 
 export default defineRoute({
   ability: 'bar.stock.view',
   rateLimit: 'default',
-  input: reportDaysInput({ location: z.string().min(1).max(64).optional() }), // not-policy: an id's length
+  input: z.object({ ...REPORT_DAYS, location: z.string().min(1).max(64).optional() }).superRefine(checkReportDays), // not-policy: an id's length
 }, async (_event, { input }) => {
   const { from, to, start, end } = await reportDays(input)
   const location = input.location ?? null

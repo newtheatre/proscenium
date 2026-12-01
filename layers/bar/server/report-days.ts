@@ -6,11 +6,13 @@ import { dayBounds, operatingDayOf } from '#modules/core'
 
 const DAY = z.string().regex(/^\d{4}-\d{2}-\d{2}$/) // not-policy: a YYYY-MM-DD date
 
-/** A route input with an optional range of days beside `shape`'s own fields. */
-export function reportDaysInput<T extends z.ZodRawShape>(shape: T) {
-  return z.object({ from: DAY.optional(), to: DAY.optional(), ...shape })
-    .refine(v => !v.from === !v.to, { message: 'Give the first and last day, or neither.', path: ['to'] })
-    .refine(v => !v.from || !v.to || v.from <= v.to, { message: 'The range ends before it starts.', path: ['to'] })
+/** The optional range of days, to spread into a route's input object. */
+export const REPORT_DAYS = { from: DAY.optional(), to: DAY.optional() }
+
+/** Refuses one end without the other, and a range that ends before it starts. */
+export function checkReportDays(v: { from?: string, to?: string }, ctx: z.RefinementCtx): void {
+  if (!v.from !== !v.to) ctx.addIssue({ code: 'custom', message: 'Give the first and last day, or neither.', path: ['to'] })
+  else if (v.from && v.to && v.from > v.to) ctx.addIssue({ code: 'custom', message: 'The range ends before it starts.', path: ['to'] })
 }
 
 /** The days asked for, or this month so far, with the instants the first starts and the last ends. */
