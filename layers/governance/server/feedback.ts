@@ -92,7 +92,8 @@ export async function feedbackQueue(state?: FeedbackState): Promise<FeedbackRow[
 
 export const triageInput = z.object({
   to: z.enum(FEEDBACK_STATES).exclude(['new']),
-  forwardedRef: z.string().trim().url().max(FEEDBACK_LIMITS.ref).optional(),
+  // Opened from the queue, so only a web address: never javascript: or data:.
+  forwardedRef: z.string().trim().url().regex(/^https?:\/\//i, 'Paste a web address.').max(FEEDBACK_LIMITS.ref).optional(),
   note: z.string().trim().max(FEEDBACK_LIMITS.note).optional(),
 })
 

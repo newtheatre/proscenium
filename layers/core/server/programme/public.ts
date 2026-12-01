@@ -104,6 +104,8 @@ export interface PublicProduction {
   venues: PublicVenueSummary[]
   /** What it is sold at, while it has dates to come; null where nothing prices it. */
   price: PriceSummary | null
+  /** Free, with nothing to book: a date with no booking action says "just turn up". */
+  freeTurnUp: boolean
 }
 
 export interface PublicProductionOptions {
@@ -138,6 +140,7 @@ interface ProductionRow {
   running_minutes: number | null
   interval_count: number
   external_booking_url: string | null
+  free_turn_up: number
   latecomers: string | null
   state: 'published' | 'cancelled'
 }
@@ -172,7 +175,7 @@ const PRODUCTION = `SELECT p.id, p.slug, p.title, p.subtitle, p.summary, p.descr
     c.id AS category_id, c.slug AS category_slug, c.label AS category_label,
     s.id AS season_id, s.slug AS season_slug, s.name AS season_name,
     p.company_name, p.age_min, p.age_restricted, p.effects_confirmed_none, p.advisories_confirmed_none, p.content_note, p.running_minutes, p.interval_count,
-    p.external_booking_url, p.latecomers, p.state
+    p.external_booking_url, p.free_turn_up, p.latecomers, p.state
   FROM core_productions p
   LEFT JOIN core_terms c ON c.id = p.category_term_id
   LEFT JOIN core_seasons s ON s.id = p.season_id AND s.state IN ('published', 'archived')
@@ -211,6 +214,7 @@ export async function publicProduction(slug: string, options: PublicProductionOp
     contentNote: row.content_note,
     runningMinutes: row.running_minutes,
     intervalCount: row.interval_count,
+    freeTurnUp: !!row.free_turn_up,
     latecomers: latecomerRule(row.latecomers, await useSetting('core.visiting.latecomers') as string, row.interval_count),
     state: row.state,
     past: isPast(row.state, performances, now),

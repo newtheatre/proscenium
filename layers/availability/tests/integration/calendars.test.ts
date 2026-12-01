@@ -124,6 +124,33 @@ describe('connecting a calendar address (I1, I3, I4, T-AV-32, T-AV-33)', () => {
     expect((await req(ben, 'POST', `/api/availability/calendars/${id}/disconnect`, {})).status).toBe(404)
   })
 
+  it('checks every address a calendar redirects to, and refuses a file too large without reading it all', async () => {
+    // As fetch itself does: a redirect is followed unless the caller asks to see it.
+    vi.mocked(globalThis.fetch).mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input instanceof Request ? input.url : input)
+      fetched.push(url)
+      if (url === URL) {
+        const moved = new Response(null, { status: 302, headers: { location: 'https://intranet.local/secret.ics' } })
+        return init?.redirect === 'manual' ? moved : (fetched.push('https://intranet.local/secret.ics'), new Response(UNI))
+      }
+      return new Response(UNI)
+    })
+    expect((await plug(ana)).body.code).toBe('availability.calendar.address')
+    expect(fetched).toEqual([URL])
+
+    let pulled = 0
+    const chunk = new Uint8Array(1_000_000)
+    vi.mocked(globalThis.fetch).mockImplementation(async () => new Response(new ReadableStream({
+      pull(controller) {
+        pulled++
+        if (pulled > 50) controller.close()
+        else controller.enqueue(chunk)
+      },
+    })))
+    expect((await plug(ana)).body.code).toBe('availability.calendar.unreadable')
+    expect(pulled).toBeLessThan(10)
+  })
+
   it('allows at most import.max-connections', async () => {
     await run(unit => changeSetting(unit, 'availability.import.max-connections', 1, { reason: 'test', confirm: true }))
     expect((await plug(ana, { label: 'Second' })).body.code).toBe('availability.calendar.too-many')

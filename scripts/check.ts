@@ -3,7 +3,7 @@
 import { loadRegistry, LoadError } from './lib/load.ts'
 import { checkPageAddresses, checkRoutes } from './checks/routes.ts'
 import { checkMigrations } from './checks/migrations.ts'
-import { checkAbilities, checkAccountComparisons, checkChangeCounts, checkContentTokens, checkEventsAndJobs, checkImports, checkNavigation, checkPolicyNumbers, checkLiteralKeys, checkSealSpecial, checkTranslations } from './checks/source.ts'
+import { checkAbilities, checkAccountComparisons, checkChangeCounts, checkWebAddresses, checkContentTokens, checkEventsAndJobs, checkImports, checkNavigation, checkPolicyNumbers, checkLiteralKeys, checkSealSpecial, checkTranslations } from './checks/source.ts'
 import { checkSite } from './checks/site.ts'
 import { checkPolicies } from './checks/policies.ts'
 import { checkInterface } from './checks/interface.ts'
@@ -45,6 +45,7 @@ report('sealSpecial and sealColumn write encrypted columns, never a token', chec
 report('Every change goes through the unit of work, which records it', checkOutsideUnitWrites(modules))
 report('Changes under an ability that writes no audit entry', checkQuietAbilities(modules, registry, JSON.parse(readFileSync('audit-baseline.json', 'utf8')).quiet ?? []))
 report('Counts of changed rows are tested against nought, and SQL never reads changes()', checkChangeCounts(modules))
+report('Stored links are web addresses', checkWebAddresses(modules))
 report('Translations', [...checkTranslations(modules, registry), ...checkLiteralKeys(modules)])
 report('Navigation coverage', checkNavigation(modules, registry))
 report('Every live page can be practised', checkPracticeCoverage(modules))

@@ -1,5 +1,6 @@
 {
   "front-of-house.upcoming.shift": "Your shift: {duty}",
+  "front-of-house.on-shift-bar.title": "You're on shift: {duty} for {title}, called for {call}",
   "front-of-house.members-card.next": "Your next shift",
   "front-of-house.members-card.none": "You have no shifts coming up.",
   "front-of-house.members-card.open.one": "{count} open shift you could take.",

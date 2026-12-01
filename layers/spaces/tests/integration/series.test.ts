@@ -2,8 +2,9 @@
 // clashes left out by choice, the whole series saved or nothing, the wall-clock time kept across a
 // clock change, changing or cancelling later or all, and a series decided at once.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { newId, setAccessProvider, setClock, type Actor } from '#kit'
-import { call, deliver, person, rows, server, testAccess } from '../../../../tests/integration/helpers'
+import { createUnit, newId, setAccessProvider, setClock, type Actor } from '#kit'
+import { call, deliver, inContext, person, rows, server, testAccess } from '../../../../tests/integration/helpers'
+import { sweepBookings } from '../../server/changes'
 import book from '../../server/api/spaces/bookings/index.post'
 import checkSeries from '../../server/api/spaces/series/check.post'
 import makeSeries from '../../server/api/spaces/series/index.post'
@@ -123,6 +124,24 @@ describe('changing a series (R6, R7)', () => {
     expect(code(await req(member(), 'POST', `/api/spaces/series/${made.seriesId}/cancel`, {}))).toBe('core.access.denied')
   })
 
+  it('makes staff say why they cancel someone else\'s series, and sends the booker their note (X5)', async () => {
+    const r = await room()
+    const p = await purpose()
+    const who = member()
+    const staff = person(['spaces.booking.manage'])
+    const made = (await req(who, 'POST', '/api/spaces/series', weekly(r.id, p, '2026-12-29', '2027-01-19'))).body
+    const [, second] = await rows<{ id: string }>('SELECT id FROM spaces_bookings WHERE series_id = ? ORDER BY starts_at', made.seriesId)
+    expect(code(await req(staff, 'POST', `/api/spaces/series/${made.seriesId}/cancel`, { from: second!.id }))).toBe('spaces.booking.note-needed')
+    expect(await states(made.seriesId)).toEqual(['confirmed', 'confirmed', 'confirmed', 'confirmed'])
+    expect((await req(staff, 'POST', `/api/spaces/series/${made.seriesId}/cancel`, { from: second!.id, note: 'The room is being repainted' })).body).toMatchObject({ cancelled: 3 })
+    const told = await rows<{ account_id: string, payload: string }>('SELECT account_id, payload FROM core_notifications WHERE type_key = \'spaces.booking-cancelled\' AND account_id = ?', who.accountId)
+    expect(told).toHaveLength(1)
+    expect(JSON.parse(told[0]!.payload)).toMatchObject({ note: 'The room is being repainted', title: 'Hamlet rehearsals', date: expect.stringContaining('5 January') })
+    // The booker cancelling their own dates needs no note and is not sent one.
+    expect((await req(who, 'POST', `/api/spaces/series/${made.seriesId}/cancel`, {})).body).toMatchObject({ cancelled: 1 })
+    expect(await rows('SELECT 1 FROM core_notifications WHERE type_key = \'spaces.booking-cancelled\' AND account_id = ?', who.accountId)).toHaveLength(1)
+  })
+
   it('moves this and later dates to another time, then all that are left, each keeping its own day', async () => {
     const r = await room()
     const p = await purpose()
@@ -210,5 +229,27 @@ describe('deciding a series (A7, SP-29)', () => {
     expect(code(await req(decider(), 'POST', `/api/spaces/series/${b.seriesId}/decline`, {}))).toBe('spaces.booking.note-needed')
     expect((await req(decider(), 'POST', `/api/spaces/series/${b.seriesId}/decline`, { note: 'Not this term.' })).body).toMatchObject({ declined: 3 })
     expect(await states(b.seriesId)).toEqual(['declined', 'declined', 'declined'])
+  })
+})
+
+describe('the sweep ends a spent series (part 3, the sweep; I-22)', () => {
+  it('ends a series once no date is left to come, and leaves one with dates ahead', async () => {
+    const r = await room()
+    const p = await purpose()
+    const who = member()
+    setClock(NOV_24)
+    const spent = (await req(who, 'POST', '/api/spaces/series', weekly(r.id, p, '2027-01-04', '2027-01-11'))).body.seriesId
+    const going = (await req(member(), 'POST', '/api/spaces/series', weekly((await room()).id, p, '2027-01-05', '2027-01-19'))).body.seriesId
+    const sweep = () => inContext(async () => {
+      const unit = createUnit()
+      const done = await sweepBookings(unit.view(), 500)
+      await unit.commit()
+      return done
+    })
+    setClock(Date.UTC(2027, 0, 13, 9))
+    expect((await sweep()).ended).toBeGreaterThanOrEqual(1)
+    expect((await sweep()).ended).toBe(0)
+    setClock(NOV_24)
+    expect(await rows('SELECT id, state FROM spaces_booking_series WHERE id IN (?, ?) ORDER BY first_date', spent, going)).toEqual([{ id: spent, state: 'ended' }, { id: going, state: 'active' }])
   })
 })
