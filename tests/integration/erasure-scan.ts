@@ -7,13 +7,6 @@ import { erasedPeople } from '../fixtures/modules/notify/server/contributions/co
 import { env } from './helpers'
 
 const NOT_TEXT = new Set(['id', 'ref', 'account', 'timestamp', 'localDate', 'minor', 'currency'])
-// Found by the scan and waiting on a decision (docs/kit/README.md, "The erasure scan"): reported, not failed.
-// The person's own rows go; these are someone else's message that names them.
-const AWAITING: Record<string, string> = {
-  'core_inbox_items.title': 'another person\'s inbox message that names the person erased, such as a claim to approve',
-  'core_inbox_items.body': 'another person\'s inbox message that names the person erased, such as a claim to approve',
-  'core_notifications.payload': 'another person\'s notification not yet delivered; the sweep clears it once it is',
-}
 // A name this short is too common to tell one person from another.
 const SHORTEST_NAME = 6 // not-policy: a test heuristic
 
@@ -41,6 +34,5 @@ export async function erasureScan(): Promise<string[]> {
     const hit = (results[i]!.results[0] ?? {}) as Record<string, number | null>
     return t.columns.filter((_, j) => hit[`c${j}`]).map(c => `${t.name}.${c}`)
   })
-  for (const place of found.filter(p => AWAITING[p])) console.warn(`Erasure scan, awaiting a decision: ${place} (${AWAITING[place]})`)
-  return found.filter(p => !AWAITING[p]).map(p => `${p} still holds the name or an address of someone erased in this file`)
+  return found.map(p => `${p} still holds the name or an address of someone erased in this file`)
 }

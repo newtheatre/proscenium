@@ -469,6 +469,7 @@
   "core.settings-sections.access-scheme": "Access scheme",
   "core.settings-sections.privacy": "Personal data",
   "core.erasure.last-owner.staff": "This person is the only Owner who can sign in. Make someone else an Owner, with a passkey, first.",
+  "core.erasure.named-elsewhere": "a former member",
   "core.erasure.last-owner.person": "You are the only person who can run the theatre's system. Someone else needs to be made an Owner before your account can be erased.",
   "core.settings-sections.units": "Safety limits",
   "core.settings-sections.emergency-contacts": "Emergency contacts",

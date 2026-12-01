@@ -953,9 +953,10 @@ in the specification's "As built" list; this guide is the reference from here on
   `col.public` (a printed credit stays), or a live account still uses the same name or address. A
   finding fails the file and names `table.column`. An erasure the registry cannot express, such as a
   row that holds an address but no account, is a `core.erasure-handler` contribution; core's own
-  delete sign-in links by address. Findings awaiting a decision are listed in the scan with a reason
-  and reported, not failed: another person's inbox message or undelivered notification that names
-  the person erased (such as an approver's "claim to approve").
+  delete sign-in links by address. Another person's inbox message or notification that names the
+  person erased (such as an approver's "claim to approve") keeps its words with each whole-word
+  mention of the name or an address replaced by "a former member" (`core.mentions`; see "Mentions of
+  a person erased" in the decisions).
 - Not yet checked by `bun run check`: soft-dependency switching.
 
 ### Content warnings, staging effects and age
