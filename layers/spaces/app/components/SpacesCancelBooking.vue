@@ -1,11 +1,15 @@
-<!-- Staff cancelling someone else's booking (SP-18): they say why, and the booker is sent the note.
-     A booking held for something already agreed, such as a confirmed hire, says so first. -->
+<!-- Staff cancelling someone else's booking, or dates of their series (SP-18, R7): they say why, and
+     the booker is sent the note. A booking held for something already agreed says so first. -->
 <script setup lang="ts">
 import type { BookingLink } from '../../shared/booking-link'
 
-const props = defineProps<{ booking: { id: string, bookedForName: string, links: BookingLink[] } }>()
+const props = defineProps<{
+  booking: { id: string, bookedForName: string, links: BookingLink[] }
+  /** Dates of the booking's series instead: from this booking on, or (from null) every one to come. */
+  series?: { id: string, from: string | null } | null
+}>()
 const open = defineModel<boolean>('open', { required: true })
-const emit = defineEmits<{ cancelled: [late: boolean] }>()
+const emit = defineEmits<{ cancelled: [late: boolean], cancelledDates: [count: number] }>()
 
 const { t } = useT()
 const { $api } = useNuxtApp()
@@ -21,8 +25,15 @@ watch(open, (now) => {
 
 async function send() {
   refusal.value = null
+  const note = state.note.trim() || null
   try {
-    const { late } = await $api<{ late: boolean }>(`/api/spaces/bookings/${props.booking.id}/cancel`, { method: 'POST', body: { note: state.note.trim() || null } })
+    if (props.series) {
+      const { cancelled } = await $api<{ cancelled: number }>(`/api/spaces/series/${props.series.id}/cancel`, { method: 'POST', body: { from: props.series.from, note } })
+      open.value = false
+      emit('cancelledDates', cancelled)
+      return
+    }
+    const { late } = await $api<{ late: boolean }>(`/api/spaces/bookings/${props.booking.id}/cancel`, { method: 'POST', body: { note } })
     open.value = false
     emit('cancelled', late)
   }
@@ -33,7 +44,8 @@ async function send() {
 <template>
   <UModal
     v-model:open="open"
-    :title="t('spaces.booking-page.cancel-for', { name: booking.bookedForName })"
+    :title="t(series ? 'spaces.booking-page.cancel-dates-for' : 'spaces.booking-page.cancel-for', { name: booking.bookedForName })"
+    :description="series ? t('spaces.booking-page.cancel-series-consequence') : undefined"
   >
     <template #body>
       <UForm
@@ -70,7 +82,7 @@ async function send() {
         form="spaces-booking-cancel"
         color="error"
         :loading="cancelEl?.loading"
-        :label="t('spaces.booking-page.cancel-button')"
+        :label="t(series ? 'spaces.booking-page.cancel-series-button' : 'spaces.booking-page.cancel-button')"
       />
       <UButton
         color="neutral"
