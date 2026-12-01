@@ -7,7 +7,7 @@ Three records move: a run, a schedule and a saved report. Everything else in Rep
 | Record | States | Moves |
 | --- | --- | --- |
 | Run | queued, running, done, failed, expired, stale | queued to running when the job starts; running to done or failed; done to expired when `reports.runs.keep-for` passes (for a people run, reports.people.keep-for); a done people run to stale when a merge touches it (rule P7). No other move, and none backwards |
-| Schedule | active, paused, ended | active to paused by a person or by rules S5 to S7; paused to active by a person, which works out a fresh `next_due_at`; active or paused to ended by a person. Ended is final |
+| Schedule | active, paused, ended | active to paused by a person, by rules S5 to S7, or with `no-recipients` when erasure leaves it nobody to send to (REP-28); paused to active by a person, which works out a fresh `next_due_at`; active or paused to ended by a person. Ended is final |
 | Saved report | active, archived | Either way by its maker or `reports.report.manage`. Archiving pauses its schedules and keeps its runs |
 
 _[Diagram: life cycles · run and schedule]_

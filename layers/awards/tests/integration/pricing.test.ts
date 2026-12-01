@@ -3,7 +3,7 @@
 // awards.award.check; and the holder's card is signed by Box office and read at its door.
 import { beforeAll, describe, expect, it } from 'vitest'
 import { requirements } from '#kit'
-import { call, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
+import { call, inContext, keptOff, person, rows, server, setModule } from '../../../../tests/integration/helpers'
 import doorCodeGet from '../../../box-office/server/api/box-office/door-codes/[kind]/[subject].get'
 import { scan } from '../../../box-office/server/door'
 import { awardType, holder, issue, ready, req } from './stage'
@@ -68,7 +68,7 @@ describe('the fellow\'s price', () => {
 })
 
 describe('the holder\'s card', () => {
-  it('is signed for the holder of an award that carries a ticket price, and a scan admits nobody', async () => {
+  it.skipIf(keptOff('box-office'))('is signed for the holder of an award that carries a ticket price, and a scan admits nobody', async () => {
     const fellowship = await awardType({ name: 'Fellowship of the theatre', givesTicketBenefit: true })
     const commendation = await awardType()
     const fellow = await holder('Card Holder')

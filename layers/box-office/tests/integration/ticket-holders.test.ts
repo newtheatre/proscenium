@@ -7,7 +7,7 @@ import { setAccessProvider } from '#kit/access'
 import { identityAccess } from '../../../core/server/identity/access'
 import { setMailer, type OutgoingEmail } from '../../../core/server/notifications/mailer'
 import { setSetting } from '../../../core/tests/integration/identity/helpers'
-import { call, deliver, inContext, owner, rows, server, setModule, testAccess } from '../../../../tests/integration/helpers'
+import { call, deliver, inContext, keptOff, owner, rows, server, setModule, testAccess } from '../../../../tests/integration/helpers'
 import { audienceSource } from '../../../communications/server/sources'
 import campaignsPost from '../../../communications/server/api/communications/campaigns/index.post'
 import campaignPatch from '../../../communications/server/api/communications/campaigns/[id].patch'
@@ -97,7 +97,7 @@ describe('ticket holders as an audience source (N7)', () => {
 })
 
 describe('a notice from a production\'s Messages tab (COM-21)', () => {
-  it('offers the production and each performance, reaches the guests booked, and leaves out one with no address', async () => {
+  it.skipIf(keptOff('communications'))('offers the production and each performance, reaches the guests booked, and leaves out one with no address', async () => {
     const first = await freeHouse()
     const guest = await booked(first)
     const lost = await booked(first)
@@ -127,7 +127,7 @@ describe('a notice from a production\'s Messages tab (COM-21)', () => {
 })
 
 describe('a performance\'s Messages tab (COM-21)', () => {
-  it('is on the performance page, offers only this performance, and lists only the notices about it', async () => {
+  it.skipIf(keptOff('communications'))('is on the performance page, offers only this performance, and lists only the notices about it', async () => {
     const first = await freeHouse()
     const second = await freeHouse(first)
     const tabs = (await ask('GET', `/api/core/record-tabs?record=core.performance&id=${first.performanceId}`, undefined, reader)).body.tabs.map((t: { id: string }) => t.id)

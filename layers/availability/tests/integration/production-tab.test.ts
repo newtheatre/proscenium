@@ -2,7 +2,7 @@
 // today to the production's last performance, and the open requests asking them for this production.
 import { beforeAll, describe, expect, it } from 'vitest'
 import { changeSetting, createUnit, newId, setClock, type Actor, type UnitView } from '#kit'
-import { call, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
+import { call, inContext, keptOff, person, rows, server, setModule } from '../../../../tests/integration/helpers'
 import tab from '../../server/api/availability/productions/[id].get'
 import createVenue from '../../../core/server/api/core/venues/index.post'
 import createProduction from '../../../core/server/api/core/productions/index.post'
@@ -46,7 +46,7 @@ beforeAll(async () => {
 })
 
 describe('the production workspace tab (AV-24)', () => {
-  it('gives the person\'s own busy and maybe times up to the last performance, and the requests for this production', async () => {
+  it.skipIf(keptOff('productions'))('gives the person\'s own busy and maybe times up to the last performance, and the requests for this production', async () => {
     const ana = await account('Ana Actor')
     const hamlet = await production(Date.UTC(2026, 11, 12, 19))
     const lear = await production(Date.UTC(2026, 11, 20, 19))

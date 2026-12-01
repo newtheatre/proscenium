@@ -2,7 +2,7 @@
 // production address while the shape is `festival`, a venue's events, and the past festivals.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { newId, setClock } from '#kit'
-import { call, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
+import { call, inContext, keptOff, person, rows, server, setModule } from '../../../../tests/integration/helpers'
 import currentGet from '../../server/api/festival/public/site/current.get'
 import pastGet from '../../server/api/festival/public/site/past.get'
 import shapeNotesGet from '../../server/api/festival/site/shape-notes.get'
@@ -83,7 +83,7 @@ describe('the shape\'s confirmation (TT-13)', () => {
 })
 
 describe('the festival site (FE-35 to FE-37)', () => {
-  it('takes the front page, the menu and production addresses only while the shape is festival', async () => {
+  it.skipIf(keptOff('public-site'))('takes the front page, the menu and production addresses only while the shape is festival', async () => {
     setClock(at('2040-06-01'))
     await setting('festival.site.shape', 'theatre')
     expect(await get('/api/public-site/shape')).toMatchObject({ frontPage: null, productionBase: null })

@@ -13,6 +13,8 @@ import refundPost from '../../server/api/bar/sales/[reference]/refund.post'
 import salesGet from '../../server/api/bar/sales/index.get'
 import standardListener from '../../server/listeners/standard-price-list'
 import refundFailed from '../../server/listeners/refund-failed'
+import ledgerAgrees from '../../server/contributions/core.health-check/ledger-agrees'
+import { postEntries } from '../../../finance/server/ledger'
 import { addCategory, addOutlet, addProduct } from '../../server/catalogue'
 
 const NOW = Date.UTC(2026, 10, 17, 21) // not-policy: a test's moment
@@ -149,6 +151,14 @@ describe('refunding a bar sale', () => {
     expect(written.every(r => r.state === 'succeeded' && r.quantity === 0 && r.stock_outcome === 'none')).toBe(true)
     expect(await income()).toBe(before + 600)
     expect(await listed()).toBe(shown + 600)
+    expect(await inContext(() => ledgerAgrees.check())).toMatchObject({ state: 'ok' })
+  })
+
+  it('agrees with the ledger: sales less refunds made, and names both figures when they part (R5)', async () => {
+    expect(await inContext(() => ledgerAgrees.check())).toMatchObject({ state: 'ok' })
+    const other = (await rows<{ id: string }>("SELECT id FROM finance_accounts WHERE module <> 'bar' LIMIT 1"))[0]!.id
+    await commit(async unit => inContext(() => postEntries(unit.view(), { key: 'test:bar-apart', source: { module: 'finance', type: 'finance.correction', id: 'test' }, kind: 'correction', entries: [{ account: { key: 'bar.income' }, amountMinor: -100 }, { account: other, amountMinor: 100 }] })))
+    expect(await inContext(() => ledgerAgrees.check())).toMatchObject({ state: 'failing', sentence: 'Bar income is 4.00 GBP in the ledger but bar sales come to 3.00 GBP.' })
   })
 
   it('keeps a reversal fixed once written', async () => {

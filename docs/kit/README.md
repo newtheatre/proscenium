@@ -960,8 +960,14 @@ in the specification's "As built" list; this guide is the reference from here on
   record. `insertSet` has no conflict clause: a caller that must skip rows already written (a
   notification's dedupe key) reads them before building the unit and guards the set with
   `expect(n)` (U2, U4), so a duplicate written meanwhile rolls the unit back and the job retries.
-- Not yet checked by `bun run check`: the erasure scan, soft-dependency switching and navigation
-  coverage, which need the modules they check.
+- The soft-dependency run (foundations M3), `bun run test:soft-dependencies [module]`, nightly in
+  CI: for each module and each module in its `uses`, the module's integration files that name that
+  module run again with it kept off (`TEST_MODULES_OFF`; a trigger in the test database turns it
+  straight back off, however a test switches it on). A test of what the link adds, which sets up
+  through the other module, skips itself with `it.skipIf(keptOff('<module>'))` from
+  `tests/integration/helpers`; anything else that fails means the module breaks without its soft
+  dependency, and the module is fixed.
+- Not yet checked by `bun run check`: the erasure scan, which needs the modules it checks.
 
 ### Content warnings, staging effects and age
 
