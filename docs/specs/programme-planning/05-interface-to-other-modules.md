@@ -1,12 +1,12 @@
 # 4. Interface
 
-Programme planning requires only core and the support modules occupancy (question 1, decided (d)) and person-busy (W7), uses `forms` and `companies`, and reaches every other module through services, events, points and facts as Foundations defines them. Because it must run with Companies, Festival, Spaces and Rehearsals switched off, it calls no service of theirs (Foundations' rule M3); they reach it through the five points it declares, and it reaches them through core's points.
+Programme planning requires core, the support modules occupancy (question 1, decided (d)) and person-busy (W7), and `forms`, uses `companies`, and reaches every other module through services, events, points and facts as Foundations defines them. Because it must run with Companies, Festival, Spaces and Rehearsals switched off, it calls no service of theirs (Foundations' rule M3); they reach it through the five points it declares, and it reaches them through core's points.
 
 ## The module
 
 | Module | Id | Requires | Uses | Can be switched off | Owns |
 | --- | --- | --- | --- | --- | --- |
-| Programme planning | `programme-planning` | occupancy, a support module with no switch (core is never listed) | `forms`, `companies` | Yes | The thirteen tables in part 2 |
+| Programme planning | `programme-planning` | occupancy and person-busy, support modules with no switch, and `forms` (core is never listed) | `companies` | Yes | The thirteen tables in part 2 |
 
 ```ts
 // layers/programme-planning/module.ts
@@ -15,8 +15,8 @@ export default defineModule({
   manifest: 1,
   since: '0.9.0',
   stability: 'experimental',
-  requires: ['occupancy', 'person-busy'],
-  uses: ['forms', 'companies'],
+  requires: ['occupancy', 'person-busy', 'forms'],
+  uses: ['companies'],
 
   settings, abilities, records, tables,
 
@@ -47,7 +47,7 @@ export default defineModule({
 })
 ```
 
-`forms` cannot be switched off, so listing it in `uses` records only that this module contributes to its points and calls none of its services. The `since` version is a placeholder until the roadmap places the module.
+`forms` cannot be switched off, so requiring it ties nothing to a switch. Besides contributing to its points, this module calls one forms service, `decideSlotResponse`, so that the board's Accept and Decline on a call's entry move its response (1 December 2026; it was listed under `uses` until then). The `since` version is a placeholder until the roadmap places the module.
 
 ## Record types
 
