@@ -14,6 +14,7 @@ import officialEnd from '../../server/api/elections/[id]/officials/[official]/en
 import publishPost from '../../server/api/elections/[id]/publish.post'
 import cancelPost from '../../server/api/elections/[id]/cancel.post'
 import logGet from '../../server/api/elections/[id]/log.get'
+import electorateOptions from '../../server/api/elections/electorate-options.get'
 import advance from '../../server/tasks/advance-elections'
 import electorate from '../../server/contributions/core.health-check/electorate'
 
@@ -28,6 +29,7 @@ const handle = server({
   'POST /api/elections/:id/publish': publishPost,
   'POST /api/elections/:id/cancel': cancelPost,
   'GET /api/elections/:id/log': logGet,
+  'GET /api/elections/electorate-options': electorateOptions,
 })
 const NOW = Date.parse('2026-12-01T10:00:00Z')
 const HOUR = 3_600_000
@@ -116,6 +118,31 @@ describe('a draft election (EL-02)', () => {
   it('refuses a show of hands for seats', async () => {
     const id = (await req('POST', '/api/elections', timetable())).body.id
     expect((await req('POST', `/api/elections/${id}/contests`, { kind: 'seats', title: 'Chair', voting: 'show-of-hands' })).body.code).toBe('elections.contest.show-of-hands')
+  })
+})
+
+describe('who may vote (EL-19, E4)', () => {
+  it('offers the requirements switched on, with only the facts whose holders can be counted, and the default', async () => {
+    const r = await req('GET', '/api/elections/electorate-options')
+    expect(r.status, JSON.stringify(r.body)).toBe(200)
+    const values = r.body.options.map((o: { value: string }) => o.value)
+    expect(values).toContain('fact:membership.voter')
+    expect(values).not.toContain('fact:core.access-scheme')
+    expect(r.body.defaults).toEqual(['fact:membership.voter'])
+    expect((await req('GET', '/api/elections/electorate-options', undefined, person([], { accountId: await account('Member') }))).status).toBe(403)
+  })
+
+  it('takes any requirement for voting, but publishes only with a fact whose holders can be counted', async () => {
+    const id = (await req('POST', '/api/elections', { ...timetable(), electorateRefs: ['fact:core.access-scheme'] })).body.id as string
+    expect((await req('GET', `/api/elections/${id}`)).body.election.electorateRefs).toEqual(['fact:core.access-scheme'])
+    await req('POST', `/api/elections/${id}/contests`, { kind: 'seats', title: 'Publicity officer', seats: 1 })
+    await appoint(id)
+    expect((await req('POST', `/api/elections/${id}/publish`, {}, officer)).body).toMatchObject({ code: 'elections.election.electorate-uncountable', fields: { electorateRefs: expect.any(String) } })
+    expect((await req('PATCH', `/api/elections/${id}`, { ...timetable(), electorateRefs: ['fact:nobody.declares-this'] })).status).toBe(200)
+    expect((await req('POST', `/api/elections/${id}/publish`, {}, officer)).body.code).toBe('elections.election.electorate-unknown')
+    expect((await req('PATCH', `/api/elections/${id}`, { ...timetable(), electorateRefs: ['fact:membership.voter', 'fact:core.access-scheme'] })).status).toBe(200)
+    expect((await req('POST', `/api/elections/${id}/publish`, {}, officer)).status).toBe(200)
+    expect(await state(id)).toBe('scheduled')
   })
 })
 

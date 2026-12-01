@@ -4,6 +4,7 @@
 import { integer, text, check, index, primaryKey, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import { sql } from 'drizzle-orm'
 import { col, defineTable } from '#kit/db'
+import { companyMoves } from './company-moves'
 
 /** What money is spent on, each mapped to an expense account given to Budgets. */
 export const categories = defineTable('budgets_categories', {
@@ -358,4 +359,4 @@ export const counters = defineTable('budgets_counters', {
   subject: 'none',
 })
 
-export const tables = { categories, budgets, lines, lineAmounts, lineSources, holders, requests, claims, claimItems, claimEvents, awards, counters }
+export const tables = { categories, budgets, lines, lineAmounts, lineSources, holders, requests, claims, claimItems, claimEvents, awards, counters, companyMoves }

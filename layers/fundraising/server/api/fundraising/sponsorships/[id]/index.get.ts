@@ -4,7 +4,7 @@ import { can, defineRoute, isEnabled } from '#kit'
 import { outsideAccounts, paymentsOf } from '#modules/payments'
 import { requireSponsorship } from '../../../../sponsorships'
 import { benefitsOf } from '../../../../sponsorship-benefits'
-import { logoOf } from '../../../../sponsors'
+import { pictureOf } from '../../../../pictures'
 
 export default defineRoute({
   ability: 'fundraising.sponsorship.view',
@@ -16,7 +16,7 @@ export default defineRoute({
   const sponsorship = await requireSponsorship(record!.id)
   return {
     sponsorship,
-    logo: await logoOf(sponsorship.logoFileId),
+    logo: await pictureOf(sponsorship.logoFileId),
     benefits: await benefitsOf(record!.id),
     canManage,
     byInvoice,

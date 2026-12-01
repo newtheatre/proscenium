@@ -57,4 +57,8 @@ test('a season opens from its production\'s facts and lists its productions', as
   await expect(page.getByRole('heading', { level: 1 })).toContainText(`Paged Season ${RUN}`)
   await expect(page.getByRole('link', { name: new RegExp(`Paged Play ${RUN}`) })).toHaveAttribute('href', `/console/programme/productions/${productionId}`)
   await noViolations(page)
+  // Changing it stays in the console: Seasons opens with this season's dialog.
+  await page.getByRole('link', { name: 'Edit season' }).click()
+  await expect(page).toHaveURL(/\/console\/programme\/seasons\?edit=/)
+  await expect(page.getByRole('dialog').getByRole('textbox', { name: 'Name' })).toHaveValue(`Paged Season ${RUN}`)
 })

@@ -8,7 +8,15 @@ export default {
   key: 'programme-planning.accept-entry',
   label: 'programme-planning.forms.accept-entry.label',
   slot: CALL_SLOT,
-  inputs: [],
+  inputs: [{
+    key: 'team',
+    label: 'programme-planning.forms.accept-entry.team',
+    fields: [
+      { key: 'name', label: 'programme-planning.forms.accept-entry.team-name', required: true, types: ['text.short'] },
+      { key: 'role', label: 'programme-planning.forms.accept-entry.team-role', required: true, types: ['text.short'] },
+      { key: 'section', label: 'programme-planning.forms.accept-entry.team-section', types: ['choice.single', 'choice.dropdown'] },
+    ],
+  }],
 
   async preview(call: Omit<CallAnswers, 'runId'>) {
     const found = await callEntry(call.response.id)

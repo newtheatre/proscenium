@@ -326,10 +326,15 @@ test('the venues index lists each venue with its address and access, opening its
   await noViolations(page)
 })
 
-test('a season\'s page lists its productions', async ({ page }) => {
+test('a season\'s page is linked from its productions, says it is a season, and lists them', async ({ page }) => {
   expect(seasonSlug).not.toBe('')
-  await visit(page, `/seasons/${seasonSlug}`)
+  // A production's page names its season as a link to the season's page.
+  await visit(page, `/whats-on/${slug}`)
+  await page.getByRole('link', { name: `Spring ${stamp}` }).click()
+  await expect(page).toHaveURL(new RegExp(`/seasons/${seasonSlug}$`))
   await expect(page.getByRole('heading', { name: `Spring ${stamp}`, level: 1 })).toBeVisible()
+  // The page says what kind of page it is, as a collection's does.
+  await expect(page.getByText(/^Season · /)).toBeVisible()
   await expect(page.getByRole('link', { name: new RegExp(title) })).toHaveAttribute('href', `/whats-on/${slug}`)
   await noViolations(page)
   expect((await page.request.get('/seasons/no-such-season-here')).status()).toBe(404)

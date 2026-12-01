@@ -26,7 +26,8 @@ export default defineNuxtConfig({
   routeRules: {
     // Set-up screens are tabs of the module's page in Admin; console staff are sent on to the console's settings window.
     '/console/programme/closures': { redirect: { to: '/admin/modules/core/closures', statusCode: 301 } },
-    '/console/programme/seasons': { redirect: { to: '/admin/modules/core/seasons', statusCode: 301 } },
+    // Seasons came back to the console as a list of their own (Matt, 1 December 2026).
+    '/admin/modules/core/seasons': { redirect: { to: '/console/programme/seasons', statusCode: 301 } },
     // Email addresses is a section of Details in My account (Matt, 21 November).
     '/account/email': { redirect: { to: '/account/details#email', statusCode: 301 } },
     // The catch-all page of site settings is gone: each group has one page of its own (settings build brief).
