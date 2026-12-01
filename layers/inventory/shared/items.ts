@@ -77,4 +77,6 @@ export interface ItemOptions {
   categories: (Named & { departmentId: string, kinds: string[], requirements: string[] })[]
   locations: Place[]
   tags: { id: string, label: string }[]
+  /** K1: what the switched-on sources offer, and labels for the item's own references. */
+  requirementChoices: { options: { value: string, label: string }[], labels: Record<string, string> }
 }

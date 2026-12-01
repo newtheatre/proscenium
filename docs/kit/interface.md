@@ -553,7 +553,9 @@ for any other screen:
 PageForm's `radio` takes `options: [{ value, label }]` (values may be numbers) and shows one group
 with the field's label as its legend. `ticks` takes `options` and, if short notes are allowed,
 `notes: { max, label }`; its value is an array of `{ value, note? }` for the ticked options, in the
-order of the options, and a note box opens under a tick only when `notes` is given.
+order of the options, and a note box opens under a tick only when `notes` is given. `requirements` is
+`FieldRequirements`: its value is an array of requirement references, and its `options` are the
+page's `requirementItems(choices, stored)`, so a stored reference no source offers now is kept.
 
 A `checkbox` shows its `help` under its own label. A field with `showIf` is a follow-up and is set in
 under the question it follows. A long form can be divided into parts: `heading: true` on a `radio` or
