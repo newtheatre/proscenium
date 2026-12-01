@@ -5,6 +5,7 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { createUnit, setClock } from '#kit'
 import { listTerms } from '#modules/core'
 import { closeShifts } from '../../server/close'
+import { hoursCsv } from '../../server/hours'
 import { call, env, inContext, person, rows } from '../../../../tests/integration/helpers'
 import { duty, handle, manager, performance, ready, req, setting, shift, shiftRow, MINUTE } from './stage'
 
@@ -126,6 +127,11 @@ describe('closing shifts', () => {
 })
 
 describe('FH-34: volunteer hours', () => {
+  it('writes a name a spreadsheet would run as text', () => {
+    const csv = hoursCsv([{ accountId: 'acc_x', name: '=HYPERLINK("x")', shiftsWorked: 1, minutes: 90, noShows: 0 }])
+    expect(csv).toBe('Name,Shifts worked,Hours,No-shows\r\n"\'=HYPERLINK(""x"")",1,1.50,0\r\n')
+  })
+
   it('lists hours by person for a range, and exports them', async () => {
     const n = await night()
     await req('POST', `/api/front-of-house/performances/${n.p.id}/report/sign-off`, { noShows: [n.b] }, lead())
@@ -142,7 +148,7 @@ describe('FH-34: volunteer hours', () => {
     expect(one.body.rows).toHaveLength(1)
     const csv = await call(handle, 'GET', `/api/front-of-house/hours/export?from=${from}&to=${to}`, { actor: viewer })
     expect(csv.headers.get('content-type')).toContain('text/csv')
-    expect((await csv.text()).split('\n')[0]).toBe('Name,Shifts worked,Hours,No-shows')
+    expect((await csv.text()).split('\r\n')[0]).toBe('Name,Shifts worked,Hours,No-shows')
     expect((await req('GET', `/api/front-of-house/hours?from=${from}&to=${to}`, undefined, manager)).status).toBe(403)
     // The screen asks by the theatre's days, both ends included.
     const dayOf = new Date(n.callAt).toISOString().slice(0, 10)

@@ -465,12 +465,3 @@ export function cells(answers: StoredAnswer[], columns: Column[], currency?: str
   }
   return out
 }
-
-/** Rows as CSV. A cell a spreadsheet would run as a formula is written as text. */
-export function toCsv(header: string[], rows: string[][]): string {
-  const cell = (value: string): string => {
-    const text = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value
-    return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
-  }
-  return `${[header, ...rows].map(r => r.map(cell).join(',')).join('\r\n')}\r\n`
-}
