@@ -408,7 +408,9 @@ the count says "at least"; when another module's cannot, no count is shown, sinc
 nothing. A record type may have no table and a fixed list of ids (`record({ ids: ['site'] })`). A
 record type's owner, for an ability's `owner: 'refuses'`, is a column of its table (`owner`), or
 `ownerVia`, the column holding its `parent`'s id, so the parent's owner counts: a membership fee
-is its membership's holder's. A
+is its membership's holder's. The owner is compared through the account scope, so a record
+written under an account since merged away is still the survivor's own, for `grants` and `refuses`
+alike. A
 fact resolver may give the accounts that hold it, `defineFact(resolve, { holders })`, read with
 `factHolders(name, record?)`; without it the fact cannot be enumerated. It may also give `records(actor)`,
 the ids of its record type it holds on for that person now. A check made with no record and allowed by
