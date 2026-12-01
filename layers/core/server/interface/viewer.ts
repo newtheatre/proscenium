@@ -88,19 +88,28 @@ export async function isEntitled(actor: Actor, shell: ShellName): Promise<boolea
 /** Identity's describeViewer (part 4, "Services"): the name, the sides open and the entries the viewer may open. */
 export async function describeViewer(actor: Actor): Promise<ViewerDescription> {
   if (!isSignedIn(actor)) return { signedIn: false, sides: ['audience'], navigation: [] }
+  const t0 = Date.now(); const marks: Record<string, number> = {}
+  const mark = (k: string) => { marks[k] = Date.now() - t0 }
   const sides: Side[] = ['audience']
   if (await isMember(actor)) sides.push('members')
+  mark('member')
   if (await holdsConsole(actor)) sides.push('console')
+  mark('console')
   if (await holdsAdmin(actor)) sides.push('admin')
+  mark('admin')
   if (await holdsLive(actor)) sides.push('live')
+  mark('live')
   const navigation: ViewerDescription['navigation'] = []
   for (const shell of ['account', 'members'] as const) {
     if (shell === 'members' && !sides.includes('members')) continue
     for (const e of await allowedEntries(actor, shell)) {
       navigation.push({ id: e.id, shell, label: e.label ?? entryLabelKey(e.id), to: e.to, icon: e.icon, match: e.match, count: e.countValue, order: e.order ?? 0 })
     }
+    mark(`entries:${shell}`)
   }
   const membersName = sides.includes('members') ? await useSetting('core.members-area.name') as string : undefined
   const stronger = await strongerSignIn(actor)
+  mark('stronger')
+  console.log('sim-viewer-timing', JSON.stringify(marks), (await declaredEntries()).length)
   return { signedIn: true, name: actor.name, membersName, sides, navigation: navigation.sort((a, b) => a.order - b.order), ...(stronger ? { strongerSignIn: stronger } : {}) }
 }
