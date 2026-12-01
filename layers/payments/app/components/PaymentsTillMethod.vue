@@ -1,6 +1,6 @@
 <!-- One way to pay at the till, once it is chosen: the cash handed over with the change shown as it is
-     typed, a note for an "other" payment, the reader where there is more than one, and the button that
-     takes the payment (with "declined" beside a standalone card machine's). The till does the paying. -->
+     typed, a note for an "other" payment, the reader where there is more than one, the contactless tick
+     where only the seller can say, and the button that takes the payment. The till does the paying. -->
 <script setup lang="ts">
 import { methodIcon, needsReader, type Offer } from '../../shared/till'
 
@@ -25,6 +25,7 @@ const emit = defineEmits<{ pay: [succeeded: boolean], tender: [minor: number], b
 const tendered = defineModel<number | undefined>('tendered')
 const note = defineModel<string>('note', { required: true })
 const reader = defineModel<string | undefined>('reader')
+const contactless = defineModel<boolean>('contactless', { default: false })
 const { t } = useT()
 
 const short = computed(() => props.change !== null && props.change < 0)
@@ -124,6 +125,12 @@ const payLabel = computed(() => {
       :items="(method.readers ?? []).map(r => ({ value: r.id, label: r.label }))"
     />
   </UFormField>
+  <UCheckbox
+    v-if="method.askContactless"
+    v-model="contactless"
+    :label="t('payments.screens.till.contactless')"
+    :description="t('payments.screens.till.contactless-help')"
+  />
 
   <div class="flex flex-wrap gap-2">
     <UButton
