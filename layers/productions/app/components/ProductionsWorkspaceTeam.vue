@@ -3,7 +3,7 @@
 <script setup lang="ts">
 import type { TeamRow } from '../../shared/productions'
 
-const props = defineProps<{ team: TeamRow[], productionId: string }>()
+const props = defineProps<{ team: TeamRow[], productionId: string, underEighteen: string[] }>()
 const { t } = useT()
 const groups = computed(() => teamByDepartment(props.team))
 const position = (m: TeamRow) => m.characterName ? t('productions.team.as-character', { position: m.positionName, character: m.characterName }) : m.positionName
@@ -38,6 +38,12 @@ const position = (m: TeamRow) => m.characterName ? t('productions.team.as-charac
             v-if="m.lead"
             :label="t('productions.team.lead')"
             color="neutral"
+            variant="subtle"
+          />
+          <UBadge
+            v-if="underEighteen.includes(m.accountId)"
+            :label="t('productions.team.under-18')"
+            color="warning"
             variant="subtle"
           />
         </RecordListItem>

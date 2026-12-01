@@ -35,7 +35,7 @@ interface Category { id: string, name: string, colour: string | null, parentId?:
 // asks only whether ID was checked, and a refusal says nothing of its scope.
 // `priceListStandard`, `priceListRestricted` and `priceListAllowed` say which list the till sells from
 // and whether this seller may; `ageCheck.minimumAge` is the legal age, where the server sends it.
-interface Menu { outletId: string, outlet: string, priceListId: string, priceList: string, priceListStandard?: boolean, priceListRestricted?: boolean, priceListAllowed?: boolean, tillLayout?: 'chips' | 'folders' | 'rail', favourites?: string[], allergenStatement?: string | null, categories: Category[], groups?: Group[], stock?: Record<string, 'low' | 'out'>, ageCheck: { enabled: boolean, challengeAge: number, minimumAge?: number, description: boolean, idTypes?: string[], refusalScope?: boolean }, seller?: SellerVerdict, discount?: { allowed: boolean, maxPercent: number } }
+interface Menu { outletId: string, outlet: string, priceListId: string, priceList: string, priceListStandard?: boolean, priceListRestricted?: boolean, priceListAllowed?: boolean, tillLayout?: 'chips' | 'folders' | 'rail', favourites?: string[], allergenStatement?: string | null, categories: Category[], groups?: Group[], stock?: Record<string, 'low' | 'out'>, ageCheck: { enabled: boolean, challengeAge: number, minimumAge?: number, description: boolean, idTypes?: string[], refusalScope?: boolean }, seller?: SellerVerdict, sellerUnderEighteen?: boolean, discount?: { allowed: boolean, maxPercent: number } }
 /** A product as one tile: its sizes, cheapest first as the server lists them. */
 interface Tile { key: string, productId: string, name: string, items: Item[], ageRestricted: boolean, fromMinor: number, choices: boolean, colour: string | null }
 interface Outlet { id: string, name: string, kind: string }
@@ -820,6 +820,14 @@ watch([avoid, refused], keep, { deep: true })
       icon="i-lucide-lock"
       :title="t('bar.desk.price-list-not-yours', { name: menu.priceList })"
       :description="t('bar.desk.price-list-not-yours-help')"
+    />
+    <UAlert
+      v-if="menu?.sellerUnderEighteen && restricted"
+      color="info"
+      variant="subtle"
+      icon="i-lucide-user-check"
+      :title="t('bar.desk.under-18-seller')"
+      :description="t('bar.desk.under-18-seller-help')"
     />
 
     <UAlert

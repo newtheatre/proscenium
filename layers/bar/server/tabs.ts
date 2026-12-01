@@ -4,7 +4,7 @@
 import type { z } from 'zod'
 import { all, first, newId, nowMs, refuse, requireAbility, useContext, useSetting, type UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
-import { accountLabel, addressDigest, canonicalAccount, holdersOf } from '#modules/core'
+import { accountLabel, addressDigest, ageStatus, canonicalAccount, holdersOf } from '#modules/core'
 import type { openTabInput } from './input'
 import { ensureOpening } from './openings'
 import { recordChecked, writeBasket, type WrittenBasket } from './selling'
@@ -66,7 +66,7 @@ export async function refuseFull(tabId: string): Promise<void> {
   if ((held?.n ?? 0) >= cap) refuse('bar.tab.full', `This tab already has ${cap} sales, as many as one payment can settle.`, { status: 409, remedy: 'Settle this tab and open a new one.' })
 }
 
-export interface TabState { id: string, kind: 'staff' | 'floating', state: string, outlet_id: string | null, total_minor: number, limit_minor: number | null, currency: string }
+export interface TabState { id: string, kind: 'staff' | 'floating', state: string, outlet_id: string | null, holder_account: string | null, total_minor: number, limit_minor: number | null, currency: string }
 
 const TAB_CLOSED = { code: 'bar.tab.not-open', reason: 'This tab is being paid, or has closed.', remedy: 'Choose another tab, or open a new one.' }
 
@@ -76,7 +76,7 @@ const TAB_CLOSED = { code: 'bar.tab.not-open', reason: 'This tab is being paid, 
  */
 export async function chargeToTab(unit: UnitView, tabId: string, value: unknown): Promise<{ saleId: string, totalMinor: number }> {
   await requireTabs()
-  const tab = await first<TabState>('SELECT id, kind, state, outlet_id, total_minor, limit_minor, currency FROM bar_tabs WHERE id = ?', tabId)
+  const tab = await first<TabState>('SELECT id, kind, state, outlet_id, holder_account, total_minor, limit_minor, currency FROM bar_tabs WHERE id = ?', tabId)
   if (!tab) refuse('core.not-found', 'There is no such tab.', { status: 404 })
   if (tab!.state !== 'open') refuse(TAB_CLOSED.code, TAB_CLOSED.reason, { status: 409, remedy: TAB_CLOSED.remedy })
   await refuseFull(tabId)
@@ -96,6 +96,7 @@ export async function putOnTab(unit: UnitView, tab: TabState, basket: WrittenBas
   const after = tab.total_minor + basket.totalMinor
   const over = { code: 'bar.tab.over-limit', reason: `This would take the tab to ${say(after, tab.currency)}. Its limit is ${say(tab.limit_minor ?? 0, tab.currency)}.`, remedy: 'Settle the tab, or ask a bar manager to raise its limit.' }
   if (tab.limit_minor !== null && after > tab.limit_minor) refuse(over.code, over.reason, { status: 409, remedy: over.remedy })
+  await refuseUnderEighteen(tab, basket, selfServed)
   const at = nowMs()
   unit.add({
     sql: `UPDATE bar_sales SET state = 'awaiting_payment', tab_id = ?, self_served = ?, updated_at = ? WHERE id = ? AND state = 'open' AND total_minor = ?
@@ -106,6 +107,14 @@ export async function putOnTab(unit: UnitView, tab: TabState, basket: WrittenBas
   recordChecked(unit, basket, actor.accountId ?? null, at)
   unit.audit({ action: 'create', record: ['bar.sale', basket.saleId], detail: { outletId: basket.outletId, totalMinor: basket.totalMinor, tabId: tab.id, selfServed } })
   return { saleId: basket.saleId, totalMinor: after }
+}
+
+/** BAR-61 (R3-25): a staff tab's holder under 18 on the operating day is never charged for a restricted drink. */
+async function refuseUnderEighteen(tab: TabState, basket: WrittenBasket, selfServed: boolean): Promise<void> {
+  if (tab.kind !== 'staff' || !basket.restricted || !tab.holder_account) return
+  if (await ageStatus(tab.holder_account) !== 'under-18') return
+  const reason = selfServed ? 'Drinks that need an age check can\'t go on your tab, as you\'re under 18.' : 'Drinks that need an age check can\'t go on this tab, as its holder is under 18.'
+  refuse('bar.tab.under-18', reason, { status: 409, remedy: 'Soft drinks and snacks can still go on it.' })
 }
 
 /** The floating tabs open at an outlet's opening, for the till, oldest first. */

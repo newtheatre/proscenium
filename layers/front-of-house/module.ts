@@ -459,6 +459,7 @@ export default defineModule({
       channels: ['email' as const, 'inbox' as const],
       lane: 'bulk' as const,
       topic: 'front-of-house.rota-published',
+      digest: true,
       link: '/members/front-of-house?view=open',
       variables: { count: 'text' as const, shifts: 'text' as const },
       wording: {
@@ -522,6 +523,7 @@ export default defineModule({
       channels: ['email' as const, 'inbox' as const],
       lane: 'bulk' as const,
       topic: 'front-of-house.night-reports',
+      digest: true,
       link: '/console/front-of-house/night-reports/{{ performance }}',
       variables: { show: 'text' as const, worked: 'text' as const, incidents: 'text' as const, performance: 'text' as const, date: 'text' as const, link: 'url' as const },
       wording: {

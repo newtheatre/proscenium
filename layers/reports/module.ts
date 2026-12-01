@@ -116,6 +116,7 @@ export default defineModule({
       side: 'members' as const,
       channels: ['email' as const],
       topic: 'reports.scheduled',
+      digest: true,
       lane: 'bulk' as const,
       link: '/console/reports/runs/{{ run }}',
       variables: { report: 'text' as const, period: 'text' as const, figures: 'text' as const, run: 'text' as const },
