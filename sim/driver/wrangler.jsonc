@@ -1,0 +1,14 @@
+// The simulation driver: plays the cast against wsaf-sim over a service binding. Spike only.
+{
+  "name": "wsaf-sim-driver",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-09-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "services": [{ "binding": "APP", "service": "wsaf-sim" }],
+  "r2_buckets": [{ "binding": "STORE", "bucket_name": "wsaf-sim-files" }],
+  "durable_objects": { "bindings": [{ "name": "CLOCK", "class_name": "Clock" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Clock"] }],
+  "triggers": { "crons": ["* * * * *"] },
+  "observability": { "enabled": true }
+}
