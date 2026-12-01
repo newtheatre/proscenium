@@ -22,7 +22,7 @@ export interface ClaimItem {
   taxMinor: number
   receipts: ClaimReceipt[]
 }
-export interface ClaimEvent { action: string, by: string | null, byName: string | null, at: number, amountMinor?: number | null, note?: string | null }
+export interface ClaimEvent { action: string, by: string | null, byName: string | null, at: number, amountMinor?: number | null, note?: string | null, outside?: boolean }
 export interface ClaimView {
   claim: { id: string, number: string | null, title: string, state: ClaimState, currency: string, totalMinor: number, approvedMinor: number | null, paidMinor: number, requestId: string | null, payRoute: PayRoute, submittedAt: number | null, version: number, claimant: string | null }
   /** The award a company's claim is made against (BC-39); its items charge the award's line. */
