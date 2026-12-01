@@ -308,7 +308,7 @@ The gate's screens use the kit's page types, and every refusal a voter or candid
 | # | Screen | Page | As built |
 | --- | --- | --- | --- |
 | 12 | Elections | `/console/elections` | Title, state, voting window and turnout; New election for managers |
-| 13 | New election | `/console/elections/new`, and `/console/elections/[id]/edit` | One form (`PageForm`): title, notice, the four timetable times in the theatre's zone, and the quorum. A share is typed as a percentage. It saves a draft and opens it |
+| 13 | New election | `/console/elections/new`, and `/console/elections/[id]/edit` | One form (`PageForm`): title, notice, who may vote (EL-19, below), the four timetable times in the theatre's zone, and the quorum. A share is typed as a percentage. It saves a draft and opens it |
 | 14 | Election overview | `/console/elections/[id]` | `PageRecord`: the timetable as a timeline beside the tabs with what happens next, Publish the notice and Extend voting for the returning officer, Change details and Cancel the election (with a reason) for managers |
 | 14a | Contests tab | as 14 | Add, change and withdraw (a draft's are deleted) a seat contest or a motion |
 | 14b | Nominations tab | as 14 | Grouped by seat contest; Valid, and Reject with the reason inline |
@@ -424,3 +424,12 @@ An election counts in the period its voting closes in, from voting onwards; draf
 
 - **Committee year needs the year end.** The `committee-year` key is the first day of the committee year the voting closed in (`committeeYearKey` from the kit, from `core.organisation.year-end`). While the theatre has not set its year end, a question by committee year answers unsupported. Month and election stay on offer as well.
 - **No scope.** The figures are the whole theatre's; a scoped question answers unsupported.
+
+## Who may vote (EL-19, E4), 1 December 2026
+
+- **The form.** Screen 13 has a part "Who may vote", whose requirements start from `elections.defaults.electorate` for a new election and from the election's own for one being changed. A person must meet every one. It can change while the details can (E5).
+- **What is offered.** `GET /api/elections/electorate-options` (`elections.election.manage`, with `?id=` for an election's stored references) offers the facts whose holders can be counted, of modules switched on and not about one record, then every option of the `core.requirement` sources switched on, with the default. Seat booking schemes (`core.access-scheme`) are left out, since they are about tickets.
+- **Publishing** checks E4 as before: every reference resolves (`elections.election.electorate-unknown`), and one is a fact whose holders can be counted (`elections.election.electorate-uncountable`), named on the field.
+- **The kit.** `PageForm` gained a `requirements` field kind for this, drawn with `FieldRequirements`.
+
+`tests/integration/timetable.test.ts` ("who may vote") covers the options and the publishing checks.
