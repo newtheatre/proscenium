@@ -5,6 +5,7 @@ import { all, can, first, newId, nowMs, refuse, requireAbility, useSetting } fro
 import type { Actor, UnitOfWork, UnitView } from '#kit'
 import { ENTRY_KINDS, ENTRY_LIMITS, ENTRY_SHAPES } from '../shared/plans'
 import type { EntryKind, EntryShape, EntryState, PlanState } from '../shared/plans'
+import { STANDING } from './standing'
 
 export interface Season { id: string, slug: string, name: string, startsOn: string, endsOn: string, state: string }
 export interface Plan { id: string, seasonId: string, state: PlanState, boardFrom: string, boardTo: string, dayStarts: string, dayEnds: string, publishProductions: boolean, publishedAt: number | null, version: number }
@@ -76,7 +77,7 @@ export async function startPlan(unit: UnitView, season: Season): Promise<{ planI
 }
 
 const PLACED = `(SELECT count(*) FROM programme_planning_placements pl JOIN core_performances cp ON cp.id = pl.performance_id
-  WHERE pl.entry_id = e.id AND cp.state <> 'cancelled')`
+  WHERE pl.entry_id = e.id AND cp.state <> 'cancelled' AND ${STANDING})`
 
 /** Rule W9: an accepted or candidate entry with fewer placements than it wants stays in the tray, accepted first. */
 export async function entriesOf(planId: string): Promise<Entry[]> {

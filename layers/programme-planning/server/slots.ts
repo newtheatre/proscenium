@@ -8,6 +8,7 @@ import { createPerformance } from '#modules/core'
 import { SLOT_LIMITS, slotTimes } from '../shared/slots'
 import type { OfferedSlot, SlotPattern } from '../shared/slots'
 import { openingOn } from './board'
+import { STANDING } from './standing'
 import { requireEntry, touchAt } from './plans'
 import type { Plan } from './plans'
 
@@ -126,7 +127,7 @@ export async function placeInSlot(unit: UnitView, plan: Plan, id: string | undef
   if (entry.state !== 'accepted' || !entry.productionId)
     refuse('programme-planning.placement.not-accepted', `${entry.title} has not been accepted yet.`, { status: 409, remedy: 'Accept it first; until then it can only be pencilled.' })
   const facts = (await first<{ minutes: number | null, wanted: number, placed: number, here: number }>(`SELECT coalesce(p.running_minutes, e.minutes) AS minutes, e.performances_wanted AS wanted,
-      (SELECT count(*) FROM programme_planning_placements pl JOIN core_performances cp ON cp.id = pl.performance_id WHERE pl.entry_id = e.id AND cp.state <> 'cancelled') AS placed,
+      (SELECT count(*) FROM programme_planning_placements pl JOIN core_performances cp ON cp.id = pl.performance_id WHERE pl.entry_id = e.id AND cp.state <> 'cancelled' AND ${STANDING}) AS placed,
       (SELECT count(*) FROM programme_planning_placements pl WHERE pl.entry_id = e.id AND pl.offered_slot_id = ?) AS here
     FROM programme_planning_entries e JOIN core_productions p ON p.id = e.production_id WHERE e.id = ?`, slot.id, entry.id))!
   const dropIn = entry.shape === 'drop-in'

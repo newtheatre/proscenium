@@ -3,6 +3,7 @@
 import { all } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
 import { inUse } from './people'
+import { STANDING } from './standing'
 import type { MyEntry } from '../shared/mine'
 
 /** Entries the person (?1, with any account merged into it) applied for or is a contact on. */
@@ -19,7 +20,7 @@ export async function myEntries(accountId: string): Promise<MyEntry[]> {
   const slots = await all<{ entryId: string, startsAt: number, endsAt: number, space: string, venue: string }>(`SELECT pl.entry_id AS entryId, cp.starts_at AS startsAt, cp.ends_at AS endsAt, sp.name AS space, v.name AS venue
     FROM programme_planning_placements pl JOIN core_performances cp ON cp.id = pl.performance_id
     JOIN core_spaces sp ON sp.id = cp.space_id JOIN core_venues v ON v.id = sp.venue_id
-    WHERE pl.told_fingerprint IS NOT NULL AND cp.state = 'scheduled'
+    WHERE pl.told_fingerprint IS NOT NULL AND cp.state = 'scheduled' AND ${STANDING}
       AND pl.entry_id IN (${MINE})
     ORDER BY cp.starts_at`, accountId)
   return rows.map(r => ({ ...r, slots: slots.filter(s => s.entryId === r.id).map(({ entryId: _, ...s }) => s) }))

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { setClock } from '#kit'
 import { inContext, person, rows } from '../../../../tests/integration/helpers'
 import feed from '../../server/contributions/core.calendar-feed/plan'
+import plansCount from '../../server/contributions/core.count/plans-mine'
 import upcoming from '../../server/contributions/core.upcoming/plan'
 import prune from '../../server/tasks/prune-plans'
 import { director, made, NOV_29, production, req, season, setting, showing, space, stranger, runTask } from './stage'
@@ -51,6 +52,23 @@ describe('starring (PL-1)', () => {
     setClock(EVENING + 4 * HOUR)
     expect((await req(me, 'PUT', `/api/festival/plan/${one}`, {})).status).toBe(409)
     setClock(NOV_29)
+  })
+})
+
+describe('every festival (A1)', () => {
+  it('lists each festival a person has starred in, with what is still to come first, and counts them for My account', async () => {
+    const [early, later] = [await announced(), await announced()]
+    const me = person([])
+    const [a, b] = [await later.show(0), await later.show(2)]
+    const gone = await early.show(1)
+    for (const id of [a, b, gone]) await req(me, 'PUT', `/api/festival/plan/${id}`, {})
+    await rows('UPDATE core_performances SET state = \'cancelled\', cancelled_at = 0, cancel_reason_term_id = (SELECT id FROM core_terms LIMIT 1) WHERE id = ?', gone)
+    const mine = (await req(me, 'GET', '/api/festival/mine/plans')).body.plans as { festivalId: string, events: number, toCome: number, next: { title: string, startsAt: number } | null }[]
+    expect(mine.map(p => [p.festivalId, p.events, p.toCome])).toEqual([[later.festivalId, 2, 2], [early.festivalId, 1, 0]])
+    expect(mine[0]!.next).toEqual({ title: 'Plan act', startsAt: EVENING })
+    expect(mine[1]).toMatchObject({ slug: early.slug, name: early.name, firstDay: '2027-06-12', lastDay: '2027-06-12', next: null })
+    expect(await inContext(() => plansCount.value(me))).toBe(2)
+    expect((await req(stranger, 'GET', '/api/festival/mine/plans')).body.plans).toEqual([])
   })
 })
 

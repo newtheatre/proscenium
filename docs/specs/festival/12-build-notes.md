@@ -39,8 +39,9 @@ What the build has settled that the parts above leave open, slice by slice.
 - **PL-4.** The insert's predicate counts the person's rows for the festival in the same statement; at the limit it refuses `festival.plan-full`, naming the number.
 - **PL-7.** `core.calendar-feed` (`festival.plan`) and `core.upcoming` ("In your plan") are contributed. P5 links "Add to calendar" to `/account/calendar` while the calendar feed module is on.
 - **PL-8.** Task `festival.prune-plans`, daily at 03:30, deletes a festival's plans once `festival.plan.keep-for` has passed since its last day.
-- **Still to come.** A1 (`/account/plan`, every festival) and the account menu entry, telling planners of changes (PL-5, FE-19, with BO-74), and the merge handler should the double count above matter.
-- **Tests.** `layers/festival/tests/integration/plan.test.ts` (PL-1, PL-2, PL-4, PL-7, PL-8) and `layers/festival/tests/unit/plan.test.ts` (PL-3).
+- **A1, every festival (1 December 2026).** `/account/plan` lists each festival the person has starred in (announced or archived), from `GET /api/festival/mine/plans`: its days, how many events, and the next one still to come. Festivals with something still to come come first, soonest first; the rest fold under "Past festivals", latest first. Each opens its own plan (P5). My account shows a "My plan" card and menu entry (`core.account-section` `festival.plans-mine`, counted by `core.count` `festival.plans-mine`) only to someone with a plan.
+- **Still to come.** The merge handler, should the double count above matter. Telling planners of changes (PL-5) is built, below.
+- **Tests.** `layers/festival/tests/integration/plan.test.ts` (PL-1, PL-2, PL-4, PL-7, PL-8, A1) and `layers/festival/tests/unit/plan.test.ts` (PL-3).
 
 ## Filters and how to get in
 

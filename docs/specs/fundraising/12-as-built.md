@@ -128,8 +128,8 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **Reminders (GR1, GR6).** The daily task tells the lead once, by email and in their inbox, when a planned or drafting application's deadline is within `grants.deadline-notice`, and when an award's report is within `grants.report-notice` of its day. The deadline is an instant, so the notice holds across a clock change. Screen 27 lists reports still due (overdue ones marked) and coming deadlines at the top; the health check warns while any report is overdue, naming the oldest.
 - **Private (GR7).** No public page, search source or audience source reads either table.
 - **Retention.** `fundraising.sweep-retention` also anonymises the contact's name and email on a declined, withdrawn or closed application once `retention.grants` has passed after it ended (`ended_on`, set by the step that finished it). The funder, amounts and dates stay.
-- **Deviations.** `ended_on`, `reason` and `funder_told` are added to part 2's table, to count the retention and keep GR3's facts. Attached files and the Companies picker came later (below). Conditions are shown on the application but not yet on its fund.
-- **Not yet built:** attached files, Companies' merge repointing and showing conditions on the fund.
+- **Deviations.** `ended_on`, `reason` and `funder_told` are added to part 2's table, to count the retention and keep GR3's facts. Attached files and the Companies picker came later (below). Conditions are shown on the application and, from 1 December 2026, on its fund (below).
+- **Not yet built:** attached files and Companies' merge repointing (both came later, below).
 
 ## Slice 14: payments from a funder, FR-50, GR5 and M7 (29 November 2026)
 
@@ -282,3 +282,13 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 ## Search (30 November 2026)
 
 - **Sources.** Four `core.search-source` entries, console only, as part 5: gifts by reference or donor (`fundraising.donation.view`), campaigns by title or slug (`fundraising.campaign.manage`), sponsorships by sponsor (`fundraising.sponsorship.view`) and grant applications by title or funder (`fundraising.grant.view`). Each answers up to 20 ids, newest first, for the record resolvers to show.
+
+## A grant's conditions on its fund: GR4 (1 December 2026)
+
+- **Where.** Admin > Modules > Funds lists, under each fund, the conditions of every grant credited to it that is awarded or closed: the funder, the application's title and the conditions as written, newest decision first. Whoever manages funds sees them there; a closed grant's conditions stay, since its money may still be being spent.
+- **Reading.** `GET /api/fundraising/funds` gives each fund `conditions: [{ grantId, title, funderName, conditions }]`, empty when none.
+
+## Campaign managers for one production: part 7 (1 December 2026)
+
+- **The grant.** A campaign tied to a show has its production as its parent record, so a grant of `fundraising.campaign.manage` on a production covers that production's campaigns and nothing else. A site-wide or module grant covers every campaign, as before.
+- **What it allows.** Such a manager sees only those campaigns in Console > Money > Campaigns, opens and changes them, and sees the production's Fundraising tab. A new campaign, or moving one to another show, needs the ability on that production; a campaign tied to no show needs it site-wide. Choosing the checkout campaign stays with `fundraising.settings.manage`, and campaign search stays site-wide.

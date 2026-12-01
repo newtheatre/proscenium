@@ -199,8 +199,8 @@ async function tellBooker(unit: UnitView, booking: Booking, outcome: 'confirmed'
 /** A5: the people who may decide a new request are told of it, never the booker themselves. */
 export async function tellApprovers(unit: UnitView, bookingId: string): Promise<void> {
   const booking = await requireBooking(bookingId)
-  // A series is one request (A7): only its first date tells anyone.
-  if (booking.seriesId && await first('SELECT 1 FROM spaces_bookings WHERE series_id = ? AND starts_at < ? LIMIT 1', booking.seriesId, booking.startsAt)) return
+  // A series is one request (A7): only its first date waiting tells anyone.
+  if (booking.seriesId && await first('SELECT 1 FROM spaces_bookings WHERE series_id = ? AND state = \'requested\' AND starts_at < ? LIMIT 1', booking.seriesId, booking.startsAt)) return
   const to = (await holdersOf('spaces.booking.decide', ['spaces.booking', bookingId])).filter(a => a !== booking.bookedFor)
   if (!to.length) return
   await notify(unit, 'spaces.request-new', { to, variables: await bookingWords(bookingId), dedupeKey: `request:${bookingId}`, subject: ['spaces.booking', bookingId] })
