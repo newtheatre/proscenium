@@ -121,3 +121,11 @@ A documentation check found these names in parts 1 to 10 that the build does not
 - **Notification types.** `bar.opening-closed-automatically` is `bar.opening-closed`. `bar.stocktake-awaiting-approval` is not built: a submitted stocktake waits on Stock for an approver.
 - **Vocabularies not built.** `bar.occasion` and `bar.void-reason`, with the columns `occasion_term` and `void_reason_term`: an opening with no performance is just an opening, and a sale is voided only when its opening closes with the sale still open and unpaid, so no reason is asked. The other eight vocabularies are built.
 - **Abilities** the parts do not list: `bar.stock.manage` and `bar.allergens.manage`.
+
+## Under 18s at the bar (BAR-61, BAR-62, ruling R3-25, 1 December 2026)
+
+- **Staff tabs.** A charge with an age-restricted line to a staff tab whose holder core says is under 18 today (`ageStatus`, the theatre's show day) is refused with `bar.tab.under-18`, in `putOnTab`, so the till and "My bar tab" both meet it. At the till it reads "Drinks that need an age check can't go on this tab, as its holder is under 18." and from "My bar tab" "Drinks that need an age check can't go on your tab, as you're under 18."; both add "Soft drinks and snacks can still go on it." Floating tabs and till sales are not checked: they stay anonymous.
+- **"My bar tab"** leaves out age-restricted products for a holder under 18 and answers `restricted: false`, even with `bar.tabs.self-service-restricted` on, so the age statement is never offered to them.
+- **Deviation from the proposal:** the refusal is not written to the refusals register. It is a refused request, so nothing in its batch is committed, and the register records customers turned away, not a tab's rules. A seller who also turns the person away records that with "Record a refusal" as usual.
+- **Sellers under 18.** The till's menu answers `sellerUnderEighteen`; while the basket holds an age-restricted line, the bar panel shows "Each alcohol sale needs a responsible person's approval" (Licensing Act 2003, s153). It never blocks the sale.
+- No migration: everything reads core's age markers.

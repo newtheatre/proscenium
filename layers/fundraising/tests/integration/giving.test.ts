@@ -171,6 +171,8 @@ describe('giving online', () => {
     await commit(unit => settlement.refunded(unit, given, { id: 'rf2', amountMinor: 1500 }))
     expect((await rows('SELECT state, refunded_minor AS refunded FROM fundraising_donations WHERE id = ?', id))[0]).toEqual({ state: 'refunded', refunded: 2000 })
     await expect(commit(unit => settlement.refunded(unit, given, { id: 'rf3', amountMinor: 1 }))).rejects.toThrow()
+    // A guest's gift names the address they gave, so Payments can tell them a refund went back.
+    expect(await inContext(() => settlement.payer(id))).toEqual({ address: 'refund@example.com' })
   })
 })
 

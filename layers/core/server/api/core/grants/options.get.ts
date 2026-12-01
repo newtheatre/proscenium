@@ -6,7 +6,7 @@ import { all, can, defineRoute, useDb, useSetting } from '#kit'
 import { useRegistry } from '#kit/registry'
 import { roles } from '../../../db/identity'
 import { OWNER } from '../../../identity/grants'
-import { nextYearEnd } from '../../../identity/year-end'
+import { latestYearEnd, nextYearEnd } from '../../../identity/year-end'
 
 export default defineRoute({ ability: 'core.grant.read', rateLimit: 'default' }, async (_event, { actor }) => {
   const found = await useDb().select({ id: roles.id, key: roles.key, name: roles.name, expiryRule: roles.expiryRule, expiryDays: roles.expiryDays })
@@ -30,6 +30,8 @@ export default defineRoute({ ability: 'core.grant.read', rateLimit: 'default' },
     manage,
     invite,
     yearEnd: await nextYearEnd(),
+    // The latest a year-end role may be given to end, a year on during the handover.
+    latestYearEnd: await latestYearEnd(),
     allowNoExpiry: !!(await useSetting('core.grants.allow-no-expiry')),
   }
 })

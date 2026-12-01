@@ -262,6 +262,7 @@ This is the eight separation rules in part 3, as one story.
 ### ID-24 Roles expire (first release)
 
 - A role with the year-end rule gives every new grant the next year end as its end date, read from core.organisation.year-end; while that is unset the rule cannot be chosen.
+- An end date given for such a role is refused past the next year end, or, from `core.grants.handover-before` ahead of it, past the following one.
 - The holder and the granters are told `core.grants.expiry-warning` ahead.
 - Renewal is one action over a list, and each renewal is a new grant.
 

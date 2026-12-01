@@ -16,6 +16,7 @@ import { isTestMoney } from './test-money'
 import type { AttemptRow } from './answers'
 import type { RefundAnswer } from './points/provider'
 import { ownerEntries } from './owner-entries'
+import { tellPayer } from './refund-notice'
 
 const SECOND = 1000 // not-policy: milliseconds in a second
 
@@ -153,6 +154,7 @@ async function succeed(unit: UnitView, refund: RefundRow, providerRef?: string) 
   unit.audit({ action: 'state', record: ['payments.refund', refund.id], detail: { to: 'succeeded' } })
   // Test money posts nothing, going out as coming in.
   if (await isTestMoney(intent.id, attempt)) return
+  await tellPayer(unit, { refund, part, currency: intent.currency, method: attempt.method })
   let back: EntryInput[]
   if (part.settled_at === null) {
     // An unfulfilled payment: the money was held in payments.unfulfilled, never the owner's.
