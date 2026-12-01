@@ -482,6 +482,8 @@ export const tabs = defineTable('bar_tabs', {
   id: 'btab',
   realm: { column: 'realm' },
   subject: { account: 'holder_account', unlinked: 'staff' },
+  // Names and addresses on closed tabs go with the sweep; the money stays.
+  retention: 'bar.retention.tab-names',
   extra: t => [
     uniqueIndex('bar_tabs_one_staff').on(t.holderAccount).where(sql`kind = 'staff' AND state IN ('open', 'settling')`),
     uniqueIndex('bar_tabs_one_name').on(t.outletId, sql`lower(${t.holderName})`).where(sql`kind = 'floating' AND state IN ('open', 'settling')`),

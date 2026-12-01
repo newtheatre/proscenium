@@ -8,6 +8,7 @@
 import { all, defineRoute, today } from '#kit'
 import { slotForms } from '#modules/forms'
 import { endsOnFor } from '../../../dates'
+import { AWAITING_ADDRESS } from '../../../joining'
 import { APPLICATION_SLOT, getScheme, lengthOptions, type Scheme } from '../../../schemes'
 
 export default defineRoute({ ability: 'membership.membership.view', rateLimit: 'default' }, async (_event, { actor }) => {
@@ -25,7 +26,7 @@ export default defineRoute({ ability: 'membership.membership.view', rateLimit: '
        LEFT JOIN membership_verification_entries e ON e.id = v.entry_id
        LEFT JOIN membership_memberships c ON c.id = e.used_by AND c.id <> m.id
        LEFT JOIN core_accounts ca ON ca.id = c.account_id
-      WHERE m.state = 'pending' AND ((m.needs_verification = 1 AND m.verified_at IS NULL) OR (m.needs_approval = 1 AND m.approved_at IS NULL))
+      WHERE m.state = 'pending' AND ((m.needs_verification = 1 AND m.verified_at IS NULL AND NOT ${AWAITING_ADDRESS}) OR (m.needs_approval = 1 AND m.approved_at IS NULL))
       ORDER BY m.created_at, m.id`,
   )
   const on = await today()

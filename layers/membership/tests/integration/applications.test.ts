@@ -1,8 +1,9 @@
 // Applications (V1 to V4, J3, J6, A1, A3): a scheme checked by staff waits in their queue until
 // somebody passes or declines it; an email-domain scheme passes at once for a verified address at
-// the domain; nobody checks their own; the applicant can withdraw.
+// the domain, or once the applicant verifies one (MEM-19); nobody checks their own; the applicant can withdraw.
 import { beforeAll, describe, expect, it } from 'vitest'
-import { person } from '../../../../tests/integration/helpers'
+import { createUnit, newId } from '#kit'
+import { deliver, inContext, person, rows } from '../../../../tests/integration/helpers'
 import { NOV_17, applicant, ready, req, scheme } from './stage'
 
 beforeAll(ready)
@@ -95,4 +96,35 @@ describe('a scheme checked by email domain', () => {
     const student = await applicant('Student', 'psxab1@nottingham.ac.uk')
     expect((await req('POST', `/api/membership/schemes/${id}/join`, {}, student)).body).toMatchObject({ pending: false, endsOn: '2027-11-16' })
   })
+
+  it('waits for an address when asked, out of staff\'s queue, and goes ahead once one at the domain is verified', async () => {
+    const id = await checked({ verifier: 'membership.email-domain', domains: ['nottingham.ac.uk'] })
+    const later = await applicant('Later Student', 'later@example.org')
+    const waiting = await req('POST', `/api/membership/schemes/${id}/join`, { awaitAddress: true }, later)
+    expect(waiting.body, JSON.stringify(waiting.body)).toMatchObject({ pending: true, waiting: 'needs-address' })
+    const m = waiting.body.membershipId as string
+    expect((await req('POST', `/api/membership/schemes/${id}/join`, {}, later)).body).toMatchObject({ membershipId: m, waiting: 'needs-address' })
+    expect((await req('GET', '/api/membership/mine', undefined, later)).body.applications).toMatchObject([{ id: m, waiting: 'address' }])
+    expect((await queue()).some(a => a.id === m)).toBe(false)
+    // The applicant's own step, so it expires if they never verify one (J5).
+    expect((await rows<{ expires_at: number | null }>('SELECT expires_at FROM membership_memberships WHERE id = ?', m))[0]!.expires_at).not.toBeNull()
+
+    // An address elsewhere changes nothing; one at the domain finishes the join without a second visit.
+    await verify(later.accountId, 'later@elsewhere.org')
+    expect(await rows('SELECT state FROM membership_memberships WHERE id = ?', m)).toEqual([{ state: 'pending' }])
+    await verify(later.accountId, 'later@nottingham.ac.uk')
+    expect(await rows('SELECT state, starts_on, ends_on, expires_at FROM membership_memberships WHERE id = ?', m)).toEqual([{ state: 'active', starts_on: '2026-11-17', ends_on: '2027-11-16', expires_at: null }])
+  })
 })
+
+/** Adds a verified address to the account and says so, as Identity does when its link is followed. */
+async function verify(accountId: string, address: string): Promise<void> {
+  const emailId = newId('aem')
+  await rows('INSERT INTO core_account_emails (id, account_id, address, verified_at, added_by, created_at) VALUES (?, ?, ?, ?, \'self\', ?) RETURNING id', emailId, accountId, address, NOV_17, NOV_17)
+  await inContext(async () => {
+    const unit = createUnit()
+    unit.announce('core.account-email.verified', { accountId, emailId }, { record: ['core.account', accountId] })
+    await unit.commit()
+  })
+  await deliver()
+}

@@ -242,7 +242,14 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **Payments (PAY-09).** A provider's succeeded answer may say how the card was presented: `contactless`, `chip` or `other`, kept on the attempt as `card_entry`. SumUp's reader reads it from the transaction's `entry_mode`; Apple Pay and Google Pay count as contactless. Each owner's `settle` is told `paidWith`: `cash`, `contactless`, `chip-and-pin`, `card` (nobody said how), `online`, `other`, or `mixed` when the payment was taken more than one way.
 - **Which gifts count (SD2).** With the scheme on, a till gift of at most `small-donations.limit`, paid in cash or contactless, that no declaration covers, is received with `sds_status` eligible. Chip and PIN, a card nobody reported on, a split payment and anything over the limit stay out.
 - **Never both.** A declaration that later covers the gift makes it Gift Aid eligible and takes it out of the scheme; one already claimed under the scheme is left alone and never becomes Gift Aid (SD4). A refund before any claim makes it `excluded`.
-- **Deviations.** An attested card machine and the SumUp app hand-off report no presentation, so a card gift through them never counts; only cash and the reader through SumUp's API do. A seller saying "contactless" at the till would need a choice on the card machine's answer, not built.
+- **Deviations.** An attested card machine and the SumUp app hand-off report no presentation, so a card gift through them never counts; only cash and the reader through SumUp's API do. A seller saying "contactless" at the till would need a choice on the card machine's answer, not built. Superseded on 1 December 2026, below.
+
+## The seller's contactless tick: PAY-09 (1 December 2026)
+
+- **The tick.** On the till, a payment on an attested card machine or through the SumUp app hand-off shows a "Contactless" checkbox. It starts unticked for every payment and every change of way to pay, and is cleared once a payment is sent. The till's methods say which ways ask (`askContactless`): a card method on a provider the seller vouches for (`attested`).
+- **What it records.** `contactless: true` on `POST /api/payments/intents/<id>/attest` (card machine) or `/start` (SumUp app, given before the hand-off) writes `card_entry = 'contactless'` on the new attempt, and the attempt's audit entry carries `cardEntry` in the seller's name. A provider's own answer still wins where it reports one. The owner is told `paidWith: contactless`, so a small till gift paid this way counts for the scheme (SD2) like a reader's.
+- **Refused.** The tick on cash, an "other" payment, or a reader that reports for itself refuses with `payments.attempt.contactless-not-asked`.
+- **Ruling.** Decided on 1 December 2026, lifting the deviation above. A declined machine payment sends no tick.
 
 ## The small donations top-up in a claim: FR-46 (29 November 2026)
 

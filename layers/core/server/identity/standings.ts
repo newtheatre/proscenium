@@ -74,6 +74,13 @@ export async function hasStanding(actor: Actor): Promise<boolean> {
  * listed; its holders are missing from this answer, and the caller is told by `complete: false`.
  */
 export async function standingHolders(): Promise<{ accountIds: string[], complete: boolean }> {
+  const facts = await holdersOf(await standingFacts())
+  const ids = new Set([...await roleHolders(), ...facts.ids])
+  return { accountIds: [...ids].sort(), complete: facts.complete }
+}
+
+/** Everybody a live role that opens the members' area gives a standing now. */
+async function roleHolders(): Promise<string[]> {
   const at = nowMs()
   const rows = await all<{ account_id: string }>(
     `SELECT DISTINCT a.id AS account_id FROM core_grants g
@@ -82,14 +89,7 @@ export async function standingHolders(): Promise<{ accountIds: string[], complet
       WHERE ${USABLE} AND ${LIVE}`,
     at, at,
   )
-  const ids = new Set(rows.map(r => r.account_id))
-  let complete = true
-  for (const name of await standingFacts()) {
-    const holders = await factHolders(name)
-    if (holders === null) complete = false
-    else for (const id of holders) ids.add(id)
-  }
-  return { accountIds: [...ids].sort(), complete }
+  return rows.map(r => r.account_id)
 }
 
 /**
@@ -101,4 +101,34 @@ export async function isMember(actor: Actor): Promise<boolean> {
   if (actor.kind !== 'person' || !actor.accountId) return false
   if (!(await useSetting('core.members-area.enabled'))) return false
   return fact('core.member', actor)
+}
+
+/** Every holder of these facts, and whether each could be listed. */
+async function holdersOf(names: readonly string[]): Promise<{ ids: Set<string>, complete: boolean }> {
+  const ids = new Set<string>()
+  let complete = true
+  for (const name of names) {
+    const holders = await factHolders(name)
+    if (holders === null) complete = false
+    else holders.forEach(id => ids.add(id))
+  }
+  return { ids, complete }
+}
+
+/**
+ * How many people would hold no standing once these modules are off (MEM-46): holders of the
+ * modules' standing facts that no role and no other module's standing keeps. Null when none of
+ * them declares a standing, or another module's holders cannot be listed (the count would be too high).
+ */
+export async function standingLostWith(moduleIds: readonly string[]): Promise<{ count: number, complete: boolean } | null> {
+  const going = new Set(moduleIds)
+  const names = await standingFacts()
+  const theirs = names.filter(name => going.has(useRegistry().facts.get(name)!.module))
+  if (!theirs.length) return null
+  const losing = await holdersOf(theirs)
+  const others = await holdersOf(names.filter(name => !theirs.includes(name)))
+  if (!others.complete) return null
+  const kept = new Set([...others.ids, ...await roleHolders()])
+  // `complete` is false when the going modules' own holders cannot all be listed: then it is at least the count.
+  return { count: [...losing.ids].filter(id => !kept.has(id)).length, complete: losing.complete }
 }

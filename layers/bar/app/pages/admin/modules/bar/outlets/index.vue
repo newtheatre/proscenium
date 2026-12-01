@@ -6,7 +6,7 @@ import { outletInput, outletPatch } from '../../../../../../server/input'
 
 type Kind = 'bar' | 'kiosk' | 'desk'
 type Layout = 'chips' | 'folders' | 'rail'
-interface Outlet { id: string, name: string, kind: Kind, priceListId: string, priceList: string, spaceId: string | null, stockLocationId: string | null, tillLayout: Layout, favourites: string[], active: boolean }
+interface Outlet { id: string, name: string, kind: Kind, priceListId: string, priceList: string, spaceId: string | null, stockLocationId: string | null, tillLayout: Layout, favourites: string[], active: boolean, selfService: boolean }
 interface Option { id: string, name: string }
 interface Size { id: string, product: string, size: string, category: string, pricedOn: string[] }
 
@@ -35,7 +35,15 @@ const describe = (o: Outlet) => [
   spaceName(o.spaceId),
   t(`bar.screens.outlets.layouts.${o.tillLayout}`),
   o.favourites.length ? t('bar.screens.outlets.favourite-count', { count: o.favourites.length }) : null,
+  o.selfService ? t('bar.screens.outlets.self-service-on') : null,
 ].filter(Boolean).join(' · ')
+
+const actionsFor = (o: Outlet) => [
+  { label: t('bar.screens.outlets.edit'), icon: 'i-lucide-pencil', onSelect: () => edit(o) },
+  o.active
+    ? { label: t('bar.screens.outlets.retire'), icon: 'i-lucide-archive', onSelect: () => setActive(o, false) }
+    : { label: t('bar.screens.outlets.restore'), icon: 'i-lucide-archive-restore', onSelect: () => setActive(o, true) },
+]
 
 const query = ref('')
 const searching = ref(false)
@@ -44,18 +52,18 @@ const shown = computed(() => (data.value?.outlets ?? []).filter(o => o.name.toLo
 const current = computed(() => shown.value.filter(o => o.active))
 const retired = computed(() => shown.value.filter(o => !o.active))
 
-const form = ref<{ id: string | null, name: string, kind: Kind, priceListId: string, spaceId: string, stockLocationId: string, tillLayout: Layout, favourites: string[] } | null>(null)
+const form = ref<{ id: string | null, name: string, kind: Kind, priceListId: string, spaceId: string, stockLocationId: string, tillLayout: Layout, favourites: string[], selfService: boolean } | null>(null)
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 const formEl = useFormRef('formEl')
 function edit(o?: Outlet) {
   refusal.value = null
   form.value = o
-    ? { id: o.id, name: o.name, kind: o.kind, priceListId: o.priceListId, spaceId: o.spaceId ?? 'none', stockLocationId: o.stockLocationId ?? 'none', tillLayout: o.tillLayout, favourites: [...o.favourites] }
-    : { id: null, name: '', kind: 'bar', priceListId: listItems.value[0]?.value ?? '', spaceId: 'none', stockLocationId: data.value?.locations.length === 1 ? data.value.locations[0]!.id : 'none', tillLayout: 'chips', favourites: [] }
+    ? { id: o.id, name: o.name, kind: o.kind, priceListId: o.priceListId, spaceId: o.spaceId ?? 'none', stockLocationId: o.stockLocationId ?? 'none', tillLayout: o.tillLayout, favourites: [...o.favourites], selfService: o.selfService }
+    : { id: null, name: '', kind: 'bar', priceListId: listItems.value[0]?.value ?? '', spaceId: 'none', stockLocationId: data.value?.locations.length === 1 ? data.value.locations[0]!.id : 'none', tillLayout: 'chips', favourites: [], selfService: false }
 }
 const outletBody = () => {
   const f = form.value!
-  return { name: f.name, kind: f.kind, priceListId: f.priceListId || null, spaceId: f.spaceId === 'none' ? null : f.spaceId, stockLocationId: f.stockLocationId === 'none' ? null : f.stockLocationId, tillLayout: f.tillLayout }
+  return { name: f.name, kind: f.kind, priceListId: f.priceListId || null, spaceId: f.spaceId === 'none' ? null : f.spaceId, stockLocationId: f.stockLocationId === 'none' ? null : f.stockLocationId, tillLayout: f.tillLayout, selfService: f.kind !== 'desk' && f.selfService }
 }
 async function save() {
   const f = form.value!
@@ -148,10 +156,7 @@ async function setActive(o: Outlet, active: boolean) {
             >
               <RowActions
                 :label="t('bar.screens.outlets.actions', { name: o.name })"
-                :items="[
-                  { label: t('bar.screens.outlets.edit'), icon: 'i-lucide-pencil', onSelect: () => edit(o) },
-                  { label: t('bar.screens.outlets.retire'), icon: 'i-lucide-archive', onSelect: () => setActive(o, false) },
-                ]"
+                :items="actionsFor(o)"
               />
             </RecordListItem>
           </RecordList>
@@ -171,10 +176,7 @@ async function setActive(o: Outlet, active: boolean) {
               >
                 <RowActions
                   :label="t('bar.screens.outlets.actions', { name: o.name })"
-                  :items="[
-                    { label: t('bar.screens.outlets.edit'), icon: 'i-lucide-pencil', onSelect: () => edit(o) },
-                    { label: t('bar.screens.outlets.restore'), icon: 'i-lucide-archive-restore', onSelect: () => setActive(o, true) },
-                  ]"
+                  :items="actionsFor(o)"
                 />
               </RecordListItem>
             </RecordList>
@@ -279,6 +281,13 @@ async function setActive(o: Outlet, active: boolean) {
               :placeholder="t('bar.screens.outlets.favourites-none')"
             />
           </UFormField>
+          <UCheckbox
+            v-if="form.kind !== 'desk'"
+            v-model="form.selfService"
+            name="selfService"
+            :label="t('bar.screens.outlets.self-service')"
+            :description="t('bar.screens.outlets.self-service-help')"
+          />
         </UForm>
       </template>
       <template #footer>

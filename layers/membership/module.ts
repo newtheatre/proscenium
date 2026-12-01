@@ -253,6 +253,10 @@ export default defineModule({
       { id: 'membership.verification-list', required: false, to: '/admin/modules/membership/lists', order: 41 },
     ],
     // Applications waiting on staff: beside the Members entry, and as a card on the console home.
+    // ::membership-schemes in a theatre's own "Join us" page (MEM-10).
+    'core.public-component': [
+      { id: 'membership-schemes', component: 'MembershipSchemes', alias: 'membership-schemes', description: 'The open schemes with what each costs and a button to join (schemes, keys split by commas to show those alone; fees="false" to leave the prices out).' },
+    ],
     'core.count': [{ id: 'membership.applications-waiting', file: 'applications-waiting' }, { id: 'membership.cards-held', file: 'cards-held' }],
     // Current members and joins by month, on the console home's grid.
     'core.home-figure': [{ id: 'membership.members', file: 'members' }],
@@ -295,6 +299,8 @@ export default defineModule({
     listens: {
       // AP2: approved or declined at the application form's decision stage.
       'forms.response.decided': 'application-decided',
+      // MEM-19: verifying an address finishes an application waiting for one.
+      'core.account-email.verified': 'address-verified',
     },
   },
 })
