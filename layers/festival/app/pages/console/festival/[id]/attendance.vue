@@ -71,6 +71,7 @@ useSeoMeta({ title: () => t('festival.attendance.title') })
               :label="t(`festival.attendance.by.${by}`)"
               :heading="t(`festival.attendance.by.${by}`)"
               :day="by === 'day'"
+              :link="by === 'production' ? r => `/console/programme/productions/${r.key}` : undefined"
             />
           </PageSection>
         </div>

@@ -78,6 +78,7 @@ const agreed = computed(() => (b.value?.links ?? []).filter(l => l.agreed).map(l
 async function cancel() {
   refusal.value = null
   if (byStaff.value) {
+    cancellingSeries.value = null
     cancelling.value = true
     return
   }
@@ -107,8 +108,14 @@ async function withdraw() {
 }
 
 // R6: the dates of a series from this one on, or all those not yet started.
+const cancellingSeries = ref<{ id: string, from: string | null } | null>(null)
 async function cancelSeries(fromHere: boolean) {
   refusal.value = null
+  if (byStaff.value) {
+    cancellingSeries.value = { id: b.value!.seriesId!, from: fromHere ? id.value : null }
+    cancelling.value = true
+    return
+  }
   const ok = await confirm({
     verb: t(fromHere ? 'spaces.booking-page.cancel-later' : 'spaces.booking-page.cancel-all'),
     thing: b.value!.title,
@@ -118,10 +125,13 @@ async function cancelSeries(fromHere: boolean) {
   if (!ok) return
   try {
     const { cancelled } = await $api<{ cancelled: number }>(`/api/spaces/series/${b.value!.seriesId}/cancel`, { method: 'POST', body: { from: fromHere ? id.value : null } })
-    toast.add({ title: t('spaces.booking-page.cancelled-dates', { count: cancelled }), color: 'success' })
-    await refresh()
+    await cancelledDates(cancelled)
   }
   catch (e) { refusal.value = toRefusal(e) }
+}
+async function cancelledDates(count: number) {
+  toast.add({ title: t('spaces.booking-page.cancelled-dates', { count }), color: 'success' })
+  await refresh()
 }
 
 // X2 and X3: a confirmed booking not yet started may move, unless a change is already waiting.
@@ -365,7 +375,9 @@ const HISTORY_KINDS = ['requested', 'confirmed', 'declined', 'withdrawn', 'expir
       v-if="b"
       v-model:open="cancelling"
       :booking="b"
+      :series="cancellingSeries"
       @cancelled="cancelled"
+      @cancelled-dates="cancelledDates"
     />
   </div>
 </template>

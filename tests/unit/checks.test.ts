@@ -324,3 +324,15 @@ describe('the deploy button check', () => {
       .toEqual(['.dev.vars.example: STRAY is not a secret any module needs; remove it, or declare it in a module\'s secrets'])
   })
 })
+
+describe('links taken with url()', () => {
+  it('must limit the scheme on the same line', async () => {
+    const { anySchemeUrls } = await import('../../scripts/checks/source')
+    expect(anySchemeUrls([
+      'linkUrl: z.string().trim().url().max(500),',
+      "videoUrl: z.string().trim().url().startsWith('https://').max(500),",
+      'ref: z.string().url().regex(/^https?:\\/\\//i, \'Paste a web address.\'),',
+      '// a comment about z.string().url()',
+    ].join('\n'))).toEqual([1])
+  })
+})

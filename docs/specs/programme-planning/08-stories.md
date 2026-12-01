@@ -279,3 +279,9 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - **E7, an accepted entry withdrawn.** Its draft performances go, and its draft production stays in core on purpose: it is core's record and may already carry details, media or credits. A draft that was never published is deleted from the production's own page.
 - **PP-07, an entry you are on.** Besides the applicant (the ability's owner rule), anyone among the entry's people, contact or member, is refused accepting, declining or withdrawing it (`programme-planning.entry.on-it`).
 - **The publish review** keeps every warning a draft has when it falls in two of the review's month-long reads, so a hard clash seen only in the first read still stops the publish with the clashes list.
+
+## As built: closing a plan, U8 (1 December 2026)
+
+- **By itself.** The daily task `programme-planning.close-plans` (04:25) closes every open plan whose season's last day is at least `programme-planning.plans.close-after` ago, so with the default of a day a plan closes the day after its season ends. A plan reopened after that closes again on the next run.
+- **By hand.** The plan page's menu has "Close the plan" and, once closed, "Reopen the plan", both under `programme-planning.plan.manage` (`POST /api/programme-planning/plans/<id>/close` and `.../reopen`). Closing shows a toast with Undo. Reopening puts the plan back to published if it was ever published, otherwise to planning. Each move raises the plan's version, so open boards reload, and is audited with who or what closed it.
+- **Closed.** Every board write, the call's new proposals and the publish are refused with `programme-planning.plan.closed`, as before.

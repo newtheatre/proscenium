@@ -324,6 +324,17 @@ Matt, 19 November 2026: staff could merge accounts but not correct them.
 - Staff choose which verified address the theatre writes to (the old one is told, and Undo switches back) and remove an address, under ID-12's rules: never the one written to, never the last verified one.
 - An erased or merged-away account cannot be edited. Each change is audited with the fields or the address id it touched, never the words (0011).
 
+### ID-49 Suggest merges to staff (first release)
+
+Matt, 26 November 2026: an account merge suggestion tool that is never automatic but suggests from the factors available.
+
+- Staff with `core.account.merge` see pairs of living accounts that may be one person, most likely first, at most one screen of them, with how many there are in all.
+- The reasons are said in words and never show the matching value: the same phone number however written (UK `+44` read as `0`); the same inbox written differently (a `+tag`, or Gmail's dots and `googlemail.com`); the same name in any order, case or accent, counting the name a person goes by; a similar name (one letter different, or the same surname and first initial); an email address that spells the other's name; the same email name at another provider. Two different phone numbers count against.
+- A name alone is only "possible"; a phone number or one inbox written two ways is "very likely". A key that more than a dozen accounts share (a common name, the box office's own number) suggests nothing.
+- Review opens Merge accounts with both chosen, keeping the account somebody signs in to, else the older one. Nothing is merged without that screen.
+- "Not the same person" hides the pair for good, with Undo; it is audited with both ids and nothing else (0011). A merged-away or erased account is never suggested.
+- A person's page shows the suggestions that include them, to the same staff, only when there are some.
+
 ### ID-33 Undo a merge (later)
 
 - Within `core.merge.undo-window`, the moved rows listed in the merge's manifest go back, and rows made since stay with the survivor.

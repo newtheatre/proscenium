@@ -7,6 +7,8 @@ import { EVIDENCE_EXPIRY, EVIDENCE_FILE, NEEDED_FOR, REVOKE_CODES, ROUTE_STATES,
 const DAY = /^\d{4}-\d{2}-\d{2}$/ // not-policy: the shape of a date
 export const day = z.string().regex(DAY, 'Give the date as a day, month and year.')
 const optionalText = (max: number) => z.string().trim().max(max).nullable().optional().transform(v => v || null)
+// A link opens on someone else's screen, so only a web address: never javascript: or data:.
+const webAddress = (max: number) => z.string().trim().url().regex(/^https?:\/\//i, 'Give an address starting https://.').max(max).nullable().optional().transform(v => v || null)
 
 export const courseInput = z.object({
   title: z.string().trim().min(1).max(120), // not-policy: the schema's limit (part 2)
@@ -30,7 +32,7 @@ const common = {
   changed: z.boolean().optional(),
 }
 const material = {
-  materialUrl: z.string().trim().url().max(500).nullable().optional().transform(v => v || null), // not-policy: the schema's limit (part 2)
+  materialUrl: webAddress(500), // not-policy: the schema's limit (part 2)
   materialFileId: z.string().nullable().optional(),
 }
 
@@ -182,7 +184,7 @@ export const evidenceInput = z.object({
   organisation: optionalText(120), // not-policy: the schema's limit (part 2)
   doneFrom: day_,
   doneTo: day_,
-  linkUrl: z.string().trim().url().max(500).nullable().optional().transform(v => v || null), // not-policy: the schema's limit (part 2)
+  linkUrl: webAddress(500), // not-policy: the schema's limit (part 2)
   referee: optionalText(200), // not-policy: the schema's limit (part 2)
   answers: z.record(z.string(), z.unknown()).optional(),
 }).strict()
