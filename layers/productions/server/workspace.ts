@@ -8,6 +8,7 @@ import type { MyProduction, ScheduleEntry, ScheduleUnavailable, Workspace } from
 import type { ScheduleSource } from './points/schedule-entry'
 import { myTeamRows } from './team-facts'
 import { teamOf } from './team'
+import { markLateFinishes, seesAges, underEighteen } from './under-18'
 
 const DAY_MS = 86_400_000 // not-policy: a day
 
@@ -37,9 +38,11 @@ export async function workspaceOf(actor: Actor, slug: string): Promise<Workspace
     const may = await Promise.all(abilities.map(a => can(actor, a as never, record).then(d => !!d.allowed)))
     if (may.some(Boolean)) tabs.push({ id: value.id, labelKey: `${module}.workspace-tabs.${value.id.slice(value.id.indexOf('.') + 1)}.label`, component: value.component, order: value.order })
   }
+  const team = await teamOf(production.id)
   return {
     production: { id: production.id, slug: production.slug, title: production.title, moved: found!.moved },
-    team: await teamOf(production.id),
+    team,
+    underEighteen: await seesAges(actor, production.id) ? await underEighteen(team) : [],
     canSchedule: !!(await can(actor, 'productions.task.view', record)).allowed,
     canRights: !!(await can(actor, 'productions.licence.view', record)).allowed,
     canReports: !!(await can(actor, 'productions.report.view', record)).allowed,
@@ -72,5 +75,7 @@ export async function readSources(actor: Actor, productionId: string, window: { 
 export async function scheduleOf(actor: Actor, productionId: string, input: z.infer<typeof scheduleInput>): Promise<{ from: string, to: string, entries: ScheduleEntry[], unavailable: ScheduleUnavailable[] }> {
   const from = input.from ?? await today()
   const to = input.to ?? shift(from, 180) // not-policy: half a year ahead when no end is asked for
-  return { from, to, ...await readSources(actor, productionId, { from, to }, await usePoint<ScheduleSource>('productions.schedule-entry')) }
+  const read = await readSources(actor, productionId, { from, to }, await usePoint<ScheduleSource>('productions.schedule-entry'))
+  const entries = await seesAges(actor, productionId) ? await markLateFinishes(read.entries, await teamOf(productionId)) : read.entries
+  return { from, to, entries, unavailable: read.unavailable }
 }

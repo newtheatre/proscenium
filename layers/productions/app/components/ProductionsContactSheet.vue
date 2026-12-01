@@ -58,6 +58,12 @@ async function share(on: boolean) {
         :name="c.name"
         :description="c.positions.join(', ')"
       >
+        <UBadge
+          v-if="data.underEighteen.includes(c.accountId)"
+          :label="t('productions.team.under-18')"
+          color="warning"
+          variant="subtle"
+        />
         <div class="flex flex-wrap gap-x-4 gap-y-1 text-sm">
           <ULink
             v-if="c.email"
