@@ -31,7 +31,7 @@ The tray lists entries with fewer placements than they want: accepted first, the
 | Drop on a block | Into that performance's line-up (P5), after asking "Add to the line-up of Dance Showcase?" |
 | Drag a block | Moves it; get-in and get-out show as faint bands either side while dragging; warnings recalculate on release |
 | A block's menu (right-click or the three-dot button) | Open entry, Use option 2, Acknowledge warning, Remove, Show in core |
-| Warnings | A red bar on the block for hard, amber for a warning, none for notes; the bar's count opens a side panel listing all, grouped by kind, each with Show and Acknowledge |
+| Warnings | A red bar on the block for hard, amber for a warning, none for notes; "Warnings" beside the day's heading, with how many need a look, opens a side panel listing all on the days read, grouped by kind, each with Show and Acknowledge. A pencil's warnings are all notes |
 | Day tabs | The plan's days, or Festival's days when it contributes them; a festival opens on today during the festival |
 | Keyboard | Every drag has a keyboard route: select a card, choose space and time from two dropdowns, Place. The board is usable without a mouse |
 | Phone | Read-only list by space and time with warnings; placing needs a wider screen, and the page says so |
