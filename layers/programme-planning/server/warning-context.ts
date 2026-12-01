@@ -5,21 +5,21 @@ import { turnaroundMs } from '#modules/core'
 import { PERSON_BUSY_MAX_DAYS, personsBusy } from '#modules/person-busy'
 import type { BusyRow } from '#modules/person-busy'
 import type { BusyElsewhere, SpaceContext } from './warnings'
-import { acknowledged, placedFacts, spaceRules } from './warning-facts'
+import { acknowledged, pencilFacts, placedFacts, spaceRules } from './warning-facts'
 import type { PlacedFacts } from './warning-facts'
 
 const DAY_MS = 86_400_000 // not-policy: a day in milliseconds
 type Window = { from: number, to: number }
 
 export async function contextsFor(planId: string, spaces: readonly { id: string, exclusive: number | boolean }[], actor: Actor, window?: Window): Promise<Map<string, SpaceContext>> {
-  const [placed, rules, acks, gap] = [await placedFacts(planId), await spaceRules(spaces.map(s => s.id)), await acknowledged(planId), await turnaroundMs()]
-  const elsewhere = await busyElsewhere(planId, placed, actor, window)
-  return new Map(spaces.map(s => [s.id, { ...rules.get(s.id)!, exclusive: !!s.exclusive, turnaroundMs: gap, placed, acknowledged: acks, elsewhere }]))
+  const [placed, pencilled, rules, acks, gap] = [await placedFacts(planId), await pencilFacts(planId), await spaceRules(spaces.map(s => s.id)), await acknowledged(planId), await turnaroundMs()]
+  const elsewhere = await busyElsewhere(planId, [...placed.values(), ...pencilled.values()], actor, window)
+  return new Map(spaces.map(s => [s.id, { ...rules.get(s.id)!, exclusive: !!s.exclusive, turnaroundMs: gap, placed, pencilled, acknowledged: acks, elsewhere }]))
 }
 
 /** W7: what holds the placements' people elsewhere over the window, widened by every get-in and get-out. */
-async function busyElsewhere(planId: string, placed: ReadonlyMap<string, PlacedFacts>, actor: Actor, window?: Window): Promise<BusyElsewhere> {
-  const facts = [...placed.values()].filter(f => !window || (f.to + f.getOutMs > window.from && f.from - f.getInMs < window.to))
+async function busyElsewhere(planId: string, placed: readonly PlacedFacts[], actor: Actor, window?: Window): Promise<BusyElsewhere> {
+  const facts = placed.filter(f => !window || (f.to + f.getOutMs > window.from && f.from - f.getInMs < window.to))
   const people = [...new Set(facts.flatMap(f => f.people))]
   const seesNames = (await can(actor, 'programme-planning.entry.view', ['programme-planning.plan', planId])).allowed
   const busy = new Map<string, BusyRow[]>()
