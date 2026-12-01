@@ -6,6 +6,7 @@ import { all, first, linkTokens, newId, nowMs, refuse, useSetting, type Actor, t
 import { collect, intentStatus, methodsFor, refreshIntent, startAttempt, type StartResult } from '#modules/payments'
 import { getCampaign } from './campaigns'
 import { canAddGiftAid, declarationFields, declarationWording, declare, declareForGift, giftByHash } from './declarations'
+import { refreshDonor } from './gift-aid'
 import { defaultFund } from './funds'
 
 export const giveFields = z.object({
@@ -114,7 +115,11 @@ export async function startGift(unit: UnitView, actor: Actor, input: GiveFields)
   const { intentId, partIds } = await collect(unit, { parts: [{ owner: { module: 'fundraising', record: id }, amountMinor: input.amountMinor }], currency, expiresAt })
   unit.add({ sql: 'UPDATE fundraising_donations SET intent_id = ?, part_id = ? WHERE id = ?', params: [intentId, partIds[0], id] }).expect(1)
   unit.audit({ action: 'create', record: ['fundraising.donation', id], detail: { channel: 'online', amountMinor: input.amountMinor } })
-  if (input.giftAid) await declare(unit, { donor: { accountId: donor.accountId, email: donor.email }, fields: input.giftAid, donationId: id, method: 'online' })
+  if (input.giftAid) {
+    const declaring = { accountId: donor.accountId, email: donor.email }
+    const { change } = await declare(unit, { donor: declaring, fields: input.giftAid, donationId: id, method: 'online' })
+    await refreshDonor(unit, declaring, change)
+  }
   return { token, amountMinor: input.amountMinor, currency }
 }
 

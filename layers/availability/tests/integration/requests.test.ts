@@ -13,7 +13,7 @@ import answerRequest from '../../server/api/availability/requests/[id]/answer.po
 import closeRequest from '../../server/api/availability/requests/[id]/close.post'
 import remind from '../../server/api/availability/requests/[id]/remind.post'
 import withdrawPerson from '../../server/api/availability/requests/[id]/withdraw.post'
-import { sendReminders, sweepRequests } from '../../server/requests'
+import { closeRequest as closeForSource, openRequest, sendReminders, sweepRequests } from '../../server/requests'
 
 const app = server({
   'POST /api/availability/requests': newRequest,
@@ -159,5 +159,30 @@ describe('what each person sees (S4, S5, S11)', () => {
     expect((await req(planner, 'POST', `/api/availability/requests/${id}/withdraw`, { accountId: ana.accountId })).status).toBe(200)
     expect((await req(planner, 'POST', `/api/availability/requests/${id}/withdraw`, { accountId: ana.accountId })).status).toBe(409)
     expect((await req(ana, 'GET', '/api/availability/requests')).body.requests.map((r: { title: string }) => r.title)).not.toContain('Panto')
+  })
+})
+
+describe('every way a request closes is announced and audited (A7)', () => {
+  const trail = async (id: string) => ({
+    events: await rows('SELECT name FROM core_events WHERE record_id = ? AND name = ?', id, 'availability.request.closed'),
+    audit: await rows('SELECT action FROM core_audit WHERE record_type = ? AND record_id = ? AND action = ?', 'availability.request', id, 'state'),
+  })
+
+  it('closes for its module and after its last date, each with the event and an audit entry', async () => {
+    setClock(on(1))
+    const ann = await account('Ann')
+    const planner = person(['availability.request.send'])
+    crews.set('crews:closing', { label: 'Closing', members: [ann.accountId!], planners: [planner.accountId!] })
+    let owned = ''
+    await run(async unit => (owned = (await openRequest(unit, { sourceRef: `x-test.schedule:${newId('src')}`, groupIds: ['crews:closing'], accountIds: [], from: '2027-01-11', to: '2027-01-15', dueOn: '2026-12-10', title: 'Owned', message: null, openedBy: planner.accountId! })).requestId))
+    const source = (await rows<{ source_ref: string }>('SELECT source_ref FROM availability_requests WHERE id = ?', owned))[0]!.source_ref
+    await run(unit => closeForSource(unit, source))
+    expect(await trail(owned)).toEqual({ events: [{ name: 'availability.request.closed' }], audit: [{ action: 'state' }] })
+
+    const lapsing = await open(planner, 'crews:closing', { from: '2026-12-02', to: '2026-12-04', dueOn: '2026-12-02' })
+    setClock(on(6))
+    await run(sweepRequests)
+    expect((await rows('SELECT state FROM availability_requests WHERE id = ?', lapsing))[0]).toEqual({ state: 'closed' })
+    expect(await trail(lapsing)).toEqual({ events: [{ name: 'availability.request.closed' }], audit: [{ action: 'state' }] })
   })
 })

@@ -5,9 +5,6 @@
     }
   },
   "layers/availability/app/pages/members/find-a-time/index.vue": {
-    "max-lines": {
-      "count": 1
-    },
     "vue/max-lines-per-block": {
       "count": 1
     }

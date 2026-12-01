@@ -25,8 +25,11 @@ async function instants(t: MeetingTime): Promise<{ from: number, to: number }> {
   if (t.end <= t.start || t.end > DAY_MINUTES) refuse('availability.meeting.times', 'A meeting ends after it starts, on the same day.', { status: 422 })
   const from = instantOfLocal(t.date, clockOf(t.start), zone)
   const to = t.end === DAY_MINUTES ? instantOfLocal(addDays(t.date, 1), '00:00', zone) : instantOfLocal(t.date, clockOf(t.end), zone)
-  if (from <= nowMs()) refuse('availability.meeting.past', 'A meeting cannot start in the past.', { status: 422 })
   return { from, to }
+}
+
+function notPast(from: number): void {
+  if (from <= nowMs()) refuse('availability.meeting.past', 'A meeting cannot start in the past.', { status: 422 })
 }
 
 /** The meeting's time in the theatre's words, for notices. */
@@ -62,12 +65,14 @@ export function contextOf(groupIds: string[]): string | null {
 /** M1: from a decided poll (its people) or directly (groups the organiser plans for), told once. */
 export async function arrange(unit: UnitView, viewer: Actor, input: ArrangeInput): Promise<{ meetingId: string, invited: number }> {
   const { from, to } = await instants(input)
+  notPast(from)
   const id = newId('avmt')
   let ids: string[]
   let groupIds = input.groupIds
   if (input.findId) {
-    const find = await first<{ created_by: string, group_refs: string }>('SELECT created_by, group_refs FROM availability_finds WHERE id = ?', input.findId)
+    const find = await first<{ created_by: string, group_refs: string, state: string }>('SELECT created_by, group_refs, state FROM availability_finds WHERE id = ?', input.findId)
     if (!find || (find.created_by !== viewer.accountId && !(await can(viewer, 'availability.find.anyone')).allowed)) refuse('availability.poll.not-found', 'There is no such poll.', { status: 404 })
+    if (find.state !== 'decided') refuse('availability.poll.undecided', 'A meeting is arranged from a poll once a time is decided.', { status: 409, remedy: 'Decide the poll first.' })
     ids = (await useDb().all<{ account_id: string }>(sql`SELECT account_id FROM availability_find_people WHERE find_id = ${input.findId} AND ${notSetAside('availability_find_people', 'rowid')}`)).map(r => r.account_id)
     unit.add(sql`UPDATE availability_finds SET outcome_ref = ${`availability.meeting:${id}`}, updated_at = ${nowMs()} WHERE id = ${input.findId} AND outcome_ref IS NULL`).expect(1, ONE_OUTCOME)
     groupIds = JSON.parse(find.group_refs) as string[]
@@ -103,6 +108,8 @@ export async function change(unit: UnitView, id: string, actor: Actor, input: Ch
   const m = await organised(id, actor)
   const { from, to } = await instants(input)
   const moved = from !== m.starts_at || to !== m.ends_at
+  // A6: a meeting under way may still have its place or notes corrected; only a new time must be ahead.
+  if (moved) notPast(from)
   const at = nowMs()
   unit.add(sql`UPDATE availability_meetings SET title = ${input.title}, place = ${input.place}, notes = ${input.notes}, starts_at = ${from}, ends_at = ${to}, updated_at = ${at}
     WHERE id = ${id} AND state = 'arranged' AND ends_at > ${at}`)

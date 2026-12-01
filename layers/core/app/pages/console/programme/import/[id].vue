@@ -7,7 +7,7 @@ const { t } = useT()
 const dates = useDates()
 const route = useRoute()
 const id = computed(() => String(route.params.id))
-const { confirm } = useConfirm()
+const { confirm, confirmTicked } = useConfirm()
 const toast = useToast()
 const { data, status, error, refresh, refusal, working, map, apply, undo } = await useProgrammeImport(id)
 const TONES = { previewed: 'info', applying: 'warning', applied: 'success', undoing: 'warning', undone: 'neutral', failed: 'danger' } as const
@@ -33,8 +33,11 @@ async function onPrimary() {
   if (!i || primary.value?.hint) return
   if (i.state === 'previewed') {
     const consequence = t('core.imports.apply-consequence', { made: i.summary.new, updated: i.summary.updated })
-    if (!await confirm({ verb: t('core.imports.apply'), thing: t('core.imports.this-import'), consequence, button: t('core.imports.apply-button'), tone: 'primary' })) return
-    if (await apply()) toast.add({ title: t('core.imports.applying-toast'), color: 'success' })
+    const request = { verb: t('core.imports.apply'), thing: t('core.imports.this-import'), consequence, button: t('core.imports.apply-button'), tone: 'primary' as const }
+    // Ruling R3: one explicit answer, never ticked for them, covers every production the import makes.
+    const answer = i.summary.new ? await confirmTicked({ ...request, tick: { label: t('core.imports.confirm-none'), ticked: false } }) : await confirm(request) && { ticked: false }
+    if (!answer) return
+    if (await apply(answer.ticked)) toast.add({ title: t('core.imports.applying-toast'), color: 'success' })
     return
   }
   const consequence = t('core.imports.undo-consequence', { productions: i.made.productions, performances: i.made.performances })

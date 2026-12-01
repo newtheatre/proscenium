@@ -35,6 +35,7 @@ export async function useMyAvailability(options: { home?: Ref<string | null> } =
   const { t } = useT()
   const { $api } = useNuxtApp()
   const toast = useToast()
+  const { offer } = useUndo()
   const { toRefusal, phrase } = useRefusal()
 
   const phone = useScreenQuery('(max-width: 767px)') // not-policy: Tailwind's md breakpoint
@@ -109,8 +110,11 @@ export async function useMyAvailability(options: { home?: Ref<string | null> } =
 
   async function removeEntry(id: string) {
     try {
-      await $api(`/api/availability/exceptions/${id}`, { method: 'DELETE', body: {} })
-      toast.add({ title: t('availability.mine.entry-removed'), color: 'success' })
+      const { restore } = await $api<{ restore: Record<string, unknown> }>(`/api/availability/exceptions/${id}`, { method: 'DELETE', body: {} })
+      offer(t('availability.mine.entry-removed'), async () => {
+        await $api('/api/availability/exceptions/restore', { method: 'POST', body: restore })
+        await refresh()
+      })
       await refresh()
     }
     catch (e) {

@@ -10,7 +10,7 @@ import placementDelete from '../../server/api/programme-planning/plans/[id]/plac
 import decisionPost from '../../server/api/programme-planning/plans/[id]/entries/[entry]/[decision].post'
 import publishGet from '../../server/api/programme-planning/plans/[id]/publish.get'
 import publishPost from '../../server/api/programme-planning/plans/[id]/publish.post'
-import { looker, programmer, req, season, started, venue } from './stage'
+import { looker, programmer, req, season, setting, started, venue } from './stage'
 
 const board = server({
   'POST /api/programme-planning/plans/:id/placements': placementsPost,
@@ -156,5 +156,21 @@ describe('publishing the season (PP-05, PP-06, U1 to U5)', () => {
     const live = await ask(programmer, 'POST', `${p.base}/entries/${lear.entryId}/withdraw`, { version: await version(p.planId) })
     expect(live.body.code).toBe('programme-planning.entry.scheduled')
     expect((await ask(programmer, 'DELETE', `${p.base}/placements/${first}`, { version: await version(p.planId) })).body.code).toBe('programme-planning.placement.scheduled')
+  })
+  it('says how many people publishing tells, each once, and whether by hand (U2, N1, N5)', async () => {
+    const p = await plan()
+    const hall = await venue('Telling hall')
+    const [one, two] = [await accepted(p, 'Told One'), await accepted(p, 'Told Two')]
+    await placed(p, one.entryId, hall.spaceId, JAN_12 + 12 * HOUR)
+    await placed(p, two.entryId, hall.spaceId, JAN_12 + 16 * HOUR)
+    const [applicant, contact, quiet] = [person([], { name: 'Ada Applicant' }), person([], { name: 'Cy Contact' }), person([], { name: 'Qi Quiet' })]
+    for (const a of [applicant, contact, quiet]) await rows('INSERT OR IGNORE INTO core_accounts (id, name, origin, created_at) VALUES (?, ?, \'self\', 0)', a.accountId, a.name)
+    await rows('UPDATE programme_planning_entries SET applicant_account_id = ? WHERE id = ?', applicant.accountId, one.entryId)
+    for (const [entryId, accountId, told] of [[one.entryId, contact.accountId, 1], [two.entryId, contact.accountId, 1], [two.entryId, quiet.accountId, 0]] as const)
+      await rows('INSERT INTO programme_planning_entry_people (entry_id, account_id, role, told, created_at, updated_at) VALUES (?, ?, \'contact\', ?, 0, 0)', entryId, accountId, told)
+    expect((await ask(programmer, 'GET', `${p.base}/publish`)).body.told).toEqual({ people: 2, manual: false })
+    await setting('programme-planning.notices.send', 'manual')
+    expect((await ask(programmer, 'GET', `${p.base}/publish`)).body.told).toEqual({ people: 2, manual: true })
+    await setting('programme-planning.notices.send', 'automatic')
   })
 })

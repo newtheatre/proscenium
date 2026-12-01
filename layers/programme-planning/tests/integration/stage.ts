@@ -12,6 +12,7 @@ import entriesGet from '../../server/api/programme-planning/plans/[id]/entries.g
 import entriesPost from '../../server/api/programme-planning/plans/[id]/entries.post'
 import productionsGet from '../../server/api/programme-planning/plans/[id]/productions.get'
 import bringPost from '../../server/api/programme-planning/plans/[id]/bring.post'
+import bringAllPost from '../../server/api/programme-planning/plans/[id]/bring-all.post'
 import boardGet from '../../server/api/programme-planning/plans/[id]/board.get'
 import createVenue from '../../../core/server/api/core/venues/index.post'
 
@@ -23,6 +24,7 @@ export const app = server({
   'POST /api/programme-planning/plans/:id/entries': entriesPost,
   'GET /api/programme-planning/plans/:id/productions': productionsGet,
   'POST /api/programme-planning/plans/:id/bring': bringPost,
+  'POST /api/programme-planning/plans/:id/bring-all': bringAllPost,
   'GET /api/programme-planning/plans/:id/board': boardGet,
   'POST /api/core/venues': createVenue,
 })
