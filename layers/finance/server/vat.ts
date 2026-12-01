@@ -3,7 +3,7 @@
 import { z } from 'zod'
 import { refuse, today, usePoint, useSetting } from '#kit'
 import { listPeriods } from './periods'
-import { rangeOf, toCsv } from './reports'
+import { ledgerRangeOf, toCsv } from './reports'
 import { listTaxCodes, taxTotals, type TaxTotal } from './tax'
 import type { VatFigures, VatLine } from './points/vat-figures'
 
@@ -66,7 +66,7 @@ export async function vatReport(from: string, to: string): Promise<VatReport> {
   const purchases: Sums = new Map()
   const own = await usePoint<VatFigures>('finance.vat-figures')
   const ownFigures = own.map(c => c.module)
-  const other = fromLedger(await taxTotals(await rangeOf(from, to), { exceptModules: ownFigures }), sales, purchases)
+  const other = fromLedger(await taxTotals(await ledgerRangeOf(from, to), { exceptModules: ownFigures }), sales, purchases)
   for (const { value } of own) {
     const figures = await value.figures({ from, to, scheme })
     for (const r of figures.sales) add(sales, r.code, r.netMinor, r.taxMinor)

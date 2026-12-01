@@ -428,4 +428,6 @@ Positive is a debit, negative a credit. Account keys are `<module>.<key>`, decla
 
 A posting whose `occurred_at` falls in a closed period is written into the earliest open period instead, keeping its true `occurred_at`, so late facts (a provider fee, a refund) never reopen the books.
 
+A range that is whole periods (its first day starts a period and its last day ends one) is read by the period each posting was filed in, not by `occurred_at`: Finance's export, the VAT return and Invoices' exports all do this (`ledgerRangeOf`), so a late fact goes out once, in the period it was filed in, still showing its true date. Any other range is read by `occurred_at`.
+
 Periods are made as they are needed. When a posting is written, Finance adds any missing periods up to today's, by month or quarter from `finance.year.starts`, and chooses the posting's period inside the same batch: the earliest period not closed whose end is on or after the fact's local date. A close racing a posting therefore cannot let the posting into a closed period. A period can be closed only after it has ended, so today's period is always open.

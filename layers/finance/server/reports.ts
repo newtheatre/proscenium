@@ -4,6 +4,7 @@
 import { sql, type SQL } from 'drizzle-orm'
 import { all, first, Refusal, theatreTimeZone, useDb } from '#kit'
 import { instantOfLocal, previousDate } from '#kit/clock'
+import { rangeWhere, type LedgerRange } from './tax'
 
 const SEALED = 'EXISTS (SELECT 1 FROM finance_seals s WHERE s.posting_id = p.id)'
 
@@ -86,6 +87,16 @@ export async function rangeOf(from: string, to: string): Promise<{ startsAt: num
   return { startsAt: instantOfLocal(from, '00:00', zone), endsAt: instantOfLocal(previousDate(to, -1), '00:00', zone) }
 }
 
+/**
+ * The range a ledger export or VAT return reads: when `from` to `to` is whole periods, by the period
+ * each posting was filed in, so a posting dated into a closed period goes out once, in the next.
+ */
+export async function ledgerRangeOf(from: string, to: string): Promise<LedgerRange> {
+  const range = await rangeOf(from, to)
+  const bounds = await first<{ n: number }>('SELECT (SELECT count(*) FROM finance_periods WHERE starts_on = ?) + (SELECT count(*) FROM finance_periods WHERE ends_on = ?) AS n', from, to)
+  return bounds?.n === 2 ? { ...range, periods: { from, to } } : range
+}
+
 export const EXPORT_COLUMNS = [
   { key: 'posting', label: 'Posting' },
   { key: 'date', label: 'Date' },
@@ -104,9 +115,10 @@ export const EXPORT_COLUMNS = [
 /** The most entry lines one export holds; a longer range is refused with the count. */
 export const EXPORT_CEILING = 50_000 // not-policy: a size one Worker response builds comfortably
 
-/** One row per entry of every sealed posting that happened in the range, oldest first. */
-export async function exportRows(range: { startsAt: number, endsAt: number }): Promise<Record<string, string | number | null>[]> {
-  const counted = await first<{ n: number }>(`SELECT count(*) AS n FROM finance_entries e JOIN finance_postings p ON p.id = e.posting_id WHERE p.occurred_at >= ? AND p.occurred_at < ? AND ${SEALED}`, range.startsAt, range.endsAt)
+/** One row per entry of every sealed posting in the range, oldest first. */
+export async function exportRows(range: LedgerRange): Promise<Record<string, string | number | null>[]> {
+  const where = rangeWhere(range)
+  const counted = await first<{ n: number }>(`SELECT count(*) AS n FROM finance_entries e JOIN finance_postings p ON p.id = e.posting_id WHERE ${where.sql} AND ${SEALED}`, ...where.params)
   if ((counted?.n ?? 0) > EXPORT_CEILING)
     throw new Refusal('finance.export.too-long', `That range holds ${counted!.n} lines, more than one export takes.`, { status: 422, remedy: 'Export a shorter range, such as one period at a time.' })
   const zone = await theatreTimeZone()
@@ -114,7 +126,7 @@ export async function exportRows(range: { startsAt: number, endsAt: number }): P
   const rows = await all<{ posting_id: string, occurred_at: number, kind: string, source_module: string, source_type: string, source_id: string, reverses_id: string | null, code: string, name: string, amount_minor: number, currency: string, production_id: string | null, performance_id: string | null }>(
     `SELECT p.id AS posting_id, p.occurred_at, p.kind, p.source_module, p.source_type, p.source_id, p.reverses_id, a.code, a.name, e.amount_minor, e.currency, e.production_id, e.performance_id
       FROM finance_entries e JOIN finance_postings p ON p.id = e.posting_id JOIN finance_accounts a ON a.id = e.account_id
-      WHERE p.occurred_at >= ? AND p.occurred_at < ? AND ${SEALED} ORDER BY p.occurred_at, p.id, e.id`, range.startsAt, range.endsAt)
+      WHERE ${where.sql} AND ${SEALED} ORDER BY p.occurred_at, p.id, e.id`, ...where.params)
   const major = (minor: number, currency: string) => {
     const digits = new Intl.NumberFormat('en-GB', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2
     return (minor / 10 ** digits).toFixed(digits) // not-policy: minor units to major

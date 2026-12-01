@@ -9,6 +9,14 @@ export interface LedgerRange {
   startsAt: number
   /** To this instant, exclusive. */
   endsAt: number
+  /** Whole periods, first day to last: selects by the period each posting was filed in instead (ruling 1). */
+  periods?: { from: string, to: string }
+}
+
+/** The predicate on postings `p` a range selects, with its parameters. */
+export function rangeWhere(range: LedgerRange): { sql: string, params: (string | number)[] } {
+  if (range.periods) return { sql: 'p.period_id IN (SELECT f.id FROM finance_periods f WHERE f.starts_on >= ? AND f.ends_on <= ?)', params: [range.periods.from, range.periods.to] }
+  return { sql: 'p.occurred_at >= ? AND p.occurred_at < ?', params: [range.startsAt, range.endsAt] }
 }
 
 export interface EntryRow {
@@ -47,6 +55,7 @@ const SEALED = 'EXISTS (SELECT 1 FROM finance_seals s WHERE s.posting_id = p.id)
  */
 export async function entryRows(range: LedgerRange, options: { afterId?: string, limit: number }): Promise<EntryRow[]> {
   const limit = Math.max(1, Math.min(options.limit, ENTRY_PAGE_MAX))
+  const where = rangeWhere(range)
   const after = options.afterId
     ? 'AND (p.occurred_at, p.id, e.id) > (SELECT q.occurred_at, q.id, x.id FROM finance_entries x JOIN finance_postings q ON q.id = x.posting_id WHERE x.id = ?)'
     : ''
@@ -55,9 +64,9 @@ export async function entryRows(range: LedgerRange, options: { afterId?: string,
       a.id AS account_id, a.code, a.name, a.kind AS account_kind, a.system_key, e.amount_minor, e.currency, e.production_id, e.performance_id,
       e.budget_line_id, e.for_module, e.tax_code, e.tax_minor
     FROM finance_entries e JOIN finance_postings p ON p.id = e.posting_id JOIN finance_accounts a ON a.id = e.account_id
-    WHERE p.occurred_at >= ? AND p.occurred_at < ? AND ${SEALED} ${after}
+    WHERE ${where.sql} AND ${SEALED} ${after}
     ORDER BY p.occurred_at, p.id, e.id LIMIT ?`,
-    ...[range.startsAt, range.endsAt, ...(options.afterId ? [options.afterId] : []), limit])
+    ...[...where.params, ...(options.afterId ? [options.afterId] : []), limit])
   return rows.map(r => ({
     entryId: r.entry_id,
     postingId: r.posting_id,
@@ -90,10 +99,11 @@ export interface EntryCount {
 
 /** How many sealed entries the range holds, by account and posting kind: an export's coverage without reading every row. */
 export async function entryCounts(range: LedgerRange): Promise<EntryCount[]> {
+  const where = rangeWhere(range)
   const rows = await all<{ account_id: string, kind: PostingKind, n: number }>(
     `SELECT e.account_id, p.kind, count(*) AS n FROM finance_entries e JOIN finance_postings p ON p.id = e.posting_id
-    WHERE p.occurred_at >= ? AND p.occurred_at < ? AND ${SEALED} GROUP BY e.account_id, p.kind ORDER BY e.account_id, p.kind`,
-    range.startsAt, range.endsAt)
+    WHERE ${where.sql} AND ${SEALED} GROUP BY e.account_id, p.kind ORDER BY e.account_id, p.kind`,
+    ...where.params)
   return rows.map(r => ({ accountId: r.account_id, kind: r.kind, entries: r.n }))
 }
 
@@ -113,20 +123,21 @@ export interface TaxTotal {
 
 /**
  * Net and tax sums of sealed entries in the range, by tax code, account kind and VAT account, counted
- * by when each fact happened. A module that apportions its own VAT by payment under cash accounting
+ * by when each fact happened, or by the period it was filed in for whole periods. A module that apportions its own VAT by payment under cash accounting
  * (Invoices) leaves its postings out with `exceptModules` and adds its own figures.
  */
 export async function taxTotals(range: LedgerRange, options: { exceptModules?: string[] } = {}): Promise<TaxTotal[]> {
   const except = options.exceptModules?.length ? 'AND p.source_module NOT IN (SELECT value FROM json_each(?))' : ''
+  const where = rangeWhere(range)
   const rows = await all<{ tax_code: string, account_kind: TaxTotal['accountKind'], vat: TaxTotal['vatAccount'], currency: string, amount: number, tax: number, n: number }>(
     `SELECT e.tax_code, a.kind AS account_kind,
       CASE a.system_key WHEN 'finance.vat-output' THEN 'output' WHEN 'finance.vat-input' THEN 'input' END AS vat,
       e.currency, sum(e.amount_minor) AS amount, sum(e.tax_minor) AS tax, count(*) AS n
     FROM finance_entries e JOIN finance_postings p ON p.id = e.posting_id JOIN finance_accounts a ON a.id = e.account_id
-    WHERE p.occurred_at >= ? AND p.occurred_at < ? AND ${SEALED} ${except}
+    WHERE ${where.sql} AND ${SEALED} ${except}
       AND (e.tax_code <> 'none' OR a.system_key IN ('finance.vat-output', 'finance.vat-input'))
     GROUP BY e.tax_code, a.kind, vat, e.currency ORDER BY e.tax_code, a.kind, vat`,
-    ...[range.startsAt, range.endsAt, ...(except ? [JSON.stringify(options.exceptModules)] : [])])
+    ...[...where.params, ...(except ? [JSON.stringify(options.exceptModules)] : [])])
   return rows.map(r => ({ taxCode: r.tax_code, accountKind: r.account_kind, vatAccount: r.vat ?? null, currency: r.currency, amountMinor: r.amount, taxMinor: r.tax, entries: r.n }))
 }
 
