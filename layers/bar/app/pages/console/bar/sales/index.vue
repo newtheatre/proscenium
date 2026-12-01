@@ -36,7 +36,9 @@ const query = computed(() => ({
   refunded: refunded.value === ALL ? undefined : refunded.value,
   opening: opening.value === ALL ? undefined : opening.value,
 }))
-const { data, status, error, refresh } = await useAPI<{ rows: Row[], outlets: { id: string, name: string }[], openings: Opening[] }>('/api/bar/sales', { key: 'bar:sales', query })
+const { data, status, error, refresh } = await useAPI<{ rows: Row[], outlets: { id: string, name: string }[], openings: Opening[], canExport: boolean }>('/api/bar/sales', { key: 'bar:sales', query })
+// The sales the filters find, every one up to the export's ceiling, not only the first screen.
+const exportHref = computed(() => `/api/bar/sales/export?${new URLSearchParams(Object.entries(query.value).filter((e): e is [string, string] => !!e[1]))}`)
 // Someone who may close an outlet but not read its sales still finds the openings here.
 const closerOnly = computed(() => (error.value as { statusCode?: number } | null)?.statusCode === 403)
 const { data: alone, refresh: refreshAlone } = await useAPI<{ openings: Opening[] }>('/api/bar/openings', { key: 'bar:openings', immediate: closerOnly.value })
@@ -85,6 +87,20 @@ const columns = computed(() => [
 
 <template>
   <PageFrame :title="t('bar.navigation.sales.label')">
+    <template
+      v-if="data?.canExport"
+      #primary
+    >
+      <UButton
+        :href="exportHref"
+        external
+        download
+        color="neutral"
+        variant="outline"
+        icon="i-lucide-download"
+        :label="t('bar.screens.sales.export')"
+      />
+    </template>
     <RecordList
       v-if="closerOnly ? openings.length : trading.length"
       :label="t('bar.screens.openings.trading')"
