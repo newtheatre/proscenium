@@ -132,7 +132,7 @@ A public holiday is not a blocker. It is shown on the calendar and on the reques
 
 **R5, rules apply to each occurrence.** Opening hours and closures are checked per date.
 
-**R6, changing a series.** Three scopes: this occurrence, this and later ones, or all that have not started. Past occurrences never change. A change of time runs R4 again for the occurrences in scope.
+**R6, changing a series.** Three scopes: this occurrence, this and later ones, or all that have not started. Past occurrences never change. A change of time runs R4 again for the occurrences in scope. Each occurrence keeps its day; one left out keeps its time. A Confirmed occurrence whose new time needs a decision keeps its time until the change is confirmed (X3), and the change is decided as one, as the series was (A7).
 
 **R7, cancelling a series** cancels every occurrence that has not started and marks the series Ended.
 

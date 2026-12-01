@@ -4,10 +4,11 @@ import { sql } from 'drizzle-orm'
 import { defineListSource } from '#kit'
 import { entries } from '../db/schema'
 import { entriesList } from '../../shared/lists'
+import { STANDING } from '../standing'
 
 /** Live placements of the entry: drafts and scheduled, not cancelled (W9). */
 export const placedCount = sql`(SELECT count(*) FROM programme_planning_placements pl JOIN core_performances cp ON cp.id = pl.performance_id
-  WHERE pl.entry_id = ${entries.id} AND cp.state <> 'cancelled')`
+  WHERE pl.entry_id = ${entries.id} AND cp.state <> 'cancelled' AND ${sql.raw(STANDING)})`
 
 const among = (ids: readonly string[]) => sql`(SELECT value FROM json_each(${JSON.stringify(ids)}))`
 

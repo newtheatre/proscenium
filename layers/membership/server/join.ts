@@ -21,6 +21,8 @@ export interface JoinInput {
   /** A check by address the applicant cannot pass yet waits for them to verify one (MEM-19). */
   awaitAddress?: boolean
   form?: { formId: string, answers: Record<string, unknown> } | null
+  /** A promotion's code for the fee, typed on joining. */
+  promoCode?: string | null
 }
 
 /** Joins a scheme, or applies to it, for the signed-in actor: the route's work, shared with a request made while booking. */
@@ -48,7 +50,7 @@ export async function joinScheme(unit: UnitView, actor: Actor, scheme: Scheme, i
   if (checked?.outcome === 'needs-staff' || awaitingAddress) {
     const option = await chooseLength(scheme, input.lengthOptionId, false, endsByList)
     const membershipId = scheme.requiresPayment
-      ? (await writePaying(unit, { scheme, accountId, lengthOptionId: option?.id ?? null, verified: false, awaitingAddress, approving, responseId, day })).membershipId
+      ? (await writePaying(unit, { scheme, accountId, lengthOptionId: option?.id ?? null, verified: false, awaitingAddress, approving, responseId, day, promoCode: input.promoCode })).membershipId
       : writePending(unit, { scheme, accountId, lengthOptionId: option?.id ?? null, approving, responseId, expiresAt: awaitingAddress && !approving ? await expiryFromNow() : null })
     recordOutcome(unit, membershipId, checked)
     unit.audit({ action: 'create', record: ['membership.membership', membershipId], detail: { origin: 'applied', waiting: checked.reason } })
@@ -58,7 +60,7 @@ export async function joinScheme(unit: UnitView, actor: Actor, scheme: Scheme, i
   // D9: an entry's own end date wins, and the membership then has no length option.
   const option = pass?.endsOn ? null : await chooseLength(scheme, input.lengthOptionId, false, endsByList)
   if (scheme.requiresPayment) {
-    const { membershipId, quote } = await writePaying(unit, { scheme, accountId, lengthOptionId: option?.id ?? null, verified: true, approving, responseId, day })
+    const { membershipId, quote } = await writePaying(unit, { scheme, accountId, lengthOptionId: option?.id ?? null, verified: true, approving, responseId, day, promoCode: input.promoCode })
     if (pass) recordPass(unit, membershipId, accountId, pass)
     else if (checked) recordOutcome(unit, membershipId, checked)
     // The fee can be paid while the form's decision is awaited; it activates only once both are done.

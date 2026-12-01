@@ -1,6 +1,6 @@
 # 1. Scope
 
-Programme planning gathers what might go into a season, helps a programmer place it into spaces and times without clashes, and publishes the result as core performances. It is module `programme-planning`, switchable, requires nothing but core, uses `forms` and `companies`, and owns thirteen tables.
+Programme planning gathers what might go into a season, helps a programmer place it into spaces and times without clashes, and publishes the result as core performances. It is module `programme-planning`, switchable, requires core, the support modules occupancy and person-busy, and `forms`, uses `companies`, and owns thirteen tables.
 
 ## What it does
 
