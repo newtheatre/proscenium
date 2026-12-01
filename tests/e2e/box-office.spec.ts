@@ -491,6 +491,27 @@ test.describe('the box office console', () => {
     await page.getByRole('button', { name: 'Save promotion' }).click()
     await expect(row.getByText('10% off · on Tickets · only with 2 × Tickets', { exact: true })).toBeVisible()
   })
+
+  test('a code promotion starts with a batch of single-use codes, and another batch is made from its page', async ({ page }) => {
+    await visit(page, '/console/promotions/new')
+    await page.getByLabel('Name', { exact: true }).fill(`Flyers ${stamp}`)
+    await page.getByRole('checkbox', { name: 'Also make a batch of single-use codes' }).check()
+    await page.getByRole('spinbutton', { name: 'How many codes' }).fill('3')
+    await page.getByRole('textbox', { name: 'Starting with' }).fill('flyer')
+    await noViolations(page)
+    await page.getByRole('button', { name: 'Save promotion' }).click()
+    await page.getByRole('button', { name: `Actions for Flyers ${stamp}` }).click()
+    await page.getByRole('menuitem', { name: 'Edit' }).click()
+    await expect(page.getByText('3 codes starting FLYER')).toBeVisible()
+    await expect(page.getByText(/^0 used, 3 left\. Made /)).toBeVisible()
+    await page.getByRole('button', { name: 'Make a batch of codes' }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('spinbutton', { name: 'How many codes' }).fill('2')
+    await noViolations(page)
+    await dialog.getByRole('button', { name: 'Make codes' }).click()
+    await expect(page.getByText('2 codes', { exact: true })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Download' })).toHaveCount(2)
+  })
 })
 
 test.describe('cancelling from the order page', () => {
