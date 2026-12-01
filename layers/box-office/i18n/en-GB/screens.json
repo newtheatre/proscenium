@@ -233,6 +233,8 @@
   "box-office.order.cancel.line-used": "Already scanned in. Tick it to cancel a duplicate booking; it stays admitted.",
   "box-office.order.cancel.refund.amount": "{amount} goes back for {count} tickets.",
   "box-office.order.cancel.refund.amount.one": "{amount} goes back for 1 ticket.",
+  "box-office.order.cancel.refund.amount-with-fee": "{amount} goes back for {count} tickets and the booking fee.",
+  "box-office.order.cancel.refund.amount-with-fee.one": "{amount} goes back for 1 ticket and the booking fee.",
   "box-office.navigation.performances.label": "Ticket set-up",
   "box-office.navigation.ticket-types.label": "Ticket types",
   "box-office.performances.description": "Set a show's tickets up once for its whole run. Open a night for its sale dates or anything of its own.",
