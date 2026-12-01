@@ -11,10 +11,12 @@ import type { NoticeKind } from '../shared/plans'
 const say = wordsFrom(catalogue)
 /** What a cancelled slot's placement keeps once its act has been told. */
 export const TOLD_CANCELLED = 'cancelled'
+/** A told act taken out of a line-up: its placement stays, its core item gone, until it is told. */
+const TAKEN_OUT = 'taken-out'
 const TOLD_LIMIT = 64 // not-policy: the column's bound
 
 interface Slot { performanceId: string, entryId: string, spaceId: string, startsAt: number, endsAt: number, state: string, told: string | null, host: string | null, order: number | null }
-export interface NoticeLine { now: string | null, was: string | null }
+export interface NoticeLine { now: string | null, was: string | null, out?: true }
 export interface DueNotice { entryId: string, title: string, kind: NoticeKind, lines: NoticeLine[], recipients: { accountId: string, name: string | null }[], changedAt: number, slots: Slot[] }
 
 const factsOf = (s: Pick<Slot, 'spaceId' | 'startsAt' | 'endsAt' | 'order'>) => {
@@ -26,7 +28,8 @@ const owed = (s: Slot) => s.state === 'scheduled' ? s.told !== factsOf(s) : s.to
 /** The told slots of a plan's entries, and the ones owed a word: scheduled and changed, or cancelled once told. */
 async function slotsOf(planId: string): Promise<(Slot & { changedAt: number })[]> {
   return all(`SELECT pl.performance_id AS performanceId, pl.entry_id AS entryId, cp.space_id AS spaceId, cp.starts_at AS startsAt, cp.ends_at AS endsAt,
-      cp.state, pl.told_fingerprint AS told, pl.updated_at AS changedAt, CASE WHEN l.id IS NULL THEN NULL ELSE hp.title END AS host, l.sort + 1 AS "order"
+      CASE WHEN pl.line_up_item_id IS NOT NULL AND l.id IS NULL THEN '${TAKEN_OUT}' ELSE cp.state END AS state,
+      pl.told_fingerprint AS told, pl.updated_at AS changedAt, CASE WHEN pl.line_up_item_id IS NULL THEN NULL ELSE hp.title END AS host, l.sort + 1 AS "order"
     FROM programme_planning_placements pl JOIN core_performances cp ON cp.id = pl.performance_id JOIN programme_planning_entries e ON e.id = pl.entry_id
       JOIN core_productions hp ON hp.id = cp.production_id LEFT JOIN core_performance_line_ups l ON l.id = pl.line_up_item_id
     WHERE e.plan_id = ? AND e.state = 'accepted' AND (cp.state = 'scheduled' OR (cp.state = 'cancelled' AND pl.told_fingerprint IS NOT NULL))
@@ -56,7 +59,7 @@ async function linesFor(slots: Slot[], opening: boolean): Promise<NoticeLine[]> 
     return spaceId && startsAt && endsAt ? words(spaceId, Number(startsAt), Number(endsAt), inLineUp(s.host, order ? Number(order) : null)) : null
   }
   const shown = opening ? slots.filter(s => s.state === 'scheduled') : slots.filter(owed)
-  return shown.map(s => ({ now: s.state === 'scheduled' ? words(s.spaceId, s.startsAt, s.endsAt, inLineUp(s.host, s.order)) : null, was: opening ? null : was(s) }))
+  return shown.map(s => ({ now: s.state === 'scheduled' ? words(s.spaceId, s.startsAt, s.endsAt, inLineUp(s.host, s.order)) : null, was: opening ? null : was(s), ...(s.state === TAKEN_OUT ? { out: true as const } : {}) }))
 }
 
 /** N2 as far as it is built: the applicant and the entry's contacts still told, each once, while their account stands. */
@@ -75,7 +78,7 @@ export async function dueNotices(planId: string): Promise<DueNotice[]> {
   for (const entryId of owing) {
     const own = slots.filter(s => s.entryId === entryId)
     const opening = own.every(s => s.told === null)
-    const kind: NoticeKind = opening ? 'slots' : own.every(s => s.state === 'cancelled') ? 'cancelled' : 'changed'
+    const kind: NoticeKind = opening ? 'slots' : own.every(s => s.state !== 'scheduled') ? 'cancelled' : 'changed'
     const title = (await first<{ title: string }>('SELECT coalesce(p.title, e.title) AS title FROM programme_planning_entries e LEFT JOIN core_productions p ON p.id = e.production_id WHERE e.id = ?', entryId))!.title
     out.push({ entryId, title, kind, lines: await linesFor(own, opening), recipients: await recipientsOf(entryId), changedAt: Math.max(...own.map(s => s.changedAt)), slots: own })
   }
@@ -90,10 +93,11 @@ export async function sendNotice(unit: UnitView, notice: DueNotice, sentBy: stri
   for (const s of told) {
     unit.add({ sql: 'UPDATE programme_planning_placements SET told_fingerprint = ?, updated_at = ? WHERE performance_id = ? AND entry_id = ? AND told_fingerprint IS ?', params: [s.state === 'scheduled' ? factsOf(s) : TOLD_CANCELLED, at, s.performanceId, s.entryId, s.told] })
       .expect(1, { code: 'programme-planning.notice.sent', reason: 'This act has just been told.' })
+    if (s.state === TAKEN_OUT) unit.add({ sql: 'DELETE FROM programme_planning_placements WHERE performance_id = ? AND entry_id = ?', params: [s.performanceId, s.entryId] })
   }
   const fingerprint = shortHash(notice.slots.map(s => s.state === 'scheduled' ? factsOf(s) : TOLD_CANCELLED).join(','))
   unit.add({ sql: 'INSERT INTO programme_planning_notices (id, entry_id, kind, recipients, fingerprint, sent_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)', params: [newId('ppnt'), notice.entryId, notice.kind, notice.recipients.length, fingerprint, sentBy, at] })
-  const slots = notice.lines.map(l => l.now && l.was ? say('programme-planning.notice.moved', { now: l.now, was: l.was }) : l.now ? `- ${l.now}` : say('programme-planning.notice.cancelled-line', { was: l.was ?? '' })).join('\n')
+  const slots = notice.lines.map(l => l.now && l.was ? say('programme-planning.notice.moved', { now: l.now, was: l.was }) : l.now ? `- ${l.now}` : say(l.out ? 'programme-planning.notice.taken-out-line' : 'programme-planning.notice.cancelled-line', { was: l.was ?? '' })).join('\n')
   await notify(unit, notice.kind === 'slots' ? 'programme-planning.slots' : 'programme-planning.slots-changed', {
     to: notice.recipients.map(r => r.accountId),
     variables: { title: notice.title, slots },

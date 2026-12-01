@@ -15,11 +15,16 @@ const decide = server({ 'POST /api/programme-planning/plans/:id/entries/:entry/:
 const mover = person(['forms.response.move', 'forms.response.decide'], { name: 'Mia Mover' })
 const proposer = person([], { name: 'Pat Proposer' })
 const teamMate = person([], { name: 'Tia Team' })
+const decider = person(['programme-planning.plan.manage', 'programme-planning.entry.decide', 'forms.response.decide'], { name: 'Dee Decider' })
+const board = (actor: typeof programmer, planId: string, entryId: string, decision: string, version: number) =>
+  callRoute(decide, 'POST', `/api/programme-planning/plans/${planId}/entries/${entryId}/${decision}`, { actor, body: { version }, headers: { 'idempotency-key': newId('req') } })
+const versionOf = async (planId: string) => (await rows<{ version: number }>('SELECT version FROM programme_planning_plans WHERE id = ?', planId))[0]!.version
+const stageOf = async (responseId: string) => (await rows<{ stage_key: string }>('SELECT stage_key FROM forms_responses WHERE id = ?', responseId))[0]!.stage_key
 
 beforeAll(async () => {
   await formsReady()
   await setModule('forms', true)
-  for (const who of [mover, proposer, teamMate]) await account(who)
+  for (const who of [mover, proposer, teamMate, decider]) await account(who)
 })
 
 // Started from the template, as a programmer would, so its arrival move is kept (system moves are a marker's to write).
@@ -112,12 +117,11 @@ describe('the call', () => {
     expect(await needsOf(entry.id)).toEqual([{ slug: 'projector', level: 'required' }])
 
     const version = (await rows<{ version: number }>('SELECT version FROM programme_planning_plans WHERE id = ?', planId))[0]!.version
-    const declined = await callRoute(decide, 'POST', `/api/programme-planning/plans/${planId}/entries/${entry.id}/decline`, { actor: programmer, body: { version }, headers: { 'idempotency-key': newId('req') } })
-    expect(declined.status).toBe(200)
+    expect((await board(programmer, planId, entry.id, 'withdraw', version)).status).toBe(200)
     expect((await move(at.formId, responseId, 'return')).status).toBe(200)
     expect((await resend({ title: 'Too late' })).status).toBe(200)
     await deliver()
-    expect(await entryOf(responseId)).toMatchObject({ title: 'The Longest Night', state: 'declined' })
+    expect(await entryOf(responseId)).toMatchObject({ title: 'The Longest Night', state: 'withdrawn' })
     expect(await runs(responseId)).toContainEqual({ state: 'skipped', action_key: 'programme-planning.make-entry', detail: 'The entry was not changed: it has been decided, so it is the programmer\'s now.' })
   })
 
@@ -208,5 +212,34 @@ describe('the call', () => {
       { credited_name: 'Ann Lead', role: 'Director', section: 'creative-team', account_id: null },
       { credited_name: 'Bo Player', role: 'Hamlet', section: 'cast', account_id: null },
     ])
+  })
+
+  it('moves the proposal\'s response when the board accepts or declines it, as its review would', async () => {
+    const { id: seasonId } = await season()
+    const at = await attached(seasonId)
+    const taken = await proposed(at)
+    const entry = await entryOf(taken)
+    const refused = await board(programmer, entry.plan_id, entry.id, 'accept', await versionOf(entry.plan_id))
+    expect((await refused.json() as any).code).toBe('forms.decision.not-allowed')
+    expect(await entryOf(taken)).toMatchObject({ state: 'candidate', production_id: null })
+
+    expect((await board(decider, entry.plan_id, entry.id, 'accept', await versionOf(entry.plan_id))).status).toBe(200)
+    expect(await stageOf(taken)).toBe('accepted')
+    await deliver()
+    const accepted = await entryOf(taken)
+    expect(accepted).toMatchObject({ state: 'accepted' })
+    expect(await rows('SELECT state, record_id FROM forms_action_runs WHERE response_id = ? AND action_key = ?', taken, 'programme-planning.accept-entry')).toEqual([{ state: 'done', record_id: accepted.production_id }])
+
+    const turned = await proposed(at)
+    const other = await entryOf(turned)
+    expect((await move(at.formId, turned, 'return')).status).toBe(200)
+    const early = await board(decider, other.plan_id, other.id, 'decline', await versionOf(other.plan_id))
+    expect((await early.json() as any).code).toBe('forms.decision.not-open')
+    expect((await forms('PUT', `/api/forms/mine/${turned}`, { answers }, proposer)).status).toBe(200)
+    await deliver()
+    expect((await board(decider, other.plan_id, other.id, 'decline', await versionOf(other.plan_id))).status).toBe(200)
+    expect(await stageOf(turned)).toBe('declined')
+    await deliver()
+    expect(await entryOf(turned)).toMatchObject({ state: 'declined' })
   })
 })

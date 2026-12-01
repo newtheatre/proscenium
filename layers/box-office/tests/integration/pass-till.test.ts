@@ -12,6 +12,7 @@ import { createBasket } from '../../server/baskets'
 import { issuePass } from '../../server/pass-holding'
 import { listPassTypes } from '../../server/passes'
 import { ensureManagedTicketTypes } from '../../server/ticket-types'
+import { createPromotion } from '../../../promotions/server/promotions'
 import { deskHolder } from '../../server/desk'
 import { members } from '../../../../tests/fixtures/modules/seats/server/contributions/core.requirement/seats'
 import { house, NOV_16, ready, req, type House } from './stage'
@@ -146,6 +147,22 @@ describe('selling a pass at the till', () => {
     const orders = await req('GET', '/api/box-office/orders?view=all', undefined, seller)
     expect(orders.status, JSON.stringify(orders.body)).toBe(200)
     expect(orders.body.rows.find((r: { id: string }) => r.id === order.id)).toMatchObject({ show: null, startsAt: null })
+  })
+})
+
+describe('a promotion on a pass sold at the till', () => {
+  it('is priced with the rest of the sale, and the pass owes only the rest', async () => {
+    const type = await passType()
+    const code = `TILLPASS${++names}`
+    await commit(unit => createPromotion(unit.view(), { name: code, label: code, trigger: 'code', effect: 'percent_off', value: 5000, codes: [{ code }], targets: [{ role: 'applies', kind: 'box-office.pass', scope: { passTypeId: type.id } }] }, null))
+    const input = { performanceId: a.performanceId, lines: [], buy: [{ passTypeId: type.id, passPriceId: type.prices[0]!.id, entry: false }] }
+    const made = await req('POST', '/api/payments/till/sale', { panels: [{ basket: 'box-office', input }], pricing: { codes: [code] } }, seller)
+    expect(made.status, JSON.stringify(made.body)).toBe(200)
+    expect(made.body.amountMinor).toBe(1050)
+    await payCash(made.body.intentId)
+    const order = await orderOf(made.body.intentId)
+    expect(await linesOf(order.id)).toEqual([{ kind: 'pass_sale', amount_minor: 1050, entry: 0 }])
+    expect((await rows<{ amount_minor: number }>('SELECT p.amount_minor FROM box_office_passes p JOIN box_office_order_lines l ON l.id = p.order_line_id WHERE l.order_id = ?', order.id))[0]).toEqual({ amount_minor: 1050 })
   })
 })
 

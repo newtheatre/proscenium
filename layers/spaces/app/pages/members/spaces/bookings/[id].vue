@@ -127,6 +127,13 @@ async function cancelSeries(fromHere: boolean) {
 // X2 and X3: a confirmed booking not yet started may move, unless a change is already waiting.
 const moving = ref(false)
 const mayMove = computed(() => !!b.value && b.value.state === 'confirmed' && b.value.startsAt > Date.now() && !elsewhere.value && !b.value.change && (!!data.value?.own || !!data.value?.manage))
+// R6: the dates of a series from this one on, or every one to come, to another time or room.
+const movingSeries = ref<'later' | 'all' | null>(null)
+const maySeriesMove = computed(() => !!b.value?.seriesId && ['confirmed', 'requested'].includes(b.value.state) && b.value.startsAt > Date.now() && !elsewhere.value && !b.value.change && (!!data.value?.own || !!data.value?.manage))
+async function seriesMoved(result: { changed: number, requested: number }) {
+  toast.add({ title: result.requested ? t('spaces.move.requested') : t('spaces.move-series.moved', { count: result.changed }), color: 'success' })
+  await refresh()
+}
 async function moved(result: { bookingId: string, state: string }) {
   toast.add({ title: t(result.state === 'confirmed' ? 'spaces.move.moved' : 'spaces.move.requested'), color: 'success' })
   if (result.bookingId !== id.value) await navigateTo(`/members/spaces/bookings/${result.bookingId}`)
@@ -144,6 +151,13 @@ async function markNoShow(noShow: boolean) {
   catch (e) { refusal.value = toRefusal(e) }
 }
 
+const moveItems = computed<DropdownMenuItem[]>(() => [
+  ...(mayMove.value ? [{ label: t(b.value?.seriesId ? 'spaces.booking-page.change-this' : 'spaces.move.title'), icon: 'i-lucide-calendar-clock', onSelect: () => { moving.value = true } }] : []),
+  ...(maySeriesMove.value
+    ? [{ label: t('spaces.booking-page.change-later'), icon: 'i-lucide-calendar-range', onSelect: () => { movingSeries.value = 'later' } },
+        { label: t('spaces.booking-page.change-all'), icon: 'i-lucide-calendar-sync', onSelect: () => { movingSeries.value = 'all' } }]
+    : []),
+])
 const primary = computed(() => live.value && !elsewhere.value ? { label: t('spaces.booking-page.edit'), icon: 'i-lucide-pencil' } : undefined)
 const actions = computed<DropdownMenuItem[][]>(() => {
   if (b.value?.state === 'completed' && data.value?.manage) {
@@ -152,7 +166,7 @@ const actions = computed<DropdownMenuItem[][]>(() => {
       : { label: t('spaces.booking-page.mark-no-show'), icon: 'i-lucide-user-x', onSelect: () => markNoShow(true) }]]
   }
   if (!live.value || elsewhere.value || !b.value) return []
-  const move: DropdownMenuItem[] = mayMove.value ? [{ label: t('spaces.move.title'), icon: 'i-lucide-calendar-clock', onSelect: () => { moving.value = true } }] : []
+  const move = moveItems.value
   const one: DropdownMenuItem = b.value.state === 'requested'
     ? { label: t(b.value.seriesId ? 'spaces.booking-page.withdraw-this' : 'spaces.booking-page.withdraw'), icon: 'i-lucide-undo-2', color: 'error', onSelect: withdraw }
     : { label: t(b.value.seriesId ? 'spaces.booking-page.cancel-this' : 'spaces.booking-page.cancel'), icon: 'i-lucide-x', color: 'error', onSelect: cancel }
@@ -280,6 +294,14 @@ const HISTORY_KINDS = ['requested', 'confirmed', 'declined', 'withdrawn', 'expir
       :booking="b"
       :own="data?.own"
       @moved="moved"
+    />
+    <SpacesMoveSeries
+      v-if="b?.seriesId"
+      :open="!!movingSeries"
+      :booking="b"
+      :from-here="movingSeries === 'later'"
+      @update:open="movingSeries = $event ? movingSeries : null"
+      @changed="seriesMoved"
     />
 
     <UModal

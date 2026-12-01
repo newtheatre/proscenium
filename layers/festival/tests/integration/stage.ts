@@ -24,6 +24,7 @@ import planGet from '../../server/api/festival/plan/[id].get'
 import planPut from '../../server/api/festival/plan/[id].put'
 import planDelete from '../../server/api/festival/plan/[id].delete'
 import keepDevicePost from '../../server/api/festival/plan/[id]/keep-device.post'
+import plansMineGet from '../../server/api/festival/mine/plans.get'
 import seasonState from '../../../core/server/api/core/seasons/[id]/state.post'
 import createVenue from '../../../core/server/api/core/venues/index.post'
 
@@ -47,6 +48,7 @@ export const app = server({
   'PUT /api/festival/plan/:id': planPut,
   'DELETE /api/festival/plan/:id': planDelete,
   'POST /api/festival/plan/:id/keep-device': keepDevicePost,
+  'GET /api/festival/mine/plans': plansMineGet,
   'POST /api/core/seasons/:id/state': seasonState,
   'POST /api/core/venues': createVenue,
 })
