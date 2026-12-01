@@ -427,6 +427,10 @@ const trail = computed(() => [{ label: t('core.navigation.people.label'), to: '/
               :title="t('core.person.disabled-since', { day: day(p.disabled.at) })"
               :description="p.disabled.reason ? t(`core.person.disable.reasons.${p.disabled.reason}`) : undefined"
             />
+            <PersonMergeSuggestions
+              v-if="p.actions.merge && !p.mergedInto && !p.anonymised"
+              :account-id="p.id"
+            />
 
             <PageSection :title="t('core.person.sign-in.title')">
               <p

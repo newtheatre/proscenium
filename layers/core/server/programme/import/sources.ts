@@ -21,7 +21,8 @@ export interface ImportItem {
   people: string[]
 }
 
-export interface ReadSource { items: ImportItem[], refused: { line: number, reason: ItemRefusal }[] }
+/** `unscheduled` counts pretalx sessions with no date yet, which are left out rather than refused (R1). */
+export interface ReadSource { items: ImportItem[], refused: { line: number, reason: ItemRefusal }[], unscheduled: number }
 
 const TITLE_MAX = 200 // not-policy: core_productions' bound on a title
 const SUMMARY_MAX = 300 // not-policy: core_productions' bound on a summary
@@ -164,14 +165,14 @@ export function readSheet(rows: string[][], zone: string, importId: string): Rea
     seen.add(item.performanceRef)
     items.push(item)
   })
-  return { items, refused }
+  return { items, refused, unscheduled: 0 }
 }
 
 interface PretalxSession {
   code?: string
   guid?: string
   title?: string
-  date?: string
+  date?: string | null
   duration?: string
   room?: string
   type?: string
@@ -220,13 +221,15 @@ export function readPretalx(json: unknown): ReadSource & { event: string } {
   const items: ImportItem[] = []
   const refused: ReadSource['refused'] = []
   const seen = new Set<string>()
+  let unscheduled = 0
   sessions.forEach((s, i) => {
     const line = i + 1
+    if ((s.date ?? '') === '') return void unscheduled++
     const item = sessionItem(s, line, event)
     if (typeof item === 'string') return void refused.push({ line, reason: item })
     if (seen.has(item.performanceRef)) return void refused.push({ line, reason: 'repeated' })
     seen.add(item.performanceRef)
     items.push(item)
   })
-  return { event, items, refused }
+  return { event, items, refused, unscheduled }
 }

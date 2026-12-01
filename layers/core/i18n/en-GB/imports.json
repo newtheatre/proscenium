@@ -45,6 +45,7 @@
   "core.imports.facts.updated": "Updated",
   "core.imports.facts.unchanged": "Unchanged",
   "core.imports.facts.refused": "Cannot come in",
+  "core.imports.facts.unscheduled": "Not scheduled yet, left out",
   "core.imports.facts.productions": "Productions made",
   "core.imports.facts.performances": "Dates made",
   "core.imports.apply": "Apply",

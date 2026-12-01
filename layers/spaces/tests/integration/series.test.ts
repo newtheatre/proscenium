@@ -123,6 +123,24 @@ describe('changing a series (R6, R7)', () => {
     expect(code(await req(member(), 'POST', `/api/spaces/series/${made.seriesId}/cancel`, {}))).toBe('core.access.denied')
   })
 
+  it('makes staff say why they cancel someone else\'s series, and sends the booker their note (X5)', async () => {
+    const r = await room()
+    const p = await purpose()
+    const who = member()
+    const staff = person(['spaces.booking.manage'])
+    const made = (await req(who, 'POST', '/api/spaces/series', weekly(r.id, p, '2026-12-29', '2027-01-19'))).body
+    const [, second] = await rows<{ id: string }>('SELECT id FROM spaces_bookings WHERE series_id = ? ORDER BY starts_at', made.seriesId)
+    expect(code(await req(staff, 'POST', `/api/spaces/series/${made.seriesId}/cancel`, { from: second!.id }))).toBe('spaces.booking.note-needed')
+    expect(await states(made.seriesId)).toEqual(['confirmed', 'confirmed', 'confirmed', 'confirmed'])
+    expect((await req(staff, 'POST', `/api/spaces/series/${made.seriesId}/cancel`, { from: second!.id, note: 'The room is being repainted' })).body).toMatchObject({ cancelled: 3 })
+    const told = await rows<{ account_id: string, payload: string }>('SELECT account_id, payload FROM core_notifications WHERE type_key = \'spaces.booking-cancelled\' AND account_id = ?', who.accountId)
+    expect(told).toHaveLength(1)
+    expect(JSON.parse(told[0]!.payload)).toMatchObject({ note: 'The room is being repainted', title: 'Hamlet rehearsals', date: expect.stringContaining('5 January') })
+    // The booker cancelling their own dates needs no note and is not sent one.
+    expect((await req(who, 'POST', `/api/spaces/series/${made.seriesId}/cancel`, {})).body).toMatchObject({ cancelled: 1 })
+    expect(await rows('SELECT 1 FROM core_notifications WHERE type_key = \'spaces.booking-cancelled\' AND account_id = ?', who.accountId)).toHaveLength(1)
+  })
+
   it('moves this and later dates to another time, then all that are left, each keeping its own day', async () => {
     const r = await room()
     const p = await purpose()

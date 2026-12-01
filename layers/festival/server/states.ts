@@ -70,13 +70,19 @@ export async function restore(unit: UnitView, row: FestivalRow): Promise<void> {
 }
 
 /** FS-2 with the plan: the season's draft festival opening with its programme, once ready. */
-export async function openWithPlan(unit: UnitView, seasonId: string): Promise<void> {
+export async function openWithPlan(unit: UnitView, seasonId: string, also = ''): Promise<void> {
   const row = await first<FestivalRow>(`SELECT id, season_id AS seasonId, state FROM festival_festivals
-    WHERE season_id = ? AND state = 'draft' AND opens = 'with-plan' AND ${READY}`, seasonId)
+    WHERE season_id = ? AND state = 'draft' AND opens = 'with-plan' AND ${READY} ${also}`, seasonId)
   if (!row) return
   unit.add({ sql: 'UPDATE festival_festivals SET state = \'announced\', announced_at = coalesce(announced_at, ?1), updated_at = ?1 WHERE id = ?2 AND state = \'draft\' AND opens = \'with-plan\'', params: [nowMs(), row.id] })
     .expect(1, CHANGED)
   announced(unit, row, 'system')
+}
+
+/** FS-2 when the season is published after its programme: a published production's scheduled date stands for the plan. */
+export async function openWithSeason(unit: UnitView, seasonId: string): Promise<void> {
+  await openWithPlan(unit, seasonId, `AND EXISTS (SELECT 1 FROM core_performances p JOIN core_productions pr ON pr.id = p.production_id
+    WHERE pr.season_id = festival_festivals.season_id AND pr.state = 'published' AND p.state = 'scheduled')`)
 }
 
 /** FS-2 at a time: every draft festival opening at a time now passed, ready to announce. */
