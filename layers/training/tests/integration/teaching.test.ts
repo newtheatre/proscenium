@@ -2,7 +2,8 @@
 // to come, people part-way through, quiz tries used up, and the people search for signing off.
 import { beforeEach, describe, expect, it } from 'vitest'
 import { advanceClock, nowMs, type Actor } from '#kit'
-import { rows } from '../../../../tests/integration/helpers'
+import { rows, setModule } from '../../../../tests/integration/helpers'
+import { shifts } from '../../../../tests/fixtures/modules/stint/server/contributions/training.step-source/shift'
 import { DAY, MANAGER, NOV_24, liveCourse, ready, req, someone } from './stage'
 import { AUTHOR, quizCourse } from './quiz-stage'
 
@@ -119,6 +120,24 @@ describe('a person\'s progress for signing off (M9)', () => {
 })
 
 describe('signing someone off (M9)', () => {
+  it('lists shadowed shifts signed off this week, for information, and none from last week', async () => {
+    await setModule('stint', true)
+    shifts.length = 0
+    const manager = await someone(MANAGER)
+    const lead = await someone([], 'Lee Lead')
+    const { courseId } = await liveCourse(manager, [{ kind: 'activity', title: 'Shadow two shifts', sourceId: 'stint.shift', sourceParams: { role: 'Duty manager' }, timesRequired: 2 }])
+    const trainer = await trainerOf(courseId)
+    const person = await someone(['training.course.view'], 'Sam Shadow')
+    // The clock reads Tuesday 24 November; the theatre's week starts on Monday the 23rd.
+    shifts.push({ id: 'sft_last', accountId: person.accountId!, role: 'Duty manager', on: '2026-11-22', confirmedBy: lead.accountId! })
+    shifts.push({ id: 'sft_this', accountId: person.accountId!, role: 'Duty manager', on: '2026-11-23', confirmedBy: lead.accountId! })
+    expect((await req(person, 'POST', `/api/training/courses/${courseId}/activity`, {})).body.signOffIds).toHaveLength(2)
+
+    const seen = await req(trainer, 'GET', '/api/training/teaching')
+    expect(seen.body.shadowed).toEqual([expect.objectContaining({ accountId: person.accountId, name: 'Sam Shadow', stepTitle: 'Shadow two shifts', occurredOn: '2026-11-23' })])
+    await setModule('stint', false)
+  })
+
   it('finds people by name for a trainer, and refuses someone who trains nothing', async () => {
     const manager = await someone(MANAGER)
     const { courseId } = await liveCourse(manager)

@@ -153,6 +153,33 @@ describe('quizzes (TR-42 to TR-45; Q1 to Q6)', () => {
   })
 })
 
+describe('cards on my training (screen M1)', () => {
+  it('names a lesson part-way through with its sections reached, and a quiz shut until the next try', async () => {
+    const manager = await someone(MANAGER)
+    const { courseId, stepIds } = await draftCourse(manager, [{ kind: 'lesson', title: 'Fire safety online' }])
+    const saved = await req(manager, 'PUT', `/api/training/courses/${courseId}/steps/${stepIds[0]}/sections`, {
+      sections: [1, 2, 3].map(n => ({ kind: 'content', title: `Part ${n}`, body: 'Read this.' })),
+    })
+    expect((await req(manager, 'POST', `/api/training/courses/${courseId}/publish`, {})).status).toBe(200)
+    const person = await learner()
+    expect((await req(person, 'GET', '/api/training/me')).body.inProgress).toEqual([])
+    await req(person, 'POST', `/api/training/courses/${courseId}/steps/${stepIds[0]}/sections/${saved.body.sectionIds[0]}/reached`, {})
+    await req(person, 'POST', `/api/training/courses/${courseId}/steps/${stepIds[0]}/sections/${saved.body.sectionIds[1]}/reached`, {})
+    let mine = (await req(person, 'GET', '/api/training/me')).body
+    expect(mine.inProgress).toEqual([expect.objectContaining({ courseId, done: 0, of: 1, lesson: { stepId: stepIds[0], title: 'Fire safety online', reached: 2, sections: 3 }, quiz: null })])
+
+    const author = await someone(AUTHOR)
+    const quiz = await quizCourse(author, { maxAttempts: 1 })
+    await req(person, 'POST', `/api/training/courses/${quiz.courseId}/steps/${quiz.stepId}/quiz`, { answers: { exit: 'right', alone: true } })
+    mine = (await req(person, 'GET', '/api/training/me')).body
+    const shut = mine.inProgress.find((c: any) => c.courseId === quiz.courseId)
+    expect(shut).toMatchObject({ lesson: null, quiz: { stepId: quiz.stepId, title: 'Fire quiz', from: expect.any(Number) } })
+    advanceClock(DAY + 1000)
+    mine = (await req(person, 'GET', '/api/training/me')).body
+    expect(mine.inProgress.find((c: any) => c.courseId === quiz.courseId)?.quiz ?? null).toBeNull()
+  })
+})
+
 describe('a course\'s quiz results (screen K2)', () => {
   it('counts tries and people, those who passed first time, and who has used their tries', async () => {
     const author = await someone(AUTHOR)

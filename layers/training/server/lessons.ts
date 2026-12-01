@@ -123,6 +123,13 @@ async function windowStart(courseId: string, accountId: string): Promise<number>
   return Math.max(window, since ?? 0)
 }
 
+/** How many of a live lesson's sections the person has reached, as M10 counts them (O1, O5). */
+export async function lessonReached(accountId: string, courseId: string, stepId: string): Promise<{ reached: number, sections: number }> {
+  const sections = await sectionsOf(stepId)
+  const reached = await reachedIn(accountId, sections, await windowStart(courseId, accountId))
+  return { reached: reached.size, sections: sections.length }
+}
+
 export interface LessonView { step: { id: string, title: string }, sections: (Section & { reached: boolean, open: boolean })[], done: boolean, images: LessonImages, videos: LessonVideos }
 
 /** A live lesson as the person sees it: each section, whether they reached it, and whether it is open to them (O1). */

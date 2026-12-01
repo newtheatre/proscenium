@@ -5,8 +5,8 @@ import { all, first, nowMs, refuse, useSetting } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
 import { waysToLearn, type PlaceState, type StepKind, type Way } from '../shared/states'
 import { getCourse, stepsOf, type Course, type Step } from './courses'
-import { lessonFor } from './lessons'
-import { progressOn, recordsOf, type RecordView } from './progress'
+import { lessonFor, lessonReached } from './lessons'
+import { progressOn, recordsOf, type RecordView, type StepProgress } from './progress'
 import { quizState } from './quizzes'
 import { listSessions, placeFor, placesOfPerson, type Session } from './sessions'
 import { stepSource } from './sources'
@@ -177,19 +177,53 @@ export interface MyTraining {
   /** Held or recently held, newest first: one per course, the latest that is not superseded. */
   records: (RecordView & { slug: string, myStatus: MyStatus, nextSession: NextSession | null })[]
   places: Awaited<ReturnType<typeof placesOfPerson>>
-  inProgress: { courseId: string, slug: string, title: string, done: number, of: number }[]
+  inProgress: InProgress[]
   notApproved: { evidenceId: string, courseId: string, slug: string, title: string, reason: string | null }[]
   warnBefore: number
 }
 
+/** A course part-way through (M1): with the lesson the person is in the middle of, or the quiz they must wait to try again. */
+export interface InProgress {
+  courseId: string
+  slug: string
+  title: string
+  done: number
+  of: number
+  lesson: { stepId: string, title: string, reached: number, sections: number } | null
+  quiz: { stepId: string, title: string, from: number } | null
+}
+
+/** The first lesson not yet signed off that the person has opened, with how many sections they reached. */
+async function lessonUnderway(accountId: string, courseId: string, steps: StepProgress[]): Promise<InProgress['lesson']> {
+  for (const step of steps.filter(s => s.kind === 'lesson' && !s.met)) {
+    const { reached, sections } = await lessonReached(accountId, courseId, step.stepId)
+    if (reached > 0) return { stepId: step.stepId, title: step.title, reached, sections }
+  }
+  return null
+}
+
+/** The first quiz not yet passed whose tries are used up, with when the next opens (Q3). */
+async function quizShut(accountId: string, course: Course, steps: StepProgress[]): Promise<InProgress['quiz']> {
+  const live = await stepsOf(course.liveVersionId!)
+  for (const step of steps.filter(s => s.kind === 'quiz' && !s.met)) {
+    const found = live.find(l => l.id === step.stepId)
+    const state = found ? await quizState(accountId, course.id, found) : null
+    if (state?.nextTryAt != null && !state.passed) return { stepId: step.stepId, title: step.title, from: state.nextTryAt }
+  }
+  return null
+}
+
 /** A course the person has begun and does not hold now, with how far they are; null otherwise. */
-async function inProgressOn(courseId: string, accountId: string, held: RecordView | undefined): Promise<MyTraining['inProgress'][number] | null> {
+async function inProgressOn(courseId: string, accountId: string, held: RecordView | undefined): Promise<InProgress | null> {
   if (held && (held.standing === 'current' || held.standing === 'expiring') && !held.cutReason) return null
   const course = await getCourse(courseId)
   if (!course?.liveVersionId) return null
   const progress = await progressOn(course, accountId)
-  if (progress.complete || !progress.steps.some(s => s.done > 0)) return null
-  return { courseId, slug: course.slug, title: course.title, done: progress.steps.filter(s => s.met).length, of: progress.steps.length }
+  if (progress.complete) return null
+  const lesson = await lessonUnderway(accountId, courseId, progress.steps)
+  const quiz = await quizShut(accountId, course, progress.steps)
+  if (!progress.steps.some(s => s.done > 0) && !lesson && !quiz) return null
+  return { courseId, slug: course.slug, title: course.title, done: progress.steps.filter(s => s.met).length, of: progress.steps.length, lesson, quiz }
 }
 
 /** M1 and M5: what the person holds, what they are part-way through, their places and any evidence turned down. */
@@ -198,9 +232,13 @@ export async function myTraining(accountId: string): Promise<MyTraining> {
   const latest = new Map<string, RecordView>()
   for (const r of records) if (r.standing !== 'superseded' && !latest.has(r.courseId)) latest.set(r.courseId, r)
   const slugs = new Map((await all<{ id: string, slug: string }>('SELECT id, slug FROM training_courses')).map(c => [c.id, c.slug]))
+  // Begun: anything signed off, any lesson section reached, or any quiz tried, on a live course.
   const started = await all<{ courseId: string }>(
-    `SELECT DISTINCT s.course_id AS courseId FROM training_sign_offs s JOIN training_courses c ON c.id = s.course_id
-      WHERE s.account_id IN (${accountScopeSql('?1')}) AND s.kind != 'void' AND c.status = 'live'`,
+    `SELECT DISTINCT c.id AS courseId FROM training_courses c WHERE c.status = 'live' AND (
+        EXISTS (SELECT 1 FROM training_sign_offs s WHERE s.course_id = c.id AND s.account_id IN (${accountScopeSql('?1')}) AND s.kind != 'void')
+        OR EXISTS (SELECT 1 FROM training_quiz_attempts a WHERE a.course_id = c.id AND a.kind = 'attempt' AND a.account_id IN (${accountScopeSql('?1')}))
+        OR EXISTS (SELECT 1 FROM training_lesson_progress p JOIN training_course_steps st ON st.id = p.step_id JOIN training_course_versions v ON v.id = st.version_id
+          WHERE v.course_id = c.id AND p.account_id IN (${accountScopeSql('?1')})))`,
     accountId,
   )
   const inProgress: MyTraining['inProgress'] = []
