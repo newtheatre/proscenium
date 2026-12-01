@@ -97,6 +97,8 @@ export default defineModule({
     'sale.refund': ability({ implies: ['sale.view'] }),
     // Open a floating bar tab and add sales to tabs at the till.
     'tab.open': ability({ on: 'bar.outlet' }),
+    // Void another person's unpaid sale, or take a sale off a bar tab.
+    'sale.void-any': ability({ on: 'bar.sale', owner: 'refuses', implies: ['sale.view'] }),
     'age-check.view': ability(),
     'age-check.review': ability({ implies: ['age-check.view'] }),
     // Record and check allergens against labels. Everyone who sells reads them on the till.

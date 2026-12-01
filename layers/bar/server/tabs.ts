@@ -22,6 +22,7 @@ async function limitFor(kind: 'staff' | 'floating'): Promise<number | null> {
   return limit > 0 ? limit : null
 }
 
+const NOT_HERE = { code: 'bar.tab.not-here', reason: 'Bar tabs are kept at a bar till, not at the box office desk.', remedy: 'Open or settle the tab at the bar.' }
 const NAME_TAKEN = { code: 'bar.tab.name-taken', reason: 'A tab is already open under that name here.', remedy: 'Add to that tab, or give this one another name.' }
 
 /** Opens a floating tab under a name at an outlet, starting the outlet's opening if it is not trading. */
@@ -29,8 +30,9 @@ export async function openFloatingTab(unit: UnitView, input: z.infer<typeof open
   await requireTabs()
   const { actor } = useContext()
   await requireAbility(actor, 'bar.tab.open', ['bar.outlet', input.outletId])
-  if (!await first('SELECT 1 FROM bar_outlets WHERE id = ? AND active = 1', input.outletId))
-    refuse('bar.outlet.unknown', 'That outlet is not selling.', { status: 409, remedy: 'Choose another outlet.' })
+  const outlet = await first<{ kind: string }>('SELECT kind FROM bar_outlets WHERE id = ? AND active = 1', input.outletId)
+  if (!outlet) refuse('bar.outlet.unknown', 'That outlet is not selling.', { status: 409, remedy: 'Choose another outlet.' })
+  if (outlet!.kind === 'desk') refuse(NOT_HERE.code, NOT_HERE.reason, { status: 409, remedy: NOT_HERE.remedy })
   const at = nowMs()
   const id = newId('btab')
   await ensureOpening(unit, input.outletId, actor.accountId ?? null, at)
@@ -87,4 +89,25 @@ export async function tabsAt(outletId: string): Promise<TabRow[]> {
        FROM bar_tabs t WHERE t.outlet_id = ? AND t.kind = 'floating' AND t.state IN ('open', 'settling') ORDER BY t.opened_at, t.id`,
     outletId,
   )
+}
+
+const NOT_ON_TAB = { code: 'bar.tab.not-on-tab', reason: 'This sale is not on an open tab.', remedy: 'Refresh the sale: its tab may be being paid, or closed.' }
+
+/** Takes a sale off an open tab (BAR-25): it is void and what it took goes back to stock, in one batch. */
+export async function takeOff(unit: UnitView, saleId: string): Promise<void> {
+  const { actor } = useContext()
+  await requireAbility(actor, 'bar.sale.void-any', ['bar.sale', saleId])
+  const at = nowMs()
+  unit.add({
+    sql: `UPDATE bar_sales SET state = 'void', voided_at = ?, updated_at = ? WHERE id = ? AND state = 'awaiting_payment'
+            AND EXISTS (SELECT 1 FROM bar_tabs t WHERE t.id = bar_sales.tab_id AND t.state = 'open')`,
+    params: [at, at, saleId],
+  }).expect(1, NOT_ON_TAB)
+  const taken = await all<{ id: string, item: string, location: string, quantity: number, line: string }>(
+    `SELECT m.id, m.stock_item_id AS item, m.location_id AS location, m.quantity, m.source_id AS line FROM bar_stock_movements m
+      WHERE m.kind = 'sale' AND m.source_type = 'bar.sale-line' AND m.source_id IN (SELECT id FROM bar_sale_lines WHERE sale_id = ?) ORDER BY m.id`,
+    saleId,
+  )
+  writeMovements(unit, taken.map(m => ({ itemId: m.item, locationId: m.location, kind: 'sale_reversal' as const, quantity: -m.quantity, sourceType: 'bar.sale-line', sourceId: m.line, key: `bar:take-off:${m.id}`, by: actor.accountId ?? null })), at)
+  unit.audit({ action: 'state', record: ['bar.sale', saleId], detail: { to: 'void', takenOffTab: true } })
 }

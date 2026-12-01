@@ -124,6 +124,7 @@
   "bar.settings.retention.tab-names.label": "Keep the names on closed bar tabs for",
   "bar.settings.retention.tab-names.help": "After this, the name and any address on a closed tab are erased. The amounts stay.",
   "bar.abilities.tab.open.label": "Open bar tabs and add to them at the till",
+  "bar.abilities.sale.void-any.label": "Void anyone's unpaid bar sale, or take a sale off a tab",
   "bar.abilities.report.view.label": "See bar takings in Reports",
   "bar.measures.takings": "Bar takings",
   "bar.measures.takings.help": "What paid bar sales brought in, less refunds, on the night of the bar's opening.",
