@@ -109,6 +109,18 @@ describe('reading a pretalx schedule', () => {
     expect(JSON.stringify(items)).not.toContain('ada@example.org')
     expect(refused).toEqual([{ line: 2, reason: 'no-room' }, { line: 3, reason: 'bad-date' }])
   })
+  it('leaves out a session with no date as not scheduled, rather than refusing it (R1)', () => {
+    const json = { schedule: { conference: { acronym: 'wsaf', days: [{ rooms: { Gallery: [
+      { code: 'ART1', title: 'Displayed piece', date: null, duration: null, room: null },
+      { code: 'ART2', title: 'Another piece', duration: '00:00' },
+      { code: 'TALK', title: 'Talk', date: '2027-06-01T10:00:00+01:00', duration: '00:45', room: 'Gallery' },
+      { code: 'BAD', title: 'Bad date', date: 'soon', duration: '00:45', room: 'Gallery' },
+    ] } }] } } }
+    const { items, refused, unscheduled } = readPretalx(json)
+    expect(items.map(i => i.title)).toEqual(['Talk'])
+    expect(unscheduled).toBe(2)
+    expect(refused).toEqual([{ line: 4, reason: 'bad-date' }])
+  })
   it('refuses something that is not a schedule', () => {
     expect(() => readPretalx({ hello: 'world' })).toThrow()
   })

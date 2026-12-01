@@ -12,6 +12,8 @@ export interface ImportSummary {
   updated: number
   unchanged: number
   skipped: number
+  /** pretalx sessions with no date yet, left out (R1); missing from imports read before it was counted. */
+  unscheduled?: number
   refused: { line: number, reason: string }[]
   clashes: { line: number, title: string, with: string }[]
   rooms: string[]
