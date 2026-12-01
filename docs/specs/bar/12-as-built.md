@@ -35,6 +35,7 @@ Where the build departs from, or is narrower than, parts 1 to 10. The build is t
 - **The task `bar.close-openings`** runs every five minutes. It closes an opening older than `bar.openings.close-after` (12 hours) whose last sale changed more than an hour ago, each in its own unit, exactly as a person closing it would: open and parked sales are voided. The hour is part 3's and is not a setting.
 - **The person who started the opening is told** in their inbox only (`bar.opening-closed`), not by email, since it happens most nights and needs nothing from them.
 - **An opening held open** by a sale awaiting its payment or by a floating tab that is open or settling is left alone, and the console home card "Openings" (`bar.openings-held`, for `bar.opening.manage`) counts them until a person settles or closes them.
+- **The next show night (ruling 14).** An opening never trades into a later show night. The first sale, tab or refusal at an outlet whose open opening is from an earlier operating day closes that opening in the same batch, as a person closing it would, and starts tonight's. While a floating tab there is still open or settling it is refused instead (`bar.opening.stale`), naming each tab and what it owes: "Settle or write off last night's tabs first: Hamlet company £3.00." Settling and writing off those tabs are not refused.
 
 ## Bar tabs: the Bar tabs screen, writing off and names (BAR-26, 30 November 2026)
 
