@@ -52,11 +52,30 @@ describe('the catalogue (INV-20, L3, I9)', () => {
     const all = ok(await req('GET', '/api/inventory/catalogue', undefined, someone)).items
     expect(all.map((i: any) => i.id)).toEqual(expect.arrayContaining([coat, chairs]))
     expect(all.map((i: any) => i.id)).not.toContain(hidden)
-    expect(all.find((i: any) => i.id === coat)).toEqual({ id: coat, tag: expect.any(String), name: expect.any(String), category: expect.any(String), departmentId: s.departmentId, department: expect.any(String), tracking: 'individual', available: null })
+    expect(all.find((i: any) => i.id === coat)).toEqual({ id: coat, tag: expect.any(String), name: expect.any(String), category: expect.any(String), departmentId: s.departmentId, department: expect.any(String), tracking: 'individual', available: null, photo: null })
     const then = ok(await req('GET', `/api/inventory/catalogue?startsOn=${day(3)}&dueBackOn=${day(4)}`, undefined, someone)).items
     expect([coat, chairs].map(id => then.find((i: any) => i.id === id).available)).toEqual([0, 5])
     const later = ok(await req('GET', `/api/inventory/catalogue?startsOn=${day(10)}&dueBackOn=${day(12)}`, undefined, someone)).items
     expect([coat, chairs].map(id => later.find((i: any) => i.id === id).available)).toEqual([1, 8])
+  })
+
+  it('shows each item with its first photo that core has passed (S12)', async () => {
+    const s = await shelf('members')
+    const [lamp, rug] = [await item(s), await item(s)]
+    const photo = async (itemId: string, state: string, at: number) => {
+      const id = newId('fil')
+      await rows('INSERT INTO core_files (id, object_key, owner_type, owner_id, slot, text_class, media_type, byte_size, sha256, access, state, created_at) VALUES (?, ?, \'inventory.item\', ?, \'inventory.item-photo\', \'personal\', \'image/png\', 1, \'x\', \'record\', ?, ?)',
+        id, `files/${newId('obj')}`, itemId, state, at)
+      return id
+    }
+    await photo(lamp, 'rejected', 1)
+    await photo(lamp, 'pending', 2)
+    const first = await photo(lamp, 'ready', 3)
+    await photo(lamp, 'ready', 4)
+    await photo(rug, 'pending', 1)
+    const items = ok(await req('GET', '/api/inventory/catalogue', undefined, member())).items
+    expect(items.find((i: any) => i.id === lamp).photo).toBe(`/files/${first}`)
+    expect(items.find((i: any) => i.id === rug).photo).toBeNull()
   })
 
   it('is closed when the theatre does not let members browse', async () => {

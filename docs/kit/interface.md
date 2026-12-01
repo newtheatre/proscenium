@@ -558,6 +558,9 @@ order of the options, and a note box opens under a tick only when `notes` is giv
 translation keys) and draws `FieldRequirements`, a searchable multiple choice; its value is the array
 of chosen references. Inventory's item form passes `requirementItems(choices, stored)`, so a stored
 reference no source offers now is kept.
+`files` draws a file picker (`UFileUpload`, several at once) taking the media types in `accept`; its
+value is the chosen `File` objects, which the form's `submit` sends once the record exists, as
+Inventory's add item form does with photos.
 
 A `checkbox` shows its `help` under its own label. A field with `showIf` is a follow-up and is set in
 under the question it follows. A long form can be divided into parts: `heading: true` on a `radio` or

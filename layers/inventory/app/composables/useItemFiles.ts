@@ -30,3 +30,22 @@ export function useItemFiles(itemId: () => string, changed: () => void) {
   const stateWord = (f: ItemFile) => f.state === 'pending' ? t('inventory.item-files.checking') : f.state === 'rejected' ? t('inventory.item-files.refused') : null
   return { photos, documents, problem, add, remove, nameOf, stateWord }
 }
+
+/** S3: the photos chosen on the add form, sent in order to each item it made; answers how many failed. */
+export function useNewItemPhotos() {
+  const { $api } = useNuxtApp()
+  return async (itemIds: string[], photos: File[]): Promise<number> => {
+    let failed = 0
+    for (const id of itemIds) {
+      for (const file of photos) {
+        try {
+          await $api(`/api/inventory/items/${encodeURIComponent(id)}/files`, { method: 'POST', query: { kind: 'photo', name: file.name }, body: file, headers: { 'content-type': file.type || 'application/octet-stream' } })
+        }
+        catch {
+          failed++
+        }
+      }
+    }
+    return failed
+  }
+}
