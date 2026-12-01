@@ -11,6 +11,8 @@ export interface Action {
 
 export interface Outcome {
   at: number
+  late?: number
+  waited?: number
   person: string
   kind: string
   ok: boolean

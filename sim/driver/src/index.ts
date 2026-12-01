@@ -1,19 +1,21 @@
-// The driver: each minute the Clock reads that minute's actions from R2 and plays them.
+// The driver: each minute the Clock hands that minute's actions to one Person object per actor,
+// so each person keeps their own cookies and runs in their own invocation (a Worker invocation
+// holds only six connections at once, which queued a single shared player behind itself).
 import { DurableObject } from 'cloudflare:workers'
 import { HANDLERS, type Action, type Ctx, type Outcome } from './actions'
 
-interface Env { APP: Fetcher, STORE: R2Bucket, CLOCK: DurableObjectNamespace<Clock> }
+interface Env { APP: Fetcher, STORE: R2Bucket, CLOCK: DurableObjectNamespace<Clock>, PERSON: DurableObjectNamespace<Person> }
 
 const minuteKey = (ms: number) => new Date(ms).toISOString().slice(0, 16)
-const PARALLEL = 24
+const HANDOFFS = 6
 
 export class Clock extends DurableObject<Env> {
   private sql = this.ctx.storage.sql
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env)
-    this.sql.exec('CREATE TABLE IF NOT EXISTS jar (person TEXT PRIMARY KEY, cookie TEXT)')
     this.sql.exec('CREATE TABLE IF NOT EXISTS state (k TEXT PRIMARY KEY, v TEXT)')
+    this.sql.exec('CREATE TABLE IF NOT EXISTS outcome (minute TEXT, body TEXT)')
   }
 
   private get(k: string): string | null {
@@ -27,55 +29,107 @@ export class Clock extends DurableObject<Env> {
   async control(command: 'start' | 'pause' | 'status'): Promise<Record<string, unknown>> {
     if (command === 'start') {
       this.set('running', '1')
-      await this.ctx.storage.setAlarm(Date.now() + 1000)
+      if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(Date.now() + 1000)
     }
     if (command === 'pause') this.set('running', '0')
-    return { running: this.get('running') === '1', last: this.get('last') }
+    const pending = this.sql.exec('SELECT count(*) n FROM outcome').toArray()[0]?.n
+    return { running: this.get('running') === '1', last: this.get('last'), pending }
+  }
+
+  async report(outcomes: Outcome[]) {
+    for (const o of outcomes) this.sql.exec('INSERT INTO outcome (minute, body) VALUES (?, ?)', minuteKey(o.at), JSON.stringify(o))
   }
 
   async alarm() {
     if (this.get('running') !== '1') return
     const now = Date.now()
-    const minute = minuteKey(now - 60_000)
-    await this.ctx.storage.setAlarm(Math.floor(now / 60_000) * 60_000 + 60_000 + 500)
+    await this.ctx.storage.setAlarm(Math.floor(now / 60_000) * 60_000 + 60_000 + 200)
+    await this.flush(minuteKey(now - 3 * 60_000))
+    const minute = minuteKey(now)
     if (this.get('last') === minute) return
     this.set('last', minute)
-    await this.play(minute)
+    await this.handOut(minute)
   }
 
-  private async play(minute: string) {
+  // Outcomes are filed by the minute their action started, once that minute is well past.
+  private async flush(upTo: string) {
+    const minutes = this.sql.exec('SELECT DISTINCT minute FROM outcome WHERE minute <= ?', upTo).toArray().map(r => r.minute as string)
+    for (const minute of minutes) {
+      const rows = this.sql.exec('SELECT body FROM outcome WHERE minute = ?', minute).toArray().map(r => JSON.parse(r.body as string) as Outcome)
+      const key = `sim/results/${minute}.json`
+      const existing = await this.env.STORE.get(key).then(o => o?.json() as Promise<Outcome[]> | undefined)
+      await this.env.STORE.put(key, JSON.stringify([...(existing ?? []), ...rows]))
+      this.sql.exec('DELETE FROM outcome WHERE minute = ?', minute)
+    }
+  }
+
+  private async handOut(minute: string) {
     const object = await this.env.STORE.get(`sim/timeline/${minute}.json`)
     if (!object) return
-    const actions = await object.json() as Action[]
-    const outcomes: Outcome[] = []
-    const queue = [...actions]
+    const byPerson = new Map<string, Action[]>()
+    for (const a of await object.json() as Action[]) byPerson.set(a.person, [...(byPerson.get(a.person) ?? []), a])
+    const queue = [...byPerson]
     const worker = async () => {
-      for (let action = queue.shift(); action; action = queue.shift()) outcomes.push(await this.run(action))
+      for (let next = queue.shift(); next; next = queue.shift()) {
+        const [person, actions] = next
+        await this.env.PERSON.get(this.env.PERSON.idFromName(person)).enqueue(person, actions)
+      }
     }
-    await Promise.all(Array.from({ length: PARALLEL }, worker))
-    await this.env.STORE.put(`sim/results/${minute}.json`, JSON.stringify(outcomes))
+    await Promise.all(Array.from({ length: HANDOFFS }, worker))
+  }
+}
+
+export class Person extends DurableObject<Env> {
+  private sql = this.ctx.storage.sql
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env)
+    this.sql.exec('CREATE TABLE IF NOT EXISTS state (k TEXT PRIMARY KEY, v TEXT)')
+    this.sql.exec('CREATE TABLE IF NOT EXISTS queue (at INTEGER, body TEXT)')
+  }
+
+  async enqueue(person: string, actions: Action[]) {
+    this.sql.exec('INSERT INTO state (k, v) VALUES (\'person\', ?) ON CONFLICT (k) DO NOTHING', person)
+    for (const a of actions) this.sql.exec('INSERT INTO queue (at, body) VALUES (?, ?)', a.at, JSON.stringify(a))
+    await this.schedule()
+  }
+
+  private async schedule() {
+    const next = this.sql.exec('SELECT min(at) at FROM queue').toArray()[0]?.at as number | null
+    if (next != null) await this.ctx.storage.setAlarm(Math.max(next, Date.now()))
+  }
+
+  async alarm() {
+    const due = this.sql.exec('SELECT rowid, body FROM queue WHERE at <= ? ORDER BY at', Date.now()).toArray()
+    const outcomes: Outcome[] = []
+    for (const row of due) {
+      outcomes.push(await this.run(JSON.parse(row.body as string) as Action))
+      this.sql.exec('DELETE FROM queue WHERE rowid = ?', row.rowid)
+    }
+    if (outcomes.length) await this.env.CLOCK.get(this.env.CLOCK.idFromName('clock')).report(outcomes)
+    await this.schedule()
   }
 
   private async run(action: Action): Promise<Outcome> {
     const handler = HANDLERS[action.kind]
     const started = Date.now()
-    if (!handler) return { at: started, person: action.person, kind: action.kind, ok: false, status: 0, ms: 0, detail: 'no handler' }
-    const row = this.sql.exec('SELECT cookie FROM jar WHERE person = ?', action.person).toArray()[0]
+    const base = { at: started, late: started - action.at, person: action.person, kind: action.kind }
+    if (!handler) return { ...base, ok: false, status: 0, ms: 0, detail: 'no handler' }
     const ctx: Ctx = {
       app: this.env.APP,
       store: this.env.STORE,
       ip: ipFor(action.person),
-      cookie: (row?.cookie as string) ?? null,
-      setCookie: c => this.sql.exec('INSERT INTO jar (person, cookie) VALUES (?, ?) ON CONFLICT (person) DO UPDATE SET cookie = excluded.cookie', action.person, c),
+      cookie: (this.sql.exec('SELECT v FROM state WHERE k = \'cookie\'').toArray()[0]?.v as string) ?? null,
+      setCookie: c => this.sql.exec('INSERT INTO state (k, v) VALUES (\'cookie\', ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v', c),
     }
     try {
       const r = await handler(ctx, action)
       const wanted = action.expect ?? 'ok'
       const ok = wanted === 'ok' ? r.status >= 200 && r.status < 400 : r.status >= 400 && r.status < 500
-      return { at: started, person: action.person, kind: action.kind, ok, status: r.status, ms: r.ms, waited: (r as { waited?: number }).waited, detail: r.detail }
+      return { ...base, ok, status: r.status, ms: r.ms, waited: (r as { waited?: number }).waited, detail: r.detail }
     }
     catch (error) {
-      return { at: started, person: action.person, kind: action.kind, ok: false, status: 0, ms: Date.now() - started, detail: String(error).slice(0, 300) }
+      return { ...base, ok: false, status: 0, ms: Date.now() - started, detail: String(error).slice(0, 300) }
     }
   }
 }

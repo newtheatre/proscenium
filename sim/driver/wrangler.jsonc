@@ -7,8 +7,8 @@
   "preview_urls": false,
   "services": [{ "binding": "APP", "service": "wsaf-sim" }],
   "r2_buckets": [{ "binding": "STORE", "bucket_name": "wsaf-sim-files" }],
-  "durable_objects": { "bindings": [{ "name": "CLOCK", "class_name": "Clock" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Clock"] }],
+  "durable_objects": { "bindings": [{ "name": "CLOCK", "class_name": "Clock" }, { "name": "PERSON", "class_name": "Person" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Clock"] }, { "tag": "v2", "new_sqlite_classes": ["Person"] }],
   "triggers": { "crons": ["* * * * *"] },
   "observability": { "enabled": true }
 }
