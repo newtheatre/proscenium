@@ -12,7 +12,7 @@ import { queueActions } from './actions'
 import { tellMoved } from './notices'
 import { closeRounds, conflicted, namedIn, openRound } from './review'
 import { attachFileAnswers, refuseFileProblems, settleFileAnswers } from './files'
-import { answerRows, markingColumns, owns, readAnswers, recordMove, refuseInvalid, retentionFrom, toAnswers, type Arrived, type ResponseRow } from './responses'
+import { answerRows, markingColumns, owns, readAnswers, recordMove, refuseInvalid, retentionFrom, toAnswers, WITHDRAWN_MOVE, type Arrived, type ResponseRow } from './responses'
 
 const CONFLICT = 409 // not-policy: HTTP status
 /** AT3: system moves made in one unit before the chain stops; the health check warns of a form that reaches it. */
@@ -153,7 +153,7 @@ export async function resubmit(unit: UnitView, input: { form: FormRow, response:
   return followSystemMoves(unit, { form: input.form, response: input.response, def: input.def, stage: to, revision, at: input.at, answers: evaluation.answers, marking: marked })
 }
 
-export interface HistoryEntry { at: number, from: string | null, to: string, toKind: string, move: string, revision: number, by: string | null, note: string | null }
+export interface HistoryEntry { at: number, from: string | null, to: string, toKind: string, move: string, withdrawn: boolean, revision: number, by: string | null, note: string | null }
 
 /** A response's moves, oldest first, with the stage names of its own version. */
 export async function historyOf(def: Definition, responseId: string): Promise<HistoryEntry[]> {
@@ -163,7 +163,7 @@ export async function historyOf(def: Definition, responseId: string): Promise<Hi
      FROM forms_stage_history h LEFT JOIN core_accounts a ON a.id = h.actor_id WHERE h.response_id = ? ORDER BY h.at, h.id`, responseId)
   const name = (key: string | null) => key === null ? null : stageOf(def, key)?.name || key
   const label = (key: string) => workflowOf(def).transitions.find(t => t.key === key)?.label ?? key
-  return rows.map(r => ({ at: r.at, from: name(r.fromStage), to: name(r.toStage)!, toKind: r.toKind, move: label(r.transitionKey), revision: r.revision, by: r.name, note: r.note }))
+  return rows.map(r => ({ at: r.at, from: name(r.fromStage), to: name(r.toStage)!, toKind: r.toKind, move: label(r.transitionKey), withdrawn: r.transitionKey === WITHDRAWN_MOVE, revision: r.revision, by: r.name, note: r.note }))
 }
 
 /** Which questions' answers differ between a revision and the one before it. A sealed answer counts only when it appears or goes. */
