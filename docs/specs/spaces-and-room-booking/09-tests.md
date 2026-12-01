@@ -75,6 +75,7 @@ Against local D1, through the routes, with the clock replaced.
 | I-17 | Cancel outside and inside the notice | `late_cancel` false, then true; the time is free at once | X4 |
 | I-18 | A series of 12 with 2 clashing dates, left out | 10 bookings, one series, one summary message | R1, R4 |
 | I-19 | "This and later" cancelled from the fifth of ten | Four stand, six Cancelled, the series still Active | R6 |
+| I-19a | "This and later" moved from the second of four, then all moved; a date that would clash left out; a change needing approval, declined, then asked again and confirmed | Each date keeps its day; the left-out date keeps its time; the confirmed dates keep their times until the change is confirmed, then the old ones are Cancelled; declining leaves the series Active; approvers told once | R6, X3, A7 |
 | I-20 | A series decided once | Every Requested occurrence Confirmed; one clashing occurrence reported and left Requested | A7 |
 | I-21 | An external bookable: asked, marked as placed, confirmed with a reference | Requested throughout until the answer; the booker sees "asked" | E1, E2 |
 | I-22 | The sweep with a past confirmed booking, a past request and a spent series, run twice | Completed, Expired, Ended; the second run changes nothing | sweeps |

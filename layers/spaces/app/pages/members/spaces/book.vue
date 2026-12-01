@@ -195,17 +195,6 @@ const seriesVerdict = computed(() => {
   if (s.needsDecision) return { color: 'warning' as const, icon: 'i-lucide-hourglass', title: t('spaces.book.series-request'), description: bookable.value?.approvalNote ?? undefined }
   return { color: 'success' as const, icon: 'i-lucide-circle-check', title: t('spaces.book.series-confirm'), description: undefined }
 })
-const outcomeBadge = (o: Occurrence) => leftOut.value.includes(o.date)
-  ? { color: 'neutral' as const, label: t('spaces.book.left-out') }
-  : o.outcome === 'refused'
-    ? { color: 'error' as const, label: t('spaces.book.outcome.refused') }
-    : o.outcome === 'request'
-      ? { color: 'warning' as const, label: t('spaces.book.outcome.request') }
-      : { color: 'success' as const, label: t('spaces.book.outcome.confirm') }
-function toggleLeftOut(date: string, out: boolean | 'indeterminate') {
-  leftOut.value = out === true ? [...leftOut.value, date] : leftOut.value.filter(d => d !== date)
-}
-
 const OVERRIDABLE = ['P5', 'P6', 'P7', 'P8', 'P9', 'B3']
 const mayOverride = computed(() => !!bookable.value?.override && (form.overrideReason.length > 0
   || !!check.value?.overridden.length || (check.value?.outcome === 'refused' && OVERRIDABLE.includes(check.value.rule ?? ''))
@@ -464,30 +453,11 @@ async function save() {
               :title="seriesVerdict.title"
               :description="seriesVerdict.description"
             />
-            <RecordList
+            <SpacesSeriesDates
               v-if="series"
-              :label="t('spaces.book.dates')"
-            >
-              <RecordListItem
-                v-for="o in series.occurrences"
-                :key="o.date"
-                :name="dates.dayNamed(o.date)"
-                :description="o.outcome === 'refused' ? o.reason ?? undefined : undefined"
-                :muted="leftOut.includes(o.date)"
-              >
-                <UBadge
-                  :color="outcomeBadge(o).color"
-                  variant="subtle"
-                  :label="outcomeBadge(o).label"
-                />
-                <UCheckbox
-                  v-if="o.outcome === 'refused'"
-                  :model-value="leftOut.includes(o.date)"
-                  :label="t('spaces.book.leave-out')"
-                  @update:model-value="toggleLeftOut(o.date, $event)"
-                />
-              </RecordListItem>
-            </RecordList>
+              v-model:left-out="leftOut"
+              :occurrences="series.occurrences"
+            />
           </div>
           <div
             v-if="!form.repeat && verdict"

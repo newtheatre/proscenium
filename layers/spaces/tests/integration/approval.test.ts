@@ -1,7 +1,6 @@
 // Deciding requests (SP-25 to SP-28, SP-31, SP-11, SP-30, SP-13): the queue of requests a person
 // may decide with what they need to decide them, confirming and declining, nobody deciding their
 // own, external rooms asked then answered, the messages, and who can decide each room.
-import { env } from 'cloudflare:workers'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createUnit, newId, setAccessProvider, setClock, type Actor } from '#kit'
 import { call, deliver, inContext, person, rows, server, testAccess } from '../../../../tests/integration/helpers'
@@ -14,7 +13,7 @@ import people from '../../server/api/spaces/bookables/[id]/people.get'
 import { sweepBookings } from '../../server/changes'
 import remindApprovers from '../../server/tasks/remind-approvers'
 import noApprover from '../../server/contributions/core.health-check/no-approver'
-import { NOV_24, at, bookable, place, purpose, ready } from './stage'
+import { NOV_24, at, bookable, place, purpose, ready, realDecider, withRealDeciders } from './stage'
 
 const app = server({
   'POST /api/spaces/bookings': book,
@@ -47,26 +46,11 @@ async function request(who: Actor, bookableId: string, purposeId: string, starts
   return made.body.bookingId as string
 }
 
-// holdersOf asks the access provider for each candidate's grants: these accounts hold booking.decide.
-const deciders = new Set<string>()
-
-/** A real account holding spaces.booking.decide site-wide, so holdersOf finds it. */
-async function realDecider(): Promise<string> {
-  const accountId = newId('acc')
-  const roleId = newId('rol')
-  const now = NOV_24 - 60_000
-  await env.DB.prepare('INSERT INTO core_accounts (id, name, origin, created_at, first_signed_in_at) VALUES (?, \'Dee Decider\', \'self\', ?, ?)').bind(accountId, now, now).run()
-  await env.DB.prepare('INSERT INTO core_roles (id, key, name, fixed, opens_members_area, needs_managed_identity, expiry_rule, created_at) VALUES (?, ?, \'Rooms\', 0, 1, 0, \'none\', ?)').bind(roleId, `rooms-${roleId.slice(-8)}`, now).run()
-  await env.DB.prepare('INSERT INTO core_role_abilities (role_id, ability) VALUES (?, \'spaces.booking.decide\')').bind(roleId).run()
-  await env.DB.prepare('INSERT INTO core_grants (id, account_id, role_id, scope, starts_at, granted_by, granted_at) VALUES (?, ?, ?, \'site\', ?, \'acc_testgranter\', ?)').bind(newId('gra'), accountId, roleId, now - 1000, now - 1000).run()
-  deciders.add(accountId)
-  return accountId
-}
 const told = (type: string, subjectId: string) => rows<{ account_id: string }>('SELECT account_id FROM core_notifications WHERE type_key = ? AND subject_id = ? ORDER BY account_id', type, subjectId)
 
 beforeAll(async () => {
   await ready()
-  setAccessProvider({ ...testAccess, grants: async actor => (actor.accountId && deciders.has(actor.accountId) ? [{ ability: 'spaces.booking.decide', via: 'role' }] : actor.grants ?? []) as never })
+  withRealDeciders()
 })
 afterAll(() => setAccessProvider(testAccess))
 
