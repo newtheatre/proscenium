@@ -122,7 +122,7 @@ describe('a draft election (EL-02)', () => {
 })
 
 describe('who may vote (EL-19, E4)', () => {
-  it('offers the requirements switched on, with only the facts whose holders can be counted, and the default', async () => {
+  it.skipIf(keptOff('membership'))('offers the requirements switched on, with only the facts whose holders can be counted, and the default', async () => {
     const r = await req('GET', '/api/elections/electorate-options')
     expect(r.status, JSON.stringify(r.body)).toBe(200)
     const values = r.body.options.map((o: { value: string }) => o.value)
