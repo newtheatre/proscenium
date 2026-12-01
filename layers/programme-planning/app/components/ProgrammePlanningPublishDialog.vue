@@ -5,7 +5,7 @@ import { asksAttention } from '../../shared/warnings'
 import type { Warning } from '../../shared/warnings'
 
 interface Draft { performanceId: string, title: string, space: string, startsAt: number, warnings: Warning[] }
-interface Review { version: number, count: number, drafts: Draft[], productions: { publish: { id: string, title: string }[], stay: { id: string, title: string, needs: string[] }[] } }
+interface Review { version: number, count: number, drafts: Draft[], productions: { publish: { id: string, title: string }[], stay: { id: string, title: string, needs: string[] }[] }, told: { people: number, manual: boolean } }
 
 const props = defineProps<{ planId: string }>()
 const open = defineModel<boolean>('open', { required: true })
@@ -68,6 +68,7 @@ async function go() {
               { label: t('programme-planning.publish.to-schedule'), value: String(review.count) },
               { label: t('programme-planning.publish.stopped'), value: String(stopped.length) },
               { label: t('programme-planning.publish.productions'), value: String(review.productions.publish.length) },
+              { label: t(review.told.manual ? 'programme-planning.publish.told-manual' : 'programme-planning.publish.told'), value: String(review.told.people) },
             ]"
           />
           <RecordList

@@ -193,8 +193,10 @@ export async function moveAward(unit: UnitView, actor: Actor, award: Award, { st
 /** The daily task: an accepted award past its last day to claim closes, so it stops counting as committed. */
 export async function closeLapsedAwards(unit: UnitView, on: string): Promise<void> {
   const at = nowMs()
-  for (const { id } of await all<{ id: string }>("SELECT id FROM budgets_awards WHERE state = 'accepted' AND claim_by IS NOT NULL AND claim_by < ?", on)) {
-    unit.add({ sql: "UPDATE budgets_awards SET state = 'closed', closed_at = ?, updated_at = ? WHERE id = ? AND state = 'accepted'", params: [at, at, id] })
+  // A claim made in time but not yet decided keeps its award open, so it can still be approved.
+  const undecided = "NOT EXISTS (SELECT 1 FROM budgets_claims c WHERE c.award_id = budgets_awards.id AND c.state IN ('submitted', 'returned'))"
+  for (const { id } of await all<{ id: string }>(`SELECT id FROM budgets_awards WHERE state = 'accepted' AND claim_by IS NOT NULL AND claim_by < ? AND ${undecided}`, on)) {
+    unit.add({ sql: `UPDATE budgets_awards SET state = 'closed', closed_at = ?, updated_at = ? WHERE id = ? AND state = 'accepted' AND ${undecided}`, params: [at, at, id] })
     unit.audit({ action: 'state', record: ['budgets.award', id], detail: { from: 'accepted', to: 'closed' } })
   }
 }

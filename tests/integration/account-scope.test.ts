@@ -3,9 +3,9 @@
 // inside the statement. And the helpers a merge handler and the merge job use to list and move rows.
 import { afterEach, describe, expect, it } from 'vitest'
 import { sql } from 'drizzle-orm'
-import { accountScopeIds, createUnit, exactAccount, inAccountScope, moveAccountColumn, newId, recordMergeItems, useDb } from '#kit'
+import { accountScopeIds, can, createUnit, exactAccount, inAccountScope, moveAccountColumn, newId, recordMergeItems, useDb } from '#kit'
 import { ledger } from '../fixtures/modules/seats/server/db/schema'
-import { env, inContext, performance, rows } from './helpers'
+import { env, inContext, performance, person, rows } from './helpers'
 
 async function account(mergedInto?: string): Promise<string> {
   const id = newId('acc')
@@ -54,6 +54,22 @@ describe('the account scope', () => {
     expect(await inContext(() => accountScopeIds(merged))).toEqual([survivor, merged])
     expect(await inContext(() => accountScopeIds(survivor))).toEqual([survivor, merged])
     expect(await inContext(() => accountScopeIds('acc_nobodynobodynobodynobodyy'))).toEqual(['acc_nobodynobodynobodynobodyy'])
+  })
+
+  it('counts a record owned by a merged-away account as the survivor\'s own, both ways', async () => {
+    const survivor = person(['core.account.disable'])
+    await env.DB.prepare('INSERT INTO core_accounts (id, name, origin, created_at) VALUES (?, \'Pat Person\', \'guest\', ?)').bind(survivor.accountId, Date.now()).run()
+    const merged = await account(survivor.accountId!)
+    const stranger = await account()
+    // owner 'grants': the survivor reads their old account without the ability.
+    const reader = { ...survivor, grants: [] }
+    expect(await inContext(() => can(reader, 'core.account.read', ['core.account', merged]), reader)).toMatchObject({ allowed: true, by: 'owner' })
+    // owner 'refuses': the survivor may not disable their own old account, though they may another's.
+    expect(await inContext(() => can(survivor, 'core.account.disable', ['core.account', merged]), survivor)).toMatchObject({ allowed: false, code: 'core.access.own-record' })
+    expect(await inContext(() => can(survivor, 'core.account.disable', ['core.account', stranger]), survivor)).toMatchObject({ allowed: true })
+    // And from the other side, an actor still holding the merged-away id.
+    const old = { ...survivor, accountId: merged, grants: [] }
+    expect(await inContext(() => can(old, 'core.account.read', ['core.account', survivor.accountId!]), old)).toMatchObject({ allowed: true, by: 'owner' })
   })
 
   it('works out the scope row by row from an SQL expression inside one set-wise statement', async () => {

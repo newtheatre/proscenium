@@ -131,6 +131,7 @@ export default defineModule({
     listens: {
       'core.performance.rescheduled': 'move-shifts',
       'core.performance.cancelled': 'cancel-shifts',
+      'core.performance.scheduled': 'reinstate-shifts',
       'core.performance.moved': 'follow-move',
     },
   },

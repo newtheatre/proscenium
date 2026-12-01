@@ -81,6 +81,7 @@ Events about a person or about welfare are internal, as Foundations requires.
 | --- | --- |
 | `core.performance.rescheduled` | Shift times and windows recomputed from the new time; people told |
 | `core.performance.cancelled` | Shifts cancelled; assignments released; people told |
+| `core.performance.scheduled` (reinstated) | The shifts the cancellation cancelled go back to draft with nobody on them; nobody is told until the manager publishes |
 | `core.performance.moved` | `venue_id` copied to the shifts; the default rota template is not reapplied; people told of the new place |
 | `core.performance.scheduled` with reinstated set | Nothing automatic: cancelled shifts stay cancelled, and the console card "Shifts unfilled" shows the performance so a manager applies a rota template again |
 

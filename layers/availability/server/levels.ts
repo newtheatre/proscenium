@@ -4,6 +4,7 @@
 // Nothing is stored per slot, so a change shows everywhere at once.
 import { instantOfLocal, localDateOf } from '#kit/clock'
 import { minutesOf, type ImportedLevel, type Level, type ShownLevel } from '../shared/levels'
+import { addDays } from '../shared/grid'
 
 export interface LineRow { patternId: string, startsOn: string, endsOn: string | null, changedAt: number, weekday: number, from: string, until: string, level: Level }
 export interface ExceptionRow { id: string, firstDate: string, lastDate: string, weekdays: number[] | null, from: string | null, until: string | null, level: Level, reason: string | null, reasonShared: boolean, createdAt: number }
@@ -19,10 +20,6 @@ const DAY_MINUTES = 1440 // not-policy: minutes in a day
 export function weekdayOf(date: string): number {
   const d = new Date(`${date}T12:00:00Z`).getUTCDay()
   return d === 0 ? 7 : d // not-policy: Sunday is 7
-}
-
-export function nextDate(date: string): string {
-  return new Date(Date.parse(`${date}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10) // not-policy: a day
 }
 
 const span = (from: string | null, until: string | null): [number, number] => from && until ? [minutesOf(from), minutesOf(until)] : [0, DAY_MINUTES]
@@ -85,7 +82,7 @@ export function blocksBetween(input: { from: number, to: number, zone: string, r
   const out: Block[] = []
   const clock = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}` // not-policy: minutes to HH:MM
   const lastDate = localDateOf(input.to - 1, input.zone)
-  for (let date = localDateOf(input.from, input.zone); date <= lastDate; date = nextDate(date)) {
+  for (let date = localDateOf(input.from, input.zone); date <= lastDate; date = addDays(date, 1)) {
     for (const p of resolveDay(date, input.rows, { unmarked: input.unmarked, showReason: input.showReason })) {
       const from = Math.max(input.from, instantOfLocal(date, clock(p.start), input.zone))
       const to = Math.min(input.to, instantOfLocal(date, clock(p.end), input.zone))

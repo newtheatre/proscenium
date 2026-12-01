@@ -14,6 +14,8 @@ import { holdsScheme, writeActive, writePending } from './memberships'
 import { recordOutcome, recordPass, runVerifier } from './verify'
 import type { Scheme } from './schemes'
 
+const ALREADY_HELD = { code: 'membership.join.already-held', reason: 'You already hold this membership.' }
+
 export interface JoinInput {
   lengthOptionId?: string | null
   reference?: string | null
@@ -36,7 +38,7 @@ export async function joinScheme(unit: UnitView, actor: Actor, scheme: Scheme, i
   const open = await pendingOf(accountId, scheme.id)
   if (open) return { membershipId: open.id, pending: true, waiting: open.waiting }
   // J4. Renewing inside the window is a later slice.
-  if (await holdsScheme(accountId, scheme.id)) refuse('membership.join.already-held', 'You already hold this membership.', { status: 409 })
+  if (await holdsScheme(accountId, scheme.id)) refuse(ALREADY_HELD.code, ALREADY_HELD.reason, { status: 409 })
   const day = await today()
   const checked = await runVerifier(scheme, accountId, input.reference, day, { askStaff: input.askStaff, awaitAddress: input.awaitAddress })
   // After the check, so a refused check sends nothing (it refuses rather than returning).
@@ -79,6 +81,7 @@ export async function joinScheme(unit: UnitView, actor: Actor, scheme: Scheme, i
   const written = await writeActive(unit, {
     scheme, accountId, origin: 'applied', lengthOptionId: option?.id ?? null, count: option?.count ?? 1, startsOn: day,
     ...(pass?.endsOn ? { endsOn: pass.endsOn } : {}),
+    unlessHeld: ALREADY_HELD,
   })
   if (pass) recordPass(unit, written.membershipId, accountId, pass)
   else if (checked) recordOutcome(unit, written.membershipId, checked)
