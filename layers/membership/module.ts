@@ -299,6 +299,8 @@ export default defineModule({
     listens: {
       // AP2: approved or declined at the application form's decision stage.
       'forms.response.decided': 'application-decided',
+      // MEM-19: verifying an address finishes an application waiting for one.
+      'core.account-email.verified': 'address-verified',
     },
   },
 })
