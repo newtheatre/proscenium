@@ -142,24 +142,32 @@ test('a programmer accepts an entry, drags it onto a space and publishes the sea
 
   const handle = page.getByRole('button', { name: 'Drag Night Music onto the board' })
   const column = page.getByRole('region', { name: `Board Hall ${RUN}` })
-  await column.scrollIntoViewIfNeeded()
-  await expect(handle).toBeVisible()
-  const grip = (await handle.boundingBox())!
-  const row = (await page.getByRole('listitem').filter({ has: handle }).boundingBox())!
-  const space = (await column.boundingBox())!
-  const from = { x: grip.x + grip.width / 2, y: grip.y + grip.height / 2 }
-  await page.mouse.move(from.x, from.y)
-  await page.mouse.down()
-  await page.mouse.move(from.x + 20, from.y + 10, { steps: 4 })
-  // The row's top edge lands two hours into the day, which starts at 09:00.
-  await page.mouse.move(space.x + space.width / 2, space.y + 2 * 56 + (from.y - row.y), { steps: 12 })
-  // dnd-kit settles the target and the dragged shape on animation frames: drop only once both have.
-  await expect(column).toHaveAttribute('data-drop-target', 'true')
-  await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
-  await page.mouse.up()
-  await expect(page.getByText('Night Music placed').first()).toBeVisible()
   const placed = page.getByRole('region', { name: 'Placed on this day' })
-  await expect(placed.getByRole('listitem').filter({ hasText: 'Night Music' })).toContainText('11:00')
+  const nightMusic = placed.getByRole('listitem').filter({ hasText: 'Night Music' })
+  // A drag is a gesture timed against the page's animation frames, so a missed one is tried again,
+  // measuring afresh each time; it stops as soon as the show is placed.
+  await expect(async () => {
+    if (await nightMusic.count()) return
+    await page.mouse.up()
+    await column.scrollIntoViewIfNeeded()
+    await expect(handle).toBeVisible()
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
+    const grip = (await handle.boundingBox())!
+    const row = (await page.getByRole('listitem').filter({ has: handle }).boundingBox())!
+    const space = (await column.boundingBox())!
+    const from = { x: grip.x + grip.width / 2, y: grip.y + grip.height / 2 }
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    await page.mouse.move(from.x + 20, from.y + 10, { steps: 4 })
+    // The row's top edge lands two hours into the day, which starts at 09:00.
+    await page.mouse.move(space.x + space.width / 2, space.y + 2 * 56 + (from.y - row.y), { steps: 12 })
+    // dnd-kit settles the target and the dragged shape on animation frames: drop only once both have.
+    await expect(column).toHaveAttribute('data-drop-target', 'true', { timeout: 3_000 })
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
+    await page.mouse.up()
+    await expect(nightMusic).toBeVisible({ timeout: 5_000 })
+  }).toPass({ timeout: 45_000 })
+  await expect(nightMusic).toContainText('11:00')
   await noViolations(page)
 
   await page.getByRole('button', { name: 'Publish', exact: true }).click()

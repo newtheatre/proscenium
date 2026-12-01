@@ -34,10 +34,10 @@ const RULES: Rule[] = [
   { key: 'advisories', order: 30, sentence: 'Content warnings listed, or none confirmed', tab: 'advisories', needed: true, // not-policy: the line's place in the list
     done: async id => !!await first(`SELECT 1 FROM core_productions p WHERE p.id = ?
       AND (p.advisories_confirmed_none = 1 OR EXISTS (SELECT 1 FROM core_production_advisories a WHERE a.production_id = p.id))`, id) },
-  // With no booking module switched on, the public can only book through the production's own link.
-  { key: 'booking', order: 35, sentence: 'A booking link, as nothing here sells tickets', tab: 'details', needed: true, // not-policy: the line's place in the list
+  // With no booking module switched on, the public books through the production's own link, or it is free and they just turn up.
+  { key: 'booking', order: 35, sentence: 'A booking link, or marked free with no booking, as nothing here sells tickets', tab: 'details', needed: true, // not-policy: the line's place in the list
     applies: async () => !await sellsHere(),
-    done: async id => !!await first('SELECT 1 FROM core_productions WHERE id = ? AND external_booking_url IS NOT NULL', id) },
+    done: async id => !!await first('SELECT 1 FROM core_productions WHERE id = ? AND (external_booking_url IS NOT NULL OR free_turn_up = 1)', id) },
   { key: 'poster', order: 40, sentence: 'A poster', tab: 'media', needed: false, // not-policy: the line's place in the list
     done: async id => !!await first("SELECT 1 FROM core_files WHERE owner_type = 'core.production' AND owner_id = ? AND slot = 'core.production-poster' AND state = 'ready' AND attached_at IS NOT NULL", id) },
   { key: 'dates', order: 50, sentence: 'A scheduled performance', tab: 'dates', needed: false, // not-policy: the line's place in the list

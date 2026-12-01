@@ -382,6 +382,7 @@
   "spaces.booking-page.cancel-button": "Cancel booking",
   "spaces.booking-page.cancel-consequence": "The room will be free for others to book.",
   "spaces.booking-page.cancel-for": "Cancel {name}'s booking",
+  "spaces.booking-page.cancel-dates-for": "Cancel {name}'s dates",
   "spaces.booking-page.cancel-note": "Why is it cancelled?",
   "spaces.booking-page.cancel-note-help": "This is sent to the booker.",
   "spaces.booking-page.keep": "Keep booking",

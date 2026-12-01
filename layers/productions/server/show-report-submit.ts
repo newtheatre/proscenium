@@ -88,6 +88,7 @@ export async function distribute(unit: UnitView, report: Report, performance: Re
   const line = (n: { body: string, action: boolean }) => `- ${n.body}${n.action ? ` ${say('productions.report.mail.action')}` : ''}`
   unit.add(sql`UPDATE productions_show_reports SET distributed_at = ${nowMs()} WHERE id = ${report.id} AND state = 'submitted' AND distributed_at IS NULL`)
     .expect(1, { code: 'productions.report.distributed', reason: 'This report has already been sent round.' })
+  unit.audit({ action: 'update', record: ['productions.show-report', report.id], detail: { distributed: to.length } })
   if (!to.length) return 0
   await notify(unit, 'productions.show-report.submitted', {
     to: to.map((accountId) => {
