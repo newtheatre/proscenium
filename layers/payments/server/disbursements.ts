@@ -11,7 +11,7 @@ import { ownerEntries } from './owner-entries'
 export const DISBURSEMENT_METHODS: readonly DisbursementMethod[] = ['bank-transfer', 'cheque', 'theatre-card', 'petty-cash', 'parent-body']
 
 /** The account each method pays from: the bank, a till's cash, or what the parent body holds for the theatre. */
-const FROM: Record<DisbursementMethod, string> = {
+export const FROM: Record<DisbursementMethod, string> = {
   'bank-transfer': 'payments.bank',
   'cheque': 'payments.bank',
   'theatre-card': 'payments.bank',

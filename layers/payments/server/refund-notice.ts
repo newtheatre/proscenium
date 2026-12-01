@@ -6,10 +6,13 @@ import { settlements, type PartRow } from './intents'
 import type { Payer } from './points/settlement'
 
 const HOW: Record<string, string> = {
-  card_online: 'to the card you paid with',
-  card_reader: 'to the card you paid with',
-  card_attested: 'to the card you paid with',
-  cash: 'in cash',
+  'card_online': 'to the card you paid with',
+  'card_reader': 'to the card you paid with',
+  'card_attested': 'to the card you paid with',
+  'cash': 'in cash',
+  'bank-transfer': 'by bank transfer',
+  'cheque': 'by cheque',
+  'petty-cash': 'in cash',
 }
 
 const money = (minor: number, currency: string) => new Intl.NumberFormat('en-GB', { style: 'currency', currency }).format(minor / 100) // not-policy: minor units to units; every currency sold here has two decimals
