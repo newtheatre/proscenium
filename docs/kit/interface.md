@@ -556,7 +556,8 @@ with the field's label as its legend. `ticks` takes `options` and, if short note
 order of the options, and a note box opens under a tick only when `notes` is given.
 `requirements` takes `options` as the requirement references on offer (a source's labels may be
 translation keys) and draws `FieldRequirements`, a searchable multiple choice; its value is the array
-of chosen references.
+of chosen references. Inventory's item form passes `requirementItems(choices, stored)`, so a stored
+reference no source offers now is kept.
 
 A `checkbox` shows its `help` under its own label. A field with `showIf` is a follow-up and is set in
 under the question it follows. A long form can be divided into parts: `heading: true` on a `radio` or

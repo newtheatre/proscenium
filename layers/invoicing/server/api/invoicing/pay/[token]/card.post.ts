@@ -5,5 +5,5 @@ import { defineRoute } from '#kit'
 import { relyingParty } from '#modules/core'
 import { payByCard } from '../../../../pay-online'
 
-export default defineRoute({ public: true, tokens: ['token'], rateLimit: 'write', idempotent: true, input: z.object({}).strict() }, async event =>
-  payByCard(getRouterParam(event, 'token')!, (await relyingParty(event)).origin))
+export default defineRoute({ public: true, tokens: ['token'], rateLimit: 'write', idempotent: true, input: z.object({ expectedOwedMinor: z.number().int().min(1) }).strict() }, async (event, { input }) =>
+  payByCard(getRouterParam(event, 'token')!, (await relyingParty(event)).origin, input.expectedOwedMinor))

@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { changeSetting, createUnit, newId, setClock } from '#kit'
 import { resetRateLimits } from '#kit/ratelimit'
 import { env, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
+import { policyContext } from '../../../core/server/policies/service'
 import send from '../../server/api/governance/feedback/index.post'
 import queue from '../../server/api/governance/feedback/index.get'
 import triage from '../../server/api/governance/feedback/[id]/triage.post'
@@ -111,5 +112,13 @@ describe('triage (GV-11, F2)', () => {
     expect((await req('GET', '/api/governance/feedback', undefined, outsider)).status).toBe(403)
     await req('GET', '/api/governance/feedback', undefined, triager)
     expect((await rows('SELECT 1 FROM core_audit WHERE actor_account_id = ? AND action = \'read\'', triager.accountId)).length).toBeGreaterThan(0)
+  })
+})
+
+describe('the privacy notice (data model, privacy record)', () => {
+  it('lists the committee listing on the holder\'s agreement, and feedback for the period set', async () => {
+    const rowsOf = (await inContext(() => policyContext())).tables['privacy-records']!.rows
+    expect(rowsOf.find(r => r[0]!.includes('public committee page'))?.[2]).toBe('Your agreement, which you can take back at any time')
+    expect(rowsOf.find(r => r[0]!.startsWith('Bug reports and ideas'))?.[3]).toBe('2 years')
   })
 })

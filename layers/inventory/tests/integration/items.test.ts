@@ -143,6 +143,21 @@ describe('changing an item (I4, I12)', () => {
     expect((await rows<{ kind: string }>('SELECT kind FROM inventory_item_events WHERE item_id = ? ORDER BY kind', lamp)).map(r => r.kind)).toEqual(['added', 'edited', 'recategorised'])
   })
 
+  it('offers the requirements to choose for an item, labels those it holds, and keeps them when saved (K1)', async () => {
+    const s = await shelf()
+    const roleId = newId('rol')
+    await rows('INSERT INTO core_roles (id, key, name, expiry_rule, created_at) VALUES (?, ?, ?, \'none\', 0)', roleId, `smoke-${roleId.slice(-6).toLowerCase()}`, 'Smoke crew')
+    const role = `core.role:${roleId}`
+    const [machine] = await add(s, { requirements: [role, 'training:gone'] })
+    const offered = ok(await req('GET', `/api/inventory/items/options?item=${machine}`))
+    expect(offered.requirementChoices.options).toContainEqual({ value: role, label: 'Holds the role Smoke crew' })
+    expect(offered.requirementChoices.options.every((o: { value: string }) => !o.value.startsWith('core.access-scheme'))).toBe(true)
+    expect(offered.requirementChoices.labels[role]).toBe('Holds the role Smoke crew')
+    expect(ok(await req('GET', '/api/inventory/items/options')).requirementChoices.options).toContainEqual({ value: role, label: 'Holds the role Smoke crew' })
+    ok(await req('PUT', `/api/inventory/items/${machine}`, { ...details(s), categoryId: s.categoryId, tracking: 'individual', quantity: 1, requirements: [role] }))
+    expect(ok(await req('GET', `/api/inventory/items/${machine}`)).item.requirements).toEqual([role])
+  })
+
   it('refuses changing tracking once the item has been inspected, and refuses another department\'s category', async () => {
     const s = await shelf()
     const other = await shelf()

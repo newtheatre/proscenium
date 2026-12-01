@@ -37,9 +37,9 @@ export default defineModule({
     'results.audience': setting.choice({ default: 'members', options: [...AUDIENCES], change, audience: 'staff' }),
     'results.challenge-for': setting.duration({ default: '48h', min: '0h', max: '14d', units: ['hour', 'day'], change, audience: 'public' }),
     'secrecy.minimum-group': setting.integer({ default: 5, min: 3, max: 50, change, audience: 'staff', onChange: 'confirm' }),
-    'retention.register': setting.duration({ default: '1y', min: '1mo', max: '7y', units: ['month', 'year'], change, audience: 'staff', onChange: 'confirm' }),
-    'retention.ballots': setting.duration({ default: '1y', min: '1mo', max: '7y', units: ['month', 'year'], change, audience: 'staff', onChange: 'confirm' }),
-    'retention.manifestos': setting.duration({ default: '1y', min: '1mo', max: '7y', units: ['month', 'year'], change, audience: 'staff', onChange: 'confirm' }),
+    'retention.register': setting.duration({ default: '1y', min: '1mo', max: '7y', units: ['month', 'year'], change, audience: 'public', quotable: true, onChange: 'confirm' }),
+    'retention.ballots': setting.duration({ default: '1y', min: '1mo', max: '7y', units: ['month', 'year'], change, audience: 'public', quotable: true, onChange: 'confirm' }),
+    'retention.manifestos': setting.duration({ default: '1y', min: '1mo', max: '7y', units: ['month', 'year'], change, audience: 'public', quotable: true, onChange: 'confirm' }),
   }),
 
   records: defineRecords('elections', {
@@ -105,6 +105,12 @@ export default defineModule({
   contributes: {
     'core.health-check': [{ id: 'elections.electorate', file: 'electorate' }],
     'core.merge-handler': [{ id: 'elections.voters', file: 'voters' }],
+    // The privacy notice's "what we hold" lines. Ballots name nobody: nothing joins a ballot to a voter (B1 to B3).
+    'core.privacy-record': [
+      { id: 'elections.register', holds: 'Whether you voted in an election and how (online or in person), never what you voted for', why: 'So nobody votes twice and turnout can be checked', basis: 'Our legitimate interests in running fair elections under our constitution', keptFor: 'elections.retention.register', order: 650 },
+      { id: 'elections.nominations', holds: 'Nominations you made, supported or received, with a candidate\'s statement and photo. Those elected stay as part of the theatre\'s history', why: 'To run the election and show voters who is standing', basis: 'Our legitimate interests in running fair elections under our constitution', keptFor: 'elections.retention.manifestos', order: 660 },
+      { id: 'elections.ballots', holds: 'Ballots, which hold the choices made and nothing that says whose they are', why: 'To count the votes and allow a recount', basis: 'Our legitimate interests in running fair elections under our constitution', keptFor: 'elections.retention.ballots', order: 670 },
+    ],
     'core.erasure-hold': [{ id: 'elections.on-register', file: 'register' }],
     'core.erasure-handler': [{ id: 'elections.photos', file: 'photos' }],
     'core.file-access': [{ id: 'elections.nomination', file: 'nomination' }],

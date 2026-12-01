@@ -668,5 +668,6 @@
   "inventory.requirements.inspector-label": "Who may inspect",
   "inventory.requirements.department-help": "Borrowers of anything in this department must meet every one of these, on top of the category's and the item's.",
   "inventory.requirements.category-help": "Borrowers of anything in this category must meet every one of these, on top of the department's and the item's.",
+  "inventory.requirements.item-help": "Borrowers of this item must meet every one of these, on top of its category's and its department's.",
   "inventory.requirements.kind-help": "Whoever records this inspection must meet every one of these, unless it is done by a contractor."
 }
