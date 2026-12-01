@@ -29,9 +29,9 @@ export interface Ctx {
 
 const ORIGIN = 'https://wsaf-sim.matt-is.gay'
 
-export async function call(ctx: Ctx, method: string, path: string, body?: unknown): Promise<{ status: number, json: any, ms: number }> {
+export async function call(ctx: Ctx, method: string, path: string, body?: unknown, extra: Record<string, string> = {}): Promise<{ status: number, json: any, ms: number }> {
   const started = Date.now()
-  const headers: Record<string, string> = { 'cf-connecting-ip': ctx.ip, 'x-forwarded-for': ctx.ip, 'origin': ORIGIN, 'accept': 'application/json' }
+  const headers: Record<string, string> = { 'cf-connecting-ip': ctx.ip, 'x-forwarded-for': ctx.ip, 'origin': ORIGIN, 'accept': 'application/json', ...extra }
   if (body !== undefined) headers['content-type'] = 'application/json'
   if (ctx.cookie) headers.cookie = ctx.cookie
   const response = await ctx.app.fetch(`${ORIGIN}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), redirect: 'manual' })
@@ -67,8 +67,11 @@ async function latestCode(store: R2Bucket, email: string): Promise<string | unde
   return mail?.text?.match(/\b(\d{6})\b/)?.[1]
 }
 
+// The instance uses Turnstile's always-pass test secret, which accepts any token.
+const TEST_TOKEN = 'XXXX.DUMMY.TOKEN.XXXX'
+
 async function signIn(ctx: Ctx, email: string): Promise<{ status: number, ms: number, detail?: string }> {
-  const asked = await call(ctx, 'POST', '/api/core/sign-in/email', { address: email })
+  const asked = await call(ctx, 'POST', '/api/core/sign-in/email', { address: email }, { 'cf-turnstile-response': TEST_TOKEN })
   if (asked.status >= 300) return { status: asked.status, ms: asked.ms, detail: JSON.stringify(asked.json).slice(0, 300) }
   for (let i = 0; i < 10; i++) {
     const code = await latestCode(ctx.store, email)
@@ -87,7 +90,7 @@ export const HANDLERS: Record<string, Handler> = {
   'sign-in': (ctx, a) => signIn(ctx, a.email),
   'browse': async (ctx, a) => {
     const r = await call(ctx, 'GET', String(a.args?.path ?? '/'))
-    return { status: r.status, ms: r.ms }
+    return { status: r.status, ms: r.ms, detail: r.status >= 300 ? String(a.args?.path) : undefined }
   },
   'api': async (ctx, a) => {
     const r = await call(ctx, String(a.args?.method ?? 'GET'), String(a.args?.path), a.args?.body)
