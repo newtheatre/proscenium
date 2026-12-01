@@ -27,8 +27,12 @@ CREATE TABLE `__new_reports_schedules` (
 );
 --> statement-breakpoint
 INSERT INTO `__new_reports_schedules`(`id`, `definition_id`, `report_key`, `scope_id`, `cadence`, `on_day`, `send_at`, `period_rule`, `next_due_at`, `owner_id`, `state`, `paused_reason`, `failures`, `created_at`, `updated_at`) SELECT `id`, `definition_id`, `report_key`, `scope_id`, `cadence`, `on_day`, `send_at`, `period_rule`, `next_due_at`, `owner_id`, `state`, `paused_reason`, `failures`, `created_at`, `updated_at` FROM `reports_schedules`;--> statement-breakpoint
+CREATE TABLE `__hold_reports_schedule_recipients` AS SELECT `schedule_id`, `account_id`, `skipped_at` FROM `reports_schedule_recipients`;--> statement-breakpoint
+DELETE FROM `reports_schedule_recipients`;--> statement-breakpoint
 DROP TABLE `reports_schedules`;--> statement-breakpoint
 ALTER TABLE `__new_reports_schedules` RENAME TO `reports_schedules`;--> statement-breakpoint
+INSERT INTO `reports_schedule_recipients`(`schedule_id`, `account_id`, `skipped_at`) SELECT `schedule_id`, `account_id`, `skipped_at` FROM `__hold_reports_schedule_recipients`;--> statement-breakpoint
+DROP TABLE `__hold_reports_schedule_recipients`;--> statement-breakpoint
 PRAGMA foreign_keys=ON;--> statement-breakpoint
 CREATE INDEX `reports_schedules_due` ON `reports_schedules` (`state`,`next_due_at`);--> statement-breakpoint
 CREATE INDEX `reports_schedules_owner` ON `reports_schedules` (`owner_id`,`state`);
