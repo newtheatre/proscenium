@@ -8,7 +8,7 @@ import { personsBusy } from '#modules/person-busy'
 import { CONNECTION_KINDS, type ConnectionKind, type ConnectionState, type TentativeAs } from '../shared/levels'
 import { calendarConnections, importedBlocks } from './db/schema'
 import { readCalendar, type ReadBlock } from './ics'
-import { fetchCalendar } from './calls/calendar/fetch'
+import { CalendarAddressRefused, fetchCalendar } from './calls/calendar/fetch'
 import { readGoogle, readMicrosoft } from './calls/calendar/providers'
 
 const BROKEN_AFTER = 3 // not-policy: rule I5's three failures in a row
@@ -91,7 +91,8 @@ export async function connectIcs(unit: UnitView, accountId: string, input: Conne
   try {
     blocks = await withoutOurs(accountId, await fetchBlocks(url, input.tentativeAs))
   }
-  catch {
+  catch (error) {
+    if (error instanceof CalendarAddressRefused) refuse('availability.calendar.address', 'A calendar address starts with https and is on the public internet.', { status: 422 })
     refuse('availability.calendar.unreadable', 'That address did not give us a calendar. Check it is the secret address in iCal format.', { status: 422 })
   }
   const id = newId('avcc')
