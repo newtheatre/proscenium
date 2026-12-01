@@ -3,7 +3,7 @@
 // asked, lays the table out as the page does and keeps it as a CSV and as JSON for the copy's page.
 // Opening a copy checks today's abilities, not the requester's then.
 import { sql } from 'drizzle-orm'
-import { can, createUnit, inAccountScope, isRefusal, log, newId, nowMs, refuse, siteWords, theatreTimeZone, useDb, useSetting, type Actor, type UnitView } from '#kit'
+import { can, createUnit, csvFile, inAccountScope, isRefusal, log, newId, nowMs, refuse, siteWords, theatreTimeZone, useDb, useSetting, type Actor, type UnitView } from '#kit'
 import { listMeasures, notify, storedFileBytes, storeFile } from '#modules/core'
 import { readFigure } from './figures'
 import { keyName } from './keys'
@@ -196,13 +196,6 @@ export function headlineOf(table: ReportTable): Headline[] {
   return out.slice(0, HEADLINE_MAX)
 }
 
-/** A cell a spreadsheet would read as a formula starts with a quote mark instead. */
-function cell(value: string | number | null | undefined): string {
-  let text = value === null || value === undefined ? '' : String(value)
-  if (/^[=+\-@\t\r]/.test(text) && typeof value !== 'number') text = `'${text}`
-  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
-}
-
 /** The question in words, as the page says it, with the pivot and the filter. */
 export async function questionWords(question: RunQuestion): Promise<string[]> {
   const say = siteWords()
@@ -268,7 +261,7 @@ export async function csvOf(question: RunQuestion, table: ReportTable): Promise<
   lines.push([question.rowsBy ? keyName(question.rowsBy, question.keyLabels) : '', ...columns.map(c => c.label)])
   for (const row of table.rows) lines.push([row.label, ...columns.map(c => value(c.column, c.currency, row.cells[c.key]))])
   lines.push([say('reports.total'), ...columns.map(c => value(c.column, c.currency, table.totals[c.key]))])
-  return `${lines.map(l => l.map(cell).join(',')).join('\r\n')}\r\n`
+  return csvFile(lines)
 }
 
 /**

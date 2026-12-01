@@ -26,6 +26,15 @@ export const exceptionInput = z.object({
   reasonShared: z.boolean(),
 }).strict()
 
+/** A removed entry handed back to undo the removal (A3); the server checks whose it is. */
+export const removedInput = exceptionInput.extend({
+  id: z.string().min(1).max(40), // not-policy: an id's length
+  accountId: z.string().min(1).max(40), // not-policy: an id's length
+  requestId: z.string().max(40).nullable(), // not-policy: an id's length
+  createdAt: z.number().int().nonnegative(),
+  endedEarly: z.boolean(),
+}).strict()
+
 export const unmarkedInput = z.object({ unmarkedMeans: z.enum(UNMARKED).nullable() }).strict()
 
 export const daysQuery = z.object({ from: date, to: date })

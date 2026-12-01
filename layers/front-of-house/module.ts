@@ -131,6 +131,7 @@ export default defineModule({
     listens: {
       'core.performance.rescheduled': 'move-shifts',
       'core.performance.cancelled': 'cancel-shifts',
+      'core.performance.scheduled': 'reinstate-shifts',
       'core.performance.moved': 'follow-move',
     },
   },
@@ -285,6 +286,8 @@ export default defineModule({
     ],
     'core.merge-handler': [{ id: 'front-of-house.assignments', file: 'assignments' }],
     'core.upcoming': [{ id: 'front-of-house.shifts', file: 'shifts' }, { id: 'front-of-house.crew-questions', file: 'crew-questions' }],
+    // FH-18: the on-shift bar (UI-05).
+    'core.on-shift-bar': [{ id: 'front-of-house.on-shift', file: 'on-shift' }],
     'core.erasure-hold': [{ id: 'front-of-house.incident-open', file: 'incident-open' }],
     'core.export-contributor': [{ id: 'front-of-house.reported-incidents', file: 'reported-incidents' }],
     'core.health-check': [{ id: 'front-of-house.emergency-cards', file: 'emergency-cards' }, { id: 'front-of-house.incidents-unopened', file: 'incidents-unopened' }],

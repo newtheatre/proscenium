@@ -45,7 +45,7 @@ export async function ruleHoldsNow(productionId: string, ref: string): Promise<{
   if (ref === 'reports:all-submitted')
     return yes(await first<{ id: string }>(`SELECT r.id FROM productions_show_reports r WHERE r.production_id = ? AND r.state = 'submitted'
       AND NOT EXISTS (SELECT 1 FROM core_performances f LEFT JOIN productions_show_reports o ON o.performance_id = f.id
-        WHERE f.production_id = ? AND f.state <> 'cancelled' AND (f.state = 'scheduled' AND f.ends_at >= ? OR coalesce(o.state, 'none') <> 'submitted'))
+        WHERE f.production_id = ? AND f.state NOT IN ('cancelled', 'draft') AND (f.state = 'scheduled' AND f.ends_at >= ? OR coalesce(o.state, 'none') <> 'submitted'))
       ORDER BY r.submitted_at DESC LIMIT 1`, productionId, productionId, nowMs()))
   if (ref === 'box-office:on-sale' && await isEnabled('box-office'))
     return yes(await first<{ id: string }>('SELECT s.performance_id AS id FROM box_office_performance_sales s JOIN core_performances p ON p.id = s.performance_id WHERE p.production_id = ? AND s.state = \'on_sale\'', productionId))
@@ -69,6 +69,17 @@ export function closeByRule(unit: UnitView, productionId: string, ref: string, s
     params: [sourceId, nowMs(), productionId, ref],
   })
   unit.audit({ action: 'update', record: ['core.production', productionId], detail: { tasks: 'closed-by-rule' } })
+}
+
+/** A task given a reference by hand closes at once if it already holds, as a template's do; only that task. */
+export async function closeIfHolds(unit: UnitView, productionId: string, taskId: string, ref: string | null | undefined): Promise<void> {
+  if (!ref || !await ruleAvailable(ref)) return
+  const now = await ruleHoldsNow(productionId, ref)
+  if (!now?.holds) return
+  unit.add({
+    sql: 'UPDATE productions_tasks SET state = \'done\', closed_by_rule = 1, rule_source_id = ?, done_at = ?, done_by = NULL WHERE id = ? AND state = \'open\'',
+    params: [now.sourceId, nowMs(), taskId],
+  })
 }
 
 /** Reopens only the tasks this reference closed, once it stops holding. */

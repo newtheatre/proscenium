@@ -181,7 +181,10 @@ Credit notes out and writing off a debt. Where the build differs from the parts 
   it and allocates it in one batch. Its lines name the original's lines, each whole or for part of
   its net; a part takes VAT at the rate copied onto the original line (a code's rate cannot change
   once used, so the original rate and today's are the same). A predicate on the insert keeps credit
-  notes together within the original's total.
+  notes together within the original's total, and another keeps each line within its net, for
+  credit notes out and from suppliers alike. A request names each line once. A credit note's line
+  keeps no link to the line it credits, so lines alike in description, account, owner, VAT code and
+  rate, production and budget line count as one line.
 - The posting is the reverse of issue with purpose `credit_note`. What is allocated is the least of
   the credit and what is outstanding; a credit note with money left over stays `open`, shown "To give
   back", and is given back as IE-16's section below says. Its PDF is made
@@ -408,3 +411,8 @@ A documentation check found these names in parts 1 to 9 that the build does not 
 - Abilities: there is no `invoicing.invoice.redact`. Invoices declare `subject: { account: 'party_account_id', unlinked: 'staff' }`, so staff find a person's unlinked rows by search as for every module (docs/kit/README.md). `invoicing.vat.claim` (slice 5) is added to part 6.
 - Services: there is no `invoicing.raise` service. Fundraising and Companies raise invoices through the point `invoicing.line-owner` and Invoices' own routes (slices 9 and the settlements slice).
 
+
+## As built: the records sweep (part 2, Erasure; 1 December 2026)
+
+- **Daily task `invoicing.sweep-records`** (04:20). An invoice, credit note or bill out of draft whose finance year ended at least `invoicing.records.keep-for` ago has its party's name anonymised ("Former member"), its address and email cleared, and its PDF deleted, in one batch. A sales invoice's PDF is made again from the anonymised row if anyone opens it; a supplier's bill has no PDF after the sweep. Drafts are left to erasure, which deletes them. Nothing is swept while the theatre's time zone is unset.
+- **Erasure screen.** The reason `invoicing.erasure.legal-record` now has its staff and person wording.

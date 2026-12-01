@@ -11,7 +11,12 @@ Where the build departs from parts 1 to 12. Written in the documentation correct
 
 ## Not built
 
-- **The unclaimed and dormant sweeps** (`core.sweep-accounts`) and their notice `core.dormant-warning`: story ID-36, which is later. Their settings (`core.retention.unclaimed-after`, `core.retention.dormant-after`, `core.retention.armed`) are declared, and the first two may be quoted on content pages, but no sweep reads them yet, so no account is anonymised for being unclaimed or dormant.
+- **The unclaimed and dormant sweeps** (`core.sweep-accounts`) and their notice `core.dormant-warning`: story ID-36, which is later. Their settings (`core.retention.unclaimed-after`, `core.retention.dormant-after`, `core.retention.armed`) are declared, and the first two may be quoted on content pages, but no sweep reads them yet, so no account is anonymised for being unclaimed or dormant. Because the privacy page tells people such accounts are removed once `core.retention.armed` is on, the setting rule `retention-sweeps-later` refuses switching it on until the sweep exists; the release that ships ID-36 drops the rule.
 - **`core.named-by-other`**, the notice to a person whose details somebody else gave.
 - **The event `core.account-email.removed`.** Removing an address is audited and announces nothing.
 - **The point `core.sign-in-method`.** The sign-in methods (passkey, email link, Google, Microsoft, OIDC) are built into core; a module cannot add one.
+
+## Review corrections (1 December 2026)
+
+- **A code is matched to its own browser first.** A sign-in code was checked against the newest unused token for the address, so a link asked for from another browser (by anyone who knows the address) made the person's own code fail and spent their tries. The code now picks the token this browser asked for, and falls back to the newest only when the browser asked for none; a code from the wrong browser still fails and still counts as a try.
+- **Arming the sweeps is refused** while ID-36 is not built (above, under "Not built").

@@ -8,6 +8,7 @@ import addPerformance from '../../../core/server/api/core/productions/[id]/perfo
 import schedulePerformance from '../../../core/server/api/core/performances/[id]/schedule.post'
 import patchPerformance from '../../../core/server/api/core/performances/[id]/index.patch'
 import cancelPerformance from '../../../core/server/api/core/performances/[id]/cancel.post'
+import reinstatePerformance from '../../../core/server/api/core/performances/[id]/reinstate.post'
 import createVenue from '../../../core/server/api/core/venues/index.post'
 import dutiesPost from '../../server/api/front-of-house/duties/index.post'
 import dutiesGet from '../../server/api/front-of-house/duties/index.get'
@@ -116,6 +117,7 @@ export const handle = server({
   'POST /api/core/performances/:id/schedule': schedulePerformance,
   'PATCH /api/core/performances/:id': patchPerformance,
   'POST /api/core/performances/:id/cancel': cancelPerformance,
+  'POST /api/core/performances/:id/reinstate': reinstatePerformance,
   'POST /api/core/venues': createVenue,
   'POST /api/front-of-house/duties': dutiesPost,
   'GET /api/front-of-house/duties': dutiesGet,

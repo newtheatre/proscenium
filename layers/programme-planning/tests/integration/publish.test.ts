@@ -10,7 +10,7 @@ import placementDelete from '../../server/api/programme-planning/plans/[id]/plac
 import decisionPost from '../../server/api/programme-planning/plans/[id]/entries/[entry]/[decision].post'
 import publishGet from '../../server/api/programme-planning/plans/[id]/publish.get'
 import publishPost from '../../server/api/programme-planning/plans/[id]/publish.post'
-import { looker, programmer, req, season, started, venue } from './stage'
+import { looker, programmer, req, season, setting, started, venue } from './stage'
 
 const board = server({
   'POST /api/programme-planning/plans/:id/placements': placementsPost,
@@ -81,6 +81,20 @@ describe('deciding an entry (PP-07, E3 to E7)', () => {
     const planner = person(['programme-planning.plan.manage'])
     expect((await ask(planner, 'POST', `${p.base}/publish`, { version: await version(p.planId), count: 0 })).status).toBe(403)
   })
+
+  it('refuses a contact or member of an entry deciding it, as it refuses the applicant (PP-07)', async () => {
+    const p = await plan()
+    const ours = (await req(programmer, 'POST', `${p.base}/entries`, { title: 'Our Company Show', kind: 'visiting' })).body.entryId
+    const member = person(['programme-planning.entry.decide', 'programme-planning.plan.manage'])
+    await rows('INSERT INTO core_accounts (id, name, origin, created_at) VALUES (?, \'Mo Member\', \'self\', 0)', member.accountId)
+    await rows('INSERT INTO programme_planning_entry_people (entry_id, account_id, role, told, created_at, updated_at) VALUES (?, ?, \'member\', 1, 0, 0)', ours, member.accountId)
+    for (const decision of ['accept', 'decline', 'withdraw']) {
+      const refused = await ask(member, 'POST', `${p.base}/entries/${ours}/${decision}`, { version: await version(p.planId) })
+      expect(refused.status).toBe(403)
+      expect(refused.body.code).toBe('programme-planning.entry.on-it')
+    }
+    expect((await ask(programmer, 'POST', `${p.base}/entries/${ours}/decline`, { version: await version(p.planId) })).status).toBe(200)
+  })
 })
 
 describe('placing on the board (PP-04, P3, P6 to P8)', () => {
@@ -142,5 +156,21 @@ describe('publishing the season (PP-05, PP-06, U1 to U5)', () => {
     const live = await ask(programmer, 'POST', `${p.base}/entries/${lear.entryId}/withdraw`, { version: await version(p.planId) })
     expect(live.body.code).toBe('programme-planning.entry.scheduled')
     expect((await ask(programmer, 'DELETE', `${p.base}/placements/${first}`, { version: await version(p.planId) })).body.code).toBe('programme-planning.placement.scheduled')
+  })
+  it('says how many people publishing tells, each once, and whether by hand (U2, N1, N5)', async () => {
+    const p = await plan()
+    const hall = await venue('Telling hall')
+    const [one, two] = [await accepted(p, 'Told One'), await accepted(p, 'Told Two')]
+    await placed(p, one.entryId, hall.spaceId, JAN_12 + 12 * HOUR)
+    await placed(p, two.entryId, hall.spaceId, JAN_12 + 16 * HOUR)
+    const [applicant, contact, quiet] = [person([], { name: 'Ada Applicant' }), person([], { name: 'Cy Contact' }), person([], { name: 'Qi Quiet' })]
+    for (const a of [applicant, contact, quiet]) await rows('INSERT OR IGNORE INTO core_accounts (id, name, origin, created_at) VALUES (?, ?, \'self\', 0)', a.accountId, a.name)
+    await rows('UPDATE programme_planning_entries SET applicant_account_id = ? WHERE id = ?', applicant.accountId, one.entryId)
+    for (const [entryId, accountId, told] of [[one.entryId, contact.accountId, 1], [two.entryId, contact.accountId, 1], [two.entryId, quiet.accountId, 0]] as const)
+      await rows('INSERT INTO programme_planning_entry_people (entry_id, account_id, role, told, created_at, updated_at) VALUES (?, ?, \'contact\', ?, 0, 0)', entryId, accountId, told)
+    expect((await ask(programmer, 'GET', `${p.base}/publish`)).body.told).toEqual({ people: 2, manual: false })
+    await setting('programme-planning.notices.send', 'manual')
+    expect((await ask(programmer, 'GET', `${p.base}/publish`)).body.told).toEqual({ people: 2, manual: true })
+    await setting('programme-planning.notices.send', 'automatic')
   })
 })

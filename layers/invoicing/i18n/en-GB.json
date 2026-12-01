@@ -65,6 +65,8 @@
   "invoicing.measures.invoiced": "Invoiced",
   "invoicing.measures.invoiced.help": "Invoices and bills issued in the period, less credit notes, net of VAT.",
   "invoicing.records.invoice": "Invoices and bills",
+  "invoicing.erasure.legal-record.staff": "This person is named on issued invoices or bills, which are a legal record. Their name, address and email stay on them until the time the theatre keeps invoices for has run from the end of that finance year.",
+  "invoicing.erasure.legal-record.person": "You are named on invoices or bills we issued or received, which the law requires us to keep. Your name, address and email stay on them until that time has passed, then they are removed.",
   "invoicing.record-tabs.company.label": "Invoicing",
   "invoicing.record-tabs.account.label": "Invoicing"
 }

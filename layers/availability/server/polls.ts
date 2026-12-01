@@ -16,6 +16,9 @@ import type { TargetSlot } from './points/target'
 
 const MINUTE_MS = 60_000 // not-policy: a minute
 
+/** F9: a poll becomes one thing; a second meeting or target from it is refused. */
+export const ONE_OUTCOME = { code: 'availability.poll.turned', reason: 'This poll has already been turned into something.', remedy: 'Open what it became from the poll.' }
+
 export interface PollInput { title: string, groupIds: string[], accountIds: string[], must: string[], spaceIds: string[], length: number, slots: { date: string, start: number }[], answersBy: string }
 
 interface FindRow { id: string, title: string, length_minutes: number, created_by: string, answers_by: number, state: PollState, decided_slot_id: string | null, decided_at: number | null, abandoned_at: number | null, outcome_ref: string | null, target_id: string | null, group_refs: string }

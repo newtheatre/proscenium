@@ -297,6 +297,10 @@ export async function schedulePerformance(unit: UnitView, id: string): Promise<{
 
 export type ScheduleRefusal = 'space-taken' | 'closed' | 'not-draft' | 'started'
 
+// A timed performance can go on the schedule until it starts; a drop-in until it closes (ruling R5).
+const lastChance = (row: Pick<PerformanceRow, 'shape' | 'starts_at' | 'ends_at'>) => (row.shape === 'drop-in' ? row.ends_at : row.starts_at)
+const stillOpen = (at: number) => sql`(CASE WHEN shape = 'drop-in' THEN ends_at ELSE starts_at END) > ${at}`
+
 /**
  * C-68: many drafts to scheduled at once, as publishing a plan does. Each is read first: one that is
  * not a draft, has started, clashes or is closed is reported and left out, and so is one that would
@@ -318,7 +322,7 @@ export async function schedulePerformances(unit: UnitView, ids: readonly string[
       refused.push({ id, reason: 'not-draft' })
       continue
     }
-    if (row.starts_at <= at) {
+    if (lastChance(row) <= at) {
       refused.push({ id, reason: 'started' })
       continue
     }
@@ -329,7 +333,7 @@ export async function schedulePerformances(unit: UnitView, ids: readonly string[
       continue
     }
     unit.add(sql`UPDATE core_performances SET state = 'scheduled'
-      WHERE id = ${row.id} AND state = 'draft' AND starts_at > ${at}
+      WHERE id = ${row.id} AND state = 'draft' AND ${stillOpen(at)}
         AND ${noClash(row.space_id, row.starts_at, row.ends_at, { except: row.id, gap })} AND ${assertNoBlockingClosure(row.space_id, row.starts_at, row.ends_at)}`).expect(1, CHANGED)
     scheduled.push(row)
   }
@@ -350,11 +354,11 @@ export async function reinstatePerformance(unit: UnitView, id: string): Promise<
 
 async function putOnSchedule(unit: UnitView, row: PerformanceRow, reinstated: boolean): Promise<{ warnings: string[] }> {
   const at = nowMs()
-  if (row.starts_at <= at) refuse('core.performance.started', 'A performance that has already started cannot be scheduled.', { status: 409 })
+  if (lastChance(row) <= at) refuse('core.performance.started', row.shape === 'drop-in' ? 'A drop-in that has closed cannot be scheduled.' : 'A performance that has already started cannot be scheduled.', { status: 409 })
   const why = await whyNotFree(row.space_id, row.starts_at, row.ends_at, row.id)
   if (why) refuse(why.code, why.reason, { status: 409 })
   unit.add(sql`UPDATE core_performances SET state = 'scheduled', cancelled_at = NULL, cancel_reason_term_id = NULL, cancel_note = NULL
-    WHERE id = ${row.id} AND state = ${row.state} AND starts_at > ${at}
+    WHERE id = ${row.id} AND state = ${row.state} AND ${stillOpen(at)}
       AND ${noClash(row.space_id, row.starts_at, row.ends_at, { except: row.id, gap: await turnaroundMs() })} AND ${assertNoBlockingClosure(row.space_id, row.starts_at, row.ends_at)}`).expect(1, CHANGED)
   syncProductionDates(unit, row.production_id)
   unit.audit({ action: 'state', record: record(row.id), detail: { from: row.state, to: 'scheduled' } })

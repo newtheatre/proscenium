@@ -259,6 +259,10 @@ Any module may import core's services without listing core: `import { notifyAddr
   export it audits). A slot with `access: 'record'` is served only to
   someone your `core.file-access` contribution allows: key it by the owning record type and export
   `{ canRead(actor, record, file) }` (type `FileAccess` from `#modules/core`).
+- `csvFile(lines)` from `#kit` writes a CSV: text a spreadsheet would run as a
+  formula (starting `=`, `+`, `-`, `@`, a tab or a return) starts with a quote mark, a number (even
+  one written as text, such as `-12.50`) is left to add up, and lines end CRLF. Use them for any
+  file a person downloads, since names and other text people typed reach it.
 - Write services for productions, performances and credits (C-68), each adding to your unit and
   checking no ability (your route checks its own): `createProduction(unit, { title, kind, seasonId?,
   summary?, categoryTermId?, companyName?, runningMinutes?, credits? })` and `createPerformance(unit,
@@ -945,7 +949,8 @@ in the specification's "As built" list; this guide is the reference from here on
   count in a period. Email sign-in counts three ways apart: `sign-in-network` per network address
   on the public sign-in routes (high, as a students' union shares one address), `sign-in-link` per
   email address asking for a link and `sign-in-code` per email address trying a code; `sign-in`
-  covers the other identity routes. A route's refusal says how long to wait (`waitRemedy`). The
+  covers the other identity routes. A network address is Cloudflare's `CF-Connecting-IP`, never
+  the caller's own `X-Forwarded-For`. A route's refusal says how long to wait (`waitRemedy`). The
   sign-in classes, `public-form` and `presented-value` count in the RateLimitCounter
   Durable Object (binding `RATE_LIMITS`), one object per class and caller, shared by every
   instance; the others count in memory in each instance. Cloudflare's rate limiting binding was

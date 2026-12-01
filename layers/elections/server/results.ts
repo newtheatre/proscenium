@@ -5,6 +5,7 @@ import type { Actor, UnitView } from '#kit'
 import { LIMITS } from '../shared/elections'
 import { contestsOf } from './contests'
 import type { ContestRow } from './contests'
+import { latestCountOf } from './count'
 import { carriedBy } from './counting/motion'
 import type { ElectionRow } from './elections'
 import { logEntry } from './log'
@@ -34,8 +35,7 @@ function quorate(election: ElectionRow, turnout: number): boolean {
 }
 
 async function latestOutcome(contestId: string): Promise<{ id: string, outcome: CountOutcome } | null> {
-  const row = await first<{ id: string, outcome: string }>(`SELECT id, outcome FROM elections_counts c WHERE contest_id = ?
-    AND NOT EXISTS (SELECT 1 FROM elections_counts r WHERE r.recount_of = c.id) ORDER BY created_at DESC, id DESC LIMIT 1`, contestId)
+  const row = await latestCountOf<{ id: string, outcome: string }>(contestId, 'id, outcome')
   return row ? { id: row.id, outcome: JSON.parse(row.outcome) as CountOutcome } : null
 }
 
@@ -93,11 +93,16 @@ export async function declare(unit: UnitView, actor: Actor, election: ElectionRo
   unit.audit({ action: 'update', record: ['elections.election', election.id], detail: { state: 'declared', by: actor.accountId ? 'person' : 'system' } })
 }
 
-/** D4: the challenge window has passed for every provisional result and none has a challenge open. */
+/**
+ * D4: the challenge window has passed for every provisional result and none has a challenge open. E2: a result set
+ * aside with nothing in its place holds the election for a fresh window from the setting aside, so a recount can come.
+ */
 export async function windowPassed(election: ElectionRow): Promise<boolean> {
   const row = await first<{ waiting: number, open: number }>(`SELECT
-      coalesce(sum(r.declared_at + ?2 > ?3), 0) AS waiting, coalesce(sum(r.challenges_open), 0) AS open
-    FROM elections_results r JOIN elections_contests c ON c.id = r.contest_id WHERE c.election_id = ?1 AND r.state = 'provisional'`, election.id, election.challengeForSeconds * SECOND, nowMs())
+      coalesce(sum(r.state = 'provisional' AND r.declared_at + ?2 > ?3), 0)
+        + coalesce(sum(r.state = 'void' AND r.void_at + ?2 > ?3 AND NOT EXISTS (SELECT 1 FROM elections_results n WHERE n.contest_id = r.contest_id AND n.state <> 'void')), 0) AS waiting,
+      coalesce(sum(r.challenges_open), 0) AS open
+    FROM elections_results r JOIN elections_contests c ON c.id = r.contest_id WHERE c.election_id = ?1 AND r.state IN ('provisional', 'void')`, election.id, election.challengeForSeconds * SECOND, nowMs())
   return !!row && !row.waiting && !row.open
 }
 

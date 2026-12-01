@@ -78,5 +78,7 @@ describe('turning a found time into something (S10, T-AV-22)', () => {
     expect(made.status, JSON.stringify(made.body)).toBe(200)
     expect(jobs.at(-1)).toMatchObject({ from: at(20), to: at(21), groupIds: ['crews:jobs'], title: 'Get-in' })
     expect(await rows('SELECT target_id, outcome_ref FROM availability_finds WHERE id = ?', pollId)).toEqual([{ target_id: 'crews.job', outcome_ref: made.body.link.replace('/crews/jobs/', 'crews.job:') }])
+    expect((await req(organiser, 'POST', '/api/availability/targets/crews.job/open', { findId: pollId })).body.code).toBe('availability.poll.turned')
+    expect(await rows('SELECT outcome_ref FROM availability_finds WHERE id = ?', pollId)).toEqual([{ outcome_ref: made.body.link.replace('/crews/jobs/', 'crews.job:') }])
   })
 })

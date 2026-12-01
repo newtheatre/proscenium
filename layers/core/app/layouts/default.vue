@@ -68,6 +68,7 @@ const setupNeeded = computed(() => setup.value?.needed === true && !viewer.value
       :title="t('core.public.setup-needed.title')"
       :actions="[{ label: t('core.public.setup-needed.action'), to: '/setup', color: 'neutral', variant: 'outline', trailingIcon: 'i-lucide-arrow-right' }]"
     />
+    <OnShiftBar v-if="!onSetup" />
     <UHeader
       :title="name"
       :toggle="!onSetup"

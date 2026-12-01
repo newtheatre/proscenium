@@ -105,7 +105,7 @@ Unique on (`production_id`, `account_id`, `position_id`) where `left_on` is null
 | `owner_position_id` | ref `productions_positions` | null | internal | keep | Owned by every current holder of the position |
 | `owner_account_id` | account, role actor, on merge alias | null | internal | keep | A named owner instead of a position |
 | `due_on` | local date | null | internal | keep | Recomputed from the anchor when a performance moves, unless `due_pinned` |
-| `due_pinned` | boolean | not null, default false | internal | keep | Set when someone types a date |
+| `due_pinned` | boolean | not null, default false | internal | keep | Set when someone types a date; cleared when they clear it |
 | `state` | text | not null, default open; one of open, done, not-needed | internal | keep |  |
 | `closes_when` | text | null | internal | keep | Copied from the template item; editable |
 | `closed_by_rule` | boolean | not null, default false | internal | keep | Done because another module reported it |

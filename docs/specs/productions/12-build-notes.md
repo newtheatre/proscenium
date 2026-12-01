@@ -61,17 +61,19 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
   performance's operating day, or the day it was applied. Without performances, performance-anchored
   tasks wait undated. When performances are scheduled, moved or cancelled, every open task made from
   an item re-dates in one set-wise statement; a task whose date was typed (pinned), or that is done or
-  not needed, stays put (PD-13).
+  not needed, stays put (PD-13). Clearing a typed date unpins the task, so it follows again.
 - **Ticking.** The owner (the person, or anyone holding the owning position on this production)
   and the production's leads may tick. Two ticks at once record one; the second is refused as
-  already closed. Reopening is for leads (PD-14, PD-15).
+  already closed. Reopening is for leads, and for whoever closed the task, so the toast's Undo
+  works for them (PD-14, PD-15).
 - **Closes when.** A reference names something a module knows (part 3). Productions and core close
   `team:<position>`, `core:published`, `core:poster` (on `core.production.updated`) and
   `box-office:on-sale` (on `box-office.performance.opened`). A reference is refused if it matches no
   pattern; one whose module is off is kept and shown as not available, and closes nothing.
   `licence:*`, `reports:*`, `document:*` and `call:*` are accepted and wait for their stories or
   modules. A task closed by a reference reopens if it stops holding (the last holder leaves, the
-  production is withdrawn), unless it was reopened by hand (PD-16, PD-17).
+  production is withdrawn), unless it was reopened by hand (PD-16, PD-17). A task added by hand, or
+  given a new reference, whose reference already holds closes at once, as a template's does.
 - **Screens.** Production templates are under Programme (`/console/programme/templates`); a
   template's items reorder by drag or with the handle and the arrow keys. A production's Tasks tab
   (record tab and workspace) has the Open, Mine, Milestones and Done views, a search, a square box to
@@ -180,7 +182,8 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
   the snapshot: the house count (Box office's `admitted`, or typed), each act's running time less
   holds, and each interval. Each action note becomes a task for its department with no owner, due on
   the next performance's show day or the day after the last, pointing back at its note.
-  `reports:all-submitted` closes once every performance is over and each has a submitted report.
+  `reports:all-submitted` closes once every performance is over and each has a submitted report;
+  a cancelled performance, or a draft date that was never scheduled, does not count.
 - **Sending round.** On submit when `productions.reports.auto-distribute` is on, else by hand once.
   Everyone holding `productions.report.view` on the performance is told, each with their own
   departments' notes first; with `visible-to-team` set to leads and stage management, plain team
@@ -321,3 +324,14 @@ Schedule, then every `productions.workspace-tab` contribution, and the two point
 ## Not built yet
 
 - Nothing from the first release is waiting.
+
+## Review corrections (1 December 2026)
+
+- **`reports:all-submitted` ignores drafts.** A draft performance left on a production after its run
+  (a date added and never scheduled) has no report, so the milestone never closed. Part 3 counts
+  completed performances only; drafts are now left out, as cancelled ones were.
+- **Audited.** Withdrawing a single fee line from its row menu, and sending a show report round,
+  each write an audit row; before, only withdrawing the whole licence did.
+- **Row menus on the Rights tab.** Marking a fee settled or not settled, and marking materials
+  returned, offer Undo on the toast. Withdrawing a fee and removing materials ask first, naming
+  the line, since neither can be brought back.

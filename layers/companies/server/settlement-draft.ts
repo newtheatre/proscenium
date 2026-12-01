@@ -9,7 +9,7 @@ import type { Taking } from '#modules/finance'
 import { LIMITS } from '../shared/companies'
 import { settlementLines, settlements } from './db/schema'
 import type { Engagement } from './engagements'
-import { bookedHoursMs } from './hires'
+import { bookedHoursMs, hireBookings, hireSource } from './hires'
 import { keepRule } from './deposits'
 import { chargeLines } from './charges'
 import { beginCorrection, correctedBy, needReason } from './corrections'
@@ -19,6 +19,7 @@ const TICKETS = ['box-office.deferred-ticket-income', 'box-office.ticket-income'
 const FEES = ['box-office.booking-fee-income']
 const BP = 10_000 // not-policy: basis points in a whole
 const HOUR_MS = 3_600_000 // not-policy: an hour
+const hoursText = (hours: number) => String(Math.round(hours * 100) / 100) // not-policy: two decimal places on a statement line
 
 export const prepareInput = z.object({
   statementAsOf: z.number().int().optional(),
@@ -64,7 +65,7 @@ export async function dealLines(engagement: Engagement, terms: Terms, basisMinor
   }
   if (terms.dealType === 'hire') {
     const units = await hireUnits(engagement, terms.hireFeeBasis)
-    const label = terms.hireFeeBasis === 'flat' ? 'Hire fee' : terms.hireFeeBasis === 'per-performance' ? `Hire fee, ${units} performances` : `Hire fee, ${units} hours`
+    const label = terms.hireFeeBasis === 'flat' ? 'Hire fee' : terms.hireFeeBasis === 'per-performance' ? `Hire fee, ${units} performances` : `Hire fee, ${hoursText(units)} hours`
     return [{ kind: 'hire-fee', label, amountMinor: -Math.round((terms.hireFeeMinor ?? 0) * units) }]
   }
   return []
@@ -114,16 +115,32 @@ async function keptOf(settlementId: string): Promise<number> {
 }
 
 /** CO-30 and CO-31: a new draft version, read from the ledger as it stood at `statementAsOf`. */
+/** When the engagement first used the theatre: its first performance, or a hire's first booking or call when it has no production. */
+async function openedAt(engagement: Engagement): Promise<number | null> {
+  if (engagement.productionId) return (await first<{ at: number | null }>('SELECT min(starts_at) AS at FROM core_performances WHERE production_id = ? AND state <> \'cancelled\'', engagement.productionId))?.at ?? null
+  const booked = (await hireBookings(engagement.id, await hireSource())).map(b => b.startsAt)
+  const called = (await first<{ at: number | null }>('SELECT min(starts_at) AS at FROM companies_calls WHERE engagement_id = ?', engagement.id))?.at
+  const starts = [...booked, ...(called ? [called] : [])]
+  return starts.length ? Math.min(...starts) : null
+}
+
+/** The production's figures at `asOf`; a hire with no production has no takings to read. */
+async function figuresFor(engagement: Engagement, terms: Terms, asOf: number): Promise<Figures> {
+  if (!engagement.productionId) return { grossMinor: 0, refundsMinor: 0, feesMinor: 0, basisMinor: 0 }
+  return figuresOf(await productionTakings(engagement.productionId, asOf), engagement.currency, terms.shareBasis === 'net-of-fees')
+}
+
 export async function prepareSettlement(unit: UnitView, actor: Actor, engagement: Engagement, input: z.infer<typeof prepareInput>): Promise<{ settlementId: string, balanceMinor: number }> {
-  if (!engagement.productionId) refuse('companies.settlement.no-production', 'This engagement has no production, so there is no statement to settle.', { status: 409, remedy: 'Link the production first.' })
+  // A hire may have no production (E1): it settles its fee, with no statement to read.
+  if (!engagement.productionId && engagement.kind !== 'hire') refuse('companies.settlement.no-production', 'This engagement has no production, so there is no statement to settle.', { status: 409, remedy: 'Link the production first.' })
   if (engagement.state === 'cancelled') refuse('companies.engagement.wrong-state', 'This engagement is cancelled.', { status: 409 })
   const { before, correcting, withdrawing, keptBefore } = await replacing(engagement, input)
   const at = nowMs()
   const asOf = Math.min(input.statementAsOf ?? at, at)
-  const opening = await first<{ at: number | null }>('SELECT min(starts_at) AS at FROM core_performances WHERE production_id = ? AND state <> \'cancelled\'', engagement.productionId)
-  if (!opening?.at || opening.at > at) refuse('companies.settlement.too-early', 'A settlement can be prepared once the first performance has started.', { status: 409 })
+  const opening = await openedAt(engagement)
+  if (!opening || opening > at) refuse('companies.settlement.too-early', 'A settlement can be prepared once the first performance has started.', { status: 409 })
   const terms = await acceptedTerms(engagement.id)
-  const figures = figuresOf(await productionTakings(engagement.productionId!, asOf), engagement.currency, terms.shareBasis === 'net-of-fees')
+  const figures = await figuresFor(engagement, terms, asOf)
   const lines: DraftLine[] = [...await dealLines(engagement, terms, figures.basisMinor), ...await chargeLines(engagement), ...input.adjustments.map(a => ({ kind: 'adjustment', label: a.label, amountMinor: a.amountMinor })), ...await keptLine(engagement, input.depositKeptMinor, keptBefore)]
   const balanceMinor = lines.filter(l => l.kind !== 'deposit-kept').reduce((n, l) => n + l.amountMinor, 0)
   if (correcting) beginCorrection(unit, actor, { id: before!.id, engagementId: engagement.id, state: before!.state, withdrawing })

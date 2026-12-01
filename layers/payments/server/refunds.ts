@@ -92,12 +92,14 @@ export async function requestRefund(unit: UnitView, input: RefundRequest): Promi
   }
   const limit = await useSetting('payments.refunds.self-approve-up-to') as number
   const oneStep = input.requestedBy === null || Math.max(input.amountMinor, input.wholeMinor ?? 0) <= limit
+  // A piece of a split refund over the limit stores 0, so neither the check nor the CHECK lets its requester approve it.
+  const storedLimit = (input.wholeMinor ?? 0) > limit ? 0 : limit
   const id = newId('rfd')
   const at = nowMs()
   unit.add({
     sql: `INSERT INTO payments_refunds (id, attempt_id, part_id, amount_minor, state, idempotency_key, requested_by, self_approve_limit_minor, approved_by, created_at, updated_at)
       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${LEFT_ON_PART} >= ?4`,
-    params: [id, attempt.id, part.id, input.amountMinor, oneStep ? 'approved' : 'requested', `payments:refund:${id}`, input.requestedBy, limit, oneStep ? input.requestedBy : null, at, at],
+    params: [id, attempt.id, part.id, input.amountMinor, oneStep ? 'approved' : 'requested', `payments:refund:${id}`, input.requestedBy, storedLimit, oneStep ? input.requestedBy : null, at, at],
   }).expect(1, { code: 'payments.refund.too-much', reason: 'Another refund of this payment has just been asked for.', remedy: 'Reload it and see what is left to refund.' })
   unit.announce('payments.refund.requested', { refundId: id, partId: part.id, owner: ownerOf(part) }, { record: ['payments.refund', id] })
   unit.audit({ action: 'create', record: ['payments.refund', id], detail: { attemptId: attempt.id, amountMinor: input.amountMinor, approved: oneStep } })

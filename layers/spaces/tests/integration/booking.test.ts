@@ -203,6 +203,57 @@ describe('the sweep and the calendar', () => {
     expect(await rows('SELECT kind FROM spaces_booking_events WHERE booking_id = ? ORDER BY at, id', done)).toEqual([{ kind: 'confirmed' }, { kind: 'completed' }])
   })
 
+  it('withdraws a suspended booker\'s open requests and leaves their confirmed bookings (L7)', async () => {
+    const r = await room()
+    const p = await purpose()
+    const slow = await purpose(5, { approval: 'approval' })
+    const who = member()
+    await rows('INSERT INTO core_accounts (id, name, origin, created_at, first_signed_in_at) VALUES (?, \'Sid Suspended\', \'self\', ?, ?)', who.accountId, NOV_24 - HOUR, NOV_24 - HOUR)
+    const kept = (await req(who, 'POST', '/api/spaces/bookings', ask(r.id, p, at(96 + 9), at(96 + 10)))).body.bookingId
+    const asked = (await req(who, 'POST', '/api/spaces/bookings', ask(r.id, slow, at(96 + 11), at(96 + 12)))).body.bookingId
+    await rows('UPDATE core_accounts SET disabled_at = ? WHERE id = ?', NOV_24, who.accountId)
+    for (let i = 0; i < 2; i++) {
+      await inContext(async () => {
+        const unit = createUnit()
+        await sweepBookings(unit.view(), 500)
+        await unit.commit()
+      })
+    }
+    expect(await rows('SELECT id, state FROM spaces_bookings WHERE id IN (?, ?) ORDER BY starts_at', kept, asked)).toEqual([{ id: kept, state: 'confirmed' }, { id: asked, state: 'withdrawn' }])
+    expect(await rows('SELECT kind, actor, detail FROM spaces_booking_events WHERE booking_id = ? ORDER BY at, id', asked))
+      .toEqual([{ kind: 'requested', actor: who.accountId, detail: null }, { kind: 'withdrawn', actor: null, detail: JSON.stringify({ reason: 'booker-suspended' }) }])
+    // The kept booking is flagged for staff when they read it, and for nobody else.
+    expect((await req(staff, 'GET', `/api/spaces/bookings/${kept}`)).body.bookerFlag).toBe('suspended')
+    expect((await req(who, 'GET', `/api/spaces/bookings/${kept}`)).body.bookerFlag).toBe(null)
+  })
+
+  it('withdraws a request its booker made once they hold no standing, tells them, and keeps one made for them (L7)', async () => {
+    const r = await room()
+    const slow = await purpose(5, { approval: 'approval' })
+    const [lost, holding] = [member(), member()]
+    for (const [who, name] of [[lost, 'Lou Lapsed'], [holding, 'Hal Holding']] as const)
+      await rows('INSERT INTO core_accounts (id, name, origin, created_at, first_signed_in_at) VALUES (?, ?, \'self\', ?, ?)', who.accountId, name, NOV_24 - HOUR, NOV_24 - HOUR)
+    const role = newId('rol')
+    await rows('INSERT INTO core_roles (id, key, name, fixed, opens_members_area, needs_managed_identity, expiry_rule, created_at) VALUES (?, ?, \'Crew\', 0, 1, 0, \'none\', ?)', role, `crew-${role.slice(-10)}`, NOV_24 - HOUR)
+    await rows('INSERT INTO core_grants (id, account_id, role_id, scope, starts_at, granted_by, granted_at) VALUES (?, ?, ?, \'site\', ?, \'acc_testgranter\', ?)', newId('gra'), holding.accountId, role, NOV_24 - HOUR, NOV_24 - HOUR)
+    const own = (await req(lost, 'POST', '/api/spaces/bookings', ask(r.id, slow, at(120 + 9), at(120 + 10)))).body.bookingId
+    const made = (await req(staff, 'POST', '/api/spaces/bookings', ask(r.id, slow, at(120 + 11), at(120 + 12), { bookedFor: lost.accountId }))).body
+    const theirs = (await req(holding, 'POST', '/api/spaces/bookings', ask(r.id, slow, at(120 + 13), at(120 + 14)))).body.bookingId
+    for (let i = 0; i < 2; i++) {
+      await inContext(async () => {
+        const unit = createUnit()
+        await sweepBookings(unit.view(), 500)
+        await unit.commit()
+      })
+    }
+    const state = async (id: string) => (await rows<{ state: string }>('SELECT state FROM spaces_bookings WHERE id = ?', id))[0]!.state
+    expect([await state(own), await state(made.bookingId), await state(theirs)]).toEqual(['withdrawn', made.state, 'requested'])
+    expect(await rows('SELECT actor, detail FROM spaces_booking_events WHERE booking_id = ? AND kind = \'withdrawn\'', own)).toEqual([{ actor: null, detail: JSON.stringify({ reason: 'booker-no-standing' }) }])
+    expect(await rows('SELECT count(*) AS n FROM core_notifications WHERE type_key = ? AND account_id = ?', 'spaces.request-withdrawn', lost.accountId)).toEqual([{ n: 1 }])
+    expect((await req(staff, 'GET', `/api/spaces/bookings/${made.bookingId}`)).body.bookerFlag).toBe('no-standing')
+    expect((await req(staff, 'GET', `/api/spaces/bookings/${theirs}`)).body.bookerFlag).toBe(null)
+  })
+
   it('shows others\' bookings by purpose, hides their requests, and shows everything to staff', async () => {
     const r = await room()
     const p = await purpose()

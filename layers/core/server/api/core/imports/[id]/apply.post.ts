@@ -8,7 +8,7 @@ import { importView } from '../../../../programme/import/view'
 export default defineRoute({
   ability: 'core.programme.import',
   rateLimit: 'write',
-  input: z.object({ new: z.number().int().min(0), updated: z.number().int().min(0) }),
+  input: z.object({ new: z.number().int().min(0), updated: z.number().int().min(0), confirmNone: z.boolean().optional() }),
 }, async (event, { input, unit }) => {
   const id = getRouterParam(event, 'id') ?? ''
   await applyImport(unit.view(), id, input)
