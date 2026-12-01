@@ -182,7 +182,7 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 
 - **The sweep.** The weekly task `programme-planning.sweep-unsuccessful` (Mondays, 04:20) deletes every declined or withdrawn entry decided longer ago than `programme-planning.retention.unsuccessful`, with its entry windows, needs, slot choices, pencils, placement rows and notice rows, in one unit. Candidates and accepted entries are never touched, and core's performances and productions stay: a withdrawn entry's drafts went when it was withdrawn, and a cancelled performance is core's. The form response is forms' to keep or delete under its own retention.
 - **Shortening.** The setting is `onChange: confirm`, so the settings page asks again before saving, and the next run deletes by the new period.
-- **Not yet:** the confirmation says what will change but not how many entries will go; that needs a way for a setting to state its consequence, which the kit does not have yet.
+- **How many go (1 December 2026).** The setting names `confirmNotes`, `GET /api/programme-planning/retention/notes?value=<seconds>` (`plan.manage`), so the confirmation adds how many declined or withdrawn entries were decided longer ago than the new period and will go at the next sweep. The kit's `confirmNotes`, which only a choice could name, now also serves a duration.
 
 ## As built: the call page and offered slots, screens 7 and 8 (29 November 2026)
 

@@ -1,6 +1,6 @@
 # 4. Interface to other modules
 
-Practice mode declares two points and two kit options, and asks each module with live screens for a scenario and a sample set. No module branches its own logic on practice; it only declares what the kit needs.
+Practice mode declares four points (`core.practice-check`, the task checks, is described in `12-build-notes.md`) and two kit options, and asks each module with live screens for a scenario and a sample set. No module branches its own logic on practice; it only declares what the kit needs.
 
 ## Points declared
 
@@ -34,6 +34,14 @@ A named group of fictional records. Owned by the module whose tables it writes.
 | `id` | `<module>.<name>`: `core.tonight`, `box-office.sold-house` |
 | `after` | Sample set ids that must run first. A cycle fails the build |
 | `seed(unit, context)` | Adds statements to the store's unit through the module's own services, and returns named results such as `{ tonight: 'perf_…' }` that scenarios use in `start` and later sets read from `context.results`. The kit refuses to run a seed outside a store |
+
+### `core.practice-opener` (code)
+
+The course and lesson through which a person reaches each scenario, for PM-S1's "Opened by" line (PM-12). Training contributes it; Practice reads it and never Training's tables. Contract in `layers/core/server/points/practice-opener.ts`.
+
+| Field | Meaning |
+| --- | --- |
+| `openedBy(actor)` | Every `{ scenarioId, course, lesson }` that opens a scenario to the person, best first: their own record's or trained course's before any live course they may only view. The card names the first for each scenario; `lesson` is its number among the version's lessons, from 1, so a session or quiz before it is not counted |
 
 ### Record type and the fact that opens practice
 
