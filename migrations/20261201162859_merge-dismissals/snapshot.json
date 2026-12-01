@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "79b0599f-ffa0-49f9-b967-e81fba6c91ab",
+  "id": "314d4844-ed15-4105-bd6d-16cfe156cb6a",
   "prevIds": [
-    "f08bc9e3-ce34-4a2b-b67e-90b6d4330ed6"
+    "296ad101-c97c-43f7-92dd-e3e983f0d487"
   ],
   "ddl": [
     {
@@ -73993,7 +73993,7 @@
     {
       "table": "reports_schedules",
       "name": "reports_schedules_paused",
-      "value": "\"paused_reason\" IS NULL OR \"paused_reason\" IN ('by-person', 'owner-lost-ability', 'failed-three-times', 'report-archived')",
+      "value": "\"paused_reason\" IS NULL OR \"paused_reason\" IN ('by-person', 'owner-lost-ability', 'failed-three-times', 'report-archived', 'no-recipients')",
       "entityType": "checks"
     },
     {
