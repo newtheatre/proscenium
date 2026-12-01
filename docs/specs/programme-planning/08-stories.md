@@ -276,5 +276,6 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 
 - **E6, an applicant erased.** The erasure handler `programme-planning.applicants` withdraws each candidate whose applicant is erased (reason applicant), rubs out its pencils, raises its plan's version and announces `programme-planning.entry.withdrawn`, in the erasure's own stage, before the registry anonymises the entry. An accepted entry is untouched, and a closed plan's entries are left as they are.
 - **E8, a production cancelled.** On `core.production.cancelled` the accepted entry of that production is withdrawn with reason production-cancelled; its placements stay as history.
+- **E7, an accepted entry withdrawn.** Its draft performances go, and its draft production stays in core on purpose: it is core's record and may already carry details, media or credits. A draft that was never published is deleted from the production's own page.
 - **PP-07, an entry you are on.** Besides the applicant (the ability's owner rule), anyone among the entry's people, contact or member, is refused accepting, declining or withdrawing it (`programme-planning.entry.on-it`).
 - **The publish review** keeps every warning a draft has when it falls in two of the review's month-long reads, so a hard clash seen only in the first read still stops the publish with the clashes list.
