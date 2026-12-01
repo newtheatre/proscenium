@@ -5,7 +5,7 @@ import { env } from 'cloudflare:test'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { changeSetting, createUnit, newId, setClock } from '#kit'
 import { ensureVocabularies } from '../../../core/server/vocabularies/service'
-import { attest, confirmRefund, declineRefund, openSession } from '../../../payments/server/services'
+import { attest, confirmRefund, declineRefund, openSession, requestRefund } from '../../../payments/server/services'
 import { call, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
 import tillSalePost from '../../../payments/server/api/payments/till/sale.post'
 import saleGet from '../../server/api/bar/sales/[reference]/index.get'
@@ -137,11 +137,28 @@ describe('refunding a bar sale', () => {
     expect(again.status, JSON.stringify(again.body)).toBe(200)
   })
 
+  it('spreads a refund made from Payments\' own screens over the lines, so the bar\'s figures see it (money pass, R7)', async () => {
+    const before = await income()
+    const listed = async () => (await send('GET', `/api/bar/sales?q=${reference.slice(2)}`, undefined)).body.rows[0].refundedMinor
+    const shown = await listed()
+    const partId = (await rows<{ part_id: string }>('SELECT part_id FROM bar_sales WHERE reference = ?', reference))[0]!.part_id
+    // Left on the lines: 500 of the bitter and 200 of the nuts, so 600 takes all of one and some of the other.
+    const asked = await commit(unit => requestRefund(unit.view(), { partId, amountMinor: 600, requestedBy: manager.accountId! }))
+    await commit(unit => confirmRefund(unit.view(), asked.refundId, manager.accountId!))
+    const written = await rows<{ state: string, quantity: number, amount_minor: number, stock_outcome: string }>('SELECT state, quantity, amount_minor, stock_outcome FROM bar_sale_reversals WHERE refund_id = ?', asked.refundId)
+    expect(written).toHaveLength(2)
+    expect(written.reduce((sum, r) => sum + r.amount_minor, 0)).toBe(600)
+    expect(written.every(r => r.state === 'succeeded' && r.quantity === 0 && r.stock_outcome === 'none')).toBe(true)
+    expect(await income()).toBe(before + 600)
+    expect(await listed()).toBe(shown + 600)
+    expect(await inContext(() => ledgerAgrees.check())).toMatchObject({ state: 'ok' })
+  })
+
   it('agrees with the ledger: sales less refunds made, and names both figures when they part (R5)', async () => {
     expect(await inContext(() => ledgerAgrees.check())).toMatchObject({ state: 'ok' })
     const other = (await rows<{ id: string }>("SELECT id FROM finance_accounts WHERE module <> 'bar' LIMIT 1"))[0]!.id
     await commit(async unit => inContext(() => postEntries(unit.view(), { key: 'test:bar-apart', source: { module: 'finance', type: 'finance.correction', id: 'test' }, kind: 'correction', entries: [{ account: { key: 'bar.income' }, amountMinor: -100 }, { account: other, amountMinor: 100 }] })))
-    expect(await inContext(() => ledgerAgrees.check())).toMatchObject({ state: 'failing', sentence: 'Bar income is 10.00 GBP in the ledger but bar sales come to 9.00 GBP.' })
+    expect(await inContext(() => ledgerAgrees.check())).toMatchObject({ state: 'failing', sentence: 'Bar income is 4.00 GBP in the ledger but bar sales come to 3.00 GBP.' })
   })
 
   it('keeps a reversal fixed once written', async () => {

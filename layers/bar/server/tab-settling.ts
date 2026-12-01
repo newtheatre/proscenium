@@ -132,11 +132,13 @@ export function releaseTab(unit: UnitView, part: Part): void {
 }
 
 /** A sale paid through the tab was refunded against the tab's part: its own reversals say which sale. */
-export async function tabRefunded(unit: UnitView, refund: { id: string, amountMinor: number }): Promise<OwnerEntry[]> {
+export async function tabRefunded(unit: UnitView, part: Part, refund: { id: string, amountMinor: number, by: string | null }): Promise<OwnerEntry[]> {
   const sale = await first<{ id: string, performance_id: string | null, production_id: string | null }>(
     `SELECT s.id, o.performance_id, f.production_id FROM bar_sale_reversals r JOIN bar_sale_lines l ON l.id = r.sale_line_id JOIN bar_sales s ON s.id = l.sale_id
        JOIN bar_openings o ON o.id = s.opening_id LEFT JOIN core_performances f ON f.id = o.performance_id WHERE r.refund_id = ? LIMIT 1`,
     refund.id,
   )
-  return await refunded(unit, sale?.id ?? '', refund, { productionId: sale?.production_id ?? null, performanceId: sale?.performance_id ?? null })
+  // With no lines named (Payments' own screens), the refund spreads over the tab's sales and those of tabs joined to it.
+  const lines = { sql: 's.tab_id IN (SELECT ? UNION ALL SELECT j.id FROM bar_tabs j WHERE j.joined_to = ?)', params: [part.record, part.record] }
+  return await refunded(unit, sale?.id ?? '', refund, { where: { productionId: sale?.production_id ?? null, performanceId: sale?.performance_id ?? null }, lines })
 }
