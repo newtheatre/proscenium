@@ -80,7 +80,7 @@ function grantingAbilities(ability: string): Set<string> {
 }
 
 /** The record and its ancestors, nearest first, through the parent each record type's resolver gives. */
-async function lineage(record: Ref): Promise<Ref[]> {
+export async function lineage(record: Ref): Promise<Ref[]> {
   const chain: Ref[] = [record]
   const { usePoint } = await import('./points')
   let current: Ref | undefined = record

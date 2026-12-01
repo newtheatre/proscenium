@@ -107,6 +107,8 @@ export const codes = defineTable('promotions_codes', {
   used: col.internal(integer('used').notNull().default(0)),
   active: col.internal(integer('active', { mode: 'boolean' }).notNull().default(true)),
   note: col.internal(text('note')),
+  // A batch of single-use codes made together, which the form's list of codes leaves alone.
+  batchId: col.internal(text('batch_id')),
   createdAt: col.createdAt(),
   updatedAt: col.updatedAt(),
 }, {
@@ -116,6 +118,7 @@ export const codes = defineTable('promotions_codes', {
   extra: t => [
     uniqueIndex('promotions_codes_code').on(t.code),
     index('promotions_codes_promotion').on(t.promotionId),
+    index('promotions_codes_batch').on(t.batchId),
     check('promotions_codes_used', sql`${t.used} >= 0 AND (${t.maxUses} IS NULL OR ${t.used} <= ${t.maxUses})`),
   ],
 })

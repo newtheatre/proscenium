@@ -395,6 +395,9 @@ say `pin: true`: the theatre can then map it to abilities for one named record o
 Roles > Automatic access, "For one post only"), and the fact is judged against that record whatever
 record the ability is used on. The type's `core.record-resolver` offers the records to pick from
 with `choices(limit)`. A pinned mapping whose record has gone grants nothing and shows as broken.
+`lineage(record)` gives a record and its ancestors, nearest first, through each type's resolver `parent`;
+access checks walk the same chain.
+
 Within one request, `can` asks each fact once (for one person and record) and enumerates each fact's
 holders once, so a menu that checks dozens of abilities sharing a few facts costs a few queries, not
 one per entry; the menus also ask their entries together rather than one after another. A fact read

@@ -30,6 +30,16 @@ writes the saving on its own lines. A pass sold for less is held at what was pai
 owes on a reservation, and what tickets it covers can credit, is the lower amount. The last use of a limited promotion or code is given once,
 however many sales ask for it at the same moment.
 
+## Batches of codes
+
+A code promotion can have batches of single-use codes beside the codes typed on its form, such as
+one code for each flyer. A batch is up to 1,000 codes, each eight letters and numbers that cannot be
+misread (no 0, O, 1 or I), after an optional prefix such as `FLYER-`. Each works once. The form lists
+each batch with how many of its codes are used and left; its codes download as a CSV file, an
+export that is audited, and a batch can be retired, which stops its unused codes. Saving the form
+never touches a batch, and a code promotion with a batch needs no typed code. A batch can be made
+with a new promotion, or later from the promotion's page.
+
 ## Shown before checkout
 
 On Choose tickets, an automatic offer the visitor may have shows on each price it brings down: the
@@ -58,3 +68,11 @@ saving records the buyer (`promotions_redemptions.account_id`) where the seller 
 - **Combining.** By default the best promotion on an item wins. Promotions marked to combine stack.
 - **Not on reduced prices.** A promotion can leave alone prices that are already reduced for who
   the buyer is, such as member and concession tickets.
+
+## In Reports
+
+Promotions gives Reports two figures: **Promotion uses** and **Given away in promotions** (the money
+taken off prices). Each counts a saving on the operating day it was given, by day, month or
+promotion, and leaves out savings whose item was given back, such as tickets on a basket that
+lapsed or were cancelled. A promotion knows no performance, so these figures cannot be narrowed to a
+production or season. Reading them needs the ability to manage promotions.

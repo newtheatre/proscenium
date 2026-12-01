@@ -35,6 +35,7 @@ interface Promotion {
   active: boolean
   note: string | null
   codes: Code[]
+  batches: PromotionCodeBatch[]
   targets: Target[]
 }
 interface Listing { rows: Promotion[], kinds: PromotionKind[], requirementChoices: { options: { value: string, label: string }[], labels: Record<string, string> } }
@@ -70,6 +71,8 @@ interface Form {
   label: string
   trigger: Trigger
   codes: FormCode[]
+  /** A batch of single-use codes to make with a new code promotion; null for none. */
+  batch: PromotionBatchForm | null
   effect: Effect
   percent: number | null
   amount: number | null
@@ -95,7 +98,7 @@ interface Form {
 }
 const firstKind = () => data.value?.kinds[0]?.kind ?? ''
 const blank = (): Form => ({
-  name: '', label: '', trigger: 'code', codes: [{ code: '', maxUses: null }], effect: 'percent_off', percent: 10, amount: null, // not-policy: a new promotion's first guess, ten per cent off
+  name: '', label: '', trigger: 'code', codes: [{ code: '', maxUses: null }], batch: null, effect: 'percent_off', percent: 10, amount: null, // not-policy: a new promotion's first guess, ten per cent off
   multiBuy: 'free', buyQuantity: 2, freeQuantity: 1, minSpend: null, targets: [{ kind: firstKind(), scope: {}, quantity: 1 }], requires: [], channel: 'all', // not-policy: a new multi-buy's first guess, two for one
   maxUses: null, maxPerSale: null, requirementRefs: [], maxPerPerson: null, countBy: 'item', combines: false, notWithRequirements: true, needsReason: false, validFrom: null, validUntil: null, schedule: [], note: '',
 })
@@ -106,6 +109,7 @@ const targetsOf = (p: Promotion, role: Target['role']) => p.targets.filter(x => 
 const asForm = (p: Promotion): Form => ({
   name: p.name, label: p.label, trigger: p.trigger,
   codes: p.codes.filter(c => c.active).map(c => ({ id: c.id, code: c.code, maxUses: c.maxUses })),
+  batch: null,
   effect: p.effect, percent: p.effect === 'percent_off' ? p.value / 100 : null, amount: p.effect === 'percent_off' || (p.effect === 'multi_buy' && p.freeQuantity) ? null : p.value,
   multiBuy: p.freeQuantity ? 'free' : 'price', buyQuantity: p.buyQuantity, freeQuantity: p.freeQuantity, minSpend: p.minSpendMinor,
   targets: targetsOf(p, 'applies'), requires: targetsOf(p, 'requires'), channel: p.channel,
@@ -116,12 +120,18 @@ function valueOf(f: Form) {
   if (f.effect === 'multi_buy' && f.multiBuy === 'free') return 0
   return f.amount ?? 0
 }
+// The codes typed, and a batch to make with them; none for a promotion that no code starts.
+function codesBody(f: Form) {
+  if (f.trigger !== 'code') return { codes: [] }
+  const codes = f.codes.filter(c => c.code.trim()).map(c => ({ ...(c.id ? { id: c.id } : {}), code: c.code.trim(), maxUses: c.maxUses }))
+  return f.batch ? { codes, batch: batchBody(f.batch) } : { codes }
+}
 const asBody = (f: Form) => ({
   name: f.name.trim(), label: f.label.trim() || f.name.trim(), trigger: f.trigger, effect: f.effect, value: valueOf(f),
   buyQuantity: f.effect === 'multi_buy' ? f.buyQuantity : null,
   freeQuantity: f.effect === 'multi_buy' && f.multiBuy === 'free' ? f.freeQuantity : null,
   minSpendMinor: f.effect === 'basket_amount_off' ? f.minSpend : null,
-  codes: f.trigger === 'code' ? f.codes.filter(c => c.code.trim()).map(c => ({ ...(c.id ? { id: c.id } : {}), code: c.code.trim(), maxUses: c.maxUses })) : [],
+  ...codesBody(f),
   targets: [
     ...f.targets.map(x => ({ role: 'applies' as const, kind: x.kind, scope: savedScope(x.scope) })),
     ...f.requires.map(x => ({ role: 'requires' as const, kind: x.kind, scope: savedScope(x.scope), quantity: x.quantity })),
@@ -147,16 +157,22 @@ const asTime = (value: unknown) => value ? String(value).slice(0, 5) : '' // not
 
 const url = (id: string) => `/api/promotions/${encodeURIComponent(id)}`
 const stored = (typed: string) => typed.replace(/\s+/g, '').toUpperCase()
+function codeErrors(f: Form) {
+  const errors: { name: string, message: string }[] = []
+  const typed = f.codes.filter(c => c.code.trim())
+  // A batch of codes, made now or already, is enough on its own.
+  const batched = !!f.batch || !!existing.value?.batches.some(b => b.left > 0)
+  if (!typed.length && !batched) errors.push({ name: 'codes', message: t('promotions.field.codes-needed') })
+  if (f.batch && !f.batch.count) errors.push({ name: 'count', message: t('promotions.batch.count-needed') })
+  for (const c of typed) {
+    if (!/^[A-Za-z0-9 _-]+$/.test(c.code)) errors.push({ name: 'codes', message: t('promotions.field.code-invalid') })
+    else if (stored(c.code).length < 3) errors.push({ name: 'codes', message: t('promotions.field.code-short') }) // not-policy: the server's shortest code
+  }
+  return errors
+}
 function validate(f: Form) {
   const errors = needs({ name: f.name.trim() })
-  if (f.trigger === 'code') {
-    const typed = f.codes.filter(c => c.code.trim())
-    if (!typed.length) errors.push({ name: 'codes', message: t('promotions.field.codes-needed') })
-    for (const c of typed) {
-      if (!/^[A-Za-z0-9 _-]+$/.test(c.code)) errors.push({ name: 'codes', message: t('promotions.field.code-invalid') })
-      else if (stored(c.code).length < 3) errors.push({ name: 'codes', message: t('promotions.field.code-short') }) // not-policy: the server's shortest code
-    }
-  }
+  if (f.trigger === 'code') errors.push(...codeErrors(f))
   if (f.effect === 'percent_off' && !f.percent) errors.push({ name: 'value', message: t('promotions.field.value-needed') })
   if (['amount_off', 'set_price', 'basket_amount_off'].includes(f.effect) && f.amount === null) errors.push({ name: 'value', message: t('promotions.field.value-needed') })
   if (f.effect === 'multi_buy') {
@@ -462,6 +478,32 @@ if (existing.value) form.value = asForm(existing.value)
                   />
                 </div>
               </UFormField>
+              <UFormField
+                v-if="form.trigger === 'code' && existing"
+                :label="t('promotions.batch.title')"
+                :help="t('promotions.batch.help')"
+              >
+                <PromotionsCodeBatches
+                  :promotion-id="existing.id"
+                  :batches="existing.batches"
+                  @changed="refresh()"
+                />
+              </UFormField>
+              <div
+                v-else-if="form.trigger === 'code'"
+                class="space-y-3"
+              >
+                <UCheckbox
+                  :model-value="!!form.batch"
+                  :label="t('promotions.batch.with-new')"
+                  :description="t('promotions.batch.help')"
+                  @update:model-value="form.batch = $event ? blankBatch() : null"
+                />
+                <PromotionsBatchFields
+                  v-if="form.batch"
+                  v-model="form.batch"
+                />
+              </div>
 
               <UFormField
                 v-if="form.trigger !== 'staff'"
