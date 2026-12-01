@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "28d15c9d-cb2e-43c8-a1f5-392cd3a47a32",
+  "id": "a2c3824d-9329-4d45-ae33-dbd97da100a0",
   "prevIds": [
-    "296ad101-c97c-43f7-92dd-e3e983f0d487"
+    "9e4bf98d-8e7f-4fe4-92d6-62ccd2ce17a7"
   ],
   "ddl": [
     {
@@ -26017,6 +26017,16 @@
     {
       "table": "front_of_house_duties",
       "name": "is_lead",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "false",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "front_of_house_duties",
+      "name": "sells_alcohol",
       "type": "integer",
       "notNull": true,
       "autoincrement": false,
