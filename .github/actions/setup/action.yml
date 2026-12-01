@@ -1,0 +1,16 @@
+# Bun, the package cache and `bun install` (which also generates the registry and prepares Nuxt).
+name: Set up
+description: Install Bun and the dependencies, reusing the package cache.
+runs:
+  using: composite
+  steps:
+    - uses: oven-sh/setup-bun@v2
+      with:
+        bun-version-file: package.json
+    - uses: actions/cache@v4
+      with:
+        path: ~/.bun/install/cache
+        key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+        restore-keys: bun-${{ runner.os }}-
+    - run: bun install --frozen-lockfile
+      shell: bash
