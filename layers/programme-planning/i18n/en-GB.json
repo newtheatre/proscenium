@@ -157,6 +157,8 @@
   "programme-planning.publish.stopped": "Stops the publish",
   "programme-planning.publish.noted": "Worth a look",
   "programme-planning.publish.productions": "Productions made public",
+  "programme-planning.publish.told": "People told",
+  "programme-planning.publish.told-manual": "People to tell with Tell acts",
   "programme-planning.publish.stay": "Stay as drafts",
   "programme-planning.publish.stay-needs": "Still needs: {needs}",
   "programme-planning.publish.when": "{day}, {time} in {space}",
