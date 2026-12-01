@@ -87,6 +87,8 @@ A manager may change `places` at any time, never below `places_taken`. A draft s
 
 **Hours.** `minutes_worked` is set when an assignment becomes worked: from `call_at` to `ends_at` when `front-of-house.hours.count-from` is scheduled (the default), or from check-in to check-out when it is checked and both exist. A manager may correct it; the correction is audited.
 
+**Under 18s (FH-56, FH-57; ruling R3-25).** Front of house asks core whether each person on a shift is under 18 on the shift's date (the theatre's date of its call time); core answers only "under 18" or "unknown". The performance rota marks the under 18s, and only for holders of `front-of-house.shift.manage` on the performance. When `core.under-18.latest-finish` is set, an under 18 on a shift that ends after that time on the shift's date carries a warning, as Rehearsals' W7 does. Neither blocks anything, and neither appears on an export, the sign-in sheet, the Tonight board or a volunteer's view. Nothing is stored: the marker is read each time, so it goes when the person turns 18.
+
 ## The Tonight board
 
 The board is a read of one performance: who is on which duty and whether they have arrived, the timings recorded so far, each checklist's progress, open incidents by number, and the figures other modules contribute through `front-of-house.tonight-figure`. It is served by one live-data source and refreshes on the interval the interface sets for live mode. A contributed figure that fails or is slow is shown as unavailable; it never blocks the board.

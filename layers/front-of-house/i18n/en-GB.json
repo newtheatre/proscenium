@@ -67,6 +67,8 @@
   "front-of-house.rota.show-gone": "Show {count} no longer on this shift",
   "front-of-house.rota.show-gone.one": "Show 1 no longer on this shift",
   "front-of-house.rota.hide-gone": "Hide people no longer on this shift",
+  "front-of-house.rota.under-18": "Under 18",
+  "front-of-house.rota.under-18-late": "Finishes after {time}",
   "front-of-house.rota.edit.open": "Change the {duty} shift",
   "front-of-house.rota.edit.title": "Change {duty}",
   "front-of-house.rota.edit.call-at": "Call time",
