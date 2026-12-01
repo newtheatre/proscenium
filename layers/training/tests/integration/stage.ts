@@ -18,6 +18,7 @@ import removeTrainer from '../../server/api/training/courses/[id]/trainers/[acco
 import signOff from '../../server/api/training/courses/[id]/sign-offs.post'
 import award from '../../server/api/training/courses/[id]/awards.post'
 import progress from '../../server/api/training/courses/[id]/progress.get'
+import quizResults from '../../server/api/training/courses/[id]/results.get'
 import opened from '../../server/api/training/courses/[id]/steps/[step]/opened.post'
 import read from '../../server/api/training/courses/[id]/steps/[step]/read.post'
 import voidSignOff from '../../server/api/training/sign-offs/[id]/void.post'
@@ -104,6 +105,7 @@ export const training = server({
   'POST /api/training/courses/:id/sign-offs': signOff,
   'POST /api/training/courses/:id/awards': award,
   'GET /api/training/courses/:id/progress': progress,
+  'GET /api/training/courses/:id/results': quizResults,
   'POST /api/training/courses/:id/steps/:step/opened': opened,
   'POST /api/training/courses/:id/steps/:step/read': read,
   'POST /api/training/sign-offs/:id/void': voidSignOff,
