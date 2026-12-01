@@ -2,9 +2,10 @@
 // Forms has no bindable writer yet, so the template's arrival and resubmit moves run make-entry and
 // its accepting move runs accept-entry (08-stories.md, "As built: the call").
 import { first, newId, nowMs, refuse } from '#kit'
-import type { UnitView } from '#kit'
+import type { Actor, UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
 import { listTerms } from '#modules/core'
+import { decideSlotResponse } from '#modules/forms'
 import { ENTRY_LIMITS, SLOT_CHOICES, TECH_NEED } from '../shared/plans'
 import { accept, decline, withdraw } from './decisions'
 import { planOfSeason, raiseVersion, requireEntry, requirePlan, seasonByKey, startPlan } from './plans'
@@ -136,6 +137,12 @@ export async function acceptEntry(unit: UnitView, call: Pick<CallAnswers, 'respo
     return { skipped: 'No production was made: nobody can accept their own proposal. Somebody else can accept it from the board.' }
   const productionId = await accept(unit, plan, entry, plan.version)
   return { record: ['core.production', productionId] }
+}
+
+/** E4, E5: a call's entry decided on the board moves its response the same way, as the decider would in review. */
+export async function decideCall(unit: UnitView, entry: Pick<EntryRow, 'sourceRef'>, outcome: 'approved' | 'declined', actor: Actor): Promise<void> {
+  const prefix = callRef('')
+  if (entry.sourceRef?.startsWith(prefix)) await decideSlotResponse(unit, { slot: CALL_SLOT, responseId: entry.sourceRef.slice(prefix.length), outcome, actor })
 }
 
 /** E5 and E6 from forms (PP-11): a declined or withdrawn proposal leaves the board while it is a candidate. */

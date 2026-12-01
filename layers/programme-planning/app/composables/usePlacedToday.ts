@@ -36,7 +36,7 @@ export function usePlacedToday(board: () => BoardAnswer | null | undefined, day:
     `${time(p.item.from)}–${time(p.item.to)}`, p.space, state(p),
     ...(p.item.placement?.preferMet ? [t('programme-planning.warnings.prefer-met')] : []),
     ...(p.item.lineUp.length ? [t('programme-planning.line-up.with', { acts: p.item.lineUp.map(a => a.pencil ? t('programme-planning.line-up.pencilled-act', { title: a.title }) : a.title).join(', ') })] : []),
-    ...[...new Set((p.item.placement?.warnings ?? []).map(warningWord))],
+    ...[...new Set((p.item.placement?.warnings ?? p.item.pencil?.warnings ?? []).map(warningWord))],
   ].join(' · ')
 
   function targetOf(dragged: Dragged): PlaceTarget | null {

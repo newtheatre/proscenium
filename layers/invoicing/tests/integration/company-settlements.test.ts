@@ -6,6 +6,7 @@ import { changeSetting, createUnit, newId, nowMs, setClock, type Actor } from '#
 import { ensureSystemAccounts } from '#modules/finance'
 import { call, deliver, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
 import starter from '../../server/listeners/starter-profile'
+import withdrawn from '../../server/listeners/withdraw-settlement'
 import settlementApprove from '../../../companies/server/api/companies/settlements/[id]/approve.post'
 import billGet from '../../server/api/invoicing/bills/[id].get'
 import billPut from '../../server/api/invoicing/bills/[id].put'
@@ -155,5 +156,37 @@ describe('a settlement the company owes becomes an invoice (IE-25)', () => {
   it('raises nothing for a settlement with only a deposit kept', async () => {
     const only = await settlement([{ kind: 'deposit-kept', label: 'Deposit kept', amountMinor: -50 }])
     expect(await raised(only)).toBeUndefined()
+  })
+})
+
+describe('a settlement Companies withdraws (Companies part 5)', () => {
+  const withdraw = (settlementId: string) => commit(unit => withdrawn({ name: 'companies.settlement.withdrawn', payload: { settlementId } } as never, unit))
+  const audited = async (docId: string) => rows("SELECT 1 FROM core_audit WHERE record_type = 'invoicing.invoice' AND record_id = ? AND action = 'delete'", docId)
+
+  it('deletes the draft invoice it raised, and a raised bill still waiting for approval', async () => {
+    const owes = await settlement([{ kind: 'hire-fee', label: 'Hire fee', amountMinor: -12000 }])
+    const invoiceId = (await raised(owes))!.id
+    await withdraw(owes)
+    expect(await raised(owes)).toBeUndefined()
+    expect(await rows('SELECT 1 FROM invoicing_lines WHERE invoice_id = ?', invoiceId)).toEqual([])
+    expect(await audited(invoiceId)).toHaveLength(1)
+
+    const owed = await settlement([{ kind: 'company-share', label: 'Company share', amountMinor: 4000 }])
+    const billId = (await raised(owed))!.id
+    const { bill } = (await req('GET', `/api/invoicing/bills/${billId}`, undefined, second)).body
+    expect((await req('POST', `/api/invoicing/bills/${billId}/submit`, { version: bill.version })).status).toBe(200)
+    await withdraw(owed)
+    expect(await raised(owed)).toBeUndefined()
+  })
+
+  it('leaves an issued invoice for a person to credit, and does nothing twice', async () => {
+    const owes = await settlement([{ kind: 'hire-fee', label: 'Hire fee', amountMinor: -9000 }])
+    const invoiceId = (await raised(owes))!.id
+    const { invoice } = (await req('GET', `/api/invoicing/invoices/${invoiceId}`)).body
+    expect((await req('POST', `/api/invoicing/invoices/${invoiceId}/issue`, { version: invoice.version, expectedTotalMinor: 9000, send: false })).status).toBe(200)
+    await withdraw(owes)
+    await withdraw(owes)
+    expect((await raised(owes))!.id).toBe(invoiceId)
+    expect(await audited(invoiceId)).toEqual([])
   })
 })

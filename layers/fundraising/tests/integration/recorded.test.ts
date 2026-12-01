@@ -14,6 +14,7 @@ import donationsPost from '../../server/api/fundraising/donations/index.post'
 import recordOptionsGet from '../../server/api/fundraising/donations/record-options.get'
 import donationGet from '../../server/api/fundraising/donations/[id]/index.get'
 import refundPost from '../../server/api/fundraising/donations/[id]/refund.post'
+import handBackPost from '../../server/api/fundraising/donations/[id]/hand-back.post'
 
 const NOV_24 = Date.UTC(2026, 10, 24, 12) // not-policy: a test's moment
 const HOUR = 3_600_000 // not-policy: a test's hour
@@ -26,6 +27,7 @@ const handle = server({
   'GET /api/fundraising/donations/record-options': recordOptionsGet,
   'GET /api/fundraising/donations/:id': donationGet,
   'POST /api/fundraising/donations/:id/refund': refundPost,
+  'POST /api/fundraising/donations/:id/hand-back': handBackPost,
 })
 const treasurer = person(['fundraising.donation.record', 'fundraising.donation.refund', 'fundraising.fund.manage', 'fundraising.campaign.manage'])
 const viewer = person(['fundraising.donation.view'])
@@ -142,5 +144,32 @@ describe('recording a gift (FR-16)', () => {
   it('says on the list whether the viewer may record a gift', async () => {
     expect((await req('GET', '/api/fundraising/donations')).body.canRecord).toBe(true)
     expect((await req('GET', '/api/fundraising/donations', undefined, viewer)).body.canRecord).toBe(false)
+  })
+})
+
+describe('handing back a recorded gift', () => {
+  const handBack = (id: string, body: Record<string, unknown>, actor: Who = treasurer) =>
+    req('POST', `/api/fundraising/donations/${id}/hand-back`, { method: 'bank-transfer', paidOn: '2026-11-24', ...body }, actor)
+  const giftOf = async (id: string) => (await rows<{ state: string, refunded_minor: number }>('SELECT state, refunded_minor FROM fundraising_donations WHERE id = ?', id))[0]!
+
+  it('records the money going back the way it came: the fund is debited, the bank credited, and the gift refunded', async () => {
+    const id = (await record({ fundId: roof, name: 'Grace Hopper', reference: 'CHQ 000999' })).body.donationId
+    const before = await credited(roof)
+    expect((await handBack(id, { amountMinor: 5001 })).body.code).toBe('fundraising.refund.too-much')
+    expect((await handBack(id, { amountMinor: 2000, paidOn: '2026-12-25' })).body.code).toBe('payments.disbursement.future')
+    expect((await handBack(id, { amountMinor: 2000 }, viewer)).status).toBe(403)
+
+    const first = await handBack(id, { amountMinor: 2000, reference: 'BACS back' })
+    expect(first.status, JSON.stringify(first.body)).toBe(200)
+    expect(await credited(roof) - before).toBe(2000)
+    expect(await giftOf(id)).toEqual({ state: 'received', refunded_minor: 2000 })
+    const [paid] = await rows<{ method: string, amount_minor: number, owner_module: string, reference: string }>('SELECT method, amount_minor, owner_module, reference FROM payments_disbursements WHERE id = ?', first.body.disbursementId)
+    expect(paid).toEqual({ method: 'bank-transfer', amount_minor: 2000, owner_module: 'fundraising', reference: 'BACS back' })
+
+    expect((await handBack(id, { amountMinor: 3000, method: 'cheque' })).status).toBe(200)
+    expect(await giftOf(id)).toEqual({ state: 'refunded', refunded_minor: 5000 })
+    expect(await credited(roof) - before).toBe(5000)
+    expect(await rows("SELECT 1 FROM core_events WHERE name = 'fundraising.donation.refunded' AND payload LIKE ?", `%${id}%`)).toHaveLength(2)
+    expect((await handBack(id, { amountMinor: 1 })).body.code).toBe('fundraising.donation.not-received')
   })
 })

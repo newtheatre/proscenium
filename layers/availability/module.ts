@@ -85,6 +85,8 @@ export default defineModule({
   },
 
   contributes: {
+    // AV-24: the person's own availability and requests on a production's workspace, when Productions is on.
+    'productions.workspace-tab': [{ id: 'availability.availability', ability: 'signed-in', component: 'AvailabilityWorkspaceTab', order: 40 }],
     'core.navigation': [
       { id: 'availability.mine', menu: 'members', to: '/members/availability', icon: 'i-lucide-calendar-check', order: 45 },
       { id: 'availability.find', menu: 'members', to: '/members/find-a-time', icon: 'i-lucide-calendar-search', ability: 'availability.find.use', order: 46 },
