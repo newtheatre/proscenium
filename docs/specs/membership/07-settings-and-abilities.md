@@ -44,6 +44,7 @@ Changed by `membership.settings.manage`. Audience is staff unless stated.
 | `membership.voting.qualifying-period` | duration | 0d | 0d to 365d | public | Yes | How long somebody must have been a member before `membership.voter` holds |
 | `membership.verification.list-keep-for` | duration | 400d | 30d to 800d | public | Yes | The longest an uploaded list's entries are kept |
 | `membership.retention.ended-after` | duration | 2190d | 365d to 3650d | public | Yes | When an ended or lapsed membership is anonymised |
+| `membership.retention.export-keep-for` | duration | 7d | 1d to 30d | staff | No | How long a members export (MEM-27) stays in Files on the requester's account before it is removed |
 | membership.ending.by-holder | boolean | true | none | staff | No | What a new scheme's holder\_may\_end starts as. A theatre whose memberships are owned by another body turns it off |
 | membership.help.link | text | empty | A path on the site, or a web or email address | public | No | Where "Have a membership? Contact us" points when a reference is not found (rule V15). Empty leaves the sentence without a link |
 | membership.verification.names-keep-for | duration | 365d | 0d to 800d | public | Yes | How long after a list entry's end date its name is kept (rule V18) |

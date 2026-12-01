@@ -174,7 +174,7 @@ export async function applyAnswer(unit: UnitView, attempt: AttemptRow, answer: A
   }
   const paid = (await moneyLines(intent.id)).reduce((sum, l) => sum + l.amountMinor, 0) + attempt.amount_minor
   if (intent.state !== 'open' || paid !== intent.amount_minor) return { changed: true, settled: false }
-  await settle(unit, intent, await partsOf(intent.id), { ...attempt, card_entry: answer.cardEntry ?? null })
+  await settle(unit, intent, await partsOf(intent.id), { ...attempt, card_entry: answer.cardEntry ?? attempt.card_entry ?? null })
   return { changed: true, settled: true }
 }
 
@@ -271,16 +271,16 @@ export async function recordAnswer(attemptId: string, answer: Answer, source: So
 }
 
 /** Writes a new attempt in `started`. A retry is a new attempt with a new key. */
-export function addAttempt(unit: UnitView, input: { intentId: string, providerAccountId: string, method: Method, amountMinor: number, readerId?: string | null, tenderedMinor?: number | null, note?: string | null, idempotencyKey?: string }): AttemptRow {
+export function addAttempt(unit: UnitView, input: { intentId: string, providerAccountId: string, method: Method, amountMinor: number, readerId?: string | null, tenderedMinor?: number | null, note?: string | null, idempotencyKey?: string, cardEntry?: CardEntry }): AttemptRow {
   const id = newId('att')
   const at = nowMs()
-  const row: AttemptRow = { id, intent_id: input.intentId, provider_account_id: input.providerAccountId, method: input.method, amount_minor: input.amountMinor, state: 'started', idempotency_key: input.idempotencyKey ?? `payments:attempt:${id}`, provider_ref: null, reader_id: input.readerId ?? null, started_at: at, refunded_minor: 0 }
+  const row: AttemptRow = { id, intent_id: input.intentId, provider_account_id: input.providerAccountId, method: input.method, amount_minor: input.amountMinor, state: 'started', idempotency_key: input.idempotencyKey ?? `payments:attempt:${id}`, provider_ref: null, reader_id: input.readerId ?? null, started_at: at, refunded_minor: 0, card_entry: input.cardEntry ?? null }
   unit.add({
-    sql: "INSERT INTO payments_attempts (id, intent_id, provider_account_id, method, amount_minor, state, idempotency_key, reader_id, tendered_minor, note, started_at, updated_at) VALUES (?, ?, ?, ?, ?, 'started', ?, ?, ?, ?, ?, ?)",
-    params: [id, input.intentId, input.providerAccountId, input.method, input.amountMinor, row.idempotency_key, row.reader_id, input.tenderedMinor ?? null, input.note ?? null, at, at],
+    sql: "INSERT INTO payments_attempts (id, intent_id, provider_account_id, method, amount_minor, state, idempotency_key, reader_id, tendered_minor, note, card_entry, started_at, updated_at) VALUES (?, ?, ?, ?, ?, 'started', ?, ?, ?, ?, ?, ?, ?)",
+    params: [id, input.intentId, input.providerAccountId, input.method, input.amountMinor, row.idempotency_key, row.reader_id, input.tenderedMinor ?? null, input.note ?? null, row.card_entry, at, at],
   })
   unit.add({ sql: "INSERT INTO payments_attempt_events (id, attempt_id, kind, source, at) VALUES (?, ?, 'started', 'system', ?)", params: [newId('ate'), id, at] })
-  unit.audit({ action: 'create', record: ['payments.attempt', id], detail: { intentId: input.intentId, method: input.method, amountMinor: input.amountMinor } })
+  unit.audit({ action: 'create', record: ['payments.attempt', id], detail: { intentId: input.intentId, method: input.method, amountMinor: input.amountMinor, ...(input.cardEntry ? { cardEntry: input.cardEntry } : {}) } })
   return row
 }
 

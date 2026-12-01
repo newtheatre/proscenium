@@ -333,6 +333,10 @@ export const sales = defineTable('bar_sales', {
   tabId: col.internal(text('tab_id')),
   // Charged by the tab's holder from "My bar tab", not by a seller.
   selfServed: col.internal(integer('self_served', { mode: 'boolean' }).notNull().default(false)),
+  // Parked (BAR-15): set aside, still open, under a term of bar.park-label or the opening's next number.
+  parkedAt: col.timestamp('parked_at'),
+  parkLabelTerm: col.ref('core_terms', { nullable: true }),
+  parkNumber: col.internal(integer('park_number')),
   channel: col.internal(text('channel', { enum: CHANNELS }).notNull()),
   soldBy: col.account('sold_by', { role: 'actor', onMerge: 'alias' }),
   // Made on the device, so a repeated request makes one sale.
@@ -368,6 +372,8 @@ export const saleLines = defineTable('bar_sale_lines', {
   unitMinor: col.minor('unit_minor').notNull(),
   discountMinor: col.minor('discount_minor').notNull().default(0),
   amountMinor: col.minor('amount_minor').notNull(),
+  // Why the seller took some off the line (BAR-17); the rest of discount_minor is a promotion's.
+  discountReasonTerm: col.ref('core_terms', { nullable: true }),
   // The first promotion's use behind the discount, kept by Promotions (payments.pricing's redeem).
   promotionRedemptionId: col.internal(text('promotion_redemption_id')),
   createdAt: col.createdAt(),
@@ -482,6 +488,8 @@ export const tabs = defineTable('bar_tabs', {
   id: 'btab',
   realm: { column: 'realm' },
   subject: { account: 'holder_account', unlinked: 'staff' },
+  // Names and addresses on closed tabs go with the sweep; the money stays.
+  retention: 'bar.retention.tab-names',
   extra: t => [
     uniqueIndex('bar_tabs_one_staff').on(t.holderAccount).where(sql`kind = 'staff' AND state IN ('open', 'settling')`),
     uniqueIndex('bar_tabs_one_name').on(t.outletId, sql`lower(${t.holderName})`).where(sql`kind = 'floating' AND state IN ('open', 'settling')`),
@@ -671,6 +679,8 @@ export const stockItems = defineTable('bar_stock_items', {
   costMinor: col.minor('cost_minor'),
   currency: col.currency('currency').notNull(),
   reorderLevel: col.internal(integer('reorder_level')),
+  // When the total last went below the reorder level, announced once; cleared when it is back (BAR-38).
+  ranLowAt: col.timestamp('ran_low_at'),
   fullWeightG: col.internal(integer('full_weight_g')),
   emptyWeightG: col.internal(integer('empty_weight_g')),
   active: col.internal(integer('active', { mode: 'boolean' }).notNull().default(true)),

@@ -185,6 +185,25 @@ export async function setModuleEnabled(unit: UnitView, id: string, on: boolean, 
   return [...switching, ...carried]
 }
 
+/** The modules that go off when this one is switched off with every module that needs it, support modules included. */
+export async function goingOffWith(id: string): Promise<string[]> {
+  const registry = useRegistry()
+  const enabled = await enabledModules()
+  const map = await states()
+  const needing = (target: string): string[] => [...registry.modules.values()].filter(m => enabled.has(m.manifest.id) && !m.manifest.support && keptBy(m.manifest.id, target)).map(m => m.manifest.id)
+  const off = new Set([id])
+  const queue = [id]
+  while (queue.length) {
+    for (const other of needing(queue.pop()!)) {
+      if (off.has(other)) continue
+      off.add(other)
+      queue.push(other)
+    }
+  }
+  const after = resolveOn([...registry.modules.values()].map(e => e.manifest), other => !off.has(other) && map.get(other) === true)
+  return [...enabled].filter(other => !after.has(other))
+}
+
 /** Whether `id` needs `needed`, directly or through support modules it requires. */
 function keptBy(id: string, needed: string, seen = new Set<string>()): boolean {
   if (seen.has(id)) return false

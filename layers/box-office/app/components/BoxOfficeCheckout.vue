@@ -11,7 +11,7 @@ import type { BookingDoneOutcome } from '../utils/booking'
 import type { ExtraInput, ExtrasAdded } from './BoxOfficeCheckoutExtras.vue'
 
 type Timing = 'pay-now' | 'reserve' | 'buyer-chooses'
-interface Basket { orderId: string, reference: string, state: string, expiresAt: number | null, currency: string, totalMinor: number, lines: { id: string, performanceId: string, bandId: string, ticketTypeId: string, amountMinor: number, listMinor?: number, pass?: string }[], passSales?: { name: string, priceName: string, amountMinor: number, fresh: boolean, reserveUnpaid: boolean }[], promo?: { code: string, savingMinor: number } | null, extras?: { label: string, amountMinor: number }[], extendBy?: number | null }
+interface Basket { orderId: string, reference: string, state: string, expiresAt: number | null, currency: string, totalMinor: number, lines: { id: string, performanceId: string, bandId: string, ticketTypeId: string, amountMinor: number, listMinor?: number, pass?: string }[], passSales?: { name: string, priceName: string, amountMinor: number, fresh: boolean, reserveUnpaid: boolean }[], promo?: { code: string, savingMinor: number } | null, bookingFeeMinor?: number, extras?: { label: string, amountMinor: number }[], extendBy?: number | null }
 interface Page { performance: { startsAt: number, venue: string }, production: { title: string, ageMin: number | null, ageRestricted: boolean }, timing: Timing, bands: { bandId: string, name: string, types: { ticketTypeId: string, name: string, unmet?: string }[] }[] }
 type Outcome
   = | (BookingDoneOutcome & { state: 'confirmed', totalMinor: number })
@@ -383,6 +383,13 @@ watch(title, value => emit('title', value), { immediate: true })
             <span>{{ t('box-office.basket.saving', { amount: money(basket.promo.savingMinor, basket.currency) }) }}</span>
           </li>
           <li
+            v-if="basket.bookingFeeMinor"
+            class="flex justify-between py-2"
+          >
+            <span>{{ t('box-office.basket.booking-fee') }}</span>
+            <span>{{ money(basket.bookingFeeMinor, basket.currency) }}</span>
+          </li>
+          <li
             v-for="line in extraLines"
             :key="`extra ${line.label}`"
             class="flex justify-between py-2"
@@ -424,6 +431,7 @@ watch(title, value => emit('title', value), { immediate: true })
         :locked="busy"
         @added="added = $event"
       />
+      <BoxOfficeCheckoutAccess v-if="basket.state === 'basket' && !card && !checking" />
       <p
         v-if="checking"
         class="flex items-center gap-2"

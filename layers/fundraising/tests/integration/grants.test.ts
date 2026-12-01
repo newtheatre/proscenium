@@ -16,6 +16,7 @@ import onePatch from '../../server/api/fundraising/grants/[id]/index.patch'
 import reportPost from '../../server/api/fundraising/grants/[id]/reports/index.post'
 import reportPatch from '../../server/api/fundraising/grants/[id]/reports/[reportId].patch'
 import reportDelete from '../../server/api/fundraising/grants/[id]/reports/[reportId].delete'
+import fundsGet from '../../server/api/fundraising/funds/index.get'
 
 const NOV_29 = Date.UTC(2026, 10, 29, 12) // not-policy: a test's moment
 const DAY = 86_400_000 // not-policy: a day in milliseconds
@@ -27,9 +28,11 @@ const handle = server({
   'POST /api/fundraising/grants/:id/reports': reportPost,
   'PATCH /api/fundraising/grants/:id/reports/:reportId': reportPatch,
   'DELETE /api/fundraising/grants/:id/reports/:reportId': reportDelete,
+  'GET /api/fundraising/funds': fundsGet,
 })
 const lead = person(['fundraising.grant.manage'])
 const committee = person(['fundraising.grant.view'])
+const treasurer = person(['fundraising.fund.manage'])
 
 async function req<T = any>(method: string, path: string, body?: unknown, actor = lead): Promise<{ status: number, body: T }> {
   const response = await call(handle, method, path, { actor, body, headers: method === 'GET' ? {} : { 'idempotency-key': newId('req') } })
@@ -116,6 +119,16 @@ describe('FR-49: an application from planned to the decision', () => {
     await env.DB.prepare("INSERT INTO fundraising_funds (id, name, purpose, restricted, offered, state, is_default, sort, created_at, updated_at) VALUES (?, 'Building', 'The building', 1, 0, 'active', 0, 1, ?, ?)").bind(other, NOV_29, NOV_29).run()
     expect((await step(id, fields({ fundId: other }))).body.code).toBe('fundraising.grant.fund-fixed')
     expect((await step(id, fields({ contactName: 'Lee Grant' }))).status).toBe(200)
+  })
+
+  it('shows an award\'s conditions on the fund it is credited to, for those who spend it (GR4)', async () => {
+    const id = (await req('POST', '/api/fundraising/grants', fields({ title: 'Wheelchair ramp', funderName: 'Access Trust' }))).body.grantId
+    await step(id, { step: 'draft' })
+    await step(id, { step: 'submit', askedMinor: 300000, submittedOn: '2026-11-20' })
+    const conditionsOf = async () => (await req('GET', '/api/fundraising/funds', undefined, treasurer)).body.funds.find((f: { id: string }) => f.id === fund).conditions
+    expect(await conditionsOf()).not.toContainEqual(expect.objectContaining({ grantId: id }))
+    await step(id, { step: 'award', awardedMinor: 300000, decidedOn: '2026-11-29', conditions: 'Spent on the ramp by March.' })
+    expect(await conditionsOf()).toContainEqual({ grantId: id, title: 'Wheelchair ramp', funderName: 'Access Trust', conditions: 'Spent on the ramp by March.' })
   })
 })
 

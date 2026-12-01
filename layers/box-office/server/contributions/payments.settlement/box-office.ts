@@ -16,6 +16,7 @@ import { passPayers, passSalesMinor } from '../../pass-sales'
 import { liveLines, ORDER, type OrderRow } from '../../orders'
 import { deskReceiptLink } from '../../desk'
 import { codedLines } from '../../vat'
+import { feeEntries, feeLines } from '../../fees'
 
 const DEFERRED = { key: 'box-office.deferred-ticket-income' }
 const PASS_INCOME = { key: 'box-office.pass-income' }
@@ -36,7 +37,8 @@ const handler = {
     for (const line of await codedLines(lines)) totals.set(line.performance_id, (totals.get(line.performance_id) ?? 0) + line.amount_minor)
     // Money for a pass is income when it is paid, in a line of its own, not shared between performances.
     const passMinor = await passSalesMinor(order.id)
-    return [...await tagged(DEFERRED, totals, -1), ...(passMinor ? [{ account: PASS_INCOME, amountMinor: -passMinor, performanceId: null, taxCode: await defaultTaxCode() }] : [])]
+    // The booking fee is income when paid (BO-15), for the performance booked.
+    return [...await tagged(DEFERRED, totals, -1), ...(passMinor ? [{ account: PASS_INCOME, amountMinor: -passMinor, performanceId: null, taxCode: await defaultTaxCode() }] : []), ...await feeEntries(await feeLines(order.id), -1)]
   },
 
   // The till's receipt carries a desk sale's tickets: the booking joins the buyer and the receipt links to it.
@@ -93,7 +95,11 @@ const handler = {
       "SELECT id, performance_id, amount_minor FROM box_office_order_lines WHERE order_id = ? AND kind = 'ticket' ORDER BY (state = 'live') DESC, id", order.id)
     if (!lines.length) refuse('box-office.order.cannot-keep', 'This booking has no tickets to keep the money for, so it has to go back.', { status: 409 })
     unit.audit({ action: 'update', record: ['box-office.order', order.id], detail: { kept: part.amountMinor, intentId: part.intentId } })
-    return tagged(DEFERRED, spread(await codedLines(lines), part.amountMinor), -1)
+    // Its booking fee first, as income, and the rest owed to the audience for the tickets.
+    const fees = await all<{ performance_id: string, amount_minor: number }>("SELECT performance_id, amount_minor FROM box_office_order_lines WHERE order_id = ? AND kind = 'booking_fee' ORDER BY id", order.id)
+    const fee = await feeEntries(fees, -1, part.amountMinor)
+    const rest = part.amountMinor + fee.reduce((sum, e) => sum + e.amountMinor, 0)
+    return [...fee, ...await tagged(DEFERRED, spread(await codedLines(lines), rest), -1)]
   },
 
   // The order behind a part (an exchange's own order), by its reference and buyer, for money screens.
