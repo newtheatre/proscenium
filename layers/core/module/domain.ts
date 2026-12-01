@@ -101,8 +101,8 @@ export const settings = defineSettings('core', {
   // C-52: the label put before the site's host when the sending domain is set up automatically.
   'notifications.sending-label': setting.text({ default: 'mail', maxLength: 63, change: sender, onChange: 'confirm' }),
   // C-33: when daily digests go, and the day weekly ones go, in the theatre's time zone.
-  'notifications.digest-time': setting.time({ default: '08:00', change: notificationConfigure, audience: 'signed-in' }),
-  'notifications.digest-day': setting.choice({ default: 'monday', options: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'], change: notificationConfigure, audience: 'signed-in' }),
+  'notifications.digest-time': setting.time({ default: '08:00', change: sender, audience: 'signed-in' }),
+  'notifications.digest-day': setting.choice({ default: 'monday', options: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'], change: sender, audience: 'signed-in' }),
 
   // Webhooks (group 6; C-49 to C-51). Each retry waits four times as long as the one before.
   'webhooks.max-attempts': setting.integer({ default: 8, min: 1, max: 15, change: 'core.webhook.manage' }),
