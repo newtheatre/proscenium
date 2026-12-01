@@ -27,7 +27,7 @@ export async function ageCheckSettings(): Promise<{ enabled: boolean, minimumAge
 }
 
 /** Logs the seller's answer for a sale, in the batch that starts its payment, unless it is already logged. */
-export function recordSaleCheck(unit: UnitView, saleId: string, outcome: 'not_needed' | 'id_checked', variantId: string, by: string | null, at: number, idType: string | null = null): void {
+export function recordSaleCheck(unit: UnitView, saleId: string, outcome: 'not_needed' | 'id_checked' | 'self_attested', variantId: string, by: string | null, at: number, idType: string | null = null): void {
   unit.add({
     sql: `INSERT INTO bar_age_checks (id, opening_id, sale_id, outcome, refusal_term, variant_id, id_type, description, by, at, created_at)
           SELECT ?, s.opening_id, s.id, ?, NULL, ?, ?, NULL, ?, ?, ? FROM bar_sales s
@@ -103,8 +103,8 @@ export interface RegisterRow {
 }
 
 // Whether a variant's product needs the age check, by its own flag or its category's.
-const RESTRICTED = '(CASE WHEN p.age_from_category = 1 THEN c.age_restricted ELSE p.age_restricted END)'
-const PRODUCT_NAME = "CASE WHEN v.id IS NULL THEN NULL WHEN v.name = 'Each' THEN p.name ELSE p.name || ', ' || v.name END"
+export const RESTRICTED = '(CASE WHEN p.age_from_category = 1 THEN c.age_restricted ELSE p.age_restricted END)'
+export const PRODUCT_NAME = "CASE WHEN v.id IS NULL THEN NULL WHEN v.name = 'Each' THEN p.name ELSE p.name || ', ' || v.name END"
 // A product is listed only where it was age-restricted (or the till said it was the restricted line), and always on an answer.
 const LISTED = `(a.outcome <> 'refused' OR coalesce(a.refusal_scope, '') = 'restricted' OR coalesce(${RESTRICTED}, 0) = 1)`
 /** The scope as shown: a refusal naming a product that needed no check was of the whole sale. */
@@ -122,7 +122,7 @@ export const registerFilters = z.object({
 const PAGE = 200 // not-policy: one screen of the register
 
 /** The register, newest first, filtered by operating day, outlet and outcome. */
-export async function register(filters: z.infer<typeof registerFilters>): Promise<RegisterRow[]> {
+export async function register(filters: z.infer<typeof registerFilters>, limit = PAGE): Promise<RegisterRow[]> {
   const rows = await all<Omit<RegisterRow, 'by'> & { byId: string | null }>(
     `SELECT a.id, a.at, t.name AS outlet, a.outcome, term.label AS reason,
             CASE WHEN ${LISTED} THEN ${PRODUCT_NAME} END AS product, ${SCOPE} AS scope, a.id_type AS idType,
@@ -140,7 +140,7 @@ export async function register(filters: z.infer<typeof registerFilters>): Promis
         AND (? IS NULL OR o.outlet_id = ?) AND (? IS NULL OR a.outcome = ?)
       ORDER BY a.at DESC, a.id DESC LIMIT ?`,
     filters.from ?? null, filters.from ?? null, filters.to ?? null, filters.to ?? null,
-    filters.outlet ?? null, filters.outlet ?? null, filters.outcome ?? null, filters.outcome ?? null, PAGE,
+    filters.outlet ?? null, filters.outlet ?? null, filters.outcome ?? null, filters.outcome ?? null, limit,
   )
   const names = new Map<string, string>()
   for (const id of new Set(rows.map(r => r.byId).filter((x): x is string => !!x))) names.set(id, await accountLabel(id))

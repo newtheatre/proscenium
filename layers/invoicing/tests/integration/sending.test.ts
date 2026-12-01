@@ -300,6 +300,26 @@ describe('reminders', () => {
     setClock(NOV_24)
   })
 
+  it('sends none while the whole theatre is closed, and the next open day catches up (I-33)', async () => {
+    await rows("UPDATE invoicing_invoices SET reminders_on = 0 WHERE state = 'open'")
+    const { id } = await issued({ name: 'Closed Day Players' })
+    await deliver()
+    const closure = (id: string, kind: string, from: number) => env.DB.prepare(
+      "INSERT INTO core_closures (id, venue_id, space_id, kind, title, starts_at, ends_at, all_day, blocks_performances, source, created_at) VALUES (?, NULL, NULL, ?, 'Closed', ?, ?, 1, 0, 'manual', ?)",
+    ).bind(id, kind, from, from + DAY, NOV_24).run()
+    // The theatre is closed on 21 December, 04:00 to 04:00; a public holiday on the 22nd only warns.
+    await closure('clo_whole', 'closure', Date.UTC(2026, 11, 21, 4))
+    await closure('clo_holiday', 'public_holiday', Date.UTC(2026, 11, 22, 4))
+    setClock(Date.UTC(2026, 11, 21, 11))
+    await runReminders()
+    expect(await stepsOf(id)).toEqual(['sent'])
+    setClock(Date.UTC(2026, 11, 22, 11))
+    await runReminders()
+    expect(await stepsOf(id)).toEqual(['sent', 'before-due'])
+    await env.DB.prepare("DELETE FROM core_closures WHERE id IN ('clo_whole', 'clo_holiday')").run()
+    setClock(NOV_24)
+  })
+
   it('sends none while reminders are off', async () => {
     await rows("UPDATE invoicing_invoices SET reminders_on = 0 WHERE state = 'open'")
     const { id } = await issued({ name: 'Quiet Company' })

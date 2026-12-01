@@ -127,7 +127,9 @@ contributes: {
 ## Page types
 
 - **PageList**: filters, sort and page live in the address; table on a laptop, cards on a phone;
-  export of what is filtered; bulk actions once rows are selected.
+  export of what is filtered; bulk actions once rows are selected. With `export-queued`, Export sends
+  the list's query to the export route by POST and says the file will follow, for an export made by a
+  job and delivered through Files (the members list does this).
 - **PageForm**: validates with the schema the server validates with; a panel up to six fields, a
   page beyond; a stale save shows both versions and asks which to keep; leaving with changes asks once.
 - **PageSettings**: the generated page for a module's settings, one section at a time with a stated

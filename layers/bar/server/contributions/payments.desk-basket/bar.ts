@@ -3,6 +3,7 @@
 // handler's release.
 import type { DeskBasket } from '#modules/payments'
 import { deskAttach, deskItems, deskPrepare, deskSummary } from '../../selling'
+import { attachSettle, isSettling, isTab, prepareSettle, settleSummary } from '../../tab-settling'
 
 export default {
   label: 'bar.desk.label',
@@ -12,9 +13,10 @@ export default {
   icon: 'i-lucide-wine',
   panel: 'BarTillPanel',
   livePanel: 'BarTillLivePanel',
-  prepare: deskPrepare,
-  attach: deskAttach,
-  summary: deskSummary,
+  // A basket of drinks, or a bar tab being settled (BAR-25), which has no items to price again.
+  prepare: (unit, context) => isSettling(context.input) ? prepareSettle(unit, context.input) : deskPrepare(unit, context),
+  attach: (unit, record, intentId) => isTab(record) ? attachSettle(unit, record, intentId) : deskAttach(unit, record, intentId),
+  summary: context => isSettling(context.input) ? settleSummary(context.input) : deskSummary(context),
   // Its lines, for the till to price with the rest of the sale (payments.pricing).
-  items: deskItems,
+  items: async context => isSettling(context.input) ? [] : await deskItems(context),
 } satisfies DeskBasket

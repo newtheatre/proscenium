@@ -16,6 +16,7 @@ import { entitle, holderVerdict } from './entitlement'
 import { signing } from '#kit/signing'
 import { sellableTypes } from './ticket-types'
 import { claimSeats } from './capacity'
+import { sellFromHold } from './staff-holds'
 import { carryPassEntries } from './pass-entries'
 import { passCodeHashes } from './pass-holding'
 import { hashOf, newReference, randomToken } from './codes'
@@ -32,6 +33,7 @@ import { pricesFor } from './prices'
 import { moveTicketSavings, passItems, pricedTickets, ticketItems, unpriced, type PricedTickets } from './promotions'
 import { availability } from './availability'
 import { salesOf } from './setup'
+import { feeMinorOf } from './fees'
 
 const DESK_HOLD = 30 * 60_000 // not-policy: as long as the till keeps a payment open; Payments ends the hold, not this time
 
@@ -62,6 +64,8 @@ const saleInput = z.object({
   admit: z.boolean().optional(),
   email: z.email().max(254).optional(), // not-policy: the longest address
   accountId: id.optional(),
+  // A staff hold the tickets are sold from (BO-36): its places come back to sale in the same batch.
+  fromHold: id.optional(),
 }).strict()
   .refine(sale => !(sale.email && sale.accountId), { message: 'A sale goes to an address or a person, not both.' })
   .refine(sale => sale.lines.length || sale.passes?.length || sale.buy?.length || sale.collect?.length, { message: 'There is nothing in the sale.' })
@@ -139,8 +143,10 @@ function saleLines(plan: OrderPlan, names: Map<string, string>): SummaryLine[] {
   // Each pass sold is a line of its own with a key, so a split sale says who paid for it: it is theirs.
   const sold = plan.planned.map((p, i) => ({ label: `${p.judged.name}, ${p.judged.priceName}`, amountMinor: p.amountMinor - p.creditMinor, key: `pass:${i}` }))
   const owed = plan.owed.map(o => ({ label: `${o.pass.name}, ${o.pass.priceName} (owed)`, amountMinor: o.pass.owedMinor, key: `owed:${o.pass.passId}` }))
-  return [...tickets, ...sold, ...owed]
+  return [...tickets, ...sold, ...owed, ...(plan.feeMinor ? [{ label: BOOKING_FEE, amountMinor: plan.feeMinor }] : [])]
 }
+
+const BOOKING_FEE = 'Booking fee'
 
 /** The sale's tickets as the till priced them with its other panels (payments.pricing); at list prices when it did not. */
 function deskDiscounts(lines: readonly unknown[], priced: PricedSale | undefined, passes: number): PricedTickets {
@@ -184,6 +190,8 @@ export async function deskSummary(context: Pick<DeskContext, 'input' | 'priced'>
   let lines: SummaryLine[]
   if ('reservation' in input) {
     lines = (await reservation(input.reservation.orderId)).lines.map(l => ({ label: l.type_name, amountMinor: l.amount_minor, key: l.id }))
+    const fee = await feeMinorOf(input.reservation.orderId)
+    if (fee) lines.push({ label: BOOKING_FEE, amountMinor: fee })
   }
   else {
     const names = new Map((await all<{ id: string, name: string }>('SELECT id, name FROM box_office_ticket_types')).map(t => [t.id, t.name]))
@@ -243,6 +251,7 @@ export async function deskPrepare(unit: UnitView, context: DeskContext): Promise
  */
 async function writeDeskOrder(unit: UnitView, sale: SaleInput, plan: OrderPlan, at: number, expiresAt: number, taken: { channel: 'desk' | 'phone', accountId?: string } = { channel: 'desk' }): Promise<{ order: OrderRow, lineIds: string[] }> {
   const actor = useContext().actor
+  if (sale.fromHold) await sellFromHold(unit, { performanceId: sale.performanceId, fromHold: sale.fromHold, lines: sale.lines })
   const holdId = newId('hold')
   const order: OrderRow = {
     id: newId('ord'), reference: newReference(), state: 'basket', account_id: taken.accountId ?? await deskBuyer(unit, sale), currency: plan.currency, total_minor: plan.totalMinor, expires_at: expiresAt,
@@ -587,7 +596,7 @@ export async function amendReservation(unit: UnitView, orderId: string, input: A
     })))
     unit.expect(added.lines.length)
   }
-  const totalMinor = after.reduce((sum, l) => sum + l.amountMinor, 0) + await passSalesMinor(order.id)
+  const totalMinor = after.reduce((sum, l) => sum + l.amountMinor, 0) + await passSalesMinor(order.id) + await feeMinorOf(order.id)
   unit.add(sql`UPDATE box_office_orders SET total_minor = ${totalMinor}, updated_at = ${at} WHERE id = ${order.id} AND state = 'reserved' AND total_minor = ${order.total_minor}`).expect(1, CHANGED)
   unit.audit({ action: 'update', record: ['box-office.order', order.id], detail: { totalMinor } })
   return { orderId: order.id, totalMinor, amountDueMinor: totalMinor }

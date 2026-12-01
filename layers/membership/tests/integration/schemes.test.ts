@@ -4,7 +4,7 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { setClock } from '#kit'
 import { owner, person, rows } from '../../../../tests/integration/helpers'
-import { holds, NOV_17, officer, ready, req, scheme } from './stage'
+import { applicant, holds, NOV_17, officer, ready, req, scheme } from './stage'
 
 beforeAll(ready)
 
@@ -155,6 +155,17 @@ describe('holding a scheme', () => {
     expect(await holds(added.body.accountId, 'membership.holder')).toBe(false)
     setClock(NOV_17)
     expect((await req('GET', '/api/membership/schemes/all')).body.schemes.find((s: any) => s.id === id).holders).toBe(1)
+  })
+
+  it('says who holds it and what waits on it before it is closed or archived (MEM-02)', async () => {
+    const id = await scheme()
+    await req('PATCH', `/api/membership/schemes/${id}`, { verifier: 'membership.staff' })
+    await req('POST', `/api/membership/schemes/${id}/state`, { to: 'open' })
+    await req('POST', `/api/membership/schemes/${id}/members`, { name: 'Held One', address: `held${Date.now()}@example.org` })
+    await req('POST', `/api/membership/schemes/${id}/join`, {}, await applicant('Waiting One'))
+    expect((await req('GET', `/api/membership/schemes/${id}/affected`)).body).toEqual({ holders: 1, pending: 1 })
+    expect((await req('GET', `/api/membership/schemes/${id}/affected`, undefined, person([]))).status).toBe(403)
+    expect((await req('POST', `/api/membership/schemes/${id}/state`, { to: 'closed' })).body).toEqual({ state: 'closed', holders: 1, pending: 1 })
   })
 
   it('refuses staff adding their own account, unless they are an Owner', async () => {

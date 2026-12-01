@@ -1,5 +1,8 @@
-// Funds (FR-05): every fund, the archived after the rest.
+// Funds (FR-05): every fund, the archived after the rest, each with its grants' conditions (GR4).
 import { defineRoute } from '#kit'
-import { listFunds } from '../../../funds'
+import { conditionsByFund, listFunds } from '../../../funds'
 
-export default defineRoute({ ability: 'fundraising.fund.manage', rateLimit: 'default' }, async () => ({ funds: await listFunds() }))
+export default defineRoute({ ability: 'fundraising.fund.manage', rateLimit: 'default' }, async () => {
+  const conditions = await conditionsByFund()
+  return { funds: (await listFunds()).map(f => ({ ...f, conditions: conditions.get(f.id) ?? [] })) }
+})

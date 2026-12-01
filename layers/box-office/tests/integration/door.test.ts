@@ -429,3 +429,43 @@ describe('showing a ticket again', () => {
     expect((await inContext(() => doorCodesForOrder(orderId)))[0]).toMatchObject({ doorCode: null })
   })
 })
+
+describe('access needs at the door (BO-19)', () => {
+  /** An account on the access scheme, which applying shares with front of house on the night. */
+  async function onScheme(): Promise<string> {
+    const holder = person([])
+    await rows('INSERT INTO core_accounts (id, name, origin, created_at, first_signed_in_at) VALUES (?, \'Scheme Member\', \'self\', ?, ?)', holder.accountId, NOV_16, NOV_16)
+    const [need] = await rows<{ id: string }>("SELECT id FROM core_terms WHERE vocabulary_key = 'core.access-need' AND retired_at IS NULL LIMIT 1")
+    const scheme = await import('../../../core/server/identity/access-scheme')
+    await inContext(async () => {
+      const unit = createUnit()
+      await scheme.apply(unit.view(), holder, holder.accountId!, { needs: [{ term: need!.id }], companions: 0 })
+      await unit.commit()
+    }, holder)
+    const reviewer = person(['core.access-scheme.review'])
+    await inContext(async () => {
+      const unit = createUnit()
+      await scheme.decide(unit.view(), reviewer, holder.accountId!, { action: 'accept' })
+      await unit.commit()
+    }, reviewer)
+    return holder.accountId!
+  }
+
+  it('marks a booking whose buyer shares their needs for the night, and says nothing of what they are', async () => {
+    const h = await freeHouse(6)
+    for (let i = 0; i < 3; i++) await tickets(h, 1)
+    const orders = (await rows<{ id: string }>('SELECT DISTINCT order_id AS id FROM box_office_order_lines WHERE performance_id = ? ORDER BY order_id', h.performanceId)).map(r => r.id)
+    const sharing = await onScheme()
+    const notSharing = await onScheme()
+    await rows("DELETE FROM core_access_shares WHERE account_id = ? AND purpose = 'box-office.on-the-night'", notSharing)
+    await rows('UPDATE box_office_orders SET account_id = ? WHERE id = ?', sharing, orders[0])
+    await rows('UPDATE box_office_orders SET account_id = ? WHERE id = ?', notSharing, orders[1])
+
+    const listed = await req('GET', `/api/box-office/performances/${h.performanceId}/door`, undefined, steward)
+    const byId = new Map((listed.body.rows as { id: string, access?: true }[]).map(r => [r.id, r]))
+    expect(byId.get(orders[0]!)).toMatchObject({ access: true })
+    expect(byId.get(orders[1]!)?.access).toBeUndefined()
+    expect(byId.get(orders[2]!)?.access).toBeUndefined()
+    expect(JSON.stringify(listed.body)).not.toContain('needs')
+  })
+})

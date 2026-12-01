@@ -75,6 +75,11 @@ import deskSendPost from '../../server/api/box-office/desk/orders/[id]/send.post
 import deskTicketsGet from '../../server/api/box-office/desk/orders/[id]/tickets.get'
 import deskPerformancesGet from '../../server/api/box-office/desk/performances.get'
 import deskBuyersGet from '../../server/api/box-office/desk/buyers.get'
+import deskHoldGet from '../../server/api/box-office/desk/holds/[holdId].get'
+import holdsGet from '../../server/api/box-office/performances/[id]/holds/index.get'
+import holdsPost from '../../server/api/box-office/performances/[id]/holds/index.post'
+import holdPatch from '../../server/api/box-office/performances/[id]/holds/[holdId]/index.patch'
+import holdReleasePost from '../../server/api/box-office/performances/[id]/holds/[holdId]/release.post'
 import tillSalePost from '../../../payments/server/api/payments/till/sale.post'
 import tillSessionPost from '../../../payments/server/api/payments/till/session.post'
 import sessionGet from '../../../payments/server/api/payments/session.get'
@@ -108,6 +113,14 @@ import editProduction from '../../../core/server/api/core/productions/[id]/index
 import copyToRunPost from '../../server/api/box-office/performances/[id]/sales/copy-to-run.post'
 import runSeatsPut from '../../server/api/box-office/productions/[id]/sales/seats.put'
 import openRunPost from '../../server/api/box-office/productions/[id]/sales/open.post'
+import waitingListJoin from '../../server/api/box-office/book/performances/[id]/waiting-list.post'
+import waitingListOpenGet from '../../server/api/box-office/book/performances/[id]/waiting-list.get'
+import waitingOfferPost from '../../server/api/box-office/waiting-list/offer/index.post'
+import waitingAcceptPost from '../../server/api/box-office/waiting-list/offer/accept.post'
+import waitingPlacePost from '../../server/api/box-office/waiting-list/place.post'
+import waitingLeavePost from '../../server/api/box-office/waiting-list/leave.post'
+import waitingQueueGet from '../../server/api/box-office/performances/[id]/waiting-list.get'
+import waitingOfferByHand from '../../server/api/box-office/performances/[id]/waiting-list/[entryId]/offer.post'
 import { createBasket, type Basket, type BasketLineInput } from '../../server/baskets'
 import { call, env, inContext, person, saveKey, server, setModule } from '../../../../tests/integration/helpers'
 
@@ -193,6 +206,11 @@ export const handle = server({
   'GET /api/box-office/desk/orders/:id/tickets': deskTicketsGet,
   'GET /api/box-office/desk/performances': deskPerformancesGet,
   'GET /api/box-office/desk/buyers': deskBuyersGet,
+  'GET /api/box-office/desk/holds/:holdId': deskHoldGet,
+  'GET /api/box-office/performances/:id/holds': holdsGet,
+  'POST /api/box-office/performances/:id/holds': holdsPost,
+  'PATCH /api/box-office/performances/:id/holds/:holdId': holdPatch,
+  'POST /api/box-office/performances/:id/holds/:holdId/release': holdReleasePost,
   'POST /api/box-office/orders/:id/exchange': exchangePost,
   'GET /api/box-office/reports/sales': reportsSalesGet,
   'GET /api/box-office/reports/sales.csv': reportsSalesCsv,
@@ -218,6 +236,14 @@ export const handle = server({
   'POST /api/payments/till/summary': tillSummaryPost,
   'GET /api/payments/till/discounts': tillDiscountsGet,
   'GET /api/core/home': homeGet,
+  'POST /api/box-office/book/performances/:id/waiting-list': waitingListJoin,
+  'GET /api/box-office/book/performances/:id/waiting-list': waitingListOpenGet,
+  'POST /api/box-office/waiting-list/offer': waitingOfferPost,
+  'POST /api/box-office/waiting-list/offer/accept': waitingAcceptPost,
+  'POST /api/box-office/waiting-list/place': waitingPlacePost,
+  'POST /api/box-office/waiting-list/leave': waitingLeavePost,
+  'GET /api/box-office/performances/:id/waiting-list': waitingQueueGet,
+  'POST /api/box-office/performances/:id/waiting-list/:entryId/offer': waitingOfferByHand,
   'POST /api/box-office/baskets/:id/extend': extendPost,
 })
 
