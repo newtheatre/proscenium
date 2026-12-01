@@ -72,6 +72,7 @@ Console shell. Each row names the ability that shows it.
 | Add someone | Name and address, optionally a role; creates an unclaimed account and sends an invitation | `core.account.create` | First |
 | Merge accounts | Choose the second account, see the preview, confirm | `core.account.merge` | First |
 | Merges | Recent merges, with undo while the window is open. Not in the menu: reached from Accounts' "More" button and by search (Matt, 21 November 2026); a merge starts from a person's actions menu | `core.account.merge` | First |
+| Suggested merges | Pairs of accounts that may be one person, most likely first, each with how sure (very likely, likely, possible) and its reasons; Review opens Merge accounts with both chosen, "Not the same person" hides the pair with Undo (ID-49). Not in the menu: reached from Merges and by search. A person's page shows its own suggestions to the same staff | `core.account.merge` | First |
 | Who holds what | Every live, pending and soon-to-lapse grant; filter by role, scope and module; grant, renew and end | `core.grant.read`; `core.grant.manage` to change | First |
 | Data requests | Exports and erasures with their state, holds and respond-by date | `core.data-request.manage` | First |
 
@@ -137,6 +138,7 @@ Interface fixes the prefixes: a person's own sections sit under `/account/` on t
 | Add someone | `/console/people/new` |
 | Merge accounts | `/console/people/merge` |
 | Merges | `/console/people/merges` |
+| Suggested merges | `/console/people/merge-suggestions` |
 | Who holds what | `/console/people/grants`; grants about to lapse with `?lapsing=1` |
 | Data requests | `/console/people/data-requests` |
 | Access scheme (queue) | `/console/people/access-scheme` |
