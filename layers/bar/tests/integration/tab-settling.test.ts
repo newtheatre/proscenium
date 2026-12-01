@@ -110,7 +110,9 @@ describe('settling a bar tab (T-I32)', () => {
   })
 
   it('refuses a total the seller was not shown', async () => {
-    expect((await settle(id, 900)).body.code).toBe('bar.tab.total-changed')
+    const changed = (await settle(id, 900)).body
+    expect(changed.code).toBe('bar.tab.total-changed')
+    expect(changed.reason).toMatch(/^The tab owes £\d+\.\d\d now, not £9\.00\.$/)
     expect(await tab(id)).toMatchObject({ state: 'open', intent_id: null })
   })
 

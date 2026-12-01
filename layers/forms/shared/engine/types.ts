@@ -118,7 +118,14 @@ export interface Group {
 /** Two questions side by side at laptop width. */
 export interface Row { kind: 'row', id: string, items: [Question, Question] }
 export interface Content { kind: 'content', id: string, text: string, visibleWhen?: Condition }
-export type Item = Question | Group | Row | Content
+/**
+ * The address of whoever answers, built in where the form records who answers: asked only of
+ * somebody signed out, always required, and never hidden or skipped by the form's logic. Its answer
+ * is the response's address, never one of its stored answers. The platform's own words stand in
+ * for a label or help left out.
+ */
+export interface Respondent { kind: 'respondent', id: string, label?: string, help?: string }
+export type Item = Question | Group | Row | Content | Respondent
 
 export type RouteTarget = { page: string } | { ending: string }
 export interface Route { when: Condition, to: RouteTarget }
@@ -276,6 +283,8 @@ export interface Context {
   facts?: Record<string, Literal | null>
   /** Attributes of the record the form is attached to. */
   attributes?: Record<string, Literal | null>
+  /** The person answering is signed out, so the form asks for their address (its respondent item). Left out, nobody is asked. */
+  guest?: boolean
   /** What the response scored, on the server only, for a system move's condition. */
   marking?: { score: number, outOf: number, passed: boolean | null } | null
 }

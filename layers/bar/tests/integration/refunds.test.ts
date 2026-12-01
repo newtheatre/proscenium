@@ -90,7 +90,8 @@ describe('refunding a bar sale', () => {
 
   it('refuses someone who may not refund, a changed total and a reason off the list', async () => {
     expect((await refund({ lines: [{ lineId: line('Refunds nuts'), quantity: 1 }], expectedTotalMinor: 200 }, seller)).status).toBe(403)
-    expect((await refund({ lines: [{ lineId: line('Refunds nuts'), quantity: 1 }], expectedTotalMinor: 150 })).body.code).toBe('bar.refund.total-changed')
+    const changed = (await refund({ lines: [{ lineId: line('Refunds nuts'), quantity: 1 }], expectedTotalMinor: 150 })).body
+    expect([changed.code, changed.reason]).toEqual(['bar.refund.total-changed', 'The refund comes to £2.00, not £1.50.'])
     expect((await refund({ lines: [{ lineId: line('Refunds nuts'), quantity: 1 }], expectedTotalMinor: 200, reasonTermId: 'trm_nope' })).body.code).toBe('bar.refund.bad-reason')
     expect(await reversals()).toEqual([])
   })

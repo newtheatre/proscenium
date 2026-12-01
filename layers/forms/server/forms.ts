@@ -4,11 +4,11 @@
 // (a changed type, a lowered data class) and classes the rest as safe, caution or breaking.
 import { all, can, first, refuse, useSetting, type Actor, type UnitView } from '#kit'
 import { actionList } from './actions'
-import { getVersion } from './versions'
+import { asksWho, getVersion } from './versions'
 import { sources } from './sources'
-import { DATA_CLASSES, FORMAT, checkDefinition, hasStages, parseDefinition, publishable, questionsOf, withoutAnswerKey, type DataClass, type Definition, type Fault, type Limits, type Problem, type Question } from '../shared/engine'
+import { DATA_CLASSES, FORMAT, checkDefinition, withRespondent, hasStages, parseDefinition, publishable, questionsOf, withoutAnswerKey, type DataClass, type Definition, type Fault, type Limits, type Problem, type Question } from '../shared/engine'
 
-export { VERSION, getVersion, listVersions, type VersionRow } from './versions'
+export { VERSION, getVersion, listVersions, asksWho, answeredDefinition, type VersionRow } from './versions'
 
 export interface FormRow {
   id: string
@@ -178,8 +178,9 @@ function questionChanges(before: Question, after: Question): { what: string[], i
  * refuses, what changed since the live version and how much it matters. Writes nothing.
  */
 export async function planPublish(form: FormRow, draft: DraftRow): Promise<PublishPlan> {
-  const definition = await parseOrRefuse(JSON.parse(draft.definition))
-  const problems = checkDefinition(definition, { allowRegex: await useSetting('forms.builder.free-patterns') as boolean, sources: (await sources()).map(s => s.key), actions: await actionList() })
+  // A draft saved before the respondent item existed gains it here, as the builder shows it.
+  const definition = withRespondent(await parseOrRefuse(JSON.parse(draft.definition)), asksWho(form))
+  const problems = checkDefinition(definition, { allowRegex: await useSetting('forms.builder.free-patterns') as boolean, sources: (await sources()).map(s => s.key), actions: await actionList(), respondent: asksWho(form) })
   const [fields, live] = await Promise.all([getFields(form.id), getVersion(form.liveVersionId)])
   const known = new Map(fields.map(f => [f.questionId, f]))
   const keys = new Map(fields.map(f => [f.key, f.questionId]))

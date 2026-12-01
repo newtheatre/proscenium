@@ -78,6 +78,7 @@ export function formsProblemName(def: Definition, at: string, t: (key: string, p
   }
   if (found.kind === 'page') return found.page.title.trim() || t('forms.screens.builder.page-n', { n: found.pageIndex + 1 })
   const item = found.item
+  if (item.kind === 'respondent') return item.label?.trim() || t('forms.screens.answer.email')
   return item.kind === 'question' ? formsQuestionName(item) : item.kind === 'group' ? item.label.trim() || t('forms.screens.builder.untitled-group') : t(`forms.screens.details.kind-${item.kind}`)
 }
 

@@ -67,6 +67,8 @@ test('the proposal\'s total reads as money on its page, and a calculation is bui
   await page.getByRole('button', { name: 'Preview' }).click()
   await page.getByRole('textbox', { name: /What is the show called/ }).fill('Posh')
   await page.getByRole('textbox', { name: /Tell us about it/ }).fill('A play about a dining club.')
+  // The preview answers as somebody signed out, who is asked for an address.
+  await page.getByRole('textbox', { name: /Your email address/ }).fill(`proposer-${run}@example.com`)
   // The builder's own cards are still in the page, hidden; only what the preview shows counts.
   await expect(page.locator('[data-calculation]:visible')).toHaveCount(0)
   await page.getByRole('button', { name: 'Continue' }).click()

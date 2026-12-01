@@ -108,7 +108,11 @@ describe('the booking fee', () => {
 
       // Staff refunding the whole booking in full give the fee back, off booking fee income.
       const full = await paid(h, 1)
-      const back = await req('POST', `/api/box-office/orders/${full.orderId}/cancel`, { reasonTermId: reason, refund: 'full' }, manager)
+      // The screen's figure must include the fee going back (decision 0004).
+      const shownTicketOnly = await req('POST', `/api/box-office/orders/${full.orderId}/cancel`, { reasonTermId: reason, refund: 'full', expectedRefundMinor: 1200 }, manager)
+      expect(shownTicketOnly.body.code).toBe('box-office.order.refund-changed')
+      expect(shownTicketOnly.body.reason).toBe('The refund comes to £14.00, not the £12.00 shown.')
+      const back = await req('POST', `/api/box-office/orders/${full.orderId}/cancel`, { reasonTermId: reason, refund: 'full', expectedRefundMinor: 1400 }, manager)
       expect(back.body, JSON.stringify(back.body)).toMatchObject({ state: 'cancelled', totalMinor: 0, refund: { amountMinor: 1400 } })
       expect(await fees(full.orderId)).toEqual([{ amount_minor: 200, state: 'cancelled' }])
       expect(await income(h)).toBe(-400)
