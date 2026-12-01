@@ -47,7 +47,7 @@ interface Production {
   summary: string | null
   description: string | null
   category: { label: string } | null
-  season: { name: string } | null
+  season: { slug: string, name: string } | null
   companyName: string | null
   ageGuidance: string | null
   ageRestricted: boolean
@@ -132,7 +132,8 @@ const facts = computed(() => [
   { label: t('public-site.production.fact-guidance'), value: production.value?.ageGuidance },
 ].filter(f => f.value))
 const addressOf = (v: VenueSummary) => [...v.address.lines, [v.address.locality, v.address.postcode].filter(Boolean).join(' ')].filter(Boolean).join(', ')
-const eyebrow = computed(() => [production.value?.season?.name, production.value?.category?.label].filter(Boolean).join(' · '))
+// The season links to its page; the category is a plain word, as it has no page.
+const eyebrow = computed(() => !!(production.value?.season || production.value?.category))
 
 // Every public date, cancelled ones struck through. With one date, its action shows at the top too.
 const dates = computed(() => production.value?.performances ?? [])
@@ -221,7 +222,17 @@ useHead(() => {
             v-if="eyebrow"
             class="text-sm font-semibold tracking-wider text-primary uppercase"
           >
-            {{ eyebrow }}
+            <NuxtLink
+              v-if="production.season"
+              :to="`/seasons/${production.season.slug}`"
+              class="hover:underline focus-visible:underline"
+            >{{ production.season.name }}</NuxtLink>
+            <template v-if="production.season && production.category">
+              ·
+            </template>
+            <template v-if="production.category">
+              {{ production.category.label }}
+            </template>
           </p>
           <h1
             id="show-title"
