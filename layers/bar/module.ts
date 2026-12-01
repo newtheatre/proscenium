@@ -4,7 +4,7 @@
 // posting. Bar and Box office never import each other; both plug into Payments' till.
 // This file grows with the build; it declares only what the code so far uses.
 import { z } from 'zod'
-import { ability, defineAbilities, defineModule, defineRecords, defineSettings, event, setting, task } from '#kit'
+import { ability, defineAbilities, defineFacts, defineModule, defineRecords, defineSettings, event, factDecl, setting, task } from '#kit'
 import { tables } from './server/db/schema'
 
 const change = 'bar.settings.manage'
@@ -49,6 +49,11 @@ export default defineModule({
     'tabs.staff-reminder-after': setting.duration({ default: '30d', min: '1d', max: '365d', units: DAYS, change, audience: 'staff' }),
     'tabs.self-service-restricted': setting.boolean({ default: false, change, audience: 'staff', onChange: 'confirm' }),
     'retention.tab-names': setting.duration({ default: '400d', min: '30d', max: '3650d', units: DAYS, change, audience: 'public', quotable: true, onChange: 'confirm' }),
+  }),
+
+  // May hold a staff tab, or holds an open one: opens the members' area for "My bar tab", granting nothing.
+  facts: defineFacts('bar', {
+    'tab-holder': factDecl({ standing: true, defaults: [] }),
   }),
 
   records: defineRecords('bar', {
@@ -101,6 +106,8 @@ export default defineModule({
     'tab.open': ability({ on: 'bar.outlet' }),
     // Void another person's unpaid sale, or take a sale off a bar tab.
     'sale.void-any': ability({ on: 'bar.sale', owner: 'refuses', implies: ['sale.view'] }),
+    // Have a staff tab and add to it yourself; it grants nothing over anyone else's tab.
+    'tab.hold': ability(),
     // The Bar tabs screen and the names on tabs; writing a tab off or raising its limit, never your own or one you opened.
     'tab.view': ability({ on: 'bar.tab' }),
     'tab.write-off': ability({ on: 'bar.tab', risk: 'privileged', owner: 'refuses', implies: ['tab.view'] }),
@@ -140,11 +147,25 @@ export default defineModule({
     'bar.sweep-retention': task({ dailyAt: '04:40' }),
     // Closes openings left open (BAR-21).
     'bar.close-openings': task({ every: '5m' }),
+    // Reminds the holders of staff tabs left unpaid (BAR-27).
+    'bar.remind-staff-tabs': task({ dailyAt: '11:00' }),
   },
 
   contributes: {
     // The person who started an opening the task closed (BAR-21): in their inbox, not by email.
     'core.notification-type': [{
+      id: 'bar.staff-tab-reminder',
+      category: 'transactional' as const,
+      side: 'members' as const,
+      channels: ['email' as const, 'inbox' as const],
+      variables: { total: 'text' as const, since: 'text' as const },
+      link: '/members/bar/tab',
+      wording: { 'en-GB': {
+        subject: 'Your bar tab: {{ total }} to pay',
+        body: 'Your staff bar tab has been open since {{ since }} and comes to **{{ total }}**. Please pay it at the bar: ask for your staff tab at the till.',
+        action: 'See my bar tab',
+      } },
+    }, {
       id: 'bar.opening-closed',
       category: 'transactional' as const,
       side: 'members' as const,
@@ -330,6 +351,7 @@ export default defineModule({
       { id: 'bar.sell', menu: 'console', group: 'bar', section: 'everyday', to: '/console/bar/sell', icon: 'i-lucide-shopping-basket', ability: 'bar.sale.sell', order: 10 },
       // Bar sales also closes an outlet's opening (S5), so whoever may do either finds it.
       { id: 'bar.sales', menu: 'console', group: 'bar', section: 'everyday', to: '/console/bar/sales', match: '/console/bar/sales', icon: 'i-lucide-receipt', ability: ['bar.sale.view', 'bar.opening.manage'], order: 15 },
+      { id: 'bar.my-tab', menu: 'members', to: '/members/bar/tab', match: '/members/bar/tab', icon: 'i-lucide-notebook-pen', ability: 'bar.tab.hold', order: 60 },
       { id: 'bar.tabs', menu: 'console', group: 'bar', section: 'everyday', to: '/console/bar/tabs', match: '/console/bar/tabs', icon: 'i-lucide-notebook-pen', ability: 'bar.tab.view', order: 17 },
       // Stock is one screen with tabs: levels, deliveries and counts, each for whoever may open it.
       // Takings by payment method against the ledger (BAR-42), for whoever reads the bar's reports.
