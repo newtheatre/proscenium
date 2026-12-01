@@ -945,7 +945,8 @@ in the specification's "As built" list; this guide is the reference from here on
   count in a period. Email sign-in counts three ways apart: `sign-in-network` per network address
   on the public sign-in routes (high, as a students' union shares one address), `sign-in-link` per
   email address asking for a link and `sign-in-code` per email address trying a code; `sign-in`
-  covers the other identity routes. A route's refusal says how long to wait (`waitRemedy`). The
+  covers the other identity routes. A network address is Cloudflare's `CF-Connecting-IP`, never
+  the caller's own `X-Forwarded-For`. A route's refusal says how long to wait (`waitRemedy`). The
   sign-in classes, `public-form` and `presented-value` count in the RateLimitCounter
   Durable Object (binding `RATE_LIMITS`), one object per class and caller, shared by every
   instance; the others count in memory in each instance. Cloudflare's rate limiting binding was

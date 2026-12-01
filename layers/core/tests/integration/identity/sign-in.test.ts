@@ -211,6 +211,18 @@ describe('abuse (ID-10)', () => {
     }
   })
 
+  it('counts the address Cloudflare gives, so a caller cannot dodge the limit with their own X-Forwarded-For', async () => {
+    await setSetting('core.rate-limits.sign-in-network', { count: 3, per: 600 })
+    try {
+      const ask = (i: number) => new Browser().post('/api/core/sign-in/email', { address: address() }, { 'cf-turnstile-response': 'pass', 'cf-connecting-ip': '198.51.100.9', 'x-forwarded-for': `203.0.113.${i}, 198.51.100.9` })
+      for (let i = 1; i <= 3; i++) expect((await ask(i)).status).toBe(200)
+      expect((await ask(4)).status).toBe(429)
+    }
+    finally {
+      await clearSetting('core.rate-limits.sign-in-network')
+    }
+  })
+
   it('lets one network sign in many people: link requests and codes do not share a limit', async () => {
     // Twelve people behind one address each ask for a link and type their code: more than the
     // per-address allowances, all within the per-network one.
