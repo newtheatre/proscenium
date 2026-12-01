@@ -36,7 +36,10 @@ export async function call(ctx: Ctx, method: string, path: string, body?: unknow
   if (ctx.cookie) headers.cookie = ctx.cookie
   const response = await ctx.app.fetch(`${ORIGIN}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), redirect: 'manual' })
   const set = response.headers.getSetCookie?.() ?? []
-  if (set.length) ctx.setCookie(mergeCookies(ctx.cookie, set))
+  if (set.length) {
+    ctx.cookie = mergeCookies(ctx.cookie, set)
+    ctx.setCookie(ctx.cookie)
+  }
   const text = await response.text()
   let json: any = null
   try { json = text ? JSON.parse(text) : null }
