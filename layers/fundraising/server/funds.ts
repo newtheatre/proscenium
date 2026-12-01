@@ -26,6 +26,17 @@ export async function listFunds(): Promise<Fund[]> {
   return (await all<Row>(`SELECT ${COLUMNS} FROM fundraising_funds ORDER BY state = 'archived', sort, name`)).map(shape)
 }
 
+export interface FundCondition { grantId: string, title: string, funderName: string, conditions: string }
+
+/** GR4: each fund's conditions from the grants credited to it, awarded or since closed, so spenders see them. */
+export async function conditionsByFund(): Promise<Map<string, FundCondition[]>> {
+  const rows = await all<FundCondition & { fundId: string }>(`SELECT fund_id AS fundId, id AS grantId, title, funder_name AS funderName, conditions
+    FROM fundraising_grant_applications WHERE state IN ('awarded', 'closed') AND conditions IS NOT NULL ORDER BY decided_on DESC, id`)
+  const byFund = new Map<string, FundCondition[]>()
+  for (const { fundId, ...condition } of rows) byFund.set(fundId, [...byFund.get(fundId) ?? [], condition])
+  return byFund
+}
+
 export async function getFund(id: string | undefined): Promise<Fund | null> {
   const row = id ? await first<Row>(`SELECT ${COLUMNS} FROM fundraising_funds WHERE id = ?`, id) : null
   return row ? shape(row) : null
