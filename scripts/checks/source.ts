@@ -456,3 +456,23 @@ export function checkChangeCounts(modules: Loaded[]): string[] {
   }
   return problems
 }
+
+// zod's url() takes any scheme, javascript: and data: among them, and a stored link opens on someone
+// else's screen; the same line must limit it to web addresses.
+const LIMITS_SCHEME = /startsWith\(\s*['"]https?:\/\/['"]\s*\)|\.regex\(\s*\/\^https\?:/
+
+/** Lines (1-based) that accept a URL with url() and do not limit its scheme. */
+export function anySchemeUrls(source: string): number[] {
+  return source.split('\n').flatMap((line, i) => /\.url\(\s*\)/.test(line) && !LIMITS_SCHEME.test(line) && !/^\s*(\/\/|\*)/.test(line) ? [i + 1] : [])
+}
+
+export function checkWebAddresses(modules: Loaded[]): string[] {
+  const problems: string[] = []
+  for (const m of modules) {
+    for (const file of moduleFiles(m).filter(f => f.endsWith('.ts') && !f.includes('/tests/'))) {
+      for (const line of anySchemeUrls(readFileSync(file, 'utf8')))
+        problems.push(`${rel(file)}:${line}: url() accepts javascript: and data: addresses; add .startsWith('https://') or .regex(/^https?:\\/\\//i, ...) on the same line`)
+    }
+  }
+  return problems
+}
