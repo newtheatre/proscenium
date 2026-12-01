@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest'
 import { createUnit, newId, nowMs } from '#kit'
 import { eraseAccount, erasureHolds } from '../../../core/server/identity/erasure'
+import { policyContext } from '../../../core/server/policies/service'
 import { inContext, rows, server } from '../../../../tests/integration/helpers'
 import declarePost from '../../server/api/elections/[id]/declare.post'
 import resultsGet from '../../server/api/elections/[id]/results.get'
@@ -99,5 +100,15 @@ describe('the prune (EL-32)', () => {
     await pruneNow()
     expect(await rows('SELECT owner_id, state FROM core_files WHERE owner_type = \'elections.nomination\' AND owner_id IN (?, ?) ORDER BY owner_id = ?', e.candidates.Win, e.candidates.Lose, e.candidates.Lose))
       .toEqual([{ owner_id: e.candidates.Win, state: 'ready' }, { owner_id: e.candidates.Lose, state: 'deleted' }])
+  })
+})
+
+describe('the privacy notice (part 5)', () => {
+  it('says what the register and nominations hold, that ballots name nobody, and how long each is kept', async () => {
+    const rowsOf = (await inContext(() => policyContext())).tables['privacy-records']!.rows
+    const line = (start: string) => rowsOf.find(r => r[0]!.startsWith(start))
+    expect(line('Whether you voted')).toEqual([expect.stringContaining('never what you voted for'), expect.any(String), expect.any(String), '1 year'])
+    expect(line('Nominations you made')?.[3]).toBe('1 year')
+    expect(line('Ballots, which hold')?.[0]).toContain('nothing that says whose they are')
   })
 })
