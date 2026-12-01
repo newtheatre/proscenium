@@ -1,7 +1,7 @@
 // A fixture settlement handler: an order is paid if it is still held, and its income is split
 // between earned and deferred, tagged with its performance.
 import { first, refuse, type UnitView } from '#kit'
-import type { OwnerEntry, Part, Settlement } from '#modules/payments'
+import type { OwnerEntry, Part, Payer, Settlement } from '#modules/payments'
 
 async function order(id: string) {
   return first<{ amount_minor: number, deferred_minor: number, performance_id: string | null }>('SELECT * FROM tickets_orders WHERE id = ?', id)
@@ -37,6 +37,10 @@ export default {
     unit.add({ sql: "UPDATE tickets_orders SET state = 'kept' WHERE id = ? AND state <> 'paid'", params: [part.record] })
       .expect(1, { code: 'tickets.order.paid', reason: 'This order was paid another way.' })
     return entries(o, -1)
+  },
+  // Who paid for an order, as a test sets it: nobody unless named.
+  payer(record: string) {
+    return (globalThis as { ticketsPayers?: Record<string, Payer> }).ticketsPayers?.[record] ?? null
   },
   release(unit: UnitView, part: Part) {
     unit.add({ sql: "UPDATE tickets_orders SET state = 'released', releases = releases + 1 WHERE id = ? AND state = 'held'", params: [part.record] })

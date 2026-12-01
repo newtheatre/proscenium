@@ -9,7 +9,7 @@ Contributions to `core.navigation`. A fact never shows an entry; it does so by b
 | Id | `menu` | To | Shown with | `group`, `section` | Count |
 | --- | --- | --- | --- | --- | --- |
 | `training.home` | members | `/members/training` | `training.course.view` |  |  |
-| `training.teach` | members | `/members/training/teaching` | `training.session.run` or `training.sign-off.record` |  | `training.sign-offs-waiting` |
+| `training.teach` | members | `/members/training/teaching` | `training.session.run` or `training.sign-off.record` |  | `training.teaching-waiting` |
 | `training.courses` | console | `/console/training/courses` | `training.course.manage` | Training, everyday |  |
 | `training.sessions` | console | `/console/training/sessions` | `training.session.manage` or `training.place.manage` | Training, everyday | `training.sessions-unmarked` |
 | `training.people` | console | `/console/training/people` | `training.record.view` | Training, everyday |  |

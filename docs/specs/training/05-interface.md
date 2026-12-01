@@ -45,7 +45,7 @@ Empty means activity steps cannot be chosen in the course editor. The first cont
 
 | Slot | Mode | Subject | Answered by | A form here may not have | Notes |
 | --- | --- | --- | --- | --- | --- |
-| `training.session-signup` | submission | `training.session` | The person booking | pages, stages, payment | Unchanged |
+| A session sign-up slot | submission | `training.session` | The person booking | pages, stages, payment | Not declared yet (TR-33, later) |
 | `training.quiz` | submission | `training.course` | The learner | stages, payment, file questions | Needs an answer key and a pass mark (FB-513) before a course can pin it. FB-515's quiz template starts one |
 | `training.declaration` | submission | `training.course` | The person declaring | stages, payment | Optional questions asked beside the statement |
 

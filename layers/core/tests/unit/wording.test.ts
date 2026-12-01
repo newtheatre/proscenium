@@ -15,4 +15,13 @@ describe('notification wording', () => {
     }
     expect(problems).toEqual([])
   }, 60_000)
+
+  it('says a sign-in code works only in the browser that asked for it (ID-10)', async () => {
+    const core = findModules().find(m => m.root.endsWith('/core'))!
+    const manifest = await loadManifest(core)
+    const type = (manifest.contributes?.['core.notification-type'] ?? []).find(t => t.id === 'core.sign-in-link')!
+    const { body } = (type.wording as Record<string, { body: string }>)['en-GB']!
+    expect(body).not.toMatch(/any device/)
+    expect(body).toMatch(/same browser/)
+  })
 })

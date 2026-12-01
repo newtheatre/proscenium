@@ -163,6 +163,8 @@ export interface WrittenBasket {
   totalMinor: number
   /** The first line that needs the age check, when the check is asked and answered. */
   checked: { variantId: string, outcome: 'not_needed' | 'id_checked' | 'self_attested', idType: string | null } | null
+  /** Whether any line needs the age check, asked or not. */
+  restricted: boolean
   lines: SoldLine[]
   picks: SoldPick[]
 }
@@ -238,6 +240,7 @@ export async function writeBasket(unit: UnitView, value: unknown, how: { priced?
   if (picks.length) unit.insertSet(saleLineChoices, picks)
   return {
     saleId, openingId, outletId: outlet.id, totalMinor,
+    restricted: !!restricted,
     checked: restricted && checks.enabled ? { variantId: restricted.variantId, outcome: answer!, idType: answer === 'id_checked' ? input.idType ?? null : null } : null,
     lines: lines.map((l, i) => ({ id: lineIds[i]!, variant_id: l.variantId, quantity: l.quantity })),
     picks: picks.map(p => ({ id: p.id, sale_line_id: p.saleLineId, group_id: p.groupId, option_id: p.optionId, mixer_variant_id: p.mixerVariantId })),

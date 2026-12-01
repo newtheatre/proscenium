@@ -100,7 +100,7 @@ What this cannot close: someone with access to the Cloudflare account who restor
 | `sort_order` | integer | not null | internal | keep |  |
 | `withdrawn_at` | timestamp | nullable | internal | keep | A contest taken off the paper before voting opens |
 
-**`elections_nominations`**: realm members; subject account (`account_id`); redact `elections.nomination.redact`; retention `elections.retention.manifestos` for nominations that did not win.
+**`elections_nominations`**: realm members; subject account (`account_id`); no redaction ability (see the as-built note); retention `elections.retention.manifestos` for nominations that did not win.
 
 | Column | Type | Constraints | Class | On erasure | Notes |
 | --- | --- | --- | --- | --- | --- |
@@ -145,7 +145,7 @@ The register is live (Matt, 24 November 2026, question 8): there is no list buil
 | `added_by` | account | nullable | internal | keep (alias) | Null when the voter's own cast or a teller's check-in wrote the row; the official's id when added by hand, with a reason in the log |
 | `removed_at` | timestamp | nullable | internal | keep | Struck off before voting, with a reason in the log. A row that has voted cannot be struck off |
 
-**`elections_ballots`**: realm members; **subject none**; **append-only**; random ids; **`WITHOUT ROWID`**, primary key `id`; no `created_at`; deleted whole by the module's task `elections.prune-ballots` once `elections.retention.ballots` has passed after the election is final.
+**`elections_ballots`**: realm members; **subject none**; **append-only**; random ids; **`WITHOUT ROWID`**, primary key `id`; no `created_at`; deleted whole by the module's task `elections.prune-elections` once `elections.retention.ballots` has passed after the election is final.
 
 | Column | Type | Constraints | Class | On erasure | Notes |
 | --- | --- | --- | --- | --- | --- |

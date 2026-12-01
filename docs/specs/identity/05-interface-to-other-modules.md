@@ -63,9 +63,9 @@ A module that wants to read access needs declares a purpose through the point `c
 
 Purposes in the first release, each declared by its own module and agreed with it: `box-office.booking` (audience: the box office and the house team for a performance the person has booked; applying to the scheme agrees to it), and `core.welfare` (members: the theatre's welfare lead; off until the person switches it on), which identity declares. Production teams do not read access needs in the first release (Matt, 16 November 2026). `front-of-house.shift` is reserved for a later volunteer-shift purpose.
 
-A read answers only for an accepted application. Two things are offered for booking without a staff read. The fact `core.access-scheme` is true while a person's application is accepted, and the value `core.access-scheme.companions` is the number of companions accepted (nought while `core.access-scheme.companions-need-verified` is on and the application is not verified). Box office names them in a ticket type's requirements through `core.requirement`; at checkout they are evaluated for the person's own session, so nobody else learns the answer. The fact is not a standing, opens nothing on the members' side, and has no `holders` enumerator, so nobody can list who is on the scheme through it.
+A read answers only for an accepted application. Two things are offered for booking without a staff read. The fact `core.access-scheme` is true while a person's application is accepted, and the value `core.access-scheme:companions` is the number of companions accepted (nought while `core.access-scheme.companions-need-verified` is on and the application is not verified). Box office names them in a ticket type's requirements through `core.requirement`; at checkout they are evaluated for the person's own session, so nobody else learns the answer. The fact is not a standing, opens nothing on the members' side, and has no `holders` enumerator, so nobody can list who is on the scheme through it.
 
-The references a module stores are `fact:core.access-scheme` for the fact and `core.access-scheme.companions` for the value, which identity registers as a requirement source through `core.requirement`. Following Foundations' format, the source answers met with a `quantity` of 1 or 2, and not met when the number is nought, so box office can cap companion tickets at that number inside its own claim. The quantity may be copied onto what was sold and used in a condition on a statement; it never goes in a summary, an event or a job. When staff book for somebody else, the check is asked for the customer's account explicitly. The source names `box-office.order.view-access-note` as its `checkAbility` (the ability of the purpose `box-office.booking`, declared with `audit: 'read'`): a check about another account reaches the source only if the actor holds it, and the read is recorded against the account asked about. Without it the answer is not met with a reason, and the seller uses box office's override with a reason. A job, having no actor, never gets an answer about anybody.
+The references a module stores are `fact:core.access-scheme` for the fact and `core.access-scheme:companions` for the value, which identity registers as a requirement source through `core.requirement`. Following Foundations' format, the source answers met with a `quantity` of 1 or 2, and not met when the number is nought, so box office can cap companion tickets at that number inside its own claim. The quantity may be copied onto what was sold and used in a condition on a statement; it never goes in a summary, an event or a job. When staff book for somebody else, the check is asked for the customer's account explicitly. The source names `core.access-profile.read` as its `checkAbility` (box office's own purpose ability is to take its place once box office declares one): a check about another account reaches the source only if the actor holds it, and the read is recorded against the account asked about. Without it the answer is not met with a reason, and the seller uses box office's override with a reason. A job, having no actor, never gets an answer about anybody.
 
 The public page `/access` is a seeded content page that core domain lists (`site/content/access.md` in the starter, flagged as a placeholder until the theatre edits it). Identity contributes one component to it through `core.public-component`: `CoreAccessApplication`, with the alias `access-application`, so the page writes `::access-application`. It shows the viewer their way into the application: "Apply" when signed out or not yet applied, the state of their application when they have one, and nothing when `core.access-scheme.enabled` is off. The page may quote `core.access-scheme.reply-within` and `core.access-scheme.name` live. Applying from My account does not depend on the page: with the page deleted or the public site switched off, the button in My account and the form still work.
 
@@ -182,17 +182,15 @@ Payloads carry ids only. An event is written in the same batch as the change and
 | `core.account.disabled` | Staff disabled it | Account id |
 | `core.account.enabled` | Staff enabled it | Account id |
 | `core.account.merged` | A merge committed | Survivor id, merged-away account id, merge id |
-| `core.account.unmerged` | A merge was undone | Survivor id, merged-away account id, merge id |
+| `core.account.merge-undone` | A merge was undone | Survivor id, merged-away account id, merge id |
 | `core.account.erased` | The erasure's last stage committed | Account id |
 | `core.account-email.verified` | An address was proved | Account id, address id |
-| `core.account-email.removed` | An address was removed | Account id, address id |
 | `core.grant.created` | A grant was written | Grant id, account id, role id |
 | `core.grant.ended` | A grant was ended early | Grant id, account id, role id |
-| `core.grant.expiring` | The warning period before a lapse begins | Grant id, account id |
 | `core.role.changed` | A role's abilities were edited | Role id |
 | `core.data-request.finished` | An export or erasure finished | Request id, kind |
 
-- A lapse writes nothing, so it announces nothing. `core.grant.expiring` comes from a daily task.
+- A lapse writes nothing, so it announces nothing. The warning before a lapse is a notification, not an event: `core.sweep-identity` sends `core.grant-expiring` and `core.grants-expiring`.
 - `core.account.merged` is sent when stage one commits: the alias stands, but rows may not have moved yet. A listener that caches anything keyed to an account drops it then, and must not assume its rows already carry the survivor's id; it reads through the account scope like everybody else. `core.account.unmerged` is sent when an undo's last unit clears the alias.
 - There is no event for a sign-in. The audit log records it and nothing else needs it.
 
@@ -208,7 +206,6 @@ Identity listens for nothing from a feature module. What it needs from them arri
 
 | Point | Kind | A contribution is | Empty means |
 | --- | --- | --- | --- |
-| `core.sign-in-method` | code | A way of proving who somebody is: its id, whether it reaches strong assurance, how it starts and how it finishes. Identity contributes passkey, email link and Google itself. | Cannot be empty: passkey is always present |
 | `core.erasure-hold` | code | Given an account, a list of hold codes or none. A hold code has a translated explanation for staff and one for the person. | Nothing holds an erasure |
 | `core.merge-handler` | code | Given the survivor, the merged-away account and the merge id: the statements for rows a plain move would break, and a count for the preview. The statements run in a unit of their own in stage two, so they must fit one unit, be safe to run twice, and list what they change in the merge's items (the kit gives a helper) so an undo can reverse it | Every reference is a plain move or an alias |
 | `core.export-contributor` | code | Given an account, extra material for the export that the data-class registry cannot find, such as files | The export holds registry rows only |
@@ -254,10 +251,8 @@ Identity has no record a grant can be scoped to. The record types that can scope
 | `core.send-sign-in-link` | Job | Hands the link and code to notifications, so a slow mail provider never slows the sign-in screen |
 | `core.build-export` | Job | Gathers a person's data into one file |
 | `core.run-erasure` | Job | Runs one stage of the erasure for a confirmed request whose cooling-off is over and which has no holds, then queues the next |
-| `core.sweep-identity` | Task, hourly | Deletes spent tokens, challenges and long-ended sessions; closes merge undo windows; removes unverified addresses |
-| `core.warn-grants` | Task, daily | Announces `core.grant.expiring`; lists pending grants nobody claimed |
+| `core.sweep-identity` | Task, hourly | Deletes spent tokens, challenges and long-ended sessions; closes merge undo windows; removes unverified addresses; warns holders and renewers of grants about to lapse (`core.grant-expiring`, `core.grants-expiring`) |
 | `core.review-data-requests` | Task, daily | Re-checks held erasures; warns staff of any request nearing its respond-by date |
-| `core.sweep-accounts` | Task, daily | The unclaimed and dormant sweeps, in report-only mode until armed |
 
 ## Notification types
 
@@ -270,12 +265,11 @@ Identity contributes these types to `core.notification-type`. All are service me
 | `core.address-changed` | A side's address changes | The old address |
 | `core.invitation` | A role is granted to an address with no account, or staff invite a person | The invited address |
 | `core.credential-added` | A passkey or recovery codes are added, or a staff enrolment link is issued | Every verified address |
-| `core.grant-expiring` | A grant nears its end | The holder and whoever can renew it |
+| `core.grant-expiring` | A grant nears its end | The holder, in one message naming each role ending |
+| `core.grants-expiring` | Grants near their end | Whoever can renew them, in one message with a count and the earliest end |
 | `core.export-ready` | A download of personal data is built | The person |
 | `core.erasure-confirm` | Erasure is asked for, opening the cooling-off | The person |
 | `core.erasure-done` | Erasure has run | The address as it was, once |
-| `core.dormant-warning` | An account is due to be anonymised by the dormant sweep | The person |
-| `core.named-by-other` | Somebody else gives a person's details (a complimentary ticket, a group booking) | The person named, on first use |
 | `core.merge-notice` | Two accounts are merged | Every verified address of both |
 
 Each is declared in core domain's type format. Kind is `transactional` for all of them, so none has a topic. Lane is `prompt`. Side is `audience` for every type except `core.grant-expiring`, which is `members`; a change to the members' address is announced by a second type, `core.members-address-changed`, on the `members` side, because a type has exactly one side. Channel is email for all; `core.grant-expiring`, `core.export-ready` and `core.merge-notice` also go to the inbox. `core.sign-in-link` and `core.address-verify` go to an address that may have no account yet, so they call `notifyAddress`; the rest call `notify`. Each ships a template whose variables are the theatre's name, the person's name where there is one, and the link, code or date the message is about.

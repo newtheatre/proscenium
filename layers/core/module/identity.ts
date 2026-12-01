@@ -57,6 +57,8 @@ export const identitySettings = defineSettings('core', {
   'grants.default-expiry': setting.choice({ default: 'none', options: ['year-end', 'none'], change }),
   'grants.allow-no-expiry': setting.boolean({ default: true, change, onChange: 'confirm' }),
   'grants.expiry-warning': setting.duration({ default: '14d', min: '1d', max: '60d', change }),
+  // How long before the year end a year-end role may be given to the following one, for a handover (0009, R2).
+  'grants.handover-before': setting.duration({ default: '2mo', min: '0d', max: '6mo', units: ['day', 'week', 'month'], change }),
 
   'members-area.enabled': setting.boolean({ default: true, change, audience: 'public' }),
   'members-area.name': setting.text({ default: 'Members\' area', maxLength: 40, change, audience: 'public', quotable: true }),
@@ -374,7 +376,7 @@ export const identityContributions = {
     wording: {
       'en-GB': {
         subject: 'Sign in to {{ theatre }}',
-        body: 'Use this link to sign in. It works once, in the browser where you asked for it.\n\n[Sign in]({{ link }})\n\nOr type this code on any device: **{{ code }}**\n\nThe link and the code work for {{ lasts }}.\n\nIf you did not ask to sign in, you can ignore this email.',
+        body: 'Use this link to sign in. It works once, in the browser where you asked for it.\n\n[Sign in]({{ link }})\n\nOr type this code in the same browser, where you asked to sign in: **{{ code }}**\n\nThe link and the code work for {{ lasts }}.\n\nIf you did not ask to sign in, you can ignore this email.',
       },
     },
   }, {

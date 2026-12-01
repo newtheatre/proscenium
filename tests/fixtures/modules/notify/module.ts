@@ -63,5 +63,7 @@ export default defineModule({
       wording: { 'en-GB': { subject: 'You are invited', body: 'Join the team.\n\n[Accept the invitation]({{ link }})' } },
     }],
     'core.notification-topic': [{ id: 'notify.rota', side: 'members' }, { id: 'notify.news', side: 'members' }],
+    // Not a real handler: it notes who each erasure was, for the erasure scan run after every file.
+    'core.erasure-handler': [{ id: 'notify.watch', file: 'watch' }],
   },
 })

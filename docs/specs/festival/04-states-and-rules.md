@@ -84,7 +84,7 @@ _Diagram in the [planning doc](https://claude.ai/artifact/1uokAvLAVL6rF1umi1GMBm
 
 ## Attendance
 
-- **AT-1. Inside now.** For a column, the sum of `inside` from `festival.headcount` over the performances on now, against the performance's capacity (core's `capacityOf`). At or above `festival.control.warn-at` of capacity the tile turns amber; at capacity, red.
+- **AT-1. Inside now.** For a column, the sum of `inside` from `festival.headcount` over the performances on now (on now as TT-5 says, from its doors, so people counted in before the start show), against the performance's capacity (core's `capacityOf`). At or above `festival.control.warn-at` of capacity the tile turns amber; at capacity, red.
 - **AT-2. Periods.** Attendance by day, column, collection and production is read through core's `readMeasure` from Box office's figures. Festival stores no count.
 - **AT-3. Without counts.** With Box office off, or no contributor to `festival.headcount`, the control screen and attendance page say "No door counts are being taken" instead of showing zeros.
 - **AT-4. Refresh.** The control screen reads again every `festival.control.refresh`, and on returning to the tab; it never shows a figure older than twice that without saying how old it is.

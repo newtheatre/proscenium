@@ -594,3 +594,11 @@ Both are on the members' side, send no notices of their own, and need `governanc
 ## Privacy notice lines, 1 December 2026
 
 Governance contributes two lines to `core.privacy-record`, so the privacy notice's "what we hold" table names them (data model, "Privacy record"): the public committee listing (the name, photo and line shown with a role; basis the holder's agreement; kept while they hold the role and agree to be shown) and feedback reports (basis legitimate interests; kept for `governance.feedback.keep-for`). That setting is now public and quotable, so the notice shows its live value. `tests/integration/feedback.test.ts` reads both lines from the notice's table.
+
+## Names checked against the build, 1 December 2026
+
+From the documentation correctness pass; parts 5 and 6 were corrected to match.
+
+- **No `governance.check-holders` task and no `governance.terms.check-requirements` setting.** Holders who no longer meet a post's requirements are found when the health check `governance.holders-unmet` runs (above), which cannot be switched off.
+- **GV-30, reporting bugs upstream, is not built.** The setting `governance.feedback.upstream`, the queue consumer and the reporter's tick box wait for Matt's decision on how reports should reach the project (1 December 2026); until then nothing leaves the theatre's own feedback queue.
+

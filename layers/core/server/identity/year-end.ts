@@ -21,6 +21,19 @@ export async function nextYearEnd(): Promise<number | null> {
   return yearEndAfter(localDateOf(nowMs(), timeZone), yearEnd, timeZone)
 }
 
+/**
+ * The latest end a year-end grant made now may be given: the next year end, or once the handover
+ * look-ahead (core.grants.handover-before) has begun, the one after. Null while the year end is unset.
+ */
+export async function latestYearEnd(): Promise<number | null> {
+  const yearEnd = await useSetting('core.organisation.year-end') as string | null
+  if (!yearEnd) return null
+  const timeZone = await theatreTimeZone()
+  const next = yearEndAfter(localDateOf(nowMs(), timeZone), yearEnd, timeZone)
+  const ahead = (await useSetting('core.grants.handover-before') as number) * 1000 // not-policy: seconds to milliseconds
+  return nowMs() < next - ahead ? next : yearEndAfter(localDateOf(next, timeZone), yearEnd, timeZone)
+}
+
 export async function yearEndIsSet(): Promise<boolean> {
   return !!(await useSetting('core.organisation.year-end'))
 }
