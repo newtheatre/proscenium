@@ -19,6 +19,7 @@ export { attachFile, detachFile, fileUrl, stageUpload, storedFileBytes, storeFil
 export type { FileAccess } from './points/file-access'
 export type { RecordResolver } from './points/record-resolver'
 export type { UpcomingItem, UpcomingSource } from './points/upcoming'
+export type { OnShiftBar, OnShiftBarSource } from './points/on-shift-bar'
 export type { ChangeGuard, GuardAnswer, GuardQuestion } from './points/change-guard'
 export type { RecordCheck } from './points/record-check'
 export type { BookingAction, BookingAnswer, BookingState, BookingSubject, PriceSummary } from './points/booking-action'

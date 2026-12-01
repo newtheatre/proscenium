@@ -561,7 +561,8 @@ function actions(p: Performance) {
   items.push({ label: 'Line-up and credits', icon: 'i-lucide-list-ordered', onSelect: () => { lineUpFor.value = p } })
   if (p.state !== 'cancelled') items.push({ label: t('core.video.menu'), icon: 'i-lucide-video', onSelect: () => { videoFor.value = p } })
   if (p.state === 'scheduled') items.push({ label: 'Cancel', icon: 'i-lucide-calendar-x', color: 'error' as const, onSelect: () => startCancel(p) })
-  if (p.state === 'cancelled' && p.startsAt > Date.now()) items.push({ label: 'Reinstate', icon: 'i-lucide-undo-2', onSelect: () => reinstate(p) })
+  // A drop-in can go back up until it closes (DI7).
+  if (p.state === 'cancelled' && (p.shape === 'drop-in' ? p.endsAt : p.startsAt) > Date.now()) items.push({ label: 'Reinstate', icon: 'i-lucide-undo-2', onSelect: () => reinstate(p) })
   if (p.state === 'draft') items.push({ label: 'Delete', icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => remove(p) })
   return items
 }

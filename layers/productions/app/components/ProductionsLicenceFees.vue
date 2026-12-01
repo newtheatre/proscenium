@@ -21,13 +21,18 @@ const label = (f: FeeRow) => t(`productions.fees.kinds.${f.kind}`)
 const amount = (f: FeeRow) => f.estimated ? t('productions.fees.estimated', { amount: money(f.amountMinor, props.licence.currency) }) : money(f.amountMinor, props.licence.currency)
 const dialog = ref(false)
 
-const patch = (f: FeeRow, body: object, message: string) => change(`/api/productions/${encodeURIComponent(props.productionId)}/licences/${props.licence.id}/fees/${f.id}`, 'PATCH', body, message)
+const { confirm } = useConfirm()
+const patch = (f: FeeRow, body: object, message: string, undo?: object) => change(`/api/productions/${encodeURIComponent(props.productionId)}/licences/${props.licence.id}/fees/${f.id}`, { method: 'PATCH', body, undo }, message)
+async function withdraw(f: FeeRow) {
+  if (!await confirm({ verb: t('productions.fees.withdraw'), thing: t('productions.fees.the-fee', { kind: label(f), amount: amount(f) }), consequence: t('productions.fees.withdraw-consequence'), button: t('productions.fees.withdraw-button') })) return
+  await patch(f, { withdrawn: true }, t('productions.fees.withdrawn', { kind: label(f) }))
+}
 const actions = (f: FeeRow): DropdownMenuItem[] => props.canManage
   ? [
       f.settledOn
-        ? { label: t('productions.fees.unsettle'), onSelect: () => patch(f, { settledOn: null }, t('productions.fees.unsettled', { kind: label(f) })) }
-        : { label: t('productions.fees.settle'), icon: 'i-lucide-check', onSelect: () => patch(f, { settledOn: props.today }, t('productions.fees.settled-toast', { kind: label(f) })) },
-      { label: t('productions.fees.withdraw'), icon: 'i-lucide-ban', color: 'error' as const, onSelect: () => patch(f, { withdrawn: true }, t('productions.fees.withdrawn', { kind: label(f) })) },
+        ? { label: t('productions.fees.unsettle'), onSelect: () => patch(f, { settledOn: null }, t('productions.fees.unsettled', { kind: label(f) }), { settledOn: f.settledOn }) }
+        : { label: t('productions.fees.settle'), icon: 'i-lucide-check', onSelect: () => patch(f, { settledOn: props.today }, t('productions.fees.settled-toast', { kind: label(f) }), { settledOn: null }) },
+      { label: t('productions.fees.withdraw'), icon: 'i-lucide-ban', color: 'error' as const, onSelect: () => withdraw(f) },
     ]
   : []
 </script>

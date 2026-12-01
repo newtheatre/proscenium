@@ -34,6 +34,7 @@ interface Production {
   doorsBeforeMinutes: number | null
   capacity: number | null
   externalBookingUrl: string | null
+  freeTurnUp: boolean
   latecomers: string | null
   creditsPublic: boolean
   listed: boolean
@@ -90,7 +91,7 @@ const spaces = computed(() => [{ value: NONE, label: t('core.productions.new.spa
 const details = reactive({
   title: '', slug: '', subtitle: '', summary: '', description: '', kind: 'own' as Production['kind'], categoryTermId: '', seasonId: NONE, usualSpaceId: NONE, companyName: '',
   contentNote: '', runningMinutes: null as number | null, intervalCount: 0, intervalMinutes: null as number | null, doorsBeforeMinutes: null as number | null,
-  capacity: null as number | null, bookedElsewhere: false, externalBookingUrl: '', latecomers: NONE as string, creditsPublic: true, listed: true,
+  capacity: null as number | null, bookedElsewhere: false, externalBookingUrl: '', freeTurnUp: false, latecomers: NONE as string, creditsPublic: true, listed: true,
 })
 // When latecomers are let in: the theatre's usual practice unless the show says otherwise. Each date may differ too.
 const latecomerItems = computed(() => [
@@ -105,8 +106,8 @@ const noteOn = (field: string) => (data.value?.fieldNotes?.[field] ?? []).map(n 
 const elsewhere = computed(() => !sellsHere.value || details.bookedElsewhere)
 // Checked as it will be sent, with the schema the route uses. A production ticked as booked elsewhere
 // needs its link; with nothing here selling tickets a draft saves without one, and only publishing
-// (and a published production) needs it.
-const linkNeeded = computed(() => elsewhere.value && (sellsHere.value || production.value?.state === 'published'))
+// (and a published production) needs it, unless it is free with nothing to book.
+const linkNeeded = computed(() => elsewhere.value && !details.freeTurnUp && (sellsHere.value || production.value?.state === 'published'))
 const detailsForm = useTemplateRef('detailsForm')
 const detailsSchema = computed(() => withLatecomers(linkNeeded.value
   ? blankAsNull(productionPatch.extend({ externalBookingUrl: productionPatch.shape.externalBookingUrl.unwrap().unwrap() }))
@@ -117,7 +118,7 @@ const detailsFrom = (p: Production) => ({
   title: p.title, slug: p.slug, subtitle: p.subtitle ?? '', summary: p.summary ?? '', description: p.description ?? '', kind: p.kind, categoryTermId: p.categoryTermId ?? '',
   seasonId: p.seasonId ?? NONE, usualSpaceId: p.usualSpaceId ?? NONE, companyName: p.companyName ?? '', contentNote: p.contentNote ?? '', runningMinutes: p.runningMinutes,
   intervalCount: p.intervalCount, intervalMinutes: p.intervalMinutes, doorsBeforeMinutes: p.doorsBeforeMinutes, capacity: p.capacity,
-  bookedElsewhere: !!p.externalBookingUrl, externalBookingUrl: p.externalBookingUrl ?? '', latecomers: p.latecomers ?? NONE, creditsPublic: p.creditsPublic, listed: p.listed,
+  bookedElsewhere: !!p.externalBookingUrl, externalBookingUrl: p.externalBookingUrl ?? '', freeTurnUp: p.freeTurnUp, latecomers: p.latecomers ?? NONE, creditsPublic: p.creditsPublic, listed: p.listed,
 })
 const resetDetails = () => production.value && Object.assign(details, detailsFrom(production.value))
 watch(production, resetDetails, { immediate: true })
@@ -130,7 +131,7 @@ const saveDetails = () => run(() => api('', 'PATCH', {
   seasonId: details.seasonId === NONE ? null : details.seasonId,
   usualSpaceId: details.usualSpaceId === NONE ? null : details.usualSpaceId,
   latecomers: details.latecomers === NONE ? null : details.latecomers,
-  externalBookingUrl: elsewhere.value ? details.externalBookingUrl.trim() || null : null,
+  externalBookingUrl: elsewhere.value && !details.freeTurnUp ? details.externalBookingUrl.trim() || null : null,
   runningMinutes: details.runningMinutes || null,
 }), t('core.production.saved'), detailsForm.value)
 
@@ -556,8 +557,13 @@ const openTab = (tab: string) => navigateTo({ query: { ...route.query, tab } }, 
                   :description="sellsHere ? t('core.production.fields.elsewhere-help') : t('core.production.fields.elsewhere-always')"
                   @update:model-value="details.bookedElsewhere = !!$event"
                 />
+                <UCheckbox
+                  v-model="details.freeTurnUp"
+                  :label="t('core.production.fields.free-turn-up')"
+                  :description="t('core.production.fields.free-turn-up-help')"
+                />
                 <UFormField
-                  v-if="elsewhere"
+                  v-if="elsewhere && !details.freeTurnUp"
                   :label="t('core.production.fields.link')"
                   name="externalBookingUrl"
                   :required="linkNeeded"

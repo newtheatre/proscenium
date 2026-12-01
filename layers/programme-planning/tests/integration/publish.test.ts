@@ -81,6 +81,20 @@ describe('deciding an entry (PP-07, E3 to E7)', () => {
     const planner = person(['programme-planning.plan.manage'])
     expect((await ask(planner, 'POST', `${p.base}/publish`, { version: await version(p.planId), count: 0 })).status).toBe(403)
   })
+
+  it('refuses a contact or member of an entry deciding it, as it refuses the applicant (PP-07)', async () => {
+    const p = await plan()
+    const ours = (await req(programmer, 'POST', `${p.base}/entries`, { title: 'Our Company Show', kind: 'visiting' })).body.entryId
+    const member = person(['programme-planning.entry.decide', 'programme-planning.plan.manage'])
+    await rows('INSERT INTO core_accounts (id, name, origin, created_at) VALUES (?, \'Mo Member\', \'self\', 0)', member.accountId)
+    await rows('INSERT INTO programme_planning_entry_people (entry_id, account_id, role, told, created_at, updated_at) VALUES (?, ?, \'member\', 1, 0, 0)', ours, member.accountId)
+    for (const decision of ['accept', 'decline', 'withdraw']) {
+      const refused = await ask(member, 'POST', `${p.base}/entries/${ours}/${decision}`, { version: await version(p.planId) })
+      expect(refused.status).toBe(403)
+      expect(refused.body.code).toBe('programme-planning.entry.on-it')
+    }
+    expect((await ask(programmer, 'POST', `${p.base}/entries/${ours}/decline`, { version: await version(p.planId) })).status).toBe(200)
+  })
 })
 
 describe('placing on the board (PP-04, P3, P6 to P8)', () => {

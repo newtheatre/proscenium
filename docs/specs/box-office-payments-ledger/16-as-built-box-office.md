@@ -57,3 +57,4 @@ These first-release stories were built, but no code, commit or note cited their 
 | BO-42 Admit by name | The door list, `door.ts` | `door.test.ts` ("admits by name from the list, as many as asked…") |
 | BO-43 How many are in | `server/headcount.ts`; the door's count | `door.test.ts` ("counts who is in for the live door…") |
 | BO-44 Scan on shift without a role | The door's routes name the performance, so a mapping of `box-office.ticket.admit` to `front-of-house.on-shift` admits to tonight's only | `on-shift-reach.test.ts` ("admits to the performance being worked and to no other") |
+| BO-78 VAT in the money figures | `gross`, `refunds` and `net` count what buyers paid, VAT included; `net-of-vat` leaves the VAT out. Box office's accounts hold money net of VAT, so `server/measures.ts` adds back the VAT Finance's `performanceTotals` reports beside it | `vat.test.ts` ("counts VAT in gross, refunds and net, and leaves it out of net of VAT") |

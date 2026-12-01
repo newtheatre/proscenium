@@ -67,6 +67,6 @@ export async function askTeam(unit: UnitView, actor: Actor, productionId: string
 /** F1: closing stops the reminders; people can still say when they are free. */
 export async function closeAsk(unit: UnitView, productionId: string): Promise<void> {
   const schedule = await getSchedule(productionId) ?? refuse('rehearsals.no-schedule', 'This production has no rehearsal schedule yet.', { status: 409 })
-  closeRequest(unit, sourceOf(schedule.id))
+  await closeRequest(unit, sourceOf(schedule.id))
   unit.audit({ action: 'update', record: ['rehearsals.schedule', schedule.id], detail: { availabilityClosed: true } })
 }

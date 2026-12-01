@@ -49,7 +49,7 @@ Companies has 49 named cases that must never regress: 9 unit, 36 integration on 
 | `hire-confirm-needs-booking` | CO-14 | Without a linked confirmed booking (Spaces on) confirming refuses; with Spaces off calls suffice | E3 |
 | `agreement-required-setting` | CO-14 | With `agreements.required` on, a visiting engagement without acceptance cannot be confirmed; an act from a call can | E3 |
 | `cancel-cleans-up` | CO-16 | Allocations released, holds returned, sent agreement withdrawn, production unchanged | E5 |
-| `completes-after-last-date` | CO-17 | The daily task completes only once performances, calls and bookings have all ended; deal `none` settles | E4 |
+| `completes-after-last-date` | CO-17 | The daily task completes only once performances, calls and bookings have all ended; deal `none` or no accepted agreement settles | E4 |
 | `agreement-is-append-only` | CO-22 | An update to any column but state is refused by the trigger; a change writes version 2 and supersedes 1 | A1 |
 | `one-answer-per-version` | CO-19 | Two contacts answer at once: one recorded | A3 |
 | `only-live-contact-answers` | CO-19 | An ended contact, and a contact of another company, are refused | A3 |

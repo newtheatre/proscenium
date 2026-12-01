@@ -1,10 +1,13 @@
 // WK-8 and WK-9: an artist linked to a work sees it under My works and may hide its image or withdraw
 // it at once; staff who manage the production are told. Erasure clears the link and keeps the name.
-import { all, first, nowMs, refuse, type Actor, type UnitView } from '#kit'
+import { all, first, nowMs, refuse, wordsFrom, type Actor, type UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
 import { holdersOf, notify } from '#modules/core'
 import type { MyWork, TakeDown } from '../shared/works'
 import { IMAGE_SLOT, workRow } from './works'
+import catalogue from '../i18n/en-GB.json'
+
+const say = wordsFrom(catalogue)
 
 const HAS_IMAGE = `EXISTS (SELECT 1 FROM core_files f WHERE f.owner_type = 'festival.work' AND f.owner_id = w.id AND f.slot = '${IMAGE_SLOT}' AND f.state = 'ready' AND f.attached_at IS NOT NULL)`
 
@@ -43,7 +46,7 @@ export async function takeDown(unit: UnitView, actor: Actor, id: string, what: T
   if (staff.length) {
     await notify(unit, 'festival.work-taken-down', {
       to: staff,
-      variables: { title: row.title, artist: row.artistName, production: production?.title ?? '', what: what === 'withdraw' ? 'withdrew the work' : 'hid its image', productionId: row.productionId },
+      variables: { title: row.title, artist: row.artistName, production: production?.title ?? '', what: say(`festival.notice.took-down.${what}`), productionId: row.productionId },
       subject: ['festival.work', id],
     })
   }

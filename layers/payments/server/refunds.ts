@@ -4,7 +4,7 @@
 // or when the payment is kept, and their CHECKs refuse the rest. The limit one person may approve alone is copied onto the refund
 // when it is requested, so a later change to the setting cannot loosen it.
 import { sql } from 'drizzle-orm'
-import { all, createUnit, first, newId, nowMs, Refusal, useSetting, type UnitView } from '#kit'
+import { all, createUnit, first, isRefusal, newId, nowMs, Refusal, useSetting, type UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
 import { assertTerm } from '#modules/core'
 import { postEntries, type EntryInput } from '#modules/finance'
@@ -187,9 +187,9 @@ export async function answerRefund(refundId: string, answer: RefundAnswer): Prom
   const at = nowMs()
   if (answer.state === 'succeeded') await succeed(view, refund, answer.providerRef)
   else if (answer.state === 'pending') {
-    if (refund.state === 'sent') return
-    view.add({ sql: "UPDATE payments_refunds SET state = 'sent', provider_ref = coalesce(provider_ref, ?), updated_at = ? WHERE id = ? AND state = 'approved'", params: [answer.providerRef ?? null, at, refund.id] })
-    view.audit({ action: 'state', record: ['payments.refund', refund.id], detail: { to: 'sent' } })
+    if (refund.state === 'sent' && (refund.provider_ref || !answer.providerRef)) return
+    view.add({ sql: "UPDATE payments_refunds SET state = 'sent', provider_ref = coalesce(provider_ref, ?), updated_at = ? WHERE id = ? AND state IN ('approved', 'sent')", params: [answer.providerRef ?? null, at, refund.id] })
+    if (refund.state === 'approved') view.audit({ action: 'state', record: ['payments.refund', refund.id], detail: { to: 'sent' } })
   }
   else {
     const part = (await partOf(refund.part_id))!
@@ -201,6 +201,23 @@ export async function answerRefund(refundId: string, answer: RefundAnswer): Prom
   await unit.commit()
 }
 
+const CLAIMED = { code: 'payments.refund.not-approved', reason: 'This refund is no longer approved to send.' }
+
+/** Marks an approved refund sent before its provider is asked, so one withdrawn meanwhile (a kept payment) never goes. */
+async function claimToSend(refundId: string): Promise<boolean> {
+  const unit = createUnit()
+  unit.view().audit({ action: 'state', record: ['payments.refund', refundId], detail: { to: 'sent' } })
+  unit.view().add({ sql: "UPDATE payments_refunds SET state = 'sent', updated_at = ? WHERE id = ? AND state = 'approved'", params: [nowMs(), refundId] }).expect(1, CLAIMED)
+  try {
+    await unit.commit()
+    return true
+  }
+  catch (error) {
+    if (isRefusal(error) && error.code === CLAIMED.code) return false
+    throw error
+  }
+}
+
 /** Asks the provider to send an approved refund. Returns the answer it gave. */
 export async function sendRefund(refundId: string): Promise<RefundAnswer | null> {
   const refund = await getRefund(refundId)
@@ -208,6 +225,7 @@ export async function sendRefund(refundId: string): Promise<RefundAnswer | null>
   const attempt = (await first<AttemptRow>('SELECT * FROM payments_attempts WHERE id = ?', refund.attempt_id))!
   const { provider, attempt: asked } = await forProvider(attempt)
   if (!provider?.refund) return null
+  if (refund.state === 'approved' && !await claimToSend(refund.id)) return null
   // What the provider has already refunded of this payment for other refunds (attempts.refunded_minor
   // also counts approved refunds not yet sent, this one among them).
   const before = await first<{ total: number }>("SELECT coalesce(sum(amount_minor), 0) AS total FROM payments_refunds WHERE attempt_id = ? AND id <> ? AND state = 'succeeded'", attempt.id, refund.id)
