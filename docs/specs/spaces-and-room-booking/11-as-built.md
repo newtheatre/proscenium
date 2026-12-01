@@ -155,3 +155,14 @@ A documentation check compared the names in parts 5 and 6 with the build. The bu
 - **Refusal codes.** `spaces.rule` is a family: each rule refuses with its own code under `spaces.request.` (such as `spaces.request.past` and `spaces.request.off-slot`) and names the rule. `spaces.too-late` is `spaces.request.past`. A booking inside the minimum notice is refused `spaces.request.short-notice` (rule P7) unless a holder of `spaces.booking.override` gives a reason. `spaces.clash` and `spaces.not-bookable` are as written.
 
 SP-02 (a confirmed booking is mine alone) was built under "Gate (SP-01 to SP-04)" above, and is tested in `gate.test.ts` (P-1 and P-2).
+
+## The sweep: suspended bookers and spent series (rule L7; part 3, "Sweeps and reminders"), 1 December 2026
+
+A review of the sweep found two things it did not do. Both are now built in `sweepBookings` (`layers/spaces/server/changes.ts`), which `spaces.sweep-bookings` runs every 15 minutes.
+
+- **A suspended booker (L7).** Requests still to come whose booker's account is suspended become Withdrawn, set-wise, with no actor and history detail `{"reason":"booker-suspended"}`. The booking's `closed_reason` stays empty, since adding a reason would need a migration. Their Confirmed bookings stay as they are.
+- **A spent series.** A series with no Requested or Confirmed date still to end becomes Ended, in the same unit, after the dates closed by that run. A series is not a record, so this is not audited, as when a series is cancelled.
+
+Not built from L7: a member who loses the members' side keeps their requests (the sweep reads suspension only), and Confirmed bookings of a suspended booker are not flagged in the console. Staff find them from the booker's account.
+
+Integration tests: `booking.test.ts` ("withdraws a suspended booker's open requests") and `series.test.ts` ("the sweep ends a spent series").
