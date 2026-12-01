@@ -209,7 +209,7 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - **On the board.** A host's block says how many of the plan's acts it holds, and its row in "Placed on this day" names them, each with "Take <act> out of the line-up" (`DELETE .../line-ups/<item>`), which removes the core item and the placement together (I-12).
 - **Going with the host.** Removing a draft host removes its acts' placement rows, and core's items go with the performance. Withdrawing an act takes it out of every line-up it was in, even a scheduled host's.
 - **Kept apart.** Line-up rows are left out of everything read one row per performance: moving and removing placements, publishing's drafts, warnings and the board's own blocks.
-- **Not yet:** dropping an entry on a block to add it (after the Season view work lands, it shares the drag code); telling an act taken out of a line-up it was told of.
+- **Not yet:** dropping an entry on a block to add it (after the Season view work lands, it shares the drag code). Telling an act taken out of a line-up it was told of followed, under N7 below.
 
 ## As built: pencils in a line-up, PP-18 (30 November 2026)
 
@@ -218,12 +218,13 @@ Built in `layers/programme-planning`, with the plans, entries and placements tab
 - **E4.** Accepting the candidate adds an act to each option-1 line-up pencil's host that is not cancelled, with its placement row, in the same unit; then every pencil goes. Removing a draft host rubs out the pencils in its line-up.
 
 - **By pointer.** An accepted entry dragged from the tray onto one of this plan's shows in the Day view opens the line-up dialogue with that show chosen, so the programmer confirms before it joins the end of the line-up; the show is outlined while the entry is over it. A candidate, or a placement, dropped on a show does nothing there.
-- **Not yet:** telling an act taken out of a line-up it was told of; pencilling a candidate into a line-up (`line_up_of`).
+- **Not yet:** pencilling a candidate into a line-up (`line_up_of`). Telling an act taken out of a line-up followed, under N7 below.
 
 ## As built: telling acts in a line-up, N7 (30 November 2026)
 
 - **What it says.** An act's slot in a line-up reads "Number <place> in the line-up of <host>: <time, space and venue>", the host being the performance's production. Its told facts add the place to the space, start and end, so a new place is a change it is told of, the old place beside the new.
 - **When.** Programme planning also listens for core's `core.line-up.changed`, so a line-up's changes are gathered and sent as a performance's are (N4).
+- **Taken out (1 December 2026).** An act taken out of a line-up it was already told of keeps its placement, pointing at no core item, until it is told: its line reads "No longer in the line-up: Number <place> in the line-up of <host>: ...", and sending deletes the placement. Every count of where an entry is placed (the tray, the entries list, slots, the entry page and My entries) leaves such a placement out. An act never told is taken out at once, as before. Put back before it is told, it takes the new item and keeps what it was told, so only a change is sent.
 
 ## As built: the entries list's warnings and collection filters, screen 5 (29 November 2026)
 
