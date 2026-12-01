@@ -82,7 +82,28 @@ const steps: Record<string, () => Promise<void>> = {
       }
       if (fallback && !spaces.some(s => s.name === venue.name)) await api(client, 'POST', `/api/core/venues/${row.id}/spaces/${fallback.id}/archive`, {})
     }
-  }
+  },
+
+  // The season and festival for the run, then a pretalx import previewed (applied with APPLY=1).
+  // FIRST_DAY is the run's first festival day; sim/data/pretalx-run.json must be re-dated to it and pushed.
+  async programme() {
+    const first = process.env.FIRST_DAY
+    if (!first) throw new Error('Set FIRST_DAY=YYYY-MM-DD')
+    const last = new Date(Date.parse(`${first}T00:00:00Z`) + 3 * 86_400_000).toISOString().slice(0, 10)
+    state.seasonId ??= (await api(client, 'POST', '/api/core/seasons', { name: 'WSAF 2026 (simulation)', startsOn: first, endsOn: last, summary: 'Warwick Student Arts Festival, re-run on synthetic data.' })).id
+    save()
+    if (!state.festivalId) {
+      const made = await api(client, 'POST', '/api/festival/festivals', { seasonId: state.seasonId })
+      state.festivalId = made.id ?? made.festival?.id ?? made
+      save()
+    }
+    const commit = process.env.COMMIT ?? 'spike/wsaf-simulation'
+    const url = `https://raw.githubusercontent.com/newtheatre/proscenium/${commit}/sim/data/pretalx-run.json`
+    const preview = await api(client, 'POST', '/api/core/imports', { kind: 'pretalx', url, seasonId: state.seasonId, collectionId: null })
+    state.importId = preview.id
+    save()
+    console.log(JSON.stringify(preview, null, 1).slice(0, 4000))
+  },
 }
 
 for (const name of process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(steps)) {
