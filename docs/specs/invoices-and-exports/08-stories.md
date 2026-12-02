@@ -416,3 +416,9 @@ A documentation check found these names in parts 1 to 9 that the build does not 
 
 - **Daily task `invoicing.sweep-records`** (04:20). An invoice, credit note or bill out of draft whose finance year ended at least `invoicing.records.keep-for` ago has its party's name anonymised ("Former member"), its address and email cleared, and its PDF deleted, in one batch. A sales invoice's PDF is made again from the anonymised row if anyone opens it; a supplier's bill has no PDF after the sweep. Drafts are left to erasure, which deletes them. Nothing is swept while the theatre's time zone is unset.
 - **Erasure screen.** The reason `invoicing.erasure.legal-record` now has its staff and person wording.
+
+## As built: changing an issued invoice (I-15; 2 December 2026)
+
+- **Route.** `PATCH /api/invoicing/invoices/[id]` (`invoicing.invoice.issue`) takes the email the invoice goes to, the note for us and whether reminders go, with the invoice's version; a draft is refused (`invoicing.invoice.draft`) because it changes in its editor. The audit names what changed (`email: corrected` or `removed`, `note: changed`, `remindersOn`) with no address or note in it.
+- **S2.** "Change email or reminders" in the menu of an issued invoice or credit note opens a dialog with those three fields; reminders show only on an invoice. An open invoice whose reminders are off says so in its facts. "Send by email" or "Send a reminder" then goes to the corrected address.
+- **Drafts.** A draft takes its reminders from its party when made, and again when it is moved to another party; saving it with the same party keeps what it had.
