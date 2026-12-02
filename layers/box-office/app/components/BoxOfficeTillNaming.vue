@@ -2,12 +2,12 @@
      before it joins the sale. -->
 <script setup lang="ts">
 import type { Holder } from './BoxOfficeHolderPicker.vue'
-import { keyOf, useCounter, type PerformanceRow } from '../composables/useTillCounter'
+import { tillKey, injectTillCounter, type TillRow } from '../composables/useTillCounter'
 
-defineProps<{ row: PerformanceRow, performanceId: string, locked: boolean }>()
+defineProps<{ row: TillRow, performanceId: string, locked: boolean }>()
 
 const { t } = useT()
-const { quantities, holders, references, removed, rowLabel, setHolder, setReference, removeAt, unnamed } = useCounter()
+const { quantities, holders, references, removed, rowLabel, setHolder, setReference, removeAt, unnamed } = injectTillCounter()
 </script>
 
 <template>
@@ -18,13 +18,13 @@ const { quantities, holders, references, removed, rowLabel, setHolder, setRefere
       {{ t(row.companion ? 'box-office.screens.panel.holder.companion-heading' : 'box-office.screens.panel.holder.heading', { type: rowLabel(row) }) }}
     </h4>
     <div
-      v-for="n in quantities[keyOf(row)]"
+      v-for="n in quantities[tillKey(row)]"
       :key="`${removed} ${n}`"
       class="space-y-1"
     >
       <BoxOfficeHolderPicker
-        v-if="!references[keyOf(row)]?.[n - 1]?.trim()"
-        :model-value="holders[keyOf(row)]?.[n - 1]"
+        v-if="!references[tillKey(row)]?.[n - 1]?.trim()"
+        :model-value="holders[tillKey(row)]?.[n - 1]"
         :performance-id="performanceId"
         :ticket-type-id="row.ticketTypeId"
         :label="t(row.companion ? 'box-office.screens.panel.holder.companion-ticket' : 'box-office.screens.panel.holder.ticket', { n })"
@@ -35,11 +35,11 @@ const { quantities, holders, references, removed, rowLabel, setHolder, setRefere
         @remove="removeAt(row, n - 1)"
       />
       <div
-        v-if="row.reference && !holders[keyOf(row)]?.[n - 1]"
+        v-if="row.reference && !holders[tillKey(row)]?.[n - 1]"
         class="flex items-center gap-2"
       >
         <UInput
-          :model-value="references[keyOf(row)]?.[n - 1] ?? ''"
+          :model-value="references[tillKey(row)]?.[n - 1] ?? ''"
           :aria-label="t('box-office.screens.panel.reference', { label: row.reference.noun ?? row.reference.field ?? row.reference.label, n })"
           :placeholder="t('box-office.screens.panel.holder.or-reference', { label: row.reference.noun ?? row.reference.field ?? row.reference.label })"
           :disabled="locked"
@@ -50,7 +50,7 @@ const { quantities, holders, references, removed, rowLabel, setHolder, setRefere
         />
         <!-- With a reference typed the picker, and its bin, are hidden. -->
         <IconButton
-          v-if="references[keyOf(row)]?.[n - 1]?.trim()"
+          v-if="references[tillKey(row)]?.[n - 1]?.trim()"
           icon="i-lucide-trash-2"
           :label="t('box-office.screens.panel.holder.remove', { n })"
           :disabled="locked"

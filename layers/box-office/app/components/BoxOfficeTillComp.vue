@@ -1,9 +1,9 @@
 <!-- A ticket at the till swapped to Complimentary: it asks why, as every comp does, then makes that
      ticket free on the same seat. -->
 <script setup lang="ts">
-import type { OrderLine } from '../composables/useTillFound'
+import type { TillOrderLine } from '../composables/useTillFound'
 
-const props = defineProps<{ line: OrderLine | null, orderId: string }>()
+const props = defineProps<{ line: TillOrderLine | null, orderId: string }>()
 const emit = defineEmits<{ close: [], done: [] }>()
 
 const { t } = useT()

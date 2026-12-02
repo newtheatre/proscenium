@@ -1,13 +1,13 @@
 <!-- The till's one search box: a booking to collect by reference, desk code or name, or a pass; several
      bookings under one name are listed to pick from. -->
 <script setup lang="ts">
-import { useFound, type FoundOrder } from '../composables/useTillFound'
+import { injectTillFound, type TillOrder } from '../composables/useTillFound'
 
 defineProps<{ locked: boolean }>()
 
 const { t } = useT()
-const { query, order, matches, searched, busy, about, find } = useFound()
-function pick(m: FoundOrder) {
+const { query, order, matches, searched, busy, about, find } = injectTillFound()
+function pick(m: TillOrder) {
   order.value = m
   matches.value = []
 }

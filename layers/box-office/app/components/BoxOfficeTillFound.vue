@@ -1,7 +1,7 @@
 <!-- A booking found at the till (R-3, R-4, R-5): what it means for the money, said large enough to read
      across a counter, then its tickets to change, split or add to while it is reserved. -->
 <script setup lang="ts">
-import { useFound, type OrderLine } from '../composables/useTillFound'
+import { injectTillFound, type TillOrderLine } from '../composables/useTillFound'
 
 /** `inSale`: the booking is in the till's sale, whose receipt then has the Clear. */
 defineProps<{ locked: boolean, admit: boolean, inSale: boolean, canUpgrade: boolean }>()
@@ -9,11 +9,11 @@ const emit = defineEmits<{ upgrade: [] }>()
 
 const { t } = useT()
 const { money } = await useMoney()
-const { order, busy, about, find, reinstate, confirmFree, cancelPending, compLine, addChoices, adding, addTicket, splitting, picked, rest, stopSplitting, split, clear } = useFound()
+const { order, busy, about, find, reinstate, confirmFree, cancelPending, compLine, addChoices, adding, addTicket, splitting, picked, rest, stopSplitting, split, clear } = injectTillFound()
 
 // A ticket already paid for, or a comp, must never look like something to charge for (Matt, 19 November).
 const ICONS = { comp: 'i-lucide-gift', pass: 'i-lucide-id-card', paid: 'i-lucide-circle-check-big' }
-const kindOf = (lines: OrderLine[]) => (['comp', 'pass'] as const).find(k => lines.length && lines.every(l => l.free === k)) ?? 'paid'
+const kindOf = (lines: TillOrderLine[]) => (['comp', 'pass'] as const).find(k => lines.length && lines.every(l => l.free === k)) ?? 'paid'
 const verdict = computed(() => {
   const o = order.value
   if (!o || o.released) return null

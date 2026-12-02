@@ -1,14 +1,14 @@
 <!-- One ticket of a booking found at the till: picked to split, retyped while reserved, or shown as it is. -->
 <script setup lang="ts">
-import { useFound, type OrderLine } from '../composables/useTillFound'
+import { injectTillFound, type TillOrderLine } from '../composables/useTillFound'
 
 /** `n`: the ticket's place in the booking, counted from one, for its label. */
-defineProps<{ line: OrderLine, n: number, locked: boolean }>()
+defineProps<{ line: TillOrderLine, n: number, locked: boolean }>()
 
 const { t } = useT()
 const { money } = await useMoney()
-const { order, busy, rows, amend, typesFor, retype, splitting, picked, togglePicked } = useFound()
-const lineFree = (line: OrderLine) => (line.free ? t(`box-office.screens.panel.free.${line.free}`) : null)
+const { order, busy, rows, amend, typesFor, retype, splitting, picked, togglePicked } = injectTillFound()
+const lineFree = (line: TillOrderLine) => (line.free ? t(`box-office.screens.panel.free.${line.free}`) : null)
 </script>
 
 <template>

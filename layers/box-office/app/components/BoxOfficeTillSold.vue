@@ -1,17 +1,17 @@
 <!-- What a till sale made (till proposal): each booking with its reference, tickets and passes, so the
      seller can admit the buyer, print or open it, until the till moves on to the next customer. -->
 <script setup lang="ts">
-import type { Sold } from '../composables/useTillSold'
+import type { TillSoldOrder } from '../composables/useTillSold'
 import type { TillRefusal } from '../composables/useTillPasses'
 
 /** `oneSection`: whether a performance sells in one section, which is then not named. */
-defineProps<{ orders: Sold[], busy: string | null, refusal: TillRefusal | null, oneSection: (performanceId: string | undefined) => boolean }>()
-const emit = defineEmits<{ admit: [Sold] }>()
+defineProps<{ orders: TillSoldOrder[], busy: string | null, refusal: TillRefusal | null, oneSection: (performanceId: string | undefined) => boolean }>()
+const emit = defineEmits<{ admit: [TillSoldOrder] }>()
 
 const { t } = useT()
 const { money } = await useMoney()
 const { dateTime } = useDates()
-const waitingIn = (o: Sold) => o.lines.filter(l => !l.admitted).length
+const waitingIn = (o: TillSoldOrder) => o.lines.filter(l => !l.admitted).length
 </script>
 
 <template>

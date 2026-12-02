@@ -59,6 +59,14 @@ Written on 1 December 2026, from the build and the rulings made while it was bui
   - There is no `box-office.pass-liability`. Passes post to an income account, `box-office.pass-income` (`server/pass-sales.ts`, `server/pass-covers.ts`), not to a liability.
 - **The access scheme's companions.** Part 5 names a value `core.access-scheme.companions`. The companion allowance is a ticket type of kind `companion` (or one that needs a paid ticket) beside the requirement `core.access-scheme`.
 
+## Screen parts
+
+The three largest selling screens are split into parts that share one composable each, handed to the parts by injection.
+
+- **The till's tickets panel** (`BoxOfficeTillPanel.vue`) holds the sale and what it says to the till. The walk-up counter is `useTillCounter` with `BoxOfficeTillCounter` and `BoxOfficeTillNaming`; passes are `useTillPasses`; a booking found is `useTillFound` with `BoxOfficeTillFind`, `BoxOfficeTillFound`, `BoxOfficeTillFoundLine` and `BoxOfficeTillComp`; what was just sold is `useTillSold` with `BoxOfficeTillSold`; and reserving to pay later is `BoxOfficeTillReserve`.
+- **Choose tickets** (`BoxOfficeChooseTickets.vue`) holds the hold. Its choices, references, passes and promo code are `useChooseTickets`, shown by `BoxOfficeChooseBand`, `BoxOfficeChooseReferences` and `BoxOfficeChooseCodes`.
+- **Check and pay** (`BoxOfficeCheckout.vue`) holds the countdown and the form. Paying, reserving and asking whether a payment settled are `useCheckout`; the parts are `BoxOfficeCheckoutSummary`, `BoxOfficeCheckoutDetails` and `BoxOfficeCheckoutDone`.
+
 ## Stories with no earlier trace
 
 These first-release stories were built, but no code, commit or note cited their ids.
@@ -66,7 +74,7 @@ These first-release stories were built, but no code, commit or note cited their 
 | Story | Where it is built | Tested in |
 | --- | --- | --- |
 | BO-16 Tickets by email | `sendTickets` in `server/confirm.ts`: the `box-office.order-confirmed` email with a QR code per ticket and the order's link | `checkout.test.ts`, `desk.test.ts` ("emails the tickets…") |
-| BO-21 A payment still being checked | `BoxOfficeCheckout.vue` waits and asks again; the seats stay held while the intent waits | `checkout.test.ts` ("asks the provider at once when the buyer has just paid…") |
+| BO-21 A payment still being checked | Check and pay (`useCheckout.ts`) waits and asks again; the seats stay held while the intent waits | `checkout.test.ts` ("asks the provider at once when the buyer has just paid…") |
 | BO-22 Manage my booking | The order's link (`orders/link`), resend, and the buyer's cancel, off by default (`box-office.cancellations.by-buyer`) | `mine.test.ts` ("opens a booking for its signed-in owner by its id… and lets them cancel it"), `cancel.test.ts` ("stops at the cut-off…") |
 | BO-23 My tickets | `server/mine.ts`, through the account scope. A guest's order belongs to the account found by its address (`findOrCreateAccount` in `server/checkout.ts`) | `mine.test.ts` |
 | BO-31 Cash at the desk | Payments' till: amount handed over, change, the session's expected cash | `practice.test.ts` ("…cash with change, and cashes up"), Payments' `night.test.ts` |

@@ -1,14 +1,14 @@
 <!-- The till's counter (till proposal, 17 November): a tile for each kind of ticket in each part of the
      house, adding one a press; the receipt's steppers take them off again. -->
 <script setup lang="ts">
-import { keyOf, useCounter } from '../composables/useTillCounter'
+import { tillKey, injectTillCounter } from '../composables/useTillCounter'
 
 /** `labelledBy`: the walk-up heading, which names the tiles when the house has one part. */
 defineProps<{ labelledBy: string, locked: boolean }>()
 
 const { t } = useT()
 const { money } = await useMoney()
-const { bands, quantities, takenIn, addOne } = useCounter()
+const { bands, quantities, takenIn, addOne } = injectTillCounter()
 </script>
 
 <template>
@@ -38,9 +38,9 @@ const { bands, quantities, takenIn, addOne } = useCounter()
     >
       <UChip
         v-for="row in b.rows"
-        :key="keyOf(row)"
-        :show="(quantities[keyOf(row)] ?? 0) > 0"
-        :text="quantities[keyOf(row)]"
+        :key="tillKey(row)"
+        :show="(quantities[tillKey(row)] ?? 0) > 0"
+        :text="quantities[tillKey(row)]"
         size="3xl"
         inset
         :ui="{ root: 'block h-full' }"
@@ -50,7 +50,7 @@ const { bands, quantities, takenIn, addOne } = useCounter()
           variant="outline"
           block
           class="h-full min-h-16 flex-col items-stretch justify-between gap-1 text-start"
-          :class="(quantities[keyOf(row)] ?? 0) > 0 ? 'bg-elevated' : ''"
+          :class="(quantities[tillKey(row)] ?? 0) > 0 ? 'bg-elevated' : ''"
           :disabled="locked || takenIn(b.bandId) >= b.free"
           @click="addOne(row)"
         >

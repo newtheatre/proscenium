@@ -5,7 +5,7 @@
 <script setup lang="ts">
 import type { Buyer } from '../components/BoxOfficeBuyerPicker.vue'
 import type { TillUpgrade } from '../components/BoxOfficeTillPasses.vue'
-import { TILL_COUNTER, keyOf, useTillCounter, type DeskPerformance, type PerformanceRow, type SaleLine } from '../composables/useTillCounter'
+import { TILL_COUNTER, tillKey, useTillCounter, type TillPerformance, type TillRow, type TillSaleLine } from '../composables/useTillCounter'
 import { TILL_FOUND, useTillFound } from '../composables/useTillFound'
 import { useTillPasses, type TillRefusal } from '../composables/useTillPasses'
 import { useTillSold } from '../composables/useTillSold'
@@ -50,7 +50,7 @@ function dropExchange() {
   void router.replace({ query })
 }
 
-const { data } = await useAPI<{ performances: DeskPerformance[], admit?: boolean, email?: boolean }>('/api/box-office/desk/performances', { key: 'box-office:desk-performances', default: () => ({ performances: [] }) })
+const { data } = await useAPI<{ performances: TillPerformance[], admit?: boolean, email?: boolean }>('/api/box-office/desk/performances', { key: 'box-office:desk-performances', default: () => ({ performances: [] }) })
 // The "Admit now" box is a setting (box-office.sales.desk-admit): off, the door lets everyone in.
 const admitOffered = computed(() => data.value?.admit !== false)
 const performances = computed(() => data.value?.performances ?? [])
@@ -144,18 +144,18 @@ function tell(value: unknown) {
 }
 // The receipt's lines for a walk-up sale: one for each kind of ticket in the sale, at its price, so
 // the total shows before the server's. A code or discount is the till's, and its saving the till's line.
-function sendReceipt(rows: PerformanceRow[]) {
+function sendReceipt(rows: TillRow[]) {
   if (exchange.value || mode.value !== 'sell' || !performance.value) return emit('receipt', null)
   const show = performance.value
   const detail = t('box-office.screens.panel.receipt-detail', { title: show.title, when: dateTime(show.startsAt) })
-  const added = rows.find(r => keyOf(r) === lastAdded.value)
+  const added = rows.find(r => tillKey(r) === lastAdded.value)
   emit('receipt', {
     actions: panelActions(),
     // New tickets or a pass need an email for their receipt, where the theatre says so (box-office.sales.desk-email).
     needsReceipt: data.value?.email === true && (rows.length > 0 || passBuys.value.length > 0),
     lines: [...rows.map((r) => {
-      const quantity = quantities.value[keyOf(r)]!
-      return { key: keyOf(r), label: rowLabel(r), detail, quantity, amountMinor: r.amountMinor * quantity, more: () => addOne(r), fewer: () => takeOne(r) }
+      const quantity = quantities.value[tillKey(r)]!
+      return { key: tillKey(r), label: rowLabel(r), detail, quantity, amountMinor: r.amountMinor * quantity, more: () => addOne(r), fewer: () => takeOne(r) }
     }), ...passes.receipt(detail)],
     added: added ? { label: rowLabel(added), undo: () => takeOne(added) } : null,
   })
@@ -207,7 +207,7 @@ async function restore(value: { performanceId?: unknown, lines?: unknown, admit?
   mode.value = 'sell'
   performanceId.value = value.performanceId
   await nextTick() // the performance's watcher empties the quantities first
-  restoreLines(value.lines as SaleLine[])
+  restoreLines(value.lines as TillSaleLine[])
   admit.value = value.admit === true && admitOffered.value
   await passes.restore(value)
 }
@@ -364,7 +364,7 @@ function upgradeToPass() {
           />
           <BoxOfficeTillNaming
             v-for="row in naming"
-            :key="`holders-${keyOf(row)}`"
+            :key="`holders-${tillKey(row)}`"
             :row="row"
             :performance-id="performance.performanceId"
             :locked="locked"

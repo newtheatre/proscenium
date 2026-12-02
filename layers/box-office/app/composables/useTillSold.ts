@@ -3,19 +3,19 @@
 import type { Ref } from 'vue'
 import type { TillRefusal } from './useTillPasses'
 
-export interface Sold { orderId: string, reference: string, buyer: string | null, performance: { id: string, title: string, startsAt: number } | null, lines: { id: string, band: string | null, ticketType: string, amountMinor: number, admitted: boolean }[], passes: { name: string, priceName: string, code: string | null, holder: string | null }[] }
+export interface TillSoldOrder { orderId: string, reference: string, buyer: string | null, performance: { id: string, title: string, startsAt: number } | null, lines: { id: string, band: string | null, ticketType: string, amountMinor: number, admitted: boolean }[], passes: { name: string, priceName: string, code: string | null, holder: string | null }[] }
 
 /** `settled`: the till payment just taken that the panel sold something in, until the next customer. */
 export function useTillSold(settled: () => string | null | undefined) {
   const { $api } = useNuxtApp()
   const { toRefusal } = useRefusal()
-  const sold = ref<Sold[]>([])
+  const sold = ref<TillSoldOrder[]>([])
   const refusal: Ref<TillRefusal | null> = ref(null)
   const busy = ref<string | null>(null)
 
   async function load(intent: string) {
     try {
-      sold.value = (await $api<{ orders: Sold[] }>('/api/box-office/desk/sold', { query: { intent } })).orders
+      sold.value = (await $api<{ orders: TillSoldOrder[] }>('/api/box-office/desk/sold', { query: { intent } })).orders
     }
     catch (e) {
       refusal.value = toRefusal(e)
@@ -27,8 +27,8 @@ export function useTillSold(settled: () => string | null | undefined) {
     if (intent) void load(intent)
   }, { immediate: true })
 
-  const waitingIn = (o: Sold) => o.lines.filter(l => !l.admitted).length
-  async function admit(o: Sold) {
+  const waitingIn = (o: TillSoldOrder) => o.lines.filter(l => !l.admitted).length
+  async function admit(o: TillSoldOrder) {
     if (!o.performance) return
     busy.value = o.orderId
     refusal.value = null
