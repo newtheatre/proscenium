@@ -8,6 +8,7 @@ import { isEnabled } from './modules-store'
 import { useSetting } from './settings-store'
 import { nowMs } from './clock'
 import { first } from './database'
+import { accountScopeIds } from './accounts'
 import { parseDuration } from './duration'
 import { Refusal } from './refusal'
 import { currentContext } from './context-store'
@@ -107,6 +108,13 @@ async function ownerOf(record: Ref): Promise<string | null> {
   return row?.owner ?? null
 }
 
+/** Whether a record's owner is the actor, counting accounts merged into one person (onMerge 'alias' keeps old ids). */
+async function ownedBy(owner: string | null, accountId: string | undefined): Promise<boolean> {
+  if (!owner || !accountId) return false
+  if (owner === accountId) return true
+  return (await once(`accessScope:${accountId}`, () => accountScopeIds(accountId))).includes(owner)
+}
+
 const refuse = (code: string, reason: string, status: number, remedy?: string): Decision => ({ allowed: false, code, reason, status, remedy })
 
 /**
@@ -138,7 +146,7 @@ export async function can(actor: Actor, ability: AbilityName | 'signed-in', reco
   if (!(await isEnabled(module))) return refuse('core.module.off', `${module} is switched off.`, 404)
 
   const owner = record && decl.owner && decl.owner !== 'ignored' ? await ownerOf(record) : null
-  const isOwner = !!owner && owner === actor.accountId
+  const isOwner = await ownedBy(owner, actor.accountId)
   if (decl.owner === 'refuses' && isOwner && !(await ownRecordExempt(actor))) return refuse('core.access.own-record', 'You cannot do this to your own record.', 403, 'Ask someone else who has this permission.')
 
   let by: string | undefined

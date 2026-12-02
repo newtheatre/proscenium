@@ -1,8 +1,8 @@
 // Polls (rules F7 and F8): a find's shortlist of 2 to 6 slots sent to its people, who answer yes, if
 // need be or no per slot. Answers never change availability; only the organiser sees anyone else's.
 import { sql } from 'drizzle-orm'
-import { can, first, inAccountScope, newId, notSetAside, nowMs, refuse, theatreTimeZone, useDb, useSetting, type Actor, type UnitView } from '#kit'
-import { instantOfLocal, localDateOf, localParts } from '#kit/clock'
+import { first, inAccountScope, newId, notSetAside, nowMs, refuse, theatreTimeZone, useDb, useSetting, type Actor, type UnitView } from '#kit'
+import { instantOfLocal } from '#kit/clock'
 import { notify } from '#modules/core'
 import { SLOTS_MAX, SLOTS_MIN, worstBetween } from '../shared/find'
 import { addDays, clockOf, DAY_MINUTES } from '../shared/grid'
@@ -13,6 +13,8 @@ import { MUST_MAX, peopleOf } from './find'
 import { resolveDay } from './levels'
 import { owner, rowsOf } from './reading'
 import type { TargetSlot } from './points/target'
+import { organisedBy, organises } from './organiser'
+import { dayWords, localAt, slotWords } from './words'
 
 const MINUTE_MS = 60_000 // not-policy: a minute
 
@@ -25,9 +27,8 @@ interface FindRow { id: string, title: string, length_minutes: number, created_b
 export interface PollSlot { id: string, date: string, start: number, end: number }
 
 const local = async (ms: number) => {
-  const zone = await theatreTimeZone()
-  const p = localParts(ms, zone)
-  return { date: localDateOf(ms, zone), start: p.hour * 60 + p.minute } // not-policy: minutes in an hour
+  const at = localAt(ms, await theatreTimeZone())
+  return { date: at.date, start: at.minute }
 }
 
 async function slotsOf(findId: string, length: number): Promise<PollSlot[]> {
@@ -40,11 +41,7 @@ async function slotsOf(findId: string, length: number): Promise<PollSlot[]> {
 
 const words = (f: { id: string, title: string }, extra: Record<string, string> = {}) => ({ title: f.title, poll: f.id, ...extra })
 
-const whenOf = async (slot: PollSlot) => {
-  const locale = (await useSetting('core.locale.language') as string | null) ?? 'en-GB'
-  const day = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(Date.parse(`${slot.date}T12:00:00Z`))
-  return `${day}, ${clockOf(slot.start)} to ${clockOf(slot.end)}`
-}
+const whenOf = (slot: PollSlot) => slotWords(slot.date, slot.start, slot.end)
 
 /** Rows a merge set aside read as gone (part 2, "Merge"). */
 const peopleInUse = (rowid: string) => notSetAside('availability_find_people', rowid)
@@ -78,9 +75,7 @@ export async function sendPoll(unit: UnitView, viewer: Actor, input: PollInput):
   unit.insertSet(findSlots, starts.map(at => ({ findId: id, startsAt: at, endsAt: at + input.length * MINUTE_MS })))
   unit.audit({ action: 'create', record: ['availability.find', id], detail: { asked: ids.length, slots: starts.length } })
   const organiser = await first<{ name: string | null }>('SELECT name FROM core_accounts WHERE id = ?', viewer.accountId!)
-  const locale = (await useSetting('core.locale.language') as string | null) ?? 'en-GB'
-  const due = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(Date.parse(`${input.answersBy}T12:00:00Z`))
-  const variables = words({ id, title: input.title }, { organiser: organiser?.name ?? '', due })
+  const variables = words({ id, title: input.title }, { organiser: organiser?.name ?? '', due: await dayWords(input.answersBy) })
   const asked = ids.filter(a => a !== viewer.accountId)
   await notify(unit, 'availability.poll-asked', { to: asked.map(accountId => ({ accountId, variables, dedupeKey: `poll:${id}` })) })
   return { pollId: id, asked: asked.length }
@@ -90,12 +85,9 @@ async function requireFind(id: string): Promise<FindRow> {
   return await first<FindRow>('SELECT * FROM availability_finds WHERE id = ?', id) ?? refuse('availability.poll.not-found', 'There is no such poll.', { status: 404 })
 }
 
-const isOrganiser = async (f: FindRow, viewer: Actor) => f.created_by === viewer.accountId || (await can(viewer, 'availability.find.anyone')).allowed
-
 async function organised(id: string, actor: Actor): Promise<FindRow> {
   const f = await requireFind(id)
-  if (!await isOrganiser(f, actor)) refuse('availability.poll.not-yours', 'Only the person who sent it can do that.', { status: 403 })
-  return f
+  return organisedBy(f, f.created_by, actor, { code: 'availability.poll.not-yours', reason: 'Only the person who sent it can do that.' })
 }
 
 const isAsked = async (findId: string, accountId: string) =>
@@ -124,7 +116,7 @@ async function myLevels(accountId: string, slots: PollSlot[]): Promise<Record<st
 /** S8 for the organiser, S9 for a person asked; anyone else is told there is no such poll. */
 export async function pollView(id: string, viewer: Actor): Promise<PollView> {
   const f = await requireFind(id)
-  const organiser = await isOrganiser(f, viewer)
+  const organiser = await organises(f.created_by, viewer)
   const asked = await isAsked(id, viewer.accountId!)
   if (!organiser && !asked) refuse('availability.poll.not-found', 'There is no such poll.', { status: 404 })
   const slots = await slotsOf(id, f.length_minutes)

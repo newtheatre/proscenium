@@ -943,6 +943,7 @@
   "bar.tabs.staff.start": "Start someone's staff tab",
   "bar.tabs.staff.start-help": "For a person who may have a staff tab and has none open. It opens with this sale.",
   "bar.navigation.my-tab.label": "My bar tab",
+  "bar.navigation.my-tab-owed.label": "My bar tab",
   "bar.my-tab.owe": "I owe",
   "bar.my-tab.limit": "My limit",
   "bar.my-tab.since": "Open since",
