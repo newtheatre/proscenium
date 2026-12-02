@@ -77,6 +77,8 @@ export interface CollectInput extends Omit<IntentInput, 'channel' | 'sessionId'>
   extras?: ExtraInput[]
   /** The buyer's account, for the extras' context. */
   accountId?: string | null
+  /** The address a signed-out buyer typed, for the extras' context. */
+  guestEmail?: string | null
 }
 
 /**
@@ -84,9 +86,9 @@ export interface CollectInput extends Omit<IntentInput, 'channel' | 'sessionId'>
  * adds its own part after the owner's (FR-03); `amountMinor` is what the buyer pays in all.
  */
 export async function collect(unit: UnitView, input: CollectInput): Promise<{ intentId: string, partIds: string[], amountMinor: number }> {
-  const { extras, accountId, ...intent } = input
+  const { extras, accountId, guestEmail, ...intent } = input
   const owner = intent.parts[0]!
-  const context = { owner: owner.owner, amountMinor: owner.amountMinor, currency: intent.currency ?? await useSetting('core.locale.currency') as string, accountId: accountId ?? null }
+  const context = { owner: owner.owner, amountMinor: owner.amountMinor, currency: intent.currency ?? await useSetting('core.locale.currency') as string, accountId: accountId ?? null, guestEmail: guestEmail ?? null }
   const prepared = extras?.length ? await prepareExtras(unit, context, extras) : []
   const parts = [...intent.parts, ...prepared.map(p => p.part)]
   const made = await createIntent(unit, { ...intent, parts, channel: 'online' })
