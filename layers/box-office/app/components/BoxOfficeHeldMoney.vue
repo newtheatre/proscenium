@@ -1,7 +1,8 @@
 <!-- Ticket money still held for a cancelled performance (after-sale review L2): refund everyone still
-     booked, or keep it as ticket income. The figure shown is sent back, so a change in between refuses. -->
+     booked, or keep it as ticket income, offered only to someone who may close a finance period. The
+     figure shown is sent back, so a change in between refuses. -->
 <script setup lang="ts">
-interface Held { heldMinor: number, currency: string, bookings: number, cancelled: boolean }
+interface Held { heldMinor: number, currency: string, bookings: number, cancelled: boolean, mayKeep: boolean }
 
 const props = defineProps<{ performanceId: string }>()
 const { t } = useT()
@@ -51,7 +52,7 @@ async function settle(what: 'refund' | 'keep') {
       :description="data.bookings ? t('box-office.held.description', { count: data.bookings }) : t('box-office.held.description-none')"
       :actions="[
         ...(data.bookings ? [{ label: t('box-office.held.refund.button'), color: 'neutral' as const, variant: 'outline' as const, onClick: () => settle('refund') }] : []),
-        { label: t('box-office.held.keep.button'), color: 'neutral' as const, variant: 'outline' as const, onClick: () => settle('keep') },
+        ...(data.mayKeep ? [{ label: t('box-office.held.keep.button'), color: 'neutral' as const, variant: 'outline' as const, onClick: () => settle('keep') }] : []),
       ]"
     />
     <RefusalNotice :refusal="refusal" />

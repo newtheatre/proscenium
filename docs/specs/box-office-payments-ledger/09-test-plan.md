@@ -69,7 +69,7 @@ Named cases, filed under the tier that runs them, as Foundations asks. A **never
 | Name | Proves | Case |
 | --- | --- | --- |
 | `posting-balances-or-does-not-exist` | FIN-01 | A posting a penny out, with one entry, or in mixed currencies fails its batch and leaves no row |
-| `held-money-on-cancelled-listed` | L2 ruling | A cancelled performance whose paid bookings were kept is warned of at the period close; keeping moves its deferred money to ticket income, refunding cancels and refunds every booking, and either clears the warning; a stale figure refuses; a performance going ahead refuses both (`held-money.test.ts`) |
+| `held-money-on-cancelled-listed` | L2 ruling | A cancelled performance whose paid bookings were kept is warned of at the period close; a performance manager without `finance.period.close` is refused keeping it; keeping moves its deferred money to ticket income, refunding cancels and refunds every booking, each is audited with the amount, and either clears the warning; a stale figure refuses; a performance going ahead refuses both (`held-money.test.ts`) |
 | `ledger-is-append-only` | FIN-03 | UPDATE and DELETE on postings, entries, seals and period closes are refused |
 | `nothing-posts-twice` | FIN-01 | Replaying every job, webhook and settle batch of a scenario adds no posting |
 | `closed-period-refuses-postings` | FIN-02 | A posting into a closed period is refused by trigger; the service routes a late fact to the next open period with its true date |
