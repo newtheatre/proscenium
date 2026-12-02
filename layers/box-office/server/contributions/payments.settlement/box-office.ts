@@ -14,7 +14,7 @@ import { refundEntries, spread, tagged } from '../../cancel'
 import { confirmOrder } from '../../confirm'
 import { exchangeOrder, isExchangeRecord, releaseExchange, settleExchange } from '../../exchange'
 import { passPayers, passSalesMinor } from '../../pass-sales'
-import { liveLines, ORDER, type OrderRow } from '../../orders'
+import { liveLines, ORDER, say, type OrderRow } from '../../orders'
 import { deskReceiptLink } from '../../desk-receipts'
 import { codedLines } from '../../vat'
 import { feeEntries, feeLines } from '../../fees'
@@ -70,7 +70,7 @@ const handler = {
       unit.add(sql`UPDATE box_office_orders SET state = 'reserved', intent_id = NULL, session_id = NULL, admit_on_payment = 0, expires_at = NULL, updated_at = ${at} WHERE ${waiting}`)
       // Its performance was cancelled while the payment was open: cancelled as every other reservation was.
       for (const r of await all<{ performance_id: string }>(`SELECT DISTINCT l.performance_id ${CANCELLED_LINES}`, order.id))
-        unit.enqueue('box-office.cancel-order', { orderId: order.id, performanceId: r.performance_id, what: 'has been cancelled' })
+        unit.enqueue('box-office.cancel-order', { orderId: order.id, performanceId: r.performance_id, what: say('box-office.email.what.cancelled') })
       return
     }
     unit.add(sql`UPDATE box_office_claims SET state = 'released', released_at = ${at}, release_reason = 'payment_failed'
