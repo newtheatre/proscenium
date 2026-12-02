@@ -3,5 +3,5 @@ import { defineListener } from '#kit'
 import { performanceChanged } from '../change'
 
 export default defineListener(async (event, unit) => {
-  await performanceChanged(unit, (event.payload as { performanceId: string }).performanceId, 'has moved to a new time')
+  await performanceChanged(unit, (event.payload as { performanceId: string }).performanceId, { kind: 'reschedule', what: 'has moved to a new time' })
 })

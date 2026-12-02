@@ -41,6 +41,8 @@ export const performanceSales = defineTable('box_office_performance_sales', {
   paymentTiming: col.public(text('payment_timing', { enum: ['pay-now', 'reserve', 'buyer-chooses'] })),
   // What happens to tickets when the core cancels, reschedules or moves this performance (R-11).
   changeDecision: col.internal(text('change_decision', { enum: ['refund_all', 'offer_exchange', 'keep'] })),
+  // The change it was decided for: a later change of another kind asks again.
+  changeDecisionKind: col.internal(text('change_decision_kind', { enum: ['cancel', 'reschedule', 'move'] })),
   changeDecidedBy: col.account('change_decided_by', { role: 'actor', nullable: true }),
   changeDecidedAt: col.timestamp('change_decided_at'),
   createdAt: col.createdAt(),
@@ -59,6 +61,7 @@ export const performanceSales = defineTable('box_office_performance_sales', {
     check('box_office_performance_sales_hold', sql`${t.holdMinutes} IS NULL OR ${t.holdMinutes} > 0`),
     check('box_office_performance_sales_timing', sql`${t.paymentTiming} IS NULL OR ${t.paymentTiming} IN ('pay-now', 'reserve', 'buyer-chooses')`),
     check('box_office_performance_sales_decision', sql`${t.changeDecision} IS NULL OR ${t.changeDecision} IN ('refund_all', 'offer_exchange', 'keep')`),
+    check('box_office_performance_sales_decision_kind', sql`${t.changeDecisionKind} IS NULL OR ${t.changeDecisionKind} IN ('cancel', 'reschedule', 'move')`),
   ],
 })
 

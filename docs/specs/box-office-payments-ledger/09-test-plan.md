@@ -62,6 +62,7 @@ Named cases, filed under the tier that runs them, as Foundations asks. A **never
 | `refund-goes-back-the-way-it-came` | BO-50 | A card payment cannot be refunded as cash |
 | `cancel-is-all-or-nothing` | BO-50 | Cancelling releases claims, voids tickets, updates the total, writes the cancellation and requests the refund in one batch; a failure leaves all as it was |
 | `bulk-cancel-survives-one-failure` | BO-52 | 50 orders, the provider refuses one refund: 49 complete, 1 is listed, rerunning touches only that 1 |
+| `change-decision-holds-for-its-kind` | BO-52, BO-53 | Refund everyone is decided for a cancellation that is never made; a later reschedule asks again and carries out its own answer, and the decision is audited with who made it (`change.test.ts`) |
 | `exchange-never-loses-seats` | BO-54 | The target performance sells out mid-exchange: the buyer keeps the original seats |
 
 ### The ledger (integration)
