@@ -192,6 +192,8 @@ hand-built bordered list, no native date or time input, no date formatted by han
 - `'en-GB'` named in an `Intl` call or `locale="en-GB"` in a page or component: use `useDates()` or
   `useMoneyText()`, which follow `core.locale.language`;
 - `uqr` imported outside `QrCode`;
+- a coloured accent bar down the side of a card (a thick `border-s-*` or `border-l-*` in a colour): draw a
+  plain bordered card and say what matters in words or a badge;
 - `useSeoMeta` with a title in English rather than through `t()`;
 - an `EmptyState` whose `actions` slot is one plain button (label, icon, `to`, a click): pass `action`;
 - a `USeparator` followed by a heading: use `FieldGroup`;
