@@ -385,6 +385,25 @@ describe('BC-39: the company\'s contacts answer an offer', () => {
       expect((await ok('GET', `/api/budgets/awards/${awardId}`, undefined, manager)).award.claimedMinor).toBe(20_000)
     })
 
+    it.skipIf(keptOff('companies'))('keeps an award past its last day to claim open while a claim made in time is undecided, then closes it', async () => {
+      const { lineId, awardId } = await acceptedAward()
+      const { claimId, itemId } = await submitted(awardId, 12_000)
+      const sweptOn = async (ms: number) => {
+        setClock(ms)
+        await inContext(async () => {
+          const unit = createUnit()
+          await sweep(unit.view())
+          await unit.commit()
+        })
+        setClock(NOV_29)
+      }
+      await sweptOn(Date.UTC(2027, 3, 1, 12))
+      expect((await ok('GET', `/api/budgets/awards/${awardId}`, undefined, manager)).award.state).toBe('accepted')
+      expect((await approve(claimId, itemId, lineId, 12_000)).status).toBe(200)
+      await sweptOn(Date.UTC(2027, 3, 2, 12))
+      expect((await ok('GET', `/api/budgets/awards/${awardId}`, undefined, manager)).award.state).toBe('closed')
+    })
+
     it.skipIf(keptOff('companies'))('takes claims only against an accepted award paid against receipts', async () => {
       const { lineId } = await approvedBudget()
       const offered = (await ok('POST', '/api/budgets/awards', fields(lineId), manager)).awardId
@@ -421,5 +440,23 @@ describe('a company merge (Companies G5)', () => {
     await merged('cpm_awards', duplicate, company, true)
     expect(await companyOf(moved)).toBe(duplicate)
     expect(await companyOf(stays)).toBe(company)
+  })
+})
+
+describe('offering within budget (ruling 10, C3)', () => {
+  it.skipIf(keptOff('companies'))('refuses whoever looks after awards an offer that takes the line over, counting other offers, and lets the treasurer make it', async () => {
+    // Its own manager, made last so earlier tests never ask it to decide a claim, with its own rate limit.
+    setClock(NOV_29 + 5 * 60_000) // not-policy: past the earlier tests' rate-limit window
+    const own = await account('Oli Offers', MANAGE)
+    const offer = (id: string) => req('POST', `/api/budgets/awards/${id}/step`, { step: 'offer', note: null }, own)
+    const { lineId } = await approvedBudget()
+    const first = (await ok('POST', '/api/budgets/awards', fields(lineId, { amountMinor: 70_000 }), own)).awardId
+    expect((await offer(first)).status).toBe(200)
+    const second = (await ok('POST', '/api/budgets/awards', fields(lineId, { amountMinor: 40_000 }), own)).awardId
+    const refused = await offer(second)
+    expect(refused.body).toMatchObject({ code: 'budgets.award.over-budget', detail: { overMinor: '10000' } })
+    const byTreasurer = await req('POST', `/api/budgets/awards/${second}/step`, { step: 'offer', note: null }, treasurer)
+    expect(byTreasurer.status, JSON.stringify(byTreasurer.body)).toBe(200)
+    setClock(NOV_29)
   })
 })

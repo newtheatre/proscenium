@@ -3,8 +3,10 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import list from '../../server/api/core/modules/index.get'
 import putModule from '../../server/api/core/modules/[id].put'
+import { createUnit } from '#kit'
+import { setModuleEnabled } from '#kit/modules-store'
 import { resetRateLimits } from '#kit/ratelimit'
-import { call, person, rows, server, setModule } from '../../../../tests/integration/helpers'
+import { call, env, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
 
 const handle = server({
   'GET /api/core/modules': list,
@@ -74,5 +76,45 @@ describe('the Modules screen', () => {
     expect((await switchModule('cardco', { on: false })).status).toBe(200)
     expect(await switchModule('payments', { on: false }).then(r => r.json())).toMatchObject({ switched: ['payments'] })
     expect(await enabled('payments')).toBe(false)
+  })
+})
+
+describe('two switches at once (Foundations review 3.2 and 3.3)', () => {
+  const count = async (sql: string, id: string) => (await rows(sql, id)).length
+  const switchWhile = (id: string, on: boolean, meanwhile: () => Promise<void>) => inContext(async () => {
+    const unit = createUnit()
+    await setModuleEnabled(unit.view(), id, on)
+    await meanwhile()
+    await unit.commit()
+  })
+
+  it('refuses a switch on whose requirement went off after it was checked', async () => {
+    for (const id of ['finance', 'payments']) await setModule(id, true)
+    await setModule('cardco', false)
+    await expect(switchWhile('cardco', true, () => setModule('payments', false))).rejects.toMatchObject({ code: 'core.module.changed' })
+    expect(await enabled('cardco')).toBe(false)
+  })
+
+  it('refuses a switch off when a module that needs it came on after it was checked', async () => {
+    for (const id of ['finance', 'payments']) await setModule(id, true)
+    await setModule('cardco', false)
+    await expect(switchWhile('payments', false, () => setModule('cardco', true))).rejects.toMatchObject({ code: 'core.module.changed' })
+    expect(await enabled('payments')).toBe(true)
+    await setModule('cardco', false)
+  })
+
+  it('switches nothing, audits nothing and announces nothing when the module is already in that state', async () => {
+    await setModule('finance', true)
+    const audits = () => count("SELECT 1 FROM core_audit WHERE record_type = 'core.module' AND record_id = ?", 'finance')
+    const events = () => count("SELECT 1 FROM core_events WHERE name = 'core.module.enabled' AND json_extract(payload, '$.moduleId') = ?", 'finance')
+    const before = [await audits(), await events()]
+    expect(await switchModule('finance', { on: true }).then(r => r.json())).toMatchObject({ moduleId: 'finance', on: true, switched: [] })
+    expect([await audits(), await events()]).toEqual(before)
+  })
+
+  it('still records a switch off for a module nobody has switched yet, which maintenance mode reads as a choice', async () => {
+    await env.DB.prepare('DELETE FROM core_modules WHERE module_id = ?').bind('snacks').run()
+    expect(await switchModule('snacks', { on: false }).then(r => r.json())).toMatchObject({ switched: ['snacks'] })
+    expect(await rows('SELECT enabled FROM core_modules WHERE module_id = ?', 'snacks')).toEqual([{ enabled: 0 }])
   })
 })

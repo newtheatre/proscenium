@@ -236,6 +236,68 @@ describe('a member price', () => {
     expect((await api('POST', '/api/box-office/desk/holder', { performanceId: h.performanceId, ticketTypeId: type.id, code: card }, person(['box-office.order.sell']))).body).toMatchObject({ met: false, reason: expect.any(String) })
   })
 
+  /** One ticket reserved for `account`: an online basket, then reserved as the till would. */
+  async function reservedFor(h: House, typeId: string, account: string, actor?: ReturnType<typeof person>) {
+    const made = await buy(h, typeId, 1, actor)
+    expect(made.ok, JSON.stringify(made)).toBe(true)
+    const orderId = (made as { orderId: string }).orderId
+    await rows("UPDATE box_office_claims SET state = 'confirmed', expires_at = NULL WHERE hold_id IN (SELECT id FROM box_office_holds WHERE order_id = ?)", orderId)
+    await rows("UPDATE box_office_orders SET state = 'reserved', expires_at = NULL, account_id = ? WHERE id = ?", account, orderId)
+    const [line] = await rows<{ id: string }>("SELECT id FROM box_office_order_lines WHERE order_id = ? AND state = 'live'", orderId)
+    return { orderId, lineId: line!.id }
+  }
+  const exchanger = person(['box-office.order.exchange'])
+  const exchangeTo = (r: { orderId: string, lineId: string }, to: House, ticketTypeId: string, actor = exchanger) =>
+    req('POST', `/api/box-office/orders/${r.orderId}/exchange`, { performanceId: to.performanceId, lines: [{ lineId: r.lineId, bandId: to.bandId, ticketTypeId }] }, actor)
+  const held = (orderId: string) => rows("SELECT requirement_ref, requirement_account_id FROM box_office_order_lines WHERE order_id = ? AND state = 'live'", orderId)
+
+  it('keeps its holder when exchanged to another night, so it still counts there', async () => {
+    const { h, type } = await memberHouse()
+    const other = await house(20, { of: h })
+    const holder = await member()
+    const mine = await reservedFor(h, type.id, holder.accountId!, holder)
+    const moved = await exchangeTo(mine, other, type.id)
+    expect(moved.status, JSON.stringify(moved.body)).toBe(200)
+    expect(await held(mine.orderId)).toEqual([{ requirement_ref: 'membership:any', requirement_account_id: holder.accountId }])
+    expect(await buy(other, type.id, 1, holder)).toMatchObject({ ok: false, code: 'box-office.requirement.limit' })
+  })
+
+  it('will not be exchanged onto a night where its holder already has as many as they may', async () => {
+    const { h, type } = await memberHouse()
+    const other = await house(20, { of: h })
+    const holder = await member()
+    await reservedFor(other, type.id, holder.accountId!, holder)
+    const mine = await reservedFor(h, type.id, holder.accountId!, holder)
+    expect((await exchangeTo(mine, other, type.id)).body).toMatchObject({ code: 'box-office.requirement.limit' })
+    expect(await rows("SELECT performance_id FROM box_office_order_lines WHERE order_id = ? AND state = 'live'", mine.orderId)).toEqual([{ performance_id: h.performanceId }])
+  })
+
+  it('is checked as the desk checks it when staff exchange a ticket to it, and only someone who may check by hand overrides', async () => {
+    const { h, type } = await memberHouse()
+    const holder = await member()
+    const { accountId: stranger } = await inContext(async () => {
+      const unit = createUnit()
+      const made = await findOrCreateAccount(unit.view(), { address: `x${Math.random().toString(36).slice(2)}@example.org`, name: 'Not A Member', origin: 'guest' })
+      await unit.commit()
+      return made
+    })
+    // A member's full price ticket becomes a member ticket in their name, asked of Membership as at the desk.
+    const seller = person(['box-office.order.exchange', 'membership.card.check'])
+    const own = await reservedFor(h, h.fullId, holder.accountId!)
+    const swapped = await exchangeTo(own, h, type.id, seller)
+    expect(swapped.status, JSON.stringify(swapped.body)).toBe(200)
+    expect(await held(own.orderId)).toEqual([{ requirement_ref: 'membership:any', requirement_account_id: holder.accountId }])
+    // Not a member: refused, unless checked by hand, which is audited and leaves nothing to check at the door.
+    const theirs = await reservedFor(h, h.fullId, stranger)
+    expect((await exchangeTo(theirs, h, type.id, seller)).body).toMatchObject({ code: 'box-office.requirement.desk' })
+    expect(await held(theirs.orderId)).toEqual([{ requirement_ref: null, requirement_account_id: null }])
+    const supervisor = person(['box-office.order.exchange', 'membership.card.check', 'box-office.ticket-type.override-requirement'])
+    const overridden = await exchangeTo(theirs, h, type.id, supervisor)
+    expect(overridden.status, JSON.stringify(overridden.body)).toBe(200)
+    expect(await held(theirs.orderId)).toEqual([{ requirement_ref: null, requirement_account_id: stranger }])
+    expect(await rows("SELECT json_extract(detail, '$.holder') AS holder FROM core_audit WHERE ability = 'box-office.ticket-type.override-requirement' AND record_id = ?", h.performanceId)).toEqual([{ holder: stranger }])
+  })
+
   it('is withheld while Membership is off', async () => {
     const { h, type } = await memberHouse()
     const holder = await member()

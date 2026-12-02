@@ -40,6 +40,9 @@ export function addDays(date: string, days: number): string {
   return new Date(Date.parse(`${date}T12:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10) // not-policy: midday, clear of any zone's edge
 }
 
+/** Whole days from one YYYY-MM-DD date to another. */
+export const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000) // not-policy: a day
+
 /** The Monday of the week a date is in. */
 export const mondayOf = (date: string) => addDays(date, -((new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7)) // not-policy: weeks from Monday
 

@@ -1,7 +1,7 @@
 // Part 4's retention, run by the daily task: a subject's consent records once their subscription has
 // been over for consent.record-retention, and a finished campaign's recipients after recipient-retention.
 import { sql } from 'drizzle-orm'
-import { nowMs, useDb, type UnitView } from '#kit'
+import { inAccountScope, nowMs, useDb, type UnitView } from '#kit'
 import { retentionSeconds } from '#kit/retention'
 import { campaignRecipients, consentRecords } from './db/schema'
 
@@ -11,11 +11,11 @@ const CAMPAIGNS = 20 // not-policy: a sweep's batch of campaigns, each with many
 const before = async (table: unknown) => nowMs() - (await retentionSeconds(table))! * 1000 // not-policy: seconds to milliseconds
 
 // A subject's records on a list whose newest (the withdrawal or expiry) is older than the cut, with no
-// subscription still pending or running for them; the trigger refuses any row younger than a year.
+// subscription still pending or running for them or their merge's survivor; the trigger refuses any row younger than a year.
 const ENDED = (cut: number) => sql`SELECT r.list_id AS list_id, r.account_id AS account_id, r.email AS email
   FROM communications_consent_records r GROUP BY r.list_id, r.account_id, r.email
   HAVING max(r.created_at) < ${cut} AND NOT EXISTS (SELECT 1 FROM communications_subscriptions s
-    WHERE s.list_id = r.list_id AND s.state IN ('pending', 'subscribed') AND (s.account_id = r.account_id OR s.email = r.email))
+    WHERE s.list_id = r.list_id AND s.state IN ('pending', 'subscribed') AND (${inAccountScope('s.account_id', sql`r.account_id`)} OR s.email = r.email))
   LIMIT ${GROUPS}`
 
 export async function sweepConsentRecords(unit: UnitView): Promise<void> {

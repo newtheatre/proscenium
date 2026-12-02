@@ -6,7 +6,7 @@
 import { z } from 'zod'
 import { first, nowMs, refuse, type Actor, type UnitView } from '#kit'
 import { postEntries } from '#modules/finance'
-import { requestRefund } from '#modules/payments'
+import { intentStatus, requestRefund } from '#modules/payments'
 import { getCampaign } from './campaigns'
 import { getFund } from './funds'
 import { fundAccount } from './receipt'
@@ -21,23 +21,31 @@ export const correction = z.object({
 }).strict()
 export type Correction = z.infer<typeof correction>
 
-interface Gift { id: string, state: string, amountMinor: number, refundedMinor: number, currency: string, fundId: string, campaignId: string | null, productionId: string | null, partId: string | null }
+interface Gift { id: string, state: string, amountMinor: number, refundedMinor: number, currency: string, fundId: string, campaignId: string | null, productionId: string | null, partId: string | null, intentId: string | null }
 
 const NOT_RECEIVED = { code: 'fundraising.donation.not-received', reason: 'Only a received gift can be put right.' }
 
 export async function giftFor(id: string): Promise<Gift> {
   const gift = await first<Gift>(
     `SELECT id, state, amount_minor AS amountMinor, refunded_minor AS refundedMinor, currency, fund_id AS fundId, campaign_id AS campaignId,
-       production_id AS productionId, part_id AS partId FROM fundraising_donations WHERE id = ?`, id)
+       production_id AS productionId, part_id AS partId, intent_id AS intentId FROM fundraising_donations WHERE id = ?`, id)
   return gift ?? refuse('core.not-found', 'There is no gift with that reference.', { status: 404 }) // not-policy: HTTP status
+}
+
+/** The payment part that paid a gift: kept for an online gift, found on the sale for one at the till or checkout. */
+async function paidPart(gift: Gift): Promise<string | null> {
+  if (gift.partId || !gift.intentId) return gift.partId
+  const parts = (await intentStatus(gift.intentId))?.parts ?? []
+  return parts.find(p => p.owner.module === 'fundraising' && p.owner.record === gift.id)?.id ?? null
 }
 
 /** D6: asks Payments to refund some or all of what is left of an online gift. */
 export async function askRefund(unit: UnitView, actor: Actor, gift: Gift, amountMinor: number): Promise<{ refundId: string, state: 'requested' | 'approved' }> {
   if (gift.state !== 'received') refuse(NOT_RECEIVED.code, NOT_RECEIVED.reason, { status: 409 }) // not-policy: HTTP status
-  if (!gift.partId) refuse('fundraising.refund.not-paid-here', 'This gift was not paid through the site, so hand it back the way it came.', { status: 409 }) // not-policy: HTTP status
+  const partId = await paidPart(gift)
+  if (!partId) refuse('fundraising.refund.not-paid-here', 'This gift was not paid through the site, so hand it back the way it came.', { status: 409 }) // not-policy: HTTP status
   if (amountMinor > gift.amountMinor - gift.refundedMinor) refuse('fundraising.refund.too-much', 'That is more than is left of this gift.', { status: 422, fields: { amountMinor: 'fundraising.refund.too-much' } }) // not-policy: HTTP status
-  const asked = await requestRefund(unit, { partId: gift.partId!, amountMinor, requestedBy: actor.accountId ?? null })
+  const asked = await requestRefund(unit, { partId: partId!, amountMinor, requestedBy: actor.accountId ?? null })
   unit.audit({ action: 'state', record: ['fundraising.donation', gift.id], detail: { to: 'refund-requested', refundId: asked.refundId, amountMinor } })
   return asked
 }

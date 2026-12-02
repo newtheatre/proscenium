@@ -3,7 +3,8 @@
 // above the limit stored when it was asked for (judged on resolved accounts), and posts the owner's
 // own entries back. An unfulfilled payment is refunded in full by the system.
 import { beforeAll, describe, expect, it } from 'vitest'
-import { changeSetting, createUnit, newId, nowMs, setClock } from '#kit'
+import { advanceClock, changeSetting, createUnit, newId, nowMs, setClock } from '#kit'
+import { runJob } from '#kit/jobs'
 import { listTerms } from '#modules/core'
 import { collect, createIntent, attest, recordAnswer, requestRefund, approveRefund, declineRefund, openSession } from '../../server/services'
 import { answerRefund } from '../../server/refunds'
@@ -138,6 +139,16 @@ describe('own-refund-not-approved', () => {
     await setLimit(0)
   })
 
+  it('split-refund-over-the-limit: the requester cannot approve a piece under the limit', async () => {
+    await setLimit(500)
+    const paid = await paidInCash(450)
+    const asked = await commit(unit => requestRefund(unit.view(), { partId: paid.ticketsPart, amountMinor: 450, wholeMinor: 900, requestedBy: 'acc_carol' }))
+    expect(asked.state).toBe('requested')
+    await expect(commit(unit => approveRefund(unit.view(), asked.refundId, 'acc_carol'))).rejects.toMatchObject({ code: 'payments.refund.own' })
+    await expect(env.DB.prepare("UPDATE payments_refunds SET state = 'approved', approved_by = requested_by WHERE id = ?").bind(asked.refundId).run()).rejects.toThrow(/two_people|CHECK/)
+    await setLimit(0)
+  })
+
   it('compares resolved accounts: once A is merged into B, B cannot approve what A asked for', async () => {
     await setLimit(0)
     const a = newId('acc')
@@ -206,6 +217,27 @@ describe('refunds through a provider', () => {
     expect(await refundState(asked.refundId)).toBe('succeeded')
     expect(await entriesOf(`payments:refund:${asked.refundId}`)).toEqual([{ system_key: 'payments.card-clearing', amount_minor: -500 }, { system_key: 'tickets.income', amount_minor: 500 }])
     expect(await rows("SELECT name FROM core_events WHERE name = 'payments.refund.succeeded' AND payload LIKE ?", `%${asked.refundId}%`)).toHaveLength(1)
+  })
+
+  it('records a refund the provider made while the selling module is off, and posts its entries once the module is back', async () => {
+    world.refundAnswer = { state: 'succeeded', providerRef: 're_off' }
+    const paid = await paidByCard(1500)
+    const asked = await commit(unit => requestRefund(unit.view(), { partId: paid.ticketsPart, amountMinor: 400, requestedBy: 'acc_h' }))
+    await commit(unit => approveRefund(unit.view(), asked.refundId, 'acc_i'))
+    await setModule('tickets', false)
+    try {
+      expect((await deliver()).slice(0, 2)).toEqual(['done', 'deferred'])
+      expect(await refundState(asked.refundId)).toBe('succeeded')
+      expect(await entriesOf(`payments:refund:${asked.refundId}`)).toEqual([])
+    }
+    finally {
+      await setModule('tickets', true)
+    }
+    const [waiting] = await rows<{ id: string }>("SELECT id FROM core_jobs WHERE name = 'payments.settle-refund' AND state = 'queued' AND payload LIKE ?", `%${asked.refundId}%`)
+    advanceClock(86_400_000)
+    expect(await inContext(() => runJob(waiting!.id), { kind: 'job' })).toBe('done')
+    expect(await entriesOf(`payments:refund:${asked.refundId}`)).toEqual([{ system_key: 'payments.card-clearing', amount_minor: -400 }, { system_key: 'tickets.income', amount_minor: 400 }])
+    setClock(NOV_16)
   })
 
   it('refunds-never-exceed-payment: a failed refund gives its amount back', async () => {

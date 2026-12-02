@@ -216,7 +216,8 @@ app's words, and says what the server would say for the same value.
   message, and the server's, land on it.
 - **Show what the server refuses beside the field.** On a failed save,
   `form.value?.setErrors(fieldErrors(refusal))` (`useRefusal()`); `RefusalNotice` keeps the summary.
-  `PageForm` does all of this itself.
+  `PageForm` does all of this itself. A field's problem is a catalogue key or a sentence; anything
+  else (a bare code such as `invalid`, or a key with no message) shows the refusal's reason instead.
 - **Field errors always; a summary only on a long form.** Every problem shows beside its field. A
   form long enough to be a page adds a "Please check" summary at the top that links to each; a short
   form in a panel or a dialogue shows the field errors alone.
@@ -713,8 +714,11 @@ a layout, not a shell, and it has no navigation of its own.
   done offline. Copies older than a day are dropped. Writes go through `useLiveQueue(key, send)`:
   `add(item)` keeps the item on the device and `send(items)` is called with everything waiting when
   online, oldest first; a batch whose answer was lost is sent again unchanged, so give each item an
-  id the server recognises (the door's scans carry ids made on the device). The strip shows how many
-  writes are waiting on every queue. The door (`useOfflineDoor`) is the first user: it checks signed
+  id the server recognises (the door's scans carry ids made on the device). A batch the server
+  refuses for good (a 4xx other than 408 and 429) leaves the queue with its reason and stands under
+  the strip with a Dismiss (`useLiveRefused`), so later writes still go; a failure to reach the site
+  is tried again every 30 seconds. A write older than `core.idempotency.keep-for` is never sent and is
+  shown as refused (part 2). The strip shows how many writes are waiting on every queue. The door (`useOfflineDoor`) is the first user: it checks signed
   door codes against the public keys on the device. A screen without them still cannot send changes
   offline and should disable its writes rather than lose them. Pages are not cached for offline
   loading, so a screen must be open before the connection goes.

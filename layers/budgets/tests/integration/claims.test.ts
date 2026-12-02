@@ -23,6 +23,7 @@ import requestsPost from '../../server/api/budgets/requests/index.post'
 import requestApprove from '../../server/api/budgets/requests/[id]/approve.post'
 import expensesGet from '../../server/api/budgets/expenses.get'
 import approvalsGet from '../../server/api/budgets/approvals.get'
+import approvalsCount from '../../server/contributions/core.count/approvals'
 import claimsPost from '../../server/api/budgets/claims/index.post'
 import claimGet from '../../server/api/budgets/claims/[id].get'
 import claimPatch from '../../server/api/budgets/claims/[id].patch'
@@ -37,6 +38,7 @@ import returnPost from '../../server/api/budgets/claims/[id]/return.post'
 import declinePost from '../../server/api/budgets/claims/[id]/decline.post'
 import voidPost from '../../server/api/budgets/claims/[id]/void.post'
 import choicesGet from '../../server/api/budgets/claims/choices.get'
+import { takeNumber } from '../../server/claims'
 
 const handle = server({
   'POST /api/budgets/budgets': budgetsPost,
@@ -174,6 +176,16 @@ describe('making and submitting a claim (BC-19, BC-20)', () => {
     expect(numbers[1]).toBe(numbers[0]! + 1)
   })
 
+  it('refuses the later of two submissions that take a number at once as a number taken, not a changed claim', async () => {
+    const [one, two] = [createUnit(), createUnit()]
+    await inContext(async () => {
+      await takeNumber(one.view())
+      await takeNumber(two.view())
+      await one.commit()
+      await expect(two.commit()).rejects.toMatchObject({ code: 'budgets.claim.number-taken' })
+    })
+  })
+
   it('shows a claim only to its claimant and its approvers, and lists the person\'s own', async () => {
     const { lineId, holder } = await approvedBudget()
     const claimant = await member()
@@ -228,6 +240,27 @@ describe('approving (BC-21, BC-22; C1, C3, C5)', () => {
     expect((await req('POST', `/api/budgets/claims/${claimId}/approve`, { version: claim.version, items: decided }, holder)).body.code).toBe('budgets.claim.state')
   })
 
+  it('an item posts to its own category\'s account, or budgets.expenses when that category has none, never the line\'s', async () => {
+    await env.DB.prepare("INSERT INTO finance_accounts (id, code, name, kind, module, active, created_at, updated_at) VALUES ('lac_setcosts', '5010', 'Set costs', 'expense', 'budgets', 1, ?, ?)").bind(NOV_24, NOV_24).run()
+    await env.DB.prepare("INSERT INTO budgets_categories (id, slug, name, description, account_id, sort_order, created_at, updated_at) VALUES ('bct_scenery', 'scenery', 'Scenery', '', 'lac_setcosts', 99, ?, ?)").bind(NOV_24, NOV_24).run()
+    const { budgetId } = await ok('POST', '/api/budgets/budgets', { scope: 'general', name: `Budget ${++n}` }, manager)
+    const { lineId } = await ok('POST', `/api/budgets/budgets/${budgetId}/lines`, { name: 'Scenery', kind: 'expense', categoryId: 'bct_scenery', amountMinor: 10_000 }, manager)
+    await ok('POST', `/api/budgets/budgets/${budgetId}/propose`, {}, manager)
+    await ok('POST', `/api/budgets/budgets/${budgetId}/approve`, {}, treasurer)
+    const holder = await account(`Holder ${n}`)
+    await ok('POST', `/api/budgets/budgets/${budgetId}/holders`, { accountId: holder.accountId }, manager)
+    const travel = (await rows<{ id: string }>("SELECT id FROM budgets_categories WHERE slug = 'travel'"))[0]!.id
+    const { claimId, itemIds } = await claimWith(await member(), [item(lineId, 1_200), item(lineId, 300, { categoryId: travel, description: 'Taxi with the flats' })])
+    const { claim } = await view(claimId, holder)
+    await ok('POST', `/api/budgets/claims/${claimId}/approve`, { version: claim.version, items: whole(itemIds, lineId, [1_200, 300]) }, holder)
+
+    const entries = await rows<{ amount_minor: number, code: string }>(
+      `SELECT e.amount_minor, a.code FROM finance_entries e JOIN finance_accounts a ON a.id = e.account_id
+        WHERE e.posting_id = (SELECT expense_posting_id FROM budgets_claims WHERE id = ?) AND e.amount_minor > 0 ORDER BY e.amount_minor`, claimId)
+    const expenses = (await rows<{ code: string }>("SELECT code FROM finance_accounts WHERE system_key = 'budgets.expenses'"))[0]!.code
+    expect(entries).toEqual([{ amount_minor: 300, code: expenses }, { amount_minor: 1_200, code: '5010' }])
+  })
+
   it('never approves your own claim (C1), and refuses a stale view (C5)', async () => {
     const claimant = await member()
     const { lineId } = await approvedBudget(claimant)
@@ -258,6 +291,12 @@ describe('approving (BC-21, BC-22; C1, C3, C5)', () => {
     expect((await req('POST', `/api/budgets/claims/${claimId}/approve`, { version: claim.version, items: whole(itemIds, one.lineId, [400, 600]) }, one.holder)).body.code).toBe('budgets.claim.not-approver')
     expect((await ok('POST', `/api/budgets/claims/${claimId}/approve`, { version: claim.version, items: [{ id: itemIds[0], lineId: one.lineId, approvedMinor: 400 }] }, one.holder)).state).toBe('submitted')
     expect((await ok('GET', '/api/budgets/approvals', undefined, one.holder)).claims).toEqual([])
+    // The menu's count reads what waits without reviewing each claim, and agrees with the page.
+    for (const who of [one.holder, two.holder, treasurer]) {
+      const page = await ok('GET', '/api/budgets/approvals', undefined, who)
+      expect(await inContext(() => approvalsCount.value(who))).toBe(page.claims.length + page.requests.length)
+    }
+    expect(await inContext(() => approvalsCount.value(two.holder))).toBeGreaterThan(0)
     claim = (await view(claimId, two.holder)).claim
     expect((await ok('POST', `/api/budgets/claims/${claimId}/approve`, { version: claim.version, items: [{ id: itemIds[1], lineId: two.lineId, approvedMinor: 600 }] }, two.holder)).state).toBe('approved')
     expect((await view(claimId, two.holder)).claim.approvedMinor).toBe(1_000)
@@ -316,6 +355,23 @@ describe('a claim fulfils its request (BC-27), and the marks (BC-28)', () => {
     expect(await rows('SELECT state, fulfilled_minor FROM budgets_spending_requests WHERE id = ?', requestId)).toEqual([{ state: 'fulfilled', fulfilled_minor: 1_000 }])
   })
 
+  it('a voided claim gives back only what it fulfilled, so another claim on the request still counts', async () => {
+    const { lineId, holder } = await approvedBudget()
+    const claimant = await member()
+    const { requestId } = await ok('POST', '/api/budgets/requests', { lineId, amountMinor: 1_000, description: 'Timber' }, claimant)
+    await ok('POST', `/api/budgets/requests/${requestId}/approve`, {}, holder)
+    const approve = async (amount: number) => {
+      const { claimId, itemIds } = await claimWith(claimant, [item(lineId, amount)], { requestId })
+      await ok('POST', `/api/budgets/claims/${claimId}/approve`, { version: (await view(claimId, holder)).claim.version, items: whole(itemIds, lineId, [amount]) }, holder)
+      return claimId
+    }
+    await approve(300)
+    const big = await approve(1_500)
+    expect(await rows('SELECT state, fulfilled_minor FROM budgets_spending_requests WHERE id = ?', requestId)).toEqual([{ state: 'fulfilled', fulfilled_minor: 1_000 }])
+    await ok('POST', `/api/budgets/claims/${big}/void`, { version: (await view(big, treasurer)).claim.version, note: 'Wrong request' }, treasurer)
+    expect(await rows('SELECT state, fulfilled_minor FROM budgets_spending_requests WHERE id = ?', requestId)).toEqual([{ state: 'approved', fulfilled_minor: 300 }])
+  })
+
   it('counts a request\'s money once, so a claim spending it is not over budget', async () => {
     const { budgetId, lineId, holder } = await approvedBudget()
     const claimant = await member()
@@ -328,13 +384,22 @@ describe('a claim fulfils its request (BC-27), and the marks (BC-28)', () => {
     expect(await figures(budgetId, lineId)).toMatchObject({ committedMinor: 0, actualMinor: 6_000, remainingMinor: 4_000 })
   })
 
-  it('counts only what a request does not cover as pending', async () => {
+  it('counts only what a request does not cover as pending, shown beside Remaining rather than taken from it', async () => {
     const { budgetId, lineId, holder } = await approvedBudget()
     const claimant = await member()
     const { requestId } = await ok('POST', '/api/budgets/requests', { lineId, amountMinor: 3_000, description: 'Paint' }, claimant)
     await ok('POST', `/api/budgets/requests/${requestId}/approve`, {}, holder)
     await claimWith(claimant, [item(lineId, 5_000)], { requestId })
-    expect(await figures(budgetId, lineId)).toMatchObject({ committedMinor: 3_000, pendingMinor: 2_000, remainingMinor: 5_000 })
+    expect(await figures(budgetId, lineId)).toMatchObject({ committedMinor: 3_000, pendingMinor: 2_000, remainingMinor: 7_000 })
+    expect((await ok('GET', `/api/budgets/budgets/${budgetId}`, undefined, manager)).totals).toMatchObject({ committedMinor: 3_000, pendingMinor: 2_000, remainingMinor: 7_000 })
+  })
+
+  it('still counts other claims\' pending money when deciding whether approving goes over budget (C3)', async () => {
+    const { budgetId, lineId, holder } = await approvedBudget()
+    await claimWith(await member(), [item(lineId, 7_000)])
+    const { claimId } = await claimWith(await member(), [item(lineId, 4_000)])
+    expect(await figures(budgetId, lineId)).toMatchObject({ pendingMinor: 11_000, remainingMinor: 10_000, over: false })
+    expect((await view(claimId, holder)).review.overMinor).toBe(1_000)
   })
 
   it('marks old items late and a large claim with no request "not asked first"; neither is refused', async () => {

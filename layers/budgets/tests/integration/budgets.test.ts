@@ -138,9 +138,9 @@ beforeAll(async () => {
 })
 
 describe('categories (BC-03) and accounts (BC-04)', () => {
-  it('makes Budgets\' two accounts and seeds the preset categories once', async () => {
+  it('makes Budgets\' three accounts and seeds the preset categories once', async () => {
     const accounts = await rows<{ system_key: string, kind: string }>("SELECT system_key, kind FROM finance_accounts WHERE module = 'budgets' ORDER BY system_key")
-    expect(accounts).toEqual([{ system_key: 'budgets.claims-payable', kind: 'liability' }, { system_key: 'budgets.expenses', kind: 'expense' }])
+    expect(accounts).toEqual([{ system_key: 'budgets.claims-payable', kind: 'liability' }, { system_key: 'budgets.expenses', kind: 'expense' }, { system_key: 'budgets.paid-outside', kind: 'asset' }])
     await inContext(async () => {
       const unit = createUnit()
       await seed({ payload: { moduleId: 'budgets' } } as any, unit.view())
@@ -418,6 +418,25 @@ describe('holders (BC-14)', () => {
     expect((await view(budgetId)).holders).toEqual([])
     expect((await req('GET', `/api/budgets/budgets/${budgetId}`, undefined, holder)).status).toBe(403)
     expect((await req('DELETE', `/api/budgets/budgets/${budgetId}/holders/${holderId}`, undefined)).status).toBe(404)
+  })
+
+  it('holding ends at the committee year end unless the holder is named again', async () => {
+    const holderId = await account('Yan Yearend')
+    const holder = (at: number) => person([], { accountId: holderId, reassertedAt: at })
+    const { budgetId } = await approved()
+    await inContext(async () => {
+      const unit = createUnit()
+      await changeSetting(unit.view(), 'core.organisation.year-end', '07-31', { reason: 'test', confirm: true })
+      await unit.commit()
+    })
+    await ok('POST', `/api/budgets/budgets/${budgetId}/holders`, { accountId: holderId })
+    const AUG_2 = Date.UTC(2027, 7, 2, 12) // not-policy: a test's moment
+    setClock(AUG_2)
+    expect((await req('GET', `/api/budgets/budgets/${budgetId}`, undefined, holder(AUG_2))).status).toBe(403)
+    expect((await view(budgetId)).holders).toEqual([])
+    await ok('POST', `/api/budgets/budgets/${budgetId}/holders`, { accountId: holderId })
+    expect((await ok('GET', `/api/budgets/budgets/${budgetId}`, undefined, holder(AUG_2))).holds).toBe(true)
+    setClock(NOV_24)
   })
 
   it('an erased person stops holding any budget', async () => {

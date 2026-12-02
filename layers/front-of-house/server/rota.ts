@@ -240,6 +240,13 @@ export async function performanceCancelled(unit: UnitView, performanceId: string
   await cancel(unit, await liveShiftsOf(performanceId), { reason: null, by: null })
 }
 
+/** core.performance.scheduled, reinstated: the shifts its cancellation cancelled are drafts again, with nobody on them. */
+export function performanceReinstated(unit: UnitView, performanceId: string): void {
+  // A shift a manager cancelled has a reason; one cancelled with the performance has none.
+  unit.add({ sql: 'UPDATE front_of_house_shifts SET state = \'draft\', places_taken = 0, updated_at = ? WHERE performance_id = ? AND state = \'cancelled\' AND cancelled_reason IS NULL', params: [nowMs(), performanceId] })
+  unit.audit({ action: 'update', record: ['core.performance', performanceId], detail: { shiftsBackToDraft: true } })
+}
+
 /** core.performance.moved: the shifts take the new venue; people are told the new place. */
 export async function performanceMoved(unit: UnitView, performanceId: string, eventId: string): Promise<void> {
   const performance = await getPerformance(performanceId)

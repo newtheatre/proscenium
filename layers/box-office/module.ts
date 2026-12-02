@@ -222,6 +222,8 @@ export default defineModule({
     // Expires lapsed baskets no purchase cleaned up, gives back ended staff holds, then moves the waiting
     // list on: lapsed offers, the next offers, closed performances and old places.
     'box-office.sweep-holds': task({ every: '5m' }),
+    // Puts on sale each draft whose on-sale time has come and whose set-up is complete.
+    'box-office.open-sales': task({ every: '5m' }),
     // Moves ticket money from deferred to income once its performance has taken place. The one trigger for it.
     'box-office.recognise-income': task({ dailyAt: '04:10' }),
     // Releases reservations nobody has paid for, at the time the theatre set before the start.
@@ -245,6 +247,8 @@ export default defineModule({
       ability: 'box-office.report.view',
       order: 10,
     }],
+    // Setting up Box office (part 5): the ticket types it sells, and prices for them, which selling needs.
+    'core.setup-step': [{ id: 'box-office.ticket-types', file: 'ticket-types' }, { id: 'box-office.prices', file: 'prices' }],
     'core.measure': ['tickets-sold', 'tickets-comp', 'tickets-issued', 'admitted', 'orders', 'bookers', 'capacity', 'capacity-filled', 'gross', 'refunds', 'net', 'net-of-vat', 'headcount-in', 'walk-ups', 'passes-sold', 'pass-income', 'pass-entries'].map(file => ({ id: `box-office.${file}`, file })),
     // Links already sent by email keep working while maintenance mode closes the site: a booking's
     // tickets (and cancelling from them) and confirming a reservation.
