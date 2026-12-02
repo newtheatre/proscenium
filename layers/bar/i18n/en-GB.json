@@ -162,5 +162,9 @@
   "bar.records.sale": "Bar sales",
   "bar.ready-made.sales": "Bar sales",
   "bar.ready-made.sales.description": "Bar takings and items sold by category for last month; choose any other bar breakdown.",
-  "bar.report.written-off": "Floating tabs written off"
+  "bar.report.written-off": "Floating tabs written off",
+  "bar.setup-steps.first-product": "Add the bar's first product",
+  "bar.setup-steps.first-outlet": "Add a bar outlet",
+  "bar.setup-steps.price-lists": "Set up price lists",
+  "bar.setup-steps.sellers": "Give bar staff a role that can sell"
 }

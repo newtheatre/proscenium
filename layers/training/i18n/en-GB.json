@@ -943,5 +943,6 @@
   "training.ready-made.held-and-lapsing": "Training this year",
   "training.ready-made.held-and-lapsing.description": "Training completed, places on sessions and training lapsing, by course, over the committee year.",
   "training.ready-made.holders": "Who holds each competency",
-  "training.ready-made.holders.description": "How many people hold each competency today."
+  "training.ready-made.holders.description": "How many people hold each competency today.",
+  "training.setup-steps.first-course": "Add your first course"
 }

@@ -140,6 +140,7 @@ Nothing on an award is personal: it is between the theatre and a company. Who an
 | `total_minor` | money | not null, default 0 | internal | keep | Sum of items, kept in the same batch as each item change |
 | `approved_minor` | money | nullable | internal | keep | Set at approval: what is owed |
 | `paid_minor` | money | not null, default 0, at most `approved_minor` | internal | keep | Raised by Payments' disbursement handler |
+| `fulfilled_minor` | money | not null, default 0 | internal | keep | What its approval added to its request's fulfilled amount; a void takes back exactly this |
 | `pay_route` | text | one of bank-transfer, parent-body, cash, cheque | internal | keep | Defaulted from `budgets.claims.default-route`; the claimant may choose among those offered |
 | `declared_at` | timestamp | nullable | internal | keep | When the claimant confirmed the claim is true and for the theatre. Required to submit |
 | `submitted_at`, `decided_at` | timestamp | nullable | internal | keep |  |
