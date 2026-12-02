@@ -62,7 +62,7 @@ describe('a sale that totals zero (T-I15)', () => {
   it('is completed with no payment and no posting, and its stock moves', async () => {
     const made = await post('/api/bar/sales/free', basket([[s.water, 2]], 0))
     expect(made.status, JSON.stringify(made.body)).toBe(200)
-    expect(await rows('SELECT state, total_minor, intent_id, part_id, paid_at FROM bar_sales WHERE id = ?', made.body.saleId)).toEqual([{ state: 'paid', total_minor: 0, intent_id: null, part_id: null, paid_at: NOW }])
+    expect(await rows('SELECT state, total_minor, intent_id, part_id, paid_at, channel FROM bar_sales WHERE id = ?', made.body.saleId)).toEqual([{ state: 'paid', total_minor: 0, intent_id: null, part_id: null, paid_at: NOW, channel: 'till' }])
     expect(await rows('SELECT count(*) AS n FROM payments_intents WHERE id IN (SELECT intent_id FROM payments_intent_parts WHERE owner_record = ?)', made.body.saleId)).toEqual([{ n: 0 }])
     expect(await rows('SELECT quantity FROM bar_stock_movements WHERE stock_item_id = ? AND location_id = ?', s.cup, s.location)).toEqual([{ quantity: -2 }])
     expect(await rows("SELECT count(*) AS n FROM core_events WHERE name = 'bar.sale.paid' AND payload LIKE ?", `%${made.body.saleId}%`)).toEqual([{ n: 1 }])

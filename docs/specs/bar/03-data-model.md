@@ -220,7 +220,7 @@ Unique on (`opening_id`, `account_id`).
 | `currency` | currency | not null | internal | keep |  |
 | `intent_id` | text | nullable; a Payments intent id (`pay_`) | internal | keep | Set when payment starts. A sale paid through a bar tab has none: the tab holds the intent |
 | `part_id` | text | nullable; a Payments part id (`pip_`) | internal | keep | This sale's part of that intent |
-| `channel` | text | one of till, desk, self | internal | keep | desk when it came through `payments.desk-basket`; self when self-served |
+| `channel` | text | one of till, desk, self | internal | keep | where the sale was made, from its outlet: desk at the box office desk's outlet, till at a bar or kiosk, self when self-served. Rows written before 2 December 2026 say desk for any sale paid, parked or free at a bar |
 | `sold_by` | account (actor, alias) | not null | internal | keep | The seller; the tab's holder on a self-served sale |
 | `client_key` | text | not null, unique | internal | keep | Made on the device, so a repeated request creates one sale |
 | `paid_at`, `voided_at` | timestamp |  | internal | keep |  |
