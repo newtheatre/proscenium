@@ -250,6 +250,11 @@ Any module may import core's services without listing core: `import { notifyAddr
 - `attachFile(unit, fileId, { slot, ownerType, ownerId })` and `detachFile(unit, fileId)`. Declare
   where your records hold files as contributions to `core.file-slot`; uploads go to
   `POST /api/core/files?slot=<id>&owner=<record id>` and are checked and cleaned by a job.
+- `discardFiles(unit, { ownerType, owners: { sql, params?, except? }, slot?, id?, unattachedBefore? })`
+  removes, in one statement and with no restore period, the files of every owner `owners.sql`
+  selects (its parameters numbered from `?1`; with `except`, every owner it does not select). Use it
+  for erasure, retention sweeps and a draft's own uploads instead of writing `core_files`; it returns
+  the unit, so `.expect(n)` can guard a single file. The next files sweep takes the bytes.
 - `storeFile(unit, { slot, ownerType, ownerId, bytes, mediaType, title?, expiresAt? })` for a file
   your module makes itself, such as a download: it is ready and attached in your unit, with no
   upload check. The kit audits both the pending row it commits first and the attach in your unit. Its slot says `source: 'server'` (and only such a slot may accept `json`, `zip` or
