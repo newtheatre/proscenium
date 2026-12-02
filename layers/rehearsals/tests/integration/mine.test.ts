@@ -124,6 +124,7 @@ describe('the calendar feed (I-16; V4)', () => {
     const events = await inContext(() => feed.events(ann, at(0, 0), at(10, 0)))
     expect(events.map(e => [e.key, e.startsAt, e.endsAt, e.status])).toEqual([[kept, at(3, 20), at(3, 21), 'confirmed'], [dropped, at(4, 19), at(4, 22), 'cancelled']])
     expect(events[0]!.title).toMatch(/^Rehearsing \d+: /)
+    expect(events[0]!.location).toBe('The studio')
   })
 })
 
