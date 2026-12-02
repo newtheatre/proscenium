@@ -418,3 +418,10 @@ A documentation check found these names in parts 1 to 9 that the build does not 
 
 - **Daily task `invoicing.sweep-records`** (04:20). An invoice, credit note or bill out of draft whose finance year ended at least `invoicing.records.keep-for` ago has its party's name anonymised ("Former member"), its address and email cleared, and its PDF deleted, in one batch. A sales invoice's PDF is made again from the anonymised row if anyone opens it; a supplier's bill has no PDF after the sweep. Drafts are left to erasure, which deletes them. Nothing is swept while the theatre's time zone is unset.
 - **Erasure screen.** The reason `invoicing.erasure.legal-record` now has its staff and person wording.
+
+## As built: the invoices list (S1; 2 December 2026)
+
+- **List.** S1 is a `PageList` over `invoicing.invoices` (`shared/lists.ts`): views "Drafts and owed" (the default), "Settled" and "All"; filters state, production (a line's production, through `GET /api/invoicing/productions/lookup`) and the issue date; sorts by due date (the default, so drafts, which have none, come first) and by issue date; columns number, party, issued, due, total, outstanding and state. Credit notes are not listed, as before.
+- **Search.** Every word must be found in the number, the party's name or the reference; the route applies it, so there is no search index.
+- **Row menu.** Open, Send a reminder (or the invoice, if it never went), Record a payment, Make a credit note and Copy number, each only where the viewer may. A payment or credit note opens the invoice with its dialog up (`?then=payment` or `?then=credit`).
+- **Not built.** A party filter: search finds a party by name. Raised drafts' source tag is not shown in the list.
