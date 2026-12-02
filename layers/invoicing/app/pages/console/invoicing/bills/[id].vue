@@ -13,7 +13,8 @@ const { day } = useDates()
 const { confirm } = useConfirm()
 const text = useInvoiceText()
 const { data, status, error, refresh, bill, save, remove, attach, submit, approve, sendBack } = await useBill(id)
-const money = (minor: number) => text.money(minor, bill.value?.currency ?? 'GBP')
+const { currency: theatreCurrency } = await useMoney()
+const money = (minor: number) => text.money(minor, bill.value?.currency ?? theatreCurrency.value)
 const note = computed(() => bill.value?.kind === 'credit_note')
 const title = computed(() => {
   const b = bill.value

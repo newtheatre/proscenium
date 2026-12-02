@@ -294,7 +294,8 @@ describe('the VAT report (IE-41)', () => {
     await set('finance.tax.scheme', 'standard')
     const claim = (expectedVatMinor: number, actor = claimer) => json('POST', `/api/invoicing/vat/relief/${id}`, { expectedVatMinor }, actor)
     expect((await claim(2000, reader)).status).toBe(403)
-    expect((await claim(1999)).body.code).toBe('invoicing.vat.relief-differs')
+    const differs = await claim(1999)
+    expect(differs.body).toMatchObject({ code: 'invoicing.vat.relief-differs', reason: 'The relief shown was £19.99 but £20.00 is due.' })
     const before = (await report(day(), day())).inputMinor
     expect((await claim(2000)).status).toBe(200)
     expect(await listed()).toEqual([])
@@ -314,7 +315,7 @@ describe('health checks', () => {
     await env.DB.prepare('UPDATE invoicing_invoices SET allocated_minor = allocated_minor + 1 WHERE id = ?').bind(open!.id).run()
     const found = await inContext(() => ledgerAgrees.check())
     expect(found.state).toBe('failing')
-    expect(found.sentence).toContain('Debtors')
+    expect(found.sentence).toMatch(/^Debtors is £[\d,]+\.\d\d in the ledger but the invoices out outstanding come to £[\d,]+\.\d\d\.$/)
     await env.DB.prepare('UPDATE invoicing_invoices SET allocated_minor = allocated_minor - 1 WHERE id = ?').bind(open!.id).run()
   })
 
