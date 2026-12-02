@@ -442,3 +442,21 @@ describe('a company merge (Companies G5)', () => {
     expect(await companyOf(stays)).toBe(company)
   })
 })
+
+describe('offering within budget (ruling 10, C3)', () => {
+  it.skipIf(keptOff('companies'))('refuses whoever looks after awards an offer that takes the line over, counting other offers, and lets the treasurer make it', async () => {
+    // Its own manager, made last so earlier tests never ask it to decide a claim, with its own rate limit.
+    setClock(NOV_29 + 5 * 60_000) // not-policy: past the earlier tests' rate-limit window
+    const own = await account('Oli Offers', MANAGE)
+    const offer = (id: string) => req('POST', `/api/budgets/awards/${id}/step`, { step: 'offer', note: null }, own)
+    const { lineId } = await approvedBudget()
+    const first = (await ok('POST', '/api/budgets/awards', fields(lineId, { amountMinor: 70_000 }), own)).awardId
+    expect((await offer(first)).status).toBe(200)
+    const second = (await ok('POST', '/api/budgets/awards', fields(lineId, { amountMinor: 40_000 }), own)).awardId
+    const refused = await offer(second)
+    expect(refused.body).toMatchObject({ code: 'budgets.award.over-budget', detail: { overMinor: '10000' } })
+    const byTreasurer = await req('POST', `/api/budgets/awards/${second}/step`, { step: 'offer', note: null }, treasurer)
+    expect(byTreasurer.status, JSON.stringify(byTreasurer.body)).toBe(200)
+    setClock(NOV_29)
+  })
+})

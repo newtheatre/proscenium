@@ -100,7 +100,8 @@ Where the build departs from, or is narrower than, parts 1 to 11. The build is t
 - **Paying.** The claim waits on Expenses to pay under the company's name, paid by bank transfer; `payments.disbursement`'s payee for it is the company (`{ module: 'companies', id }`), whose bank details Payments holds. Paid in full, with all of the award claimed and no other claim against it open, the award closes.
 - **Voiding.** Voiding the claim (the treasurer, nothing paid) reverses its expense and gives its amount back to the award, which counts as committed again.
 - **Screens.** An award's page shows Claimed once accepted, and lists the claims against it with their numbers, amounts and states. A company's claim names the company as its claimant.
-- **Deviation.** The rule that an offer above C4's threshold needs a second person is not applied to awards yet, so a lump sum's claim takes no second approval.
+- **Offering within budget (ruling 10, C3).** Offering an award that would take its line over budget, counting what pending claims ask and the line's other offers still unanswered, is refused (`budgets.award.over-budget`, with `detail.overMinor`) unless the person offering holds `claim.approve-any`.
+- **Deviation.** The rule that an offer above C4's threshold needs a second person is not applied to awards yet, so a lump sum's claim takes no second approval. It needs who drafted the award, which `budgets_awards` does not record, so it waits for a migration slot.
 
 ## The company answers an offer: BC-39, part one (29 November 2026)
 
