@@ -1,6 +1,6 @@
 // The kit's money words: minor units in the theatre's language, in its currency unless told another.
 import { describe, expect, it } from 'vitest'
-import { changeSetting, createUnit, moneyFormatter, moneyInWords } from '#kit'
+import { changeSetting, createUnit, dayInLanguage, moneyFormatter, moneyInWords } from '#kit'
 import { inContext } from './helpers'
 
 describe('money in words', () => {
@@ -15,5 +15,11 @@ describe('money in words', () => {
     })
     const say = await inContext(() => moneyFormatter())
     expect([say(5), say(123456)]).toEqual(['€0.05', '€1,234.56'])
+  })
+})
+
+describe('a day in words', () => {
+  it('writes a local date in the theatre language, whatever the time zone', async () => {
+    expect(await inContext(() => dayInLanguage('2027-03-14'))).toBe('14 March 2027')
   })
 })

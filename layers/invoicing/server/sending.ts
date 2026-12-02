@@ -2,11 +2,10 @@
 // public invoice page without signing in. Only its hash is kept; the token itself is derived from the
 // invoice and the link's expiry, so every message sent while the link lasts carries the same one, and
 // a send after it lapses makes a new link and the old one dies.
-import { all, first, linkTokens, moneyInWords, newId, nowMs, refuse, siteUrl, theatreTimeZone, today, useSetting, type UnitView } from '#kit'
+import { all, dayInLanguage, first, linkTokens, moneyInWords, newId, nowMs, refuse, siteUrl, theatreTimeZone, today, useSetting, type UnitView } from '#kit'
 import { localParts, previousDate } from '#kit/clock'
 import { closuresBetween, notifyAddress } from '#modules/core'
 import { requireInvoice, type Invoice } from './invoices'
-import { formatDay } from './money'
 import { makePdf } from './document'
 
 export type SendStep = 'sent' | 'before-due' | 'overdue-1' | 'overdue-2' | 'manual'
@@ -36,7 +35,7 @@ export async function sendInvoice(unit: UnitView, invoice: Invoice, step: SendSt
     variables: {
       number: invoice.number!,
       amount: await moneyInWords(step === 'sent' ? invoice.totalMinor : outstanding, invoice.currency),
-      due: await formatDay(invoice.dueOn!),
+      due: await dayInLanguage(invoice.dueOn!),
       link: await siteUrl(`/invoice/${token}`),
     },
     dedupeKey: step === 'manual' ? `invoicing:${invoice.id}:manual:${newId('ivn')}` : `invoicing:${invoice.id}:${step}`,

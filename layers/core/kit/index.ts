@@ -37,7 +37,7 @@ export { credential, credentialEntry, credentialStatus, setCredential, clearCred
 export type { CredentialStatus } from './secrets'
 export { files, cache } from './stores'
 export { now, nowMs, setClock, advanceClock, SECOND } from './clock'
-export { today, localDate, theatreTimeZone, dayInWords, momentInWords, TIME_ZONE_REMEDY } from './dates'
+export { today, localDate, theatreTimeZone, dayInLanguage, dayInWords, momentInWords, TIME_ZONE_REMEDY } from './dates'
 export { moneyFormatter, moneyInWords } from './money'
 export { siteOrigin, siteUrl } from './origin'
 export { log } from './log'

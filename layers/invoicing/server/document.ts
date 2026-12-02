@@ -1,10 +1,9 @@
 // Making and keeping an issued invoice's PDF (rule I-16): built from the frozen row and its lines,
 // stored as a core file in the invoice's slot, and its id kept on the invoice. Safe to repeat: an
 // invoice that has its PDF is left alone.
-import { first, moneyInWords, nowMs, useSetting, wordsFrom, type UnitView } from '#kit'
+import { dayInLanguage, first, moneyInWords, nowMs, useSetting, wordsFrom, type UnitView } from '#kit'
 import { storeFile } from '#modules/core'
 import { linesOf, requireInvoice, type Invoice, type Line } from './invoices'
-import { formatDay } from './money'
 import { renderInvoicePdf, type PdfInvoice } from './pdf'
 import catalogue from '../i18n/en-GB/documents.json'
 
@@ -51,9 +50,9 @@ export async function documentOf(invoice: Invoice, lines: Line[]): Promise<PdfIn
     number: invoice.number!,
     against,
     vat,
-    issueOn: await formatDay(invoice.issueOn!),
-    dueOn: credit ? null : await formatDay(invoice.dueOn!),
-    suppliedOn: invoice.suppliedOn && invoice.suppliedOn !== invoice.issueOn ? await formatDay(invoice.suppliedOn) : null,
+    issueOn: await dayInLanguage(invoice.issueOn!),
+    dueOn: credit ? null : await dayInLanguage(invoice.dueOn!),
+    suppliedOn: invoice.suppliedOn && invoice.suppliedOn !== invoice.issueOn ? await dayInLanguage(invoice.suppliedOn) : null,
     reference: invoice.reference,
     seller: await sellerOf(invoice),
     party: { name: invoice.billToName, address: invoice.billToAddress, taxNumber: invoice.taxNumber },
