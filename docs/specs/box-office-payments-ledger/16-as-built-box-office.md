@@ -16,7 +16,7 @@ Written on 1 December 2026, from the build and the rulings made while it was bui
 - **Complimentary tickets.** `box-office.comps.needs-approval` (on by default) is not in part 7. When it is off, asking issues the tickets at once with `decided_by` empty, since the table forbids deciding one's own request.
 - **The door.** A ticket whose type needs a requirement is checked again at entry, as part 5 says. Staff may admit anyway with a reason from the vocabulary `box-office.override-reason`; the scan records `admitted_by_override`. A reservation not yet paid for shows a Not paid banner with what is owed, and nobody on it is admitted.
 - **Refunds after recognition.** A refund, or a fee kept, debits deferred ticket income only as far as that performance still has some deferred. The rest comes off ticket income, which the daily task has already recognised (`server/cancel.ts`), so deferred income never goes below nothing.
-- **Buyer cancellations** exist but are off by default (`box-office.cancellations.by-buyer`).
+- **Buyer cancellations** exist but are off by default (`box-office.cancellations.by-buyer`). A reservation can always be cancelled or reduced from its link. Both go through `cancelLines` (`server/cancel.ts`), as staff cancellations do, so the same rules hold: a companion ticket cannot stay on a booking without the ticket it accompanies.
 
 ## Names
 
