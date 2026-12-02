@@ -84,3 +84,15 @@ test.describe('staff with the lists', () => {
     await shot(page, 'list-phone')
   })
 })
+
+test.describe('someone who may only read the lists', () => {
+  const reader = { ...staff, accountId: `acc_reader${Date.now() % 1_000_000}`, name: 'Rae Reader', grants: [{ ability: 'communications.list.read', via: 'test' }] }
+  test.use(as(reader))
+
+  test('sees the lists with no New list button', async ({ page }) => {
+    await visit(page, '/console/communications/lists')
+    await expect(page.getByRole('heading', { level: 1, name: 'Lists' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'New list' })).toHaveCount(0)
+    await noViolations(page)
+  })
+})
