@@ -1,100 +1,105 @@
 <!-- Bills (IE-19, IE-20, wireframe S3). An approver opens on "Waiting for my approval", which never
-     holds a bill they logged (rule I-10); "All bills" lists drafts, then those waiting, then approved
-     ones by due date, with paid ones below a divider. -->
+     holds a bill they logged (rule I-10); otherwise drafts, those waiting and approved ones by due
+     date. Search finds a number or supplier; each row has a menu. -->
 <script setup lang="ts">
+import type { DropdownMenuItem } from '@nuxt/ui'
+import { billsList } from '../../../../../shared/lists'
 import type { BillState } from '../../../../composables/useBill'
 
-interface Row { id: string, kind: 'invoice' | 'credit_note', number: string | null, supplier: string, issueOn: string | null, dueOn: string | null, totalMinor: number, allocatedMinor: number, state: BillState, currency: string, mine: boolean, mayApprove: boolean }
+definePageMeta({ layout: 'console' })
+
+interface Row { id: string, kind: 'invoice' | 'credit_note', number: string | null, supplier: string, issueOn: string | null, dueOn: string | null, totalMinor: number, allocatedMinor: number, state: BillState, currency: string, canPay: boolean }
 type Tone = 'neutral' | 'info' | 'success' | 'warning'
 
+const ROUTE = '/api/invoicing/bills'
+const TONES: Record<BillState, Tone> = { draft: 'neutral', submitted: 'warning', open: 'info', closed: 'success' }
 const { t } = useT()
 const { day } = useDates()
+const route = useRoute()
 const text = useInvoiceText()
-const { data, status, error, refresh } = await useAPI<{ bills: Row[], canLog: boolean, canApprove: boolean }>('/api/invoicing/bills', { key: 'invoicing:bills' })
-const view = ref<'waiting' | 'all'>('all')
-watch(() => data.value?.canApprove, (approver) => { if (approver) view.value = 'waiting' }, { immediate: true })
-const views = computed(() => [
-  { value: 'waiting', label: t('invoicing.screens.bills.waiting') },
-  { value: 'all', label: t('invoicing.screens.bills.all') },
-])
-const rows = computed(() => (data.value?.bills ?? []).filter(b => view.value === 'all' || b.mayApprove))
-const current = computed(() => rows.value.filter(b => b.state !== 'closed'))
-const paid = computed(() => rows.value.filter(b => b.state === 'closed'))
-const TONES: Record<BillState, Tone> = { draft: 'neutral', submitted: 'warning', open: 'info', closed: 'success' }
+const toast = useToast()
+const answer = useNuxtData<{ canLog?: boolean, canApprove?: boolean }>(`core:list:${ROUTE}`)
+const approver = computed(() => !!answer.data.value?.canApprove)
+// An approver opens on what waits for them, once, unless the address already names a view.
+watch(approver, (yes) => {
+  if (yes && !route.query.view) void navigateTo({ query: { ...route.query, view: 'waiting' } }, { replace: true })
+}, { immediate: true })
+
+const list = computed(() => ({
+  ...billsList,
+  filters: {
+    state: { ...billsList.filters.state, label: t('invoicing.screens.list.column.state'), options: billsList.filters.state.options.map(o => ({ value: o.value, label: t(`invoicing.screens.bills.states.${o.value}`) })) },
+    waiting: { ...billsList.filters.waiting, label: t('invoicing.screens.bills.waiting') },
+    production: { ...billsList.filters.production, label: t('invoicing.screens.list.filter.production') },
+    issued: { ...billsList.filters.issued, label: t('invoicing.screens.list.column.dated'), presets: billsList.filters.issued.presets!.map(p => ({ value: p.value, label: t(`invoicing.screens.list.issued.${p.value}`) })) },
+  },
+  sorts: { due: { ...billsList.sorts.due, label: t('invoicing.screens.list.column.due') }, issued: { ...billsList.sorts.issued, label: t('invoicing.screens.list.column.dated') } },
+  columns: Object.fromEntries(Object.entries(billsList.columns).map(([key, c]) => [key, { ...c, label: t(`invoicing.screens.list.column.${key === 'issued' ? 'dated' : key}`) }])),
+  views: Object.fromEntries(Object.entries(billsList.views).filter(([key]) => key !== 'waiting' || approver.value).map(([key, v]) => [key, { ...v, label: t(`invoicing.screens.bills.view.${key}`) }])),
+}))
 
 const name = (b: Row) => b.kind === 'credit_note'
   ? t('invoicing.screens.supplier-credit.numbered', { number: b.number ?? '', name: b.supplier })
   : b.number ? t('invoicing.screens.bills.numbered', { number: b.number, name: b.supplier }) : b.supplier
-const iconOf = (b: Row) => b.kind === 'credit_note' ? 'i-lucide-receipt' : 'i-lucide-file-input'
-const describe = (b: Row) => [
-  text.money(b.totalMinor, b.currency),
-  b.dueOn && b.state === 'open' ? t('invoicing.screens.invoices.due', { date: day(b.dueOn) }) : null,
-  b.issueOn && b.state !== 'open' ? day(b.issueOn) : null,
-].filter(Boolean).join(' · ')
+async function copy(b: Row) {
+  await navigator.clipboard.writeText(b.number ?? '')
+  toast.add({ title: t('invoicing.screens.list.copied', { number: b.number ?? '' }), color: 'success' })
+}
+const rowActions = (b: Row): DropdownMenuItem[] => [
+  { label: t('invoicing.screens.list.open'), icon: 'i-lucide-arrow-right', to: `/console/invoicing/bills/${b.id}` },
+  ...(b.canPay ? [{ label: t('invoicing.screens.bill.pay'), icon: 'i-lucide-banknote', to: `/console/invoicing/bills/${b.id}?then=payment` }] : []),
+  ...(b.number ? [{ label: t('invoicing.screens.list.copy'), icon: 'i-lucide-copy', onSelect: () => { void copy(b) } }] : []),
+]
 </script>
 
 <template>
-  <PageFrame :title="t('invoicing.navigation.bills.label')">
+  <PageList
+    :title="t('invoicing.navigation.bills.label')"
+    :route="ROUTE"
+    :list="list"
+    :row-label="name"
+    :row-to="(b: Row) => `/console/invoicing/bills/${b.id}`"
+    :row-actions="rowActions"
+    :empty="{ title: t('invoicing.screens.bills.empty'), description: t('invoicing.screens.bills.empty-help'), icon: 'i-lucide-file-input' }"
+  >
     <template #primary>
-      <PageActions :actions="data?.canLog ? [{ label: t('invoicing.screens.bills.new'), icon: 'i-lucide-plus', to: '/console/invoicing/bills/new' }] : []" />
+      <PageActions :actions="answer.data.value?.canLog ? [{ label: t('invoicing.screens.bills.new'), icon: 'i-lucide-plus', to: '/console/invoicing/bills/new' }] : []" />
     </template>
-    <DataBoundary
-      :data="data"
-      :status="status"
-      :error="error"
-      @retry="refresh()"
-    >
-      <div class="space-y-4">
-        <UTabs
-          v-if="data?.canApprove"
-          v-model="view"
-          :items="views"
-          :content="false"
-          variant="link"
+    <template #card-description="{ row }">
+      <span class="inline-flex flex-wrap items-center gap-2">
+        <StatusBadge
+          :tone="TONES[(row as Row).state]"
+          :label="t(`invoicing.screens.bills.states.${(row as Row).state}`)"
         />
-        <EmptyState
-          v-if="!rows.length"
-          icon="i-lucide-file-input"
-          :title="t(view === 'waiting' ? 'invoicing.screens.bills.none-waiting' : 'invoicing.screens.bills.empty')"
-          :description="view === 'waiting' ? undefined : t('invoicing.screens.bills.empty-help')"
-        />
-        <template v-else>
-          <RecordList
-            v-if="current.length"
-            :label="t('invoicing.navigation.bills.label')"
-          >
-            <RecordListItem
-              v-for="b in current"
-              :key="b.id"
-              :to="`/console/invoicing/bills/${b.id}`"
-              :icon="iconOf(b)"
-              :name="name(b)"
-              :description="describe(b)"
-            >
-              <StatusBadge
-                :tone="TONES[b.state]"
-                :label="t(`invoicing.screens.bills.states.${b.state}`)"
-              />
-            </RecordListItem>
-          </RecordList>
-          <CollapsibleDivider
-            :label="t('invoicing.screens.bills.paid')"
-            :count="paid.length"
-          >
-            <RecordList :label="t('invoicing.screens.bills.paid')">
-              <RecordListItem
-                v-for="b in paid"
-                :key="b.id"
-                :to="`/console/invoicing/bills/${b.id}`"
-                :icon="iconOf(b)"
-                :name="name(b)"
-                :description="describe(b)"
-                muted
-              />
-            </RecordList>
-          </CollapsibleDivider>
-        </template>
-      </div>
-    </DataBoundary>
-  </PageFrame>
+        <span>{{ text.money((row as Row).totalMinor, (row as Row).currency) }}</span>
+      </span>
+    </template>
+    <template #cell-number="{ row }">
+      <span :class="(row as Row).number ? 'font-mono' : 'text-muted'">{{ (row as Row).number ?? t('invoicing.screens.bills.states.draft') }}</span>
+    </template>
+    <template #cell-supplier="{ row }">
+      {{ (row as Row).supplier }}
+    </template>
+    <template #cell-issued="{ row }">
+      {{ (row as Row).issueOn ? day((row as Row).issueOn!) : '' }}
+    </template>
+    <template #cell-due="{ row }">
+      {{ (row as Row).dueOn ? day((row as Row).dueOn!) : '' }}
+    </template>
+    <template #cell-total="{ row }">
+      <span class="tabular-nums">{{ text.money((row as Row).totalMinor, (row as Row).currency) }}</span>
+    </template>
+    <template #cell-owed="{ row }">
+      <span
+        v-if="(row as Row).state === 'open'"
+        class="tabular-nums"
+      >{{ text.money((row as Row).totalMinor - (row as Row).allocatedMinor, (row as Row).currency) }}</span>
+    </template>
+    <template #cell-state="{ row }">
+      <StatusBadge
+        :tone="TONES[(row as Row).state]"
+        :label="t(`invoicing.screens.bills.states.${(row as Row).state}`)"
+      />
+    </template>
+  </PageList>
 </template>
