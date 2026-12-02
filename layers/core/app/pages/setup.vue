@@ -7,7 +7,7 @@ import { catalogueLabel } from '../../shared/choices'
 
 const { t } = useT()
 useSeoMeta({ title: () => t('core.setup.title') })
-interface SetupState { needed: boolean, timeZones?: string[], countries?: string[] }
+interface SetupState { needed: boolean, codeSet?: boolean, timeZones?: string[], countries?: string[] }
 // Once the theatre is set up there is nothing here: decided before the page is made.
 definePageMeta({
   middleware: async () => {
@@ -18,13 +18,13 @@ definePageMeta({
 const { data: setup } = await useAPI<SetupState>('/api/core/setup', { key: 'core:setup' })
 
 const step = ref<'owner' | 'theatre'>('owner')
-const owner = reactive({ name: '', address: '' })
+const owner = reactive({ setupCode: '', name: '', address: '' })
 const theatre = reactive({ name: '', timeZone: '', country: '', contactEmail: '' })
 const codes = ref<string[] | null>(null)
 const refusal = ref<Refusal | null>(null)
 const busy = ref(false)
 // What each step checks, shown beside each field.
-const ownerSchema = z.object({ name: z.string().trim().min(1).max(120), address: z.email().max(254) }) // not-policy: the column's own lengths
+const ownerSchema = z.object({ setupCode: z.string().trim().min(1, t('core.setup.setup-code-needed')).max(200), name: z.string().trim().min(1).max(120), address: z.email().max(254) }) // not-policy: the column's own lengths
 const theatreSchema = z.object({
   name: z.string().trim().min(1, t('core.setup.theatre-name-needed')).max(80), // not-policy: core.site.name's own length
   timeZone: z.string().min(1, t('core.setup.time-zone-needed')),
@@ -101,8 +101,16 @@ const description = computed(() => {
     :description="description"
   >
     <RefusalNotice :refusal="refusal" />
+    <UAlert
+      v-if="setup?.needed && setup.codeSet === false"
+      color="warning"
+      variant="subtle"
+      icon="i-lucide-key-round"
+      :title="t('core.setup.no-code-title')"
+      :description="t('core.setup.no-code-body')"
+    />
     <UForm
-      v-if="!codes && step === 'owner'"
+      v-else-if="!codes && step === 'owner'"
       ref="ownerForm"
       :schema="ownerSchema"
       :state="owner"
@@ -110,6 +118,17 @@ const description = computed(() => {
       novalidate
       @submit="toTheatre"
     >
+      <UFormField
+        :label="t('core.setup.setup-code')"
+        name="setupCode"
+        :help="t('core.setup.setup-code-help')"
+      >
+        <UInput
+          v-model="owner.setupCode"
+          type="password"
+          autocomplete="off"
+        />
+      </UFormField>
       <UFormField
         :label="t('core.setup.owner-name')"
         name="name"

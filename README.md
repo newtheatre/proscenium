@@ -26,6 +26,15 @@ bun run preview    # the built Worker under wrangler: real queues and the cron t
 | `bun run db:generate -- --name <what>` | Writes a migration after a table changes |
 | `bun run verify` | All of the above |
 
+## Setting up a new site
+
+Deploy the fork to Cloudflare (the Deploy to Cloudflare button, or Workers Builds from your branch).
+The button asks for the two secrets every site needs, `CORE_ENCRYPTION_KEY` and `CORE_SESSION_KEY`
+(long random strings, kept in your password manager). Then add a third Worker secret,
+`CORE_SETUP_CODE`, with any phrase you choose, open the site's `/setup`, type the phrase and make the
+first Owner. Until it is set, `/setup` says where to set it and does nothing else. The code is read
+only until an Owner exists, so you may delete it afterwards. Locally, put all three in `.dev.vars`.
+
 How modules, routes, the unit of work, jobs and settings fit together is in
 [docs/kit/README.md](docs/kit/README.md).
 

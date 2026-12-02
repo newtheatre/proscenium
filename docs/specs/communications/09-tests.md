@@ -36,10 +36,11 @@ A case or proof marked "later" belongs to the release that adds mailings, or to 
 | signup-is-silent | The sign-up route returns the same body and timing class for a new, a subscribed and an unsubscribed address |
 | signup-one-unit | Pending subscription, consent record and notification commit together or not at all, and no account is created |
 | confirm-once | A confirm token passes the guard once; on a second use the guard fails and nothing is written |
-| confirm-expiry | The daily task deletes an expired pending row and writes an expired record |
+| confirm-expiry | The daily task deletes a pending row one further confirm window after its link ran out and writes an expired record; until then "Send me a new link" still sends one that works |
 | consent-append-only | Update and delete on consent records fail by trigger; the erasure update alone succeeds |
 | every-move-records | Each subscription move leaves exactly one consent record |
 | get-never-unsubscribes | A GET of the manage link changes nothing |
+| list-unarchive | An archived list is unarchived once, with an audit entry, and can be joined again; a list that is not archived is refused |
 | one-click-post (later) | A POST with only the token unsubscribes and needs no cookie |
 | unsubscribe-beats-tranche (later) | Someone who leaves after the snapshot and before their tranche is excluded with reason left-list |
 | topic-off-excludes (later) | A person with the topic off is excluded at snapshot; core would also suppress the delivery |
@@ -47,24 +48,26 @@ A case or proof marked "later" belongs to the release that adds mailings, or to 
 | tranche-idempotent | Running the same tranche job twice creates each notification once |
 | start-claimed-once | Two runs of the start task cannot both start a campaign: the guard passes for the first and fails for the second |
 | dead-tranche-requeued | A tranche whose job died is re-queued by the sweep and finishes |
+| cancel-during-hand-over | A cancel that commits after a hand-over has read its tranche and before it commits stops that tranche: nothing in it is sent, and the campaign shows none handed and all excluded as cancelled |
 | pause-and-cancel (later) | Pause stops new tranches; cancel excludes all pending; a tranche in flight completes |
 | results-outlive-log | Final counts are on the campaign after core's deliveries are purged |
 | unreachable-counted | An unreachable account is excluded and counted, and no address is revealed. A person subscribed both by account and by a verified address is sent one copy |
 | side-never-crossed | A campaign on one side cannot name a list or a source of the other side |
 | notice-needs-flag | A source without `notices: true` cannot receive a notice |
-| notice-two-abilities | A notice needs this module's ability and the source's own |
+| notice-two-abilities | A notice needs this module's ability and the source's own, asked again of whoever changes, tests or schedules it, so someone holding only this module's ability cannot use another person's draft |
 | staff-cannot-resubscribe | The service refuses to move an audience subscription from unsubscribed to subscribed for a staff actor |
 | read-is-audited | Loading subscribers or recipients writes a read audit entry naming the list |
 | scoped-grant | A grant on one list shows that list's subscribers and campaigns and no other |
 | erasure | Subscriptions gone, account cleared from records and recipients, counts unchanged |
 | merge | The handler step settles every shared list by the unit rules before the move, setting the other row aside with one merge consent record per list, so the move never meets the unique rule; a merge with the step left out fails on that rule; running either stage twice changes nothing more; every other account column is left as an alias and is still found through the account scope. Undone: each set-aside row returns to its account, an unsubscribe carried across or made since stands on both, no consent record is removed, the count of what stood is returned, and a second undo changes nothing. A set-aside row is deleted once the undo window has closed |
+| consent-retention | A subject's consent records go once their subscription has been over for `communications.consent.record-retention`; those of a merged-away account stay while the survivor's subscription on that list runs |
 | download | The export contributor returns the person's subscriptions and consent history |
 | import-keeps-unsubscribes (later) | An imported address already unsubscribed stays unsubscribed |
 | checkout-consent-once (later) | The record contribution returns statements only, subscribes once for an order, and a throw fails the checkout |
 | module-off | No campaign starts, routes answer not found, data remains |
 | source-module-off | A campaign using a missing source fails the content checks and stays in draft |
 | events-carry-no-person | No announced payload holds an address, a name or free text; the subscription event is internal |
-| export-carries-evidence | An exported file holds, for each subscribed row and no other, the address, the source, the date, the wording version and the manage link, and the export writes a read audit entry |
+| export-carries-evidence | An exported file holds, for each subscribed row and no other, the address, the source, the date, the wording version (a merged-away account's, on the survivor's row) and the manage link, and the export writes a read audit entry |
 
 ## End to end
 

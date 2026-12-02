@@ -17,7 +17,7 @@ const as = (actor: object) => ({ extraHTTPHeaders: { 'x-test-actor': JSON.string
 const stamp = Date.now() % 17_576
 const letters = (n: number) => [Math.floor(n / 676), Math.floor(n / 26) % 26, n % 26].map(i => String.fromCharCode(65 + i)).join('')
 const write = async (api: APIRequestContext, path: string, data: object) => {
-  const response = await api.post(path, { data, headers: { 'idempotency-key': `e2e-${path}-${stamp}-${JSON.stringify(data).length}` } })
+  const response = await api.post(path, { data, headers: { 'idempotency-key': crypto.randomUUID() } })
   expect(response.ok(), await response.text()).toBe(true)
   return response.json()
 }

@@ -111,4 +111,16 @@ describe('the export (COM-26)', () => {
     expect(lines).toHaveLength(2)
     expect(lines[1]).toMatch(new RegExp(`^${kept},signup,\\d{4}-\\d{2}-\\d{2},1,https?://[^,]+/mailing/manage/csub_`))
   })
+
+  it('shows the wording version a merged-away account agreed to on the survivor\'s row', async () => {
+    const listId = await list()
+    const address = `survivor${++n}@example.org`
+    const [survivor, merged] = [await account('Sue Survivor', address), await account('Sue Merged', `merged${n}@example.org`)]
+    await req('POST', `/api/communications/lists/${listId}/subscribers`, { accountId: merged, statement: 'Asked in person' })
+    await rows('UPDATE core_accounts SET merged_into_id = ? WHERE id = ?', survivor, merged)
+    await rows('UPDATE communications_subscriptions SET account_id = ? WHERE list_id = ? AND account_id = ?', survivor, listId, merged)
+    const lines = (await req('GET', `/api/communications/lists/${listId}/subscribers/export`)).text.trim().split(/\r?\n/)
+    expect(lines).toHaveLength(2)
+    expect(lines[1]).toMatch(new RegExp(`^${address},staff,\\d{4}-\\d{2}-\\d{2},1,`))
+  })
 })
