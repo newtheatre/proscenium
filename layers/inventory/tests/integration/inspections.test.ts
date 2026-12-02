@@ -138,6 +138,16 @@ describe('corrections (INV-32; N9, I-31)', () => {
     expect(code(await record(itemId, { kindId, result: 'pass', supersedesId: wrong }))).toBe('inventory.inspection.superseded')
   })
 
+  it('correcting a fail with a pass closes the fault the fail opened, and brings the item back (lane B\'s review, I4)', async () => {
+    const { itemId, kindId } = await testItem()
+    const wrong = ok(await record(itemId, { kindId, result: 'fail' })).inspectionId
+    const right = ok(await record(itemId, { kindId, result: 'pass', supersedesId: wrong }))
+    expect(right).toMatchObject({ restored: true, stillOut: [] })
+    expect(await rows('SELECT state, resolution FROM inventory_faults WHERE inspection_id = ?', wrong)).toEqual([{ state: 'repaired', resolution: 'Result corrected.' }])
+    expect(await itemState(itemId)).toEqual({ state: 'active', out_of_service_reason: null })
+    expect((await events(itemId)).map(e => e.kind)).toContain('fault-closed')
+  })
+
   it('correcting an older result leaves the due on the newer one', async () => {
     const { itemId, kindId } = await testItem()
     const older = ok(await record(itemId, { kindId, result: 'pass', doneOn: '2026-01-10' })).inspectionId
