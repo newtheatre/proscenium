@@ -223,8 +223,8 @@ export const attemptEvents = defineTable('payments_attempt_events', {
   extra: t => [index('payments_attempt_events_attempt').on(t.attemptId, t.at)],
 })
 
-// How a failed refund was paid outside the provider; validated at the write path, not by a check.
-export const REFUND_PAID_BY = ['cash', 'bank-transfer', 'cheque'] as const
+// How a failed refund was paid outside the provider: a disbursement's methods, validated at the write path.
+export const REFUND_PAID_BY = ['bank-transfer', 'cheque', 'petty-cash', 'parent-body'] as const
 
 export const refunds = defineTable('payments_refunds', {
   id: col.id(),
