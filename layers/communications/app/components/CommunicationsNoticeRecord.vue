@@ -52,14 +52,25 @@ const tabs = computed(() => [
   { id: 'results', label: t('communications.record.tabs.results') },
 ])
 
-// While it is going out the page follows it; it stops once the notice has gone or been cancelled.
+// While it is going out the page follows it, and a scheduled one from just before it is due (U5); it
+// stops once the notice has gone or been cancelled. A wait longer than a timer holds is waited in parts.
 const FOLLOW_MS = 5000 // not-policy: how often a notice going out is read again
+const LONGEST_WAIT_MS = 2 ** 31 - 1
 let timer: ReturnType<typeof setInterval> | undefined
-watch(() => c.value.state, (state) => {
+let waiting: ReturnType<typeof setTimeout> | undefined
+function follow() {
   clearInterval(timer)
-  if (['scheduled', 'preparing', 'sending'].includes(state)) timer = setInterval(() => emit('changed'), FOLLOW_MS)
-}, { immediate: true })
-onBeforeUnmount(() => clearInterval(timer))
+  clearTimeout(waiting)
+  const after = import.meta.client ? followAfter(c.value.state, c.value.scheduledFor ?? null, Date.now()) : null
+  if (after === null) return
+  if (after === 0) timer = setInterval(() => emit('changed'), FOLLOW_MS)
+  else waiting = setTimeout(follow, Math.min(after, LONGEST_WAIT_MS))
+}
+watch(() => [c.value.state, c.value.scheduledFor], follow, { immediate: true })
+onBeforeUnmount(() => {
+  clearInterval(timer)
+  clearTimeout(waiting)
+})
 </script>
 
 <template>

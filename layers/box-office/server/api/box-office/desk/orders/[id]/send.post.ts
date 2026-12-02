@@ -3,7 +3,7 @@
 import { z } from 'zod'
 import { getRouterParam } from 'h3'
 import { defineRoute } from '#kit'
-import { sendDeskTickets } from '../../../../../desk'
+import { sendDeskTickets } from '../../../../../desk-receipts'
 import { fromRequest } from '../../../../../links'
 
 export default defineRoute({

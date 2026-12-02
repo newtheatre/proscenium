@@ -17,22 +17,10 @@ const names = computed(() => new Map(props.page.bands.flatMap(b => b.types.map((
   const only = props.page.bands.length === 1 && !type.unmet && b.types.filter(x => !x.unmet).length === 1
   return [`${b.bandId} ${type.ticketTypeId}`, only ? '' : props.page.bands.length > 1 ? `${b.name}, ${type.name}` : type.name]
 }))))
-// Each line at its price before any promo code, which then has a line of its own above the total.
-const lines = computed(() => {
-  const grouped = new Map<string, { label: string, count: number, amountMinor: number }>()
-  for (const l of props.basket.lines) {
-    const key = `${l.bandId} ${l.ticketTypeId}`
-    // A pass's entry goes by the pass's name, with the kind of space when it is a wheelchair space (BO-64).
-    const kind = names.value.get(key)
-    const row = grouped.get(l.pass ? `pass ${l.pass} ${key}` : key) ?? { label: l.pass ? (kind ? `${l.pass}, ${kind}` : l.pass) : kind ?? '', count: 0, amountMinor: 0 }
-    row.count++
-    row.amountMinor += props.basket.promo && !l.pass ? (l.listMinor ?? l.amountMinor) : l.amountMinor
-    grouped.set(l.pass ? `pass ${l.pass} ${key}` : key, row)
-  }
-  // A pass paid for with this booking: bought here, or an earlier one still owed.
-  const sales = (props.basket.passSales ?? []).map(s => ({ label: t(s.fresh ? 'box-office.basket.pass-sale' : 'box-office.basket.pass-owed', { name: s.name, price: s.priceName }), count: 1, amountMinor: s.amountMinor }))
-  return [...sales, ...grouped.values()]
-})
+// Each line at its price before any promo code, which then has a line of its own above the total; a
+// pass paid for with this booking (bought here, or an earlier one still owed) comes first.
+const lines = computed(() => checkoutLines(props.basket, names.value, props.basket.passSales ?? [], s =>
+  t(s.fresh ? 'box-office.basket.pass-sale' : 'box-office.basket.pass-owed', { name: s.name, price: s.priceName })))
 // An amount, or Free when there is nothing to pay.
 const amount = (minor: number) => (minor === 0 ? t('box-office.basket.free') : money(minor, props.basket.currency))
 </script>
@@ -60,7 +48,7 @@ const amount = (minor: number) => (minor === 0 ? t('box-office.basket.free') : m
     <ul class="divide-y divide-default">
       <li
         v-for="line in lines"
-        :key="line.label"
+        :key="line.key"
         class="flex justify-between py-2"
       >
         <span>{{ ticketsLine(t, line.count, line.label) }}</span>
