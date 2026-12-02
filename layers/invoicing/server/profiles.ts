@@ -182,7 +182,7 @@ export async function setCode(unit: UnitView, input: { profileId: string, accoun
 }
 
 /** Payments' money accounts: what the tender column calls money and the total line adds up. */
-export async function moneyAccounts() {
+async function moneyAccounts() {
   return (await ledgerAccounts()).filter(a => isMoney(a))
 }
 

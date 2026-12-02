@@ -34,7 +34,7 @@ export const draftLine = z.object({
   productionId: z.string().min(1).nullable().optional(),
 }).strict()
 
-export const draftParty = z.discriminatedUnion('kind', [
+const draftParty = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('account'), accountId: z.string().min(1) }).strict(),
   z.object({ kind: z.literal('company'), companyId: z.string().min(1) }).strict(),
   z.object({ kind: z.literal('one-off') }).strict(),
