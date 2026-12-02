@@ -621,7 +621,10 @@ other than the UK.
 `externalCall(name, { reference, call })` records the attempt, makes the call with an idempotency
 key, then records the outcome and applies it through the module's `outcome` handler. A call that
 throws or times out leaves the attempt with no outcome; the `reconcile` handler asks the provider
-later. Nothing is shown as done before its outcome commits.
+later. Nothing is shown as done before its outcome commits. Each "unknown" from `reconcile` is
+recorded, and the attempts asked least recently go first, so a few that never settle hold up no
+others. Declare `call({ giveUpAfter: '1d' })` to have an attempt still unknown after that long settled
+as failed, with `data.reason` `'gave-up'`; without it, reconciling never gives up.
 
 ## Realtime
 
