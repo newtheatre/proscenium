@@ -122,6 +122,8 @@ export default defineModule({
     'payments.handle-webhook': job({ payload: z.object({ webhookEventId: z.string() }), retries: 8 }),
     // Asks the provider to send one approved refund, with its idempotency key. Retried while pending.
     'payments.send-refund': job({ payload: z.object({ refundId: z.string() }), retries: 8 }),
+    // A succeeded refund's entries, deferring while the module that sold it is switched off.
+    'payments.settle-refund': job({ payload: z.object({ refundId: z.string() }) }),
     // The receipts of a till sale once it is paid, each person's in a unit of its own. Retried for any not sent.
     'payments.till-receipts': job({ payload: z.object({ intentId: z.string() }), retries: 5 }),
   },
