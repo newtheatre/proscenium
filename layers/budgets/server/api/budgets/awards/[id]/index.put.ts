@@ -8,7 +8,7 @@ export default defineRoute({
   record: event => ['budgets.award', getRouterParam(event, 'id')],
   rateLimit: 'write',
   input: awardFields,
-}, async (_event, { input, record, unit }) => {
-  await updateAward(unit.view(), await requireAward(record!.id), input)
+}, async (_event, { actor, input, record, unit }) => {
+  await updateAward(unit.view(), actor, await requireAward(record!.id), input)
   return { awardId: record!.id }
 })
