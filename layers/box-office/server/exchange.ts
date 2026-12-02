@@ -12,6 +12,7 @@ import { defaultTaxCode, postEntries } from '#modules/finance'
 import type { OwnerEntry, Part } from '#modules/payments'
 import { keptFee, spread, tagged, takenBackNet } from './cancel'
 import { coded, codedLines } from './vat'
+import { holderLimits, holdersFor, type Held, type Holders } from './exchange-holders'
 import { claimSeats, releaseHold } from './capacity'
 import { hashOf, randomToken } from './codes'
 import { cancellations, orderLines } from './db/schema'
@@ -133,6 +134,7 @@ function claimsFor(moves: Move[], byPool: Map<string, string[]>): string[] {
 /** Exchanges tickets at once: the same price or less, or any price on a reservation not yet paid for. */
 export async function exchangeLines(unit: UnitView, orderId: string, input: ExchangeInput): Promise<Exchanged> {
   const { order, chosen, moves } = await check(orderId, input)
+  const holders = await holdersFor(order, moves, input.performanceId, { by: input.by })
   const paid = order.state === 'confirmed'
   const oldMinor = chosen.reduce((sum, l) => sum + l.amount_minor, 0)
   const newMinor = moves.reduce((sum, m) => sum + m.priceMinor, 0)
@@ -150,7 +152,7 @@ export async function exchangeLines(unit: UnitView, orderId: string, input: Exch
   const requests = requestsFor(moves)
   const claims = await claimSeats(unit, { holdId: hold.id, requests, state: 'confirmed', expiresAt: null })
   const claimed = claimsFor(moves, new Map(requests.map((r, i) => [r.poolId, claims[i]!])))
-  return makeExchange(unit, { order, chosen, moves, claimed, input, refund, extraMinor: 0, fee: { minor: feeMinor, paidOnTop: false } })
+  return makeExchange(unit, { order, chosen, moves, claimed, input, holders, refund, extraMinor: 0, fee: { minor: feeMinor, paidOnTop: false } })
 }
 
 /**
@@ -158,8 +160,9 @@ export async function exchangeLines(unit: UnitView, orderId: string, input: Exch
  * tickets, the order's total changes and the old price moves, still deferred, to the new
  * performance. What is paid on top (`extraMinor`) is credited by the payment that brought it.
  */
-async function makeExchange(unit: UnitView, x: { order: OrderRow, chosen: LineRow[], moves: Move[], claimed: string[], input: ExchangeInput, refund: OrderRefund | null, extraMinor: number, fee: { minor: number, paidOnTop: boolean } }): Promise<Exchanged> {
-  const { order, chosen, moves, claimed, input, refund } = x
+async function makeExchange(unit: UnitView, x: { order: OrderRow, chosen: LineRow[], moves: Move[], claimed: string[], input: ExchangeInput, holders: Holders, refund: OrderRefund | null, extraMinor: number, fee: { minor: number, paidOnTop: boolean } }): Promise<Exchanged> {
+  const { order, chosen, moves, claimed, input, refund, holders } = x
+  const limits = await holderLimits(input.performanceId, moves, holders.held, input.by)
   const paid = order.state === 'confirmed'
   const oldMinor = chosen.reduce((sum, l) => sum + l.amount_minor, 0)
   const newMinor = moves.reduce((sum, m) => sum + m.priceMinor, 0)
@@ -177,11 +180,13 @@ async function makeExchange(unit: UnitView, x: { order: OrderRow, chosen: LineRo
     unit.add(sql`UPDATE box_office_tickets SET state = 'void', void_reason = 'exchanged', updated_at = ${at}
       WHERE state = 'valid' AND admitted_at IS NULL AND order_line_id IN (SELECT value FROM json_each(${ids}))`).expect(chosen.length, CHANGED)
   }
-  const held = await heldBy(chosen)
+  // Counted once the old lines have gone, so a ticket moving within a night is not counted twice.
+  holders.entitled?.guard(unit)
+  limits(unit)
   const newIds = unit.insertSet(orderLines, moves.map((m, i) => ({
     orderId: order.id, kind: 'ticket', performanceId: input.performanceId, bandId: m.bandId, ticketTypeId: m.ticketTypeId, claimId: claimed[i],
     priceId: m.priceId, listMinor: m.priceMinor, discountMinor: 0, amountMinor: m.priceMinor, passRedemptionId: passEntries.get(m.line.id) ?? null, replacesLineId: m.line.id, state: 'live',
-    ...(m.ticketTypeId === m.line.ticket_type_id ? held.get(m.line.id) ?? UNHELD : UNHELD),
+    ...holders.held[i]!,
   })))
   unit.expect(chosen.length)
   // The message carries a new link to the booking, where the new tickets are; it replaces the old one.
@@ -236,15 +241,6 @@ async function makeExchange(unit: UnitView, x: { order: OrderRow, chosen: LineRo
   return { orderId: order.id, cancellationId: cancellationId!, totalMinor, refund, doorCodes, token, feeMinor: x.fee.minor }
 }
 
-const UNHELD = { requirementRef: null, requirementAccountId: null, requirementEvidenceId: null }
-
-/** Who each line's ticket type was met by, kept on its new line while the type is kept, so the door and the holder's limit still see it. */
-async function heldBy(lines: LineRow[]): Promise<Map<string, Record<keyof typeof UNHELD, string | null>>> {
-  const rows = await all<{ id: string, requirement_ref: string | null, requirement_account_id: string | null, requirement_evidence_id: string | null }>(
-    'SELECT id, requirement_ref, requirement_account_id, requirement_evidence_id FROM box_office_order_lines WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(lines.map(l => l.id)))
-  return new Map(rows.map(r => [r.id, { requirementRef: r.requirement_ref, requirementAccountId: r.requirement_account_id, requirementEvidenceId: r.requirement_evidence_id }]))
-}
-
 async function typeNames(ids: string[]): Promise<Map<string, string>> {
   const rows = await all<{ id: string, name: string }>('SELECT id, name FROM box_office_ticket_types WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify([...new Set(ids)]))
   return new Map(rows.map(r => [r.id, r.name]))
@@ -296,14 +292,21 @@ export async function prepareExchange(unit: UnitView, orderId: string, input: Ex
   if (differenceMinor <= 0) refuse('box-office.exchange.nothing-to-pay', 'These tickets cost no more, so there is no difference to take.', { status: 409, remedy: 'Exchange them from the booking\'s page.' })
   if (differenceMinor !== input.expectedDifferenceMinor)
     refuse('box-office.exchange.price-changed', `The difference to pay is now ${await sayMoney(differenceMinor, order.currency)}, not ${await sayMoney(input.expectedDifferenceMinor, order.currency)}.`, { status: 409, remedy: 'Choose the tickets again to see what is due.' })
+  // Decided now, by the seller; the payment settling makes the exchange as decided. A move within a night is counted when it is made.
+  const asker = by === order.account_id ? null : by // exact-account: the order's own account asked, so it is the buyer's own
+  const holders = await holdersFor(order, moves, input.performanceId, { by: asker })
+  const away = moves.flatMap((m, i) => m.line.performance_id === input.performanceId ? [] : [i])
+  const limits = await holderLimits(input.performanceId, away.map(i => moves[i]!), away.map(i => holders.held[i]!), asker)
   const at = nowMs()
   const holdId = newId('hold')
   const exchangeId = newId('exch')
   unit.add(sql`INSERT INTO box_office_holds (id, kind, order_id, held_by, created_at, updated_at) VALUES (${holdId}, 'payment', ${order.id}, ${by}, ${at}, ${at})`)
   const expiresAt = at + (input.holdFor ?? TILL_HOLD)
+  holders.entitled?.guard(unit)
+  limits(unit)
   await claimSeats(unit, { holdId, requests: requestsFor(moves), expiresAt })
   // band_id, ticket_type_id and price_minor keep the first line's, for an exchange read before moves were kept.
-  const kept = JSON.stringify(moves.map(m => ({ lineId: m.line.id, bandId: m.bandId, ticketTypeId: m.ticketTypeId, priceId: m.priceId, priceMinor: m.priceMinor })))
+  const kept = JSON.stringify(moves.map((m, i) => ({ lineId: m.line.id, bandId: m.bandId, ticketTypeId: m.ticketTypeId, priceId: m.priceId, priceMinor: m.priceMinor, requirement: holders.held[i] })))
   unit.add(sql`INSERT INTO box_office_exchanges (id, order_id, line_ids, performance_id, band_id, ticket_type_id, price_minor, moves, difference_minor, hold_id, state, by, created_at, updated_at)
     VALUES (${exchangeId}, ${order.id}, ${JSON.stringify(chosen.map(l => l.id))}, ${input.performanceId}, ${moves[0]!.bandId}, ${moves[0]!.ticketTypeId}, ${moves[0]!.priceMinor}, ${kept}, ${differenceMinor}, ${holdId}, 'awaiting_payment', ${by}, ${at}, ${at})`)
   return { exchangeId, differenceMinor, expiresAt }
@@ -322,6 +325,7 @@ export async function settleExchange(unit: UnitView, part: Part): Promise<OwnerE
   const kept = movesOf(exchange)
   const input: ExchangeInput = { performanceId: exchange.performance_id, lines: kept.map(({ lineId, bandId, ticketTypeId }) => ({ lineId, bandId, ticketTypeId })), by: exchange.by }
   const { order, chosen, moves } = await check(exchange.order_id, input, { heldPrices: new Map(kept.map(m => [m.lineId, { priceId: m.priceId ?? null, priceMinor: m.priceMinor }])) })
+  const holders = await holdersFor(order, moves, input.performanceId, { by: input.by, stored: moves.map(m => kept.find(k => k.lineId === m.line.id)?.requirement) })
   // Staff never exchange their own booking, so one asked for by its own account is the buyer's, with any fee on top.
   if (exchange.by === order.account_id) input.by = null // exact-account: the order's own account asked
   const feeMinor = exchange.difference_minor - (moves.reduce((sum, m) => sum + m.priceMinor, 0) - chosen.reduce((sum, l) => sum + l.amount_minor, 0))
@@ -333,15 +337,17 @@ export async function settleExchange(unit: UnitView, part: Part): Promise<OwnerE
   const claimed = claimsFor(moves, byPool)
   const at = nowMs()
   unit.add(sql`UPDATE box_office_claims SET state = 'confirmed', expires_at = NULL WHERE hold_id = ${exchange.hold_id} AND state = 'held' AND displaced_for_id IS NULL`).expect(held.length, CHANGED)
-  const made = await makeExchange(unit, { order, chosen, moves, claimed, input, refund: null, extraMinor: exchange.difference_minor, fee: { minor: feeMinor, paidOnTop: true } })
+  const made = await makeExchange(unit, { order, chosen, moves, claimed, input, holders, refund: null, extraMinor: exchange.difference_minor, fee: { minor: feeMinor, paidOnTop: true } })
   unit.add(sql`UPDATE box_office_exchanges SET state = 'completed', cancellation_id = ${made.cancellationId}, updated_at = ${at} WHERE id = ${exchange.id} AND state = 'awaiting_payment'`).expect(1, CHANGED)
   const key = coded(exchange.performance_id, await defaultTaxCode())
   return [...await tagged(DEFERRED, new Map([[key, exchange.difference_minor - feeMinor]]), -1), ...await tagged(FEES, new Map([[key, feeMinor]]), -1)]
 }
 
+interface KeptMove { lineId: string, bandId: string, ticketTypeId: string, priceId?: string | null, priceMinor: number, /** Absent on one kept before holders were. */ requirement?: Held }
+
 /** Each line's new seats, ticket type and price; an exchange kept before lines could differ gives every line the same. */
-function movesOf(exchange: ExchangeRow): { lineId: string, bandId: string, ticketTypeId: string, priceId?: string | null, priceMinor: number }[] {
-  if (exchange.moves) return JSON.parse(exchange.moves) as { lineId: string, bandId: string, ticketTypeId: string, priceId?: string | null, priceMinor: number }[]
+function movesOf(exchange: ExchangeRow): KeptMove[] {
+  if (exchange.moves) return JSON.parse(exchange.moves) as KeptMove[]
   return (JSON.parse(exchange.line_ids) as string[]).map(lineId => ({ lineId, bandId: exchange.band_id, ticketTypeId: exchange.ticket_type_id, priceMinor: exchange.price_minor }))
 }
 
