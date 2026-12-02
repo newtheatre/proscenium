@@ -2,7 +2,7 @@
 // purpose. Figures are read, never stored: spent from Finance, committed from sub-budgets and requests.
 import { z } from 'zod'
 import { all, first, localDate, newId, nowMs, refuse, today, useSetting, type UnitView } from '#kit'
-import { balances, budgetLineTotals, financeYearOf, rangeOf } from '#modules/finance'
+import { balances, budgetLineTotals, financeYearOf, incomeSources, rangeOf } from '#modules/finance'
 import { listTerms } from '#modules/core'
 import { pendingOn } from './pending'
 
@@ -286,8 +286,8 @@ export const changed = () => ({ code: 'budgets.budget.changed', reason: 'Someone
 /** Income lines read Finance's income accounts by system key. */
 export async function checkSources(sources: readonly string[]): Promise<void> {
   if (!sources.length) return
-  const rows = await all<{ key: string }>("SELECT system_key AS key FROM finance_accounts WHERE kind = 'income' AND system_key IN (SELECT value FROM json_each(?))", JSON.stringify(sources))
-  if (rows.length !== new Set(sources).size) refuse('budgets.line.sources', 'Choose income accounts from the ledger.', { status: 422, fields: { sources: 'budgets.line.sources' } })
+  const known = new Set((await incomeSources()).map(s => s.key))
+  if (!sources.every(s => known.has(s))) refuse('budgets.line.sources', 'Choose income accounts from the ledger.', { status: 422, fields: { sources: 'budgets.line.sources' } })
 }
 
 /** Writes an income line's sources afresh. */

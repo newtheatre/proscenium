@@ -4,9 +4,10 @@
 const props = defineProps<{ usual?: boolean, disabled?: boolean }>()
 const model = defineModel<string | null>({ default: null })
 const { t } = useT()
+const words = useFinanceWords()
 const { data } = await useAPI<{ registered: boolean, usual: string, codes: { code: string, label: string, rateBasisPoints: number, active: boolean }[] }>('/api/finance/tax-codes/choices', { key: 'finance:tax-code-choices' })
 
-const name = (c: { label: string, rateBasisPoints: number }) => c.rateBasisPoints ? `${c.label} (${c.rateBasisPoints / 100}%)` : c.label
+const name = (c: { label: string, rateBasisPoints: number }) => c.rateBasisPoints ? `${c.label} (${words.rate(c.rateBasisPoints)})` : c.label
 const items = computed(() => {
   const codes = (data.value?.codes ?? []).filter(c => c.active || c.code === model.value)
   const usual = codes.find(c => c.code === data.value?.usual) ?? data.value?.codes.find(c => c.code === data.value?.usual)

@@ -34,7 +34,6 @@ const id = computed(() => String(route.params.id))
 const { t } = useT()
 const { $api } = useNuxtApp()
 const { toRefusal } = useRefusal()
-const { dateTime } = useDates()
 const toast = useToast()
 const { offer } = useUndo()
 const text = useBudgetText()
@@ -64,12 +63,7 @@ const facts = computed(() => {
   ]
 })
 
-// Lines in the order shown: a drag moves the row here first, then the whole order is saved.
-const ordered = ref<Line[]>([])
-watch(() => data.value?.lines, (lines) => { ordered.value = (lines ?? []).filter(l => !l.archivedAt) }, { immediate: true })
-const expenses = computed(() => ordered.value.filter(l => l.kind === 'expense'))
-const incomes = computed(() => ordered.value.filter(l => l.kind === 'income'))
-const archived = computed(() => (data.value?.lines ?? []).filter(l => l.archivedAt))
+const { ordered, expenses, incomes, archived, reorder, move, place } = useLineOrder(() => data.value?.lines, saveOrder)
 const showArchived = ref(false)
 
 function describe(l: Line) {
@@ -95,8 +89,7 @@ async function reload() {
   await Promise.all([refresh(), refreshNuxtData('budgets:list')])
 }
 
-async function saveOrder() {
-  const lineIds = [...expenses.value, ...incomes.value].map(l => l.id)
+async function saveOrder(lineIds: string[]) {
   try {
     await $api(`/api/budgets/budgets/${id.value}/order` as string, { method: 'PUT', body: { lineIds } })
   }
@@ -104,20 +97,6 @@ async function saveOrder() {
     complain(e)
   }
   await refresh()
-}
-function reorder(kind: 'expense' | 'income', { id: lineId, from, to }: { id: string, from: number, to: number }) {
-  const group = ordered.value.filter(l => l.kind === kind)
-  const [moved] = group.splice(from, 1)
-  if (!moved || moved.id !== lineId) return
-  group.splice(to, 0, moved)
-  ordered.value = kind === 'expense' ? [...group, ...incomes.value] : [...expenses.value, ...group]
-  saveOrder()
-}
-function move(l: Line, by: -1 | 1) {
-  const group = ordered.value.filter(x => x.kind === l.kind)
-  const from = group.findIndex(x => x.id === l.id)
-  if (from + by < 0 || from + by >= group.length) return
-  reorder(l.kind, { id: l.id, from, to: from + by })
 }
 // Adding and editing lines.
 const lineOpen = ref(false)
@@ -149,55 +128,23 @@ async function revised() {
   toast.add({ title: t('budgets.screens.revise.done'), color: 'success' })
   await reload()
 }
-const historyOf = (lineId: string) => (data.value?.history ?? []).filter(h => h.lineId === lineId)
 
 function lineActions(l: Line): DropdownMenuItem[] {
   if (!editable.value) return []
   const items: DropdownMenuItem[] = [{ label: t('budgets.screens.line.edit'), icon: 'i-lucide-pencil', onSelect: () => editLine(l) }]
   if (b.value?.state === 'approved') items.push({ label: t('budgets.screens.revise.title'), icon: 'i-lucide-scale', onSelect: () => { revising.value = l } })
-  const group = ordered.value.filter(x => x.kind === l.kind)
-  const at = group.findIndex(x => x.id === l.id)
+  const { first, last } = place(l)
   items.push(
-    { label: t('budgets.screens.line.up'), icon: 'i-lucide-arrow-up', disabled: at <= 0, onSelect: () => move(l, -1) },
-    { label: t('budgets.screens.line.down'), icon: 'i-lucide-arrow-down', disabled: at >= group.length - 1, onSelect: () => move(l, 1) },
+    { label: t('budgets.screens.line.up'), icon: 'i-lucide-arrow-up', disabled: first, onSelect: () => move(l, -1) },
+    { label: t('budgets.screens.line.down'), icon: 'i-lucide-arrow-down', disabled: last, onSelect: () => move(l, 1) },
     { label: t('budgets.screens.line.archive'), icon: 'i-lucide-archive', onSelect: () => setArchived(l, true) },
   )
   return items
 }
 
-// Moving the budget along: propose, approve, send back, close, reopen.
-async function step(path: string, done: string) {
-  try {
-    await $api(`/api/budgets/budgets/${id.value}/${path}` as string, { method: 'POST', body: {} })
-    toast.add({ title: t(done), color: 'success' })
-    await reload()
-  }
-  catch (e) {
-    complain(e)
-  }
-}
-const noting = ref<'send-back' | 'reopen' | null>(null)
-const renaming = ref(false)
-async function noted(kind: 'send-back' | 'reopen') {
-  toast.add({ title: t(`budgets.screens.${kind}.done`), color: 'success' })
-  await reload()
-}
-
-const pageActions = computed(() => {
-  const v = data.value
-  if (!v || !b.value) return []
-  const out: { label: string, icon?: string, lesser?: boolean, disabled?: boolean, onSelect: () => unknown }[] = []
-  const state = b.value.state
-  if (state === 'draft' && v.canManage) out.push({ label: t('budgets.screens.propose.action'), icon: 'i-lucide-send', disabled: !expenses.value.concat(incomes.value).some(l => l.draftMinor > 0), onSelect: () => step('propose', 'budgets.screens.propose.done') })
-  if (state === 'proposed' && v.canApprove) {
-    if (!v.ownProposal) out.push({ label: t('budgets.screens.approve.action'), icon: 'i-lucide-check', onSelect: () => step('approve', 'budgets.screens.approve.done') })
-    out.push({ label: t('budgets.screens.send-back.action'), icon: 'i-lucide-undo-2', lesser: true, onSelect: () => { noting.value = 'send-back' } })
-  }
-  if (state === 'approved' && v.canApprove) out.push({ label: t('budgets.screens.close.action'), icon: 'i-lucide-lock', lesser: true, onSelect: () => step('close', 'budgets.screens.close.done') })
-  if (state === 'closed' && v.canApprove) out.push({ label: t('budgets.screens.reopen.action'), icon: 'i-lucide-lock-open', lesser: true, onSelect: () => { noting.value = 'reopen' } })
-  if (state !== 'closed' && v.canManage) out.push({ label: t('budgets.screens.rename.action'), icon: 'i-lucide-pencil', lesser: true, onSelect: () => { renaming.value = true } })
-  return out
-})
+const { pageActions, noting, renaming, noted } = useBudgetWorkflow(() => id.value, () => data.value && b.value
+  ? { state: b.value.state, canManage: data.value.canManage, canApprove: data.value.canApprove, ownProposal: data.value.ownProposal, hasAmounts: ordered.value.some(l => l.draftMinor > 0) }
+  : null, { reload, complain })
 </script>
 
 <template>
@@ -227,28 +174,12 @@ const pageActions = computed(() => {
         v-if="data && b"
         class="space-y-6"
       >
-        <UAlert
-          v-if="b.note && (b.state === 'draft' || b.state === 'approved')"
-          color="info"
-          variant="subtle"
-          icon="i-lucide-message-square"
-          :title="t(b.state === 'draft' ? 'budgets.screens.budget.sent-back' : 'budgets.screens.budget.reopened')"
-          :description="b.note"
-        />
-        <UAlert
-          v-if="b.state === 'proposed' && data.ownProposal && data.canApprove"
-          color="neutral"
-          variant="subtle"
-          icon="i-lucide-users"
-          :title="t('budgets.screens.budget.own-proposal')"
-        />
-        <UAlert
-          v-if="data.closeDue && data.canApprove"
-          color="info"
-          variant="subtle"
-          icon="i-lucide-lock"
-          :title="t('budgets.screens.close.due')"
-          :description="t('budgets.screens.close.due-help')"
+        <BudgetsBudgetNotices
+          :state="b.state"
+          :note="b.note"
+          :own-proposal="data.ownProposal"
+          :can-approve="data.canApprove"
+          :close-due="data.closeDue"
         />
         <FactStrip :facts="facts" />
 
@@ -329,25 +260,11 @@ const pageActions = computed(() => {
           @changed="refresh()"
         />
 
-        <PageSection
-          v-if="data.history.some(h => h.reason)"
-          :title="t('budgets.screens.budget.revisions')"
-        >
-          <ul class="space-y-2">
-            <template
-              v-for="l in data.lines"
-              :key="l.id"
-            >
-              <li
-                v-for="(h, n) in historyOf(l.id).filter(x => x.reason)"
-                :key="`${l.id}-${n}`"
-                class="text-sm"
-              >
-                <span class="font-medium">{{ l.name }}</span>: {{ money(h.amountMinor) }} · {{ h.reason }} · <span class="text-muted">{{ dateTime(h.setAt) }}</span>
-              </li>
-            </template>
-          </ul>
-        </PageSection>
+        <BudgetsRevisions
+          :lines="data.lines"
+          :history="data.history"
+          :currency="b.currency"
+        />
       </div>
     </DataBoundary>
 

@@ -160,9 +160,14 @@ test('a programmer accepts an entry, drags it onto a space and publishes the sea
     await page.mouse.down()
     await page.mouse.move(from.x + 20, from.y + 10, { steps: 4 })
     // The row's top edge lands two hours into the day, which starts at 09:00.
-    await page.mouse.move(space.x + space.width / 2, space.y + 2 * 56 + (from.y - row.y), { steps: 12 })
+    const to = { x: space.x + space.width / 2, y: space.y + 2 * 56 + (from.y - row.y) }
+    await page.mouse.move(to.x, to.y, { steps: 12 })
     // dnd-kit settles the target and the dragged shape on animation frames: drop only once both have.
-    await expect(column).toHaveAttribute('data-drop-target', 'true', { timeout: 3_000 })
+    await expect(column).toHaveAttribute('data-drop-target', 'true', { timeout: 3_000 }).catch(async (error) => {
+      const view = await page.evaluate(({ x, y }) => ({ width: innerWidth, height: innerHeight, scrollY, under: document.elementFromPoint(x, y)?.closest('[aria-label]')?.getAttribute('aria-label') ?? null }), to)
+      console.log('board drag missed', JSON.stringify({ from, to, grip, row, space, view }))
+      throw error
+    })
     await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
     await page.mouse.up()
     await expect(nightMusic).toBeVisible({ timeout: 5_000 })
