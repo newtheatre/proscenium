@@ -66,3 +66,30 @@ export function bookingEvent(show: BookingShow, reference: string, url: string, 
   const location = [show.venue, show.address].filter(Boolean).join(', ')
   return { uid: reference, title: show.title, startsAt: show.startsAt, endsAt: show.endsAt, location, description, url }
 }
+
+interface CheckoutLine { bandId: string, ticketTypeId: string, amountMinor: number, listMinor?: number, pass?: string }
+interface CheckoutPassSale { name: string, priceName: string, amountMinor: number, fresh: boolean }
+
+/**
+ * Check and pay's lines, keyed by what each groups (U4): passes paid for with the booking first, then
+ * each kind of ticket at its price before any promo code. `names` holds each band and type's words.
+ */
+export function checkoutLines<S extends CheckoutPassSale>(
+  basket: { lines: readonly CheckoutLine[], promo?: unknown },
+  names: ReadonlyMap<string, string>,
+  sales: readonly S[],
+  saleLabel: (sale: S) => string,
+): { key: string, label: string, count: number, amountMinor: number }[] {
+  const grouped = new Map<string, { key: string, label: string, count: number, amountMinor: number }>()
+  for (const l of basket.lines) {
+    const kindKey = `${l.bandId} ${l.ticketTypeId}`
+    const key = l.pass ? `pass ${l.pass} ${kindKey}` : kindKey
+    // A pass's entry goes by the pass's name, with the kind of space when it is a wheelchair space (BO-64).
+    const kind = names.get(kindKey)
+    const row = grouped.get(key) ?? { key, label: l.pass ? (kind ? `${l.pass}, ${kind}` : l.pass) : kind ?? '', count: 0, amountMinor: 0 }
+    row.count++
+    row.amountMinor += basket.promo && !l.pass ? (l.listMinor ?? l.amountMinor) : l.amountMinor
+    grouped.set(key, row)
+  }
+  return [...sales.map((s, i) => ({ key: `sale ${i}`, label: saleLabel(s), count: 1, amountMinor: s.amountMinor })), ...grouped.values()]
+}
