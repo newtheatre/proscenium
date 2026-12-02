@@ -135,6 +135,20 @@ describe('completing after the last date (CO-17, E4)', () => {
     expect(await rows('SELECT action FROM core_audit WHERE record_type = \'companies.engagement\' AND record_id = ?', hire)).toEqual([{ action: 'state' }])
   })
 
+  it('completes the others when one engagement cannot settle, each in a unit of its own', async () => {
+    const good = await confirmed('guarantee')
+    const companyId = (await rows<{ company_id: string }>('SELECT company_id FROM companies_engagements WHERE id = ?', good.engagementId))[0]!.company_id
+    const stuck = newId('cpe')
+    await rows('INSERT INTO companies_engagements (id, company_id, kind, production_id, title, state, currency, created_at, updated_at) VALUES (?, ?, \'visiting\', NULL, \'Stuck\', \'confirmed\', \'GBP\', 0, 0)', stuck, companyId)
+    await rows(`INSERT INTO companies_agreements (id, engagement_id, version, deal_type, guarantee_minor, guest_names_due, settle_within, state, created_at)
+      VALUES (?, ?, 1, 'guarantee', 5000, '1d', '14d', 'accepted', 0)`, newId('cpa'), stuck)
+    await rows('INSERT INTO companies_calls (id, engagement_id, kind, starts_at, ends_at, created_at, updated_at) VALUES (?, ?, \'get-out\', ?, ?, 0, 0)', newId('cpca'), stuck, good.lastEndsAt - 2 * HOUR, good.lastEndsAt - HOUR)
+    setClock(good.lastEndsAt + HOUR)
+    await run()
+    expect(await state(good.engagementId)).toBe('completed')
+    expect(await state(stuck)).toBe('confirmed')
+  })
+
   it('settles a deal of none, and one with no accepted agreement, straight away with no settlement', async () => {
     const none = await confirmed('none')
     const bare = await confirmed(null)

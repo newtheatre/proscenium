@@ -18,15 +18,16 @@ const SECOND = 1000 // not-policy: milliseconds in a second
 const FACT = 'fact:'
 const PAGE = 100 // not-policy: a bound on one run; the next run carries on
 
-/** E4: every reference resolves, and one is a fact whose holders can be counted when voting closes. */
+/** E4 with E1: every reference resolves, and each is a fact whose holders can be counted, so the electorate is exact. */
 async function checkElectorate(refs: string[]): Promise<void> {
   const described = await requirements.describe(refs)
   const missing = refs.filter(r => !described[r])
   if (missing.length) refuse('elections.election.electorate-unknown', `Who may vote names something the site cannot check: ${missing.join(', ')}.`, { status: 422, fields: { electorateRefs: 'Remove or replace it.' } })
-  for (const ref of refs.filter(r => r.startsWith(FACT))) {
-    if (await factHolders(ref.slice(FACT.length)) !== null) return
+  const uncountable: string[] = []
+  for (const ref of refs) {
+    if (!ref.startsWith(FACT) || await factHolders(ref.slice(FACT.length)) === null) uncountable.push(ref)
   }
-  refuse('elections.election.electorate-uncountable', 'Who may vote must include a fact whose holders can be counted, such as fact:membership.voter, so turnout has a base.', { status: 422, fields: { electorateRefs: 'Add a countable fact.' } })
+  if (uncountable.length) refuse('elections.election.electorate-uncountable', `Who may vote can name only facts whose holders can be counted, such as fact:membership.voter, so the electorate and turnout are exact. Not countable: ${uncountable.join(', ')}.`, { status: 422, fields: { electorateRefs: 'Keep only countable facts.' } })
 }
 
 /** E1 to E4, then the election is scheduled and the clock takes over. */

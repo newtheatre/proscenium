@@ -138,9 +138,9 @@ beforeAll(async () => {
 })
 
 describe('categories (BC-03) and accounts (BC-04)', () => {
-  it('makes Budgets\' two accounts and seeds the preset categories once', async () => {
+  it('makes Budgets\' three accounts and seeds the preset categories once', async () => {
     const accounts = await rows<{ system_key: string, kind: string }>("SELECT system_key, kind FROM finance_accounts WHERE module = 'budgets' ORDER BY system_key")
-    expect(accounts).toEqual([{ system_key: 'budgets.claims-payable', kind: 'liability' }, { system_key: 'budgets.expenses', kind: 'expense' }])
+    expect(accounts).toEqual([{ system_key: 'budgets.claims-payable', kind: 'liability' }, { system_key: 'budgets.expenses', kind: 'expense' }, { system_key: 'budgets.paid-outside', kind: 'asset' }])
     await inContext(async () => {
       const unit = createUnit()
       await seed({ payload: { moduleId: 'budgets' } } as any, unit.view())

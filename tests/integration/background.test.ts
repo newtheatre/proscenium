@@ -129,6 +129,16 @@ describe('jobs (F-07)', () => {
     await expect(again).rejects.toMatchObject({ code: 'core.job.not-cancellable' })
   })
 
+  it('ends a job that stopped without finishing on its last attempt, rather than queueing it for ever', async () => {
+    const id = await inContext(() => enqueue('seats.retry-flaky', { failTimes: 0 }))
+    const longAgo = Date.now() - DAY
+    await inContext(() => env.DB.prepare("UPDATE core_jobs SET state = 'running', attempts = max_attempts, started_at = ? WHERE id = ?").bind(longAgo, id).run())
+    await inContext(() => sweepJobs(Date.now()))
+    const [job] = await rows<{ state: string, last_error: string }>('SELECT state, last_error FROM core_jobs WHERE id = ?', id)
+    expect(job).toEqual({ state: 'dead', last_error: 'Stopped without finishing on every attempt' })
+    expect(await rows("SELECT payload FROM core_events WHERE name = 'core.job.died' AND json_extract(payload, '$.jobId') = ?", id)).toHaveLength(1)
+  })
+
   it('sends a lost message again from the sweep', async () => {
     const id = await inContext(() => enqueue('seats.retry-flaky', { failTimes: 0 }))
     sent.length = 0 // the message is lost

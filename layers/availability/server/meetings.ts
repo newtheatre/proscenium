@@ -2,7 +2,7 @@
 // for. Invitees answer going or not going; anyone not saying not going is busy, firm, for it.
 import { sql } from 'drizzle-orm'
 import { can, first, inAccountScope, newId, notSetAside, nowMs, refuse, theatreTimeZone, useDb, useSetting, type Actor, type UnitView } from '#kit'
-import { instantOfLocal, localDateOf, localParts } from '#kit/clock'
+import { instantOfLocal, localDateOf } from '#kit/clock'
 import { notify } from '#modules/core'
 import { addDays, clockOf, DAY_MINUTES } from '../shared/grid'
 import type { MeetingState, Response } from '../shared/levels'
@@ -13,6 +13,8 @@ import { owner } from './reading'
 import { under18 } from './safeguarding'
 import { meetingReplaced } from './targets'
 import { lateFor } from '../shared/find'
+import { organisedBy, organises } from './organiser'
+import { localAt, slotWords } from './words'
 
 export interface MeetingTime { date: string, start: number, end: number }
 export interface ArrangeInput extends MeetingTime { title: string, place: string | null, notes: string | null, groupIds: string[], accountIds: string[], findId: string | null }
@@ -35,11 +37,8 @@ function notPast(from: number): void {
 /** The meeting's time in the theatre's words, for notices. */
 async function whenOf(from: number, to: number): Promise<string> {
   const zone = await theatreTimeZone()
-  const locale = (await useSetting('core.locale.language') as string | null) ?? 'en-GB'
-  const date = localDateOf(from, zone)
-  const day = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(Date.parse(`${date}T12:00:00Z`))
-  const clock = (ms: number) => clockOf(localParts(ms, zone).hour * 60 + localParts(ms, zone).minute) // not-policy: minutes in an hour
-  return `${day}, ${clock(from)} to ${clock(to)}`
+  const start = localAt(from, zone)
+  return slotWords(start.date, start.minute, localAt(to, zone).minute)
 }
 
 /** An invitation a merge set aside reads as gone (part 2, "Merge"). */
@@ -95,12 +94,9 @@ async function requireMeeting(id: string): Promise<MeetingRow> {
   return await first<MeetingRow>('SELECT * FROM availability_meetings WHERE id = ?', id) ?? refuse('availability.meeting.not-found', 'There is no such meeting.', { status: 404 })
 }
 
-const isOrganiser = async (m: MeetingRow, viewer: Actor) => m.arranged_by === viewer.accountId || (await can(viewer, 'availability.find.anyone')).allowed
-
 async function organised(id: string, actor: Actor): Promise<MeetingRow> {
   const m = await requireMeeting(id)
-  if (!await isOrganiser(m, actor)) refuse('availability.meeting.not-yours', 'Only the person who arranged it can do that.', { status: 403 })
-  return m
+  return organisedBy(m, m.arranged_by, actor, { code: 'availability.meeting.not-yours', reason: 'Only the person who arranged it can do that.' })
 }
 
 /** M3: a new time tells everyone and sets every answer back; other changes tell only when asked to. */
@@ -162,7 +158,7 @@ export interface MeetingView {
 /** S12: invitees see the meeting, their answer and the counts; the organiser sees everyone's answer. */
 export async function meetingView(id: string, viewer: Actor): Promise<MeetingView> {
   const m = await requireMeeting(id)
-  const organiser = await isOrganiser(m, viewer)
+  const organiser = await organises(m.arranged_by, viewer)
   const rows = await useDb().all<{ account_id: string, response: Response, name: string | null, me: number }>(sql`SELECT ${owner('i.account_id')} AS account_id, i.response, a.name, ${inAccountScope('i.account_id', viewer.accountId!)} AS me
     FROM availability_meeting_invitees i LEFT JOIN core_accounts a ON a.id = ${owner('i.account_id')} WHERE i.meeting_id = ${id} AND ${inUse('i.rowid')} ORDER BY a.name, i.account_id`)
   const mine = rows.find(r => r.me)?.response ?? null
@@ -171,9 +167,9 @@ export async function meetingView(id: string, viewer: Actor): Promise<MeetingVie
   rows.forEach(r => counts[r.response]++)
   const name = await first<{ name: string | null }>('SELECT name FROM core_accounts WHERE id = ?', m.arranged_by)
   const zone = await theatreTimeZone()
-  const minutes = (ms: number) => localParts(ms, zone).hour * 60 + localParts(ms, zone).minute // not-policy: minutes in an hour
-  const date = localDateOf(m.starts_at, zone)
-  const local = { date, start: minutes(m.starts_at), end: localDateOf(m.ends_at, zone) === date ? minutes(m.ends_at) : DAY_MINUTES, today: localDateOf(nowMs(), zone), step: Number(await useSetting('availability.grid.step')) }
+  const [start, end] = [localAt(m.starts_at, zone), localAt(m.ends_at, zone)]
+  const date = start.date
+  const local = { date, start: start.minute, end: end.date === date ? end.minute : DAY_MINUTES, today: localDateOf(nowMs(), zone), step: Number(await useSetting('availability.grid.step')) }
   return {
     local,
     meeting: { id, title: m.title, from: m.starts_at, to: m.ends_at, place: m.place, notes: m.notes, state: m.state, over: m.ends_at <= nowMs(), cancelledReason: m.cancelled_reason, organiser: name?.name ?? '', findId: m.find_id },

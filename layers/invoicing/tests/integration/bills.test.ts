@@ -397,6 +397,20 @@ describe('credit notes from suppliers (IE-15; I-10, I-27 to I-29)', () => {
     expect([twice.status, twice.body.code]).toEqual([409, 'invoicing.credit.duplicate'])
   })
 
+  it('never credits a bill line for more than it was, named twice in one or across credit notes logged at once (I-27)', async () => {
+    const id = await submitted({ lines: [line({ description: 'Paint', unitMinor: 3000 }), line()] })
+    expect((await approve(id)).status).toBe(200)
+    const [paint, timber] = (await bill(id)).lines.map((l: { id: string }) => l.id)
+    const credit = (lineIds: string[], number: string) => json('POST', `/api/invoicing/bills/${id}/credit`, { lines: lineIds.map(lineId => ({ lineId, netMinor: 3000 })), number, issueOn: '2026-11-23', expectedTotalMinor: 3000 * lineIds.length })
+    expect((await credit([paint, paint], 'CN-P1')).status).toBe(422)
+    const raced = await Promise.all([credit([paint], 'CN-P2'), credit([paint], 'CN-P3')])
+    expect(raced.map(r => r.status).sort()).toEqual([200, 409])
+    expect(raced.find(r => r.status === 409)!.body.code).toBe('invoicing.credit.line-over')
+    const again = await credit([paint], 'CN-P4')
+    expect([again.status, again.body.code]).toEqual([409, 'invoicing.credit.line-over'])
+    expect((await credit([timber], 'CN-P5')).status).toBe(200)
+  })
+
   it('on a paid bill leaves money owed back, recorded as a payment received, and the ledger agrees', async () => {
     const paid = await approved()
     expect((await json('POST', `/api/invoicing/bills/${paid}/pay`, { amountMinor: 12000, method: 'bank-transfer', paidOn: '2026-11-24' }, payer)).status).toBe(200)
