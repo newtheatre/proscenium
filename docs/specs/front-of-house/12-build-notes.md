@@ -22,3 +22,7 @@ What was built differs from, or adds to, the parts above in the ways listed here
 ## A reinstated performance (review ruling A, 1 December 2026)
 
 - **Shifts come back as drafts.** The listener `reinstate-shifts` on `core.performance.scheduled` with `reinstated: true` sets the performance's shifts that were cancelled with it (`cancelled_reason` empty) back to `draft` with no places taken, in one statement. A shift a manager cancelled with a reason stays cancelled. Before this, a reinstated performance could never be staffed for those duties: the unique index on performance and duty still held the cancelled shift.
+
+## The volunteer hours export (FH-34, 1 December 2026)
+
+- **Written by the kit.** `hoursCsv` writes through the kit's `csvFile`: CRLF line ends, and a name a spreadsheet would run as a formula is written as text.

@@ -18,10 +18,11 @@ import { addPassSales, carryOwed, owedHere, passSalesOn, planPassBuys, type Owed
 import { holdCovers, planCovers, type PlannedCover } from './pass-covers'
 import { judgePasses, letGoBaskets, passEntryTypeId, redeemPasses, type JudgedPass, type PassAsk } from './pass-entries'
 import { WHEELCHAIR_TYPE } from './prices'
-import { offSaleAt } from './sales-close'
+import { offSaleAt, openOnline } from './sales-close'
 import { extrasOn, type ExtraLine } from './extras'
 import { extensionOffered } from './basket-extension'
 import { addFeeLine, bookingFee, feeMinorOf } from './fees'
+import { letGoBasket } from './release'
 
 /**
  * `references`, one for each ticket in turn, are typed in place of signing in, such as student IDs
@@ -30,7 +31,7 @@ import { addFeeLine, bookingFee, feeMinorOf } from './fees'
  */
 export interface BasketLineInput { bandId: string, ticketTypeId: string, quantity: number, references?: string[], holders?: string[] }
 /** `promoCode`, as the buyer typed it (BO-17). `passes`: each gives one entry at no charge (BO-64). */
-export interface BasketInput { performanceId: string, lines: BasketLineInput[], promoCode?: string, passes?: PassAsk[], /** Passes bought with this booking, each giving its first entry here. */ buy?: PassBuy[], /** Tickets the holder already has for other shows, to be covered by the passes bought here. */ cover?: string[] }
+export interface BasketInput { performanceId: string, lines: BasketLineInput[], promoCode?: string, passes?: PassAsk[], /** Passes bought with this booking, each giving its first entry here. */ buy?: PassBuy[], /** Tickets the holder already has for other shows, to be covered by the passes bought here. */ cover?: string[], /** The buyer's basket this one takes the place of (Change tickets), by its id and token. */ replaces?: { orderId: string, token: string } }
 
 export interface Basket {
   orderId: string
@@ -259,7 +260,9 @@ export async function onSaleOnline(performanceId: string, at = nowMs()): Promise
   const closes = await offSaleAt(sales, performance.startsAt)
   if (performance.state !== 'scheduled' || at >= closes) refuse(NOT_ON_SALE.closed!.code, NOT_ON_SALE.closed!.reason)
   if (sales.state !== 'on_sale') refuse(NOT_ON_SALE[sales.state]!.code, NOT_ON_SALE[sales.state]!.reason)
-  const guard = (unit: UnitView) => unit.add({ sql: "UPDATE box_office_performance_sales SET updated_at = updated_at WHERE id = ? AND state = 'on_sale' AND (off_sale_at IS NULL OR off_sale_at > ?)", params: [sales.id, at] })
+  if (!openOnline(sales, at)) refuse(NOT_ON_SALE.draft!.code, NOT_ON_SALE.draft!.reason)
+  const guard = (unit: UnitView) => unit.add({ sql: `UPDATE box_office_performance_sales SET updated_at = updated_at WHERE id = ?1 AND state = 'on_sale'
+    AND (on_sale_at IS NULL OR on_sale_at <= ?2) AND (off_sale_at IS NULL OR off_sale_at > ?2)`, params: [sales.id, at] })
     .expect(1, NOT_ON_SALE.paused)
   return { sales, performance, guard }
 }
@@ -283,20 +286,34 @@ export async function createBasket(unit: UnitView, input: BasketInput): Promise<
   const holdId = newId('hold')
   const reference = newReference()
   const token = randomToken()
-  const holdFor = sales.holdMinutes !== null ? sales.holdMinutes * 60 : await useSetting('box-office.baskets.hold-for') as number // not-policy: minutes to seconds
-  const expiresAt = at + holdFor * 1000 // not-policy: seconds to milliseconds
+  const { expiresAt, extendedAt, replaced } = await holdEnd(sales, input.replaces, at)
 
+  // The basket replaced lets its seats go before the new ones are claimed, so the new choice may have them.
+  if (replaced) letGoBasket(unit, replaced, at, { unexpired: true, replaced: true })
   unit.add({
-    sql: "INSERT INTO box_office_orders (id, reference, channel, state, signed_in, currency, total_minor, basket_token_hash, expires_at, keep, created_at, updated_at) VALUES (?, ?, 'online', 'basket', 0, ?, ?, ?, ?, 0, ?, ?)",
-    params: [orderId, reference, plan.currency, plan.totalMinor, await hashOf(token), expiresAt, at, at],
+    sql: "INSERT INTO box_office_orders (id, reference, channel, state, signed_in, currency, total_minor, basket_token_hash, expires_at, extended_at, keep, created_at, updated_at) VALUES (?, ?, 'online', 'basket', 0, ?, ?, ?, ?, ?, 0, ?, ?)",
+    params: [orderId, reference, plan.currency, plan.totalMinor, await hashOf(token), expiresAt, extendedAt, at, at],
   })
   unit.add({ sql: "INSERT INTO box_office_holds (id, kind, order_id, created_at, updated_at) VALUES (?, 'basket', ?, ?, ?)", params: [holdId, orderId, at, at] })
   unit.audit({ action: 'create', record: ['box-office.order', orderId], detail: { basket: true, totalMinor: plan.totalMinor } })
   // The buyer's own basket in another browser, holding tickets of a type with a limit for each
   // holder, would count against this one until it lapses: starting again here lets it go (B18).
-  if (account) await letGoOtherBaskets(unit, account, input.performanceId, plan.lines.filter(l => l.requirement?.accountId === account).map(l => l.ticketTypeId), at)
+  if (account) await letGoOtherBaskets(unit, { account, performanceId: input.performanceId, typeIds: plan.lines.filter(l => l.requirement?.accountId === account).map(l => l.ticketTypeId), replaced }, at)
   const lineIds = await writeOrder(unit, plan, { orderId, holdId, expiresAt, issuedBy: null }, at)
   return { orderId, reference, token, expiresAt, currency: plan.currency, totalMinor: plan.totalMinor, lines: plan.lines.map((l, i) => ({ id: lineIds[i]!, bandId: l.bandId, ticketTypeId: l.ticketTypeId, amountMinor: plan.charged[i]! })) }
+}
+
+/**
+ * When a new basket's hold ends. Changing tickets keeps the end and the one extension of the basket
+ * replaced while it still holds its seats (BO-11); otherwise, and for a wrong token, the hold starts now.
+ */
+async function holdEnd(sales: SalesRecord, replaces: BasketInput['replaces'], at: number): Promise<{ expiresAt: number, extendedAt: number | null, replaced: string | null }> {
+  const old = replaces
+    ? await first<{ id: string, expires_at: number, extended_at: number | null }>("SELECT id, expires_at, extended_at FROM box_office_orders WHERE id = ? AND basket_token_hash = ? AND state = 'basket' AND expires_at > ?", replaces.orderId, await hashOf(replaces.token), at)
+    : null
+  if (old) return { expiresAt: old.expires_at, extendedAt: old.extended_at, replaced: old.id }
+  const holdFor = sales.holdMinutes !== null ? sales.holdMinutes * 60 : await useSetting('box-office.baskets.hold-for') as number // not-policy: minutes to seconds
+  return { expiresAt: at + holdFor * 1000, extendedAt: null, replaced: null } // not-policy: seconds to milliseconds
 }
 
 export interface BasketView {
@@ -358,13 +375,15 @@ export async function basketByToken(orderId: string, token: string): Promise<Bas
  * their own account, so a holder's limit is not used up by a basket they left in another browser. The
  * seats go back on sale and that basket says it has run out, as one that lapsed does.
  */
-async function letGoOtherBaskets(unit: UnitView, account: string, performanceId: string, typeIds: string[], at: number): Promise<void> {
+async function letGoOtherBaskets(unit: UnitView, of: { account: string, performanceId: string, typeIds: string[], replaced: string | null }, at: number): Promise<void> {
+  const { account, performanceId, typeIds } = of
   if (!typeIds.length) return
-  const others = await all<{ id: string }>(
+  // The basket being replaced is let go already.
+  const others = (await all<{ id: string }>(
     `SELECT DISTINCT o.id FROM box_office_orders o JOIN box_office_order_lines l ON l.order_id = o.id
       WHERE o.state = 'basket' AND o.expires_at > ?1 AND l.performance_id = ?2 AND l.state = 'live'
         AND l.ticket_type_id IN (SELECT value FROM json_each(?3)) AND l.requirement_account_id IN (${accountScopeSql('?4')})`, // not-policy: ?3 and ?4 are SQL parameter numbers
-    at, performanceId, JSON.stringify([...new Set(typeIds)]), account)
+    at, performanceId, JSON.stringify([...new Set(typeIds)]), account)).filter(o => o.id !== of.replaced)
   for (const other of others) {
     unit.add({ sql: "UPDATE box_office_orders SET state = 'expired', updated_at = ? WHERE id = ? AND state = 'basket'", params: [at, other.id] })
     unit.add({ sql: "UPDATE box_office_claims SET state = 'released', released_at = ?, release_reason = 'abandoned' WHERE state = 'held' AND hold_id IN (SELECT id FROM box_office_holds WHERE order_id = ? AND kind = 'basket')", params: [at, other.id] })
