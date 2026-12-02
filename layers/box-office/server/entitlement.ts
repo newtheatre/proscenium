@@ -88,13 +88,17 @@ export async function entitle(performanceId: string, lines: readonly { ticketTyp
     lines.forEach((l, i) => {
       if (l.ticketTypeId === type.id && !(friends.length && l.reference)) out[i] = { ref: met.ref, accountId: account, ...(met.evidence ? { evidence: met.evidence } : {}) }
     })
-    // Live tickets of this type this holder already has for the performance, plus these, within the limit.
-    guards.push(unit => unit.add(sql`UPDATE box_office_performance_sales SET updated_at = updated_at WHERE performance_id = ${performanceId}
-      AND (SELECT count(*) FROM box_office_order_lines l JOIN box_office_claims c ON c.id = l.claim_id
-        WHERE l.performance_id = ${performanceId} AND l.ticket_type_id = ${type.id} AND l.state = 'live' AND c.state IN ('held', 'confirmed')
-          AND ${inAccountScope('l.requirement_account_id', account)}) + ${ownCount} <= ${limit}`).expect(1, tooMany))
+    guards.push(unit => holderLimit(unit, { performanceId, typeId: type.id, account, adding: ownCount, limit }, tooMany))
   }
   return { requirements: out, guard: unit => guards.forEach(g => g(unit)) }
+}
+
+/** Live tickets of a type the holder has for a performance, plus those being added, within the limit: on the statement, so two batches at once cannot both pass. */
+export function holderLimit(unit: UnitView, held: { performanceId: string, typeId: string, account: string, adding: number, limit: number }, tooMany: { code: string, reason: string, remedy: string }): void {
+  unit.add(sql`UPDATE box_office_performance_sales SET updated_at = updated_at WHERE performance_id = ${held.performanceId}
+    AND (SELECT count(*) FROM box_office_order_lines l JOIN box_office_claims c ON c.id = l.claim_id
+      WHERE l.performance_id = ${held.performanceId} AND l.ticket_type_id = ${held.typeId} AND l.state = 'live' AND c.state IN ('held', 'confirmed')
+        AND ${inAccountScope('l.requirement_account_id', held.account)}) + ${held.adding} <= ${held.limit}`).expect(1, tooMany)
 }
 
 /** What a holder named at the desk may have of a type: met by their account, or not, with the source's words. */
@@ -135,10 +139,7 @@ async function byHolder(performanceId: string, type: TicketType, mine: { l: { re
     const tooMany = { code: 'box-office.requirement.limit', reason: limit === 0 ? `This person cannot have ${type.name} tickets for this performance.` : `This person can have at most ${limit} ${type.name} ${limit === 1 ? 'ticket' : 'tickets'} for this performance, counting any they already hold.`, remedy: 'Choose fewer, or another kind of ticket.' }
     if (indexes.length > limit) refuse(tooMany.code, tooMany.reason, { status: 422, remedy: tooMany.remedy, fields: { holder: 'limit' } })
     for (const i of indexes) out[i] = { ref, accountId: account, ...(evidence ? { evidence } : {}) }
-    guards.push(unit => unit.add(sql`UPDATE box_office_performance_sales SET updated_at = updated_at WHERE performance_id = ${performanceId}
-      AND (SELECT count(*) FROM box_office_order_lines l JOIN box_office_claims c ON c.id = l.claim_id
-        WHERE l.performance_id = ${performanceId} AND l.ticket_type_id = ${type.id} AND l.state = 'live' AND c.state IN ('held', 'confirmed')
-          AND ${inAccountScope('l.requirement_account_id', account)}) + ${indexes.length} <= ${limit}`).expect(1, tooMany))
+    guards.push(unit => holderLimit(unit, { performanceId, typeId: type.id, account, adding: indexes.length, limit }, tooMany))
   }
 }
 
