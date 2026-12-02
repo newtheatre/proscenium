@@ -7,6 +7,7 @@ import { DISBURSEMENT_METHODS, payeeFor, recordDisbursement, type DisbursementMe
 import { formatMoney } from './money'
 import { getBill } from './bills'
 import type { Invoice } from './invoices'
+import { raiseAllocated } from './allocations'
 
 const PAYABLE = { key: 'invoicing.payable' }
 
@@ -49,12 +50,7 @@ export async function settleBill(unit: UnitView, part: DisbursementPart) {
   const over = { code: 'invoicing.bill.over', reason: `This is ${await formatMoney(part.amountMinor, part.currency)} but only ${await formatMoney(owed, part.currency)} is owed.`, remedy: 'Record what is owed.' }
   if (part.amountMinor > owed) refuse(over.code, over.reason, { status: 409, remedy: over.remedy })
   const at = nowMs()
-  unit.add({
-    sql: `UPDATE invoicing_invoices SET allocated_minor = allocated_minor + ?1,
-      state = CASE WHEN allocated_minor + ?1 = total_minor THEN 'closed' ELSE state END, updated_at = ?2
-      WHERE id = ?3 AND direction = 'in' AND state = 'open' AND allocated_minor + ?1 <= total_minor`, // not-policy: numbered parameters
-    params: [part.amountMinor, at, bill!.id],
-  }).expect(1, over)
+  raiseAllocated(unit, bill!.id, { amountMinor: part.amountMinor, at, guard: "direction = 'in' AND allocated_minor + ?1 <= total_minor" }, over)
   unit.add({
     sql: "INSERT INTO invoicing_allocations (id, invoice_id, kind, amount_minor, disbursement_id, on_date, by, created_at) VALUES (?, ?, 'payment', ?, ?, ?, ?, ?)",
     params: [newId('iva'), bill!.id, part.amountMinor, part.disbursementId, await today(), null, at],

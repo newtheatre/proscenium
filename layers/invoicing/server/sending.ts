@@ -26,7 +26,7 @@ async function linkFor(unit: UnitView, invoice: Invoice): Promise<string> {
 }
 
 /** Emails the invoice, or a reminder of it, to its address, and records the step (I-17, I-35). */
-export async function sendInvoice(unit: UnitView, invoice: Invoice, step: SendStep, by: string | null): Promise<void> {
+async function sendInvoice(unit: UnitView, invoice: Invoice, step: SendStep, by: string | null): Promise<void> {
   if (invoice.direction !== 'out' || invoice.state === 'draft' || invoice.state === 'submitted') refuse('invoicing.invoice.not-issued', 'Only an issued invoice can be sent.', { status: 409 })
   if (!invoice.billToEmail) refuse('invoicing.invoice.no-email', 'This invoice has no email address to send it to.', { status: 409, remedy: 'Print the PDF and post it instead.' })
   const token = await linkFor(unit, invoice)

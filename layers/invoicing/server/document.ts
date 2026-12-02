@@ -41,7 +41,7 @@ async function sellerOf(invoice: Invoice): Promise<PdfInvoice['seller']> {
 }
 
 /** The document's content, from the frozen row only. */
-export async function documentOf(invoice: Invoice, lines: Line[]): Promise<PdfInvoice> {
+async function documentOf(invoice: Invoice, lines: Line[]): Promise<PdfInvoice> {
   const vat = invoice.sellerTaxNumber !== null
   const credit = invoice.kind === 'credit_note'
   const against = credit ? (await first<{ number: string | null }>('SELECT number FROM invoicing_invoices WHERE id = ?', invoice.creditsId))?.number ?? null : null

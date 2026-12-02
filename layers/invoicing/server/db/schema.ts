@@ -130,8 +130,8 @@ export const exportRuns = defineTable('invoicing_export_runs', {
   ],
 })
 
-export const INVOICE_STATES = ['draft', 'submitted', 'open', 'closed'] as const
-export const ALLOCATION_KINDS = ['payment', 'credit', 'write_off', 'reversal'] as const
+const INVOICE_STATES = ['draft', 'submitted', 'open', 'closed'] as const
+const ALLOCATION_KINDS = ['payment', 'credit', 'write_off', 'reversal'] as const
 
 // An issued invoice is a legal record: the party's details stay for invoicing.records.keep-for.
 const legal = { erase: 'retain', until: 'invoicing.records.keep-for', reason: 'invoicing.erasure.legal-record' } as const
@@ -339,7 +339,7 @@ export const allocations = defineTable('invoicing_allocations', {
   ],
 })
 
-export const REMINDER_STEPS = ['sent', 'before-due', 'overdue-1', 'overdue-2', 'manual'] as const
+const REMINDER_STEPS = ['sent', 'before-due', 'overdue-1', 'overdue-2', 'manual'] as const
 
 /** Each time an invoice out was emailed: when issued, each reminder step once, and any sent by hand (I-17, I-31, I-35). */
 export const reminders = defineTable('invoicing_reminders', {
