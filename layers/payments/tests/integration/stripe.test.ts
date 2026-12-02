@@ -17,6 +17,7 @@ interface Seen { method: string, url: string, headers: Record<string, string>, b
 const seen: Seen[] = []
 let intents = new Map<string, { id: string, status: string, client_secret: string, amount: number, currency: string, latest_charge: unknown }>()
 let refundReply: { status: number, body: unknown } = { status: 200, body: { id: 're_1', status: 'succeeded' } }
+const stripeRefunds = new Map<string, { id: string, status: string }>()
 
 const real = transport.fetch
 function fakeStripe(url: string, init: RequestInit): Promise<Response> {
@@ -37,6 +38,10 @@ function fakeStripe(url: string, init: RequestInit): Promise<Response> {
     return pi ? json(200, pi) : json(404, { error: { code: 'resource_missing', message: 'No such payment_intent' } })
   }
   if (init.method === 'POST' && path === '/v1/refunds') return json(refundReply.status, refundReply.body)
+  if (init.method === 'GET' && path.startsWith('/v1/refunds/')) {
+    const refund = stripeRefunds.get(path.split('/').pop()!)
+    return refund ? json(200, refund) : json(404, { error: { code: 'resource_missing', message: 'No such refund' } })
+  }
   return json(404, { error: { code: 'resource_missing' } })
 }
 
@@ -231,6 +236,22 @@ describe('refunds', () => {
     const [refund] = await rows<{ idempotency_key: string, state: string }>('SELECT idempotency_key, state FROM payments_refunds WHERE id = ?', refundId)
     expect(request.headers['Idempotency-Key']).toBe(refund!.idempotency_key)
     expect(refund!.state).toBe('succeeded')
+  })
+
+  it('reads a pending refund back by its id, and settles it when Stripe says it has gone', async () => {
+    const { partId, ref } = await paid(3000)
+    refundReply = { status: 200, body: { id: 're_slow', status: 'pending' } }
+    const { refundId } = await commit(unit => requestRefund(unit.view(), { partId, amountMinor: 3000, requestedBy: null }))
+    seen.length = 0
+    await deliver()
+    expect(await rows('SELECT state, provider_ref FROM payments_refunds WHERE id = ?', refundId)).toEqual([{ state: 'sent', provider_ref: 're_slow' }])
+    stripeRefunds.set('re_slow', { id: 're_slow', status: 'succeeded' })
+    const { body, signature } = await signed({ id: 'evt_refund', type: 'charge.refund.updated', data: { object: { id: 're_slow', object: 'refund', payment_intent: ref } } })
+    expect((await webhook(body, signature)).status).toBe(200)
+    await deliver()
+    expect(await rows('SELECT state FROM payments_refunds WHERE id = ?', refundId)).toEqual([{ state: 'succeeded' }])
+    expect(seen.filter(r => r.method === 'POST' && r.url.endsWith('/v1/refunds'))).toHaveLength(1)
+    expect(seen.some(r => r.method === 'GET' && r.url.includes('/v1/refunds/re_slow'))).toBe(true)
   })
 
   it('records a refund Stripe refuses outright as failed', async () => {

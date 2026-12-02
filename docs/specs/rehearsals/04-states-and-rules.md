@@ -149,7 +149,7 @@ Issuing publishes a sheet's drafts together and sends each person one message wi
 
 | Rule | When | What happens |
 | --- | --- | --- |
-| L1 | The production is cancelled or withdrawn (core's events) | Future calls are cancelled in one set with the note "The production has been cancelled", their room bookings cancelled by origin, and the people told once |
+| L1 | The production is cancelled or withdrawn (core's events) | Future published calls are cancelled in one set with the note "The production has been cancelled", drafts are deleted, their room bookings are cancelled by origin, and the people told once |
 | L2 | A performance is scheduled over a call's room | Spaces bumps the room booking (its rule L1); B4 and B5 follow. Rehearsals does nothing else |
 | L3 | A call kind is retired | Existing calls keep it. It leaves the picker |
 | L4 | Productions removes a person from the team | U3 |

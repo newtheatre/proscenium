@@ -191,7 +191,7 @@ export async function answerRefund(refundId: string, answer: RefundAnswer): Prom
   else if (answer.state === 'pending') {
     if (refund.state === 'sent' && (refund.provider_ref || !answer.providerRef)) return
     view.add({ sql: "UPDATE payments_refunds SET state = 'sent', provider_ref = coalesce(provider_ref, ?), updated_at = ? WHERE id = ? AND state IN ('approved', 'sent')", params: [answer.providerRef ?? null, at, refund.id] })
-    if (refund.state === 'approved') view.audit({ action: 'state', record: ['payments.refund', refund.id], detail: { to: 'sent' } })
+    view.audit({ action: 'state', record: ['payments.refund', refund.id], detail: { to: 'sent' } })
   }
   else {
     const part = (await partOf(refund.part_id))!
@@ -231,7 +231,7 @@ export async function sendRefund(refundId: string): Promise<RefundAnswer | null>
   // What the provider has already refunded of this payment for other refunds (attempts.refunded_minor
   // also counts approved refunds not yet sent, this one among them).
   const before = await first<{ total: number }>("SELECT coalesce(sum(amount_minor), 0) AS total FROM payments_refunds WHERE attempt_id = ? AND id <> ? AND state = 'succeeded'", attempt.id, refund.id)
-  const answer = await provider.refund({ id: refund.id, amountMinor: refund.amount_minor, currency: asked.currency, idempotencyKey: refund.idempotency_key, refundedBeforeMinor: before?.total ?? 0, attempt: asked })
+  const answer = await provider.refund({ id: refund.id, amountMinor: refund.amount_minor, currency: asked.currency, idempotencyKey: refund.idempotency_key, refundedBeforeMinor: before?.total ?? 0, providerRef: refund.provider_ref, attempt: asked })
   await answerRefund(refund.id, answer)
   return answer
 }

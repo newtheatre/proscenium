@@ -1,10 +1,11 @@
 <!-- One bar tab in the till's tabs sheet: its name and what it owes, with "Add 10.20" while the sale has
-     drinks (for someone who may add to tabs) or "Settle 18.40" while it has none. -->
+     drinks (for someone who may add to tabs) or "Settle 18.40" while it has none; a floating tab that
+     owes nothing is closed instead (ruling 16). -->
 <script setup lang="ts">
 export interface TillTab { id: string, kind: 'staff' | 'floating', name: string | null, state: string, totalMinor: number, limitMinor: number | null, sales: number }
 
 const props = defineProps<{ tab: TillTab, totalMinor: number, adding: boolean, mayAdd: boolean, busy: boolean, large?: boolean }>()
-const emit = defineEmits<{ add: [tab: TillTab], settle: [tab: TillTab] }>()
+const emit = defineEmits<{ add: [tab: TillTab], settle: [tab: TillTab], close: [tab: TillTab] }>()
 
 const { t } = useT()
 const { money } = await useMoney()
@@ -28,6 +29,15 @@ const full = computed(() => props.tab.state !== 'open' || (props.tab.limitMinor 
       :size="large ? 'xl' : 'md'"
       :disabled="busy || full"
       @click="emit('add', tab)"
+    />
+    <UButton
+      v-else-if="!adding && tab.kind === 'floating' && tab.state === 'open' && tab.totalMinor === 0"
+      color="neutral"
+      variant="outline"
+      :label="t('bar.tabs.close')"
+      :size="large ? 'xl' : 'md'"
+      :disabled="busy"
+      @click="emit('close', tab)"
     />
     <UButton
       v-else-if="!adding"
