@@ -35,6 +35,11 @@ The button asks for the two secrets every site needs, `CORE_ENCRYPTION_KEY` and 
 first Owner. Until it is set, `/setup` says where to set it and does nothing else. The code is read
 only until an Owner exists, so you may delete it afterwards. Locally, put all three in `.dev.vars`.
 
+Until the Updates screen exists, the database is built and upgraded only where the Worker has
+`PROSCENIUM_AUTO_MIGRATE` set to `1`. Add it as a Worker secret before opening `/setup` (a secret,
+so a deploy from your branch keeps it); without it the site has no tables and every page fails.
+After each deploy, the first request applies any new migrations before it runs.
+
 How modules, routes, the unit of work, jobs and settings fit together is in
 [docs/kit/README.md](docs/kit/README.md).
 
