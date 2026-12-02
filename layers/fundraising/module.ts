@@ -403,6 +403,7 @@ export default defineModule({
     // FR-35: past donors, for an appeal; nothing until Communications is on.
     'communications.audience-source': [{ id: 'fundraising.donors', file: 'donors' }],
     'core.health-check': [{ id: 'fundraising.claim-deadline', file: 'claim-deadline' }, { id: 'fundraising.collections-held', file: 'collections-held' }, { id: 'fundraising.grant-reports', file: 'grant-reports' }, { id: 'fundraising.ledger-agrees', file: 'ledger-agrees' }],
+    'core.setup-step': [{ id: 'fundraising.gift-aid', file: 'gift-aid' }],
     // E2: declarations HMRC may check are kept past erasure; the rest are anonymised in it.
     'core.erasure-handler': [{ id: 'fundraising.gift-aid', file: 'gift-aid' }],
     'core.navigation': [

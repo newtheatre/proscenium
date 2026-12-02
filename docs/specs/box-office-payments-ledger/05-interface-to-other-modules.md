@@ -138,7 +138,7 @@ Matt chose the first providers (part 9, question 2): cash and attested card, the
 | `core.home-card` | Payments | "4 refunds awaiting approval" and "2 payments need attention", each to holders of the matching ability |
 | `core.account-section` | Box office | "Tickets and orders", target `account`, on the audience side |
 | `core.notification-type` | Box office, Payments | The message types listed under Events below |
-| `core.setup-step` | all three | Finance: confirm currency and accounts. Payments: add a provider. Box office: first ticket types and prices |
+| `core.setup-step` | all three | Finance: check the financial year and VAT registration (optional). Payments: add a live provider account. Box office: first ticket types and prices |
 | `core.health-check` | all three | Unsealed postings (expect zero); attempts unknown for more than an hour; intents unfulfilled without a refund; pool counters that differ from a count of live claims (expect zero); when each task last ran; each provider answered today |
 | `core.erasure-handler` | Box office, Payments | Clears the columns part 2 marks, deletes waiting-list rows, and asks each integrated provider to delete its customer record where it holds one |
 | `core.erasure-hold` | Box office, Payments | Erasure of an account waits while it has a ticket for a performance still to come, a payment that is pending or unknown, or a refund not yet completed, and says which |
