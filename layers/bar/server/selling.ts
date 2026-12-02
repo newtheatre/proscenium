@@ -4,13 +4,12 @@
 // calls the settlement handler: the sale is paid and its income returned, in Payments' own batch; or
 // it is released, and the sale is open again with its lines kept, to pay another way or change.
 import { z } from 'zod'
-import { all, first, newId, nowMs, refuse, requireAbility, useContext, useSetting, type UnitView } from '#kit'
+import { all, first, moneyInWords, newId, nowMs, refuse, requireAbility, useContext, useSetting, type UnitView } from '#kit'
 import { redeemSale, type DeskContext, type PricedSale, type PricingItem } from '#modules/payments'
 import { ageCheckSettings, recordSaleCheck } from './age-checks'
 import { priceLists, pricesFor } from './catalogue'
 import { choiceGroups, groupsByProduct, pickInput, priceGroups, resolvePicks, type Picked } from './choices'
 import { ensureOpening } from './openings'
-import { sayMoney } from './money'
 import type { SoldLine, SoldPick } from './stock'
 import { ID_TYPES, saleLineChoices, saleLines } from './db/schema'
 import { requireSeller } from './sell-requirement'
@@ -189,7 +188,7 @@ export async function writeBasket(unit: UnitView, value: unknown, how: { priced?
   if (list?.restricted) await requireAbility(actor, 'bar.sale.use-restricted-price-list', ['bar.outlet', input.outletId])
   // The panel knows its lines at their prices; what the till took off them is the till's to show.
   if (listMinor !== input.expectedTotalMinor)
-    refuse('bar.sale.total-changed', `The total is ${await sayMoney(listMinor)} now, not ${await sayMoney(input.expectedTotalMinor)}.`, { status: 409, remedy: 'Check the basket and take payment again.' })
+    refuse('bar.sale.total-changed', `The total is ${await moneyInWords(listMinor)} now, not ${await moneyInWords(input.expectedTotalMinor)}.`, { status: 409, remedy: 'Check the basket and take payment again.' })
   const given = await newDiscounts(lines, input.clientKey)
   if (given.length) await checkDiscounts(given, input.outletId, self)
   const discounts = discountsOf(lines, how.priced)

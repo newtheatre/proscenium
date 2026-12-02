@@ -39,8 +39,11 @@ useSeoMeta({ robots: () => settings.value?.['public-site.search.hidden']?.value 
       :key="framed ? 'framed' : 'plain'"
       :framed="framed"
     />
-    <NuxtLayout>
-      <NuxtPage />
-    </NuxtLayout>
+    <!-- A field's error is checked again as it is typed in, so it goes before the press that sends the form. -->
+    <UTheme :props="{ formField: { eagerValidation: true } }">
+      <NuxtLayout>
+        <NuxtPage />
+      </NuxtLayout>
+    </UTheme>
   </UApp>
 </template>

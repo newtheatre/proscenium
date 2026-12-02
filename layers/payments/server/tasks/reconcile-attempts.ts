@@ -3,13 +3,12 @@
 // payments.attempts.answer-within becomes unknown: what it holds is kept, staff are alerted, and this
 // task keeps asking until the provider answers or a person reconciles it. One attempt's failure stops
 // that attempt only.
-import { all, defineTask, isRefusal, log, nowMs, useSetting } from '#kit'
+import { all, defineTask, isRefusal, log, nowMs, SECOND, useSetting } from '#kit'
 import { fitAnswer, recordAnswer, type AttemptRow } from '../answers'
 import { forProvider } from '../providers'
 import type { ProviderAnswer } from '../points/provider'
 
 const BATCH = 50 // not-policy: attempts asked about per run
-const SECOND = 1000 // not-policy: milliseconds in a second
 
 export async function reconcileAttempt(attempt: AttemptRow & { started_at: number }, answerWithin: number): Promise<void> {
   const { provider, attempt: asked } = await forProvider(attempt)

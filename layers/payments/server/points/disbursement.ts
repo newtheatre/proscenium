@@ -14,6 +14,8 @@ export interface DisbursementPart {
   amountMinor: number
   currency: string
   method: DisbursementMethod
+  /** The day the money went, which an owner allocating by date (cash-accounting VAT) uses rather than today. */
+  paidOn: string
 }
 
 export interface DisbursementHandler {
