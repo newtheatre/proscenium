@@ -1,9 +1,8 @@
 // Part 3 by task, daily: agreed sponsorships start, active ones end and unrenewed ones lapse on their
 // dates; S2 tells whoever looks after one, once, that its term is ending.
-import { all, first, nowMs, retentionSeconds, today, useSetting, type UnitView } from '#kit'
+import { all, dayInLanguage, first, nowMs, retentionSeconds, today, useSetting, type UnitView } from '#kit'
 import { holdersOf, notify } from '#modules/core'
 import { sponsorships } from './db/schema'
-import { dayWords } from './words'
 
 const DAYS = (seconds: number) => Math.floor(seconds / 86400) // not-policy: seconds in a day
 const RENEWED = "EXISTS (SELECT 1 FROM fundraising_sponsorships r WHERE r.renewal_of_id = s.id AND r.state <> 'withdrawn')"
@@ -43,7 +42,7 @@ async function remindRenewals(unit: UnitView, day: string): Promise<void> {
   const managers = await holdersOf('fundraising.sponsorship.manage')
   for (const s of due) {
     const to = s.lookedAfterBy ? [s.lookedAfterBy] : managers
-    await notify(unit, 'fundraising.sponsorship-renewal-due', { to, variables: { sponsor: s.sponsorName, date: await dayWords(s.endsOn) }, dedupeKey: `renewal:${s.id}`, subject: ['fundraising.sponsorship', s.id] })
+    await notify(unit, 'fundraising.sponsorship-renewal-due', { to, variables: { sponsor: s.sponsorName, date: await dayInLanguage(s.endsOn) }, dedupeKey: `renewal:${s.id}`, subject: ['fundraising.sponsorship', s.id] })
   }
 }
 

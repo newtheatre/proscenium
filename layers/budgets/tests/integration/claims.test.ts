@@ -38,7 +38,11 @@ import returnPost from '../../server/api/budgets/claims/[id]/return.post'
 import declinePost from '../../server/api/budgets/claims/[id]/decline.post'
 import voidPost from '../../server/api/budgets/claims/[id]/void.post'
 import choicesGet from '../../server/api/budgets/claims/choices.get'
-import { takeNumber } from '../../server/claims'
+import { approve } from '../../server/claim-decisions'
+import { getClaim, takeNumber } from '../../server/claims'
+import { mayReadRecordFile } from '../../../core/server/files/service'
+import { closePeriod } from '../../../finance/server/close'
+import { mergeAccounts } from '../../../core/server/identity/merge'
 
 const handle = server({
   'POST /api/budgets/budgets': budgetsPost,
@@ -475,5 +479,82 @@ describe('VAT on claim items (BC-45)', () => {
     ])
     expect((await figures(budgetId, lineId)).actualMinor).toBe(2_101)
     expect((await view(claimId, claimant)).claim.approvedMinor).toBe(2_400)
+  })
+})
+
+describe('the test plan\'s guarantees (part 9)', () => {
+  it('posts once when two approvals of one claim race, refusing the later as changed (one approval, one posting)', async () => {
+    const { lineId, holder } = await approvedBudget()
+    const { claimId, itemIds } = await claimWith(await member(), [item(lineId, 700)])
+    const [one, two] = [createUnit(), createUnit()]
+    await inContext(async () => {
+      const claim = (await getClaim(claimId))!
+      const input = { version: claim.version, items: whole(itemIds, lineId, [700]) }
+      await approve(one.view(), holder, claim, input)
+      await approve(two.view(), holder, claim, input)
+      await one.commit()
+      await expect(two.commit()).rejects.toMatchObject({ code: 'budgets.claim.changed' })
+    }, holder)
+    expect(await rows("SELECT 1 FROM finance_postings WHERE source_type = 'budgets.claim' AND source_id = ?", claimId)).toHaveLength(1)
+  })
+
+  it('shows a receipt only to its claimant, an approver of its lines and whoever sees every claim (receipts are private)', async () => {
+    const { lineId, holder } = await approvedBudget()
+    const claimant = await member()
+    const { claimId, itemIds } = await claimWith(claimant, [item(lineId, 400)], { submit: false })
+    const uploaded = await upload(claimId, itemIds[0]!, claimant)
+    expect(uploaded.status, JSON.stringify(uploaded.body)).toBe(200)
+    await ok('POST', `/api/budgets/claims/${claimId}/submit`, { declared: true }, claimant)
+    const [file] = await rows<{ id: string, slot: string, owner_type: string, owner_id: string }>("SELECT id, slot, owner_type, owner_id FROM core_files WHERE slot = 'budgets.receipt' AND owner_id = ?", itemIds[0])
+    const reads = async (actor: Actor) => inContext(() => mayReadRecordFile(actor, file!), actor)
+    expect(await reads(claimant)).toBe(true)
+    expect(await reads(holder)).toBe(true)
+    expect(await reads(await account('Vera Viewer', ['budgets.claim.view-all']))).toBe(true)
+    expect(await reads(await member())).toBe(false)
+  })
+
+  it('refuses the Owner approving their own claim, as anyone else (the Owner too)', async () => {
+    const owner = await account('Olu Owner')
+    await env.DB.prepare("INSERT INTO core_roles (id, key, name, fixed, opens_members_area, needs_managed_identity, expiry_rule, created_at) SELECT ?, 'owner', 'Owner', 1, 1, 0, 'none', ? WHERE NOT EXISTS (SELECT 1 FROM core_roles WHERE key = 'owner')").bind(newId('rol'), NOV_24).run()
+    const roleId = (await rows<{ id: string }>("SELECT id FROM core_roles WHERE key = 'owner'"))[0]!.id
+    await env.DB.prepare("INSERT INTO core_grants (id, account_id, role_id, scope, starts_at, granted_by, granted_at) VALUES (?, ?, ?, 'site', ?, 'acc_testgranter', ?)").bind(newId('gra'), owner.accountId, roleId, NOV_24 - 1000, NOV_24 - 1000).run()
+    const { lineId } = await approvedBudget(owner)
+    const { claimId, itemIds } = await claimWith(owner, [item(lineId, 300)])
+    const own = await req('POST', `/api/budgets/claims/${claimId}/approve`, { version: (await view(claimId, owner)).claim.version, items: whole(itemIds, lineId, [300]) }, owner)
+    expect(own.body.code).toBe('budgets.claim.own')
+    expect((await view(claimId, owner)).claim.state).toBe('submitted')
+  })
+
+  it('counts a merged-away account\'s claim as the survivor\'s own, so they see it and cannot approve it (merge)', async () => {
+    const { lineId, holder } = await approvedBudget()
+    const { claimId, itemIds } = await claimWith(await member(), [item(lineId, 200)])
+    const claimant = (await rows<{ claimant_id: string }>('SELECT claimant_id FROM budgets_claims WHERE id = ?', claimId))[0]!.claimant_id
+    await inContext(async () => {
+      const unit = createUnit()
+      await mergeAccounts(unit.view(), manager, { survivorId: holder.accountId!, mergedAccountId: claimant })
+      await unit.commit()
+    })
+    expect((await view(claimId, holder)).claim.id).toBe(claimId)
+    const own = await req('POST', `/api/budgets/claims/${claimId}/approve`, { version: (await view(claimId, holder)).claim.version, items: whole(itemIds, lineId, [200]) }, holder)
+    expect(own.body.code).toBe('budgets.claim.own')
+  })
+
+  it('approves a claim spent in a closed period, posting at the approval date (open period)', async () => {
+    const { lineId, holder } = await approvedBudget()
+    await inContext(async () => {
+      const unit = createUnit()
+      unit.view().add({ sql: "INSERT INTO finance_periods (id, label, starts_on, ends_on, created_at, updated_at) SELECT ?, 'October 2026', '2026-10-01', '2026-10-31', 1, 1 WHERE NOT EXISTS (SELECT 1 FROM finance_periods WHERE starts_on = '2026-10-01')", params: [newId('fpe')] })
+      await unit.commit()
+    })
+    const [october] = await rows<{ id: string }>("SELECT id FROM finance_periods WHERE starts_on = '2026-10-01'")
+    await inContext(async () => {
+      const unit = createUnit()
+      await closePeriod(unit.view(), october!.id)
+      await unit.commit()
+    })
+    const { claimId, itemIds } = await claimWith(await member(), [item(lineId, 900, { spentOn: '2026-10-12' })])
+    await ok('POST', `/api/budgets/claims/${claimId}/approve`, { version: (await view(claimId, holder)).claim.version, items: whole(itemIds, lineId, [900]) }, holder)
+    const posted = await rows<{ starts_on: string }>("SELECT f.starts_on FROM finance_postings p JOIN finance_periods f ON f.id = p.period_id WHERE p.source_type = 'budgets.claim' AND p.source_id = ?", claimId)
+    expect(posted).toEqual([{ starts_on: '2026-11-01' }])
   })
 })

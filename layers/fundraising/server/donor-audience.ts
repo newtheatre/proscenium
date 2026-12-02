@@ -6,8 +6,8 @@ import { accountScopeSql } from '#kit/accounts'
 
 type AudienceSubject = { accountId: string } | { email: string }
 type AudienceParameter
-  = | { kind: 'record', type: string, optional?: boolean }
-    | { kind: 'number', min: number, max: number, optional?: boolean }
+  = | { kind: 'record', type: string, optional?: boolean, label?: string }
+    | { kind: 'number', min: number, max: number, optional?: boolean, label?: string }
 type AudienceParams = Record<string, string | number | undefined>
 interface AudiencePage { subjects: AudienceSubject[], next: string | null }
 export interface AudienceSource {

@@ -621,7 +621,10 @@ other than the UK.
 `externalCall(name, { reference, call })` records the attempt, makes the call with an idempotency
 key, then records the outcome and applies it through the module's `outcome` handler. A call that
 throws or times out leaves the attempt with no outcome; the `reconcile` handler asks the provider
-later. Nothing is shown as done before its outcome commits.
+later. Nothing is shown as done before its outcome commits. Each "unknown" from `reconcile` is
+recorded, and the attempts asked least recently go first, so a few that never settle hold up no
+others. Declare `call({ giveUpAfter: '1d' })` to have an attempt still unknown after that long settled
+as failed, with `data.reason` `'gave-up'`; without it, reconciling never gives up.
 
 ## Realtime
 
@@ -821,6 +824,12 @@ The core's locale settings are `core.site.name` and `core.locale.time-zone` (bot
 setup), `core.locale.currency` (GBP), `core.locale.language` (en-GB) and `core.locale.day-start`
 (04:00). Until the time zone is set, scheduled tasks run on UTC and `today()` and `localDate()`
 refuse rather than give a date in the wrong zone.
+
+A server that quotes money in a refusal, an email or a document uses `moneyInWords(minor, currency?)`
+from `#kit` ("£12.50"), or `moneyFormatter(currency?)` for a loop of figures. Both read
+`core.locale.language`, take the theatre's currency when none is given and use that currency's own
+minor digits; never write `Intl.NumberFormat` over `/ 100` by hand. `dayInLanguage(date)` writes a local date the same way ("14 March 2027"). `SECOND` from `#kit` turns a
+duration setting, held in seconds, into milliseconds.
 
 ## The interface
 

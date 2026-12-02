@@ -5,9 +5,9 @@ export default {
   label: 'fundraising.audience.donors',
   side: 'audience',
   parameters: {
-    fund: { kind: 'record', type: 'fundraising.fund', optional: true },
-    campaign: { kind: 'record', type: 'fundraising.campaign', optional: true },
-    months: { kind: 'number', min: 1, max: 120, optional: true }, // not-policy: the composer's range, ten years back at most
+    fund: { kind: 'record', type: 'fundraising.fund', optional: true, label: 'fundraising.audience.parameters.fund' },
+    campaign: { kind: 'record', type: 'fundraising.campaign', optional: true, label: 'fundraising.audience.parameters.campaign' },
+    months: { kind: 'number', min: 1, max: 120, optional: true, label: 'fundraising.audience.parameters.months' }, // not-policy: the composer's range, ten years back at most
   },
   notices: false,
   ability: 'fundraising.donation.view',
