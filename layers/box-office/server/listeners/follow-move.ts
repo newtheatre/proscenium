@@ -8,5 +8,5 @@ import { relayout } from '../layouts'
 export default defineListener(async (event, unit) => {
   const { performanceId } = event.payload as { performanceId: string }
   await relayout(unit, performanceId)
-  await performanceChanged(unit, performanceId, say('box-office.email.what.moved'))
+  await performanceChanged(unit, performanceId, { kind: 'move', what: say('box-office.email.what.moved') })
 })

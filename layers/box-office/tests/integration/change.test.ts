@@ -1,7 +1,8 @@
 // Cancelling, rescheduling or moving a performance with bookings (BO-52, BO-53; R-11): the core's
 // change is refused until a decision is recorded, asked for in the window making the change; the
-// change's event then carries the decision out, one job per booking, and every ticket holder is told. A decision is used once. A capacity below the seats taken is refused.
-// A payment in flight when the performance is cancelled is refunded, never confirmed.
+// change's event then carries the decision out, one job per booking, and every ticket holder is told. A decision is used once,
+// and only for the kind of change it was made for. A capacity below the seats taken is refused. A payment in flight when
+// the performance is cancelled is refunded, never confirmed.
 import { beforeAll, describe, expect, it } from 'vitest'
 import { changeSetting, createUnit, newId, setClock } from '#kit'
 import { resetRateLimits } from '#kit/ratelimit'
@@ -60,7 +61,7 @@ const state = async (orderId: string) => (await rows<{ state: string }>('SELECT 
 const told = async (type: string, orderId: string) => (await rows('SELECT id FROM core_notifications WHERE type_key = ? AND subject_id = ?', type, orderId)).length
 const sent = async (type: string, orderId: string) => JSON.parse((await rows<{ payload: string }>('SELECT payload FROM core_notifications WHERE type_key = ? AND subject_id = ?', type, orderId))[0]!.payload)
 const cancel = (h: House) => req('POST', `/api/core/performances/${h.performanceId}/cancel`, { reasonTermId: illness }, programmer)
-const decide = (h: House, decision: string) => req('POST', `/api/box-office/performances/${h.performanceId}/change`, { decision }, manager)
+const decide = (h: House, decision: string, kind = 'cancel') => req('POST', `/api/box-office/performances/${h.performanceId}/change/${kind}`, { decision }, manager)
 
 beforeAll(async () => {
   setClock(NOV_16)
@@ -94,10 +95,11 @@ describe('a performance with bookings', () => {
     expect((await req('GET', `/api/core/performances/${h.performanceId}/impact?kind=cancel`, undefined, programmer)).body.refusal).toMatchObject({ code: 'box-office.change.decision-needed', question: null })
     const both = person(['core.performance.cancel', 'core.performance.schedule', 'box-office.performance.manage'])
     const asked = await req('GET', `/api/core/performances/${h.performanceId}/impact?kind=cancel`, undefined, both)
-    expect(asked.body.refusal.question).toMatchObject({ field: 'decision', post: `/api/box-office/performances/${h.performanceId}/change` })
+    expect(asked.body.refusal.question).toMatchObject({ field: 'decision', post: `/api/box-office/performances/${h.performanceId}/change/cancel` })
     expect(asked.body.refusal.question.options.map((o: { value: string }) => o.value)).toEqual(['refund_all', 'offer_exchange'])
     const moving = await req('GET', `/api/core/performances/${h.performanceId}/impact?kind=reschedule`, undefined, both)
     expect(moving.body.refusal.question.options.map((o: { value: string }) => o.value)).toEqual(['refund_all', 'offer_exchange', 'keep'])
+    expect(moving.body.refusal.question.post).toBe(`/api/box-office/performances/${h.performanceId}/change/reschedule`)
     const seen = await req('GET', `/api/box-office/performances/${h.performanceId}/change`, undefined, manager)
     expect(seen.body).toMatchObject({ bookings: 1, tickets: 2, paidMinor: 2400, reservations: 1, reservedTickets: 1, decision: null })
     expect((await req('GET', `/api/box-office/performances/${h.performanceId}/change`, undefined, person([]))).status).toBe(403)
@@ -128,7 +130,7 @@ describe('a performance with bookings', () => {
     const [p] = await rows<{ starts_at: number, ends_at: number }>('SELECT starts_at, ends_at FROM core_performances WHERE id = ?', h.performanceId)
     const later = { startsAt: p!.starts_at + 3_600_000, endsAt: p!.ends_at + 3_600_000 }
     expect((await req('PATCH', `/api/core/performances/${h.performanceId}`, later)).body.code).toBe('box-office.change.decision-needed')
-    await decide(h, 'keep')
+    await decide(h, 'keep', 'reschedule')
     const moved = await req('PATCH', `/api/core/performances/${h.performanceId}`, later)
     expect(moved.status, JSON.stringify(moved.body)).toBe(200)
     await deliver()
@@ -140,6 +142,25 @@ describe('a performance with bookings', () => {
       next: say('box-office.email.change.keep'),
     })
     expect((await req('PATCH', `/api/core/performances/${h.performanceId}`, { startsAt: later.startsAt + 3_600_000, endsAt: later.endsAt + 3_600_000 })).body.code).toBe('box-office.change.decision-needed')
+  })
+
+  it('asks again when a decision was made for another kind of change, and audits who decided', async () => {
+    const h = await house(10)
+    const bought = await paid(h, 1)
+    // Refund everyone was chosen for a cancellation that was never made.
+    expect((await decide(h, 'refund_all')).status).toBe(200)
+    const [audit] = await rows<{ actor_account_id: string, detail: string }>("SELECT actor_account_id, detail FROM core_audit WHERE record_type = 'core.performance' AND record_id = ? AND module_id = 'box-office' AND json_extract(detail, '$.decision') IS NOT NULL", h.performanceId)
+    expect(audit).toMatchObject({ actor_account_id: manager.accountId })
+    expect(JSON.parse(audit!.detail)).toEqual({ decision: 'refund_all', kind: 'cancel' })
+
+    const [p] = await rows<{ starts_at: number, ends_at: number }>('SELECT starts_at, ends_at FROM core_performances WHERE id = ?', h.performanceId)
+    const later = { startsAt: p!.starts_at + 3_600_000, endsAt: p!.ends_at + 3_600_000 }
+    expect((await req('PATCH', `/api/core/performances/${h.performanceId}`, later)).body.code).toBe('box-office.change.decision-needed')
+    expect((await req('GET', `/api/core/performances/${h.performanceId}/impact?kind=reschedule`, undefined, programmer)).body.lines.join(' ')).not.toContain('refund every booking')
+    await decide(h, 'keep', 'reschedule')
+    expect((await req('PATCH', `/api/core/performances/${h.performanceId}`, later)).status).toBe(200)
+    await deliver()
+    expect(await state(bought)).toBe('confirmed')
   })
 
   it('offers an exchange on a cancellation: paid bookings are kept and told, reservations cancelled', async () => {

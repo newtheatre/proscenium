@@ -4,5 +4,5 @@ import { performanceChanged } from '../change'
 import { say } from '../orders'
 
 export default defineListener(async (event, unit) => {
-  await performanceChanged(unit, (event.payload as { performanceId: string }).performanceId, say('box-office.email.what.rescheduled'))
+  await performanceChanged(unit, (event.payload as { performanceId: string }).performanceId, { kind: 'reschedule', what: say('box-office.email.what.rescheduled') })
 })

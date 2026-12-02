@@ -6,7 +6,8 @@
 // everyone, offer an exchange, or keep the bookings (never for a cancellation). When the
 // core's change goes through, its event carries the decision out: refunds are one job per booking,
 // so one that fails is listed and retried without holding up the rest. Box office never refunds
-// without that decision. A decision is used once and then cleared, so the next change asks again.
+// without that decision. A decision holds only for the kind of change it was made for, and is used
+// once and then cleared, so the next change asks again.
 import { sql } from 'drizzle-orm'
 import { all, can, first, nowMs, refuse, type Actor, type UnitView } from '#kit'
 import { getPerformance, notify, placeName } from '#modules/core'
@@ -30,6 +31,8 @@ export interface Affected {
   complimentaryBookings: number
   currency: string | null
   decision: Decision | null
+  /** The change the decision was made for. */
+  decisionKind: ChangeKind | null
   decidedAt: number | null
 }
 
@@ -40,7 +43,7 @@ export async function affected(performanceId: string): Promise<Affected> {
     `SELECT o.state, l.comp_request_id IS NOT NULL AS comp, count(DISTINCT o.id) AS orders, count(l.id) AS tickets, coalesce(sum(l.amount_minor), 0) AS money, max(o.currency) AS currency
       FROM box_office_order_lines l JOIN box_office_orders o ON o.id = l.order_id
       WHERE l.performance_id = ? AND l.kind = 'ticket' AND l.state = 'live' AND o.state IN ${STATES} GROUP BY o.state, comp`, performanceId)
-  const sales = await first<{ change_decision: Decision | null, change_decided_at: number | null }>('SELECT change_decision, change_decided_at FROM box_office_performance_sales WHERE performance_id = ?', performanceId)
+  const sales = await first<{ change_decision: Decision | null, change_decision_kind: ChangeKind | null, change_decided_at: number | null }>('SELECT change_decision, change_decision_kind, change_decided_at FROM box_office_performance_sales WHERE performance_id = ?', performanceId)
   const paid = rows.filter(r => r.state !== 'reserved' && !r.comp)
   const comps = rows.filter(r => r.state !== 'reserved' && r.comp)
   const reserved = rows.find(r => r.state === 'reserved')
@@ -54,16 +57,25 @@ export async function affected(performanceId: string): Promise<Affected> {
     complimentaryBookings: comps.reduce((sum, r) => sum + r.orders, 0),
     currency: (paid[0] ?? rows[0])?.currency ?? null,
     decision: sales?.change_decision ?? null,
+    decisionKind: sales?.change_decision_kind ?? null,
     decidedAt: sales?.change_decided_at ?? null,
   }
 }
 
-/** Records what happens to the bookings when the performance next changes. */
-export async function decide(unit: UnitView, performanceId: string, decision: Decision, by: string): Promise<void> {
+/** Records what happens to the bookings when the performance next changes in this way. */
+export async function decide(unit: UnitView, performanceId: string, made: { decision: Decision, kind: ChangeKind }, by: string): Promise<void> {
   const sales = await first<{ id: string }>('SELECT id FROM box_office_performance_sales WHERE performance_id = ?', performanceId)
   if (!sales) refuse('box-office.change.nothing-sold', 'Nothing has been sold for this performance, so there is nothing to decide.', { status: 409 })
   const at = nowMs()
-  unit.add(sql`UPDATE box_office_performance_sales SET change_decision = ${decision}, change_decided_by = ${by}, change_decided_at = ${at}, updated_at = ${at} WHERE id = ${sales.id}`).expect(1)
+  unit.add(sql`UPDATE box_office_performance_sales SET change_decision = ${made.decision}, change_decision_kind = ${made.kind}, change_decided_by = ${by}, change_decided_at = ${at}, updated_at = ${at} WHERE id = ${sales.id}`).expect(1)
+  unit.audit({ action: 'update', record: ['core.performance', performanceId], detail: { decision: made.decision, kind: made.kind } })
+}
+
+/** Whether a decision made for one change holds for another: one edit can reschedule and move together, so those two count as one. */
+function holdsFor(decidedFor: ChangeKind | null, kind: string): boolean {
+  if (!decidedFor) return false
+  const family = (k: string) => k === 'cancel' ? 'cancel' : 'change'
+  return family(decidedFor) === family(kind)
 }
 
 /** Box office's answer to the core before a performance is changed. */
@@ -80,7 +92,7 @@ export async function guard(change: { record: { type: string, id: string }, kind
   if (change.kind !== 'cancel' && change.kind !== 'reschedule' && change.kind !== 'move') return { allowed: true as const }
   const a = await affected(performanceId)
   if (!a.bookings && !a.reservations && !a.complimentaryBookings) return { allowed: true as const }
-  if (a.decision && !(change.kind === 'cancel' && a.decision === 'keep')) return { allowed: true as const }
+  if (a.decision && holdsFor(a.decisionKind, change.kind) && !(change.kind === 'cancel' && a.decision === 'keep')) return { allowed: true as const }
   const count = a.tickets + a.reservedTickets + a.complimentary
   const booked = `${count === 1 ? '1 ticket is' : `${count} tickets are`} booked or reserved for this performance.`
   const done = change.kind === 'cancel' ? 'cancelled' : change.kind === 'move' ? 'moved' : 'rescheduled'
@@ -95,7 +107,7 @@ export async function guard(change: { record: { type: string, id: string }, kind
     question: {
       label: 'What happens to the bookings',
       field: 'decision',
-      post: `/api/box-office/performances/${encodeURIComponent(performanceId)}/change`,
+      post: `/api/box-office/performances/${encodeURIComponent(performanceId)}/change/${change.kind}`,
       options: (['refund_all', 'offer_exchange', 'keep'] as const).filter(d => !(d === 'keep' && change.kind === 'cancel')).map(d => ({ value: d, ...CHOICES[d] })),
     },
   }
@@ -109,7 +121,7 @@ export async function impact(change: { record: { type: string, id: string }, kin
   if (a.bookings) lines.push(`${a.tickets === 1 ? '1 ticket' : `${a.tickets} tickets`} on ${a.bookings === 1 ? '1 booking' : `${a.bookings} bookings`}, ${money(a.paidMinor, a.currency)} paid.`)
   if (a.complimentary) lines.push(`${a.complimentary === 1 ? '1 complimentary ticket' : `${a.complimentary} complimentary tickets`}, nothing paid.`)
   if (a.reservations) lines.push(`${a.reservations === 1 ? '1 reservation' : `${a.reservations} reservations`} not yet paid for${change.kind === 'cancel' ? ', which will be cancelled' : ''}.`)
-  if (lines.length && a.decision) lines.push(DECIDED[a.decision])
+  if (lines.length && a.decision && holdsFor(a.decisionKind, change.kind)) lines.push(DECIDED[a.decision])
   return lines
 }
 
@@ -134,13 +146,14 @@ async function bookingsFor(performanceId: string): Promise<OrderRow[]> {
   return all<OrderRow>(`${ORDER} WHERE state IN ('reserved', 'confirmed') AND id IN (SELECT order_id FROM box_office_order_lines WHERE performance_id = ? AND kind = 'ticket' AND state = 'live') ORDER BY id`, performanceId)
 }
 
-/** Takes the decision and clears it, so the next change asks again. */
-async function useDecision(unit: UnitView, performanceId: string): Promise<Decision | null> {
-  const sales = await first<{ id: string, change_decision: Decision | null }>('SELECT id, change_decision FROM box_office_performance_sales WHERE performance_id = ?', performanceId)
+/** Takes the decision made for this kind of change and clears any, so the next change asks again. */
+async function useDecision(unit: UnitView, performanceId: string, kind: ChangeKind): Promise<Decision | null> {
+  const sales = await first<{ id: string, change_decision: Decision | null, change_decision_kind: ChangeKind | null }>('SELECT id, change_decision, change_decision_kind FROM box_office_performance_sales WHERE performance_id = ?', performanceId)
   if (!sales) return null
-  unit.add(sql`UPDATE box_office_performance_sales SET change_decision = NULL, updated_at = ${nowMs()} WHERE id = ${sales.id}`)
-  unit.audit({ action: 'update', record: ['core.performance', performanceId], detail: { decisionUsed: sales.change_decision } })
-  return sales.change_decision
+  const used = holdsFor(sales.change_decision_kind, kind) ? sales.change_decision : null
+  unit.add(sql`UPDATE box_office_performance_sales SET change_decision = NULL, change_decision_kind = NULL, updated_at = ${nowMs()} WHERE id = ${sales.id}`)
+  unit.audit({ action: 'update', record: ['core.performance', performanceId], detail: { decisionUsed: used } })
+  return used
 }
 
 /**
@@ -148,7 +161,7 @@ async function useDecision(unit: UnitView, performanceId: string): Promise<Decis
  * cancelled and refunded, or their holders told and offered an exchange, as decided.
  */
 export async function performanceCancelled(unit: UnitView, performanceId: string): Promise<void> {
-  const decision = await useDecision(unit, performanceId)
+  const decision = await useDecision(unit, performanceId, 'cancel')
   unit.add(sql`UPDATE box_office_performance_sales SET state = 'closed', updated_at = ${nowMs()} WHERE performance_id = ${performanceId} AND state IN ('on_sale', 'paused')`)
   const offer = decision === 'offer_exchange'
   for (const order of await bookingsFor(performanceId)) {
@@ -161,11 +174,11 @@ export async function performanceCancelled(unit: UnitView, performanceId: string
  * core.performance.rescheduled and core.performance.moved: tickets stay valid and their holders are
  * told the new time or place, unless everyone was to be refunded.
  */
-export async function performanceChanged(unit: UnitView, performanceId: string, what: string): Promise<void> {
-  const decision = await useDecision(unit, performanceId)
+export async function performanceChanged(unit: UnitView, performanceId: string, change: { kind: 'reschedule' | 'move', what: string }): Promise<void> {
+  const decision = await useDecision(unit, performanceId, change.kind)
   for (const order of await bookingsFor(performanceId)) {
-    if (decision === 'refund_all') unit.enqueue('box-office.cancel-order', { orderId: order.id, performanceId, what })
-    else await tell(unit, order, performanceId, what, decision === 'offer_exchange' ? 'box-office.email.change.offer-changed' : 'box-office.email.change.keep')
+    if (decision === 'refund_all') unit.enqueue('box-office.cancel-order', { orderId: order.id, performanceId, what: change.what })
+    else await tell(unit, order, performanceId, change.what, decision === 'offer_exchange' ? 'box-office.email.change.offer-changed' : 'box-office.email.change.keep')
   }
 }
 

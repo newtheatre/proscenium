@@ -97,7 +97,7 @@ import exchangePost from '../../server/api/box-office/orders/[id]/exchange.post'
 import reportsSalesGet from '../../server/api/box-office/reports/sales.get'
 import reportsSalesCsv from '../../server/api/box-office/reports/sales.csv.get'
 import changeGet from '../../server/api/box-office/performances/[id]/change/index.get'
-import changePost from '../../server/api/box-office/performances/[id]/change/index.post'
+import changePost from '../../server/api/box-office/performances/[id]/change/[kind].post'
 import corePerformancePatch from '../../../core/server/api/core/performances/[id]/index.patch'
 import corePerformanceCancel from '../../../core/server/api/core/performances/[id]/cancel.post'
 import corePerformanceImpact from '../../../core/server/api/core/performances/[id]/impact.get'
@@ -218,7 +218,7 @@ export const handle = server({
   'GET /api/box-office/reports/sales': reportsSalesGet,
   'GET /api/box-office/reports/sales.csv': reportsSalesCsv,
   'GET /api/box-office/performances/:id/change': changeGet,
-  'POST /api/box-office/performances/:id/change': changePost,
+  'POST /api/box-office/performances/:id/change/:kind': changePost,
   'PATCH /api/core/performances/:id': corePerformancePatch,
   'POST /api/core/performances/:id/cancel': corePerformanceCancel,
   'GET /api/core/performances/:id/impact': corePerformanceImpact,

@@ -68,7 +68,7 @@ What the three screens must get right:
 | Passes | `/console/box-office/passes` | `box-office.pass.manage` | Pass types and passes issued | Later |
 | Seating plans | `/console/box-office/plans` | `box-office.plan.manage` | Draw and publish a plan | Allocated-seating phase |
 | Sales report | `/console/box-office/reports/sales` | `box-office.report.view`; export needs `box-office.report.export` | By performance, ticket type and channel | First |
-| What happens to the bookings | No page of its own: asked inside Programme's cancel, reschedule and move windows, which post the answer to `POST /api/box-office/performances/<id>/change` (Matt, 21 November 2026) | `box-office.performance.manage` | The window shows the tickets and money affected and asks: refund all, offer exchange, or keep (never for a cancellation). The answer is recorded and the change made in one step | First |
+| What happens to the bookings | No page of its own: asked inside Programme's cancel, reschedule and move windows, which post the answer to `POST /api/box-office/performances/<id>/change/<kind>`, where the kind is `cancel`, `reschedule` or `move` (Matt, 21 November 2026) | `box-office.performance.manage` | The window shows the tickets and money affected and asks: refund all, offer exchange, or keep (never for a cancellation). The answer is recorded and the change made in one step | First |
 
 ![desk sale wireframe · 1 tablet screen](images/06-w2-desk-sale-wireframe.png)
 
@@ -112,9 +112,9 @@ What the door must get right:
 | Needs attention | `/console/payments/attention` | `payments.attempt.reconcile` | Attempts with no answer, with what they were for and a warning when the till had already given up on the payment (then answered "keep it", "send it back" or "did not go through"); payments being returned, which someone who may approve refunds can keep; failed refunds; and (for someone who may approve them) refunds waiting for approval | First |
 | Refunds | `/console/payments/refunds` | `payments.refund.approve` | Requests waiting, with who asked and why; a refund the system asked for can be withdrawn by keeping the payment, shown as Kept | First |
 | Providers and readers | `/console/payments/providers` | `payments.provider.manage` | Add a provider, pair a reader, test mode, health | First |
-| Ledger | `/console/finance/ledger` | `finance.ledger.view` | Postings with their entries; filter by account, production, performance, period; every row links to its source | First |
+| Ledger | `/console/finance/ledger` | `finance.ledger.view` | Postings with their entries; filter by account, production, performance (from the production chosen), period; every row links to its source | First |
 | Accounts | `/console/finance/accounts` | `finance.account.manage` | Chart of accounts; rename and recode | First |
-| Periods | `/console/finance/periods` | `finance.period.close` | The close checklist, close, reopen with a reason | First |
+| Periods | `/console/finance/periods` | `finance.period.close` | The close checklist, close, reopen with a reason. A period is named on screen in the theatre's language ("October 2026", "Nov 2026 to Jan 2027"); the stored English label is for files | First |
 | Production statement | `/console/finance/productions/<id>` | `finance.ledger.view` on that production | Income, fees and refunds for one production, for a visiting company's settlement | First |
 | Reconciliation | `/console/finance/reconcile` | `finance.ledger.view` | Clearing account balance against provider payouts, the latest payouts entered, and Record a payout for someone with `payments.provider.manage` | First: totals. Later: line matching |
 | VAT return | `/console/finance/vat` | `finance.ledger.view`; the download `finance.ledger.export` | VAT on sales and purchases by code for a range of days, every module's, with a CSV (part 12) | First (FIN-07) |
