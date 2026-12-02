@@ -13,6 +13,7 @@ import listRoute from '../../server/api/payments/refunds.get'
 import reasonsRoute from '../../server/api/payments/refunds/decline-reasons.get'
 import attentionRoute from '../../server/api/payments/attention.get'
 import attentionCount from '../../server/contributions/core.count/attention'
+import closeCheck from '../../server/contributions/finance.period-close-check/money-in-flight'
 import { ensureVocabularies } from '../../../core/server/vocabularies/service'
 import { world } from '../../../../tests/fixtures/modules/cardco/server/contributions/payments.provider/cardco'
 import { call, deliver, env, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
@@ -201,5 +202,25 @@ describe('the reasons for declining a refund', () => {
     const listed = await (await call(handle, 'GET', '/api/payments/refunds/decline-reasons', { actor: manager() })).json() as { reasons: { label: string }[] }
     expect(listed.reasons.length).toBeGreaterThan(0)
     expect(listed.reasons.map(r => r.label)).not.toContain('Payment kept: they had what they paid for')
+  })
+})
+
+describe('closing a period', () => {
+  const JAN_5 = Date.UTC(2027, 0, 5, 14)
+  const JANUARY = { id: 'fp_jan', startsOn: '2027-01-01', endsOn: '2027-01-31', startsAt: Date.UTC(2027, 0, 1), endsAt: Date.UTC(2027, 1, 1) }
+
+  it('waits while money taken for a cancelled payment is still on its way back', async () => {
+    setClock(JAN_5)
+    world.refundAnswer = { state: 'pending' }
+    const paid = await paying(900)
+    await commit(unit => cancelIntent(unit.view(), paid.intentId))
+    setClock(JAN_5 + 4 * MINUTE)
+    await inContext(() => reconcileTask(createUnit().view(), { dueAt: nowMs() }) as Promise<void>)
+    const treasurer = person(['payments.attempt.reconcile', 'payments.refund.approve'], { reassertedAt: nowMs() })
+    await call(handle, 'POST', `/api/payments/attempts/${paid.attemptId}/reconcile`, { actor: treasurer, body: { outcome: 'succeeded' } })
+    await deliver()
+    expect((await refundsOf(paid.intentId)).map(r => r.state)).toEqual(['sent'])
+    const blockers = await inContext(() => closeCheck.blockers(JANUARY))
+    expect(blockers).toContainEqual({ sentence: 'A payment could not be completed and its money has not gone back yet.', to: '/console/payments/attention' })
   })
 })

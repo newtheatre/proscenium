@@ -114,6 +114,7 @@ export default defineModule({
       ],
     }],
     'core.health-check': [{ id: 'finance.unsealed-postings', file: 'unsealed-postings' }],
+    'core.setup-step': [{ id: 'finance.year-and-vat', file: 'year-and-vat' }],
     // The console's Money group (Box office specification, part 5), beside Payments' screens.
     'core.navigation': [
       { id: 'finance.ledger', menu: 'console', group: 'money', section: 'everyday', to: '/console/finance/ledger', icon: 'i-lucide-book-open', ability: 'finance.ledger.view', order: 50 },

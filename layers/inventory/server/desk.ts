@@ -1,23 +1,14 @@
 // The kit desk's writes (INV-22, INV-23): checking promised lines out to whoever collects, with their
 // training checked at that moment, and taking them back, in part, lost or damaged (L11 to L15, K2 to K5).
 import { sql } from 'drizzle-orm'
-import { all, newId, nowMs, refuse, requireAbility, type Actor, type UnitView } from '#kit'
+import { all, newId, nowMs, refuse, requireAbility, useDb, type Actor, type UnitView } from '#kit'
 import { operatingDayOf } from '#modules/core'
 import type { CheckOutInput, DeskLine, ReturnInput } from '../shared/desk'
 import { deskLines } from './desk-reading'
 import type { Loan } from './loans'
-import { usableSql } from './promise'
-
-const MOVED = { code: 'inventory.loan.moved', reason: 'Someone else has just changed this loan.', remedy: 'Look at the loan again.' }
-
-function itemEvents(unit: UnitView, rows: { itemId: string, kind: string, condition?: string | null, faultId?: string | null, reason?: string }[], loanId: string, actorId: string | null): void {
-  if (!rows.length) return
-  unit.add({
-    sql: `INSERT INTO inventory_item_events (id, item_id, kind, loan_id, fault_id, reason, condition, actor, at)
-          SELECT json_extract(value, '$.id'), json_extract(value, '$.itemId'), json_extract(value, '$.kind'), ?, json_extract(value, '$.faultId'), json_extract(value, '$.reason'), json_extract(value, '$.condition'), ?, ? FROM json_each(?)`,
-    params: [loanId, actorId, nowMs(), JSON.stringify(rows.map(r => ({ id: newId('kev'), condition: null, faultId: null, reason: null, ...r })))],
-  })
-}
+import { LOAN_MOVED as MOVED } from './moved'
+import { loanEvents, type LoanEvent } from './item-events'
+import { usableSql, type WindowSql } from './promise'
 
 /** Lines chosen at the desk, each a top-level line of this loan in one of these states. */
 function chosen(lines: DeskLine[], ids: string[], states: DeskLine['state'][]): DeskLine[] {
@@ -36,6 +27,26 @@ async function overrideFor(actor: Actor, loan: Loan, lines: DeskLine[], reason: 
   return new Set(unmet.map(l => l.id))
 }
 
+const notUsable = (tags: string) => ({ code: 'inventory.desk.not-usable', reason: `${tags} cannot go out now: out of service, proposed for disposal, or overdue an inspection.`, remedy: 'Take it off the loan, or put it right first.' })
+
+/** I5: what goes out inside a container meets C4 as well; this read names any that does not. */
+async function refuseUnusableContents(contents: DeskLine[], departmentId: string, w: WindowSql): Promise<void> {
+  if (!contents.length) return
+  const ids = JSON.stringify(contents.map(c => c.id))
+  const stuck = await useDb().all<{ tag: string }>(sql`SELECT i.tag FROM inventory_loan_lines l JOIN inventory_items i ON i.id = l.item_id
+    WHERE l.id IN (SELECT value FROM json_each(${ids})) AND NOT (${usableSql(sql`l.item_id`, departmentId, w)}) ORDER BY i.tag`)
+  if (stuck.length) refuse('inventory.desk.not-usable', notUsable(stuck.map(r => r.tag).join(', ')).reason, { status: 409, remedy: 'Take its container off the loan, or put it right first.' })
+}
+
+/** The container's contents go out with it, each row guarded as the container's own is. */
+function sendContents(unit: UnitView, out: { line: DeskLine, departmentId: string, window: WindowSql, count: number }, by: string | null): void {
+  if (!out.count) return
+  const at = nowMs()
+  unit.add(sql`UPDATE inventory_loan_lines SET state = 'out', out_at = ${at}, out_by = ${by}, out_condition = (SELECT condition FROM inventory_items WHERE id = inventory_loan_lines.item_id), updated_at = ${at}
+    WHERE with_line_id = ${out.line.id} AND state = 'promised' AND ${usableSql(sql`inventory_loan_lines.item_id`, out.departmentId, out.window)}`)
+    .expect(out.count, notUsable(`Something in ${out.line.tag}`))
+}
+
 export async function checkOut(unit: UnitView, actor: Actor, loan: Loan, input: CheckOutInput): Promise<number> {
   if (loan.state !== 'approved' && loan.state !== 'out') refuse('inventory.loan.wrong-state', `A ${loan.state} loan cannot go out.`, { status: 409 })
   const today = await operatingDayOf(nowMs())
@@ -51,17 +62,17 @@ export async function checkOut(unit: UnitView, actor: Actor, loan: Loan, input: 
   unit.add(sql`UPDATE inventory_loans SET state = 'out', out_at = coalesce(out_at, ${at}), responsible_account_id = coalesce(${input.collectorAccountId}, responsible_account_id), updated_at = ${at}
     WHERE id = ${loan.id} AND state IN ('approved', 'out')`).expect(1, MOVED)
   const window = { from: at, to: at, startDay: today }
+  await refuseUnusableContents(contents, loan.departmentId, window)
   for (const { lineId, condition } of input.lines) {
     const line = lines.find(l => l.id === lineId)!
     unit.add(sql`UPDATE inventory_loan_lines SET state = 'out', out_at = ${at}, out_by = ${by}, out_condition = ${condition}, updated_at = ${at}
       WHERE id = ${lineId} AND state = 'promised' AND ${usableSql(line.itemId, loan.departmentId, window)}`)
-      .expect(1, { code: 'inventory.desk.not-usable', reason: `${line.tag} cannot go out now: it is out of service, proposed for disposal, or overdue an inspection.`, remedy: 'Take it off the loan, or put it right first.' })
-    unit.add(sql`UPDATE inventory_loan_lines SET state = 'out', out_at = ${at}, out_by = ${by}, out_condition = (SELECT condition FROM inventory_items WHERE id = inventory_loan_lines.item_id), updated_at = ${at}
-      WHERE with_line_id = ${lineId} AND state = 'promised'`)
+      .expect(1, notUsable(line.tag))
+    sendContents(unit, { line, departmentId: loan.departmentId, window, count: contents.filter(c => c.withLineId === lineId).length }, by)
     unit.add(sql`UPDATE inventory_items SET condition = ${condition}, updated_at = ${at} WHERE id = ${line.itemId}`)
     if (overridden.has(lineId)) unit.add(sql`UPDATE inventory_loan_lines SET requirement_overridden_by = ${by} WHERE id = ${lineId}`) // exact-account: records who overrode, reads nobody's rows
   }
-  itemEvents(unit, [...lines.map(l => ({ itemId: l.itemId, kind: 'checked-out', condition: input.lines.find(c => c.lineId === l.id)!.condition })), ...contents.map(l => ({ itemId: l.itemId, kind: 'checked-out' }))], loan.id, by)
+  loanEvents(unit, [...lines.map(l => ({ itemId: l.itemId, kind: 'checked-out', condition: input.lines.find(c => c.lineId === l.id)!.condition })), ...contents.map(l => ({ itemId: l.itemId, kind: 'checked-out' }))], { loanId: loan.id, actorId: by })
   unit.audit({ action: 'update', record: ['inventory.loan', loan.id], detail: { checkedOut: String(lines.length), ...(overridden.size ? { overrideReason: input.overrideReason!, overridden: [...overridden].join(',') } : {}) } })
   return lines.length
 }
@@ -98,9 +109,15 @@ function markLost(unit: UnitView, line: DeskLine, at: number, by: string | null)
   }
   const lost = line.quantity - line.returnedQuantity
   if (lost < 1 || !by) return
+  const share = sql`CASE WHEN i.replacement_value IS NULL THEN NULL ELSE i.replacement_value * ${lost} / max(i.quantity, 1) END`
+  // I2: a second loss joins the open loss, which goes back to proposed so its new size is decided again.
+  unit.add(sql`UPDATE inventory_disposals SET quantity = quantity + ${lost}, state = 'proposed', decided_by = NULL, decided_at = NULL, updated_at = ${at},
+      value_at_disposal = (SELECT CASE WHEN inventory_disposals.value_at_disposal IS NULL THEN NULL ELSE inventory_disposals.value_at_disposal + coalesce(${share}, 0) END FROM inventory_items i WHERE i.id = ${line.itemId})
+    WHERE item_id = ${line.itemId} AND method = 'lost' AND state IN ('proposed', 'approved')`)
   unit.add(sql`INSERT OR IGNORE INTO inventory_disposals (id, item_id, quantity, state, method, value_at_disposal, proposed_by, created_at, updated_at)
-    SELECT ${newId('kdis')}, i.id, ${lost}, 'proposed', 'lost', CASE WHEN i.replacement_value IS NULL THEN NULL ELSE i.replacement_value * ${lost} / max(i.quantity, 1) END, ${by}, ${at}, ${at}
-    FROM inventory_items i WHERE i.id = ${line.itemId}`)
+    SELECT ${newId('kdis')}, i.id, ${lost}, 'proposed', 'lost', ${share}, ${by}, ${at}, ${at}
+    FROM inventory_items i WHERE i.id = ${line.itemId}
+      AND NOT EXISTS (SELECT 1 FROM inventory_disposals d WHERE d.item_id = i.id AND d.method = 'lost' AND d.state IN ('proposed', 'approved'))`)
 }
 
 /** L13: so many come back; the line is Returned once all have, its contents with it. */
@@ -117,23 +134,21 @@ function takeBack(unit: UnitView, line: DeskLine, r: Returned, by: string | null
   unit.add(sql`UPDATE inventory_items SET condition = ${r.condition}, updated_at = ${at} WHERE id = ${line.itemId} OR container_id = ${line.itemId}`)
 }
 
-type Event = Parameters<typeof itemEvents>[1][number]
-
 /** L13: a lost line; an individual item and its contents go missing and leave the diary (B4). */
-async function returnLost(unit: UnitView, line: DeskLine, at: number, actorId: string | null): Promise<Event[]> {
+async function returnLost(unit: UnitView, line: DeskLine, at: number, actorId: string | null): Promise<LoanEvent[]> {
   if (line.tracking === 'individual') withdraw(unit, await activeOf(line), 'missing')
   markLost(unit, line, at, actorId)
   return line.tracking === 'individual' ? [{ itemId: line.itemId, kind: 'marked-missing' }] : []
 }
 
 /** L13, L14: a line back in part or whole; damage opens a fault that takes an item in use out of service. */
-async function returnOne(unit: UnitView, loan: Loan, { line, r }: { line: DeskLine, r: Returned }, actorId: string | null): Promise<Event[]> {
+async function returnOne(unit: UnitView, loan: Loan, { line, r }: { line: DeskLine, r: Returned }, actorId: string | null): Promise<LoanEvent[]> {
   takeBack(unit, line, r, actorId)
   if (r.condition !== 'damaged') return [{ itemId: line.itemId, kind: 'returned', condition: r.condition }]
   const active = (await activeOf(line)).includes(line.itemId)
   const faultId = openFault(unit, loan, line, { description: r.fault!, actorId })
   unit.add(sql`UPDATE inventory_loan_lines SET fault_id = ${faultId} WHERE id = ${line.id}`)
-  const events: Event[] = [{ itemId: line.itemId, kind: 'returned', condition: r.condition, faultId }, { itemId: line.itemId, kind: 'fault-reported', faultId }]
+  const events: LoanEvent[] = [{ itemId: line.itemId, kind: 'returned', condition: r.condition, faultId }, { itemId: line.itemId, kind: 'fault-reported', faultId }]
   if (!active) return events
   withdraw(unit, [line.itemId], 'out-of-service')
   return [...events, { itemId: line.itemId, kind: 'out-of-service', faultId, reason: 'fault' }]
@@ -144,12 +159,12 @@ export async function returnLines(unit: UnitView, actorId: string | null, loan: 
   const all = await deskLines(loan.id, null)
   const lines = chosen(all, input.lines.map(l => l.lineId), ['out'])
   const at = nowMs()
-  const events: Event[] = []
+  const events: LoanEvent[] = []
   for (const [i, line] of lines.entries()) {
     const r = input.lines[i]!
     events.push(...(r.lost ? await returnLost(unit, line, at, actorId) : await returnOne(unit, loan, { line, r }, actorId)))
   }
-  itemEvents(unit, events, loan.id, actorId)
+  loanEvents(unit, events, { loanId: loan.id, actorId })
   // L15: the loan is Returned by the unit that clears its last promised or out line.
   unit.add(sql`UPDATE inventory_loans SET state = 'returned', returned_at = ${at}, updated_at = ${at}
     WHERE id = ${loan.id} AND state = 'out' AND NOT EXISTS (SELECT 1 FROM inventory_loan_lines WHERE loan_id = ${loan.id} AND state IN ('promised', 'out'))`)

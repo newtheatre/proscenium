@@ -186,6 +186,7 @@ export default defineModule({
     'payments.settlement': [{ id: 'payments' }],
     'finance.period-close-check': [{ id: 'payments.money-in-flight', file: 'money-in-flight' }],
     'core.health-check': [{ id: 'payments.unknown-attempts', file: 'unknown-attempts' }],
+    'core.setup-step': [{ id: 'payments.first-provider', file: 'first-provider' }],
     // Asks for a provider's keys only once an account with that provider is added and lacks them.
     'core.credential-use': [{ id: 'payments.provider-keys', file: 'provider-keys' }],
     // What the policies say about paying (/policies): which card companies are really connected,
