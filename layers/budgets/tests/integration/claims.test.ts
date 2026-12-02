@@ -366,13 +366,22 @@ describe('a claim fulfils its request (BC-27), and the marks (BC-28)', () => {
     expect(await figures(budgetId, lineId)).toMatchObject({ committedMinor: 0, actualMinor: 6_000, remainingMinor: 4_000 })
   })
 
-  it('counts only what a request does not cover as pending', async () => {
+  it('counts only what a request does not cover as pending, shown beside Remaining rather than taken from it', async () => {
     const { budgetId, lineId, holder } = await approvedBudget()
     const claimant = await member()
     const { requestId } = await ok('POST', '/api/budgets/requests', { lineId, amountMinor: 3_000, description: 'Paint' }, claimant)
     await ok('POST', `/api/budgets/requests/${requestId}/approve`, {}, holder)
     await claimWith(claimant, [item(lineId, 5_000)], { requestId })
-    expect(await figures(budgetId, lineId)).toMatchObject({ committedMinor: 3_000, pendingMinor: 2_000, remainingMinor: 5_000 })
+    expect(await figures(budgetId, lineId)).toMatchObject({ committedMinor: 3_000, pendingMinor: 2_000, remainingMinor: 7_000 })
+    expect((await ok('GET', `/api/budgets/budgets/${budgetId}`, undefined, manager)).totals).toMatchObject({ committedMinor: 3_000, pendingMinor: 2_000, remainingMinor: 7_000 })
+  })
+
+  it('still counts other claims\' pending money when deciding whether approving goes over budget (C3)', async () => {
+    const { budgetId, lineId, holder } = await approvedBudget()
+    await claimWith(await member(), [item(lineId, 7_000)])
+    const { claimId } = await claimWith(await member(), [item(lineId, 4_000)])
+    expect(await figures(budgetId, lineId)).toMatchObject({ pendingMinor: 11_000, remainingMinor: 10_000, over: false })
+    expect((await view(claimId, holder)).review.overMinor).toBe(1_000)
   })
 
   it('marks old items late and a large claim with no request "not asked first"; neither is refused', async () => {

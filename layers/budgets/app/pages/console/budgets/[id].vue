@@ -10,7 +10,7 @@ interface LineInput { id: string, name: string, kind: 'expense' | 'income', cate
 interface Figures { budgetedMinor: number, committedMinor: number, pendingMinor: number, actualMinor: number, remainingMinor: number, over: boolean }
 interface Line extends LineInput { sortOrder: number, archivedAt: number | null, approvedMinor: number | null, figures: Figures }
 interface Budget { id: string, name: string, scope: string, state: BudgetState, currency: string, yearStartsOn: string, note: string | null, parentLineId: string | null }
-interface Totals { budgetedMinor: number, committedMinor: number, actualMinor: number, remainingMinor: number, incomeBudgetedMinor: number, incomeActualMinor: number }
+interface Totals { budgetedMinor: number, committedMinor: number, pendingMinor: number, actualMinor: number, remainingMinor: number, incomeBudgetedMinor: number, incomeActualMinor: number }
 interface Sub { id: string, name: string, state: BudgetState, parentLineId: string, totalMinor: number }
 interface History { lineId: string, amountMinor: number, reason: string | null, setAt: number }
 interface View {
@@ -55,6 +55,7 @@ const facts = computed(() => {
     { label: t('budgets.screens.figures.committed'), value: money(v.totals.committedMinor) },
     { label: t('budgets.screens.figures.spent'), value: money(v.totals.actualMinor) },
     { label: t('budgets.screens.figures.remaining'), value: v.totals.remainingMinor < 0 ? t('budgets.screens.over-by', { amount: money(-v.totals.remainingMinor) }) : money(v.totals.remainingMinor) },
+    ...(v.totals.pendingMinor ? [{ label: t('budgets.screens.figures.pending'), value: money(v.totals.pendingMinor) }] : []),
     ...(v.lines.some(l => l.kind === 'income') ? [{ label: t('budgets.screens.figures.income'), value: t('budgets.screens.figures.income-of', { received: money(v.totals.incomeActualMinor), planned: money(v.totals.incomeBudgetedMinor) }) }] : []),
     { label: t('budgets.screens.budget.year'), value: text.year(b.value.yearStartsOn) },
     ...(v.holds ? [{ label: t('budgets.screens.holders.title'), value: t('budgets.screens.holders.you') }] : []),
@@ -81,6 +82,7 @@ function describe(l: Line) {
     categoryName(l.categoryId),
     t('budgets.screens.line.figures', { budgeted: money(f.budgetedMinor), committed: money(f.committedMinor), spent: money(f.actualMinor) }),
     f.over ? t('budgets.screens.over-by', { amount: money(-f.remainingMinor) }) : t('budgets.screens.line.left', { amount: money(f.remainingMinor) }),
+    f.pendingMinor ? t('budgets.screens.line.pending', { amount: money(f.pendingMinor) }) : null,
   ].filter(Boolean).join(' · ')
 }
 const share = (l: Line) => l.figures.budgetedMinor ? Math.min(100, Math.round(100 * (l.figures.actualMinor + l.figures.committedMinor) / l.figures.budgetedMinor)) : (l.figures.actualMinor ? 100 : 0) // not-policy: a percentage

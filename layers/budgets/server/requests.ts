@@ -4,7 +4,7 @@
 import { all, can, first, localDate, newId, nowMs, refuse, today, useSetting, type Actor, type UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
 import { accountLabel, holdersOf, notify } from '#modules/core'
-import { budgetLines, requireLine } from './budgets'
+import { budgetLines, leftAfterPending, requireLine } from './budgets'
 import { formatMoney } from './money'
 
 const SECOND = 1000 // not-policy: settings are whole seconds
@@ -89,7 +89,7 @@ export async function overBy(request: Request): Promise<number> {
   const { budget } = await requireLine(request.lineId)
   const line = (await budgetLines(budget)).lines.find(l => l.id === request.lineId)
   if (!line) return 0
-  return Math.max(0, request.amountMinor - line.figures.remainingMinor)
+  return Math.max(0, request.amountMinor - leftAfterPending(line.figures))
 }
 
 /**
