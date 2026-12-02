@@ -136,7 +136,7 @@
   "communications.signup.email-needed": "Give the email address to send to.",
   "communications.signup.tick-needed": "Tick at least one list.",
   "communications.signup.button": "Sign up",
-  "communications.signup.answer.check-email": "Thank you. Check your email: we have sent a link to confirm.",
+  "communications.signup.answer.check-email": "Thank you. Check your email: we have sent you a message about your sign-up.",
   "communications.signup.answer.subscribed": "Thank you. You are on the list. You can change your lists in My account.",
   "communications.mine.title": "Mailing lists",
   "communications.mine.intro": "The mailing lists you are on, and the ones you could join. Changes are saved straight away.",
