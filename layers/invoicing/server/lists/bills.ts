@@ -4,6 +4,7 @@ import { sql } from 'drizzle-orm'
 import { defineListSource } from '#kit'
 import { invoices } from '../db/schema'
 import { billsList } from '../../shared/lists'
+import { DATE_SORTS } from './invoices'
 
 export default defineListSource(billsList, {
   table: invoices,
@@ -13,9 +14,6 @@ export default defineListSource(billsList, {
     production: { where: (id: string) => sql`${invoices.id} IN (SELECT invoice_id FROM invoicing_lines WHERE production_id = ${id})` },
     issued: { column: 'issueOn' },
   },
-  sorts: {
-    due: { columns: ['dueOn'], bounded: 10_000 }, // not-policy: the deepest a list pages
-    issued: { columns: ['issueOn'], bounded: 10_000 }, // not-policy: as above
-  },
+  sorts: DATE_SORTS,
   search: { number: false, supplier: false, issued: false, due: false, total: false, owed: false, state: false },
 })

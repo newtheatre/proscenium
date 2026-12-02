@@ -9,9 +9,9 @@ definePageMeta({ layout: 'console' })
 
 interface Row extends InvoiceListRow { issueOn: string | null, dueOn: string | null, totalMinor: number, allocatedMinor: number, state: string, currency: string, shown: InvoiceShown, overdueDays: number }
 
+const SHARED_CELLS = ['issued', 'due', 'total', 'owed'] as const
 const ROUTE = '/api/invoicing/invoices'
 const { t } = useT()
-const { day } = useDates()
 const text = useInvoiceText()
 const answer = useNuxtData<{ canDraft?: boolean }>(`core:list:${ROUTE}`)
 const rowActions = useInvoiceRowActions(() => refreshNuxtData(`core:list:${ROUTE}`))
@@ -59,20 +59,15 @@ const party = (row: Row) => row.billToName || t('invoicing.screens.invoices.unti
     <template #cell-party="{ row }">
       {{ party(row as Row) }}
     </template>
-    <template #cell-issued="{ row }">
-      {{ (row as Row).issueOn ? day((row as Row).issueOn!) : '' }}
-    </template>
-    <template #cell-due="{ row }">
-      {{ (row as Row).dueOn ? day((row as Row).dueOn!) : '' }}
-    </template>
-    <template #cell-total="{ row }">
-      <span class="tabular-nums">{{ text.money((row as Row).totalMinor, (row as Row).currency) }}</span>
-    </template>
-    <template #cell-owed="{ row }">
-      <span
-        v-if="(row as Row).state === 'open'"
-        class="tabular-nums"
-      >{{ text.money((row as Row).totalMinor - (row as Row).allocatedMinor, (row as Row).currency) }}</span>
+    <template
+      v-for="column in SHARED_CELLS"
+      :key="column"
+      #[`cell-${column}`]="{ row }"
+    >
+      <InvoicingListCell
+        :row="row as Row"
+        :column="column"
+      />
     </template>
     <template #cell-state="{ row }">
       <StatusBadge v-bind="badge(row as Row)" />

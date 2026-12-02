@@ -11,10 +11,10 @@ definePageMeta({ layout: 'console' })
 interface Row { id: string, kind: 'invoice' | 'credit_note', number: string | null, supplier: string, issueOn: string | null, dueOn: string | null, totalMinor: number, allocatedMinor: number, state: BillState, currency: string, canPay: boolean }
 type Tone = 'neutral' | 'info' | 'success' | 'warning'
 
+const SHARED_CELLS = ['issued', 'due', 'total', 'owed'] as const
 const ROUTE = '/api/invoicing/bills'
 const TONES: Record<BillState, Tone> = { draft: 'neutral', submitted: 'warning', open: 'info', closed: 'success' }
 const { t } = useT()
-const { day } = useDates()
 const route = useRoute()
 const text = useInvoiceText()
 const toast = useToast()
@@ -80,20 +80,15 @@ const rowActions = (b: Row): DropdownMenuItem[] => [
     <template #cell-supplier="{ row }">
       {{ (row as Row).supplier }}
     </template>
-    <template #cell-issued="{ row }">
-      {{ (row as Row).issueOn ? day((row as Row).issueOn!) : '' }}
-    </template>
-    <template #cell-due="{ row }">
-      {{ (row as Row).dueOn ? day((row as Row).dueOn!) : '' }}
-    </template>
-    <template #cell-total="{ row }">
-      <span class="tabular-nums">{{ text.money((row as Row).totalMinor, (row as Row).currency) }}</span>
-    </template>
-    <template #cell-owed="{ row }">
-      <span
-        v-if="(row as Row).state === 'open'"
-        class="tabular-nums"
-      >{{ text.money((row as Row).totalMinor - (row as Row).allocatedMinor, (row as Row).currency) }}</span>
+    <template
+      v-for="column in SHARED_CELLS"
+      :key="column"
+      #[`cell-${column}`]="{ row }"
+    >
+      <InvoicingListCell
+        :row="row as Row"
+        :column="column"
+      />
     </template>
     <template #cell-state="{ row }">
       <StatusBadge
