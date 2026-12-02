@@ -192,6 +192,7 @@ Tested with a stand-in requirement source, so the cases do not wait for the Memb
 - Waiting-list order: earliest that fits, skipping parties too large.
 - Period routing: which period a date falls in, across a year end and a daylight-saving change.
 - Reference codes: no ambiguous characters, no offensive words from a block list.
+- The ticket type form: "Check again at the door" starts on, is sent only with requirements, and is read back from a type (`ticket-type-form.test.ts`).
 
 ### Integration
 

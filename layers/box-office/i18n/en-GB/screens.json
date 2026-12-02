@@ -354,6 +354,8 @@
   "box-office.ticket-types.add.requirements-help": "With more than one, meeting any of them is enough. Checked when someone books and, unless the type says otherwise, at the door.",
   "box-office.ticket-types.add.max-per-holder": "Most per person for a performance",
   "box-office.ticket-types.add.max-per-holder-help": "How many of these one person who qualifies may hold for a performance.",
+  "box-office.ticket-types.add.recheck": "Check again at the door",
+  "box-office.ticket-types.add.recheck-help": "Scanning the ticket checks the requirement again, so someone who no longer meets it is sent to the desk. A ticket bought by reference is always checked again.",
   "box-office.ticket-types.for": "for {who}",
   "box-office.ticket-types.or": " or ",
   "box-office.ticket-types.kept-by": "Kept by {module}",
