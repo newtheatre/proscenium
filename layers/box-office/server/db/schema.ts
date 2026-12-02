@@ -41,6 +41,8 @@ export const performanceSales = defineTable('box_office_performance_sales', {
   paymentTiming: col.public(text('payment_timing', { enum: ['pay-now', 'reserve', 'buyer-chooses'] })),
   // What happens to tickets when the core cancels, reschedules or moves this performance (R-11).
   changeDecision: col.internal(text('change_decision', { enum: ['refund_all', 'offer_exchange', 'keep'] })),
+  // The change it was decided for: a later change of another kind asks again.
+  changeDecisionKind: col.internal(text('change_decision_kind', { enum: ['cancel', 'reschedule', 'move'] })),
   changeDecidedBy: col.account('change_decided_by', { role: 'actor', nullable: true }),
   changeDecidedAt: col.timestamp('change_decided_at'),
   createdAt: col.createdAt(),
