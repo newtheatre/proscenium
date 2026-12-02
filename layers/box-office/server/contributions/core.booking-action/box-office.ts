@@ -44,7 +44,7 @@ async function actions(subjects: Parameters<BookingAction['actions']>[0]): Promi
     if (!sale || !slug) continue
     const link = `/book/${slug}/${subject.id}`
     const over = at >= (sale.off_sale_at ?? subject.startsAt - closeBefore)
-    if (sale.state === 'draft') {
+    if (sale.state === 'draft' || (sale.state === 'on_sale' && sale.on_sale_at !== null && at < sale.on_sale_at)) {
       if (sale.on_sale_at !== null && !over) out[subject.id] = { state: 'not-yet', opensAt: sale.on_sale_at }
       continue
     }

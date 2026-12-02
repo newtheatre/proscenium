@@ -30,6 +30,7 @@ export async function usePlanner(productionId: () => string, kinds: () => { id: 
   const heading = computed(() => dates.range(days.value[0]!, days.value[6]!))
   const go = (query: Record<string, string | undefined>) => router.replace({ query: { ...route.query, ...query } })
   const step = (weeks: 1 | -1) => go({ week: shift(days.value[0]!, weeks * 7) })
+  const thisWeek = () => go({ week: undefined })
 
   const dayOf = (at: number) => dates.toLocal(at).slice(0, 10) // not-policy: the date part of a local date and time
   const inWeek = computed(() => (fetched.data.value?.calls ?? []).filter(c => days.value.includes(dayOf(c.startsAt))))
@@ -59,5 +60,5 @@ export async function usePlanner(productionId: () => string, kinds: () => { id: 
   const close = () => go({ call: undefined, new: undefined })
   const show = (callId: string) => go({ call: callId, new: undefined })
 
-  return { ...fetched, days, heading, step, items, drafts, open, editing, newDay, startNew, close, show }
+  return { ...fetched, days, heading, step, thisWeek, inWeek, items, drafts, open, editing, newDay, startNew, close, show }
 }

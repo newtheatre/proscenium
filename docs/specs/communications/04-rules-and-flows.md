@@ -222,7 +222,7 @@ What core does with each notification is core's: the address for the side, the s
 | Recipient rows | `communications.campaigns.recipient-retention` after the campaign finishes | Deleted. The campaign's `result` keeps the counts |
 | Consent records | `communications.consent.record-retention` after the subscription ends | Deleted |
 | Import files | `communications.imports.file-retention` | Purged by core's file service |
-| Pending subscriptions | `communications.consent.confirm-window` | Deleted |
+| Pending subscriptions | `communications.consent.confirm-window` after the link runs out, so a new link can still be asked for | Deleted, with an expired consent record |
 
 ## Rules that rest on core's delivery events
 

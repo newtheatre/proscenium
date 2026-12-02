@@ -26,6 +26,13 @@ describe('device copies', () => {
     expect(unsentWrites(storage({}))).toBe(0)
   })
 
+  it('does not count writes the server refused, since they will never send', () => {
+    const s = storage({
+      'proscenium:live-queue:bar:till:perf_1': JSON.stringify({ v: 2, items: [{ at: 1, item: {} }], sending: null, refused: [{ items: [{}, {}], reason: 'Gone' }] }),
+    })
+    expect(unsentWrites(s)).toBe(1)
+  })
+
   it('forgets list columns, live copies, waiting writes and drafts, and keeps the rest', () => {
     const s = storage({
       'core:list-columns:people': '[]',

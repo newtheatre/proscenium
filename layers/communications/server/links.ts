@@ -77,6 +77,8 @@ async function sendWithManageLink(unit: UnitView, type: string, { address, row }
   await notifyAddress(unit, type, { address, locale: row.locale, variables: { list: list.name, manage: await manageLink(row.id) }, record: ['communications.list', list.id] })
 }
 
+const confirmWindowMs = async () => Number(await useSetting('communications.consent.confirm-window')) * 1000 // not-policy: seconds to milliseconds
+
 async function pendingByToken(token: string) {
   return rowWhere(sql`confirm_token_hash = ${await linkTokens.hash(token)} AND state = 'pending'`)
 }
@@ -108,7 +110,7 @@ export async function confirmAgain(unit: UnitView, token: string): Promise<void>
   const email = row?.email
   if (!row || !email) noLink()
   const fresh = await linkTokens.issue()
-  const expires = nowMs() + Number(await useSetting('communications.consent.confirm-window')) * 1000 // not-policy: seconds to milliseconds
+  const expires = nowMs() + await confirmWindowMs()
   unit.add(sql`UPDATE communications_subscriptions SET confirm_token_hash = ${fresh.hash}, confirm_expires_at = ${expires}, updated_at = ${nowMs()} WHERE id = ${row.id} AND state = 'pending'`).expect(1, NO_LINK)
   unit.audit({ action: 'update', record: ['communications.list', row.list_id], detail: { confirm: 'sent-again' } })
   await sendConfirmation(unit, { id: row.id, list_id: row.list_id, email, locale: row.locale }, fresh.token)
@@ -185,9 +187,9 @@ export async function savePreferences(unit: UnitView, token: string, changes: { 
   unit.audit({ action: 'update', record: ['communications.list', row.list_id], detail: { preferences: 'saved', changes: changes.length } })
 }
 
-/** The daily task (part 3): a pending row whose confirm window has passed is deleted, with an expired record. */
+/** The daily task (part 3): a pending row is deleted, with an expired record, one more window after its link ran out, so a new link can be sent meanwhile. */
 export async function purgeExpired(unit: UnitView): Promise<void> {
-  const at = nowMs()
+  const at = nowMs() - await confirmWindowMs()
   const due = await useDb().all<SubscriptionRow>(sql`SELECT * FROM communications_subscriptions WHERE state = 'pending' AND confirm_expires_at <= ${at} LIMIT 80`) // not-policy: a sweep's batch, within one unit
   if (!due.length) return
   unit.insertSet(consentRecords, due.map((row) => {

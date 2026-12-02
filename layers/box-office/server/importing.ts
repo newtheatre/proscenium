@@ -13,7 +13,7 @@
 // A ticket of a type with requirements is named for the buyer with nothing kept to check again,
 // exactly as one a seller checked by hand: the other system made its own check, or none.
 import { sql } from 'drizzle-orm'
-import { all, createUnit, first, newId, nowMs, useSetting, type UnitView } from '#kit'
+import { all, createUnit, first, isRefusal, newId, nowMs, useSetting, type UnitView } from '#kit'
 import { findOrCreateAccount } from '#modules/core'
 import { claimSeats } from './capacity'
 import { hashOf } from './codes'
@@ -179,11 +179,12 @@ async function write(unit: UnitView, booking: ImportBooking, planned: Planned, i
 export type PassVerdict = { code: string, result: 'issue' | 'already' } | { code: string, result: 'refused', reason: string }
 
 /**
- * Passes brought in from another system, each checked and, unless `dryRun`, issued in the unit: to
- * the account for its address, paid or still owed, found afterwards by the code its holder already
- * has. One already here is left alone, so a file may be imported again. Nothing is sent.
+ * Passes brought in from another system, each checked and, unless `dryRun`, issued in a unit of its
+ * own: to the account for its address, paid or still owed, found afterwards by the code its holder
+ * already has. One already here is left alone, so a file may be imported again, and one refused as
+ * it is written never holds back the rest. Nothing is sent.
  */
-export async function importPasses(unit: UnitView, incoming: readonly ImportPass[], dryRun: boolean): Promise<PassVerdict[]> {
+export async function importPasses(incoming: readonly ImportPass[], dryRun: boolean): Promise<PassVerdict[]> {
   const types = incoming.length ? await listPassTypes() : []
   const seen = new Set<string>()
   const out: PassVerdict[] = []
@@ -195,16 +196,24 @@ export async function importPasses(unit: UnitView, incoming: readonly ImportPass
     else if (await passByCode(pass.code)) out.push({ code: pass.code, result: 'already' })
     else if (!type) out.push({ code: pass.code, result: 'refused', reason: `There is no pass named "${pass.passType}".` })
     else if (!price) out.push({ code: pass.code, result: 'refused', reason: `${type.name} has no price named "${pass.price}".` })
-    else {
-      if (!dryRun) {
-        const { accountId } = await findOrCreateAccount(unit, { address: pass.email, name: pass.name ?? null, origin: 'guest' })
-        await issuePass(unit, { passTypeId: type.id, passPriceId: price.id, accountId, paid: pass.paid, gift: pass.gift, issuedBy: null, alias: pass.code })
-      }
-      out.push({ code: pass.code, result: 'issue' })
-    }
+    else out.push(dryRun ? { code: pass.code, result: 'issue' } : await issueImported(pass, type.id, price.id))
     seen.add(alias)
   }
   return out
+}
+
+async function issueImported(pass: ImportPass, passTypeId: string, passPriceId: string): Promise<PassVerdict> {
+  try {
+    const unit = createUnit()
+    const { accountId } = await findOrCreateAccount(unit.view(), { address: pass.email, name: pass.name ?? null, origin: 'guest' })
+    await issuePass(unit.view(), { passTypeId, passPriceId, accountId, paid: pass.paid, gift: pass.gift, issuedBy: null, alias: pass.code })
+    await unit.commit()
+    return { code: pass.code, result: 'issue' }
+  }
+  catch (error) {
+    if (!isRefusal(error)) throw error
+    return { code: pass.code, result: 'refused', reason: error.reason }
+  }
 }
 
 /** The passes of a file that will be here once it is imported, by the hash their codes are found by. */

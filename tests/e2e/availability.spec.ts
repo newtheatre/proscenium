@@ -172,7 +172,7 @@ test.describe('a request to check availability', () => {
   test.beforeAll(async ({ playwright }) => {
     const api = await playwright.request.newContext({ baseURL: 'http://localhost:8788', ...as(organiser) })
     const made = await api.post('/api/availability/requests', {
-      headers: { 'idempotency-key': `e2e-${Date.now()}` },
+      headers: { 'idempotency-key': crypto.randomUUID() },
       data: { title: 'Spring rehearsals', message: 'Please mark your exams.', groupIds: [], accountIds: [member.accountId], from: monday, to: monday, dueOn: monday },
     })
     expect(made.status(), await made.text()).toBe(200)

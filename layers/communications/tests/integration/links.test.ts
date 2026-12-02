@@ -267,4 +267,20 @@ describe('the daily purge (part 3)', () => {
     expect(await actions(news.id, late)).toEqual(['requested:signup', 'expired:signup'])
     expect(await subscription(news.id, waiting)).toMatchObject({ state: 'pending' })
   })
+
+  it('keeps a lapsed sign-up for one more window, so a new link can still be sent', async () => {
+    const news = await list()
+    const lapsed = address()
+    await signUp(lapsed, news.key)
+    const old = linkIn((await inbox())[0], 'confirm')
+    await rows('UPDATE communications_subscriptions SET confirm_expires_at = ? WHERE list_id = ? AND email = ?', Date.now() - 3_600_000, news.id, lapsed)
+    await inContext(async () => {
+      const unit = createUnit()
+      await purgeTask(unit.view())
+      await unit.commit()
+    }, { kind: 'job' })
+    expect(await subscription(news.id, lapsed)).toMatchObject({ state: 'pending' })
+    expect((await req('POST', '/api/communications/confirm/again', { token: old })).body).toEqual({ sent: true })
+    expect((await req('POST', '/api/communications/confirm', { token: linkIn((await inbox())[0], 'confirm') })).body).toMatchObject({ state: 'subscribed' })
+  })
 })
