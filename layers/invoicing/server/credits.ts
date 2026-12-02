@@ -41,6 +41,11 @@ async function refuseIssuer(actor: Actor, invoice: Invoice, code: string, reason
   if (await first(`SELECT 1 AS same WHERE ? IN (${accountScopeSql('?2')})`, invoice.issuedBy, actor.accountId)) refuse(code, reason, { status: 403, remedy: 'Ask someone else who may.' })
 }
 
+/** Ruling 3: crediting a written-off debt would leave money to give back that was never received. */
+async function writtenOff(invoice: Invoice): Promise<boolean> {
+  return !!await first('SELECT 1 AS w FROM invoicing_allocations w WHERE w.invoice_id = ? AND w.kind = \'write_off\' AND NOT EXISTS (SELECT 1 FROM invoicing_allocations r WHERE r.reverses_id = w.id)', invoice.id)
+}
+
 /** What is left to credit: the total less every earlier credit note against it (I-27). */
 export async function creditable(invoice: Invoice): Promise<number> {
   const earlier = await first<{ sum: number }>("SELECT coalesce(sum(total_minor), 0) AS sum FROM invoicing_invoices WHERE credits_id = ? AND kind = 'credit_note'", invoice.id)
@@ -91,6 +96,8 @@ export async function creditInvoice(unit: UnitView, actor: Actor, invoice: Invoi
   if (invoice.direction !== 'out' || invoice.kind !== 'invoice' || (invoice.state !== 'open' && invoice.state !== 'closed'))
     refuse('invoicing.credit.not-issued', 'Only an issued invoice can be credited.', { status: 409 })
   await refuseIssuer(actor, invoice, 'invoicing.credit.own', 'You issued this invoice, so someone else credits it.')
+  if (await writtenOff(invoice))
+    refuse('invoicing.credit.written-off', 'Part of this invoice was written off, so it cannot be credited.', { status: 409 })
   const worked = await creditLines(invoice, input.lines)
   const { total, over } = await checkedCredit(invoice, worked, input.expectedTotalMinor, 'invoice')
   const inFull = total === await creditable(invoice)
@@ -210,7 +217,7 @@ export async function creditPowers(actor: Actor, invoice: Invoice) {
   const left = issued ? await creditable(invoice) : 0
   return {
     creditableMinor: left,
-    canCredit: issued && left > 0 && !issuer && (await can(actor, 'invoicing.invoice.credit', on)).allowed,
+    canCredit: issued && left > 0 && !issuer && !await writtenOff(invoice) && (await can(actor, 'invoicing.invoice.credit', on)).allowed,
     canWriteOff: issued && invoice.state === 'open' && !issuer && await writeOffAllowedOn(invoice, await today()) && (await can(actor, 'invoicing.invoice.write-off', on)).allowed,
     ...(await creditNotesOf(invoice)),
   }

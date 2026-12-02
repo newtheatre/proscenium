@@ -118,9 +118,12 @@ export default {
 
   async refund(refund) {
     if (!refund.attempt.providerRef) return { state: 'failed', failureCode: 'no-payment-reference' }
+    const key = await secretKey(refund.attempt.providerAccountId)
+    // A refund Stripe has answered is read back: the same key again would only replay its first answer.
+    if (refund.providerRef) return refundAnswerOf(await stripe<Refund>('GET', `/refunds/${encodeURIComponent(refund.providerRef)}`, { key }))
     try {
       return refundAnswerOf(await stripe<Refund>('POST', '/refunds', {
-        key: await secretKey(refund.attempt.providerAccountId),
+        key,
         idempotencyKey: refund.idempotencyKey,
         params: { payment_intent: refund.attempt.providerRef, amount: refund.amountMinor, metadata: { refund: refund.id } },
       }))

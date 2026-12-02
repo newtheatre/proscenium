@@ -208,6 +208,8 @@ export const claims = defineTable('budgets_claims', {
   totalMinor: col.minor('total_minor').notNull().default(0),
   approvedMinor: col.minor('approved_minor'),
   paidMinor: col.minor('paid_minor').notNull().default(0),
+  // What this claim's approval added to its request's fulfilled amount, capped there; voiding takes back exactly this.
+  fulfilledMinor: col.minor('fulfilled_minor').notNull().default(0),
   payRoute: col.internal(text('pay_route', { enum: PAY_ROUTES }).notNull()),
   declaredAt: col.timestamp('declared_at'),
   submittedAt: col.timestamp('submitted_at'),
