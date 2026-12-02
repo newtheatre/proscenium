@@ -2,6 +2,7 @@
 // engagement's company and production, with what has been claimed against it (BC-39), shown on its
 // settlement for information and never posted.
 import { all, moneyInWords } from '#kit'
+import { say } from '../../say'
 
 export default {
   async lines(engagement: { companyId: string, productionId: string | null }) {
@@ -13,8 +14,8 @@ export default {
       engagement.companyId, engagement.productionId)
     const out = []
     for (const a of awards) {
-      const claimed = a.claimedMinor ? `, ${await moneyInWords(a.claimedMinor, a.currency)} claimed` : ''
-      out.push({ label: `${a.title}, ${a.state}${claimed}`, amountMinor: a.amountMinor, currency: a.currency, link: `/console/budgets/awards/${a.id}` })
+      const words = { title: a.title, state: say(`budgets.told.award-states.${a.state}`), amount: await moneyInWords(a.claimedMinor, a.currency) }
+      out.push({ label: say(a.claimedMinor ? 'budgets.told.settlement-award-claimed' : 'budgets.told.settlement-award', words), amountMinor: a.amountMinor, currency: a.currency, link: `/console/budgets/awards/${a.id}` })
     }
     return out
   },

@@ -1,6 +1,7 @@
 // COM-01, COM-02: one list with its counts, its wordings newest first, and whether its side and basis still move.
 import { getRouterParam } from 'h3'
 import { can, defineRoute } from '#kit'
+import { catalogueValues } from '#kit/catalogues'
 import { hasAnyone, listWithCounts, wordingsOf } from '../../../lists'
 
 export default defineRoute({
@@ -19,5 +20,7 @@ export default defineRoute({
     canManageSubscribers: (await can(actor, 'communications.subscriber.manage', on)).allowed,
     canExport: (await can(actor, 'communications.subscriber.export', on)).allowed,
     wordings: wordings.map(w => ({ id: w.id, locale: w.locale, version: w.version, text: w.text, createdAt: w.created_at })),
+    // The languages a wording may be in: the site's, and any a wording is in already.
+    languages: [...new Set([...catalogueValues('language'), ...wordings.map(w => w.locale)])],
   }
 })

@@ -6,6 +6,7 @@ import { all, can, first, nowMs, refuse, requireAbility, retentionSeconds, theat
 import { accountScopeSql } from '#kit/accounts'
 import { instantOfLocal, previousDate } from '#kit/clock'
 import { accountLabels } from '#modules/core'
+import { guardShownTotal, refuseOtherTotal, TAB_NOT_OPEN } from './tabs'
 import { tabs as tabsTable } from './db/schema'
 
 const id = z.string().min(1).max(64) // not-policy: an id's length
@@ -90,7 +91,7 @@ export async function tabRecord(actor: Actor, tabId: string) {
 export const writeOffInput = z.object({ reasonTermId: id, expectedTotalMinor: z.number().int().min(0) }).strict()
 export const limitInput = z.object({ limitMinor: z.number().int().min(1).max(10_000_000) }).strict() // not-policy: a sanity ceiling
 
-const NOT_OPEN = { code: 'bar.tab.not-open', reason: 'This tab is being paid, or has closed.', remedy: 'Refresh the tab.' }
+const REASON_UNKNOWN = { code: 'bar.tab.reason-unknown', reason: 'That reason is not on the list.', remedy: 'Choose a reason from the list.' }
 const BARRED = {
   opened: { code: 'bar.tab.opened-it', reason: 'You opened this tab, so someone else must write it off or change its limit.' },
   own: { code: 'bar.tab.own', reason: 'This is your own tab, so someone else must write it off or change its limit.' },
@@ -104,21 +105,27 @@ async function changeable(actor: Actor, tabId: string): Promise<TabFull> {
   if (!tab) refuse('core.not-found', 'There is no such bar tab.', { status: 404 })
   if (actor.accountId && tab!.openedBy === actor.accountId) refuse(BARRED.opened.code, BARRED.opened.reason, { status: 403, remedy: 'Ask a bar manager or a finance officer.' })
   await requireAbility(actor, 'bar.tab.write-off', ['bar.tab', tabId])
-  if (tab!.state !== 'open') refuse(NOT_OPEN.code, NOT_OPEN.reason, { status: 409, remedy: NOT_OPEN.remedy })
+  if (tab!.state !== 'open') refuse(TAB_NOT_OPEN.code, TAB_NOT_OPEN.reason, { status: 409, remedy: TAB_NOT_OPEN.remedy })
   return tab!
 }
+
+const LISTED_REASON = "id = ? AND vocabulary_key = 'bar.write-off-reason' AND retired_at IS NULL"
 
 /** Writes an open tab off with a reason: its sales stay on it, unpaid, and nothing is posted. */
 export async function writeOff(unit: UnitView, actor: Actor, tabId: string, input: z.infer<typeof writeOffInput>): Promise<void> {
   const tab = await changeable(actor, tabId)
+  if (!await first(`SELECT 1 FROM core_terms WHERE ${LISTED_REASON}`, input.reasonTermId))
+    refuse(REASON_UNKNOWN.code, REASON_UNKNOWN.reason, { status: 422, remedy: REASON_UNKNOWN.remedy, fields: { reasonTermId: 'unknown' } })
+  await refuseOtherTotal({ total_minor: tab.totalMinor, currency: tab.currency }, input.expectedTotalMinor, 'Look at the tab again and write it off.')
   const at = nowMs()
+  await guardShownTotal(unit, tab, input.expectedTotalMinor, at)
   const guard = notOpener(6) // not-policy: a parameter number
   unit.add({
     sql: `UPDATE bar_tabs SET state = 'written_off', write_off_reason_term = ?1, closed_by = ?2, closed_at = ?3, updated_at = ?3
           WHERE id = ?4 AND state = 'open' AND total_minor = ?5 AND ${guard}
-            AND EXISTS (SELECT 1 FROM core_terms WHERE id = ?1 AND vocabulary_key = 'bar.write-off-reason')`, // not-policy: numbered parameters
+            AND EXISTS (SELECT 1 FROM core_terms WHERE ${LISTED_REASON.replace('?', '?1')})`, // not-policy: numbered parameters
     params: [input.reasonTermId, actor.accountId ?? null, at, tabId, input.expectedTotalMinor, actor.accountId ?? ''],
-  }).expect(1, { code: 'bar.tab.write-off-changed', reason: 'The tab changed, or that reason is not on the list.', remedy: 'Refresh the tab and choose a reason again.' })
+  }).expect(1, { code: 'bar.tab.write-off-changed', reason: 'That reason has just been retired, or you opened this tab under another account.', remedy: 'Choose another reason, or ask someone else to write it off.' })
   unit.audit({ action: 'state', record: ['bar.tab', tabId], detail: { to: 'written_off', totalMinor: tab.totalMinor, reasonTermId: input.reasonTermId } })
 }
 

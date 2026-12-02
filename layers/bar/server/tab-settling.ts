@@ -3,13 +3,13 @@
 // one intent with one part pays it. The money marks every sale on it, and on tabs joined to it, paid
 // and returns their income in Payments' batch; a payment that ends without the money opens it again.
 import { z } from 'zod'
-import { all, dayInWords, first, localDate, moneyFormatter, moneyInWords, nowMs, refuse, requireAbility, useContext, type UnitView } from '#kit'
+import { all, dayInWords, first, localDate, moneyFormatter, nowMs, refuse, requireAbility, useContext, type UnitView } from '#kit'
 import { notifyAddress } from '#modules/core'
 import type { OwnerEntry, Part, SummaryLine } from '#modules/payments'
 import { incomeOf } from './income'
 import { receiptEmail } from './input'
 import { refunded } from './refunds'
-import { receiptAddress } from './tabs'
+import { guardShownTotal, NOT_HERE, receiptAddress, refuseOtherTotal, TAB_NOT_OPEN } from './tabs'
 
 const id = z.string().min(1).max(64) // not-policy: an id's length
 
@@ -23,10 +23,9 @@ export const isSettling = (value: unknown) => settleInput.safeParse(value).succe
 // The sales a tab pays for: its own and those of tabs joined to it.
 const SALES_OF = "s.tab_id IN (SELECT ? UNION ALL SELECT j.id FROM bar_tabs j WHERE j.joined_to = ?) AND s.state = 'awaiting_payment'"
 
-const NOT_OPEN = { code: 'bar.tab.not-open', reason: 'This tab is being paid, or has closed.', remedy: 'Choose another tab.' }
 const NOT_WAITING = { code: 'bar.tab.not-waiting', reason: 'This bar tab is no longer waiting for this payment.' }
 
-interface TabRow { id: string, kind: string, state: string, outlet_id: string | null, total_minor: number, intent_id: string | null }
+interface TabRow { id: string, kind: string, state: string, outlet_id: string | null, total_minor: number, currency: string, intent_id: string | null }
 
 /** Moves the tab to settling in the batch that makes the intent, and says it is the bar's, for its whole total. */
 export async function prepareSettle(unit: UnitView, value: unknown): Promise<{ owner: { module: string, record: string }, amountMinor: number }> {
@@ -34,27 +33,28 @@ export async function prepareSettle(unit: UnitView, value: unknown): Promise<{ o
   const { actor } = useContext()
   await requireAbility(actor, 'bar.sale.sell', ['bar.outlet', input.outletId])
   const outlet = await first<{ kind: string }>('SELECT kind FROM bar_outlets WHERE id = ? AND active = 1', input.outletId)
-  if (!outlet || outlet.kind === 'desk') refuse('bar.tab.not-here', 'A bar tab is paid at a bar till, not at the box office desk.', { status: 409, remedy: 'Settle it at the bar.' })
-  const tab = await first<TabRow>('SELECT id, kind, state, outlet_id, total_minor, intent_id FROM bar_tabs WHERE id = ?', input.tabId)
+  if (!outlet || outlet.kind === 'desk') refuse(NOT_HERE.code, NOT_HERE.reason, { status: 409, remedy: NOT_HERE.remedy })
+  const tab = await first<TabRow>('SELECT id, kind, state, outlet_id, total_minor, currency, intent_id FROM bar_tabs WHERE id = ?', input.tabId)
   if (!tab) refuse('core.not-found', 'There is no such tab.', { status: 404 })
   if (tab!.kind === 'floating' && tab!.outlet_id !== input.outletId) refuse('bar.tab.other-outlet', 'That tab belongs to another outlet.', { status: 409, remedy: 'Settle it at its own outlet.' })
-  if (tab!.state !== 'open') refuse(NOT_OPEN.code, NOT_OPEN.reason, { status: 409, remedy: NOT_OPEN.remedy })
-  if (tab!.total_minor !== input.expectedTotalMinor)
-    refuse('bar.tab.total-changed', `The tab owes ${await moneyInWords(tab!.total_minor)} now, not ${await moneyInWords(input.expectedTotalMinor)}.`, { status: 409, remedy: 'Look at the tab again and settle it.' })
+  if (tab!.state !== 'open') refuse(TAB_NOT_OPEN.code, TAB_NOT_OPEN.reason, { status: 409, remedy: TAB_NOT_OPEN.remedy })
+  await refuseOtherTotal(tab!, input.expectedTotalMinor, 'Look at the tab again and settle it.')
   if (input.email && tab!.kind !== 'floating') refuse('bar.tab.staff-receipt', 'A staff tab\'s receipt is the holder\'s own "My bar tab".', { status: 422, fields: { email: 'not-for-staff' } })
   const email = await receiptAddress(input.email)
+  const at = nowMs()
+  await guardShownTotal(unit, tab!, tab!.total_minor, at)
   unit.add({
     sql: `UPDATE bar_tabs SET state = 'settling', holder_email = coalesce(?1, holder_email), holder_email_digest = coalesce(?2, holder_email_digest), updated_at = ?3
           WHERE id = ?4 AND state = 'open' AND total_minor = ?5`, // not-policy: numbered parameters
-    params: [email.address, email.digest, nowMs(), tab!.id, tab!.total_minor],
-  }).expect(1, NOT_OPEN)
+    params: [email.address, email.digest, at, tab!.id, tab!.total_minor],
+  }).expect(1, TAB_NOT_OPEN)
   unit.audit({ action: 'state', record: ['bar.tab', tab!.id], detail: { to: 'settling', totalMinor: tab!.total_minor } })
   return { owner: { module: 'bar', record: tab!.id }, amountMinor: tab!.total_minor }
 }
 
 /** Puts the till's payment on the tab, so settling and releasing know it. */
 export function attachSettle(unit: UnitView, tabId: string, intentId: string): void {
-  unit.add({ sql: "UPDATE bar_tabs SET intent_id = ?, updated_at = ? WHERE id = ? AND state = 'settling'", params: [intentId, nowMs(), tabId] }).expect(1, NOT_OPEN)
+  unit.add({ sql: "UPDATE bar_tabs SET intent_id = ?, updated_at = ? WHERE id = ? AND state = 'settling'", params: [intentId, nowMs(), tabId] }).expect(1, TAB_NOT_OPEN)
 }
 
 /** What the tab is for, item by item across its sales, adding up to what it owes. Reads only. */
@@ -78,7 +78,7 @@ async function linesOf(tabId: string): Promise<{ lines: SummaryLine[], amountMin
 
 /** The money arrived: every sale on the tab is paid and the tab settled, once; its income is returned. */
 export async function settleTab(unit: UnitView, part: Part): Promise<OwnerEntry[]> {
-  const tab = await first<TabRow>('SELECT id, kind, state, outlet_id, total_minor, intent_id FROM bar_tabs WHERE id = ?', part.record)
+  const tab = await first<TabRow>('SELECT id, kind, state, outlet_id, total_minor, currency, intent_id FROM bar_tabs WHERE id = ?', part.record)
   if (!tab || tab.state !== 'settling' || tab.intent_id !== part.intentId || tab.total_minor !== part.amountMinor)
     refuse(NOT_WAITING.code, NOT_WAITING.reason, { status: 409 })
   const sales = await all<{ id: string, opening_id: string }>(`SELECT s.id, s.opening_id FROM bar_sales s WHERE ${SALES_OF} ORDER BY s.id`, tab!.id, tab!.id)

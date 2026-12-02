@@ -17,7 +17,11 @@ const byLocale = computed(() => {
   for (const w of props.page.wordings) out.set(w.locale, [...(out.get(w.locale) ?? []), w])
   return [...out.entries()].map(([locale, versions]) => ({ locale, current: versions[0]!, earlier: versions.slice(1) }))
 })
-const form = ref({ locale: 'en-GB', text: '' })
+// The language is asked for only where a wording may be in more than one; each is named in the site's language.
+const { language } = useDates()
+const languageName = (code: string) => new Intl.DisplayNames([language.value], { type: 'language', fallback: 'code' }).of(code) ?? code
+const languages = computed(() => props.page.languages.map(code => ({ value: code, label: languageName(code) })))
+const form = ref({ locale: props.page.languages[0] ?? language.value, text: '' })
 const formEl = useFormRef('formEl')
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 let idempotency = crypto.randomUUID()
@@ -25,7 +29,7 @@ let idempotency = crypto.randomUUID()
 async function publish() {
   refusal.value = null
   try {
-    await $api(`/api/communications/lists/${props.page.list.id}/wordings` as string, { method: 'POST', headers: { 'idempotency-key': idempotency }, body: { locale: form.value.locale.trim(), text: form.value.text } })
+    await $api(`/api/communications/lists/${props.page.list.id}/wordings` as string, { method: 'POST', headers: { 'idempotency-key': idempotency }, body: { locale: form.value.locale, text: form.value.text } })
     toast.add({ title: t('communications.wordings.published'), color: 'success' })
     form.value.text = ''
     idempotency = crypto.randomUUID()
@@ -49,7 +53,7 @@ async function publish() {
     <PageSection
       v-for="w in byLocale"
       :key="w.locale"
-      :title="t('communications.wordings.locale', { locale: w.locale })"
+      :title="t('communications.wordings.locale', { locale: languageName(w.locale) })"
     >
       <blockquote class="border-l-2 border-default pl-3">
         {{ w.current.text }}
@@ -104,15 +108,15 @@ async function publish() {
           />
         </UFormField>
         <UFormField
+          v-if="languages.length > 1"
           name="locale"
           :label="t('communications.wordings.language')"
           :help="t('communications.wordings.language-help')"
           required
         >
-          <UInput
+          <USelect
             v-model="form.locale"
-            maxlength="10"
-            class="w-32 font-mono"
+            :items="languages"
           />
         </UFormField>
         <UButton

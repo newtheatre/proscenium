@@ -11,8 +11,9 @@ import { COLUMNS, dueFrom, lineRules, linesOf, partyOf, workedOf, workLine, writ
 import { checkCoding, fulfilRequests } from './cost-coding'
 import { expenseAccounts } from './expense-accounts'
 import { ownerEntries, refuseWithdrawn } from './owners'
+import { sameAccount } from './allocations'
 
-export const BILL_FILE_SLOT = 'invoicing.bill-file'
+const BILL_FILE_SLOT = 'invoicing.bill-file'
 const changed = { code: 'invoicing.bill.changed', reason: 'Someone else changed this bill a moment ago.', remedy: 'Reload it and try again.' }
 
 export async function getBill(id: string | undefined): Promise<Invoice | null> {
@@ -151,9 +152,7 @@ async function tellApprovers(unit: UnitView, bill: Invoice, version: number): Pr
 
 /** Refuses whoever logged the bill, under any of their merged accounts (I-10: four eyes, Owners included). */
 export async function requireSecondPerson(actor: Actor, bill: Invoice): Promise<void> {
-  if (!actor.accountId || !bill.createdBy) return
-  const same = await first(`SELECT 1 AS same WHERE ? IN (${accountScopeSql('?2')})`, bill.createdBy, actor.accountId)
-  if (same) refuse('invoicing.bill.own', 'You logged this bill, so someone else approves it.', { status: 403 })
+  if (await sameAccount(bill.createdBy, actor.accountId)) refuse('invoicing.bill.own', 'You logged this bill, so someone else approves it.', { status: 403 })
 }
 
 /** Approves a submitted bill and posts it, once (IE-20, I-44). */
@@ -217,7 +216,7 @@ export async function listBills(actor: Actor): Promise<BillRow[]> {
 
 export async function billPowers(actor: Actor, bill: Invoice) {
   const on = { type: 'invoicing.invoice', id: bill.id }
-  const mine = !!bill.createdBy && !!actor.accountId && !!(await first(`SELECT 1 AS same WHERE ? IN (${accountScopeSql('?2')})`, bill.createdBy, actor.accountId))
+  const mine = await sameAccount(bill.createdBy, actor.accountId)
   return {
     mine,
     canSubmit: bill.state === 'draft' && (await can(actor, 'invoicing.bill.log')).allowed,

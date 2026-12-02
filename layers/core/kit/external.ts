@@ -128,31 +128,56 @@ async function settle(name: string, attempt: Row, result: CallOutcome, handler: 
   return { state: result.result, outcome: result, attempt: asAttempt(attempt) }
 }
 
-/** Hands every attempt with no outcome, older than its call's reconcile-after, to its reconcile handler. */
+/** An attempt with no outcome, and when it was last handed to its reconcile handler. */
+type Open = Row & { asked: number }
+
+/**
+ * Hands every attempt with no outcome, once its call's reconcile-after has passed since it was last
+ * asked, to its reconcile handler. Each "unknown" is recorded, so the least recently asked go first.
+ */
 export async function reconcileDue(at = nowMs()): Promise<number> {
   const { env } = useContext()
   const registry = useRegistry()
   if (!registry.calls.size) return 0
   const fallback = await useSetting('core.external.reconcile-after') as number
-  const rows = await env.DB.prepare(`SELECT a.* FROM core_external_calls a WHERE a.phase = 'attempt'
+  const rows = await env.DB.prepare(`SELECT a.*, coalesce((SELECT max(u.at) FROM core_external_calls u WHERE u.idempotency_key = a.idempotency_key AND u.phase = 'outcome' AND u.result = 'unknown'), a.at) AS asked
+    FROM core_external_calls a WHERE a.phase = 'attempt'
     AND NOT EXISTS (SELECT 1 FROM core_external_calls o WHERE o.idempotency_key = a.idempotency_key AND o.phase = 'outcome' AND o.result != 'unknown')
-    ORDER BY a.at LIMIT 20`).all<Row>() // not-policy: a batch per minute
+    ORDER BY asked LIMIT 20`).all<Open>() // not-policy: a batch per minute
   let settled = 0
   for (const row of rows.results) {
     const declared = registry.calls.get(row.purpose)
     if (!declared) continue
     const after = declared.decl.reconcileAfter ? parseDuration(declared.decl.reconcileAfter) : fallback
-    if (row.at > at - after * 1000) continue // not-policy: seconds to milliseconds
+    if (row.asked > at - after * 1000) continue // not-policy: seconds to milliseconds
     const { handler, module } = lookup(row.purpose)
-    try {
-      const answer = await handler.reconcile(asAttempt(row))
-      if (answer === 'unknown') continue
-      await settle(row.purpose, row, answer, handler, module)
-      settled++
+    const answer = await reconcileAnswer(row, handler, declared.decl.giveUpAfter, at)
+    if (answer === 'unknown') {
+      await stillUnknown(row, module)
+      continue
     }
-    catch (error) {
-      log.warn('core.external.reconcile-failed', { call: row.purpose, attemptId: row.id, error: String((error as Error)?.message ?? error) })
-    }
+    await settle(row.purpose, row, answer, handler, module)
+    settled++
   }
   return settled
+}
+
+/** The reconcile handler's answer, or a failure once the call's giveUpAfter has passed. */
+async function reconcileAnswer(row: Row, handler: ReturnType<typeof lookup>['handler'], giveUpAfter: string | undefined, at: number): Promise<CallOutcome | 'unknown'> {
+  let answer: CallOutcome | 'unknown' = 'unknown'
+  try {
+    answer = await handler.reconcile(asAttempt(row))
+  }
+  catch (error) {
+    log.warn('core.external.reconcile-failed', { call: row.purpose, attemptId: row.id, error: String((error as Error)?.message ?? error) })
+  }
+  if (answer === 'unknown' && giveUpAfter && row.at <= at - parseDuration(giveUpAfter) * 1000) return { result: 'failed', data: { reason: 'gave-up' } } // not-policy: seconds to milliseconds
+  return answer
+}
+
+/** Records that the provider still could not say, which moves the attempt to the back of the queue. */
+async function stillUnknown(row: Row, module: string): Promise<void> {
+  const unit = createUnit()
+  unit.add({ sql: "INSERT INTO core_external_calls (id, module_id, purpose, reference, idempotency_key, phase, result, at) VALUES (?, ?, ?, ?, ?, 'outcome', 'unknown', ?)", params: [newId('ext'), module, row.purpose, row.reference, row.idempotency_key, nowMs()] })
+  await unit.commit()
 }

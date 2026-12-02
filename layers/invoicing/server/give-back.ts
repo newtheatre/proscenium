@@ -6,6 +6,7 @@ import { can, first, moneyInWords, newId, nowMs, refuse, today, type Actor, type
 import { intentStatus, payeeFor, paymentsOf, recordDisbursement, requestRefund, type DisbursementPart } from '#modules/payments'
 import { billPaymentFields, payMethods, supplierOf } from './bill-payments'
 import { getInvoice, type Invoice } from './invoices'
+import { raiseAllocated } from './allocations'
 
 const RECEIVABLE = { key: 'invoicing.receivable' }
 const WAITING = ['requested', 'approved', 'sent']
@@ -105,12 +106,7 @@ export async function settleGiveBack(unit: UnitView, part: DisbursementPart) {
 /** Raises what a credit note has given back, predicated on what is left, and records the allocation. */
 export async function allocateGiveBack(unit: UnitView, noteId: string, a: { amountMinor: number, disbursementId?: string, intentId?: string, onDate?: string }, over: { code: string, reason: string, remedy?: string }) {
   const at = nowMs()
-  unit.add({
-    sql: `UPDATE invoicing_invoices SET allocated_minor = allocated_minor + ?1,
-      state = CASE WHEN allocated_minor + ?1 = total_minor THEN 'closed' ELSE state END, updated_at = ?2
-      WHERE id = ?3 AND kind = 'credit_note' AND state = 'open' AND allocated_minor + ?1 <= total_minor`, // not-policy: numbered parameters
-    params: [a.amountMinor, at, noteId],
-  }).expect(1, over)
+  raiseAllocated(unit, noteId, { amountMinor: a.amountMinor, at, guard: "kind = 'credit_note' AND allocated_minor + ?1 <= total_minor" }, over)
   unit.add({
     sql: "INSERT INTO invoicing_allocations (id, invoice_id, kind, amount_minor, disbursement_id, intent_id, on_date, by, created_at) VALUES (?, ?, 'payment', ?, ?, ?, ?, ?, ?)",
     params: [newId('iva'), noteId, a.amountMinor, a.disbursementId ?? null, a.intentId ?? null, a.onDate ?? await today(), null, at],
