@@ -389,6 +389,59 @@ describe('checking a requirement again at entry', () => {
     expect(lines.slice(6)).toEqual([{ label: 'box-office.report.overridden', value: 0 }])
   })
 
+  it('checks again when admitting by name, leaving out a ticket not met and offering Admit anyway for it', async () => {
+    const supervisor = person(['box-office.ticket.admit', 'seats.members.look-up', 'box-office.ticket-type.override-requirement'])
+    const reason = (await inContext(() => listTerms('box-office.override-reason'))).find(t => t.slug === 'membership-shown')!.id
+    const { h } = await memberTicket({ account: person([]).accountId! })
+    const orderId = (await rows<{ order_id: string }>('SELECT order_id FROM box_office_order_lines WHERE performance_id = ? LIMIT 1', h.performanceId))[0]!.order_id
+    const byName = (actor: ReturnType<typeof person>) => req('POST', `/api/box-office/performances/${h.performanceId}/door/admit`, { orderId, count: 1 }, actor)
+
+    const plain = await byName(checker)
+    expect(plain.status, JSON.stringify(plain.body)).toBe(200)
+    expect(plain.body).toMatchObject({ admitted: 0, notMet: [{ requirement: { reason: 'We could not find that membership.', ticketType: expect.stringMatching(/^Member /) } }] })
+    expect(plain.body.notMet[0].overridable).toBeUndefined()
+    expect(await admittedIn(h)).toBe(0)
+    expect(await count("SELECT count(*) AS n FROM box_office_scans WHERE performance_id = ? AND result = 'requirement_not_met'", h.performanceId)).toBe(1)
+
+    const offered = await byName(supervisor)
+    expect(offered.body).toMatchObject({ admitted: 0, notMet: [{ overridable: true }] })
+    const done = await req('POST', `/api/box-office/performances/${h.performanceId}/door/override`, { ticketId: offered.body.notMet[0].ticketId, reasonTermId: reason }, supervisor)
+    expect(done.body).toMatchObject({ result: 'admitted' })
+    expect(await admittedIn(h)).toBe(1)
+  })
+
+  it('admits by name the tickets that pass first, and leaves a lapsed member\'s ticket to the last', async () => {
+    const h = await freeHouse(4)
+    await tickets(h, 2)
+    const made = await req('POST', '/api/box-office/ticket-types', { name: `Member ${++guests}`, kind: 'standard', requirementRefs: ['seats:member'], recheckAtEntry: true })
+    // The first ticket the door would take is the member's.
+    const [first] = await rows<{ id: string, order_id: string }>('SELECT l.id, l.order_id FROM box_office_tickets k JOIN box_office_order_lines l ON l.id = k.order_line_id WHERE k.performance_id = ? ORDER BY k.id LIMIT 1', h.performanceId)
+    await rows('UPDATE box_office_order_lines SET ticket_type_id = ?, requirement_ref = ?, requirement_account_id = ? WHERE id = ?', made.body.ticketTypeId, 'seats:member', person([]).accountId!, first!.id)
+    await rows('UPDATE box_office_tickets SET requirement_ref = ?, requirement_account_id = (SELECT requirement_account_id FROM box_office_order_lines WHERE id = ?) WHERE order_line_id = ?', 'seats:member', first!.id, first!.id)
+    const byName = () => req('POST', `/api/box-office/performances/${h.performanceId}/door/admit`, { orderId: first!.order_id, count: 1 }, checker)
+
+    expect((await byName()).body).toMatchObject({ admitted: 1, notMet: [] })
+    expect((await byName()).body).toMatchObject({ admitted: 0, notMet: [{ requirement: { reason: 'We could not find that membership.' } }] })
+    expect(await admittedIn(h)).toBe(1)
+  })
+
+  it('admits by name and marks it unchecked when the source is off, and online or offline never turns away one already in', async () => {
+    const off = await memberTicket({ account: person([]).accountId! })
+    const orderOf = async (h: House) => (await rows<{ order_id: string }>('SELECT order_id FROM box_office_order_lines WHERE performance_id = ? LIMIT 1', h.performanceId))[0]!.order_id
+    await setModule('seats', false)
+    const done = await req('POST', `/api/box-office/performances/${off.h.performanceId}/door/admit`, { orderId: await orderOf(off.h), count: 1 }, checker)
+    expect(done.body).toMatchObject({ admitted: 1, notMet: [] })
+    expect(await rows("SELECT unchecked FROM box_office_scans WHERE performance_id = ? AND result = 'admitted'", off.h.performanceId)).toEqual([{ unchecked: 1 }])
+    await setModule('seats', true)
+
+    // Let in by name on a device that was offline: already in, so not met is marked unchecked, as a scan is.
+    const lapsed = await memberTicket({ account: person([]).accountId! })
+    const named = [newId('scan')]
+    const sent = await req('POST', `/api/box-office/performances/${lapsed.h.performanceId}/door/offline`, { items: [{ kind: 'name', ids: named, orderId: await orderOf(lapsed.h), at: NOV_16 - 20_000 }], deviceLabel: 'Phone' }, checker)
+    expect(sent.body.results).toEqual([expect.objectContaining({ id: named[0], result: 'admitted', admitted: 1 })])
+    expect(await rows('SELECT result, unchecked FROM box_office_scans WHERE id = ?', named[0])).toEqual([{ result: 'admitted', unchecked: 1 }])
+  })
+
   it('lets a holder of the override admit anyway, with a reason from the list, audited, never on their own booking', async () => {
     const supervisor = person(['box-office.ticket.admit', 'seats.members.look-up', 'box-office.ticket-type.override-requirement'])
     const reason = (await inContext(() => listTerms('box-office.override-reason'))).find(t => t.slug === 'membership-shown')!.id

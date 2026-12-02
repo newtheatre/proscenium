@@ -156,6 +156,7 @@ Tested with a stand-in requirement source, so the cases do not wait for the Memb
 | `not-met-at-entry-does-not-admit` | BO-45 | A scan answered not met stores `requirement_not_met`, admits nobody and shows the source's words |
 | `unavailable-at-entry-admits-and-reports` | BO-45 | With the source unreachable or the device offline, the ticket is admitted and listed on the night report as unchecked |
 | `override-never-for-own-ticket` | BO-45 | "Admit anyway" needs the ability and a reason, is stored on the scan row, and is refused for a ticket on the overrider's own order, read through the account scope so an order made under an account merged into theirs counts, or met by their own account |
+| `admit-by-name-rechecks` | BO-42, BO-45 | Admit by name checks each ticket again: a not-met ticket is left out, recorded as `requirement_not_met` and offered Admit anyway to a holder of the override; the booking's other tickets go in first; an unavailable source, or an offline admission by name, admits and marks the scan unchecked (`door.test.ts`) |
 | `holder-name-is-never-stored-or-cached` | BO-45 | After the door shows the name a card should carry, the name is in no scan row, ticket, offline data, event, job or log |
 
 ### Holds and changes made by the buyer (integration)
