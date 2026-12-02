@@ -2,7 +2,7 @@
 // charging a basket to one; the charge moves stock at once and posts nothing, because income is
 // posted when the tab is paid. A charged sale is awaiting_payment with its tab and no intent.
 import type { z } from 'zod'
-import { all, can, first, newId, nowMs, refuse, requireAbility, useContext, useSetting, type UnitView } from '#kit'
+import { all, can, first, moneyFormatter, newId, nowMs, refuse, requireAbility, useContext, useSetting, type UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
 import { accountLabel, addressDigest, ageStatus, canonicalAccount, holdersOf } from '#modules/core'
 import type { openTabInput } from './input'
@@ -11,8 +11,6 @@ import { recordChecked, writeBasket, type WrittenBasket } from './selling'
 import { moveForBasket, writeMovements } from './stock'
 
 export interface TabRow { id: string, kind: 'staff' | 'floating', name: string | null, state: string, totalMinor: number, limitMinor: number | null, currency: string, sales: number, openedAt: number }
-
-export const say = (minor: number, currency: string) => new Intl.NumberFormat('en-GB', { style: 'currency', currency }).format(minor / 100) // not-policy: minor units to units
 
 export async function requireTabs(): Promise<void> {
   if (!await useSetting('bar.tabs.enabled')) refuse('bar.tabs.off', 'Bar tabs are switched off.', { status: 409, remedy: 'Ask a bar manager to switch them on in the bar\'s settings.' })
@@ -133,7 +131,8 @@ export async function chargeToTab(unit: UnitView, tabId: string, value: unknown)
 export async function putOnTab(unit: UnitView, tab: TabState, basket: WrittenBasket, selfServed: boolean): Promise<{ saleId: string, totalMinor: number }> {
   const { actor } = useContext()
   const after = tab.total_minor + basket.totalMinor
-  const over = { code: 'bar.tab.over-limit', reason: `This would take the tab to ${say(after, tab.currency)}. Its limit is ${say(tab.limit_minor ?? 0, tab.currency)}.`, remedy: 'Settle the tab, or ask a bar manager to raise its limit.' }
+  const say = await moneyFormatter(tab.currency)
+  const over = { code: 'bar.tab.over-limit', reason: `This would take the tab to ${say(after)}. Its limit is ${say(tab.limit_minor ?? 0)}.`, remedy: 'Settle the tab, or ask a bar manager to raise its limit.' }
   if (tab.limit_minor !== null && after > tab.limit_minor) refuse(over.code, over.reason, { status: 409, remedy: over.remedy })
   await refuseUnderEighteen(tab, basket, selfServed)
   const at = nowMs()

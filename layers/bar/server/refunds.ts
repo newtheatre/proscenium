@@ -4,13 +4,12 @@
 // back; a refund that fails or is declined lets go of what it held. A paid sale is never edited.
 import { sql } from 'drizzle-orm'
 import { z } from 'zod'
-import { all, first, newId, nowMs, refuse, type UnitView } from '#kit'
+import { all, first, moneyInWords, newId, nowMs, refuse, type UnitView } from '#kit'
 import { accountLabel, assertTerm } from '#modules/core'
 import { defaultTaxCode } from '#modules/finance'
 import { requestRefund } from '#modules/payments'
 import type { OwnerEntry } from '#modules/payments'
 import { saleReversals, STOCK_OUTCOMES } from './db/schema'
-import { sayMoney } from './money'
 import { returnForRefund } from './stock'
 
 export const REASONS = 'bar.refund-reason'
@@ -158,7 +157,7 @@ export async function refundSale(unit: UnitView, reference: string, input: Refun
   })
   const total = reversals.reduce((s, r) => s + r.amountMinor, 0)
   if (total !== input.expectedTotalMinor)
-    refuse('bar.refund.total-changed', `The refund comes to ${await sayMoney(total)}, not ${await sayMoney(input.expectedTotalMinor)}.`, { status: 409, remedy: 'Check the lines and try again.' })
+    refuse('bar.refund.total-changed', `The refund comes to ${await moneyInWords(total)}, not ${await moneyInWords(input.expectedTotalMinor)}.`, { status: 409, remedy: 'Check the lines and try again.' })
 
   const asked = await requestRefund(unit, { partId: part!.part_id!, amountMinor: total, requestedBy: by })
   const at = nowMs()

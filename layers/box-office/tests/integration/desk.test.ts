@@ -166,13 +166,13 @@ describe('a reservation at the desk', () => {
     const left = await till({ orderId: r.orderId, expectedTotalMinor: r.totalMinor })
     expect(left.status, JSON.stringify(left.body)).toBe(200)
     // The page is reloaded: the till picks the sale up from the session, and the desk sees the booking waiting on it.
-    expect((await req('GET', '/api/payments/session', undefined, seller)).body.unfinished).toEqual({ intentId: left.body.intentId, amountMinor: r.totalMinor })
+    expect((await req('GET', '/api/payments/session', undefined, seller)).body.openSales).toEqual([{ intentId: left.body.intentId, amountMinor: r.totalMinor }])
     const found = await req('GET', `/api/box-office/desk/orders?q=${r.reference}`, undefined, seller)
     expect(found.body.orders[0]).toMatchObject({ state: 'awaiting_payment', intentId: left.body.intentId })
     const cancelled = await req('POST', `/api/payments/intents/${left.body.intentId}/cancel`, {}, seller)
     expect(cancelled.status, JSON.stringify(cancelled.body)).toBe(200)
     expect((await req('GET', `/api/box-office/desk/orders?q=${r.reference}`, undefined, seller)).body.orders[0]).toMatchObject({ state: 'reserved', intentId: null, amountDueMinor: r.totalMinor })
-    expect((await req('GET', '/api/payments/session', undefined, seller)).body.unfinished).toBeNull()
+    expect((await req('GET', '/api/payments/session', undefined, seller)).body.openSales).toEqual([])
     expect(await claimed(h)).toBe(2)
   })
 

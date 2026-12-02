@@ -1,9 +1,8 @@
 // Prepares every filled panel and opens one payment for the total in my open session.
 import { z } from 'zod'
-import { defineRoute, Refusal } from '#kit'
+import { defineRoute, moneyFormatter, Refusal } from '#kit'
 import { sessionOf } from '../../../sessions'
 import { prepareSale, tillPricing } from '../../../till'
-import { moneyText } from '../../../money-text'
 import { panels } from './summary.post'
 import { receiptTo, resolveReceipt } from '../../../receipt-input'
 
@@ -28,7 +27,7 @@ export default defineRoute({
   if (!session || session.state !== 'open') throw new Refusal('payments.session.none', 'Open a till session first.', { status: 409 })
   const made = await prepareSale(unit.view(), actor, session.id, input.panels as { basket: string, input: unknown }[], input.splits, await resolveReceipt(input.receipt), input.pricing)
   if (input.expectedTotalMinor !== undefined && made.amountMinor !== input.expectedTotalMinor) {
-    const say = await moneyText(session.currency)
+    const say = await moneyFormatter(session.currency)
     throw new Refusal('payments.till.total-changed', `This sale comes to ${say(made.amountMinor)}, not the ${say(input.expectedTotalMinor)} shown.`, { status: 409, remedy: 'Check the receipt, then take payment again.' })
   }
   return made

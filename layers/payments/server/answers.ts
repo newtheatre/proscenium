@@ -40,9 +40,9 @@ function eventKind(answer: Answer, source: Source): string {
   return { pending: 'provider_pending', succeeded: 'provider_succeeded', failed: 'provider_failed' }[answer.state]
 }
 
-/** Thrown when an owner refused to settle its part after the money was taken. */
 export { isTestMoney, paysForSales, testMoneyTakesSales } from './test-money'
 
+/** Thrown when an owner refused to settle its part after the money was taken. */
 export class SettlementRefused extends Error {
   constructor(readonly module: string, override readonly cause: unknown) {
     super(`${module} could not settle its part: ${String((cause as Error)?.message ?? cause)}`)

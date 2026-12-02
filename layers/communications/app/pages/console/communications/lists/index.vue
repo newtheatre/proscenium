@@ -5,7 +5,7 @@ import type { ListSummary } from '../../../../../shared/views'
 
 const { t } = useT()
 const toast = useToast()
-const { data, status, error, refresh } = await useAPI<{ lists: ListSummary[] }>('/api/communications/lists', { key: 'communications:lists' })
+const { data, status, error, refresh } = await useAPI<{ lists: ListSummary[], canManage: boolean }>('/api/communications/lists', { key: 'communications:lists' })
 const active = computed(() => (data.value?.lists ?? []).filter(l => l.state === 'active'))
 const archived = computed(() => (data.value?.lists ?? []).filter(l => l.state === 'archived'))
 const describe = (l: ListSummary) => [
@@ -27,7 +27,10 @@ async function created(id: string, name: string) {
     :title="t('communications.navigation.lists.label')"
     :description="t('communications.lists.help')"
   >
-    <template #primary>
+    <template
+      v-if="data?.canManage"
+      #primary
+    >
       <UButton
         :label="t('communications.lists.new')"
         icon="i-lucide-plus"

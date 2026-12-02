@@ -1,12 +1,11 @@
 // Reports an award owes its funder (FR-51, GR6): added on award, then sent with the day or waived with
 // a reason. GR1 and GR6 reminders go to the lead once; an overdue report shows in a health check.
 import { z } from 'zod'
-import { all, first, newId, nowMs, refuse, retentionSeconds, today, useSetting, type Actor, type UnitView } from '#kit'
+import { all, dayInLanguage, first, newId, nowMs, refuse, retentionSeconds, today, useSetting, type Actor, type UnitView } from '#kit'
 import { localDateOf } from '#kit/clock'
 import { notify } from '#modules/core'
 import { grantApplications, REPORT_KINDS } from './db/grants'
 import type { Grant } from './grants'
-import { dayWords } from './words'
 import { sweepGrantFiles } from './grant-files'
 
 export const reportFields = z.object({ kind: z.enum(REPORT_KINDS), dueOn: z.iso.date() }).strict()
@@ -92,7 +91,7 @@ export async function remindGrants(unit: UnitView): Promise<void> {
     `SELECT id, title, funder_name AS funder, deadline_at AS deadlineAt, lead_id AS lead FROM fundraising_grant_applications
       WHERE state IN ('planned', 'drafting') AND deadline_at > ?1 AND deadline_at - ?2 <= ?1`, nowMs(), deadline * 1000) // not-policy: milliseconds in a second
   for (const g of soon) {
-    const date = await dayWords(await localDay(g.deadlineAt))
+    const date = await dayInLanguage(await localDay(g.deadlineAt))
     await notify(unit, 'fundraising.grant-deadline', { to: [g.lead], variables: { title: g.title, funder: g.funder, date }, dedupeKey: `grant-deadline:${g.id}`, subject: ['fundraising.grant', g.id] })
   }
   const notice = DAYS(await useSetting('fundraising.grants.report-notice') as number)
@@ -101,7 +100,7 @@ export async function remindGrants(unit: UnitView): Promise<void> {
       FROM fundraising_grant_reports r JOIN fundraising_grant_applications g ON g.id = r.application_id
       WHERE ${AWARDED_DUE} AND date(r.due_on, '-' || ?2 || ' days') <= ?1`, await today(), notice)
   for (const r of due) {
-    await notify(unit, 'fundraising.grant-report-due', { to: [r.lead], variables: { title: r.title, funder: r.funder, date: await dayWords(r.dueOn) }, dedupeKey: `grant-report:${r.id}`, subject: ['fundraising.grant', r.grantId] })
+    await notify(unit, 'fundraising.grant-report-due', { to: [r.lead], variables: { title: r.title, funder: r.funder, date: await dayInLanguage(r.dueOn) }, dedupeKey: `grant-report:${r.id}`, subject: ['fundraising.grant', r.grantId] })
   }
 }
 

@@ -350,7 +350,7 @@ useLeaveGuard(() => dirty.value && !saved.value)
           ref="form"
           :schema="schema"
           :state="state"
-          :validate-on="['blur', 'change']"
+          :validate-on="['blur', 'change', 'input']"
           class="space-y-4"
           novalidate
           @submit="onSubmit"

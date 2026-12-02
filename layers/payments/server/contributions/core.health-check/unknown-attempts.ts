@@ -1,8 +1,6 @@
 // Attempts with no answer for longer than payments.attempts.alert-unknown-after (Box office
 // specification, part 4, core.health-check).
-import { first, nowMs, useSetting } from '#kit'
-
-const SECOND = 1000 // not-policy: milliseconds in a second
+import { first, nowMs, SECOND, useSetting } from '#kit'
 
 export default {
   async check() {
