@@ -74,6 +74,36 @@ describe('checking out (INV-22, L11, K2 to K5)', () => {
     expect((await outAll(loanId, {}, person(['inventory.loan.view']))).status).toBe(403)
   })
 
+  it('refuses a container whose contents went out of service after the promise, naming the content (I5)', async () => {
+    const s = await shelf()
+    const crate = await item(s)
+    const [lamp, cable] = [await item(s, { containerId: crate }), await item(s, { containerId: crate })]
+    const loanId = await lend(s, [crate])
+    expect((await lines(loanId)).map(l => l.state)).toEqual(['promised', 'promised', 'promised'])
+    await rows('UPDATE inventory_items SET state = \'out-of-service\', out_of_service_reason = \'by-hand\' WHERE id = ?', lamp)
+    const top = (await lines(loanId)).filter(l => l.item_id === crate)
+    const refused = await req('POST', `/api/inventory/desk/loans/${loanId}/check-out`, { lines: top.map(l => ({ lineId: l.id, condition: 'good' })) })
+    const [{ tag }] = await rows<{ tag: string }>('SELECT tag FROM inventory_items WHERE id = ?', lamp) as [{ tag: string }]
+    expect([refused.status, code(refused)]).toEqual([409, 'inventory.desk.not-usable'])
+    expect(refused.body.message ?? refused.body.data?.reason ?? JSON.stringify(refused.body)).toContain(tag)
+    expect((await lines(loanId)).map(l => l.state)).toEqual(['promised', 'promised', 'promised'])
+    await rows('UPDATE inventory_items SET state = \'active\', out_of_service_reason = NULL WHERE id = ?', lamp)
+    ok(await req('POST', `/api/inventory/desk/loans/${loanId}/check-out`, { lines: top.map(l => ({ lineId: l.id, condition: 'good' })) }))
+    expect((await lines(loanId)).map(l => l.state)).toEqual(['out', 'out', 'out'])
+    expect((await rows('SELECT count(*) AS n FROM inventory_item_events WHERE loan_id = ? AND kind = \'checked-out\' AND item_id IN (?, ?)', loanId, lamp, cable))[0]).toEqual({ n: 2 })
+  })
+
+  it('refuses the same line twice in one check-out or return as a bad request (I7)', async () => {
+    const s = await shelf()
+    const loanId = await lend(s, [await item(s)])
+    const [line] = await lines(loanId)
+    const twice = await req('POST', `/api/inventory/desk/loans/${loanId}/check-out`, { lines: [{ lineId: line!.id, condition: 'good' }, { lineId: line!.id, condition: 'good' }] })
+    expect(twice.status).toBe(422)
+    ok(await outAll(loanId))
+    const back = await req('POST', `/api/inventory/desk/loans/${loanId}/return`, { lines: [{ lineId: line!.id, condition: 'good' }, { lineId: line!.id, condition: 'good' }] })
+    expect(back.status).toBe(422)
+  })
+
   it('checks what the kit needs of whoever collects, and lets it go only with a named override', async () => {
     const s = await shelf()
     const hazer = await item(s)
@@ -127,6 +157,9 @@ describe('returning (INV-23, L13 to L15)', () => {
     expect((await rows('SELECT id, state, condition FROM inventory_items WHERE id IN (?, ?) ORDER BY id = ?', lamp, cane, cane))).toEqual([
       { id: lamp, state: 'out-of-service', condition: 'damaged' }, { id: cane, state: 'missing', condition: 'good' },
     ])
+    const withdrawn = await rows<{ record_id: string, payload: string }>('SELECT record_id, payload FROM core_events WHERE name = \'inventory.item.withdrawn\' AND record_id IN (?, ?)', lamp, cane)
+    expect(Object.fromEntries(withdrawn.map(e => [e.record_id, JSON.parse(e.payload).reason]))).toEqual({ [lamp]: 'out-of-service', [cane]: 'missing' })
+    expect(await rows('SELECT kind FROM inventory_item_events WHERE item_id = ? AND kind = \'out-of-service\'', lamp)).toHaveLength(1)
     expect(await loanState(loanId)).toBe('returned')
   })
 
@@ -143,5 +176,27 @@ describe('returning (INV-23, L13 to L15)', () => {
     expect(await rows('SELECT state, method, quantity, value_at_disposal, proposed_by FROM inventory_disposals WHERE item_id = ?', chairs)).toEqual([
       { state: 'proposed', method: 'lost', quantity: 2, value_at_disposal: 2000, proposed_by: desk.accountId },
     ])
+  })
+
+  it('adds a second loss of the same counted item to the open loss, to be decided again (I2)', async () => {
+    const s = await shelf()
+    const chairs = await item(s, { quantity: 6 })
+    await rows('UPDATE inventory_items SET replacement_value = 6000 WHERE id = ?', chairs)
+    const sendOut = async (out: number) => {
+      const loanId = ok(await req('POST', '/api/inventory/loans', { departmentId: s.departmentId, kind: 'outside', borrowerName: 'Albany Players', borrowerEmail: 'props@albany.example', startsOn: TODAY, dueBackOn: day(5), itemIds: [] })).loanId
+      await rows('INSERT INTO inventory_loan_lines (id, loan_id, item_id, quantity, state, created_at, updated_at) VALUES (?, ?, ?, ?, \'promised\', 0, 0)', newId('kll'), loanId, chairs, out)
+      ok(await outAll(loanId))
+      return { loanId, lineId: (await lines(loanId))[0]!.id }
+    }
+    const lose = async ({ loanId, lineId }: { loanId: string, lineId: string }, back: number) => {
+      if (back) ok(await req('POST', `/api/inventory/desk/loans/${loanId}/return`, { lines: [{ lineId, condition: 'good', quantity: back }] }))
+      ok(await req('POST', `/api/inventory/desk/loans/${loanId}/return`, { lines: [{ lineId, condition: 'good', lost: true }] }))
+    }
+    const disposals = () => rows('SELECT state, method, quantity, value_at_disposal, decided_by FROM inventory_disposals WHERE item_id = ?', chairs)
+    const [first, second] = [await sendOut(3), await sendOut(2)]
+    await lose(first, 2)
+    await rows('UPDATE inventory_disposals SET state = \'approved\', decided_by = ?, decided_at = 1 WHERE item_id = ?', newId('acc'), chairs)
+    await lose(second, 0)
+    expect(await disposals()).toEqual([{ state: 'proposed', method: 'lost', quantity: 3, value_at_disposal: 3000, decided_by: null }])
   })
 })

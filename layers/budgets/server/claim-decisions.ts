@@ -6,7 +6,7 @@ import { all, can, first, nowMs, refuse, useSetting, type Actor, type UnitView }
 import { accountScopeSql } from '#kit/accounts'
 import { accountLabel, holdersOf, notify } from '#modules/core'
 import { postEntries, reversePosting, type EntryInput } from '#modules/finance'
-import { budgetLines, requireBudget, requireLine } from './budgets'
+import { budgetLines, leftAfterPending, requireBudget, requireLine } from './budgets'
 import { budgetsOf, changed, COLUMNS, heldBudgets, isClaimant, itemsOf, logEvent, marksOf, type Claim, type Item } from './claims'
 import { coverOf, pendingOn } from './pending'
 import { formatMoney } from './money'
@@ -61,9 +61,9 @@ async function overByLine(claim: Claim, decided: { lineId: string, amountMinor: 
     for (const line of lines) {
       const asked = byLine.get(line.id)
       if (asked === undefined) continue
-      // Remaining counts this claim as pending and its request as committed: approving spends both.
+      // Pending counts this claim and committed its request: approving spends both.
       const ownPending = (own.get(line.id) ?? 0) - (others.get(line.id) ?? 0)
-      const left = line.figures.remainingMinor + ownPending + Math.min(asked, covered.get(line.id) ?? 0)
+      const left = leftAfterPending(line.figures) + ownPending + Math.min(asked, covered.get(line.id) ?? 0)
       if (asked > left) over.set(line.id, asked - Math.max(0, left))
     }
   }
@@ -220,7 +220,7 @@ export async function postExpense(unit: UnitView, claim: Pick<Claim, 'id' | 'cur
   for (const item of items) {
     if (!item.approvedMinor) continue
     const line = accounts.find(a => a.lineId === item.lineId)
-    const account = (item.categoryId ? categoryAccounts.get(item.categoryId) : null) ?? line?.accountId ?? null
+    const account = item.categoryId ? (categoryAccounts.get(item.categoryId) ?? null) : (line?.accountId ?? null)
     const vat = approvedVat(item, item.approvedMinor)
     total += item.approvedMinor
     entries.push({ account: account ?? { key: 'budgets.expenses' }, amountMinor: item.approvedMinor - vat, budgetLineId: item.lineId, taxCode: item.taxCode, taxMinor: vat, ...(line?.productionId ? { productionId: line.productionId } : {}) })
@@ -254,9 +254,14 @@ function releaseAward(unit: UnitView, claim: Claim, at: number): void {
   unit.audit({ action: 'update', record: ['budgets.award', claim.awardId!], detail: { releasedMinor: claim.approvedMinor ?? 0, claimId: claim.id } })
 }
 
-/** BC-27: an approved claim fulfils the request it names, up to the request's amount. */
+/** BC-27: an approved claim fulfils the request it names, up to the request's amount, and keeps what it added. */
 function fulfil(unit: UnitView, claim: Claim, amountMinor: number, at: number): void {
   if (!claim.requestId) return
+  unit.add({
+    sql: `UPDATE budgets_claims SET fulfilled_minor = coalesce((SELECT max(0, min(?1, r.amount_minor - r.fulfilled_minor)) FROM budgets_spending_requests r
+            WHERE r.id = ?2 AND r.state = 'approved'), 0) WHERE id = ?3`, // not-policy: numbered parameters
+    params: [amountMinor, claim.requestId, claim.id],
+  })
   unit.add({
     sql: `UPDATE budgets_spending_requests SET fulfilled_minor = min(amount_minor, fulfilled_minor + ?1),
             state = CASE WHEN fulfilled_minor + ?1 >= amount_minor THEN 'fulfilled' ELSE state END, updated_at = ?2
@@ -313,9 +318,11 @@ export async function voidClaim(unit: UnitView, actor: Actor, claim: Claim, inpu
   }).expect(1, changed())
   if (claim.awardId) releaseAward(unit, claim, at)
   if (claim.requestId) {
+    // Budgets 3: only what this claim fulfilled comes off, so other claims on the request still count.
     unit.add({
-      sql: 'UPDATE budgets_spending_requests SET fulfilled_minor = max(0, fulfilled_minor - ?1), state = CASE WHEN state = \'fulfilled\' THEN \'approved\' ELSE state END, updated_at = ?2 WHERE id = ?3', // not-policy: numbered parameters
-      params: [claim.approvedMinor ?? 0, at, claim.requestId],
+      sql: `UPDATE budgets_spending_requests SET fulfilled_minor = max(0, fulfilled_minor - ?1),
+              state = CASE WHEN state = 'fulfilled' AND ?1 > 0 THEN 'approved' ELSE state END, updated_at = ?2 WHERE id = ?3`, // not-policy: numbered parameters
+      params: [claim.fulfilledMinor, at, claim.requestId],
     })
   }
   logEvent(unit, claim.id, { action: 'voided', by: actor.accountId ?? null, at, note: input.note, postingId })

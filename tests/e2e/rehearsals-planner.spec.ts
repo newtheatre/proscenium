@@ -10,9 +10,8 @@ const grants = (abilities: string[]) => abilities.map(ability => ({ ability, via
 const manager = { kind: 'person', accountId: 'acc_e2eowner', name: 'Browser Tests', assurance: 'strong', reassertedAt: Date.now(), facts: ['core.member'], grants: grants(['rehearsals.schedule.view', 'core.modules.manage', 'core.settings.manage', 'core.production.create', 'productions.team.view', 'productions.team.manage', 'productions.position.manage', 'rehearsals.schedule.manage', 'rehearsals.settings.manage']) }
 const output = fileURLToPath(new URL('../../.output', import.meta.url))
 const as = (actor: object) => ({ extraHTTPHeaders: { 'x-test-actor': JSON.stringify(actor) } })
-let writes = 0
 const write = async (api: APIRequestContext, method: 'post' | 'put', path: string, data: object) => {
-  const response = await api[method](path, { data, headers: { 'idempotency-key': `e2e-planner-${stamp}-${++writes}` } })
+  const response = await api[method](path, { data, headers: { 'idempotency-key': crypto.randomUUID() } })
   expect(response.ok(), await response.text()).toBe(true)
   return response.json()
 }

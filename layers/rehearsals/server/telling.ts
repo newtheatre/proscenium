@@ -4,11 +4,10 @@ import { sql } from 'drizzle-orm'
 import { all, first, nowMs, useDb, useSetting, type UnitView } from '#kit'
 import { notify } from '#modules/core'
 import { callWords, clockWords, type CallWords } from './words'
+import { ids } from './common'
 
 export interface Person { accountId: string, fromAt: number | null, untilAt: number | null }
 interface CallText { words: CallWords, order: string }
-
-const ids = (list: string[]) => JSON.stringify(list)
 
 /** Each call's words and running order, for the messages about it. */
 export async function callTexts(callIds: string[]): Promise<Map<string, CallText>> {
@@ -56,9 +55,9 @@ export async function tellPublished(unit: UnitView, callId: string, version: num
   await tellAbout(unit, 'rehearsals.call.yours', { callId, people: await peopleOf(callId), version })
 }
 
-/** A cancelled call tells everyone called to it, with the manager's note. */
+/** A cancelled call tells everyone called to it who had been told of it, with the manager's note. */
 export async function tellCancelled(unit: UnitView, callId: string, note: string): Promise<void> {
-  const people = await peopleOf(callId)
+  const people = await peopleOf(callId, sql`AND told_version >= 0`)
   if (!people.length) return
   const { words } = (await callTexts([callId])).get(callId)!
   await notify(unit, 'rehearsals.call.cancelled', { to: people.map(p => p.accountId), variables: { ...about(callId, words), note }, dedupeKey: `cancelled:${callId}`, subject: ['rehearsals.call', callId] })

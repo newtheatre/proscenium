@@ -10,7 +10,7 @@ const as = (who: object) => ({ extraHTTPHeaders: { 'x-test-actor': JSON.stringif
 const stamp = Date.now() % 17_576
 const letters = (n: number) => [Math.floor(n / 676), Math.floor(n / 26) % 26, n % 26].map(i => String.fromCharCode(65 + i)).join('')
 const write = async (api: APIRequestContext, path: string, data: object) => {
-  const response = await api.post(path, { data, headers: { 'idempotency-key': `e2e-${path}-${stamp}-${JSON.stringify(data).length}` } })
+  const response = await api.post(path, { data, headers: { 'idempotency-key': crypto.randomUUID() } })
   expect(response.ok(), await response.text()).toBe(true)
   return response.json()
 }
@@ -76,6 +76,6 @@ test('the item page shows the failed result and corrects it to a pass', async ({
   await expect(dialog.getByRole('heading', { name: `Correct a ${kindName} result` })).toBeVisible()
   await noViolations(page)
   await dialog.getByRole('button', { name: 'Save result' }).click()
-  await expect(page.getByText('Passed, but still out of service', { exact: true })).toBeVisible()
+  await expect(page.getByText('Passed, and back in service', { exact: true })).toBeVisible()
   await expect(page.getByText('Corrected')).toBeVisible()
 })

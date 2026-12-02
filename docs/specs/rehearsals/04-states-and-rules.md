@@ -67,7 +67,7 @@ A call that fails C1 to C5 is not saved. A call with a room saves only together 
 
 **B5, losing a room.** A lost room flags the call on the planner and in the health check, and tells the schedule managers at once. It tells the people called nothing: the call still stands until a manager moves it or picks another room, which starts the room's life again at Requested.
 
-**B6, a call with no room confirmed.** A published call whose room is still `requested` within `rehearsals.rooms.warn-before` of its start is flagged and its managers are reminded once. The people called see "room to be confirmed" in place of the room.
+**B6, a call with no room confirmed.** A published call whose room is still `requested` within `rehearsals.rooms.warn-before` of its start is flagged and its managers are reminded once for each time and room, so a call moved to another day or room with a new request is flagged again. The people called see "room to be confirmed" in place of the room.
 
 **B7, the purpose.** Each call kind names a Spaces purpose slug. A technical or dress call uses a higher tier, so through Spaces it may ask to bump a lower-tier booking (Spaces' rule C5, decided by an approver). Rehearsals never sets a tier itself.
 
@@ -113,7 +113,7 @@ Issuing publishes a sheet's drafts together and sends each person one message wi
 
 **N3, short notice.** A change or a cancellation within `rehearsals.changes.short-notice` of the call is marked urgent: it is sent by email at once, whatever the person's digest preference, as core's transactional category allows.
 
-**N4, reminders.** The people called get a reminder `rehearsals.reminders.before` the start of their own call time. Zero sends none.
+**N4, reminders.** The people called get a reminder `rehearsals.reminders.before` the start of their own call time, except anyone who has answered that they cannot come. Zero sends none.
 
 ## Responses and attendance
 
@@ -149,7 +149,7 @@ Issuing publishes a sheet's drafts together and sends each person one message wi
 
 | Rule | When | What happens |
 | --- | --- | --- |
-| L1 | The production is cancelled or withdrawn (core's events) | Future calls are cancelled in one set with the note "The production has been cancelled", their room bookings cancelled by origin, and the people told once |
+| L1 | The production is cancelled or withdrawn (core's events) | Future published calls are cancelled in one set with the note "The production has been cancelled", drafts are deleted, their room bookings are cancelled by origin, and the people told once |
 | L2 | A performance is scheduled over a call's room | Spaces bumps the room booking (its rule L1); B4 and B5 follow. Rehearsals does nothing else |
 | L3 | A call kind is retired | Existing calls keep it. It leaves the picker |
 | L4 | Productions removes a person from the team | U3 |

@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "3eab76ae-3a1c-44cf-9d48-189bba69e9e0",
+  "id": "26db6b8f-920f-4483-bff7-97515e98cddd",
   "prevIds": [
     "4ec6f77e-3cb3-4f3a-8b6b-4661b3013ddb"
   ],
@@ -8770,16 +8770,6 @@
     },
     {
       "table": "box_office_performance_sales",
-      "name": "change_decision_kind",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "box_office_performance_sales",
       "name": "change_decided_by",
       "type": "text",
       "notNull": false,
@@ -10651,6 +10641,16 @@
     {
       "table": "budgets_claims",
       "name": "paid_minor",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "fulfilled_minor",
       "type": "integer",
       "notNull": true,
       "autoincrement": false,

@@ -110,10 +110,7 @@ export default defineModule({
       { id: 'inventory.inspection-kinds', menu: 'admin', group: 'modules', to: '/admin/modules/inventory/inspection-kinds', icon: 'i-lucide-clipboard-check', ability: 'inventory.setup.manage', order: 82 },
     ],
     // Nothing can be added until there is a department to own it and a store to keep it in.
-    'core.setup-step': [
-      { id: 'inventory.departments', required: true, to: '/admin/modules/inventory/departments', order: 80 },
-      { id: 'inventory.locations', required: true, to: '/admin/modules/inventory/locations', order: 81 },
-    ],
+    'core.setup-step': [{ id: 'inventory.departments', file: 'departments' }, { id: 'inventory.locations', file: 'locations' }],
     // A production's pull lists and loans (S15), agreed with Productions.
     'core.record-tab': [{ id: 'inventory.production', record: 'core.production', ability: ['inventory.pull-list.edit', 'inventory.loan.view'], component: 'InventoryProductionKit', order: 30 }],
     'core.record-fact': [{ id: 'inventory.production', record: 'core.production', ability: ['inventory.pull-list.edit', 'inventory.loan.view'], component: 'InventoryProductionKitFact', order: 30 }],

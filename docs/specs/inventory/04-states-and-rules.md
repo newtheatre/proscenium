@@ -79,7 +79,7 @@ Approval is the one moment every line is promised under the check below; after i
 The gate of this module (part 8, the lending proof). It is one predicate on the statement that moves a line to Promised, or changes a promised or out line's window, followed by `.expect(n)`.
 
 - **C1. An individual item is promised to one loan at a time.** No other line for the item in Promised or Out has a window overlapping this one. A window runs from `starts_at` to the close of `due_back_on`'s operating day.
-- **C2. A counted item is never over-promised.** The quantities of overlapping Promised and Out lines, plus this one, are at most the item's quantity.
+- **C2. A counted item is never over-promised.** The quantities of overlapping Promised and Out lines, plus this one, are at most the item's quantity. The same holds from the other side: a counted item's quantity is never lowered, by editing it or by finishing part of a disposal, below the most of it promised or out at any one time from now on.
 - **C3. An out item is busy until it is back.** An Out line past its due date counts as open-ended, so an overdue item cannot be promised for a window that starts before it returns.
 - **C4. Only usable items are promised.** The item is active, lendable, not proposed for disposal, and not blocked by an inspection due before the window starts (N7).
 - **C5. A bookable item is also free in Spaces.** The statement carries the predicate every `inventory.diary` contributor supplies for the item and the window (B3).
@@ -113,7 +113,7 @@ A pass sets the next date; a fail takes the item out and opens a fault in the sa
 - **N6. A fail takes the item out at once.** The same unit sets the item out of service (`inspection-failed`), clears the due's next date, opens a fault with source `inspection`, and announces `inventory.item.withdrawn`.
 - **N7. Overdue blocks where the kind says so.** For a kind with `blocks_when_overdue`, an item whose next due date has passed may not be promised for a window starting after that date, checked out, or booked. Overdue is worked out from the date, never stored.
 - **N8. A pass after a fail brings it back.** A passing inspection of the failed kind returns the item to service, unless another reason remains (F4).
-- **N9. Corrections supersede.** A wrong result is corrected by a new inspection naming the one it replaces; the due is recomputed from the newest unsuperseded inspection. Nothing is edited or deleted.
+- **N9. Corrections supersede.** A wrong result is corrected by a new inspection naming the one it replaces; the due is recomputed from the newest unsuperseded inspection. Nothing is edited or deleted. A pass that corrects a fail closes the fault that fail opened, as repaired with "Result corrected.", so it no longer holds the item out.
 - **N10. A new interval moves future dates only.** Changing a kind's interval recomputes the next due date of every applying due from its last pass, in one statement. Inspections already recorded keep the date they set.
 
 ## Faults

@@ -6,7 +6,7 @@ import { collect, methodsFor, refreshIntent, startAttempt, type StartResult } fr
 import { exchangeLines, exchangeQuote, attachExchange, prepareExchange, type ExchangeTarget } from './exchange'
 import { orderFor, type OrderKey } from './order-key'
 import { liveLines, type LineRow, type OrderRow } from './orders'
-import { offSaleAt } from './sales-close'
+import { offSaleAt, openOnline } from './sales-close'
 import { salesOf } from './setup'
 
 export interface BuyerExchangeTerms {
@@ -60,7 +60,7 @@ export async function buyerExchangeTerms(order: Pick<OrderRow, 'state' | 'sold_b
 
 async function onSaleOnline(performanceId: string, startsAt: number, at: number): Promise<boolean> {
   const sales = await salesOf(performanceId)
-  return !!sales && sales.state === 'on_sale' && at < await offSaleAt(sales, startsAt)
+  return !!sales && openOnline(sales, at) && at < await offSaleAt(sales, startsAt)
 }
 
 /** The booking, the tickets chosen and where they go, each keeping its seats and ticket type (Matt, pricing review item 7). */

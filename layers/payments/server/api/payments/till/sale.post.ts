@@ -2,9 +2,9 @@
 import { z } from 'zod'
 import { defineRoute, Refusal } from '#kit'
 import { sessionOf } from '../../../sessions'
-import { prepareSale } from '../../../till'
+import { prepareSale, tillPricing } from '../../../till'
 import { moneyText } from '../../../money-text'
-import { panels, pricing } from './summary.post'
+import { panels } from './summary.post'
 import { receiptTo, resolveReceipt } from '../../../receipt-input'
 
 export default defineRoute({
@@ -19,7 +19,7 @@ export default defineRoute({
     }).strict()).min(2).max(100).optional(), // not-policy: bounds on a receipt's size
     // Where the whole sale's receipt goes; a split sale's are given person by person as they pay.
     receipt: receiptTo.optional(),
-    pricing: pricing.optional(),
+    pricing: tillPricing.optional(),
     // The total the till showed; a sale that has come to anything else is refused, quoting both.
     expectedTotalMinor: z.number().int().min(0).optional(),
   }).strict(),

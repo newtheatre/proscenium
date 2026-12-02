@@ -7,6 +7,7 @@ import { callPeople } from './db/schema'
 import { giveUpRoom } from './rooms'
 import { callTexts, lineFor, type Person } from './telling'
 import { callWords } from './words'
+import { settingMs } from './common'
 
 const NUDGE_BEFORE = 48 * 3_600_000 // not-policy: rule A2's 48 hours
 const FORGET_BATCH = 50 // not-policy: a sweep's batch of calls, within one unit
@@ -22,7 +23,7 @@ async function finish(unit: UnitView, at: number): Promise<number> {
 
 /** A draft whose start passed more than rehearsals.drafts.expire-after ago is deleted with its room booking. */
 async function expire(unit: UnitView, at: number): Promise<number> {
-  const cutoff = at - (await useSetting('rehearsals.drafts.expire-after') as number) * 1000 // not-policy: seconds to milliseconds
+  const cutoff = at - await settingMs('rehearsals.drafts.expire-after')
   const drafts = await all<{ id: string }>('SELECT id FROM rehearsals_calls WHERE state = \'draft\' AND starts_at < ? ORDER BY id', cutoff)
   if (!drafts.length) return 0
   for (const d of drafts) await giveUpRoom(unit, d.id, null)
@@ -55,11 +56,11 @@ async function tellEach(unit: UnitView, type: string, due: Due[], key: (d: Due) 
 const DUE = `SELECT p.call_id, p.account_id, p.from_at, p.until_at, coalesce(p.from_at, c.starts_at) AS called_at
   FROM rehearsals_call_people p JOIN rehearsals_calls c ON c.id = p.call_id WHERE c.state = 'published'`
 
-/** N4: everyone called, rehearsals.reminders.before their own call time; zero sends none. */
+/** N4: everyone called who has not said they cannot come, rehearsals.reminders.before their own call time; zero sends none. */
 async function remind(unit: UnitView, at: number): Promise<number> {
-  const before = (await useSetting('rehearsals.reminders.before') as number) * 1000 // not-policy: seconds to milliseconds
+  const before = await settingMs('rehearsals.reminders.before')
   if (before <= 0) return 0
-  const due = await all<Due>(`${DUE} AND coalesce(p.from_at, c.starts_at) > ? AND coalesce(p.from_at, c.starts_at) <= ? ORDER BY p.call_id, p.account_id`, at, at + before)
+  const due = await all<Due>(`${DUE} AND p.response <> 'cannot' AND coalesce(p.from_at, c.starts_at) > ? AND coalesce(p.from_at, c.starts_at) <= ? ORDER BY p.call_id, p.account_id`, at, at + before)
   await tellEach(unit, 'rehearsals.call.reminder', due, d => `reminder:${d.call_id}:${d.called_at}`)
   return due.length
 }
@@ -72,15 +73,15 @@ async function nudge(unit: UnitView, at: number): Promise<number> {
   return due.length
 }
 
-/** B6: a published call whose room is still requested within rehearsals.rooms.warn-before; its managers hear once. */
+/** B6: a published call whose room is still requested within rehearsals.rooms.warn-before; its managers hear once for each time and room. */
 async function unconfirmed(unit: UnitView, at: number): Promise<number> {
-  const before = (await useSetting('rehearsals.rooms.warn-before') as number) * 1000 // not-policy: seconds to milliseconds
-  const due = await all<{ id: string }>('SELECT id FROM rehearsals_calls WHERE state = \'published\' AND room_state = \'requested\' AND starts_at > ? AND starts_at <= ? ORDER BY id', at, at + before)
-  for (const { id } of due) {
+  const before = await settingMs('rehearsals.rooms.warn-before')
+  const due = await all<{ id: string, starts_at: number, bookable_id: string | null }>('SELECT id, starts_at, bookable_id FROM rehearsals_calls WHERE state = \'published\' AND room_state = \'requested\' AND starts_at > ? AND starts_at <= ? ORDER BY id', at, at + before)
+  for (const { id, starts_at, bookable_id } of due) {
     const managers = await holdersOf('rehearsals.schedule.manage', ['rehearsals.call', id])
     if (!managers.length) continue
     const w = await callWords(id)
-    await notify(unit, 'rehearsals.manager.room-unconfirmed', { to: managers, variables: { production: w.production, call: w.call, when: w.when, room: w.room || 'The room', slug: w.slug, callId: id }, dedupeKey: `room-unconfirmed:${id}`, subject: ['rehearsals.call', id] })
+    await notify(unit, 'rehearsals.manager.room-unconfirmed', { to: managers, variables: { production: w.production, call: w.call, when: w.when, room: w.room || 'The room', slug: w.slug, callId: id }, dedupeKey: `room-unconfirmed:${id}:${starts_at}:${bookable_id}`, subject: ['rehearsals.call', id] })
   }
   return due.length
 }
