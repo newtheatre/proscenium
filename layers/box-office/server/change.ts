@@ -12,7 +12,7 @@ import { sql } from 'drizzle-orm'
 import { all, can, first, nowMs, refuse, type Actor, type UnitView } from '#kit'
 import { getPerformance, notify, placeName } from '#modules/core'
 import { cancelLines } from './cancel'
-import { liveLines, ORDER, wordsFor, type OrderRow } from './orders'
+import { liveLines, ORDER, say, wordsFor, type OrderRow } from './orders'
 
 export type Decision = 'refund_all' | 'offer_exchange' | 'keep'
 export type ChangeKind = 'cancel' | 'reschedule' | 'move'
@@ -165,8 +165,8 @@ export async function performanceCancelled(unit: UnitView, performanceId: string
   unit.add(sql`UPDATE box_office_performance_sales SET state = 'closed', updated_at = ${nowMs()} WHERE performance_id = ${performanceId} AND state IN ('on_sale', 'paused')`)
   const offer = decision === 'offer_exchange'
   for (const order of await bookingsFor(performanceId)) {
-    if (order.state === 'confirmed' && offer) await tell(unit, order, performanceId, 'has been cancelled', OFFER_CANCELLED)
-    else unit.enqueue('box-office.cancel-order', { orderId: order.id, performanceId, what: 'has been cancelled' })
+    if (order.state === 'confirmed' && offer) await tell(unit, order, performanceId, say('box-office.email.what.cancelled'), 'box-office.email.change.offer-cancelled')
+    else unit.enqueue('box-office.cancel-order', { orderId: order.id, performanceId, what: say('box-office.email.what.cancelled') })
   }
 }
 
@@ -178,15 +178,11 @@ export async function performanceChanged(unit: UnitView, performanceId: string, 
   const decision = await useDecision(unit, performanceId, change.kind)
   for (const order of await bookingsFor(performanceId)) {
     if (decision === 'refund_all') unit.enqueue('box-office.cancel-order', { orderId: order.id, performanceId, what: change.what })
-    else await tell(unit, order, performanceId, change.what, decision === 'offer_exchange' ? OFFER_CHANGED : KEEP)
+    else await tell(unit, order, performanceId, change.what, decision === 'offer_exchange' ? 'box-office.email.change.offer-changed' : 'box-office.email.change.keep')
   }
 }
 
-const OFFER_CANCELLED = 'Your booking is kept for now. Contact the box office to exchange your tickets for another performance, or to have them refunded.'
-const OFFER_CHANGED = 'Your tickets are still valid. If you cannot come now, contact the box office to exchange them for another performance or to have them refunded.'
-const KEEP = 'Your tickets are still valid, and there is nothing you need to do.'
-
-async function tell(unit: UnitView, order: OrderRow, performanceId: string, what: string, next: string): Promise<void> {
+async function tell(unit: UnitView, order: OrderRow, performanceId: string, what: string, nextKey: string): Promise<void> {
   if (!order.account_id) return
   const lines = (await liveLines(order.id)).filter(l => l.performance_id === performanceId)
   if (!lines.length) return
@@ -199,8 +195,8 @@ async function tell(unit: UnitView, order: OrderRow, performanceId: string, what
       reference: order.reference,
       show: words.show,
       what,
-      now: performance.state === 'cancelled' ? `It was to be on ${words.when}, at ${place}.` : `It is now on ${words.when}, at ${place}.`,
-      next,
+      now: say(performance.state === 'cancelled' ? 'box-office.email.change.was' : 'box-office.email.change.now', { when: words.when, place }),
+      next: say(nextKey),
     },
     subject: ['box-office.order', order.id],
     dedupeKey: `performance-changed:${order.id}:${performanceId}:${performance.startsAt}:${performance.spaceId}:${performance.state}`,

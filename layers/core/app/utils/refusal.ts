@@ -1,5 +1,7 @@
 // A refusal is one body everywhere: { code, reason, remedy?, fields?, detail? }. This turns whatever a
 // failed request threw into that shape, and a key or a sentence into words for the screen.
+import { hasMessage, translate } from './translate'
+
 export interface RefusalView {
   status: number
   code: string
@@ -46,6 +48,13 @@ export function toRefusal(error: unknown): RefusalView {
  * the notice at the top: `form.value?.setErrors(fieldErrors(refusal))`. Each UFormField needs the
  * `name` the server checks (the body's key).
  */
-export function fieldErrors(refusal: Pick<RefusalView, 'fields'> | null | undefined): { name: string, message: string }[] {
-  return Object.entries(refusal?.fields ?? {}).map(([name, message]) => ({ name, message: phrase(message) ?? message }))
+export function fieldErrors(refusal: Pick<RefusalView, 'fields'> & { reason?: string } | null | undefined): { name: string, message: string }[] {
+  return Object.entries(refusal?.fields ?? {}).map(([name, message]) => ({ name, message: fieldMessage(message, refusal?.reason) }))
+}
+
+// A field problem is a key or a sentence; a code with no message ('invalid', a key not in any
+// catalogue) would show as itself, so the refusal's reason stands in for it.
+function fieldMessage(value: string, reason: string | undefined): string {
+  if (KEY.test(value) && hasMessage(value)) return translate(value)
+  return /\s/.test(value) || !reason ? value : reason
 }

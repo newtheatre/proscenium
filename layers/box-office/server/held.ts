@@ -6,7 +6,7 @@ import { all, refuse, today, useSetting, type UnitView } from '#kit'
 import { getPerformance, listPerformances } from '#modules/core'
 import { balances } from '#modules/finance'
 import { recognise } from './recognition'
-import { sayMoney } from './orders'
+import { say, sayMoney } from './orders'
 
 const DEFERRED = 'box-office.deferred-ticket-income'
 
@@ -72,7 +72,7 @@ export async function refundHeld(unit: UnitView, performanceId: string, expected
   await settled(performanceId, expectedMinor)
   const bookings = await keptBookings(performanceId)
   if (!bookings.length) refuse('box-office.held.no-bookings', 'No booking for this performance is left to refund.', { status: 409, remedy: 'Keep the money as ticket income instead.' })
-  for (const orderId of bookings) unit.enqueue('box-office.cancel-order', { orderId, performanceId, what: 'has been cancelled' })
+  for (const orderId of bookings) unit.enqueue('box-office.cancel-order', { orderId, performanceId, what: say('box-office.email.what.cancelled') })
   unit.audit({ action: 'update', record: ['core.performance', performanceId], detail: { heldRefunded: expectedMinor, bookings: bookings.length } })
   return { bookings: bookings.length }
 }

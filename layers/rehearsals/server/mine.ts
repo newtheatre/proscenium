@@ -9,14 +9,14 @@ import type { MyCall, OtherCalled, Response, ResponseInput } from '../shared/min
 
 const WEEK = 7 * 86_400_000 // not-policy: how far back "my rehearsals" shows calls that have ended
 
-interface Row { id: string, production_id: string, production: string, slug: string, kind: string, title: string | null, starts_at: number, ends_at: number, from_at: number | null, until_at: number | null, space: string | null, venue: string | null, room: string | null, place: string | null, room_state: RoomState, state: CallState, notes: string | null, cancel_note: string | null, version: number, response: Response, response_note: string | null }
+interface Row { id: string, production_id: string, production: string, slug: string, kind: string, title: string | null, starts_at: number, ends_at: number, from_at: number | null, until_at: number | null, space: string | null, venue: string | null, room: string | null, place: string | null, room_state: RoomState, state: CallState, notes: string | null, cancel_note: string | null, version: number, told_version: number, first_told_version: number, response: Response, response_note: string | null }
 
 /** V1: the published, cancelled and finished calls a person is called to, from a week ago on, by their own time. */
 export async function myCalls(accountId: string): Promise<MyCall[]> {
   const since = nowMs() - WEEK
   const mine = inAccountScope('p.account_id', accountId)
   const rows = await useDb().all<Row>(sql`SELECT c.id, c.production_id, pr.title AS production, pr.slug, t.label AS kind, c.title, c.starts_at, c.ends_at, p.from_at, p.until_at,
-      s.name AS space, v.name AS venue, k.name AS room, c.place, c.room_state, c.state, c.notes, c.cancel_note, c.version, p.response, p.response_note
+      s.name AS space, v.name AS venue, k.name AS room, c.place, c.room_state, c.state, c.notes, c.cancel_note, c.version, p.told_version, p.first_told_version, p.response, p.response_note
     FROM rehearsals_call_people p JOIN rehearsals_calls c ON c.id = p.call_id JOIN core_productions pr ON pr.id = c.production_id JOIN core_terms t ON t.id = c.kind_term_id
       LEFT JOIN spaces_bookables k ON k.id = c.bookable_id LEFT JOIN core_spaces s ON s.id = k.space_id LEFT JOIN core_venues v ON v.id = s.venue_id
     WHERE ${mine} AND c.state IN ('published', 'cancelled', 'done') AND c.ends_at > ${since}
@@ -30,7 +30,8 @@ export async function myCalls(accountId: string): Promise<MyCall[]> {
     fromAt: r.from_at, untilAt: r.until_at, place: r.space && r.venue ? placeOf(r.space, r.venue) : r.room ?? r.place ?? '', roomState: r.room_state, state: r.state,
     notes: r.notes, cancelNote: r.cancel_note, response: r.response, responseNote: r.response_note,
     order: order.filter(o => o.call_id === r.id).map(o => ({ label: o.label, name: o.name, atLocal: o.at_local })),
-    changed: r.state === 'published' && r.version > 0 && r.response === 'none',
+    // Changed only since the person was first told, so someone added after a change hears it as new (R7).
+    changed: r.state === 'published' && r.told_version >= 0 && r.version > r.first_told_version && r.response === 'none',
   }))
 }
 

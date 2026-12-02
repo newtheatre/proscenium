@@ -206,6 +206,8 @@ tab. Where the build differs from the parts above:
   entries come through Finance's `taxTotals`, leaving this module out. Under the standard scheme a
   line counts on its invoice's `supplied_on`, else `issue_on`; under cash accounting each payment (and
   reversal) counts on its allocation date for its share of the invoice's lines, rounded per code.
+  A payment's allocation is dated the day it was received or, for a bill paid or money given back
+  through Payments, the day it was paid (the disbursement's `paidOn`), not the day it was recorded.
   Credit allocations are not money, so under cash accounting a credit note changes nothing until
   money moves.
 - Other modules' VAT on Finance's two VAT accounts that no coded entry accounts for (a journal, such

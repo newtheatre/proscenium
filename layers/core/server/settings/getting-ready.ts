@@ -37,7 +37,8 @@ async function done(item: ReadyItem): Promise<boolean> {
     case 'venue': return !!await first('SELECT 1 AS one FROM core_venues WHERE state = \'active\' LIMIT 1')
     case 'modules': {
       const registry = useRegistry()
-      return [...await enabledModules()].some(id => id !== 'core' && registry.modules.get(id)?.manifest.switchable !== false)
+      // One that setup switches on itself (maintenance mode) is not one the theatre chose.
+      return [...await enabledModules()].some(id => id !== 'core' && registry.modules.get(id)?.manifest.switchable !== false && !registry.modules.get(id)?.manifest.onAtSetup)
     }
     case 'staff': {
       // Someone besides the Owner who set the site up holds a role.

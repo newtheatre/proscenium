@@ -39,7 +39,7 @@ import declinePost from '../../server/api/budgets/claims/[id]/decline.post'
 import voidPost from '../../server/api/budgets/claims/[id]/void.post'
 import choicesGet from '../../server/api/budgets/claims/choices.get'
 import { approve } from '../../server/claim-decisions'
-import { getClaim } from '../../server/claims'
+import { getClaim, takeNumber } from '../../server/claims'
 import { mayReadRecordFile } from '../../../core/server/files/service'
 import { closePeriod } from '../../../finance/server/close'
 import { mergeAccounts } from '../../../core/server/identity/merge'
@@ -178,6 +178,16 @@ describe('making and submitting a claim (BC-19, BC-20)', () => {
     const next = await claimWith(claimant, [item(lineId, 100)])
     const numbers = [claim.number, (await view(next.claimId, claimant)).claim.number].map((s: string) => Number(s.slice(5)))
     expect(numbers[1]).toBe(numbers[0]! + 1)
+  })
+
+  it('refuses the later of two submissions that take a number at once as a number taken, not a changed claim', async () => {
+    const [one, two] = [createUnit(), createUnit()]
+    await inContext(async () => {
+      await takeNumber(one.view())
+      await takeNumber(two.view())
+      await one.commit()
+      await expect(two.commit()).rejects.toMatchObject({ code: 'budgets.claim.number-taken' })
+    })
   })
 
   it('shows a claim only to its claimant and its approvers, and lists the person\'s own', async () => {
