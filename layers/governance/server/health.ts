@@ -67,7 +67,7 @@ export async function unmetHolders(): Promise<number> {
     const holders = await officeHolders({ post: post.id })
     if (!holders.length) continue
     const answers = await requirements.check({ accounts: holders, refs: JSON.parse(post.requirements) as string[], whenUnavailable: 'met' })
-    n += new Set(answers.filter(a => a.verdict === 'not-met').map(a => a.account)).size
+    n += new Set(answers.filter(a => a.verdict === 'not-met' && !a.notAllowed).map(a => a.account)).size
   }
   return n
 }

@@ -6,7 +6,7 @@ import { listPerformances } from '#modules/core'
 import type { AskedState, Unmarked } from '../shared/levels'
 import { addDays } from '../shared/grid'
 import { entryDates } from './entries'
-import { nextDate, resolveDay } from './levels'
+import { resolveDay } from './levels'
 import { rowsOf } from './reading'
 
 const DAYS_MAX = 62 // not-policy: rule F2's widest window
@@ -37,7 +37,7 @@ export async function productionTab(accountId: string, productionId: string) {
   const rows = (await rowsOf([accountId], today, to)).get(accountId)!
   const unmarked = rows.unmarked ?? await useSetting('availability.entry.unmarked-default') as Unmarked
   const days: { date: string, pieces: ReturnType<typeof resolveDay> }[] = []
-  for (let date = today; date <= to; date = nextDate(date)) {
+  for (let date = today; date <= to; date = addDays(date, 1)) {
     const pieces = resolveDay(date, rows, { unmarked, showReason: () => true, own: true }).filter(p => p.level === 'busy' || p.level === 'maybe')
     if (pieces.length) days.push({ date, pieces })
   }

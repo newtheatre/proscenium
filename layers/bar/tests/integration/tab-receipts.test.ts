@@ -3,10 +3,10 @@
 // settling, never for a staff tab; the tab shows in the history of the account whose verified address
 // it was, and in its download, and erasure clears the name and digest while the money stays.
 import { env } from 'cloudflare:test'
-import { beforeAll, describe, expect, it } from 'vitest'
-import { changeSetting, createUnit, newId, setClock, type Actor, type UnitView } from '#kit'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { changeSetting, createUnit, newId, setAccessProvider, setClock, type Actor, type UnitView } from '#kit'
 import { attest, openSession } from '../../../payments/server/services'
-import { call, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
+import { call, inContext, person, rows, server, setModule, testAccess } from '../../../../tests/integration/helpers'
 import tillSalePost from '../../../payments/server/api/payments/till/sale.post'
 import tabsPost from '../../server/api/bar/tabs/index.post'
 import chargePost from '../../server/api/bar/tabs/[id]/charge.post'
@@ -54,6 +54,7 @@ const settle = (tabId: string, total: number, email?: string) =>
   send('POST', '/api/payments/till/sale', { panels: [{ basket: 'bar', input: { outletId: s.outlet, tabId, expectedTotalMinor: total, email } }] })
 const pay = (intentId: string) => inContext(() => attest({ intentId, providerAccountId: cash, method: 'cash' }), seller)
 
+afterAll(() => setAccessProvider(testAccess))
 beforeAll(async () => {
   setClock(NOW)
   for (const id of ['finance', 'payments', 'bar']) await setModule(id, true)
@@ -118,6 +119,7 @@ describe('receipts for floating tabs (T-I35)', () => {
   it('refuse an address for a staff tab, whose holder sees it on My bar tab', async () => {
     const holder = newId('acc')
     await env.DB.prepare("INSERT INTO core_accounts (id, name, origin, created_at) VALUES (?, 'Staff holder', 'staff', ?)").bind(holder, NOW).run()
+    setAccessProvider({ ...testAccess, grants: async actor => actor.grants ?? (actor.accountId === holder ? [{ ability: 'bar.tab.hold', via: 'role' }] : []) as never })
     const staff = newId('btab')
     await env.DB.prepare(`INSERT INTO bar_tabs (id, kind, realm, holder_name, holder_account, state, total_minor, currency, opened_by, opened_at, created_at, updated_at)
       VALUES (?, 'staff', 'members', 'Staff holder', ?, 'open', 0, 'GBP', ?, ?, ?, ?)`).bind(staff, holder, holder, NOW, NOW, NOW).run()
