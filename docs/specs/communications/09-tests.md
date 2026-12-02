@@ -36,7 +36,7 @@ A case or proof marked "later" belongs to the release that adds mailings, or to 
 | signup-is-silent | The sign-up route returns the same body and timing class for a new, a subscribed and an unsubscribed address |
 | signup-one-unit | Pending subscription, consent record and notification commit together or not at all, and no account is created |
 | confirm-once | A confirm token passes the guard once; on a second use the guard fails and nothing is written |
-| confirm-expiry | The daily task deletes an expired pending row and writes an expired record |
+| confirm-expiry | The daily task deletes a pending row one further confirm window after its link ran out and writes an expired record; until then "Send me a new link" still sends one that works |
 | consent-append-only | Update and delete on consent records fail by trigger; the erasure update alone succeeds |
 | every-move-records | Each subscription move leaves exactly one consent record |
 | get-never-unsubscribes | A GET of the manage link changes nothing |
