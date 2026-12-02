@@ -1,6 +1,7 @@
 // A production's pull list in a real browser (S15, S5; INV-17, INV-18): a stage manager starts one
 // from the production's Kit tab, adds what is wanted in words, matches it to an item and sends it to
 // the department. Each screen has no accessibility violations.
+import { createHash } from 'node:crypto'
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
@@ -10,9 +11,11 @@ const lead = actor('acc_kitsetup', 'Kit Setup', ['core.settings.manage', 'core.m
 const stageManager = actor('acc_stagemanager', 'Sam Stage', ['core.production.view', 'inventory.pull-list.edit'])
 const as = (who: object) => ({ extraHTTPHeaders: { 'x-test-actor': JSON.stringify(who) } })
 const stamp = Date.now() % 17_576
+// The whole body goes into the key, so two specs that share a stamp never share a key.
+const digest = (data: object) => createHash('sha256').update(JSON.stringify(data)).digest('hex').slice(0, 16)
 const letters = (n: number) => [Math.floor(n / 676), Math.floor(n / 26) % 26, n % 26].map(i => String.fromCharCode(65 + i)).join('')
 const write = async (api: APIRequestContext, path: string, data: object) => {
-  const response = await api.post(path, { data, headers: { 'idempotency-key': `e2e-${path}-${stamp}-${JSON.stringify(data).length}` } })
+  const response = await api.post(path, { data, headers: { 'idempotency-key': `e2e-${path}-${stamp}-${digest(data)}` } })
   expect(response.ok(), await response.text()).toBe(true)
   return response.json()
 }

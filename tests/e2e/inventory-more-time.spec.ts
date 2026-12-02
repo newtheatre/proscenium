@@ -1,5 +1,6 @@
 // More time in a real browser (S5, S14; INV-26, L10): a member asks to keep a loan longer, and the
 // department extends it from the loan page. Each screen has no accessibility violations.
+import { createHash } from 'node:crypto'
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
@@ -10,9 +11,11 @@ const lead = actor('acc_kitlender', 'Props Lead', ['core.settings.manage', 'core
 const borrower = { ...actor('acc_kitkeeper', 'Kit Keeper', ['inventory.loan.request']), facts: ['core.member'] }
 const as = (who: object) => ({ extraHTTPHeaders: { 'x-test-actor': JSON.stringify(who) } })
 const stamp = Date.now() % 17_576
+// The whole body goes into the key, so two specs that share a stamp never share a key.
+const digest = (data: object) => createHash('sha256').update(JSON.stringify(data)).digest('hex').slice(0, 16)
 const letters = (n: number) => [Math.floor(n / 676), Math.floor(n / 26) % 26, n % 26].map(i => String.fromCharCode(65 + i)).join('')
 const write = async (api: APIRequestContext, path: string, data: object) => {
-  const response = await api.post(path, { data, headers: { 'idempotency-key': `e2e-${path}-${stamp}-${JSON.stringify(data).length}` } })
+  const response = await api.post(path, { data, headers: { 'idempotency-key': `e2e-${path}-${stamp}-${digest(data)}` } })
   expect(response.ok(), await response.text()).toBe(true)
   return response.json()
 }

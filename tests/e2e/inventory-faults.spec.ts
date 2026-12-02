@@ -1,6 +1,7 @@
 // Faults in a real browser (S8; INV-36, INV-37): a volunteer reports an unsafe fault by tag, the
 // department's lead finds it in the repair queue, marks it repaired and the item comes back into
 // service. Each screen has no accessibility violations.
+import { createHash } from 'node:crypto'
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
@@ -10,9 +11,11 @@ const lead = person('acc_faultlead', 'Fault Lead', ['core.settings.manage', 'cor
 const volunteer = person('acc_faultspotter', 'Fault Spotter', ['inventory.fault.report'])
 const as = (actor: object) => ({ extraHTTPHeaders: { 'x-test-actor': JSON.stringify(actor) } })
 const stamp = Date.now() % 17_576
+// The whole body goes into the key, so two specs that share a stamp never share a key.
+const digest = (data: object) => createHash('sha256').update(JSON.stringify(data)).digest('hex').slice(0, 16)
 const letters = (n: number) => [Math.floor(n / 676), Math.floor(n / 26) % 26, n % 26].map(i => String.fromCharCode(65 + i)).join('')
 const write = async (api: APIRequestContext, path: string, data: object) => {
-  const response = await api.post(path, { data, headers: { 'idempotency-key': `e2e-${path}-${stamp}-${JSON.stringify(data).length}` } })
+  const response = await api.post(path, { data, headers: { 'idempotency-key': `e2e-${path}-${stamp}-${digest(data)}` } })
   expect(response.ok(), await response.text()).toBe(true)
   return response.json()
 }
