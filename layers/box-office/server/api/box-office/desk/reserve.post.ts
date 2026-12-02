@@ -2,6 +2,7 @@
 // is written in a unit of its own, then reserved under the buyer's own rules in the request's unit.
 import { z } from 'zod'
 import { createUnit, defineRoute } from '#kit'
+import { tillPricing } from '#modules/payments'
 import { prepareDeskReservation, reserveForBuyer } from '../../../desk'
 import { fromRequest } from '../../../links'
 
@@ -16,6 +17,8 @@ export default defineRoute({
     expectedTotalMinor: z.number().int().min(0),
     accountId: z.string().min(1).max(64).optional(), // not-policy: shape bound
     email: z.email().max(254).optional(), // not-policy: the longest address
+    // The till's codes and promotions picked, which the total shown was priced with.
+    pricing: tillPricing.optional(),
   }).strict().refine(i => !(i.accountId && i.email), { message: 'A reservation goes to an address or a person, not both.' }),
 }, async (event, { input, unit }) => {
   await fromRequest(event)

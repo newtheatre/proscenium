@@ -2,11 +2,12 @@
 // component. Each module with something to sell at the desk contributes a panel to
 // payments.desk-basket; the till asks each panel the seller filled in to prepare its part, in the one
 // batch that creates the intent, and then takes one payment for the total.
+import { z } from 'zod'
 import { can, nowMs, Refusal, usePoint, type Actor, type UnitView } from '#kit'
 import { asOwner } from './as-owner'
 import { createIntent } from './intents'
 import type { DeskBasket } from './points/desk-basket'
-import type { PricedSale } from './points/pricing'
+import type { PricedSale, PricingItem } from './points/pricing'
 import { priceSale, pricesWithoutCode } from './pricing'
 import { addSplits, planSplits, wholeSale, type SplitInput, type SplitPanel } from './splits'
 import type { Destination } from './points/settlement'
@@ -17,7 +18,11 @@ const DESK_INTENT_LIFETIME = 30 * 60_000 // not-policy: a backstop for a till le
 export interface PanelInput { basket: string, input: unknown }
 
 /** What the seller added to the whole sale: codes the customer gave, and promotions picked from the till's list. */
-export interface TillPricing { codes?: string[], staff?: { promotionId: string, reason?: string }[] }
+export const tillPricing = z.object({
+  codes: z.array(z.string().trim().min(1).max(40)).max(5).optional(), // not-policy: longer than any code; more codes than one sale takes
+  staff: z.array(z.object({ promotionId: z.string().min(1).max(64), reason: z.string().trim().min(1).max(200).optional() }).strict()).max(5).optional(), // not-policy: an id; one line; more than one sale takes
+}).strict()
+export type TillPricing = z.infer<typeof tillPricing>
 
 /** A saving on the sale, for the receipt: what it is called and what it took off. */
 export interface TillSaving { label: string, code: string | null, amountMinor: number }
@@ -29,16 +34,12 @@ export interface TillSaving { label: string, code: string | null, amountMinor: n
  */
 async function priceTogether(filled: { panel: { id: string, value: DeskBasket }, input: unknown }[], pricing: TillPricing | undefined): Promise<{ byPanel: Map<string, PricedSale>, savings: TillSaving[] }> {
   const byPanel = new Map<string, PricedSale>()
-  const added = !!(pricing?.codes?.some(c => c.trim()) || pricing?.staff?.length)
-  // Most sales have nothing added and nothing that applies on its own: one read says so.
-  if (!added && !await pricesWithoutCode('till')) return { byPanel, savings: [] }
-  const offered = await Promise.all(filled.map(async f => ({ id: f.panel.id, items: f.panel.value.items ? await f.panel.value.items({ input: f.input }) : null })))
-  const items = offered.flatMap(o => (o.items ?? []).map(i => ({ ...i, key: `${o.id}|${i.key}` })))
-  if (!items.length) {
-    if (added) throw new Refusal('payments.till.nothing-to-discount', 'Nothing in this sale can take a code or a discount.', { status: 422, fields: { promoCode: 'invalid' } })
-    return { byPanel, savings: [] }
-  }
-  const priced = await priceSale({ items, channel: 'till', codes: pricing?.codes, staff: pricing?.staff })
+  let offered: { id: string, items: PricingItem[] | null }[] = []
+  const priced = await priceAtTill(async () => {
+    offered = await Promise.all(filled.map(async f => ({ id: f.panel.id, items: f.panel.value.items ? await f.panel.value.items({ input: f.input }) : null })))
+    return offered.flatMap(o => (o.items ?? []).map(i => ({ ...i, key: `${o.id}|${i.key}` })))
+  }, pricing)
+  if (!priced) return { byPanel, savings: [] }
   // The given-back uses are released once, with the first panel that redeems.
   let stale = priced.stale
   for (const o of offered) {
@@ -56,6 +57,20 @@ async function priceTogether(filled: { panel: { id: string, value: DeskBasket },
     stale = []
   }
   return { byPanel, savings: priced.applied.map(a => ({ label: a.label, code: a.code, amountMinor: a.savingMinor })) }
+}
+
+/** Prices items as the till prices a sale, with what the seller added, also for tickets reserved from the till. */
+// Null, without asking for the items, when nothing could take money off them. Reads only.
+export async function priceAtTill(items: () => Promise<PricingItem[]>, pricing: TillPricing | undefined): Promise<PricedSale | null> {
+  const added = !!(pricing?.codes?.some(c => c.trim()) || pricing?.staff?.length)
+  // Most sales have nothing added and nothing that applies on its own: one read says so.
+  if (!added && !await pricesWithoutCode('till')) return null
+  const all = await items()
+  if (!all.length) {
+    if (added) throw new Refusal('payments.till.nothing-to-discount', 'Nothing in this sale can take a code or a discount.', { status: 422, fields: { promoCode: 'invalid' } })
+    return null
+  }
+  return priceSale({ items: all, channel: 'till', codes: pricing?.codes, staff: pricing?.staff })
 }
 
 /** The panels the seller may use, in order. */
