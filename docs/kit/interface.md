@@ -342,7 +342,8 @@ the server for actions and sources when it is first opened, not on every page.
   from the menu is kept; `let-people-choose` off removes the choice; `public-dark` off keeps the public
   pages light. The mode is kept in a cookie and decided on the server before the page renders
   (`server/middleware/appearance.ts`, `middleware/appearance.global.ts`), so no page is drawn in one
-  mode and corrected to another.
+  mode and corrected to another. A navigation that is stopped (Go back on a leave question, a page
+  fenced off in practice) keeps the mode of the page the person stays on (`plugins/appearance-kept.client.ts`).
 
 ## Record pages and home pages
 
