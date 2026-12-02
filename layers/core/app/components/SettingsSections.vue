@@ -3,7 +3,7 @@
      sending saves its settings exactly as a generated page does. Each setting shows its value, its
      default with a Reset link once changed, who may change it (to someone who may not), its latest
      change and a "Quoted on public pages" tag where a content page shows it live. Changes save per
-     section, or from one bar for the page (`one-save`), with a stated summary, asking again first for a setting declared onChange: 'confirm'. -->
+     section, or from one bar for the page (`one-save`), with a stated summary, asking again first for a setting declared onChange: 'confirm' or quoted on public pages. -->
 <script setup lang="ts">
 import type { Component } from 'vue'
 import { parseTime } from '@internationalized/date'
@@ -138,19 +138,8 @@ async function save(sectionId: string, settings: SettingView[]) {
     ? { key: s.key, reset: true }
     : { key: s.key, value: fromControl(s.kind, draft[s.key], s.unset, s.default ?? s.value) })
   if (!changes.length || saving.value) return
-  // A setting declared onChange: 'confirm' shows what will change and asks again.
-  const asking = changesIn(settings).filter(s => s.onChange === 'confirm')
-  if (asking.length) {
-    const confirmed = await confirm({
-      verb: t('core.settings-page.confirm-verb'),
-      thing: t('core.settings-page.confirm-thing', { count: asking.length }),
-      consequence: (await Promise.all(asking.map(async s => [confirmLine(s), await confirmNote(s)].filter(Boolean).join(' ')))).join(' '),
-      button: t('core.settings-page.confirm-button', { count: asking.length }),
-      // Red only where the change takes something away: a setting cleared, or records kept for less time.
-      tone: asking.some(takesAway) ? 'danger' : 'primary',
-    })
-    if (!confirmed) return
-  }
+  const asking = changesIn(settings).filter(s => s.onChange === 'confirm' || s.quotable)
+  if (asking.length && !await askFirst(asking)) return
   saving.value = sectionId
   for (const s of settings) Reflect.deleteProperty(problems, s.key)
   try {
@@ -170,6 +159,20 @@ async function save(sectionId: string, settings: SettingView[]) {
   finally {
     saving.value = null
   }
+}
+
+// A setting declared onChange: 'confirm', or quoted on public pages (journey 10), shows what will change and asks again.
+async function askFirst(asking: SettingView[]): Promise<boolean> {
+  const quoted = asking.filter(s => s.quotable).length
+  const lines = await Promise.all(asking.map(async s => [confirmLine(s), await confirmNote(s)].filter(Boolean).join(' ')))
+  return confirm({
+    verb: t('core.settings-page.confirm-verb'),
+    thing: t('core.settings-page.confirm-thing', { count: asking.length }),
+    consequence: [...lines, quoted ? t('core.settings-page.confirm-quoted', { count: quoted }) : ''].filter(Boolean).join(' '),
+    button: t('core.settings-page.confirm-button', { count: asking.length }),
+    // Red only where the change takes something away: a setting cleared, or records kept for less time.
+    tone: asking.some(takesAway) ? 'danger' : 'primary',
+  })
 }
 
 /** A value as the confirmation names it: a choice by its label, and nothing as "not set". */
