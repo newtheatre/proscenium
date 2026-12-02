@@ -216,7 +216,8 @@ app's words, and says what the server would say for the same value.
   message, and the server's, land on it.
 - **Show what the server refuses beside the field.** On a failed save,
   `form.value?.setErrors(fieldErrors(refusal))` (`useRefusal()`); `RefusalNotice` keeps the summary.
-  `PageForm` does all of this itself.
+  `PageForm` does all of this itself. A field's problem is a catalogue key or a sentence; anything
+  else (a bare code such as `invalid`, or a key with no message) shows the refusal's reason instead.
 - **An error goes as the field is put right.** `app.vue` wraps every page in a `UTheme` that turns on
   `eagerValidation` for every `UFormField`, so a field is checked again as it is typed in, not only
   once it loses focus. Otherwise the first press of the submit button blurs the field, its error line
