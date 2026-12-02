@@ -1,9 +1,9 @@
 // A booking found at the till by what the buyer shows (R-3, R-4, R-5, BO-30): changed to who came,
 // split so one of a group pays now, confirmed when nothing is left to pay. Shared by injection.
-import type { InjectionKey, Ref } from 'vue'
+import type { ComputedRef, InjectionKey, Ref } from 'vue'
 import type { TillPass } from '../components/BoxOfficeTillPasses.vue'
 import { typesInSeveralSections } from '../../shared/sections'
-import { tillKey, type TillPerformance } from './useTillCounter'
+import { tillKey, type TillPerformance, type TillRow } from './useTillCounter'
 import type { TillRefusal } from './useTillPasses'
 
 export interface TillOrderLine { id: string, performanceId: string, bandId: string, ticketTypeId: string, ticketType: string, amountMinor: number, admittedAt: number | null, free?: 'comp' | 'pass' | null }
@@ -24,7 +24,7 @@ interface Options {
 }
 
 /** Splitting: one of a group pays for their own tickets now, and the rest stay reserved. */
-function useTillSplit(order: Ref<TillOrder | null>, act: (fn: () => Promise<unknown>, again?: boolean) => Promise<void>, find: (text: string) => Promise<void>) {
+function useTillSplit(order: Ref<TillOrder | null>, act: (fn: () => Promise<unknown>, again?: boolean) => Promise<boolean>, find: (text: string) => Promise<void>) {
   const { $api } = useNuxtApp()
   const splitting = ref(false)
   const picked = ref<string[]>([])
@@ -47,6 +47,55 @@ function useTillSplit(order: Ref<TillOrder | null>, act: (fn: () => Promise<unkn
     }, false)
   }
   return { splitting, picked, rest, togglePicked, stopSplitting, split }
+}
+
+/** Removing or retyping a ticket offers Undo, through the same amend route (Box office review, U1). A ticket
+ *  removed comes back only while its seat is free; a comp or a pass's entry has none, since Undo would sell it. */
+function useTillUndo(order: Ref<TillOrder | null>, amend: (body: Record<string, unknown>) => Promise<boolean>, find: (text: string) => Promise<void>, rows: ComputedRef<TillRow[]>) {
+  const { t } = useT()
+  const { $api } = useNuxtApp()
+  const { toRefusal } = useRefusal()
+  const { offer } = useUndo()
+  async function undoAmend(at: TillOrder, body: Record<string, unknown>) {
+    try {
+      await $api(`/api/box-office/orders/${at.orderId}/amend` as string, { method: 'POST', body })
+    }
+    catch (e) {
+      if (!toRefusal(e).code.startsWith('box-office.capacity.')) throw e
+      throw Object.assign(new Error('seat gone'), { data: { code: 'box-office.capacity.seat-gone', reason: 'box-office.screens.panel.undo.seat-gone' } })
+    }
+    finally {
+      if (order.value?.orderId === at.orderId) await find(at.reference)
+    }
+  }
+  async function removeLine(line: TillOrderLine) {
+    const at = order.value
+    if (!at || !await amend({ remove: [line.id] })) return
+    const putBack = { add: [{ bandId: line.bandId, ticketTypeId: line.ticketTypeId, quantity: 1 }] }
+    offer(t('box-office.screens.panel.undo.removed', { type: line.ticketType }), line.free ? undefined : () => undoAmend(at, putBack))
+  }
+  async function retypeLine(line: TillOrderLine, ticketTypeId: string) {
+    const at = order.value
+    if (!at || !await amend({ retype: [{ lineId: line.id, ticketTypeId }] })) return
+    const type = rows.value.find(r => r.bandId === line.bandId && r.ticketTypeId === ticketTypeId)?.ticketType ?? ''
+    offer(t('box-office.screens.panel.undo.retyped', { type }), () => undoAmend(at, { retype: [{ lineId: line.id, ticketTypeId: line.ticketTypeId }] }))
+  }
+  return { removeLine, retypeLine }
+}
+
+/** Adding a ticket to the booking found, named by its type, with its section only where the type is sold in several. */
+function useTillAdd(rows: ComputedRef<TillRow[]>, amend: (body: Record<string, unknown>) => Promise<boolean>, money: Options['money']) {
+  const { t } = useT()
+  const sections = computed(() => typesInSeveralSections(rows.value))
+  const addChoices = computed(() => rows.value.map(r => ({ value: tillKey(r), label: !sections.value.has(r.ticketTypeId)
+    ? t('box-office.screens.panel.row-whole', { type: r.ticketType, price: money(r.amountMinor) })
+    : t('box-office.screens.panel.row', { band: r.band, type: r.ticketType, price: money(r.amountMinor) }) })))
+  const adding = ref<string | undefined>(undefined)
+  function addTicket() {
+    const row = rows.value.find(r => tillKey(r) === adding.value)
+    if (row) void amend({ add: [{ bandId: row.bandId, ticketTypeId: row.ticketTypeId, quantity: 1 }] })
+  }
+  return { addChoices, adding, addTicket }
 }
 
 export function useTillFound(o: Options) {
@@ -81,16 +130,18 @@ export function useTillFound(o: Options) {
     }, false)
   }
   /** One change to the booking found, which is then found again to show what it is now. */
-  async function act(fn: () => Promise<unknown>, again = true) {
+  async function act(fn: () => Promise<unknown>, again = true): Promise<boolean> {
     const reference = order.value?.reference
     busy.value = true
     o.refusal.value = null
     try {
       await fn()
       if (again && reference) await find(reference)
+      return true
     }
     catch (e) {
       o.refusal.value = toRefusal(e)
+      return false
     }
     finally {
       busy.value = false
@@ -112,19 +163,12 @@ export function useTillFound(o: Options) {
   ]
   // A swap to Complimentary asks why, as every comp does, then makes that ticket free on the same seat.
   const compLine = ref<TillOrderLine | null>(null)
+  const { removeLine, retypeLine } = useTillUndo(order, amend, find, rows)
   function retype(line: TillOrderLine, value: string) {
     if (value === TILL_COMP) compLine.value = line
-    else void amend({ retype: [{ lineId: line.id, ticketTypeId: value }] })
+    else void retypeLine(line, value)
   }
-  const sections = computed(() => typesInSeveralSections(rows.value))
-  const addChoices = computed(() => rows.value.map(r => ({ value: tillKey(r), label: !sections.value.has(r.ticketTypeId)
-    ? t('box-office.screens.panel.row-whole', { type: r.ticketType, price: money(r.amountMinor) })
-    : t('box-office.screens.panel.row', { band: r.band, type: r.ticketType, price: money(r.amountMinor) }) })))
-  const adding = ref<string | undefined>(undefined)
-  function addTicket() {
-    const row = rows.value.find(r => tillKey(r) === adding.value)
-    if (row) void amend({ add: [{ bandId: row.bandId, ticketTypeId: row.ticketTypeId, quantity: 1 }] })
-  }
+  const { addChoices, adding, addTicket } = useTillAdd(rows, amend, money)
 
   const splitter = useTillSplit(order, act, find)
   const { rest, stopSplitting } = splitter
@@ -138,7 +182,7 @@ export function useTillFound(o: Options) {
     query.value = ''
   }
 
-  return { query, order, matches, searched, busy, rows, about, find, amend, reinstate, confirmFree, cancelPending, typesFor, compLine, retype, addChoices, adding, addTicket, ...splitter, clear }
+  return { query, order, matches, searched, busy, rows, about, find, removeLine, reinstate, confirmFree, cancelPending, typesFor, compLine, retype, addChoices, adding, addTicket, ...splitter, clear }
 }
 
 export type TillFound = ReturnType<typeof useTillFound>

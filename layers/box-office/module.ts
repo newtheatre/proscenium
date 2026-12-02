@@ -247,6 +247,8 @@ export default defineModule({
       ability: 'box-office.report.view',
       order: 10,
     }],
+    // Setting up Box office (part 5): the ticket types it sells, and prices for them, which selling needs.
+    'core.setup-step': [{ id: 'box-office.ticket-types', file: 'ticket-types' }, { id: 'box-office.prices', file: 'prices' }],
     'core.measure': ['tickets-sold', 'tickets-comp', 'tickets-issued', 'admitted', 'orders', 'bookers', 'capacity', 'capacity-filled', 'gross', 'refunds', 'net', 'net-of-vat', 'headcount-in', 'walk-ups', 'passes-sold', 'pass-income', 'pass-entries'].map(file => ({ id: `box-office.${file}`, file })),
     // Links already sent by email keep working while maintenance mode closes the site: a booking's
     // tickets (and cancelling from them) and confirming a reservation.

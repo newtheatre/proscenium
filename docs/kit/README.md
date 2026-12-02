@@ -750,7 +750,8 @@ defineSettings('box-office', {
 
 Read with `await useSetting('box-office.holds.length')` on the server (seconds for a duration);
 components use `usePublicSettings()`, which sees only public settings. A value outside the limits
-cannot be saved. A quotable public setting can be quoted in content as
+cannot be saved, and a stored value an update has since narrowed reads as the default (the health
+check `core.settings` names it). A quotable public setting can be quoted in content as
 `:setting{name="box-office.fees.booking"}`. `onChange: 'reason'` makes a change need a written
 reason and `onChange: 'confirm'` a second confirmation; the `change` ability still decides who may.
 A confirmed choice or duration may name `confirmNotes`, a GET route asked with `?value=` (the new value,
@@ -961,9 +962,9 @@ in the specification's "As built" list; this guide is the reference from here on
   evaluated and not used: its period is fixed at deploy to 10 or 60 seconds and its counts are
   approximate and kept per location. Call `countAgainstRate(class, who)`; it answers
   `{ allowed, retryAfter }`.
-- Pending migrations are applied automatically only where `PROSCENIUM_AUTO_MIGRATE=1` (dev,
-  preview and tests). It is not a production option and is removed when F-28's maintenance page
-  and Apply button land.
+- Pending migrations are applied automatically only where `PROSCENIUM_AUTO_MIGRATE=1`. Dev,
+  preview and tests set it, and until F-28's maintenance page and Apply button land a live site
+  sets it too, as a Worker secret (the root README's "Setting up a new site"); it goes when they do.
 - In phase 1 `notifyAddress` sends at once, inside the caller's job, so the job's lane is the lane;
   a notification type's `lane` takes effect with the full pipeline in phase 2.
 - An upload is one request carrying the bytes, rather than a begun upload and a second request.

@@ -7,7 +7,7 @@ defineProps<{ line: TillOrderLine, n: number, locked: boolean }>()
 
 const { t } = useT()
 const { money } = await useMoney()
-const { order, busy, rows, amend, typesFor, retype, splitting, picked, togglePicked } = injectTillFound()
+const { order, busy, rows, removeLine, typesFor, retype, splitting, picked, togglePicked } = injectTillFound()
 const lineFree = (line: TillOrderLine) => (line.free ? t(`box-office.screens.panel.free.${line.free}`) : null)
 </script>
 
@@ -61,7 +61,7 @@ const lineFree = (line: TillOrderLine) => (line.free ? t(`box-office.screens.pan
         size="xs"
         :label="t('box-office.screens.panel.remove', { type: line.ticketType })"
         :disabled="locked || busy"
-        @click="amend({ remove: [line.id] })"
+        @click="removeLine(line)"
       />
     </span>
   </li>
