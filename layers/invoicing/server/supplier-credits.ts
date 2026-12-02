@@ -6,7 +6,7 @@
 import { z } from 'zod'
 import { can, first, newId, nowMs, refuse, today, type Actor, type UnitView } from '#kit'
 import { postEntries, type EntryInput } from '#modules/finance'
-import { allocate, checkedCredit, creditable, creditLines, creditNotesOf, insertCredit } from './credits'
+import { allocate, checkedCredit, creditable, creditLineFields, creditLines, creditNotesOf, insertCredit } from './credits'
 import { getBill, requireSecondPerson } from './bills'
 import { linesOf, type Invoice, type Worked } from './invoices'
 import { formatMoney } from './money'
@@ -14,7 +14,7 @@ import { formatMoney } from './money'
 const changed = { code: 'invoicing.bill.changed', reason: 'Someone else changed this credit note a moment ago.', remedy: 'Reload it and try again.' }
 
 export const supplierCreditFields = z.object({
-  lines: z.array(z.object({ lineId: z.string().min(1), netMinor: z.number().int().min(1) }).strict()).min(1).max(200), // not-policy: lines one bill holds
+  lines: creditLineFields,
   number: z.string().trim().min(1).max(40), // not-policy: a supplier's document number
   issueOn: z.iso.date(),
   expectedTotalMinor: z.number().int().min(1),

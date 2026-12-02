@@ -2,7 +2,7 @@
 // charging a basket to one; the charge moves stock at once and posts nothing, because income is
 // posted when the tab is paid. A charged sale is awaiting_payment with its tab and no intent.
 import type { z } from 'zod'
-import { all, first, newId, nowMs, refuse, requireAbility, useContext, useSetting, type UnitView } from '#kit'
+import { all, can, first, newId, nowMs, refuse, requireAbility, useContext, useSetting, type UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
 import { accountLabel, addressDigest, ageStatus, canonicalAccount, holdersOf } from '#modules/core'
 import type { openTabInput } from './input'
@@ -28,6 +28,11 @@ async function limitFor(kind: 'staff' | 'floating'): Promise<number | null> {
 export const RECEIPT_KEY = 'bar.tab-receipt'
 
 const NOT_HERE = { code: 'bar.tab.not-here', reason: 'Bar tabs are kept at a bar till, not at the box office desk.', remedy: 'Open or settle the tab at the bar.' }
+const NOT_HOLDER = { code: 'bar.tab.not-holder', reason: 'This person may not have a staff tab.', remedy: 'Ask whoever manages roles to give them the bar tab ability.' }
+const HOLDER_LOST = { code: 'bar.tab.holder-lost', reason: 'This person no longer holds a staff tab, so nothing more can go on it.', remedy: 'Take payment for this sale now, and settle the tab as it stands.' }
+const mayHold = async (accountId: string) => (await holdersOf('bar.tab.hold')).includes(await canonicalAccount(accountId))
+// Asked of the holder's own grants, as if they were here: only whether they still hold the ability.
+const stillHolds = async (accountId: string) => (await can({ kind: 'person', accountId: await canonicalAccount(accountId), assurance: 'strong', reassertedAt: nowMs() }, 'bar.tab.hold')).allowed
 const NAME_TAKEN = { code: 'bar.tab.name-taken', reason: 'A tab is already open under that name here.', remedy: 'Add to that tab, or give this one another name.' }
 
 /** A receipt address as the bar keeps it: normalised, with the core's digest that outlives it (BAR-28). */
@@ -87,6 +92,7 @@ export async function chargeToTab(unit: UnitView, tabId: string, value: unknown)
   if (tab!.kind === 'floating' && tab!.outlet_id !== basket.outletId)
     refuse('bar.tab.other-outlet', 'That tab belongs to another outlet.', { status: 409, remedy: 'Choose a tab opened here.' })
   if (await first("SELECT 1 FROM bar_outlets WHERE id = ? AND kind = 'desk'", basket.outletId)) refuse(NOT_HERE.code, NOT_HERE.reason, { status: 409, remedy: NOT_HERE.remedy })
+  if (tab!.kind === 'staff' && !await stillHolds(tab!.holder_account!)) refuse(HOLDER_LOST.code, HOLDER_LOST.reason, { status: 409, remedy: HOLDER_LOST.remedy })
   return await putOnTab(unit, tab!, basket, false)
 }
 
@@ -159,8 +165,6 @@ export async function staffTabsNamed(words: string): Promise<TabRow[]> {
   )
 }
 
-const NOT_HOLDER = { code: 'bar.tab.not-holder', reason: 'This person may not have a staff tab.', remedy: 'Ask whoever manages roles to give them the bar tab ability.' }
-
 /**
  * The live staff tab of a person who may hold one, opened now if they have none (part 3: it opens
  * itself on the first charge). Opened at no outlet, under the name the site knows them by. `checked`
@@ -170,8 +174,8 @@ export async function staffTabOf(unit: UnitView, accountId: string, holding: 'ch
   await requireTabs()
   const holder = await canonicalAccount(accountId)
   const live = await first<{ id: string }>(`SELECT id FROM bar_tabs WHERE kind = 'staff' AND state IN ('open', 'settling') AND holder_account IN (${accountScopeSql('?1')})`, holder)
+  if (holding === 'ask' && !await mayHold(holder)) refuse(NOT_HOLDER.code, NOT_HOLDER.reason, { status: 409, remedy: NOT_HOLDER.remedy })
   if (live) return live.id
-  if (holding === 'ask' && !(await holdersOf('bar.tab.hold')).includes(holder)) refuse(NOT_HOLDER.code, NOT_HOLDER.reason, { status: 409, remedy: NOT_HOLDER.remedy })
   const { actor } = useContext()
   const at = nowMs()
   const id = newId('btab')

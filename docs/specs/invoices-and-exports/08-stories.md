@@ -181,7 +181,10 @@ Credit notes out and writing off a debt. Where the build differs from the parts 
   it and allocates it in one batch. Its lines name the original's lines, each whole or for part of
   its net; a part takes VAT at the rate copied onto the original line (a code's rate cannot change
   once used, so the original rate and today's are the same). A predicate on the insert keeps credit
-  notes together within the original's total.
+  notes together within the original's total, and another keeps each line within its net, for
+  credit notes out and from suppliers alike. A request names each line once. A credit note's line
+  keeps no link to the line it credits, so lines alike in description, account, owner, VAT code and
+  rate, production and budget line count as one line.
 - The posting is the reverse of issue with purpose `credit_note`. What is allocated is the least of
   the credit and what is outstanding; a credit note with money left over stays `open`, shown "To give
   back", and is given back as IE-16's section below says. Its PDF is made

@@ -4,7 +4,7 @@
 // whoever issued the invoice.
 import { beforeAll, describe, expect, it } from 'vitest'
 import { advanceClock, changeSetting, createUnit, nowMs, setClock } from '#kit'
-import { ensureSystemAccounts } from '#modules/finance'
+import { ensureSystemAccounts, postEntries } from '#modules/finance'
 import starterListener from '../../server/listeners/starter-profile'
 import listPost from '../../server/api/invoicing/invoices/index.post'
 import oneGet from '../../server/api/invoicing/invoices/[id].get'
@@ -131,6 +131,18 @@ describe('credit notes', () => {
     expect(again.body.code).toBe('invoicing.credit.over')
   })
 
+  it('never credits a line for more than it was, named twice in one or across credit notes (I-27)', async () => {
+    const { id, lines } = await issued([{ unitMinor: 5000 }, { description: 'Lighting', unitMinor: 20000 }])
+    const credit = (lineIds: string[]) => json('POST', `/api/invoicing/invoices/${id}/credit`, { lines: lineIds.map(lineId => ({ lineId, netMinor: 5000 })), expectedTotalMinor: 5000 * lineIds.length }, second)
+    const twice = await credit([lines[0]!.id, lines[0]!.id])
+    expect(twice.status, JSON.stringify(twice.body)).toBe(422)
+    expect((await credit([lines[0]!.id])).status).toBe(200)
+    const after = await credit([lines[0]!.id])
+    expect([after.status, after.body.code]).toEqual([409, 'invoicing.credit.line-over'])
+    expect((await view(id, second)).creditNotes).toHaveLength(1)
+    expect((await credit([lines[1]!.id])).status).toBe(200)
+  })
+
   it('crediting a paid invoice leaves the rest open on the credit note as money to give back (I-credit-refund)', async () => {
     const { id, lines } = await issued([{ unitMinor: 5000 }])
     expect((await json('POST', `/api/invoicing/invoices/${id}/payments`, { amountMinor: 5000, providerAccountId: bank, receivedOn: '2026-11-24', reference: 'LAKESIDE' }, second)).status).toBe(200)
@@ -139,6 +151,24 @@ describe('credit notes', () => {
     expect(done.status, JSON.stringify(done.body)).toBe(200)
     expect((await view(done.body.creditNoteId, second)).invoice).toMatchObject({ state: 'open', allocatedMinor: 0, totalMinor: 2000, label: 'to-give-back' })
     expect((await view(id, second)).invoice).toMatchObject({ state: 'closed', allocatedMinor: 5000, label: 'paid' })
+  })
+
+  it('never offers to give back more than was received, less what was taken back (ruling 3)', async () => {
+    const { id, lines } = await issued([{ unitMinor: 5000 }])
+    expect((await json('POST', `/api/invoicing/invoices/${id}/payments`, { amountMinor: 5000, providerAccountId: bank, receivedOn: '2026-11-24', reference: 'WHOLE' }, second)).status).toBe(200)
+    const done = await json('POST', `/api/invoicing/invoices/${id}/credit`, { lines: [{ lineId: lines[0]!.id, netMinor: 2000 }], expectedTotalMinor: 2000 }, second)
+    expect((await view(done.body.creditNoteId, second)).giveBack).toMatchObject({ leftMinor: 2000 })
+    // Payments takes back 4000 of the payment as recorded by mistake, as reversePart does, Debtors included.
+    const paid = (await rows<{ id: string }>("SELECT id FROM invoicing_allocations WHERE invoice_id = ? AND kind = 'payment'", id))[0]!.id
+    const receivable = (await rows<{ id: string }>("SELECT id FROM finance_accounts WHERE system_key = 'invoicing.receivable'"))[0]!.id
+    await commit(unit => postEntries(unit.view(), { key: 'taken-back', source: { module: 'finance', type: 'finance.correction', id: 'taken-back' }, kind: 'correction', entries: [{ account: receivable, amountMinor: 4000 }, { account: income, amountMinor: -4000 }] }))
+    await env.DB.batch([
+      env.DB.prepare("UPDATE invoicing_invoices SET allocated_minor = allocated_minor - 4000, state = 'open' WHERE id = ?").bind(id),
+      env.DB.prepare("INSERT INTO invoicing_allocations (id, invoice_id, kind, amount_minor, reverses_id, on_date, created_at) VALUES ('iva_taken_back', ?, 'reversal', -4000, ?, '2026-11-24', ?)").bind(id, paid, nowMs()),
+    ])
+    expect((await view(done.body.creditNoteId, second)).giveBack).toMatchObject({ leftMinor: 1000 })
+    const over = await json('POST', `/api/invoicing/invoices/${done.body.creditNoteId}/give-back`, { amountMinor: 2000, method: 'bank-transfer', paidOn: '2026-11-24', reference: 'BACK' }, second)
+    expect(over.body.code).toBe('invoicing.give-back.over')
   })
 
   it('reverses half a line\'s net and half its VAT at the rate copied onto the line (V-credit-vat)', async () => {
@@ -181,6 +211,18 @@ describe('write-offs', () => {
       { key: 'invoicing.receivable', amount: -7000, code: 'none', tax: 0 },
     ])
     expect((await json('POST', `/api/invoicing/invoices/${id}/write-off`, { reasonTermId: reason, expectedOutstandingMinor: 7000 }, chair)).body.code).toBe('invoicing.write-off.not-open')
+  })
+
+  it('refuses a credit note on an invoice with a write-off, which would give back money never received (ruling 3)', async () => {
+    const { id, lines } = await issued([{ unitMinor: 10000 }])
+    expect((await json('POST', `/api/invoicing/invoices/${id}/payments`, { amountMinor: 6000, providerAccountId: bank, receivedOn: '2026-11-24', reference: 'PART' }, second)).status).toBe(200)
+    const reason = (await rows<{ id: string }>("SELECT id FROM core_terms WHERE vocabulary_key = 'invoicing.write-off-reason' AND slug = 'customer-gone'"))[0]!.id
+    advanceClock(121 * DAY)
+    expect((await json('POST', `/api/invoicing/invoices/${id}/write-off`, { reasonTermId: reason, expectedOutstandingMinor: 4000 }, chair)).status).toBe(200)
+    expect((await view(id, second)).canCredit).toBe(false)
+    expect((await view(id, second)).canCredit).toBe(false)
+    const refused = await json('POST', `/api/invoicing/invoices/${id}/credit`, { lines: [{ lineId: lines[0]!.id, netMinor: 10000 }], expectedTotalMinor: 10000 }, second)
+    expect(refused.body.code).toBe('invoicing.credit.written-off')
   })
 })
 

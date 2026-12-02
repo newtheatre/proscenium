@@ -8,7 +8,8 @@ import indexSearch from '../../layers/core/server/api/core/settings/index-search
 import putModule from '../../layers/core/server/api/core/modules/[id].put'
 import sell from '../fixtures/modules/seats/server/api/seats/[id]/sell.post'
 import { resetRateLimits } from '#kit/ratelimit'
-import { changeSetting, createUnit } from '#kit'
+import { setResponseStatus } from 'h3'
+import { changeSetting, createUnit, defineRoute } from '#kit'
 import { call, inContext, performance, person, rows, server, setModule } from './helpers'
 
 const handle = server({
@@ -17,6 +18,10 @@ const handle = server({
   'PUT /api/core/settings/:key': putSetting,
   'PUT /api/core/modules/:id': putModule,
   'POST /api/seats/:id/sell': sell,
+  'POST /api/seats/:id/hold': defineRoute({ ability: 'signed-in', rateLimit: 'write', idempotent: true }, async (event) => {
+    setResponseStatus(event, 201)
+    return { held: crypto.randomUUID() }
+  }),
 })
 const seller = () => person(['seats.orders.sell'])
 const manager = () => person(['seats.settings.manage', 'core.modules.manage', 'core.settings.manage'])
@@ -84,6 +89,21 @@ describe('routes (F-04)', () => {
     expect(await reused.json()).toMatchObject({ code: 'core.idempotency.key-reused' })
     const missing = await call(handle, 'POST', `/api/seats/${id}/sell`, { actor, body: { quantity: 1 } })
     expect(missing.status).toBe(400)
+  })
+
+  it('keeps an Idempotency-Key to the account that used it and replays the status the handler set', async () => {
+    const id = await performance(5)
+    const key = crypto.randomUUID()
+    await call(handle, 'POST', `/api/seats/${id}/sell`, { actor: seller(), body: { quantity: 1 }, headers: { 'idempotency-key': key } })
+    const other = await call(handle, 'POST', `/api/seats/${id}/sell`, { actor: seller(), body: { quantity: 1 }, headers: { 'idempotency-key': key } })
+    expect(other.headers.get('idempotent-replay')).toBeNull()
+    expect(await other.json()).toMatchObject({ code: 'core.idempotency.key-reused' })
+    const actor = seller()
+    const first = await call(handle, 'POST', `/api/seats/${id}/hold`, { actor, headers: { 'idempotency-key': key } })
+    const again = await call(handle, 'POST', `/api/seats/${id}/hold`, { actor, headers: { 'idempotency-key': key } })
+    expect([first.status, again.status]).toEqual([201, 201])
+    expect(again.headers.get('idempotent-replay')).toBe('true')
+    expect(await again.json()).toEqual(await first.json())
   })
 
   it('answers 404 for a switched-off module\'s routes', async () => {

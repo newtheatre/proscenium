@@ -12,7 +12,7 @@ import { queueActions } from './actions'
 import { tellMoved } from './notices'
 import { closeRounds, conflicted, namedIn, openRound } from './review'
 import { attachFileAnswers, refuseFileProblems, settleFileAnswers } from './files'
-import { answerRows, markingColumns, owns, readAnswers, recordMove, refuseInvalid, retentionFrom, toAnswers, type Arrived, type ResponseRow } from './responses'
+import { answerRows, markingColumns, owns, readAnswers, recordMove, refuseInvalid, retentionFrom, toAnswers, WITHDRAWN_MOVE, type Arrived, type ResponseRow } from './responses'
 
 const CONFLICT = 409 // not-policy: HTTP status
 /** AT3: system moves made in one unit before the chain stops; the health check warns of a form that reaches it. */
@@ -153,7 +153,7 @@ export async function resubmit(unit: UnitView, input: { form: FormRow, response:
   return followSystemMoves(unit, { form: input.form, response: input.response, def: input.def, stage: to, revision, at: input.at, answers: evaluation.answers, marking: marked })
 }
 
-export interface HistoryEntry { at: number, from: string | null, to: string, toKind: string, move: string, revision: number, by: string | null, note: string | null }
+export interface HistoryEntry { at: number, from: string | null, to: string, toKind: string, move: string, withdrawn: boolean, revision: number, by: string | null, note: string | null }
 
 /** A response's moves, oldest first, with the stage names of its own version. */
 export async function historyOf(def: Definition, responseId: string): Promise<HistoryEntry[]> {
@@ -163,7 +163,7 @@ export async function historyOf(def: Definition, responseId: string): Promise<Hi
      FROM forms_stage_history h LEFT JOIN core_accounts a ON a.id = h.actor_id WHERE h.response_id = ? ORDER BY h.at, h.id`, responseId)
   const name = (key: string | null) => key === null ? null : stageOf(def, key)?.name || key
   const label = (key: string) => workflowOf(def).transitions.find(t => t.key === key)?.label ?? key
-  return rows.map(r => ({ at: r.at, from: name(r.fromStage), to: name(r.toStage)!, toKind: r.toKind, move: label(r.transitionKey), revision: r.revision, by: r.name, note: r.note }))
+  return rows.map(r => ({ at: r.at, from: name(r.fromStage), to: name(r.toStage)!, toKind: r.toKind, move: label(r.transitionKey), withdrawn: r.transitionKey === WITHDRAWN_MOVE, revision: r.revision, by: r.name, note: r.note }))
 }
 
 /** Which questions' answers differ between a revision and the one before it. A sealed answer counts only when it appears or goes. */
@@ -241,12 +241,17 @@ export async function amend(unit: UnitView, input: { form: FormRow, response: Re
  */
 export function withdraw(unit: UnitView, input: { form: FormRow, response: ResponseRow, def: Definition, at: number }): void {
   if (!ownRights(input.form, input.def, input.response).canWithdraw) return refuse('forms.response.not-withdrawable', 'This response can no longer be withdrawn.', { status: CONFLICT, remedy: 'Get in touch with the theatre.' })
+  markWithdrawn(unit, input.response, { at: input.at, retentionNow: true })
+}
+
+/** Takes a submitted response out of every queue and review round and frees its place; `retentionNow` starts its answers' retention at once. */
+export function markWithdrawn(unit: UnitView, response: ResponseRow, input: { at: number, retentionNow: boolean, by?: 'host' }): void {
   unit.add({
-    sql: 'UPDATE forms_responses SET state = \'withdrawn\', unique_key = NULL, stage_note = NULL, updated_at = ?2, retention_due_at = ?2 WHERE id = ?1 AND state = \'submitted\' AND stage_key IS ?3',
-    params: [input.response.id, input.at, input.response.stageKey],
+    sql: `UPDATE forms_responses SET state = 'withdrawn', unique_key = NULL, stage_note = NULL, updated_at = ?2${input.retentionNow ? ', retention_due_at = ?2' : ''} WHERE id = ?1 AND state = 'submitted' AND stage_key IS ?3`,
+    params: [response.id, input.at, response.stageKey],
   }).expect(1, { code: 'forms.stage.moved', reason: 'This response has just been moved by somebody else.', remedy: 'Open it again to see where it is now.' })
-  unit.add({ sql: 'UPDATE forms_placements SET response_count = MAX(0, response_count - 1) WHERE id = ?', params: [input.response.placementId] })
-  closeRounds(unit, input.response.id, input.at)
-  unit.audit({ action: 'state', record: ['forms.response', input.response.id], detail: { formId: input.form.id, withdrawn: true } })
-  unit.announce('forms.response.withdrawn', { responseId: input.response.id, formId: input.form.id }, { record: ['forms.response', input.response.id] })
+  unit.add({ sql: 'UPDATE forms_placements SET response_count = MAX(0, response_count - 1) WHERE id = ?', params: [response.placementId] })
+  closeRounds(unit, response.id, input.at)
+  unit.audit({ action: 'state', record: ['forms.response', response.id], detail: { formId: response.formId, withdrawn: true, ...(input.by ? { by: input.by } : {}) } })
+  unit.announce('forms.response.withdrawn', { responseId: response.id, formId: response.formId }, { record: ['forms.response', response.id] })
 }

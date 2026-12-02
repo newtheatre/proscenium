@@ -115,13 +115,30 @@ describe('erasing a donor with Gift Aid declarations (E2)', () => {
 
 describe('the retention sweep (E2)', () => {
   it('anonymises a kept declaration once the retention has passed after the last claimed gift\'s year', async () => {
+    // Ruling 13: a donor never erased, with declarations ended long ago, is swept by the same rule.
+    const grace = await account('Grace Turing')
+    const ended = async (lastName: string) => {
+      const id = await declaration(grace, lastName)
+      await env.DB.prepare("INSERT INTO fundraising_declaration_ends (declaration_id, ends_on, reason, created_at) VALUES (?, '2023-01-01', 'donor-cancelled', ?)").bind(id, NOV_24).run()
+      return id
+    }
+    const endedClaimed = await ended('Turing')
+    await gift(endedClaimed, '2022-09-01', 'claimed')
+    const endedNone = await ended('Noether')
+    const endedEligible = await ended('Curie')
+    await gift(endedEligible, '2022-09-01', 'claimed')
+    await gift(endedEligible, '2022-12-01', 'eligible')
     // A gift on 1 September 2022 is in the year to 31 July 2023; six years (2190 days) after is 29 July 2029.
     setClock(noon('2029-07-29'))
     await commit(unit => sweepTask(unit))
     expect((await declarationOf(claimed)).last_name).toBe('Lovelace')
+    expect((await declarationOf(endedClaimed)).last_name).toBe('Turing')
+    expect((await declarationOf(endedNone)).last_name).toBeNull() // six years after it ended, on 1 January 2023
     setClock(noon('2029-07-30'))
     await commit(unit => sweepTask(unit))
     expect(await declarationOf(claimed)).toEqual({ first_name: null, last_name: null, postcode: null, contact_email: null })
+    expect(await declarationOf(endedClaimed)).toEqual({ first_name: null, last_name: null, postcode: null, contact_email: null })
+    expect((await declarationOf(endedEligible)).last_name).toBe('Curie') // a gift on it may still be claimed
     expect(await kept()).toEqual([])
     expect(await scanState(claimedScan)).toBe('deleted')
     expect((await declarationOf(other)).last_name).toBe('Hopper')

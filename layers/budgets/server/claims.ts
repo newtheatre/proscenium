@@ -366,7 +366,7 @@ export async function withdraw(unit: UnitView, actor: Actor, claim: Claim): Prom
   unit.audit({ action: 'state', record: ['budgets.claim', claim.id], detail: { from: claim.state, to: 'withdrawn' } })
 }
 
-export interface ClaimEvent { action: string, by: string | null, at: number, amountMinor?: number | null, note?: string | null, postingId?: string | null, disbursementId?: string | null }
+export interface ClaimEvent { action: string, by: string | null, at: number, amountMinor?: number | null, note?: string | null, postingId?: string | null, disbursementId?: string | null, outside?: boolean }
 
 export function logEvent(unit: UnitView, claimId: string, event: ClaimEvent): void {
   unit.add({
@@ -376,9 +376,10 @@ export function logEvent(unit: UnitView, claimId: string, event: ClaimEvent): vo
 }
 
 export async function eventsOf(claimId: string): Promise<(ClaimEvent & { byName: string | null })[]> {
-  const rows = await all<ClaimEvent>('SELECT action, by, at, amount_minor AS amountMinor, note, posting_id AS postingId FROM budgets_claim_events WHERE claim_id = ? ORDER BY at, id', claimId)
+  const rows = await all<ClaimEvent & { awayFromPayments: number }>(
+    "SELECT action, by, at, amount_minor AS amountMinor, note, posting_id AS postingId, (action = 'paid' AND disbursement_id IS NULL) AS awayFromPayments FROM budgets_claim_events WHERE claim_id = ? ORDER BY at, id", claimId)
   const out = []
-  for (const row of rows) out.push({ ...row, byName: row.by ? await accountLabel(row.by) : null })
+  for (const { awayFromPayments, ...row } of rows) out.push({ ...row, outside: !!awayFromPayments, byName: row.by ? await accountLabel(row.by) : null })
   return out
 }
 

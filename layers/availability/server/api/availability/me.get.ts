@@ -4,8 +4,9 @@ import { getQuery } from 'h3'
 import { sql } from 'drizzle-orm'
 import { defineRoute, inAccountScope, refuse, theatreTimeZone, useDb, useSetting } from '#kit'
 import type { Unmarked } from '../../../shared/levels'
+import { addDays } from '../../../shared/grid'
 import { daysQuery } from '../../inputs'
-import { nextDate, resolveDay } from '../../levels'
+import { resolveDay } from '../../levels'
 import { rowsOf } from '../../reading'
 import { myRequests } from '../../requests'
 import { entryDates } from '../../entries'
@@ -18,7 +19,7 @@ export default defineRoute({ ability: 'signed-in', rateLimit: 'default' }, async
   if (!parsed.success || parsed.data.to < parsed.data.from) refuse('availability.window', 'Say which days to show.', { status: 422 })
   const { from, to } = parsed.data
   const dates = [from]
-  while (dates.length <= DAYS_MAX && dates.at(-1)! < to) dates.push(nextDate(dates.at(-1)!))
+  while (dates.length <= DAYS_MAX && dates.at(-1)! < to) dates.push(addDays(dates.at(-1)!, 1))
   if (dates.length > DAYS_MAX) refuse('availability.window', `At most ${DAYS_MAX} days at once.`, { status: 422 })
   const me = actor.accountId!
   const db = useDb()
