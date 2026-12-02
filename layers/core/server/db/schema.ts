@@ -28,7 +28,7 @@ export const settingChanges = defineTable('core_setting_changes', {
   reason: col.freeText(text('reason')),
   at: col.timestamp('at').notNull(),
   actor: col.account('actor', { role: 'actor', onMerge: 'alias', nullable: true }),
-}, { id: 'sch', realm: 'system', appendOnly: true, retention: 'core.retention.setting-changes', extra: t => [index('core_setting_changes_key').on(t.key, t.at)] })
+}, { id: 'sch', realm: 'system', appendOnly: true, retention: 'core.retention.setting-changes', sweptAfter: { column: 'at', floor: '365d' }, extra: t => [index('core_setting_changes_key').on(t.key, t.at)] }) // not-policy: the least core.retention.setting-changes allows
 
 export const migrations = defineTable('core_migrations', {
   owner: col.internal(text('owner').notNull()),
