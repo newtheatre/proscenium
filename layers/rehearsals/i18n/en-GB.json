@@ -323,5 +323,6 @@
   "rehearsals.availability.not-now": "Not now",
   "rehearsals.availability.sent": "The team has been asked",
   "rehearsals.availability.close": "Close the request",
-  "rehearsals.availability.closed-toast": "Request closed. People can still update their availability."
+  "rehearsals.availability.closed-toast": "Request closed. People can still update their availability.",
+  "rehearsals.setup-steps.call-kinds": "Check the call kinds and the room purpose each uses"
 }
