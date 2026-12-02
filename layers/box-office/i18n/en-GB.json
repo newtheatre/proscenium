@@ -232,5 +232,7 @@
   "box-office.measures.pass-entries": "Pass entries",
   "box-office.measures.pass-entries.help": "Valid tickets booked with a pass.",
   "box-office.report-keys.pass-type": "Pass",
-  "box-office.report-keys.pass-entry": "{pass} (pass entry)"
+  "box-office.report-keys.pass-entry": "{pass} (pass entry)",
+  "box-office.setup-steps.ticket-types": "Check the ticket types you sell",
+  "box-office.setup-steps.prices": "Price your usual tickets"
 }

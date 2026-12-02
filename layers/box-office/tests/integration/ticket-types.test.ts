@@ -236,6 +236,22 @@ describe('a member price', () => {
     expect((await api('POST', '/api/box-office/desk/holder', { performanceId: h.performanceId, ticketTypeId: type.id, code: card }, person(['box-office.order.sell']))).body).toMatchObject({ met: false, reason: expect.any(String) })
   })
 
+  it('keeps its holder when exchanged to another night, so it still counts there', async () => {
+    const { h, type } = await memberHouse()
+    const other = await house(20, { of: h })
+    const holder = await member()
+    const made = await buy(h, type.id, 1, holder)
+    expect(made.ok, JSON.stringify(made)).toBe(true)
+    const orderId = (made as { orderId: string }).orderId
+    await rows("UPDATE box_office_claims SET state = 'confirmed', expires_at = NULL WHERE hold_id IN (SELECT id FROM box_office_holds WHERE order_id = ?)", orderId)
+    await rows("UPDATE box_office_orders SET state = 'reserved', expires_at = NULL, account_id = ? WHERE id = ?", holder.accountId, orderId)
+    const [old] = await rows<{ id: string }>("SELECT id FROM box_office_order_lines WHERE order_id = ? AND state = 'live'", orderId)
+    const moved = await req('POST', `/api/box-office/orders/${orderId}/exchange`, { performanceId: other.performanceId, lines: [{ lineId: old!.id, bandId: other.bandId, ticketTypeId: type.id }] }, person(['box-office.order.exchange']))
+    expect(moved.status, JSON.stringify(moved.body)).toBe(200)
+    expect(await rows("SELECT requirement_ref, requirement_account_id FROM box_office_order_lines WHERE order_id = ? AND state = 'live'", orderId)).toEqual([{ requirement_ref: 'membership:any', requirement_account_id: holder.accountId }])
+    expect(await buy(other, type.id, 1, holder)).toMatchObject({ ok: false, code: 'box-office.requirement.limit' })
+  })
+
   it('is withheld while Membership is off', async () => {
     const { h, type } = await memberHouse()
     const holder = await member()
