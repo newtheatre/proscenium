@@ -326,6 +326,12 @@ describe('paying a bill (IE-22, IE-23)', () => {
     expect([await balance('invoicing.payable') - payable, await balance('payments.bank') - bank, await balance('payments.parent-body') - parent]).toEqual([12000, -5000, -7000])
   })
 
+  it('allocates a payment on the day it was paid, not the day it was recorded, for cash-accounting VAT (I-46)', async () => {
+    const id = await approved()
+    expect((await pay(id, { amountMinor: 12000, method: 'bank-transfer', paidOn: '2026-11-20' })).status).toBe(200)
+    expect(await rows('SELECT on_date FROM invoicing_allocations WHERE invoice_id = ?', id)).toEqual([{ on_date: '2026-11-20' }])
+  })
+
   it('refuses a bill not yet approved, and someone who may only see bills', async () => {
     const id = await submitted()
     const early = await pay(id, { amountMinor: 1000, method: 'cheque' })

@@ -100,17 +100,17 @@ export async function settleGiveBack(unit: UnitView, part: DisbursementPart) {
   const note = await getInvoice(part.ownerRecord)
   if (!note || !givesBack(note)) refuse('invoicing.give-back.none', 'There is nothing to give back on this credit note.', { status: 409 })
   const over = { code: 'invoicing.give-back.over', reason: `Only ${await formatMoney(note!.totalMinor - note!.allocatedMinor, part.currency)} is left to give back.`, remedy: 'Give back less.' }
-  allocateGiveBack(unit, note!.id, { amountMinor: part.amountMinor, disbursementId: part.disbursementId }, over)
+  allocateGiveBack(unit, note!.id, { amountMinor: part.amountMinor, disbursementId: part.disbursementId, onDate: part.paidOn }, over)
   return [{ account: RECEIVABLE, amountMinor: part.amountMinor }]
 }
 
 /** Raises what a credit note has given back, predicated on what is left, and records the allocation. */
-export async function allocateGiveBack(unit: UnitView, noteId: string, a: { amountMinor: number, disbursementId?: string, intentId?: string }, over: { code: string, reason: string, remedy?: string }) {
+export async function allocateGiveBack(unit: UnitView, noteId: string, a: { amountMinor: number, disbursementId?: string, intentId?: string, onDate?: string }, over: { code: string, reason: string, remedy?: string }) {
   const at = nowMs()
   raiseAllocated(unit, noteId, { amountMinor: a.amountMinor, at, guard: "kind = 'credit_note' AND allocated_minor + ?1 <= total_minor" }, over)
   unit.add({
     sql: "INSERT INTO invoicing_allocations (id, invoice_id, kind, amount_minor, disbursement_id, intent_id, on_date, by, created_at) VALUES (?, ?, 'payment', ?, ?, ?, ?, ?, ?)",
-    params: [newId('iva'), noteId, a.amountMinor, a.disbursementId ?? null, a.intentId ?? null, await today(), null, at],
+    params: [newId('iva'), noteId, a.amountMinor, a.disbursementId ?? null, a.intentId ?? null, a.onDate ?? await today(), null, at],
   })
   unit.audit({ action: 'update', record: ['invoicing.invoice', noteId], detail: { givenBackMinor: a.amountMinor } })
 }

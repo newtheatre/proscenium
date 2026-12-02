@@ -177,6 +177,19 @@ describe('returning (INV-23, L13 to L15)', () => {
       { state: 'proposed', method: 'lost', quantity: 2, value_at_disposal: 2000, proposed_by: desk.accountId },
     ])
   })
+  it('records a loss while a disposal of another kind waits (lane B\'s review, I2)', async () => {
+    const s = await shelf()
+    const chairs = await item(s, { quantity: 6 })
+    const loanId = ok(await req('POST', '/api/inventory/loans', { departmentId: s.departmentId, kind: 'outside', borrowerName: 'Albany Players', borrowerEmail: 'props@albany.example', startsOn: TODAY, dueBackOn: day(5), itemIds: [] })).loanId
+    await rows('INSERT INTO inventory_loan_lines (id, loan_id, item_id, quantity, state, created_at, updated_at) VALUES (?, ?, ?, 2, \'promised\', 0, 0)', newId('kll'), loanId, chairs)
+    ok(await outAll(loanId))
+    await rows('INSERT INTO inventory_disposals (id, item_id, quantity, state, method, proposed_by, created_at, updated_at) VALUES (?, ?, 1, \'proposed\', \'scrapped\', ?, 0, 0)', newId('kdis'), chairs, desk.accountId)
+    const [line] = await lines(loanId)
+    ok(await req('POST', `/api/inventory/desk/loans/${loanId}/return`, { lines: [{ lineId: line!.id, condition: 'good', lost: true }] }))
+    expect(await rows('SELECT method, quantity FROM inventory_disposals WHERE item_id = ? AND state = \'proposed\' ORDER BY method', chairs)).toEqual([
+      { method: 'lost', quantity: 2 }, { method: 'scrapped', quantity: 1 },
+    ])
+  })
 
   it('adds a second loss of the same counted item to the open loss, to be decided again (I2)', async () => {
     const s = await shelf()

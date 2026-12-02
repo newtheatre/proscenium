@@ -501,6 +501,25 @@ describe('home cards, record tabs and history (UI-12, UI-16)', () => {
   })
 })
 
+describe('"Choose the modules you need" on "Get your theatre ready"', () => {
+  const settings = person(['core.settings.manage'])
+  const modulesDone = async () => ((await (await call(handle, 'GET', '/api/core/getting-ready', { actor: settings })).json()).items as { id: string, done: boolean }[]).find(i => i.id === 'modules')!.done
+
+  it('is not done by a module that setup switched on itself, only by one someone chose', async () => {
+    const saved = (await env.DB.prepare('SELECT module_id, enabled FROM core_modules').all<{ module_id: string, enabled: number }>()).results
+    try {
+      await env.DB.prepare('UPDATE core_modules SET enabled = 0').run()
+      await setModule('maintenance', true)
+      expect(await modulesDone()).toBe(false)
+      await setModule('seats', true)
+      expect(await modulesDone()).toBe(true)
+    }
+    finally {
+      for (const row of saved) await setModule(row.module_id, row.enabled === 1)
+    }
+  })
+})
+
 describe('module setup steps on "Get your theatre ready" (M6)', () => {
   const settings = person(['core.settings.manage'])
   const steps = async () => (await (await call(handle, 'GET', '/api/core/getting-ready', { actor: settings })).json()).items as { id: string, done: boolean, to: string, required: boolean, label: string }[]

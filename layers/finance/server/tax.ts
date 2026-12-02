@@ -3,6 +3,7 @@
 // that serves either to a person requires finance.ledger.view, since both cover the whole ledger.
 import { all, useSetting } from '#kit'
 import type { EntryInput, PostingKind, PostingPurpose } from './ledger'
+import { SEALED } from './sealed'
 
 export interface LedgerRange {
   /** Facts that happened from this instant, inclusive. */
@@ -46,8 +47,6 @@ export interface EntryRow {
 /** The most rows one page holds. */
 export const ENTRY_PAGE_MAX = 1000 // not-policy: a page one Worker reads comfortably
 const BASIS = 10_000 // not-policy: basis points in a whole
-
-const SEALED = 'EXISTS (SELECT 1 FROM finance_seals s WHERE s.posting_id = p.id)'
 
 /**
  * Sealed entries in the range, oldest first (by when the fact happened, then posting, then entry),
