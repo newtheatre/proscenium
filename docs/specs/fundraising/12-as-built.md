@@ -325,3 +325,7 @@ A documentation check found these names in parts 1 to 10 that the build does not
 - **Invoices.** There is no `invoicing.raise` service: sponsorships are invoiced through the point `invoicing.line-owner` (slice 17).
 - **Setup step.** One, "Set up Gift Aid" (optional), done once `gift-aid.enabled` is on, which the settings rules allow only with the charity's name and HMRC reference. Part 5's required "Create the default fund" is not a step: `default-fund` makes it on switch-on, so it would always be done.
 - **Later.** `fundraising_regular_gifts` waits for recurring payments (R3-18).
+
+## Words other modules show (2 December 2026)
+
+- The checkout card's heading, the basket and till line ("Gift to …"), the confirmation line ("Thank you for your gift to …") and the ledger's descriptions of a claim, a collection, a sponsorship and a gift come from Fundraising's catalogue (`fundraising.words.*`) through `server/say.ts`, so a theatre changes them with its words, not the code. The contracts still carry text, in the theatre's language.

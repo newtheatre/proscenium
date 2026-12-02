@@ -1,4 +1,12 @@
 {
+  "fundraising.words.checkout-offer": "Add a gift to support the theatre",
+  "fundraising.words.gift-to": "Gift to {name}",
+  "fundraising.words.thanks-line": "Thank you for your gift to {name}",
+  "fundraising.words.claim": "Gift Aid claim {number}",
+  "fundraising.words.hmrc": "HMRC",
+  "fundraising.words.collection": "Collection",
+  "fundraising.words.sponsorship": "Sponsorship",
+  "fundraising.words.gift": "Gift",
   "fundraising.module.name": "Fundraising",
   "fundraising.module.description": "Take gifts of money online, into funds the theatre sets up, run appeals with pages of their own, and keep the record of every gift. Gift Aid and sponsorships follow.",
   "fundraising.navigation.donations.label": "Donations",
