@@ -218,6 +218,11 @@ app's words, and says what the server would say for the same value.
   `form.value?.setErrors(fieldErrors(refusal))` (`useRefusal()`); `RefusalNotice` keeps the summary.
   `PageForm` does all of this itself. A field's problem is a catalogue key or a sentence; anything
   else (a bare code such as `invalid`, or a key with no message) shows the refusal's reason instead.
+- **An error goes as the field is put right.** `app.vue` wraps every page in a `UTheme` that turns on
+  `eagerValidation` for every `UFormField`, so a field is checked again as it is typed in, not only
+  once it loses focus. Otherwise the first press of the submit button blurs the field, its error line
+  goes, the button moves from under the pointer and that press does nothing. A form that sets its own
+  `validate-on` keeps `'input'` in it (`PageForm` does).
 - **Field errors always; a summary only on a long form.** Every problem shows beside its field. A
   form long enough to be a page adds a "Please check" summary at the top that links to each; a short
   form in a panel or a dialogue shows the field errors alone.
