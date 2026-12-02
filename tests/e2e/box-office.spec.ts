@@ -318,18 +318,56 @@ test('the till in live mode shows each panel as a tab over one basket', async ({
   await context.close()
 })
 
+/** Presses Undo on the toast with this title. */
+async function undoToast(page: Page, title: string) {
+  await page.getByRole('region', { name: /Notifications/ }).getByRole('listitem').filter({ hasText: title }).getByRole('button', { name: 'Undo' }).click()
+}
+
+/** Holds every seat left for the performance in baskets, as buyers online would, until `release`. */
+async function fillTheHouse(page: Page) {
+  const rows = (await (await page.request.get('/api/box-office/desk/performances')).json()).performances.find((p: { performanceId: string }) => p.performanceId === performanceId).rows as { bandId: string, ticketTypeId: string, free: number }[]
+  const row = rows.find(r => r.bandId === premium.bandId)!
+  const held: { orderId: string, token: string }[] = []
+  for (let left = row.free; left > 0; left -= 8) {
+    const response = await page.request.post('/api/box-office/baskets', { data: { performanceId, lines: [{ bandId: row.bandId, ticketTypeId: premium.ticketTypeId, quantity: Math.min(8, left) }] }, headers: key() })
+    expect(response.ok(), await response.text()).toBe(true)
+    held.push(await response.json())
+  }
+  return {
+    release: async () => {
+      for (const b of held) await page.request.post(`/api/box-office/baskets/${b.orderId}/release`, { data: {}, headers: { ...key(), 'x-basket-token': b.token } })
+    },
+  }
+}
+
 test('the till in live mode collects a reservation, changed to who came, and takes payment', async ({ page }) => {
   await page.setViewportSize({ width: 820, height: 1180 }) // a tablet held upright, as at a desk
   await visit(page, '/live/till')
   await page.getByLabel(/^Booking reference, desk code, name or pass/).fill(amending)
   await page.getByRole('button', { name: 'Find' }).click()
   await expect(page.getByText('To pay: £24.00')).toBeVisible()
-  // One of them wants the dearer seat, and the other could not come.
-  await page.getByRole('combobox', { name: 'Kind of ticket for line 1' }).click()
-  await page.getByRole('option', { name: new RegExp(premiumName) }).click()
-  await expect(page.getByText('To pay: £27.00')).toBeVisible()
+  // One of them wants the dearer seat, and the other could not come. Each change offers Undo.
+  const retypeToPremium = async () => {
+    await page.getByRole('combobox', { name: 'Kind of ticket for line 1' }).click()
+    await page.getByRole('option', { name: new RegExp(premiumName) }).click()
+    await expect(page.getByText('To pay: £27.00')).toBeVisible()
+  }
+  await retypeToPremium()
+  await undoToast(page, `Changed to ${premiumName}`)
+  await expect(page.getByText('To pay: £24.00')).toBeVisible()
+  await retypeToPremium()
   await page.getByRole('button', { name: `Remove ${typeName}` }).click()
   await expect(page.getByText('To pay: £15.00')).toBeVisible()
+  await undoToast(page, `${typeName} removed`)
+  await expect(page.getByText('To pay: £27.00')).toBeVisible()
+  // Undo puts a ticket back only while its seat is free: with the house full, it says the seat has gone.
+  await page.getByRole('button', { name: `Remove ${typeName}` }).click()
+  await expect(page.getByText('To pay: £15.00')).toBeVisible()
+  const filled = await fillTheHouse(page)
+  await undoToast(page, `${typeName} removed`)
+  await expect(page.getByText('The seat has gone, so the ticket could not be put back.')).toBeVisible()
+  await expect(page.getByText('To pay: £15.00')).toBeVisible()
+  await filled.release()
   await expect(payButton(page, '£15.00')).toBeEnabled()
   await noViolations(page)
   await cash(page).click()
