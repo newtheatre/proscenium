@@ -3,9 +3,8 @@
 // the statement, and closes the invoice when nothing is left, all in Payments' batch. The link stays
 // until it expires, so the public page can say nothing is owed.
 import { z } from 'zod'
-import { createUnit, first, newId, nowMs, refuse, today, type UnitView } from '#kit'
+import { createUnit, first, moneyInWords, newId, nowMs, refuse, today, type UnitView } from '#kit'
 import { cancelIntent, openIntentOf, recordReceived, type Part } from '#modules/payments'
-import { formatMoney } from './money'
 import { allocateGiveBack } from './give-back'
 import { raiseAllocated } from './allocations'
 import { getInvoice, type Invoice } from './invoices'
@@ -43,7 +42,7 @@ export async function settlePart(unit: UnitView, part: Part) {
   const invoice = await getInvoice(part.record)
   if (!invoice || !takesMoney(invoice)) refuse('invoicing.invoice.not-open', 'This invoice is not waiting for a payment.', { status: 409 })
   const outstanding = invoice!.totalMinor - invoice!.allocatedMinor
-  const over = { code: 'invoicing.payment.over', reason: `This is ${await formatMoney(part.amountMinor, part.currency)} but only ${await formatMoney(outstanding, part.currency)} is outstanding.`, remedy: 'Record what is outstanding, and give the rest back.' }
+  const over = { code: 'invoicing.payment.over', reason: `This is ${await moneyInWords(part.amountMinor, part.currency)} but only ${await moneyInWords(outstanding, part.currency)} is outstanding.`, remedy: 'Record what is outstanding, and give the rest back.' }
   if (part.amountMinor > outstanding) refuse(over.code, over.reason, { status: 409, remedy: over.remedy })
   const at = nowMs()
   raiseAllocated(unit, invoice!.id, { amountMinor: part.amountMinor, at, guard: 'allocated_minor + ?1 <= total_minor' }, over)

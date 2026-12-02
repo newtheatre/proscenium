@@ -16,7 +16,7 @@ import { signing } from '#kit/signing'
 import { accountLabel, getTerm } from '#modules/core'
 import { hashOf } from './codes'
 import { doorCodeKind } from './door-codes'
-import { bookPassEntryAtDoor } from './desk'
+import { bookPassEntryAtDoor } from './desk-sale'
 import { passByCode } from './pass-holding'
 import { DOOR_CODE_PURPOSE, signedPart, TICKET_KIND } from './tickets'
 

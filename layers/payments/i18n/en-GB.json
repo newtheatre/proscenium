@@ -66,5 +66,13 @@
   "payments.report-keys.method-account": "How it was paid",
   "payments.report-keys.till": "Till",
   "payments.report-keys.no-till": "Online, with no till",
+  "payments.receipt.method.cash": "Cash",
+  "payments.receipt.method.card": "Card",
+  "payments.receipt.method.other": "Other",
+  "payments.refund-sent.how.card": "to the card you paid with",
+  "payments.refund-sent.how.cash": "in cash",
+  "payments.refund-sent.how.other": "the way you paid",
+  "payments.refund-sent.what": "your payment for {reference}",
+  "payments.refund-sent.what-unnamed": "your payment",
   "payments.setup-steps.first-provider": "Add a way to take payments"
 }

@@ -140,6 +140,8 @@ export default defineModule({
     'core.health-check': [{ id: 'invoicing.ledger-agrees', file: 'ledger-agrees' }, { id: 'invoicing.unmapped-accounts', file: 'unmapped-accounts' }],
     // Figures for Reports (spec 05): owed and overdue as a level, invoiced net of VAT as a sum.
     'core.measure': ['outstanding', 'overdue', 'invoiced'].map(file => ({ id: `invoicing.${file}`, file })),
+    // A person party's row and invoices follow the account on merge (part 2).
+    'core.merge-handler': [{ id: 'invoicing.parties', file: 'parties' }],
     // A person's draft invoices go when they are erased (spec 05).
     'core.erasure-handler': [{ id: 'invoicing', file: 'invoicing' }],
     // The command palette's searches (spec 05).

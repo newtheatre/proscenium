@@ -7,7 +7,7 @@ import { resetRateLimits } from '#kit/ratelimit'
 import { call, env, inContext, person, rows, server } from '../../../../tests/integration/helpers'
 import releaseUnpaid from '../../server/api/box-office/performances/[id]/door/release-unpaid.post'
 import reinstatePost from '../../server/api/box-office/orders/[id]/reinstate.post'
-import { findOrders } from '../../server/desk'
+import { findOrders } from '../../server/desk-find'
 import { scan } from '../../server/door'
 import { buy, house, NOV_16, ready, req, type House } from './stage'
 

@@ -2,7 +2,7 @@
 // tickets issued at once, without the till taking a payment, and admitted if the holder goes in now.
 import { z } from 'zod'
 import { defineRoute } from '#kit'
-import { issueDeskSale } from '../../../desk'
+import { issueDeskSale } from '../../../desk-sale'
 import { fromRequest } from '../../../links'
 
 export default defineRoute({

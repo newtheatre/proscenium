@@ -5,13 +5,12 @@
 // ever done by whoever issued the invoice, an Owner included (ruling R3-17).
 import { sql } from 'drizzle-orm'
 import { z } from 'zod'
-import { all, can, first, newId, nowMs, refuse, today, useSetting, type Actor, type UnitView } from '#kit'
+import { all, can, first, moneyInWords, newId, nowMs, refuse, today, useSetting, type Actor, type UnitView } from '#kit'
 import { previousDate } from '#kit/clock'
 import { assertTerm } from '#modules/core'
 import { postEntries, type EntryInput } from '#modules/finance'
 import { lineTax } from '../shared/invoices'
 import { linesOf, writeLines, type Invoice, type Worked } from './invoices'
-import { formatMoney } from './money'
 import { ownerEntries } from './owners'
 import { defaultSeries, takeNumber } from './series'
 import { raiseAllocated, sameAccount } from './allocations'
@@ -54,7 +53,7 @@ export async function creditable(invoice: Invoice): Promise<number> {
 /** The credit's total, refused when it differs from what was shown or is more than is left to credit (I-27). */
 export async function checkedCredit(original: Invoice, worked: Worked, expectedTotalMinor: number, what: 'invoice' | 'bill') {
   const total = worked.netMinor + worked.taxMinor
-  const money = (minor: number) => formatMoney(minor, original.currency)
+  const money = (minor: number) => moneyInWords(minor, original.currency)
   if (total !== expectedTotalMinor)
     refuse('invoicing.credit.total-differs', `The credit shown was ${await money(expectedTotalMinor)} but it comes to ${await money(total)}.`, { status: 409, remedy: 'Reload it and check the total.' })
   const left = await creditable(original)
@@ -187,7 +186,7 @@ export async function writeOff(unit: UnitView, actor: Actor, invoice: Invoice, i
   if (!(await writeOffAllowedOn(invoice, on))) refuse('invoicing.write-off.too-soon', 'This invoice has not been overdue long enough to write off.', { status: 409 })
   const outstanding = invoice.totalMinor - invoice.allocatedMinor
   if (input.expectedOutstandingMinor !== outstanding)
-    refuse('invoicing.write-off.differs', `The amount shown was ${await formatMoney(input.expectedOutstandingMinor, invoice.currency)} but ${await formatMoney(outstanding, invoice.currency)} is outstanding.`, { status: 409, remedy: 'Reload it and check the amount.' })
+    refuse('invoicing.write-off.differs', `The amount shown was ${await moneyInWords(input.expectedOutstandingMinor, invoice.currency)} but ${await moneyInWords(outstanding, invoice.currency)} is outstanding.`, { status: 409, remedy: 'Reload it and check the amount.' })
   const at = nowMs()
   const postingId = await postEntries(unit, {
     key: `invoicing:write-off:${invoice.id}:${invoice.allocatedMinor}`,

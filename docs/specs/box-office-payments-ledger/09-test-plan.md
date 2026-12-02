@@ -185,6 +185,7 @@ Tested with a stand-in requirement source, so the cases do not wait for the Memb
 | `last-seats-space-or-seat-not-both` | BO-18 | 20 buyers for the last 2 seats race 20 buyers for a space that needs them: either the space is sold or the seats are, never both, and both counters equal their live claims |
 | `displaced-seats-return-with-the-space` | BO-18 | Cancelling, expiring or exchanging a wheelchair space releases its displaced claims in the same batch, and the seats resell |
 | `permanent-space-touches-no-seat` | BO-18 | A space in a band with no displaced band claims one unit of its own pool and leaves every seating counter unchanged |
+| `layout-section-not-found-said` | BO-18 | A layout names a section the show does not have: the performance's wheelchair spaces take their seats from its first section, and the performance set-up says which section was named and which is used (`seating-layouts.test.ts`) |
 | `companion-allowance-holds-under-concurrency` | BO-18 | A holder allowed 1 companion opens two baskets at once for one performance: one companion ticket is issued. An allowance of 0 issues none, and a companion ticket never outlives the ticket it accompanies |
 
 ## Ordinary cases

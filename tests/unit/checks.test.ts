@@ -166,6 +166,14 @@ describe('the interface check', () => {
     expect(interfaceProblems('IconButton.vue', buttons)).toEqual([])
   })
 
+  it('refuses a coloured accent bar down the side of a card', async () => {
+    const { interfaceProblems } = await import('../../scripts/checks/interface')
+    expect(interfaceProblems('page.vue', '<li class="rounded-lg border border-s-4 border-default border-s-primary p-4">').map(p => p.line)).toEqual([1])
+    expect(interfaceProblems('page.vue', '<div class="border-l-4 border-l-amber-500">').map(p => p.line)).toEqual([1])
+    expect(interfaceProblems('page.vue', '<blockquote class="border-l-2 border-default pl-3">')).toEqual([])
+    expect(interfaceProblems('page.vue', '<li class="rounded-lg border border-default p-4">')).toEqual([])
+  })
+
   it('leaves checking to the schema, not the browser\'s bubbles', async () => {
     const { interfaceProblems } = await import('../../scripts/checks/interface')
     const source = [

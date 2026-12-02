@@ -25,13 +25,13 @@ watch(open, (now) => {
 async function add() {
   refusal.value = null
   try {
-    await $api(`/api/communications/lists/${props.list.id}/subscribers`, {
+    const { moved } = await $api<{ moved: boolean }>(`/api/communications/lists/${props.list.id}/subscribers`, {
       method: 'POST',
       headers: { 'idempotency-key': idempotency },
       body: { accountId: form.value.accountId, statement: form.value.statement.trim() || null },
     })
     open.value = false
-    toast.add({ title: t('communications.subscribers.added', { name: form.value.name, list: props.list.name }), color: 'success' })
+    toast.add({ title: t(moved ? 'communications.subscribers.added' : 'communications.subscribers.already', { name: form.value.name, list: props.list.name }), color: moved ? 'success' : 'neutral' })
     emit('added')
   }
   catch (e) {

@@ -3,13 +3,12 @@
 // With only_closed it waits until every day of the range is closed; a slot is claimed once by a
 // conditional write on next_due_at, and the slot after it is the next one due.
 import { z } from 'zod'
-import { all, can, createUnit, first, log, newId, nowMs, refuse, siteUrl, theatreTimeZone, type Actor, type UnitView } from '#kit'
+import { all, can, createUnit, dayInLanguage, first, log, newId, nowMs, refuse, siteUrl, theatreTimeZone, type Actor, type UnitView } from '#kit'
 import { lastPeriod, nextSlot, weekStart, type Slot } from '#kit/cadence'
 import { localDateOf } from '#kit/clock'
 import { fileUrl, notifyAddress } from '#modules/core'
 import { rangeClosed } from '#modules/finance'
 import { takeExport } from './build'
-import { formatDay } from './money'
 import { getProfile } from './profiles'
 
 const RECORD = 'invoicing.export-schedule'
@@ -121,7 +120,7 @@ export async function sendDue(row: ScheduleRow): Promise<'sent' | 'waiting' | 'p
   const profile = await getProfile(row.profile_id)
   await notifyAddress(view, 'invoicing.export-scheduled', {
     address: row.send_to,
-    variables: { profile: profile.name, from: await formatDay(from), to: await formatDay(to), link: await siteUrl(fileUrl(run.fileId!)) },
+    variables: { profile: profile.name, from: await dayInLanguage(from), to: await dayInLanguage(to), link: await siteUrl(fileUrl(run.fileId!)) },
     dedupeKey: `invoicing:schedule:${row.id}:${dueAt}`,
     record: ['invoicing.export-profile', row.profile_id],
   })

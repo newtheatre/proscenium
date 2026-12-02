@@ -1,14 +1,13 @@
 // Gift Aid declarations for staff (C9, C10, FR-24; rules G7, G8): the list, one declaration and the
 // gifts it covers, a paper form entered, and ending or superseding one. A declaration is never edited.
 import { z } from 'zod'
-import { all, first, nowMs, ownRecordExempt, refuse, today, type Actor, type UnitView } from '#kit'
+import { all, dayInLanguage, first, nowMs, ownRecordExempt, refuse, today, type Actor, type UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
 import { addressDigest, fileUrl, notify, notifyAddress, verifiedAddressDigests } from '#modules/core'
 import { ENDING_REASONS } from './db/schema'
 import { declarationFields, declarationWording, declare } from './declarations'
 import type { DonationLine } from './donations'
 import { refreshDonor, type Donor } from './gift-aid'
-import { dayWords } from './words'
 import { attachScan } from './declaration-scans'
 
 const PAGE = 200 // not-policy: one screen of a list, searched for the rest
@@ -108,7 +107,7 @@ export async function endDeclaration(unit: UnitView, actor: Actor, id: string, i
 
 async function tellEnded(unit: UnitView, donor: Donor, id: string, endsOn: string): Promise<void> {
   const wording = await declarationWording()
-  const variables = { charity: wording?.charity ?? '', date: await dayWords(endsOn) }
+  const variables = { charity: wording?.charity ?? '', date: await dayInLanguage(endsOn) }
   const record = ['fundraising.declaration', id] as const
   if (donor.accountId) await notify(unit, 'fundraising.declaration-ended', { to: donor.accountId, variables, dedupeKey: `${id}:ended`, subject: record })
   else if (donor.email) await notifyAddress(unit, 'fundraising.declaration-ended', { address: donor.email, variables, dedupeKey: `${id}:ended`, record })
