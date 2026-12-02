@@ -7,8 +7,8 @@ import { notify } from '#modules/core'
 import { giveUpRoom } from './rooms'
 import { boundsOf } from './sheets'
 import { callTexts, lineFor, noteChange } from './telling'
+import { ids } from './common'
 
-const ids = (list: string[]) => JSON.stringify(list)
 export const PRODUCTION_CANCELLED = 'The production has been cancelled'
 
 interface Leaving { teamMemberId: string, productionId: string, accountId: string }

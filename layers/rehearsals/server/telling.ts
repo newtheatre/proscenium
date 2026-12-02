@@ -4,11 +4,10 @@ import { sql } from 'drizzle-orm'
 import { all, first, nowMs, useDb, useSetting, type UnitView } from '#kit'
 import { notify } from '#modules/core'
 import { callWords, clockWords, type CallWords } from './words'
+import { ids } from './common'
 
 export interface Person { accountId: string, fromAt: number | null, untilAt: number | null }
 interface CallText { words: CallWords, order: string }
-
-const ids = (list: string[]) => JSON.stringify(list)
 
 /** Each call's words and running order, for the messages about it. */
 export async function callTexts(callIds: string[]): Promise<Map<string, CallText>> {
