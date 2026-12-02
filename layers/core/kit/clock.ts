@@ -84,6 +84,17 @@ export function instantOfLocal(date: string, time: string, timeZone: string): nu
   throw new Error(`Cannot place ${date} ${time} in ${timeZone}`)
 }
 
+/** A YYYY-MM-DD date moved by whole calendar days, forward or back; a clock change never shifts it. */
+export function addDays(date: string, days: number): string {
+  return previousDate(date, -days)
+}
+
+/** A YYYY-MM-DD date moved by whole months; a day the month lacks runs on into the next, as the calendar does. */
+export function addMonths(date: string, months: number): string {
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number]
+  return new Date(Date.UTC(y, m - 1 + months, d)).toISOString().slice(0, 10) // not-policy: an ISO date's length
+}
+
 /** The date before a YYYY-MM-DD date. */
 export function previousDate(date: string, days = 1): string {
   const [y, m, d] = date.split('-').map(Number) as [number, number, number]

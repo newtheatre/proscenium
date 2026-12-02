@@ -77,7 +77,7 @@ describe('parking a bar sale (T-I10)', () => {
     const made = await post('/api/bar/sales/park', { basket: basket(s.outlet, lines, 970, key), label: { termId: s.table } })
     expect(made.status, JSON.stringify(made.body)).toBe(200)
     saleId = made.body.saleId
-    expect(await rows('SELECT state, park_label_term, park_number, parked_at, total_minor FROM bar_sales WHERE id = ?', saleId)).toEqual([{ state: 'open', park_label_term: s.table, park_number: null, parked_at: NOW, total_minor: 970 }])
+    expect(await rows('SELECT state, park_label_term, park_number, parked_at, total_minor, channel FROM bar_sales WHERE id = ?', saleId)).toEqual([{ state: 'open', park_label_term: s.table, park_number: null, parked_at: NOW, total_minor: 970, channel: 'till' }])
     const list = await parked(s.outlet)
     expect(list.body.sales).toEqual([expect.objectContaining({ id: saleId, label: 'Table 2', number: null, totalMinor: 970 })])
     expect(list.body.sales[0].basket).toMatchObject({ outletId: s.outlet, clientKey: key, lines: expect.arrayContaining([{ variantId: s.beer, quantity: 2, discount: { amountMinor: 50, reasonTermId: s.reason } }, { variantId: s.crisps, quantity: 1 }]) })

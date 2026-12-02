@@ -5,8 +5,7 @@ import { z } from 'zod'
 import { all, first, linkTokens, newId, nowMs, refuse, useSetting, type Actor, type UnitView } from '#kit'
 import { collect, intentStatus, methodsFor, refreshIntent, startAttempt, type StartResult } from '#modules/payments'
 import { getCampaign } from './campaigns'
-import { canAddGiftAid, declarationFields, declarationWording, declare, declareForGift, giftByHash } from './declarations'
-import { refreshDonor } from './gift-aid'
+import { canAddGiftAid, checkDeclaration, declarationFields, declarationWording, declareForGift, giftByHash } from './declarations'
 import { defaultFund } from './funds'
 
 export const giveFields = z.object({
@@ -104,22 +103,19 @@ export async function startGift(unit: UnitView, actor: Actor, input: GiveFields)
   const donor = donorOf(actor, input)
   const currency = await useSetting('core.locale.currency') as string
   const id = newId('gdn')
+  // Ruling 12: checked now, made only once the gift is received.
+  if (input.giftAid) await checkDeclaration({ donor, fields: input.giftAid, donationId: id, method: 'online' })
   const { token, hash } = await linkTokens.issue()
   const at = nowMs()
   unit.add({
-    sql: `INSERT INTO fundraising_donations (id, account_id, contact_email, donor_name, amount_minor, currency, fund_id, campaign_id, production_id, channel, state, acknowledge_as, show_amount, message, link_hash, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'online', 'pending', ?, ?, ?, ?, ?, ?)`,
-    params: [id, donor.accountId, donor.email, input.name || null, input.amountMinor, currency, to.fundId, to.campaignId, to.productionId, input.acknowledgeAs || null, to.showAmount ? 1 : 0, input.message || null, hash, at, at],
+    sql: `INSERT INTO fundraising_donations (id, account_id, contact_email, donor_name, amount_minor, currency, fund_id, campaign_id, production_id, channel, state, acknowledge_as, show_amount, message, link_hash, gift_aid_declaring, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'online', 'pending', ?, ?, ?, ?, ?, ?, ?)`,
+    params: [id, donor.accountId, donor.email, input.name || null, input.amountMinor, currency, to.fundId, to.campaignId, to.productionId, input.acknowledgeAs || null, to.showAmount ? 1 : 0, input.message || null, hash, input.giftAid ? JSON.stringify(input.giftAid) : null, at, at],
   })
   const expiresAt = at + (await useSetting('fundraising.giving.pay-within') as number) * 1000 // not-policy: seconds to milliseconds
   const { intentId, partIds } = await collect(unit, { parts: [{ owner: { module: 'fundraising', record: id }, amountMinor: input.amountMinor }], currency, expiresAt })
   unit.add({ sql: 'UPDATE fundraising_donations SET intent_id = ?, part_id = ? WHERE id = ?', params: [intentId, partIds[0], id] }).expect(1)
   unit.audit({ action: 'create', record: ['fundraising.donation', id], detail: { channel: 'online', amountMinor: input.amountMinor } })
-  if (input.giftAid) {
-    const declaring = { accountId: donor.accountId, email: donor.email }
-    const { change } = await declare(unit, { donor: declaring, fields: input.giftAid, donationId: id, method: 'online' })
-    await refreshDonor(unit, declaring, change)
-  }
   return { token, amountMinor: input.amountMinor, currency }
 }
 

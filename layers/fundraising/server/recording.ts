@@ -77,7 +77,7 @@ export async function recordGift(unit: UnitView, actor: Actor, input: RecordFiel
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'recorded', ?, 'pending', ?, ?, ?, ?)`,
     params: [id, donor.accountId, donor.email, input.name || null, input.organisation || null, input.amountMinor, currency, to.fundId, to.campaignId, to.productionId, input.howReceived, input.acknowledgeAs || null, actor.accountId, at, at],
   })
-  beingRecorded.set(id, { id, account_id: donor.accountId, contact_email: donor.email, amount_minor: input.amountMinor, refunded_minor: 0, currency, fund_id: to.fundId, campaign_id: to.campaignId, production_id: to.productionId, channel: 'recorded', state: 'pending', intent_id: null, reference: null, organisation: input.organisation ? 1 : 0, has_benefit: 0 })
+  beingRecorded.set(id, { id, account_id: donor.accountId, contact_email: donor.email, amount_minor: input.amountMinor, refunded_minor: 0, currency, fund_id: to.fundId, campaign_id: to.campaignId, production_id: to.productionId, channel: 'recorded', state: 'pending', intent_id: null, reference: null, organisation: input.organisation ? 1 : 0, has_benefit: 0, gift_aid_declaring: null })
   try {
     await recordReceived(unit, { owner: { module: 'fundraising', record: id }, amountMinor: input.amountMinor, providerAccountId: input.providerAccountId, receivedOn: input.receivedOn, reference: input.reference, by: actor.accountId! })
   }

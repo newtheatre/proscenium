@@ -2,7 +2,7 @@
 // first, under the id the new declaration will take, and attached in the unit that enters the form.
 // Core checks the file; a scan never attached is removed after a day. Erased, the scan goes too.
 import { first, newId, nowMs, refuse, useSetting, type Actor, type UnitView } from '#kit'
-import { attachFile, stageUpload } from '#modules/core'
+import { attachFile, discardFiles, stageUpload } from '#modules/core'
 
 export const SCAN_SLOT = 'fundraising.declaration-scan'
 const OWNER = 'fundraising.declaration'
@@ -30,16 +30,12 @@ export async function attachScan(unit: UnitView, actor: Actor, scan: { declarati
   await attachFile(unit, scan.fileId, { slot: SCAN_SLOT, ownerType: OWNER, ownerId: scan.declarationId })
 }
 
-/** The statement that removes the scans of the declarations `ids` selects, as they are anonymised; `at` is its time's placeholder. */
-export const discardScans = (ids: string, at: string): string =>
-  `UPDATE core_files SET state = 'deleted', deleted_at = ${at}, purge_after = ${at} WHERE owner_type = '${OWNER}' AND slot = '${SCAN_SLOT}' AND state IN ('pending', 'ready', 'rejected') AND owner_id IN (${ids})`
+/** Removes the scans of the declarations `ids` selects (its parameters numbered from ?1), as they are anonymised. */
+export function discardScans(unit: UnitView, ids: { sql: string, params: unknown[] }): void {
+  discardFiles(unit, { ownerType: OWNER, slot: SCAN_SLOT, owners: ids })
+}
 
 /** Daily: scans uploaded for a form that was never entered. */
 export function sweepUnusedScans(unit: UnitView): void {
-  const at = nowMs()
-  unit.add({
-    sql: `UPDATE core_files SET state = 'deleted', deleted_at = ?1, purge_after = ?1 WHERE owner_type = ?2 AND slot = ?3 AND attached_at IS NULL AND state IN ('pending', 'ready', 'rejected')
-      AND created_at < ?4 AND NOT EXISTS (SELECT 1 FROM fundraising_declarations d WHERE d.id = core_files.owner_id)`, // not-policy: numbered parameters
-    params: [at, OWNER, SCAN_SLOT, at - UNUSED_AFTER],
-  })
+  discardFiles(unit, { ownerType: OWNER, slot: SCAN_SLOT, owners: { sql: 'SELECT id FROM fundraising_declarations', except: true }, unattachedBefore: nowMs() - UNUSED_AFTER })
 }

@@ -1,14 +1,13 @@
 // What a new budget can be for: productions and seasons without an open budget, departments, and the
 // expense lines it could be funded from.
 import { all, defineRoute, today } from '#kit'
+import { previousDate } from '#kit/clock'
 import { financeYearOf } from '#modules/finance'
 import { budgetYears, departments } from '../../../budgets'
 
-const DAY = 86_400_000 // not-policy: a day in milliseconds
-
 export default defineRoute({ ability: 'budgets.budget.manage', rateLimit: 'default' }, async () => {
   const current = await financeYearOf(await today())
-  const next = (await financeYearOf(new Date(Date.parse(`${current.endsOn}T12:00:00Z`) + DAY).toISOString().slice(0, 10))).startsOn // not-policy: the length of a date
+  const next = (await financeYearOf(previousDate(current.endsOn, -1))).startsOn
   const open = "state <> 'closed'"
   return {
     productions: await all<{ id: string, label: string }>(`SELECT id, title AS label FROM core_productions WHERE id NOT IN (SELECT production_id FROM budgets_budgets WHERE production_id IS NOT NULL AND ${open}) ORDER BY coalesce(first_starts_at, 0) DESC, title LIMIT 200`), // not-policy: a dropdown's worth

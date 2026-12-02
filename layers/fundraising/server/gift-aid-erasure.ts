@@ -18,7 +18,7 @@ export async function eraseDeclarations(unit: UnitView, subject: { accountId?: s
   unit.add({ sql: `UPDATE fundraising_donations SET gift_aid = 'ineligible', gift_aid_reason = 'no-declaration', declaration_id = NULL, gift_aid_link_hash = NULL WHERE gift_aid = 'eligible' AND declaration_id IN (${UNCLAIMED})`, params })
   unit.add({ sql: `INSERT OR IGNORE INTO fundraising_declaration_ends (declaration_id, ends_on, reason, created_at) SELECT d.id, ?3, 'donor-cancelled', ?4 FROM fundraising_declarations d WHERE ${MINE}`, params: [...params, await today(), nowMs()] })
   unit.add({ sql: `INSERT OR IGNORE INTO fundraising_declaration_erasures (declaration_id, created_at) SELECT d.id, ?3 FROM fundraising_declarations d WHERE ${MINE} AND ${CLAIMED}`, params: [...params, nowMs()] })
-  unit.add({ sql: discardScans(UNCLAIMED, '?3'), params: [...params, nowMs()] })
+  discardScans(unit, { sql: UNCLAIMED, params })
   unit.add({ sql: `UPDATE fundraising_declarations SET ${ANONYMISE} WHERE id IN (${UNCLAIMED})`, params })
 }
 
@@ -44,7 +44,7 @@ export async function sweepDeclarations(unit: UnitView): Promise<void> {
   const params = [starts, days, await today()]
   const count = (await first<{ n: number }>(`SELECT count(*) AS n FROM (${due})`, ...params))?.n ?? 0
   if (!count) return
-  unit.add({ sql: discardScans(due, '?4'), params: [...params, nowMs()] })
+  discardScans(unit, { sql: due, params })
   unit.add({ sql: `UPDATE fundraising_declarations SET ${ANONYMISE} WHERE id IN (${due})`, params })
   unit.add({ sql: `DELETE FROM fundraising_declaration_erasures WHERE declaration_id IN (${due})`, params })
   unit.audit({ action: 'erase', detail: { giftAidDeclarations: count } })

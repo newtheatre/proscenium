@@ -1,7 +1,7 @@
 // Files on a grant application (FR-49): the funder's guidance, the bid sent, the award letter. Core
 // checks each upload; the application lists them and whoever may see it may read them (GR7).
-import { all, first, nowMs, refuse, useSetting, type Actor, type UnitView } from '#kit'
-import { stageUpload } from '#modules/core'
+import { all, first, refuse, useSetting, type Actor, type UnitView } from '#kit'
+import { discardFiles, stageUpload } from '#modules/core'
 import type { Grant } from './grants'
 
 export const GRANT_FILE_SLOT = 'fundraising.grant-file'
@@ -33,19 +33,16 @@ export async function uploadGrantFile(unit: UnitView, actor: Actor, g: Grant, in
 
 export async function removeGrantFile(unit: UnitView, g: Grant, fileId: string): Promise<void> {
   if (!(await filesOf(g.id)).some(f => f.id === fileId)) refuse('core.not-found', 'There is no such file on this application.', { status: 404 }) // not-policy: HTTP status
-  const at = nowMs()
-  unit.add({
-    sql: "UPDATE core_files SET state = 'deleted', deleted_at = ?1, purge_after = ?1 WHERE id = ?2 AND owner_type = ?3 AND owner_id = ?4 AND state IN ('pending', 'ready', 'rejected')", // not-policy: numbered parameters
-    params: [at, fileId, OWNER, g.id],
-  }).expect(1, { code: 'fundraising.grant.changed', reason: 'This application changed while you were looking at it.' })
+  discardFiles(unit, { ownerType: OWNER, owners: { sql: '?1', params: [g.id] }, id: fileId })
+    .expect(1, { code: 'fundraising.grant.changed', reason: 'This application changed while you were looking at it.' })
   unit.audit({ action: 'update', record: ['fundraising.grant', g.id], detail: { fileRemoved: fileId } })
 }
 
 /** With the contact, a finished application's files go once its retention has passed. */
 export async function sweepGrantFiles(unit: UnitView, past: string, params: unknown[]): Promise<void> {
-  const on = `owner_type = '${OWNER}' AND slot = '${GRANT_FILE_SLOT}' AND state IN ('pending', 'ready', 'rejected') AND owner_id IN (SELECT id FROM fundraising_grant_applications WHERE ${past})`
-  const count = (await first<{ n: number }>(`SELECT count(*) AS n FROM core_files WHERE ${on}`, ...params))?.n ?? 0
+  const owners = `SELECT id FROM fundraising_grant_applications WHERE ${past}`
+  const count = (await first<{ n: number }>(`SELECT count(*) AS n FROM core_files WHERE owner_type = '${OWNER}' AND slot = '${GRANT_FILE_SLOT}' AND state IN ('pending', 'ready', 'rejected') AND owner_id IN (${owners})`, ...params))?.n ?? 0
   if (!count) return
-  unit.add({ sql: `UPDATE core_files SET state = 'deleted', deleted_at = ?3, purge_after = ?3 WHERE ${on}`, params: [...params, nowMs()] })
+  discardFiles(unit, { ownerType: OWNER, slot: GRANT_FILE_SLOT, owners: { sql: owners, params } })
   unit.audit({ action: 'erase', detail: { grantFiles: count } })
 }

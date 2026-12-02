@@ -21,6 +21,7 @@ import recipePost from '../../server/api/bar/variants/[id]/recipe.post'
 import standardListener from '../../server/listeners/standard-price-list'
 import { addCategory, addOutlet, addProduct } from '../../server/catalogue'
 import { stockUsed } from '../../server/takings'
+import { prepareSettle } from '../../server/tab-settling'
 
 const NOW = Date.UTC(2026, 10, 30, 20) // not-policy: a test's moment
 const handle = server({
@@ -119,6 +120,19 @@ describe('settling a bar tab (T-I32)', () => {
     expect(changed.code).toBe('bar.tab.total-changed')
     expect(changed.reason).toMatch(/^The tab owes £\d+\.\d\d now, not £9\.00\.$/)
     expect(await tab(id)).toMatchObject({ state: 'open', intent_id: null })
+  })
+
+  it('names the total shown when a charge lands between reading the tab and settling it', async () => {
+    const raced = await openTab('Raced')
+    expect((await charge(raced, basket([[s.crisps, 1]], 120))).status).toBe(200)
+    const refused = await inContext(async () => {
+      const unit = createUnit()
+      await prepareSettle(unit.view(), { outletId: s.outlet, tabId: raced, expectedTotalMinor: 120 })
+      expect((await charge(raced, basket([[s.crisps, 1]], 120))).status).toBe(200)
+      return await unit.commit().then(() => null, (error: unknown) => error as { code: string, reason: string })
+    }, seller)
+    expect([refused?.code, refused?.reason]).toEqual(['bar.tab.total-changed', 'The tab no longer owes £1.20: something was added to it or taken off it.'])
+    expect(await tab(raced)).toMatchObject({ state: 'open', total_minor: 240, intent_id: null })
   })
 
   it('takes one payment for the whole tab, and takes no charges while it is being paid (T-N12)', async () => {
