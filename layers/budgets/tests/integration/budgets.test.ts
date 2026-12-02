@@ -420,6 +420,25 @@ describe('holders (BC-14)', () => {
     expect((await req('DELETE', `/api/budgets/budgets/${budgetId}/holders/${holderId}`, undefined)).status).toBe(404)
   })
 
+  it('holding ends at the committee year end unless the holder is named again', async () => {
+    const holderId = await account('Yan Yearend')
+    const holder = (at: number) => person([], { accountId: holderId, reassertedAt: at })
+    const { budgetId } = await approved()
+    await inContext(async () => {
+      const unit = createUnit()
+      await changeSetting(unit.view(), 'core.organisation.year-end', '07-31', { reason: 'test', confirm: true })
+      await unit.commit()
+    })
+    await ok('POST', `/api/budgets/budgets/${budgetId}/holders`, { accountId: holderId })
+    const AUG_2 = Date.UTC(2027, 7, 2, 12) // not-policy: a test's moment
+    setClock(AUG_2)
+    expect((await req('GET', `/api/budgets/budgets/${budgetId}`, undefined, holder(AUG_2))).status).toBe(403)
+    expect((await view(budgetId)).holders).toEqual([])
+    await ok('POST', `/api/budgets/budgets/${budgetId}/holders`, { accountId: holderId })
+    expect((await ok('GET', `/api/budgets/budgets/${budgetId}`, undefined, holder(AUG_2))).holds).toBe(true)
+    setClock(NOV_24)
+  })
+
   it('an erased person stops holding any budget', async () => {
     const goneId = await account('Gus Gone')
     const { budgetId } = await approved()
