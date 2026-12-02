@@ -172,6 +172,7 @@ Tested with a stand-in requirement source, so the cases do not wait for the Memb
 | `change-keeps-the-hold` | BO-11 | Change tickets sends the basket it replaces: the new basket keeps the old one's expiry and extension, the old one is let go in the same batch, and a buyer holding the last seats can change their type (`release.test.ts`) |
 | `hold-extends-once-only` | BO-24 | An extension moves the hold's and every claim's expiry in one batch; a second request is refused; with `box-office.baskets.extend-by` at zero none is given |
 | `self-cancel-respects-the-cut-off` | BO-22 | With the setting on, a buyer cancels before the cut-off and is refunded less the stated fee; after it, and with the setting off, the request is refused |
+| `self-cancel-keeps-the-companion-rule` | R-2, BO-18 | A buyer cancelling part of a reservation from its link cannot leave a companion ticket without the ticket it accompanies; cancelling both goes through |
 | `buyer-exchange-charges-the-stated-fee` | BO-55 | A buyer's exchange collects the price difference and the stated fee, or refunds the difference less the fee, and keeps the original seats if the new ones cannot be had |
 | `voided-after-download-is-flagged` | BO-41 | A ticket cancelled after a device loaded its offline data and then admitted offline is flagged on the door report when the scan syncs |
 
