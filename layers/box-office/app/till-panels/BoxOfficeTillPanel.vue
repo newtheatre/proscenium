@@ -14,8 +14,8 @@ interface OrderLine { id: string, performanceId: string, bandId: string, ticketT
 interface PendingExchange { orderId: string, reference: string, performanceId: string, lines: { lineId: string, bandId: string, ticketTypeId: string }[], expectedDifferenceMinor: number }
 interface Order { orderId: string, reference: string, state: 'reserved' | 'awaiting_payment' | 'confirmed' | 'cancelled' | 'expired', released: boolean, currency: string, totalMinor: number, amountDueMinor: number, intentId: string | null, buyer: string | null, accountId?: string | null, scannedLineId?: string | null, performance: { title: string, startsAt: number } | null, lines: OrderLine[] }
 
-/** `settled`: the till payment just taken that this panel sold something in, until the next customer. */
-const props = defineProps<{ modelValue: unknown, locked: boolean, summary: { lines: { label: string, amountMinor: number }[], amountMinor: number } | null, settled?: string | null }>()
+/** `settled`: the till payment just taken that this panel sold something in, until the next customer. `pricing`: the till's codes and promotions picked, which the summary was priced with. */
+const props = defineProps<{ modelValue: unknown, locked: boolean, summary: { lines: { label: string, amountMinor: number }[], amountMinor: number } | null, settled?: string | null, pricing?: { codes: string[], staff: { promotionId: string, reason?: string }[] } }>()
 /** One line on the till's receipt; `more` and `fewer` draw its stepper there. */
 interface ReceiptLine { key: string, label: string, detail?: string, quantity: number, amountMinor: number, more?: () => void, fewer?: () => void }
 /** Another way to finish the sale, which the till offers beside its ways to pay at the console. */
@@ -263,7 +263,7 @@ async function reserveSale() {
   reserveRefusal.value = null
   try {
     const to = reserveFor.value ? ('email' in reserveFor.value ? { email: reserveFor.value.email } : { accountId: reserveFor.value.accountId }) : {}
-    reservedDone.value = await $api<{ orderId: string, reference: string }>('/api/box-office/desk/reserve', { method: 'POST', body: { sale: props.modelValue, expectedTotalMinor: props.summary!.amountMinor, ...to } })
+    reservedDone.value = await $api<{ orderId: string, reference: string }>('/api/box-office/desk/reserve', { method: 'POST', body: { sale: props.modelValue, expectedTotalMinor: props.summary!.amountMinor, pricing: props.pricing, ...to } })
     reserveOpen.value = false
     issued.value = null
     quantities.value = {}
