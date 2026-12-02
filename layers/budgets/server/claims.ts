@@ -1,12 +1,11 @@
 // Expense claims (BC-19 to BC-28, spec part 3, "The claim"): a member records what they bought, with
 // a receipt for each item, and submits it; holders of the lines it touches approve it. Its content is
 // fixed once submitted. Deciding a claim is in claim-decisions.ts.
-import { all, can, first, localDate, newId, nowMs, refuse, today, useSetting, type Actor, type UnitView } from '#kit'
+import { all, can, first, localDate, moneyInWords, newId, nowMs, refuse, today, useSetting, type Actor, type UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
 import { accountLabel, discardFiles, holdersOf, notify, stageUpload } from '#modules/core'
 import { financeYearOf } from '#modules/finance'
 import { requireLine, theatreCurrency } from './budgets'
-import { formatMoney } from './money'
 import { lockedTo, withinAward } from './award-limits'
 import { itemTax } from './claim-vat'
 
@@ -330,7 +329,7 @@ export async function submit(unit: UnitView, actor: Actor, claim: Claim, input: 
   if (to.length) {
     await notify(unit, 'budgets.claim-to-approve', {
       to,
-      variables: { person: claim.claimantId ? await accountLabel(claim.claimantId) : '', amount: await formatMoney(claim.totalMinor, claim.currency), number, title: claim.title, link: `/console/budgets/claims/${claim.id}` },
+      variables: { person: claim.claimantId ? await accountLabel(claim.claimantId) : '', amount: await moneyInWords(claim.totalMinor, claim.currency), number, title: claim.title, link: `/console/budgets/claims/${claim.id}` },
       subject: ['budgets.claim', claim.id],
     })
   }

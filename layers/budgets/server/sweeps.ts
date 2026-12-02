@@ -1,10 +1,9 @@
 // The daily claims task and the over-budget notice: undecided claims and requests are chased, claims
 // past budgets.retention.claims are anonymised (BC-33), and a line that goes over budget is told once (BC-34).
-import { all, nowMs, useSetting, type UnitView } from '#kit'
+import { all, moneyInWords, nowMs, useSetting, type UnitView } from '#kit'
 import { accountLabel, discardFiles, holdersOf, notify } from '#modules/core'
 import { budgetLines, getBudget, type Budget } from './budgets'
 import { approversOf, COLUMNS as CLAIM_COLUMNS, ITEM_OWNER, itemsOf, type Claim } from './claims'
-import { formatMoney } from './money'
 import { COLUMNS as REQUEST_COLUMNS, FROM as REQUEST_FROM, type Request } from './requests'
 
 const SECOND = 1000 // not-policy: settings are whole seconds
@@ -41,7 +40,7 @@ export async function chaseApprovers(unit: UnitView): Promise<void> {
     if (!to.length) continue
     await notify(unit, 'budgets.claim-to-approve', {
       to,
-      variables: { person: claim.claimantId ? await accountLabel(claim.claimantId) : '', amount: await formatMoney(claim.totalMinor, claim.currency), number: claim.number ?? '', title: claim.title, link: `/console/budgets/claims/${claim.id}` },
+      variables: { person: claim.claimantId ? await accountLabel(claim.claimantId) : '', amount: await moneyInWords(claim.totalMinor, claim.currency), number: claim.number ?? '', title: claim.title, link: `/console/budgets/claims/${claim.id}` },
       subject: ['budgets.claim', claim.id],
     })
   }
@@ -52,7 +51,7 @@ export async function chaseApprovers(unit: UnitView): Promise<void> {
     if (!to.length) continue
     await notify(unit, 'budgets.request-to-approve', {
       to,
-      variables: { person: request.requestedBy ? await accountLabel(request.requestedBy) : '', amount: await formatMoney(request.amountMinor, request.currency), line: request.lineName, budget: request.budgetName, link: '/console/budgets/approvals' },
+      variables: { person: request.requestedBy ? await accountLabel(request.requestedBy) : '', amount: await moneyInWords(request.amountMinor, request.currency), line: request.lineName, budget: request.budgetName, link: '/console/budgets/approvals' },
       subject: ['budgets.request', request.id],
     })
   }
@@ -87,7 +86,7 @@ export async function checkOverBudget(unit: UnitView, budget: Budget): Promise<v
     if (!to.length) continue
     await notify(unit, 'budgets.over-budget', {
       to,
-      variables: { line: line.name, budget: budget.name, amount: await formatMoney(overMinor, budget.currency), link: `/console/budgets/${budget.id}` },
+      variables: { line: line.name, budget: budget.name, amount: await moneyInWords(overMinor, budget.currency), link: `/console/budgets/${budget.id}` },
       subject: ['budgets.line', line.id],
     })
   }

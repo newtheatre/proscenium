@@ -1,9 +1,8 @@
 // The VAT report (IE-41, S15; I-45, I-46): Finance's (FIN-07), given this module's own figures through
 // finance.vat-figures, and bad debt relief on written-off VAT invoices six months on, until claimed.
 import { z } from 'zod'
-import { all, nowMs, refuse, today, type Actor, type UnitView } from '#kit'
+import { all, moneyInWords, nowMs, refuse, today, type Actor, type UnitView } from '#kit'
 import { postEntries, vatReport as theatreVat, type VatReport as TheatreVat } from '#modules/finance'
-import { formatMoney } from './money'
 
 export interface Relief { invoiceId: string, number: string, name: string, writtenOffMinor: number, vatMinor: number, claimableOn: string }
 export type VatReport = TheatreVat & { relief: Relief[] }
@@ -79,7 +78,7 @@ export async function recordRelief(unit: UnitView, actor: Actor, invoiceId: stri
   const due = (await reliefDue()).find(r => r.invoiceId === invoiceId)
   if (!due) refuse('invoicing.vat.no-relief', 'There is no bad debt relief to claim on that invoice.', { status: 409 }) // not-policy: HTTP status
   if (input.expectedVatMinor !== due!.vatMinor)
-    refuse('invoicing.vat.relief-differs', `The relief shown was ${await formatMoney(input.expectedVatMinor, 'GBP')} but ${await formatMoney(due!.vatMinor, 'GBP')} is due.`, { status: 409, remedy: 'Reload it and check the amount.' }) // not-policy: HTTP status
+    refuse('invoicing.vat.relief-differs', `The relief shown was ${await moneyInWords(input.expectedVatMinor, 'GBP')} but ${await moneyInWords(due!.vatMinor, 'GBP')} is due.`, { status: 409, remedy: 'Reload it and check the amount.' }) // not-policy: HTTP status
   const on = await today()
   const at = nowMs()
   await postEntries(unit, {

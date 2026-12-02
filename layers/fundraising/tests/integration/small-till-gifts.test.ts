@@ -100,6 +100,18 @@ describe('FR-45: small till gifts', () => {
     expect(await gift(later)).toMatchObject({ sds_status: 'none', gift_aid: 'eligible' })
   })
 
+  it('settles a donor with more gifts than one unit holds statements in one update', async () => {
+    const [{ id: fund }] = await rows<{ id: string }>('SELECT id FROM fundraising_funds LIMIT 1')
+    const many = 60 // not-policy: more than a unit's statement limit
+    for (let n = 0; n < many; n++) {
+      await env.DB.prepare(`INSERT INTO fundraising_donations (id, reference, contact_email, amount_minor, currency, fund_id, channel, state, received_on, gift_aid, gift_aid_reason, created_at, updated_at)
+        VALUES (?, ?, 'many@example.org', 500, 'GBP', ?, 'online', 'received', '2026-11-01', 'ineligible', 'no-declaration', ?, ?)`).bind(newId('gdn'), `MANY-${n}`, fund, NOV_29, NOV_29).run()
+    }
+    await declare('many@example.org')
+    await commit(unit => refreshDonor(unit.view(), { accountId: null, email: 'many@example.org' }))
+    expect(await rows("SELECT DISTINCT gift_aid FROM fundraising_donations WHERE contact_email = 'many@example.org'")).toEqual([{ gift_aid: 'eligible' }])
+  })
+
   it('stay with the scheme once claimed there, whatever declaration comes later', async () => {
     const claimed = await till(500, 'claimed@example.org')
     await byCash(claimed)

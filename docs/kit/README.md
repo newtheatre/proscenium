@@ -829,6 +829,12 @@ setup), `core.locale.currency` (GBP), `core.locale.language` (en-GB) and `core.l
 (04:00). Until the time zone is set, scheduled tasks run on UTC and `today()` and `localDate()`
 refuse rather than give a date in the wrong zone.
 
+A server that quotes money in a refusal, an email or a document uses `moneyInWords(minor, currency?)`
+from `#kit` ("£12.50"), or `moneyFormatter(currency?)` for a loop of figures. Both read
+`core.locale.language`, take the theatre's currency when none is given and use that currency's own
+minor digits; never write `Intl.NumberFormat` over `/ 100` by hand. `dayInLanguage(date)` writes a local date the same way ("14 March 2027"). `SECOND` from `#kit` turns a
+duration setting, held in seconds, into milliseconds.
+
 ## The interface
 
 Screens use Nuxt UI v4 components first, on Tailwind CSS v4, as in Mailflare; reach for custom

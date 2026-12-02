@@ -1,8 +1,7 @@
 // Daily (BAR-27): the holder of a staff tab older than bar.tabs.staff-reminder-after is reminded, then
 // once a week until it is paid. The week is in the dedupe key, so a run twice in a day sends once.
-import { all, dayInWords, defineTask, localDate, nowMs, useSetting } from '#kit'
+import { all, dayInWords, defineTask, localDate, moneyInWords, nowMs, useSetting } from '#kit'
 import { notify } from '#modules/core'
-import { say } from '../tabs'
 
 const WEEK = 7 * 86_400_000 // not-policy: part 3's weekly reminder
 
@@ -18,7 +17,7 @@ export default defineTask(async (unit) => {
   const to = await Promise.all(due.map(async t => ({
     accountId: t.holder,
     dedupeKey: `${t.id}:${Math.floor((now - t.opened - after) / WEEK)}`,
-    variables: { total: say(t.total, t.currency), since: dayInWords(await localDate(t.opened)) },
+    variables: { total: await moneyInWords(t.total, t.currency), since: dayInWords(await localDate(t.opened)) },
   })))
   await notify(unit, 'bar.staff-tab-reminder', { to })
 })

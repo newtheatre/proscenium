@@ -9,7 +9,6 @@ const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ recorded: [] }>()
 
 const { t } = useT()
-const { $api } = useNuxtApp()
 const text = useBudgetText()
 const METHOD_OF = { 'bank-transfer': 'bank-transfer', 'parent-body': 'parent-body', 'cash': 'petty-cash', 'cheque': 'cheque' } as const
 const methods = ['bank-transfer', 'cheque', 'theatre-card', 'petty-cash', 'parent-body'] as const
@@ -21,16 +20,10 @@ const { refusal, attempt, today } = useRecordDialog(open, formEl, () => {
 })
 const total = computed(() => props.claims.reduce((sum, c) => sum + c.owedMinor, 0))
 
+const recordPaid = useRecordPayment()
 async function save() {
-  const reference = form.reference.trim() || null
-  const done = await attempt(key => props.outside
-    ? $api('/api/budgets/to-pay/paid-outside', { method: 'POST', headers: { 'idempotency-key': key }, body: { claims: props.claims.map(c => c.id), paidOn: form.paidOn, reference } })
-    : $api('/api/payments/disbursements', {
-        method: 'POST',
-        headers: { 'idempotency-key': key },
-        body: { owner: 'budgets', parts: props.claims.map(c => ({ record: c.id, amountMinor: c.owedMinor })), method: form.method, paidOn: form.paidOn, reference },
-      }))
-  if (done) emit('recorded')
+  const how = { outside: !!props.outside, method: form.method, paidOn: form.paidOn, reference: form.reference.trim() || null }
+  if (await attempt(key => recordPaid(props.claims, how, key))) emit('recorded')
 }
 </script>
 

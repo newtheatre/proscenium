@@ -1,8 +1,7 @@
 // The company's side of a funding award (BC-39): Companies says who acts for a company through
 // budgets.award-company, and those contacts are told of an offer. Off, or Companies off: nobody.
-import { usePoint, type UnitView } from '#kit'
+import { dayInLanguage, moneyInWords, usePoint, type UnitView } from '#kit'
 import { notify } from '#modules/core'
-import { formatDay, formatMoney } from './money'
 import type { AwardCompany } from './points/award-company'
 
 const answerer = async (): Promise<AwardCompany | undefined> => (await usePoint<AwardCompany>('budgets.award-company'))[0]?.value
@@ -19,7 +18,7 @@ export async function tellContacts(unit: UnitView, award: { id: string, companyI
   if (!to.length) return
   await notify(unit, 'budgets.award-offered', {
     to,
-    variables: { company: award.companyName ?? ' ', title: award.title, amount: await formatMoney(award.amountMinor, award.currency), respond: await formatDay(respondBy), link: `/account/funding/${award.id}` },
+    variables: { company: award.companyName ?? ' ', title: award.title, amount: await moneyInWords(award.amountMinor, award.currency), respond: await dayInLanguage(respondBy), link: `/account/funding/${award.id}` },
     subject: ['budgets.award', award.id],
     ...(dedupeKey ? { dedupeKey } : {}),
   })

@@ -2,9 +2,8 @@
 // same total. One for a fund is then banked (collection-bank.ts); one for another charity is only handed
 // over, never banked, posted, counted in totals or claimed.
 import { z } from 'zod'
-import { all, first, newId, nowMs, refuse, today, useSetting, type Actor, type UnitView } from '#kit'
+import { all, first, moneyInWords, newId, nowMs, refuse, today, useSetting, type Actor, type UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
-import { amountWords } from './words'
 
 export const collectionFields = z.object({
   fundId: z.string().min(1).nullable().default(null),
@@ -103,7 +102,7 @@ export async function checkCollection(unit: UnitView, actor: Actor, c: Collectio
   if (c.state !== 'counted') refuse('fundraising.collection.checked', 'This collection has already been checked.', { status: 409 })
   if (c.countedBy === actor.accountId) refuse('fundraising.collection.same-counter', 'Someone other than the first counter must check the count.', { status: 403 })
   if (countedMinor !== c.totalMinor) {
-    const [recorded, counted] = [await amountWords(c.totalMinor, c.currency), await amountWords(countedMinor, c.currency)]
+    const [recorded, counted] = [await moneyInWords(c.totalMinor, c.currency), await moneyInWords(countedMinor, c.currency)]
     refuse('fundraising.collection.counts-differ', `The first count was ${recorded} and yours is ${counted}. Count it again together.`, {
       status: 409, detail: { recorded, counted }, fields: { countedMinor: 'fundraising.collection.counts-differ' },
     })
