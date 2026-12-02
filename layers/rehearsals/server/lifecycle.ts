@@ -1,5 +1,5 @@
 // The team and the production moving on (rules U3 and L1): someone leaving drops off calls from
-// their leaving date; a cancelled or withdrawn production cancels its future calls and rooms.
+// their leaving date; a cancelled or withdrawn production cancels its future calls and deletes its drafts, with their rooms.
 import { sql } from 'drizzle-orm'
 import { all, first, nowMs, type UnitView } from '#kit'
 import { inAccountScope } from '#kit/accounts'
@@ -53,7 +53,7 @@ async function toldOf(callIds: string[]): Promise<Map<string, string[]>> {
   return out
 }
 
-/** L1: every call not yet started is cancelled in one set, its room given up, and each person told once. */
+/** L1: every published call not yet started is cancelled in one set and each person told once; drafts go (V3). Rooms are given up. */
 export async function closeProduction(unit: UnitView, productionId: string): Promise<void> {
   const at = nowMs()
   const calls = await all<{ id: string, schedule_id: string, state: string, kind_slug: string }>(
@@ -63,7 +63,11 @@ export async function closeProduction(unit: UnitView, productionId: string): Pro
   const published = calls.filter(c => c.state === 'published')
   const told = await toldOf(published.map(c => c.id))
   unit.add(sql`UPDATE rehearsals_calls SET state = 'cancelled', cancel_note = ${PRODUCTION_CANCELLED}, cancelled_at = ${at}, version = version + 1, updated_at = ${at}
-    WHERE state IN ('draft', 'published') AND starts_at > ${at} AND id IN (SELECT value FROM json_each(${ids(calls.map(c => c.id))}))`)
+    WHERE state = 'published' AND starts_at > ${at} AND id IN (SELECT value FROM json_each(${ids(published.map(c => c.id))}))`)
+  const drafts = sql`SELECT id FROM rehearsals_calls WHERE state = 'draft' AND id IN (SELECT value FROM json_each(${ids(calls.filter(c => c.state === 'draft').map(c => c.id))}))`
+  unit.add(sql`DELETE FROM rehearsals_call_units WHERE call_id IN (${drafts})`)
+  unit.add(sql`DELETE FROM rehearsals_call_people WHERE call_id IN (${drafts})`)
+  unit.add(sql`DELETE FROM rehearsals_calls WHERE id IN (${drafts})`)
   for (const c of calls) await giveUpRoom(unit, c.id, null)
   const standing = new Set((await all<{ slug: string }>(`SELECT DISTINCT t.slug FROM rehearsals_calls c JOIN core_terms t ON t.id = c.kind_term_id
     WHERE c.production_id = ? AND (c.state = 'done' OR (c.state = 'published' AND c.starts_at <= ?))`, productionId, at)).map(r => r.slug))
@@ -77,5 +81,5 @@ export async function closeProduction(unit: UnitView, productionId: string): Pro
       subject: ['rehearsals.schedule', calls[0]!.schedule_id],
     })
   }
-  unit.audit({ action: 'update', record: ['rehearsals.schedule', calls[0]!.schedule_id], detail: { productionClosed: true, calls: calls.length } })
+  unit.audit({ action: 'update', record: ['rehearsals.schedule', calls[0]!.schedule_id], detail: { productionClosed: true, cancelled: published.length, drafts: calls.length - published.length } })
 }

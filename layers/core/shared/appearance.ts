@@ -23,3 +23,9 @@ export function modeToApply(input: { start: unknown, mayChoose: boolean, stored:
   if (input.chosen && input.mayChoose) return undefined
   return input.stored === start ? undefined : start
 }
+
+/** The mode live screens are forced into, or undefined to keep the person's own choice. */
+export function liveMode(input: { chosen: boolean, liveDark: unknown }): 'dark' | 'light' | undefined {
+  if (input.chosen) return undefined
+  return input.liveDark === false ? 'light' : 'dark'
+}
