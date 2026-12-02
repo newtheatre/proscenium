@@ -18,3 +18,11 @@ What was built differs from, or adds to, the parts above in the ways listed here
 - **The contribution.** `core.on-shift-bar` from `server/contributions/core.on-shift-bar/on-shift.ts` reads the same `onShift()` as the `front-of-house.on-shift` fact, so the bar shows exactly while the fact holds: "You're on shift: {duty} for {title}, called for {call}" (call time in the theatre's zone), with "Open Tonight" to `/live/front-of-house/<performance>`, until just after the window closes.
 - **Core's part.** The viewer description carries the first contribution's bar as `onShift`; `OnShiftBar` draws it above the header in the public and members' layouts and asks for the viewer again when `until` passes, so the bar and Tonight in the account menu go together. Sign-in with no page to return to lands on that address.
 - **Tests.** `tests/integration/on-shift-bar.test.ts`: absent one minute before the window, present inside it, absent one minute after, each agreeing with the fact; absent for someone with standing abilities and no shift, and for a visitor.
+
+## A reinstated performance (review ruling A, 1 December 2026)
+
+- **Shifts come back as drafts.** The listener `reinstate-shifts` on `core.performance.scheduled` with `reinstated: true` sets the performance's shifts that were cancelled with it (`cancelled_reason` empty) back to `draft` with no places taken, in one statement. A shift a manager cancelled with a reason stays cancelled. Before this, a reinstated performance could never be staffed for those duties: the unique index on performance and duty still held the cancelled shift.
+
+## The volunteer hours export (FH-34, 1 December 2026)
+
+- **Written by the kit.** `hoursCsv` writes through the kit's `csvFile`: CRLF line ends, and a name a spreadsheet would run as a formula is written as text.

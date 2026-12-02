@@ -4,6 +4,7 @@
 import { z } from 'zod'
 import { ability, defineAbilities, defineModule, defineRecords, defineSettingRules, defineSettings, event, point, setting } from '#kit'
 import { tables } from './server/db/schema'
+import { TAX_CODE } from './shared/tax'
 
 const change = 'finance.settings.manage'
 const KEY = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/
@@ -25,7 +26,7 @@ export default defineModule({
     // Standard accounting counts VAT when it is invoiced; cash accounting when it is paid (I-46).
     'tax.scheme': setting.choice({ default: 'standard', options: ['standard', 'cash'], change, audience: 'staff', onChange: 'confirm' }),
     // The code a bar product or ticket type sells at when it names none (FIN-07). Read only while registered.
-    'tax.default-code': setting.custom({ schema: z.string().regex(/^[a-z][a-z0-9-]{0,31}$/), default: 'standard', change, audience: 'staff', onChange: 'confirm' }),
+    'tax.default-code': setting.custom({ schema: z.string().regex(TAX_CODE), default: 'standard', change, audience: 'staff', onChange: 'confirm' }),
   }),
   // A theatre registers for VAT with its number (F-A2).
   settingRules: defineSettingRules('finance', [{ id: 'tax-number-needed', check: s => s['tax.registered'] !== true || typeof s['tax.number'] === 'string' }]),
@@ -113,6 +114,7 @@ export default defineModule({
       ],
     }],
     'core.health-check': [{ id: 'finance.unsealed-postings', file: 'unsealed-postings' }],
+    'core.setup-step': [{ id: 'finance.year-and-vat', file: 'year-and-vat' }],
     // The console's Money group (Box office specification, part 5), beside Payments' screens.
     'core.navigation': [
       { id: 'finance.ledger', menu: 'console', group: 'money', section: 'everyday', to: '/console/finance/ledger', icon: 'i-lucide-book-open', ability: 'finance.ledger.view', order: 50 },

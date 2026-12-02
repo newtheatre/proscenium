@@ -1,12 +1,13 @@
 <!-- Bar tabs in the till's bar panel (BAR-24, BAR-25): the tabs open at this outlet, each with what it
      owes. With drinks in the sale, "Add to tab" instead of taking payment, and a tab can be opened under
      a name and charged at once; with none, "Settle", which puts the tab on the till's receipt to pay
-     whole. Shown while tabs are on, to anyone who may sell here; adding and opening need bar.tab.open. -->
+     whole. Shown while tabs are on, to anyone who may sell here; adding and opening need bar.tab.open.
+     With tabs switched off, shown to settle the tabs still open while the sale is empty (ruling 15). -->
 <script setup lang="ts">
 import { openTabInput } from '../../server/input'
 import type { TillTab as Tab } from './BarTabRow.vue'
 
-interface Tabs { enabled: boolean, mayOpen: boolean, mayPick: boolean, tabs: Tab[] }
+interface Tabs { enabled: boolean, settleOnly: boolean, mayOpen: boolean, mayPick: boolean, tabs: Tab[] }
 
 const props = defineProps<{ outletId: string, basket: Record<string, unknown> | null, totalMinor: number, locked: boolean, needsAge: boolean, large?: boolean }>()
 const emit = defineEmits<{
@@ -48,8 +49,8 @@ watch(open, (v) => {
   if (v) void load()
 })
 
-const shown = computed(() => !!data.value?.enabled)
 const adding = computed(() => !!props.basket && props.totalMinor > 0)
+const shown = computed(() => !!data.value?.enabled || (!!data.value?.settleOnly && !adding.value))
 
 async function charge(tab: { id: string, name: string | null }) {
   if (props.needsAge) {
@@ -86,13 +87,27 @@ function settle(tab: Tab) {
   open.value = false
   emit('settle', { id: tab.id, kind: tab.kind, name: tab.name, totalMinor: tab.totalMinor })
 }
+// "Open and add" is one request, so a refused charge opens no tab (ruling 16).
 const openTab = () => run(async () => {
+  if (adding.value && props.needsAge) {
+    open.value = false
+    return emit('askAge')
+  }
   const typed = name.value.trim()
-  const made = await $api<{ id: string }>('/api/bar/tabs', { method: 'POST', body: { outletId: props.outletId, name: typed, email: typedEmail() } })
+  const made = await $api<{ id: string, totalMinor?: number }>('/api/bar/tabs', { method: 'POST', body: { outletId: props.outletId, name: typed, email: typedEmail(), ...(adding.value ? { basket: props.basket } : {}) } })
   name.value = ''
   email.value = ''
-  if (adding.value) return await charge({ id: made.id, name: typed })
+  if (made.totalMinor !== undefined) {
+    toast.add({ title: t('bar.tabs.added', { name: typed, total: money(made.totalMinor) }), color: 'success', icon: 'i-lucide-notebook-pen' })
+    open.value = false
+    return emit('charged')
+  }
   toast.add({ title: t('bar.tabs.opened', { name: typed }), color: 'success', icon: 'i-lucide-notebook-pen' })
+  await load()
+})
+const closeEmpty = (tab: Tab) => run(async () => {
+  await $api(`/api/bar/tabs/${tab.id}/close`, { method: 'POST', body: {} })
+  toast.add({ title: t('bar.tabs.closed', { name: tab.name ?? '' }), color: 'success', icon: 'i-lucide-notebook-pen' })
   await load()
 })
 </script>
@@ -111,7 +126,7 @@ const openTab = () => run(async () => {
   <UModal
     v-model:open="open"
     :title="t('bar.tabs.title')"
-    :description="adding ? t('bar.tabs.add-help', { total: money(totalMinor) }) : t('bar.tabs.browse-help')"
+    :description="data?.settleOnly ? t('bar.tabs.settle-only-help') : adding ? t('bar.tabs.add-help', { total: money(totalMinor) }) : t('bar.tabs.browse-help')"
   >
     <template #body>
       <div class="space-y-4">
@@ -137,6 +152,7 @@ const openTab = () => run(async () => {
             :large="large"
             @add="chargeTo"
             @settle="settle"
+            @close="closeEmpty"
           />
         </ul>
         <UForm

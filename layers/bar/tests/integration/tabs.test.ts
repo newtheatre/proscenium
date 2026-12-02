@@ -75,10 +75,10 @@ beforeAll(async () => {
 
 describe('floating bar tabs', () => {
   it('are offered only once switched on, and only to someone who may open them', async () => {
-    expect((await send('GET', `/api/bar/tabs?outlet=${s.outlet}`)).body).toEqual({ enabled: false, mayOpen: false, mayPick: false, tabs: [] })
+    expect((await send('GET', `/api/bar/tabs?outlet=${s.outlet}`)).body).toEqual({ enabled: false, settleOnly: false, mayOpen: false, mayPick: false, tabs: [] })
     expect((await open('Priya')).body.code).toBe('bar.tabs.off')
     await commit(unit => changeSetting(unit.view(), 'bar.tabs.enabled', true, { reason: 'test' }))
-    expect((await send('GET', `/api/bar/tabs?outlet=${s.outlet}`, undefined, plain)).body).toEqual({ enabled: true, mayOpen: false, mayPick: false, tabs: [] })
+    expect((await send('GET', `/api/bar/tabs?outlet=${s.outlet}`, undefined, plain)).body).toEqual({ enabled: true, settleOnly: false, mayOpen: false, mayPick: false, tabs: [] })
     expect((await open('Priya', s.outlet, plain)).status).toBe(403)
   })
 
@@ -155,5 +155,21 @@ describe('bar tab guards (T-D10)', () => {
     const onTab = (await rows<{ id: string }>('SELECT id FROM bar_sales WHERE tab_id = ?', id))[0]!.id
     await expect(env.DB.prepare('UPDATE bar_sales SET tab_id = NULL WHERE id = ?').bind(onTab).run()).rejects.toThrow(/charged once/)
     await expect(env.DB.prepare("UPDATE bar_sales SET intent_id = 'pay_x' WHERE id = ?").bind(onTab).run()).rejects.toThrow(/paid by the tab/)
+  })
+})
+
+describe('switching bar tabs off (ruling 15)', () => {
+  it('keeps a settle-only sheet while tabs are open, and opens and charges no more', async () => {
+    const left = (await open('Late Lee')).body.id as string
+    await commit(unit => changeSetting(unit.view(), 'bar.tabs.enabled', false, { reason: 'test' }))
+    try {
+      const listed = (await send('GET', `/api/bar/tabs?outlet=${s.outlet}`)).body
+      expect(listed).toMatchObject({ enabled: false, settleOnly: true, mayOpen: false, mayPick: false })
+      expect(listed.tabs.map((t: { id: string }) => t.id)).toContain(left)
+      expect((await open('Later Lou')).body.code).toBe('bar.tabs.off')
+    }
+    finally {
+      await commit(unit => changeSetting(unit.view(), 'bar.tabs.enabled', true, { reason: 'test' }))
+    }
   })
 })

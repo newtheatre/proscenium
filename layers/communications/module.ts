@@ -91,6 +91,8 @@ export default defineModule({
       { id: 'communications.production-messages', record: 'core.production', ability: 'communications.campaign.read', component: 'CommunicationsProductionMessagesTab', order: 70 },
       { id: 'communications.performance-messages', record: 'core.performance', ability: 'communications.campaign.read', component: 'CommunicationsPerformanceMessagesTab', order: 70 },
     ],
+    // Setting up Communications (part 5): a mailing list and its consent wording, not required.
+    'core.setup-step': [{ id: 'communications.mailing-list', file: 'mailing-list' }],
     'core.quick-action': [{ id: 'communications.new-notice', to: '/console/communications/notices?new=1', icon: 'i-lucide-megaphone', ability: 'communications.notice.send', keywords: 'communications.quick-actions.new-notice.keywords', order: 40 }],
     // Notices scheduled or going out, on the console home of whoever may read them.
     'core.home-card': [{ id: 'communications.going-out', home: 'console', ability: 'communications.campaign.read', component: 'CommunicationsGoingOutCard', urgency: 'info', count: 'communications.going-out' }],
@@ -170,6 +172,20 @@ export default defineModule({
           'en-GB': {
             subject: 'You are already on {{ list }}',
             body: 'Someone asked for **{{ list }}** from {{ theatre }} to be sent to this address. It already is, so nothing has changed.\n\n[Manage what you get]({{ manage }})',
+          },
+        },
+      }, {
+      // A sign-up joined at once because double opt-in is off: told so, with the manage link it would otherwise never get.
+        id: 'communications.subscription.joined',
+        category: 'transactional' as const,
+        side: 'audience' as const,
+        channels: ['email' as const],
+        lane: 'prompt' as const,
+        variables: { list: 'text' as const, manage: 'sealed' as const },
+        wording: {
+          'en-GB': {
+            subject: 'You are on {{ list }}',
+            body: 'Someone, we hope you, asked for **{{ list }}** from {{ theatre }} to be sent to this address, so it will be from now on.\n\nIf it was not you, or you change your mind, you can leave at any time.\n\n[Manage what you get]({{ manage }})',
           },
         },
       }, {

@@ -1,7 +1,7 @@
 // Brings in bookings from another system, for a theatre moving here part-way through a season. With
 // dryRun nothing is written: the answer says what each booking would do. Otherwise the bookings are
 // queued as bulk jobs, each job checking its bookings again before it writes, and the answer says how
-// many were queued. Importing the same file again is safe: a booking already here is left alone.
+// many were queued. Importing the same file again is safe: a booking or pass already here is left alone.
 import { z } from 'zod'
 import { defineRoute, newId, refuse } from '#kit'
 import { BOOKINGS_PER_JOB, MOST_BOOKINGS, bookingSchema, checkBookings, comingPasses, importPasses, importPassSchema } from '../../../importing'
@@ -18,8 +18,8 @@ export default defineRoute({
     dryRun: z.boolean().default(false),
   }).refine(v => v.bookings.length + v.passes.length > 0, 'The file holds nothing.'),
 }, async (_event, { input, unit }) => {
-  // The passes are issued in this request's own batch, so they are here before any job writes a booking.
-  const passes = await importPasses(unit.view(), input.passes, input.dryRun)
+  // Each pass is issued in a unit of its own before the jobs are queued, so it is here before any job writes a booking.
+  const passes = await importPasses(input.passes, input.dryRun)
   const verdicts = await checkBookings(input.bookings, await comingPasses(passes))
   const count = (result: string) => verdicts.filter(v => v.result === result).length
   const issued = passes.filter(p => p.result === 'issue').length

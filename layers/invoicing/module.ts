@@ -118,6 +118,8 @@ export default defineModule({
     'invoicing.send-reminders': task({ every: '1h' }),
     // Each scheduled export whose slot has come, once its range may go (IE-30, E-12).
     'invoicing.send-export-schedules': task({ every: '1h' }),
+    // Issued invoices and bills past invoicing.records.keep-for lose their party's details (part 2, Erasure).
+    'invoicing.sweep-records': task({ dailyAt: '04:20' }),
   },
 
   contributes: {
@@ -138,6 +140,8 @@ export default defineModule({
     'core.health-check': [{ id: 'invoicing.ledger-agrees', file: 'ledger-agrees' }, { id: 'invoicing.unmapped-accounts', file: 'unmapped-accounts' }],
     // Figures for Reports (spec 05): owed and overdue as a level, invoiced net of VAT as a sum.
     'core.measure': ['outstanding', 'overdue', 'invoiced'].map(file => ({ id: `invoicing.${file}`, file })),
+    // A person party's row and invoices follow the account on merge (part 2).
+    'core.merge-handler': [{ id: 'invoicing.parties', file: 'parties' }],
     // A person's draft invoices go when they are erased (spec 05).
     'core.erasure-handler': [{ id: 'invoicing', file: 'invoicing' }],
     // The command palette's searches (spec 05).

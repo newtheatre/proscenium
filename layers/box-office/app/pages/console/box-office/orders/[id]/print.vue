@@ -106,7 +106,7 @@ watch(unpaid, async (is) => {
             <li
               v-for="(ticket, i) in d.tickets"
               :key="ticket.lineId"
-              class="flex break-inside-avoid flex-col gap-3 rounded-lg border border-s-4 border-default border-s-primary p-4 [print-color-adjust:exact] sm:flex-row print:mb-4 print:rounded-none print:border-black print:border-s-primary"
+              class="flex break-inside-avoid flex-col gap-3 rounded-lg border border-default p-4 sm:flex-row print:mb-4 print:rounded-none print:border-black"
             >
               <div class="min-w-0 flex-1 space-y-1">
                 <BrandMark

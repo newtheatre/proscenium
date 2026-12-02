@@ -4,9 +4,10 @@
 // starts it for a holder and never for anyone else; the fact gives the holder a standing; and the
 // holder of an old unpaid tab is reminded once, then weekly.
 import { env } from 'cloudflare:test'
-import { beforeAll, describe, expect, it } from 'vitest'
-import { changeSetting, createUnit, fact, newId, setClock, type Actor } from '#kit'
-import { call, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { changeSetting, createUnit, fact, newId, setAccessProvider, setClock, type Actor } from '#kit'
+import { call, inContext, person, rows, server, setModule, testAccess } from '../../../../tests/integration/helpers'
+import { kitGrantsOf } from '../../../core/server/identity/grants'
 import myTabGet from '../../server/api/bar/my-tab/index.get'
 import menuGet from '../../server/api/bar/my-tab/menu.get'
 import selfPost from '../../server/api/bar/my-tab/charge.post'
@@ -14,6 +15,7 @@ import staffGet from '../../server/api/bar/tabs/staff/index.get'
 import staffPost from '../../server/api/bar/tabs/staff/index.post'
 import chargePost from '../../server/api/bar/tabs/[id]/charge.post'
 import remind from '../../server/tasks/remind-staff-tabs'
+import owedCount from '../../server/contributions/core.count/my-tab-owed'
 import standardListener from '../../server/listeners/standard-price-list'
 import { addCategory, addOutlet, addProduct } from '../../server/catalogue'
 
@@ -62,6 +64,8 @@ const staffTab = async () => (await rows<{ id: string, state: string, total_mino
 
 beforeAll(async () => {
   setClock(NOW)
+  // Whether someone still holds bar.tab.hold is read from their roles, as in the running site.
+  setAccessProvider({ ...testAccess, grants: async actor => actor.grants?.length ? actor.grants : actor.accountId ? await kitGrantsOf(actor.accountId) : [] })
   for (const id of ['finance', 'payments', 'bar']) await setModule(id, true)
   await commit(async unit => standardListener({ payload: { moduleId: 'bar' } } as any, unit.view()))
   await commit(async (unit) => {
@@ -77,6 +81,8 @@ beforeAll(async () => {
   holder = await account('Sam Holder', ['bar.tab.hold'])
   other = await account('Ola Other', ['bar.sale.view'])
 })
+
+afterAll(() => setAccessProvider(testAccess))
 
 describe('my bar tab (T-I34)', () => {
   it('offers the self-service outlets and leaves out drinks that need an age check', async () => {
@@ -132,6 +138,30 @@ describe('staff tabs at the till (T-I34)', () => {
   it('give the holder a standing through bar.tab-holder, and no one else', async () => {
     expect(await inContext(() => fact('bar.tab-holder', person([], { accountId: holder.accountId })))).toBeTruthy()
     expect(await inContext(() => fact('bar.tab-holder', person([], { accountId: other.accountId })))).toBeFalsy()
+  })
+})
+
+describe('a holder whose bar.tab.hold has ended (ruling 17)', () => {
+  it('still sees what they owe, with no self-service, and nothing more goes on the tab', async () => {
+    const id = newId('acc')
+    await env.DB.prepare("INSERT INTO core_accounts (id, name, origin, created_at, first_signed_in_at) VALUES (?, 'Lee Leaver', 'invite', ?, ?)").bind(id, NOW, NOW).run()
+    const roleId = newId('rol')
+    await env.DB.prepare("INSERT INTO core_roles (id, key, name, fixed, opens_members_area, needs_managed_identity, expiry_rule, created_at) VALUES (?, ?, 'Year role', 0, 0, 0, 'none', ?)").bind(roleId, `role-${roleId.slice(-10)}`, NOW).run()
+    await env.DB.prepare("INSERT INTO core_role_abilities (role_id, ability) VALUES (?, 'bar.tab.hold')").bind(roleId).run()
+    await env.DB.prepare("INSERT INTO core_grants (id, account_id, role_id, scope, starts_at, expires_at, granted_by, granted_at) VALUES (?, ?, ?, 'site', ?, ?, 'acc_testgranter', ?)").bind(newId('gra'), id, roleId, NOW - 1000, NOW + DAY, NOW - 1000).run()
+    const tabId = (await send('POST', '/api/bar/tabs/staff', { accountId: id }, seller)).body.id as string
+    expect((await send('POST', `/api/bar/tabs/${tabId}/charge`, basket(s.kiosk, [[s.crisps, 1]], 150), seller)).status).toBe(200)
+
+    setClock(NOW + 2 * DAY)
+    const leaver = person([], { accountId: id, reassertedAt: NOW + 2 * DAY })
+    const mine = await send('GET', '/api/bar/my-tab', undefined, leaver)
+    expect(mine.status, JSON.stringify(mine.body)).toBe(200)
+    expect(mine.body).toMatchObject({ tab: { id: tabId, totalMinor: 150 }, outlets: [] })
+    expect(await inContext(() => owedCount.value(leaver))).toBe(1) // My bar tab stays in their menu
+    expect(await inContext(() => owedCount.value(holder))).toBe(0)
+    expect((await send('POST', `/api/bar/tabs/${tabId}/charge`, basket(s.kiosk, [[s.crisps, 1]], 150), seller)).body.code).toBe('bar.tab.holder-lost')
+    expect((await send('POST', '/api/bar/tabs/staff', { accountId: id }, seller)).body.code).toBe('bar.tab.not-holder')
+    setClock(NOW)
   })
 })
 

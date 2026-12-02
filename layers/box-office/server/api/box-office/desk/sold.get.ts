@@ -2,7 +2,7 @@
 // bookings it made or paid for, with their references and tickets.
 import { z } from 'zod'
 import { defineRoute } from '#kit'
-import { deskSold } from '../../../desk'
+import { deskSold } from '../../../desk-receipts'
 import { keepReached, performancesReached } from '../../../reach'
 
 export default defineRoute({

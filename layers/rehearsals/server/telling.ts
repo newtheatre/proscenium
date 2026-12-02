@@ -4,11 +4,10 @@ import { sql } from 'drizzle-orm'
 import { all, first, nowMs, useDb, useSetting, type UnitView } from '#kit'
 import { notify } from '#modules/core'
 import { callWords, clockWords, type CallWords } from './words'
+import { ids } from './common'
 
 export interface Person { accountId: string, fromAt: number | null, untilAt: number | null }
 interface CallText { words: CallWords, order: string }
-
-const ids = (list: string[]) => JSON.stringify(list)
 
 /** Each call's words and running order, for the messages about it. */
 export async function callTexts(callIds: string[]): Promise<Map<string, CallText>> {
@@ -42,7 +41,8 @@ async function tellAbout(unit: UnitView, type: 'rehearsals.call.yours' | 'rehear
   const named = sql`account_id IN (SELECT value FROM json_each(${ids(people.map(p => p.accountId))}))` // exact-account: ids read from these rows
   // M1: a change shows as changed until it is seen again; a "cannot come" stands.
   const unseen = type === 'rehearsals.call.changed' ? sql`, response = CASE WHEN response = 'seen' THEN 'none' ELSE response END` : sql``
-  unit.add(sql`UPDATE rehearsals_call_people SET told_version = ${version}${unseen}, updated_at = ${nowMs()} WHERE call_id = ${callId} AND told_version < ${version} AND ${named}`)
+  const first = sql`first_told_version = CASE WHEN told_version < 0 THEN ${version} ELSE first_told_version END`
+  unit.add(sql`UPDATE rehearsals_call_people SET ${first}, told_version = ${version}${unseen}, updated_at = ${nowMs()} WHERE call_id = ${callId} AND told_version < ${version} AND ${named}`)
 }
 
 async function peopleOf(callId: string, where = sql``): Promise<(Person & { toldVersion: number })[]> {
@@ -56,9 +56,9 @@ export async function tellPublished(unit: UnitView, callId: string, version: num
   await tellAbout(unit, 'rehearsals.call.yours', { callId, people: await peopleOf(callId), version })
 }
 
-/** A cancelled call tells everyone called to it, with the manager's note. */
+/** A cancelled call tells everyone called to it who had been told of it, with the manager's note. */
 export async function tellCancelled(unit: UnitView, callId: string, note: string): Promise<void> {
-  const people = await peopleOf(callId)
+  const people = await peopleOf(callId, sql`AND told_version >= 0`)
   if (!people.length) return
   const { words } = (await callTexts([callId])).get(callId)!
   await notify(unit, 'rehearsals.call.cancelled', { to: people.map(p => p.accountId), variables: { ...about(callId, words), note }, dedupeKey: `cancelled:${callId}`, subject: ['rehearsals.call', callId] })

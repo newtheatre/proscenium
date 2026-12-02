@@ -271,10 +271,7 @@ export default defineModule({
       { id: 'membership.verification-list', file: 'verification-list' },
     ],
     // Setting up membership (MEM-45): the first scheme is required; a list only for a scheme that checks one.
-    'core.setup-step': [
-      { id: 'membership.first-scheme', required: true, to: '/admin/modules/membership/schemes', order: 40 },
-      { id: 'membership.verification-list', required: false, to: '/admin/modules/membership/lists', order: 41 },
-    ],
+    'core.setup-step': [{ id: 'membership.first-scheme', file: 'first-scheme' }, { id: 'membership.verification-list', file: 'verification-list' }],
     // Applications waiting on staff: beside the Members entry, and as a card on the console home.
     // ::membership-schemes in a theatre's own "Join us" page (MEM-10).
     'core.public-component': [

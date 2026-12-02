@@ -261,7 +261,7 @@ Photos of the damage go in slot `inventory.fault-photo`, owned by the fault, and
 | Column | Type | Constraints | Class | On erasure | Notes |
 | --- | --- | --- | --- | --- | --- |
 | `id` | id | primary key | internal | keep |  |
-| `item_id` | ref `inventory_items` | not null, restrict; at most one open disposal per item | internal | keep |  |
+| `item_id` | ref `inventory_items` | not null, restrict; at most one open disposal per item for each method (a lead proposes only when none is open) | internal | keep |  |
 | `quantity` | integer | not null, default 1; for a counted item, up to its quantity | internal | keep | Part of a counted item may go |
 | `state` | text | not null, default `proposed`, one of `proposed`, `approved`, `declined`, `done` | internal | keep |  |
 | `method` | text | not null, one of `sold`, `donated`, `recycled`, `scrapped`, `lost`, `stolen`, `returned-to-owner` | internal | keep | `returned-to-owner` only for hired-in or borrowed-in items |

@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { all, first, newId, nowMs, refuse, today, useSetting, type Actor, type UnitView } from '#kit'
 import { financeYearOf } from '#modules/finance'
 import { adjustments, gather, type ClaimLine, type Eligible, type Refunded } from './claim-lines'
+import { pastDeadline } from './claim-deadline'
 import { giftAidOn } from './gift-aid'
 import { FIGURE_COLUMNS, figureValues, refuseIfChanged, smallDonationsFor, type SmallFigures } from './small-donations'
 
@@ -52,7 +53,8 @@ async function eligibleUpTo(claimId: string, upTo: string): Promise<Eligible[]> 
         AND NOT EXISTS (SELECT 1 FROM fundraising_claim_lines l WHERE l.donation_id = d.id AND l.kind = 'claim' AND l.claim_id <> ?)
       ORDER BY d.received_on, d.id`, upTo, claimId)
   const periods = await periodsOf(gifts.map(g => g.receivedOn))
-  return gifts.map(g => ({ ...g, period: periods.get(g.receivedOn)! }))
+  const expired = new Set(await pastDeadline(gifts.map(g => g.receivedOn)))
+  return gifts.filter(g => !expired.has(g.receivedOn)).map(g => ({ ...g, period: periods.get(g.receivedOn)! }))
 }
 
 // FR-28: claimed gifts refunded since, not yet adjusted by another claim.

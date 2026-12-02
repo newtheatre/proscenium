@@ -15,6 +15,11 @@ ticket bought online is a cash sale: the money and the supply happen together, s
 day it was paid, which is the posting's `occurred_at`. That is true on both schemes, so the ledger's
 date is right for them under standard and cash accounting alike.
 
+**Which entries are sales and which are purchases.** A coded entry on an income or liability account
+is a sale (ticket money is credited to Box office's deferred ticket income, a liability, with its code),
+and one on an expense or asset account is a purchase. A code whose "Goes on the VAT return" is off
+(`in_scope`, false for `none` and `outside`) has no row on either side.
+
 **Modules with their own tax point give their own figures.** An invoice's tax point is its time of
 supply (`supplied_on`, else the day it was issued), which can be days before or after its posting;
 under cash accounting it is each payment, in proportion to the money. The ledger cannot know either.
@@ -32,8 +37,10 @@ therefore exactly the movement on the two accounts for the modules read from the
 contributors' own figures.
 
 **The range** opens on the last closed accounting period, else this month so far, and may be any days
-(a VAT quarter need not match the periods). Days are the theatre's own (`rangeOf`). A range whose last
-day is before its first is refused (`finance.vat.backwards`).
+(a VAT quarter need not match the periods). Days are the theatre's own (`rangeOf`). A range of whole
+periods reads the ledger by the period each posting was filed in (`ledgerRangeOf`), so a posting dated
+into a period already closed counts once, in the return for the period it was filed in. A range whose
+last day is before its first is refused (`finance.vat.backwards`).
 
 ## What Invoices keeps
 
@@ -47,5 +54,6 @@ it, built on Finance's. The CSV is Finance's alone.
 ## Tests
 
 `layers/finance/tests/integration/vat-report.test.ts` (ledger figures, a refund, uncoded VAT, cash
-accounting, a backwards range, the CSV and who may see it) and Invoices' `credits.test.ts` (Finance's
+accounting, a sale on a liability and a purchase on an asset, a code not on the return, a backwards
+range, the CSV and who may see it) and Invoices' `credits.test.ts` (Finance's
 return says the same as Invoices' figures, with Invoices giving its own).

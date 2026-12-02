@@ -192,6 +192,8 @@ hand-built bordered list, no native date or time input, no date formatted by han
 - `'en-GB'` named in an `Intl` call or `locale="en-GB"` in a page or component: use `useDates()` or
   `useMoneyText()`, which follow `core.locale.language`;
 - `uqr` imported outside `QrCode`;
+- a coloured accent bar down the side of a card (a thick `border-s-*` or `border-l-*` in a colour): draw a
+  plain bordered card and say what matters in words or a badge;
 - `useSeoMeta` with a title in English rather than through `t()`;
 - an `EmptyState` whose `actions` slot is one plain button (label, icon, `to`, a click): pass `action`;
 - a `USeparator` followed by a heading: use `FieldGroup`;
@@ -216,7 +218,13 @@ app's words, and says what the server would say for the same value.
   message, and the server's, land on it.
 - **Show what the server refuses beside the field.** On a failed save,
   `form.value?.setErrors(fieldErrors(refusal))` (`useRefusal()`); `RefusalNotice` keeps the summary.
-  `PageForm` does all of this itself.
+  `PageForm` does all of this itself. A field's problem is a catalogue key or a sentence; anything
+  else (a bare code such as `invalid`, or a key with no message) shows the refusal's reason instead.
+- **An error goes as the field is put right.** `app.vue` wraps every page in a `UTheme` that turns on
+  `eagerValidation` for every `UFormField`, so a field is checked again as it is typed in, not only
+  once it loses focus. Otherwise the first press of the submit button blurs the field, its error line
+  goes, the button moves from under the pointer and that press does nothing. A form that sets its own
+  `validate-on` keeps `'input'` in it (`PageForm` does).
 - **Field errors always; a summary only on a long form.** Every problem shows beside its field. A
   form long enough to be a page adds a "Please check" summary at the top that links to each; a short
   form in a panel or a dialogue shows the field errors alone.
@@ -713,8 +721,11 @@ a layout, not a shell, and it has no navigation of its own.
   done offline. Copies older than a day are dropped. Writes go through `useLiveQueue(key, send)`:
   `add(item)` keeps the item on the device and `send(items)` is called with everything waiting when
   online, oldest first; a batch whose answer was lost is sent again unchanged, so give each item an
-  id the server recognises (the door's scans carry ids made on the device). The strip shows how many
-  writes are waiting on every queue. The door (`useOfflineDoor`) is the first user: it checks signed
+  id the server recognises (the door's scans carry ids made on the device). A batch the server
+  refuses for good (a 4xx other than 408 and 429) leaves the queue with its reason and stands under
+  the strip with a Dismiss (`useLiveRefused`), so later writes still go; a failure to reach the site
+  is tried again every 30 seconds. A write older than `core.idempotency.keep-for` is never sent and is
+  shown as refused (part 2). The strip shows how many writes are waiting on every queue. The door (`useOfflineDoor`) is the first user: it checks signed
   door codes against the public keys on the device. A screen without them still cannot send changes
   offline and should disable its writes rather than lose them. Pages are not cached for offline
   loading, so a screen must be open before the connection goes.

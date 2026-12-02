@@ -321,6 +321,14 @@ describe('the responses table', () => {
     expect(full.text).toContain('Quiet room')
     expect((await rows('SELECT 1 FROM core_audit WHERE action = ? AND record_id = ?', 'export', formId)).length).toBe(2)
   })
+
+  it('exports a negative figure as a number, so a spreadsheet still adds it up', async () => {
+    resetRateLimits()
+    const { formId: id, slug } = await offered(definition(question('change', { type: 'number', label: 'Change' }), question('note')))
+    expect((await send(slug, { change: -12.5, note: '-not a figure' }, member)).status).toBe(200)
+    const line = (await raw('GET', `/api/forms/forms/${id}/responses/export`, exporter)).text.trim().split('\r\n')[1]!
+    expect(line).toMatch(/,-12\.5,'-not a figure$/)
+  })
 })
 
 describe('erasing a person', () => {

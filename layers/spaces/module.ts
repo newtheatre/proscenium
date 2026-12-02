@@ -110,10 +110,7 @@ export default defineModule({
       { id: 'spaces.purposes', menu: 'admin', group: 'modules', to: '/admin/modules/spaces/purposes', icon: 'i-lucide-list-ordered', ability: 'spaces.purpose.manage', order: 70 },
     ],
     // Nothing can be booked until a room is bookable and there is something to book it for.
-    'core.setup-step': [
-      { id: 'spaces.bookables', required: true, to: '/admin/modules/spaces/bookables', order: 70 },
-      { id: 'spaces.purposes', required: true, to: '/admin/modules/spaces/purposes', order: 71 },
-    ],
+    'core.setup-step': [{ id: 'spaces.bookables', file: 'bookables' }, { id: 'spaces.purposes', file: 'purposes' }],
     'core.notification-topic': [{ id: 'spaces.reminders', side: 'members' as const, order: 70 }],
     'core.notification-type': [{
       id: 'spaces.booking-reminder',

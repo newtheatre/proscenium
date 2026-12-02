@@ -104,6 +104,8 @@ All three are additive and none rebuilds an append-only table (Foundations G6, p
 
 4. **Budgets posts a claim's VAT (BC-45, 30 November 2026).** F-A1 keeps the modules that may write an entry on another module's account to a fixed list. Budgets joins Payments and Invoices on it, so an approved claim's posting may debit Finance's `finance.vat-input` with the VAT on its items, as a bill does. The trigger `finance_entries_account_module` is made again with `p.source_module IN ('payments', 'invoicing', 'budgets')`, and `COLLECTORS` in the ledger says the same.
 
+5. **Income sources and account codes (2 December 2026).** `incomeSources()` gives the system-keyed income accounts an income line may read (retired ones flagged, so a line keeps a source that has since retired), and `accountCodes(ids)` the codes the parent body's schedule prints. With `accountsOf`, Budgets reads no Finance table.
+
 ## Asked of Payments
 
 The "outgoing payments" amendment written by Invoices and exports (spec 9), tab 4, which Budgets cites and does not restate: `payments_disbursements` with methods bank transfer, cheque, theatre card, petty cash and paid by the parent body; the point `payments.disbursement` mirroring `payments.settlement`; and `payments_payees`, one encrypted store of bank details keyed by account or by `{ module, id }`, read under `payments.payee.read` with read audit. Budgets stores no bank details. A claimant enters theirs on Payments' payee form, linked from their claim.

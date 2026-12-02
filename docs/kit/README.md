@@ -133,7 +133,7 @@ the reverse.
 export default defineRoute({
   ability: 'lost-property.items.record',   // or public: true, or 'signed-in'
   rateLimit: 'write',
-  idempotent: true,                        // needs an Idempotency-Key header; repeats replay
+  idempotent: true,                        // needs an Idempotency-Key header; the same account's repeats replay
   input: z.object({ description: z.string().max(500) }),
 }, async (event, { input, actor, unit }) => {
   unit.add(insertStatement).expect(1)
@@ -259,6 +259,10 @@ Any module may import core's services without listing core: `import { notifyAddr
   export it audits). A slot with `access: 'record'` is served only to
   someone your `core.file-access` contribution allows: key it by the owning record type and export
   `{ canRead(actor, record, file) }` (type `FileAccess` from `#modules/core`).
+- `csvFile(lines)` from `#kit` writes a CSV: text a spreadsheet would run as a
+  formula (starting `=`, `+`, `-`, `@`, a tab or a return) starts with a quote mark, a number (even
+  one written as text, such as `-12.50`) is left to add up, and lines end CRLF. Use them for any
+  file a person downloads, since names and other text people typed reach it.
 - Write services for productions, performances and credits (C-68), each adding to your unit and
   checking no ability (your route checks its own): `createProduction(unit, { title, kind, seasonId?,
   summary?, categoryTermId?, companyName?, runningMinutes?, credits? })` and `createPerformance(unit,
@@ -404,7 +408,9 @@ the count says "at least"; when another module's cannot, no count is shown, sinc
 nothing. A record type may have no table and a fixed list of ids (`record({ ids: ['site'] })`). A
 record type's owner, for an ability's `owner: 'refuses'`, is a column of its table (`owner`), or
 `ownerVia`, the column holding its `parent`'s id, so the parent's owner counts: a membership fee
-is its membership's holder's. A
+is its membership's holder's. The owner is compared through the account scope, so a record
+written under an account since merged away is still the survivor's own, for `grants` and `refuses`
+alike. A
 fact resolver may give the accounts that hold it, `defineFact(resolve, { holders })`, read with
 `factHolders(name, record?)`; without it the fact cannot be enumerated. It may also give `records(actor)`,
 the ids of its record type it holds on for that person now. A check made with no record and allowed by
@@ -461,9 +467,11 @@ evidence?, help?, quantity? }`. `whenUnavailable` is required: `'met'` where the
 restricts who may do something, `'not-met'` where it grants a benefit. A source that is off, absent
 or fails answers unavailable. `quantity` (a whole number, nought or more) is kept only on a met
 verdict. With `checkAbility`, a check about any account but the actor's own reaches the source only
-if the actor holds that ability, and the read is audited against the account; a job or task never
-holds it. A check carrying a typed value counts against the `presented-value` rate-limit class, by
-session and by address; past it, those pairs answer not met and the source is not called.
+if the actor holds that ability, and the read is audited against the account (one audit unit for
+all the accounts one check reads); a job or task never holds it. A check carrying a typed value
+counts against the `presented-value` rate-limit class, by session and by address; past it, the typed
+value's pair (account `null`) answers not met and the value never reaches the source, while the
+accounts named in the same check are still asked about.
 `requirements.holder(ref, evidence)` gives staff with the source's `holderAbility` a display name,
 and audits the read. A met answer may also carry `holderAccountId`, the account a source knows a
 presented value belongs to (R-34). It is for the host's server code only: the property is not
@@ -697,8 +705,8 @@ const keys = await signing.publicKeys('box-office.door-code') // for the device'
 ## Secrets and keys
 
 A module declares what it reads under `secrets` (Worker secrets, set in the Cloudflare dashboard) or
-`credentials` (keys typed into the app). Only `CORE_ENCRYPTION_KEY`, `CORE_SESSION_KEY` and the
-break-glass `CORE_OWNER_RECOVERY` are secrets; every other key is a credential (Matt, 17 November),
+`credentials` (keys typed into the app). Only `CORE_ENCRYPTION_KEY`, `CORE_SESSION_KEY`, `CORE_SETUP_CODE`
+(read by first-run setup until an Owner exists) and the break-glass `CORE_OWNER_RECOVERY` are secrets; every other key is a credential (Matt, 17 November),
 and nothing the site can hold is set on the Worker (Matt, 19 November). A new module declares no
 secret unless the app cannot run, or cannot be recovered, without it.
 
@@ -745,7 +753,8 @@ defineSettings('box-office', {
 
 Read with `await useSetting('box-office.holds.length')` on the server (seconds for a duration);
 components use `usePublicSettings()`, which sees only public settings. A value outside the limits
-cannot be saved. A quotable public setting can be quoted in content as
+cannot be saved, and a stored value an update has since narrowed reads as the default (the health
+check `core.settings` names it). A quotable public setting can be quoted in content as
 `:setting{name="box-office.fees.booking"}`. `onChange: 'reason'` makes a change need a written
 reason and `onChange: 'confirm'` a second confirmation; the `change` ability still decides who may.
 A confirmed choice or duration may name `confirmNotes`, a GET route asked with `?value=` (the new value,
@@ -948,16 +957,17 @@ in the specification's "As built" list; this guide is the reference from here on
   count in a period. Email sign-in counts three ways apart: `sign-in-network` per network address
   on the public sign-in routes (high, as a students' union shares one address), `sign-in-link` per
   email address asking for a link and `sign-in-code` per email address trying a code; `sign-in`
-  covers the other identity routes. A route's refusal says how long to wait (`waitRemedy`). The
+  covers the other identity routes. A network address is Cloudflare's `CF-Connecting-IP`, never
+  the caller's own `X-Forwarded-For`. A route's refusal says how long to wait (`waitRemedy`). The
   sign-in classes, `public-form` and `presented-value` count in the RateLimitCounter
   Durable Object (binding `RATE_LIMITS`), one object per class and caller, shared by every
   instance; the others count in memory in each instance. Cloudflare's rate limiting binding was
   evaluated and not used: its period is fixed at deploy to 10 or 60 seconds and its counts are
   approximate and kept per location. Call `countAgainstRate(class, who)`; it answers
   `{ allowed, retryAfter }`.
-- Pending migrations are applied automatically only where `PROSCENIUM_AUTO_MIGRATE=1` (dev,
-  preview and tests). It is not a production option and is removed when F-28's maintenance page
-  and Apply button land.
+- Pending migrations are applied automatically only where `PROSCENIUM_AUTO_MIGRATE=1`. Dev,
+  preview and tests set it, and until F-28's maintenance page and Apply button land a live site
+  sets it too, as a Worker secret (the root README's "Setting up a new site"); it goes when they do.
 - In phase 1 `notifyAddress` sends at once, inside the caller's job, so the job's lane is the lane;
   a notification type's `lane` takes effect with the full pipeline in phase 2.
 - An upload is one request carrying the bytes, rather than a begun upload and a second request.
