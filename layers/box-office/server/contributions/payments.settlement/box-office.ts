@@ -14,7 +14,7 @@ import { confirmOrder } from '../../confirm'
 import { exchangeOrder, isExchangeRecord, releaseExchange, settleExchange } from '../../exchange'
 import { passPayers, passSalesMinor } from '../../pass-sales'
 import { liveLines, ORDER, type OrderRow } from '../../orders'
-import { deskReceiptLink } from '../../desk'
+import { deskReceiptLink } from '../../desk-receipts'
 import { codedLines } from '../../vat'
 import { feeEntries, feeLines } from '../../fees'
 
