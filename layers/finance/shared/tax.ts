@@ -10,3 +10,8 @@ export const TAX_CODE_INPUT = {
   // Basis points: 2000 is 20%. Nothing charges more than the price.
   rate: z.number().int().min(0).max(10000), // not-policy: a percentage's bounds
 }
+
+/** A rate in basis points as a percentage in the language, such as "20%" or "12.5%". */
+export function taxRate(basisPoints: number, language: string): string {
+  return new Intl.NumberFormat(language, { style: 'percent', maximumFractionDigits: 2 }).format(basisPoints / 10_000) // not-policy: basis points to a fraction
+}

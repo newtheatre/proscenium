@@ -348,6 +348,19 @@ export async function accountsOf(module: string, kind?: AccountSummary['kind']):
   return rows.map(r => ({ id: r.id, code: r.code, name: r.name, kind: r.kind, module: r.module, systemKey: r.system_key, scope: r.scope }))
 }
 
+/** Income accounts kept for a module's own purpose (unscoped, with a system key), retired ones too, for a budget's sources. */
+export async function incomeSources(): Promise<{ key: string, name: string, module: string, active: boolean }[]> {
+  const rows = await all<{ key: string, name: string, module: string, active: number }>("SELECT system_key AS key, name, module, active FROM finance_accounts WHERE kind = 'income' AND system_key IS NOT NULL AND scope IS NULL ORDER BY module, name")
+  return rows.map(r => ({ ...r, active: r.active === 1 }))
+}
+
+/** Accounts' codes by id, such as for a schedule another body codes its payments by. */
+export async function accountCodes(ids: readonly string[]): Promise<Map<string, string>> {
+  if (!ids.length) return new Map()
+  const rows = await all<{ id: string, code: string }>('SELECT id, code FROM finance_accounts WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify([...new Set(ids)]))
+  return new Map(rows.map(r => [r.id, r.code]))
+}
+
 /**
  * What sealed entries spent against each budget line come to, debits positive: a budget's Spent
  * (Budgets, BC-10), or within `range` (from inclusive, to exclusive) for Budgets' figures (BC-35).

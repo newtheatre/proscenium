@@ -1,5 +1,5 @@
 <!-- Ledger (Box office specification, part 5): sealed postings, newest first, each opening to its
-     entries. Filter by account, period, production, kind or date; every posting names where it came
+     entries. Filter by account, period, production, performance, kind or date; every posting names where it came
      from. Search finds a posting by an account's code or name, or by its source's reference. A
      correction reverses a posting whole, and posts nothing else. -->
 <script setup lang="ts">
@@ -16,6 +16,7 @@ const { $api } = useNuxtApp()
 const route = useRoute()
 const { money } = await useMoney()
 const { day, dateTime } = useDates()
+const words = useFinanceWords()
 const { confirm } = useConfirm()
 const { toRefusal } = useRefusal()
 const toast = useToast()
@@ -35,6 +36,7 @@ const list = computed(() => ({
     account: { ...ledgerList.filters.account, label: t('finance.screens.ledger.account') },
     period: { ...ledgerList.filters.period, label: t('finance.screens.ledger.period') },
     production: { ...ledgerList.filters.production, label: t('finance.screens.ledger.production') },
+    performance: { ...ledgerList.filters.performance, label: t('finance.screens.ledger.performance') },
     kind: { ...ledgerList.filters.kind, label: t('finance.screens.ledger.posting'), options: ledgerList.filters.kind.options.map(o => ({ value: o.value, label: kindLabel(o.value) })) },
     occurred: { ...ledgerList.filters.occurred, label: t('finance.screens.ledger.date'), presets: ledgerList.filters.occurred.presets.map(p => ({ value: p.value, label: t(`finance.screens.ledger.presets.${p.value}`) })) },
   },
@@ -42,11 +44,21 @@ const list = computed(() => ({
   columns: Object.fromEntries(Object.entries(ledgerList.columns).map(([key, c]) => [key, { ...c, label: t(`finance.screens.ledger.column.${key}`) }])),
   views: Object.fromEntries(Object.entries(ledgerList.views).map(([key, v]) => [key, { ...v, label: t(`finance.screens.ledger.view.${key}`) }])),
 }))
+// A performance is chosen from the production chosen, from its statement's performances.
+const chosen = useListQuery(list)
+const production = computed(() => chosen.state.value.filters.production as string | undefined)
+interface StatementPerformance { performanceId: string, startsAt: number | null, label: string | null }
+const { data: statement } = await useAsyncData(() => `finance:ledger-performances:${production.value ?? ''}`, () => production.value
+  ? $api<{ performances: StatementPerformance[] }>(`/api/finance/productions/${production.value}` as string).catch(() => null)
+  : Promise.resolve(null))
+const performanceLabel = (p: StatementPerformance) => [p.startsAt ? dateTime(p.startsAt) : p.performanceId, p.label].filter(Boolean).join(', ')
+
 // A production keeps a row for each currency it took; the filter wants it once.
 const filterOptions = computed(() => ({
   account: (accounts.value?.accounts ?? []).map(a => ({ value: a.id, label: a.name })),
-  period: (periods.value?.periods ?? []).map(p => ({ value: p.id, label: p.label })),
+  period: (periods.value?.periods ?? []).map(p => ({ value: p.id, label: words.period(p) })),
   production: [...new Map((productions.value?.productions ?? []).map(p => [p.productionId, p.title]))].map(([value, label]) => ({ value, label })),
+  performance: production.value ? [...new Map((statement.value?.performances ?? []).map(p => [p.performanceId, performanceLabel(p)]))].map(([value, label]) => ({ value, label })) : [],
 }))
 
 /** What a posting moved: its debits, by currency. */
