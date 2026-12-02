@@ -19,6 +19,8 @@ import gettingReady from '../../server/api/core/getting-ready.get'
 import { resetRateLimits } from '#kit/ratelimit'
 import { useSetting } from '#kit/settings-store'
 import notificationTopics from '../../server/contributions/core.count/notification-topics'
+import gettingReadyCount from '../../server/contributions/core.count/getting-ready'
+import { setup } from '../../../../tests/fixtures/modules/seats/server/contributions/core.setup-step/first-performance'
 import { call, env, inContext, person, server, setModule } from '../../../../tests/integration/helpers'
 
 const handle = server({
@@ -490,12 +492,35 @@ describe('home cards, record tabs and history (UI-12, UI-16)', () => {
     expect(await ids(settings)).toContain('core.getting-ready')
     expect(await ids(sender)).not.toContain('core.getting-ready')
     const { items } = await get('/api/core/getting-ready', settings)
-    expect(items.map((i: { id: string }) => i.id)).toEqual(['name', 'time-zone', 'contact', 'email', 'branding', 'venue', 'modules', 'staff'])
+    expect(items.slice(0, 8).map((i: { id: string }) => i.id)).toEqual(['name', 'time-zone', 'contact', 'email', 'branding', 'venue', 'modules', 'staff'])
     expect(items.find((i: { id: string }) => i.id === 'contact').to).toBe('/admin/theatre?setting=core.organisation.contact-email')
     expect(items.find((i: { id: string }) => i.id === 'time-zone').to).toBe('/admin/theatre?setting=core.locale.time-zone')
     expect((await call(handle, 'GET', '/api/core/getting-ready', { actor: reader() })).status).toBe(403)
     const verified = await inContext(() => useSetting('core.notifications.verified-domain'))
     expect((await ids(sender)).includes('core.email-unverified')).toBe(!verified)
+  })
+})
+
+describe('module setup steps on "Get your theatre ready" (M6)', () => {
+  const settings = person(['core.settings.manage'])
+  const steps = async () => (await (await call(handle, 'GET', '/api/core/getting-ready', { actor: settings })).json()).items as { id: string, done: boolean, to: string, required: boolean, label: string }[]
+  const toGo = () => inContext(() => gettingReadyCount.value(settings as never))
+  afterEach(async () => {
+    setup.done = false
+    await setModule('seats', true)
+  })
+
+  it('lists a switched-on module\'s steps after core\'s, each done when its own check says so', async () => {
+    await setModule('seats', true)
+    const before = await toGo()
+    const items = await steps()
+    expect(items.findIndex(i => i.id === 'seats.first-performance')).toBeGreaterThanOrEqual(8)
+    expect(items.find(i => i.id === 'seats.first-performance')).toEqual({ id: 'seats.first-performance', done: false, to: '/console/seats', required: true, label: 'seats.setup-steps.first-performance' })
+    setup.done = true
+    expect((await steps()).find(i => i.id === 'seats.first-performance')!.done).toBe(true)
+    expect(await toGo()).toBe(before - 1)
+    await setModule('seats', false)
+    expect((await steps()).some(i => i.id === 'seats.first-performance')).toBe(false)
   })
 })
 

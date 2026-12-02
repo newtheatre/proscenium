@@ -3,9 +3,9 @@
 import { z } from 'zod'
 import { defineRoute } from '#kit'
 import { catalogueValues } from '#kit/catalogues'
-import { setupNeeded } from '../../identity/setup'
+import { setupCodeSet, setupNeeded } from '../../identity/setup'
 
 export default defineRoute({ public: true, rateLimit: 'default', input: z.object({}) }, async () => {
   if (!await setupNeeded()) return { needed: false }
-  return { needed: true, timeZones: catalogueValues('time-zone'), countries: catalogueValues('country') }
+  return { needed: true, codeSet: await setupCodeSet(), timeZones: catalogueValues('time-zone'), countries: catalogueValues('country') }
 })

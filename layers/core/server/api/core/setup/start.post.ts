@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { defineRoute, newId } from '#kit'
 import { catalogueValues } from '#kit/catalogues'
 import { registrationOptions } from '../../../identity/passkeys'
-import { requireSetupNeeded, writeTicket } from '../../../identity/setup'
+import { requireSetupCode, requireSetupNeeded, writeTicket } from '../../../identity/setup'
 import { normaliseAddress } from '../../../identity/accounts'
 
 const theatre = z.object({
@@ -17,9 +17,10 @@ const theatre = z.object({
 export default defineRoute({ practice: 'refuse',
   public: true,
   rateLimit: 'sign-in',
-  input: z.object({ name: z.string().trim().min(1).max(120), address: z.email().max(254), theatre }), // not-policy: the column's own lengths
+  input: z.object({ setupCode: z.string().max(200).default(''), name: z.string().trim().min(1).max(120), address: z.email().max(254), theatre }), // not-policy: the column's own lengths
 }, async (event, { input, unit }) => {
   await requireSetupNeeded()
+  await requireSetupCode(input.setupCode)
   const address = normaliseAddress(input.address)
   const userId = newId('acc')
   const { challengeId, options } = await registrationOptions(unit, event, { purpose: 'setup', accountId: null, userId, userName: address, displayName: input.name })

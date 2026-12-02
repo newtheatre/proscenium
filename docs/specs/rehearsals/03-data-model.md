@@ -106,7 +106,7 @@ Indexes: (`production_id`, `starts_at`); (`state`, `starts_at`) for the sweep; (
 | `id` | id | primary key | internal | keep |  |
 | `call_id` | ref `rehearsals_calls` | not null, cascade | internal | keep |  |
 | `account_id` | account, role subject | not null; unique with `call_id` | personal | anonymise | onMerge alias |
-| `source` | text | not null, one of `unit`, `added` | internal | keep | `unit` when called through a unit in the running order; `added` when named directly |
+| `source` | text | not null, one of `unit`, `added` | internal | keep | `unit` when called through a unit in the running order; `added` when named directly, even if a unit calls them too, so they stay when they leave the unit |
 | `from_at` | timestamp | nullable, within the call | internal | keep | This person's call time, when later than the call's start |
 | `until_at` | timestamp | nullable, within the call, after `from_at` | internal | keep | When this person is released |
 | `response` | text | not null, default `none`, one of `none`, `seen`, `cannot` | internal | keep | Rule A1 |

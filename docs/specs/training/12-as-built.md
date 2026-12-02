@@ -132,6 +132,7 @@ Where the build departs from, or is narrower than, this specification and the se
 
 ## The console: competencies and evidence (K8, K9), 24 November 2026
 
+- **Setup step.** `training.first-course` ("Add your first course", optional, `/console/training/courses`) on "Get your theatre ready", done once a course is live; a drafted course does not count.
 - **Navigation.** `training.competencies` ("Competencies", `/console/training/competencies`, setup section, shown with `training.competency.manage`) and `training.evidence` ("Evidence to check", `/console/training/evidence`, everyday section, shown with `training.evidence.verify`). The evidence entry counts what waits for the reader (`training.evidence-waiting`).
 - **K8 Competencies** reads `GET /api/training/console/competencies`, a declared list (`training.competencies`): title, the courses its routes use, how many hold it now and the state. Views: Active (the default), Retired and All. "New competency" asks for a title and a description and opens the new competency.
 - **K8 A competency** shows its routes and how many hold it now. The primary action is "Edit routes"; the menu holds Edit details, and Make active or Retire (with Undo).
