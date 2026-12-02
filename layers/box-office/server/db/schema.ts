@@ -61,7 +61,6 @@ export const performanceSales = defineTable('box_office_performance_sales', {
     check('box_office_performance_sales_hold', sql`${t.holdMinutes} IS NULL OR ${t.holdMinutes} > 0`),
     check('box_office_performance_sales_timing', sql`${t.paymentTiming} IS NULL OR ${t.paymentTiming} IN ('pay-now', 'reserve', 'buyer-chooses')`),
     check('box_office_performance_sales_decision', sql`${t.changeDecision} IS NULL OR ${t.changeDecision} IN ('refund_all', 'offer_exchange', 'keep')`),
-    check('box_office_performance_sales_decision_kind', sql`${t.changeDecisionKind} IS NULL OR ${t.changeDecisionKind} IN ('cancel', 'reschedule', 'move')`),
   ],
 })
 

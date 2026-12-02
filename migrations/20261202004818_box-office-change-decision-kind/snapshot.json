@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "3c3858ec-a20f-468f-8f1e-25fe5a2c0368",
+  "id": "3eab76ae-3a1c-44cf-9d48-189bba69e9e0",
   "prevIds": [
     "4ec6f77e-3cb3-4f3a-8b6b-4661b3013ddb"
   ],
@@ -69152,12 +69152,6 @@
       "table": "box_office_performance_sales",
       "name": "box_office_performance_sales_decision",
       "value": "\"change_decision\" IS NULL OR \"change_decision\" IN ('refund_all', 'offer_exchange', 'keep')",
-      "entityType": "checks"
-    },
-    {
-      "table": "box_office_performance_sales",
-      "name": "box_office_performance_sales_decision_kind",
-      "value": "\"change_decision_kind\" IS NULL OR \"change_decision_kind\" IN ('cancel', 'reschedule', 'move')",
       "entityType": "checks"
     },
     {
