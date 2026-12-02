@@ -73,5 +73,6 @@
   "payments.refund-sent.how.cash": "in cash",
   "payments.refund-sent.how.other": "the way you paid",
   "payments.refund-sent.what": "your payment for {reference}",
-  "payments.refund-sent.what-unnamed": "your payment"
+  "payments.refund-sent.what-unnamed": "your payment",
+  "payments.setup-steps.first-provider": "Add a way to take payments"
 }

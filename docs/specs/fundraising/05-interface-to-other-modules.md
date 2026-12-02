@@ -42,7 +42,7 @@ Named exports of `layers/fundraising/server/services.ts`. No first- or second-ro
 | `core.record-tab` | Core | Giving on `core.account` (their gifts and declarations, ability `fundraising.donation.view`); Sponsorships on `companies.company` (ability `fundraising.sponsorship.view`); Fundraising on `core.production` (campaigns and sponsors for the show) |
 | `core.account-section` | Core | "Your giving" on My account, audience side: gifts, Gift Aid declaration, cancel |
 | `core.search-source` | Core | Donations by reference or donor; campaigns and sponsorships by name |
-| `core.setup-step` | Core | Create the default fund (required when switched on); Gift Aid details (optional) |
+| `core.setup-step` | Core | Gift Aid (optional). The default fund is made when the module is switched on, so it is not a step |
 | `core.navigation` | Core | Console group Fundraising: Overview, Donations, Campaigns, Gift Aid, Sponsorships. Funds and the vocabularies sit in the cog modal |
 | `core.vocabulary` | Core | `fundraising.sponsor-level`, `fundraising.benefit-kind`, `fundraising.correction-reason` |
 | `core.notification-type` | Core | Templates in part 5's list |

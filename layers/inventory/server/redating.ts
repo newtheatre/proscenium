@@ -8,11 +8,10 @@ import type { Loan } from './loans'
 import { dayText, loanFacts, tellBorrowers, tellDepartment } from './messages'
 import { diaries } from './diaries'
 import type { Diary } from './points/diary'
+import { LOAN_MOVED as MOVED } from './moved'
 import { CLASH, heldSql, usableSql, whyNotFree } from './promise'
 import { productionDueBack } from './pull-lists'
 import { oneLoan } from './telling'
-
-const MOVED = { code: 'inventory.loan.moved', reason: 'Someone else has just changed this loan.', remedy: 'Look at the loan again.' }
 
 // Each line `m` is judged over its own loan's window, from its start to the new close.
 const startOf = sql`(SELECT s.starts_at FROM inventory_loans s WHERE s.id = m.loan_id)`
