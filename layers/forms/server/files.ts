@@ -11,6 +11,7 @@
 // erased, the files of every answer that loses its value are removed at once, bytes and all.
 import { all, can, first, newId, nowMs, refuse, useSetting, files as store, type Actor, type UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
+import { discardFiles } from '#modules/core'
 import type { Answers, Definition, Entry, FileRef, Question, Value } from '../shared/engine'
 import { questionsOf } from '../shared/engine'
 
@@ -153,10 +154,8 @@ export function attachFileAnswers(unit: UnitView, responseId: string, ids: strin
       params: [at, OWNER, responseId, FILE_SLOT, JSON.stringify(ids)],
     })
   }
-  unit.add({
-    sql: "UPDATE core_files SET state = 'deleted', deleted_at = ?1, purge_after = ?1 WHERE owner_type = ?2 AND owner_id = ?3 AND slot = ?4 AND state IN ('pending', 'ready', 'rejected') AND attached_at IS NULL AND id NOT IN (SELECT value FROM json_each(?5))", // not-policy: numbered parameters
-    params: [at, OWNER, responseId, FILE_SLOT, JSON.stringify(ids)],
-  })
+  // After the attach, whatever is still unattached was not sent; one uploaded since `at` is left for the sweep.
+  discardFiles(unit, { ownerType: OWNER, slot: FILE_SLOT, owners: { sql: '?1', params: [responseId] }, unattachedBefore: at + 1 })
 }
 
 /**
@@ -172,14 +171,9 @@ export function discardFileAnswers(responses: string, at: string): string {
 }
 
 /** Files of unsent responses older than a week (the longest a working copy is kept off the account) whose response never came. */
-export async function sweepAbandonedFiles(unit: UnitView, at: number, batch: number): Promise<number> {
+export function sweepAbandonedFiles(unit: UnitView, at: number): void {
   const KEEP = 7 * 86_400_000 // not-policy: the interface specification's limit for a draft kept on a device
-  const stale = await all<{ id: string }>(
-    `SELECT f.id FROM core_files f WHERE f.owner_type = ? AND f.slot = ? AND f.attached_at IS NULL AND f.state IN ('pending', 'ready', 'rejected') AND f.created_at < ?
-     AND NOT EXISTS (SELECT 1 FROM forms_responses r WHERE r.id = f.owner_id AND r.state = 'draft') LIMIT ?`, OWNER, FILE_SLOT, at - KEEP, batch)
-  if (!stale.length) return 0
-  unit.add({ sql: "UPDATE core_files SET state = 'deleted', deleted_at = ?1, purge_after = ?1 WHERE id IN (SELECT value FROM json_each(?2)) AND attached_at IS NULL", params: [at, JSON.stringify(stale.map(s => s.id))] })
-  return stale.length
+  discardFiles(unit, { ownerType: OWNER, slot: FILE_SLOT, owners: { sql: "SELECT id FROM forms_responses WHERE state = 'draft'", except: true }, unattachedBefore: at - KEEP })
 }
 
 /** Whether this person may read a file answer of this response (point core.file-access). */
