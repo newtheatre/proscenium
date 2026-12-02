@@ -2,7 +2,7 @@
 // levels per day with commitments elsewhere, the chosen rooms' taken times, and the best times.
 import { sql } from 'drizzle-orm'
 import { refuse, theatreTimeZone, useDb, useSetting, type Actor } from '#kit'
-import { instantOfLocal, localDateOf, localParts, nowMs } from '#kit/clock'
+import { instantOfLocal, nowMs } from '#kit/clock'
 import { occupancy } from '#modules/occupancy'
 import { addDays, type Commitment } from '../shared/grid'
 import { bestTimes, overlay, type Slot, type Span, type Under18, type Week } from '../shared/find'
@@ -12,6 +12,7 @@ import { PEOPLE_MAX, plannable } from './planning'
 import { rowsOf } from './reading'
 import { commitmentsOf, localSpans } from './commitments'
 import { under18 } from './safeguarding'
+import { localAt } from './words'
 
 export const DAYS_MAX = 62 // not-policy: rule F2's widest window
 export const MUST_MAX = 30 // not-policy: rule F1's ceiling on must-have people
@@ -56,7 +57,6 @@ export async function peopleOf(viewer: Actor, input: Pick<FindInput, 'groupIds' 
   return { ids: [...ids], hidden, reasons }
 }
 
-/** An instant range cut at local midnights into each date's stretch, in local minutes. */
 /** F5: each date's stretches where a chosen space is taken, in local minutes. */
 async function takenTimes(spaceIds: string[], dates: string[], zone: string, viewer: Actor): Promise<FindResult['taken']> {
   const out: FindResult['taken'] = {}
@@ -112,8 +112,7 @@ export async function findTime(viewer: Actor, input: FindInput): Promise<FindRes
     : []
   const must = input.must.filter(id => ids.includes(id))
   const taken = await takenTimes(input.spaceIds, dates, zone, viewer)
-  const now = nowMs()
-  const after = { date: localDateOf(now, zone), minute: localParts(now, zone).hour * 60 + localParts(now, zone).minute } // not-policy: minutes in an hour
+  const after = localAt(nowMs(), zone)
   return {
     dates,
     step,

@@ -9,6 +9,7 @@ import { identityAccess } from '../../../core/server/identity/access'
 import { ensureSystemAccounts } from '../../../finance/server/services'
 import { ensureVocabularies } from '../../../core/server/vocabularies/service'
 import { ensureModuleDefaults } from '../../../core/server/identity/defaults'
+import { settlePart } from '../../server/paying'
 import seed from '../../server/listeners/categories'
 import budgetsPost from '../../server/api/budgets/budgets/index.post'
 import proposePost from '../../server/api/budgets/budgets/[id]/propose.post'
@@ -26,6 +27,7 @@ import approvePost from '../../server/api/budgets/claims/[id]/approve.post'
 import returnPost from '../../server/api/budgets/claims/[id]/return.post'
 import toPayGet from '../../server/api/budgets/to-pay/index.get'
 import scheduleGet from '../../server/api/budgets/to-pay/schedule.csv.get'
+import paidOutsidePost from '../../server/api/budgets/to-pay/paid-outside.post'
 import disbursementsPost from '../../../payments/server/api/payments/disbursements/index.post'
 import payeesGet from '../../../payments/server/api/payments/disbursements/payees.get'
 import reversePost from '../../../payments/server/api/payments/disbursements/[id]/reverse.post'
@@ -48,6 +50,7 @@ const handle = server({
   'POST /api/budgets/claims/:id/return': returnPost,
   'GET /api/budgets/to-pay': toPayGet,
   'GET /api/budgets/to-pay/schedule.csv': scheduleGet,
+  'POST /api/budgets/to-pay/paid-outside': paidOutsidePost,
   'POST /api/payments/disbursements': disbursementsPost,
   'GET /api/payments/disbursements/payees': payeesGet,
   'POST /api/payments/disbursements/:id/reverse': reversePost,
@@ -249,6 +252,20 @@ describe('paying approved claims (BC-29 to BC-32)', () => {
     expect((await rows<{ action: string }>("SELECT action FROM budgets_claim_events WHERE claim_id = ? AND action = 'payment-reversed'", claimId)).length).toBe(1)
   })
 
+  it('refuses the later of two payments made at once on one claim, so the one that pays it off is told so', async () => {
+    const payer = await member(PAY)
+    const claimId = await approved(await member(), 2_000)
+    const part = (amountMinor: number) => ({ disbursementId: newId('dis'), ownerRecord: claimId, amountMinor, currency: 'GBP' })
+    const [one, two] = [createUnit(), createUnit()]
+    await inContext(async () => {
+      await settlePart(one.view(), part(1_000))
+      await settlePart(two.view(), part(1_000))
+      await one.commit()
+      await expect(two.commit()).rejects.toMatchObject({ code: 'budgets.claim.overpaid' })
+    }, payer)
+    expect(await claimRow(claimId)).toMatchObject({ state: 'approved', paid_minor: 1_000 })
+  })
+
   it.skipIf(keptOff('payments'))('refuses a payment of one\'s own claim, and from someone who records payments but does not pay claims', async () => {
     const payer = await member(PAY)
     const own = await approved(payer, 900)
@@ -280,5 +297,33 @@ describe('paying approved claims (BC-29 to BC-32)', () => {
     const after = await req('GET', '/api/budgets/to-pay/schedule.csv', undefined, payer)
     expect(after.text.trim().split('\r\n')).toHaveLength(1)
     await settings([{ key: 'budgets.claims.routes', value: ['bank-transfer'] }])
+  })
+})
+
+describe('paying claims while Payments is off (ruling 8)', () => {
+  const outside = (actor: Actor, claims: string[]) => req('POST', '/api/budgets/to-pay/paid-outside', { claims, paidOn: '2026-11-24', reference: 'Bank 0412' }, actor)
+
+  it('marks approved claims paid outside the app, clearing what is owed, and refuses the claimant and while Payments is on', async () => {
+    const payer = await member(['budgets.claim.pay'])
+    const claimant = await member()
+    const claimId = await approved(claimant, 1_800)
+    const own = await approved(payer, 400)
+    expect((await outside(payer, [claimId])).body.code).toBe('budgets.claim.payments-on')
+    await setModule('payments', false)
+    try {
+      expect((await ok('GET', '/api/budgets/to-pay', undefined, payer)).paymentsOn).toBe(false)
+      const owing = await payable()
+      expect((await outside(payer, [own])).body.code).toBe('budgets.claim.own')
+      expect((await outside(claimant, [claimId])).status).toBe(403)
+      await ok('POST', '/api/budgets/to-pay/paid-outside', { claims: [claimId], paidOn: '2026-11-24', reference: 'Bank 0412' }, payer)
+      expect(await claimRow(claimId)).toMatchObject({ state: 'paid', paid_minor: 1_800 })
+      expect(await payable()).toBe(owing + 1_800)
+      expect(await rows("SELECT action, note, amount_minor, disbursement_id FROM budgets_claim_events WHERE claim_id = ? AND action = 'paid'", claimId)).toEqual([{ action: 'paid', note: 'Bank 0412', amount_minor: 1_800, disbursement_id: null }])
+      expect((await ok('GET', `/api/budgets/claims/${claimId}`, undefined, payer)).events.at(-1)).toMatchObject({ action: 'paid', outside: true })
+      expect((await outside(payer, [claimId])).body.code).toBe('budgets.claim.overpaid')
+    }
+    finally {
+      await setModule('payments', true)
+    }
   })
 })

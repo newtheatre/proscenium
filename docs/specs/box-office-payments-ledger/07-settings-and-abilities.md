@@ -77,8 +77,12 @@ When scanning opens is not a setting here: it is the core's `doors_at` for the p
 | `payments.refunds.window` | duration | 180d | 1d to 730d | PAY | staff | No | How long after payment a refund may be requested |
 | `payments.sessions.variance-needs-second-person` | money | 500 | 0 to 100000 | PAY | staff | No | Cash variance above which a second person must close the session |
 | `payments.sessions.default-float` | money | 0 | 0 to 100000 | PAY | staff | No | Float suggested when opening a session |
+| `payments.sessions.default-space` | text | unset | an id | PAY | staff | No | Where the till opens a session on a device that has not sold anywhere before |
+| `payments.sessions.close-when-quiet` | duration | 2h | 15m to 12h | PAY | staff | No | How long after its last sale a session closes itself; one with cash in it stops and waits to be counted |
+| `payments.desk.email-domains` | list of text | common providers | each up to 253 characters | PAY | staff | No | Email providers the till suggests when a seller types a name for a receipt |
+| `payments.test-mode.takes-sales` | boolean | false | | PAY | staff | No | For a test instance only: a provider account in test mode takes real sales |
 | `payments.retention.webhooks` | duration | 90d | 7d to 730d | PAY | staff | No | How long webhook receipts are kept |
-| `payments.payees.keep-for` | duration | 730d | 30d to 2190d | P-A1 | staff | No | Bank details nobody has been paid with for this long are cleared, counted from the last payment or, never paid, from when they were given |
+| `payments.payees.keep-for` | duration | 730d | 30d to 2190d | P-A1 | public | Yes (the privacy notice) | Bank details nobody has been paid with for this long are cleared, counted from the last payment or, never paid, from when they were given |
 
 ## Settings: finance
 

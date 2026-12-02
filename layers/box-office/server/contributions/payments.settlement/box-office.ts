@@ -3,7 +3,8 @@
 // Payments' batch, and the entries returned credit deferred ticket income, performance by
 // performance: ticket money is owed to the audience until the performance has taken place. When a
 // payment ends without the money, an online order lapses and its seats go back on sale, and a
-// reservation being paid at the desk goes back to reserved with its seats intact.
+// reservation being paid at the desk goes back to reserved with its seats intact. An order for a
+// performance cancelled while it was being paid is refused, so Payments refunds the money in full.
 import { sql } from 'drizzle-orm'
 import { all, first, nowMs, refuse, type UnitView } from '#kit'
 import { accountLabel } from '#modules/core'
@@ -13,13 +14,15 @@ import { refundEntries, spread, tagged } from '../../cancel'
 import { confirmOrder } from '../../confirm'
 import { exchangeOrder, isExchangeRecord, releaseExchange, settleExchange } from '../../exchange'
 import { passPayers, passSalesMinor } from '../../pass-sales'
-import { liveLines, ORDER, type OrderRow } from '../../orders'
+import { liveLines, ORDER, say, type OrderRow } from '../../orders'
 import { deskReceiptLink } from '../../desk'
 import { codedLines } from '../../vat'
 import { feeEntries, feeLines } from '../../fees'
 
 const DEFERRED = { key: 'box-office.deferred-ticket-income' }
 const PASS_INCOME = { key: 'box-office.pass-income' }
+const CANCELLED = { code: 'box-office.order.performance-cancelled', reason: 'A performance on this booking has been cancelled, so it cannot be confirmed and the payment goes back.' }
+const CANCELLED_LINES = "FROM box_office_order_lines l JOIN core_performances f ON f.id = l.performance_id WHERE l.order_id = ? AND l.kind = 'ticket' AND l.state = 'live' AND f.state = 'cancelled'"
 
 const handler = {
   async settle(unit: UnitView, part: Part) {
@@ -28,6 +31,9 @@ const handler = {
     const order = await first<OrderRow>(`${ORDER} WHERE id = ?`, part.record)
     if (!order) throw new Error(`No order ${part.record} for payment part ${part.id}`)
     const lines = await liveLines(order.id)
+    // The cancel jobs pass over an order being paid for, so its payment is refused here; confirmOrder's
+    // guard refuses one cancelled between this read and the batch.
+    if (await first(`SELECT 1 AS one ${CANCELLED_LINES}`, order.id)) refuse(CANCELLED.code, CANCELLED.reason, { status: 409 })
     // The batch refuses unless the order is still waiting for this payment and its total is the part's.
     // In a sale split between people, a pass goes to whoever paid for it.
     const passHolders = await passPayers(unit, order.id, await payersOf(part.intentId, { module: 'box-office', record: order.id }))
@@ -62,6 +68,9 @@ const handler = {
     const reservation = await first('SELECT 1 AS one FROM box_office_holds WHERE order_id = ? AND kind = \'reservation\'', order.id)
     if (reservation) {
       unit.add(sql`UPDATE box_office_orders SET state = 'reserved', intent_id = NULL, session_id = NULL, admit_on_payment = 0, expires_at = NULL, updated_at = ${at} WHERE ${waiting}`)
+      // Its performance was cancelled while the payment was open: cancelled as every other reservation was.
+      for (const r of await all<{ performance_id: string }>(`SELECT DISTINCT l.performance_id ${CANCELLED_LINES}`, order.id))
+        unit.enqueue('box-office.cancel-order', { orderId: order.id, performanceId: r.performance_id, what: say('box-office.email.what.cancelled') })
       return
     }
     unit.add(sql`UPDATE box_office_claims SET state = 'released', released_at = ${at}, release_reason = 'payment_failed'

@@ -371,7 +371,7 @@
   "fundraising.declaration.replaces": "The declaration it replaced",
   "fundraising.declaration.replaced-by": "The declaration that replaced it",
   "fundraising.declaration.end": "End declaration",
-  "fundraising.declaration.end-help": "Gifts already given stay covered. A declaration entered in error covers nothing.",
+  "fundraising.declaration.end-help": "Gifts already given stay covered. A declaration entered in error covers nothing, so it cannot be ended that way once Gift Aid has been claimed on any of its gifts.",
   "fundraising.declaration.ends-on": "Stops covering gifts from",
   "fundraising.declaration.ends-on-help": "Tomorrow at the earliest, so gifts given today stay covered.",
   "fundraising.declaration.ended": "Declaration ended",
@@ -920,5 +920,6 @@
   "fundraising.records.donation": "Gifts",
   "fundraising.records.campaign": "Campaigns",
   "fundraising.records.sponsorship": "Sponsorships",
-  "fundraising.records.grant": "Grant applications"
+  "fundraising.records.grant": "Grant applications",
+  "fundraising.setup-steps.gift-aid": "Set up Gift Aid"
 }

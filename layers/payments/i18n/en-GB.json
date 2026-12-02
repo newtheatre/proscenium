@@ -65,5 +65,6 @@
   "payments.measures.refunds-paid.help": "Refunds that have gone back to the payer, the way the money came, on the day they went.",
   "payments.report-keys.method-account": "How it was paid",
   "payments.report-keys.till": "Till",
-  "payments.report-keys.no-till": "Online, with no till"
+  "payments.report-keys.no-till": "Online, with no till",
+  "payments.setup-steps.first-provider": "Add a way to take payments"
 }

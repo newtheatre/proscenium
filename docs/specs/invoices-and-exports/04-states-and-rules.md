@@ -79,8 +79,8 @@ A bill raised for a company's share runs the same way, with the payable in place
 | I-25 | An allocation is never edited or deleted. A payment recorded against the wrong invoice is undone by a reversal row in the same batch as Payments' own correction, and the invoice reopens |
 | I-26 | A write-off needs `invoicing.invoice.write-off`, a reason from the vocabulary `invoicing.write-off-reason`, is never made by the person who issued the invoice (an Owner included, ruling R3-17), and is made only on an invoice out that is overdue by at least `invoicing.write-off.min-overdue`. It posts Dr `invoicing.bad-debts`, Cr `invoicing.receivable` |
 | I-27 | A credit note is made from an `open` or `closed` invoice or bill, for any lines or part amounts up to that original's total less earlier credit notes. Its lines mirror the original's accounts and owners |
-| I-28 | Issuing a credit note posts the reverse of the lines it names, calls each line owner's `credit` handler, and allocates against the original up to the original's outstanding. Any rest stays `open` on the credit note as money to give back |
-| I-29 | Money to give back on a credit note out is returned through Payments: a refund of the card payment it came from, or a disbursement for a bank transfer. Money to come back on a bill credit note is received like an invoice payment |
+| I-28 | Issuing a credit note posts the reverse of the lines it names, calls each line owner's `credit` handler, and allocates against the original up to the original's outstanding. Any rest stays `open` on the credit note as money to give back. An invoice with a write-off (not reversed) cannot be credited for now (`invoicing.credit.written-off`), since the rest would be money never received |
+| I-29 | Money to give back on a credit note out is returned through Payments: a refund of the card payment it came from, or a disbursement for a bank transfer. What is offered is never more than the invoice actually received, less payments taken back and what its credit notes have already given back. Money to come back on a bill credit note is received like an invoice payment |
 | I-30 | Money against a VAT invoice or bill is allocated against its gross total, VAT included; a part payment is never split between net and VAT in this module, and the VAT report (rule I-46) apportions it only under cash accounting |
 
 ## Rules for reminders and the debtors list
@@ -124,7 +124,7 @@ A schedule with `only_closed` off skips the question and marks the file `-open`.
 
 | Id | Rule |
 | --- | --- |
-| E-01 | An export reads sealed postings only, through Finance's entryRows (F-A2), never Finance's tables, between two theatre-local dates inclusive, by the posting's `occurred_at`, as Finance's own export does |
+| E-01 | An export reads sealed postings only, through Finance's entryRows (F-A2), never Finance's tables, between two theatre-local dates inclusive, by the posting's `occurred_at`, as Finance's own export does; a range of whole periods reads by the period each posting was filed in instead, so a posting dated into a closed period goes out once, in the next (Finance's `ledgerRangeOf`) |
 | E-02 | Every ledger entry in the range appears exactly once in an `entry` export, and in exactly one line of a `daily` export; nothing is dropped, filtered or invented |
 | E-03 | A daily line is the sum of entries with the same day, account, code, posting kind override and tag set; a line summing to 0 is still written, so the count of accounts per day is stable |
 | E-04 | The file balances: in a split-signs profile the debit column total equals the credit column total; in a signed profile the amounts sum to 0. An optional total line comes after and is excluded from that check |

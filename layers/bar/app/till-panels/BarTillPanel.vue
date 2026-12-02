@@ -284,6 +284,7 @@ function adopt(value: Said) {
     const key = keyOf(item, picks)
     next.set(key, { key, item, picks, quantity: l.quantity, unitMinor: unitOf(item, picks), restricted: needsAge(item, picks), discount: l.discount })
   }
+  settling.value = null
   basket.value = next
   clientKey.value = value.clientKey
   answer.value = value.ageCheck ?? null
@@ -785,7 +786,7 @@ watch([avoid, refused], keep, { deep: true })
           v-if="menu"
           :outlet-id="menu.outletId"
           :basket="settling ? null : sentBasket"
-          :locked="locked"
+          :locked="locked || !!settling"
           @parked="newSale"
           @recall="adopt"
         />

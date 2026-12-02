@@ -214,6 +214,48 @@ test('another seller links their device with a code, shares the sale, and leaves
   await context.close()
 })
 
+test('a parked sale cannot be recalled while a tab is being settled', async ({ browser, playwright }) => {
+  const api = await playwright.request.newContext({ baseURL: 'http://localhost:8788', ...as(owner) })
+  const tabs = (on: boolean) => api.put('/api/core/settings', { data: { changes: [{ key: 'bar.tabs.enabled', value: on }], confirm: true } })
+  expect((await tabs(true)).ok()).toBe(true)
+  const context = await browser.newContext(as(person('acc_bartabs', 'Tia Tabs', ['bar.sale.sell', 'bar.tab.open', 'payments.session.open', 'payments.attempt.attest'])))
+  const page = await context.newPage()
+  try {
+    await visit(page, '/live/till')
+    const receipt = page.getByRole('complementary', { name: 'Total to pay' })
+    const parked = page.getByRole('button', { name: /^Parked \(\d+\)$/ })
+    await tile(page, cola).click()
+    await page.getByRole('button', { name: 'Park', exact: true }).click()
+    await page.getByRole('dialog', { name: 'Park this sale' }).getByRole('button', { name: 'Give it a number' }).click()
+    await expect(parked).toBeEnabled()
+
+    await tile(page, cola).click()
+    await page.getByRole('button', { name: 'Add to tab' }).click()
+    const sheet = page.getByRole('dialog', { name: 'Bar tabs' })
+    await sheet.getByLabel('Open a tab under a name').fill(`Priya ${run}`)
+    await sheet.getByRole('button', { name: 'Open and add £2.00' }).click()
+    await expect(page.getByText('Nothing added yet.')).toBeVisible()
+    await page.getByRole('button', { name: 'Tabs', exact: true }).click()
+    await page.getByRole('dialog', { name: 'Bar tabs' }).getByRole('button', { name: 'Settle £2.00' }).first().click()
+    await expect(page.getByText(`Settling the tab for Priya ${run}`)).toBeVisible()
+    await expect(parked).toBeDisabled()
+
+    await cash(page).click()
+    await page.getByRole('button', { name: 'Cash taken' }).click()
+    await expect(page.getByText('Paid £2.00', { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Next customer' }).click()
+    await parked.click()
+    await page.getByRole('dialog', { name: 'Parked sales' }).getByRole('button', { name: 'Recall' }).last().click()
+    await expect(receipt.getByText(cola)).toBeVisible()
+    await receipt.getByRole('button', { name: `Remove ${cola}` }).click()
+  }
+  finally {
+    await tabs(false)
+    await api.dispose()
+    await context.close()
+  }
+})
+
 test('refusing the age-restricted lines leaves the rest of the sale to carry on', async ({ page }) => {
   await visit(page, '/live/till')
   const receipt = page.getByRole('complementary', { name: 'Total to pay' })

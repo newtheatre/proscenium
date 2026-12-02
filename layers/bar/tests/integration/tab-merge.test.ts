@@ -3,11 +3,11 @@
 // either is being paid and changes nothing run twice; undo reopens, or closes the joined tab the
 // way the survivor's closed, and tabs that followed it go back to it.
 import { env } from 'cloudflare:test'
-import { beforeAll, describe, expect, it } from 'vitest'
-import { NOT_YET, changeSetting, createUnit, fact, newId, setClock, type MergeRef, type UnitView } from '#kit'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { NOT_YET, changeSetting, createUnit, fact, newId, setAccessProvider, setClock, type MergeRef, type UnitView } from '#kit'
 import { ensureVocabularies } from '../../../core/server/vocabularies/service'
 import { attest, openSession } from '../../../payments/server/services'
-import { call, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
+import { call, inContext, person, rows, server, setModule, testAccess } from '../../../../tests/integration/helpers'
 import tillSalePost from '../../../payments/server/api/payments/till/sale.post'
 import chargePost from '../../server/api/bar/tabs/[id]/charge.post'
 import writeOffPost from '../../server/api/bar/tabs/[id]/write-off.post'
@@ -74,7 +74,10 @@ const putBack = (ref: MergeRef, ...ids: string[]) => rows(`UPDATE bar_tabs SET h
 const join = (ref: MergeRef) => run(unit => joinStaffTabs(unit, ref))
 const unjoin = (ref: MergeRef) => run(unit => unjoinStaffTabs(unit, ref))
 
+afterAll(() => setAccessProvider(testAccess))
 beforeAll(async () => {
+  // Every holder here may hold a staff tab (ruling 17 refuses charges to anyone who may not).
+  setAccessProvider({ ...testAccess, grants: async actor => actor.grants?.length ? actor.grants : [{ ability: 'bar.tab.hold', via: 'role' }] as never })
   setClock(NOW)
   for (const id of ['finance', 'payments', 'bar']) await setModule(id, true)
   await env.DB.prepare("INSERT INTO payments_provider_accounts (id, provider, label, channels, mode, active, created_at, updated_at) VALUES (?, 'cash', 'Cash', '[\"desk\"]', 'live', 1, ?, ?)").bind(cash, NOW, NOW).run()

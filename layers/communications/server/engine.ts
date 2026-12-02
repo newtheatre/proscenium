@@ -99,6 +99,8 @@ export async function handOver(unit: UnitView, payload: { campaignId: string, tr
   const now = nowMs()
   if (pending.length) {
     unit.add(sql`UPDATE communications_campaign_recipients SET state = 'handed', handed_at = ${now}, updated_at = ${now} WHERE id IN (SELECT value FROM json_each(${JSON.stringify(pending.map(r => r.id))})) AND state = 'pending'`)
+      // A cancel since the read excluded these rows: the whole unit, notifications included, rolls back.
+      .expect(pending.length, { code: 'communications.campaign.not-in-progress', reason: 'The campaign stopped while this tranche was being handed over.' })
     unit.add(sql`UPDATE communications_campaigns SET updated_at = ${now}, handed_count = (SELECT count(*) FROM communications_campaign_recipients WHERE campaign_id = ${row.id} AND state = 'handed') WHERE id = ${row.id}`)
   }
   unit.audit({ action: 'update', record, detail: { tranche: payload.tranche, handed: pending.length } })

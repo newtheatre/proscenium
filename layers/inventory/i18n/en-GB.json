@@ -386,6 +386,9 @@
   "inventory.desk.find": "Find",
   "inventory.desk.empty": "Scan to start",
   "inventory.desk.empty-help": "Scanning any item on a loan opens that loan; scanning more ticks them.",
+  "inventory.desk.already-out": "That is already out. Switch to Return.",
+  "inventory.desk.not-out-yet": "That has not gone out yet. Switch to Check out.",
+  "inventory.desk.opened": "Now showing the loan to {borrower}",
   "inventory.desk.starts-later": "This loan has not started yet, so nothing can go out today.",
   "inventory.desk.collector": "Who is collecting",
   "inventory.desk.collector-help": "Leave empty if it is {name}.",
@@ -673,5 +676,7 @@
   "inventory.requirements.department-help": "Borrowers of anything in this department must meet every one of these, on top of the category's and the item's.",
   "inventory.requirements.category-help": "Borrowers of anything in this category must meet every one of these, on top of the department's and the item's.",
   "inventory.requirements.item-help": "Borrowers of this item must meet every one of these, on top of its category's and its department's.",
-  "inventory.requirements.kind-help": "Whoever records this inspection must meet every one of these, unless it is done by a contractor."
+  "inventory.requirements.kind-help": "Whoever records this inspection must meet every one of these, unless it is done by a contractor.",
+  "inventory.setup-steps.departments": "Add kit departments",
+  "inventory.setup-steps.locations": "Add a store for kit"
 }
