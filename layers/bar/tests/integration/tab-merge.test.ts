@@ -14,6 +14,7 @@ import writeOffPost from '../../server/api/bar/tabs/[id]/write-off.post'
 import standardListener from '../../server/listeners/standard-price-list'
 import { addCategory, addOutlet, addProduct } from '../../server/catalogue'
 import { joinStaffTabs, unjoinStaffTabs } from '../../server/tab-merge'
+import { tabRecord } from '../../server/tab-records'
 
 const DAY = 86_400_000 // not-policy: a test's day
 const NOW = Date.UTC(2026, 10, 30, 19) // not-policy: a test's moment
@@ -40,6 +41,7 @@ async function send(path: string, body: unknown, actor = seller) {
 
 const cash = newId('ppa')
 const s = { outlet: '', crisps: '', reason: '' }
+const joinedTo = async (id: string) => (await inContext(() => tabRecord(manager, id), manager)).tab.joinedTo
 const tab = async (id: string) => (await rows<{ state: string, total_minor: number, joined_to: string | null, holder_account: string, part_id: string | null }>('SELECT state, total_minor, joined_to, holder_account, part_id FROM bar_tabs WHERE id = ?', id))[0]!
 const charge = (tabId: string, quantity: number) =>
   send(`/api/bar/tabs/${tabId}/charge`, { outletId: s.outlet, clientKey: newId('key'), lines: [{ variantId: s.crisps, quantity }], expectedTotalMinor: 100 * quantity })
@@ -173,7 +175,9 @@ describe('undoing a merge once the survivor\'s tab has closed', () => {
 
   it('settles the joined tab with the survivor\'s, whose payment paid both once', async () => {
     const { kept, absorbed, ref } = await joined('Lee')
+    expect(await joinedTo(absorbed)).toEqual({ id: kept, name: 'Holder', state: 'open', closedAt: null })
     await settle(kept, 300)
+    expect(await joinedTo(absorbed)).toMatchObject({ id: kept, state: 'settled', closedAt: expect.any(Number) })
     expect(await rows('SELECT state FROM bar_sales WHERE tab_id IN (?, ?)', kept, absorbed)).toEqual([{ state: 'paid' }, { state: 'paid' }])
     await putBack(ref, absorbed)
     expect(await unjoin(ref)).toEqual({ notRestored: 0 })
@@ -185,6 +189,7 @@ describe('undoing a merge once the survivor\'s tab has closed', () => {
   it('writes the joined tab off with the survivor\'s reason, leaving its sales unpaid', async () => {
     const { kept, absorbed, ref } = await joined('Mo')
     expect((await send(`/api/bar/tabs/${kept}/write-off`, { reasonTermId: s.reason, expectedTotalMinor: 300 }, manager)).status).toBe(200)
+    expect(await joinedTo(absorbed)).toMatchObject({ id: kept, state: 'written_off', closedAt: expect.any(Number) })
     await putBack(ref, absorbed)
     await unjoin(ref)
     expect(await tab(absorbed)).toMatchObject({ state: 'written_off', joined_to: null, total_minor: 100 })
