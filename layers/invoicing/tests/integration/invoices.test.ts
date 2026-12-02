@@ -234,11 +234,38 @@ describe('payments received', () => {
 })
 
 describe('the list', () => {
-  it('shows drafts first, then outstanding by due date', async () => {
+  type ListRow = { id: string, state: string, number: string | null, dueOn: string | null, canPay: boolean }
+  const list = async (query = '', actor = viewer) => (await send('GET', `/api/invoicing/invoices${query}`, undefined, actor)).body as { rows: ListRow[], total: number, canDraft: boolean }
+
+  it('opens on drafts and what is owed, drafts first, then by when they fall due', async () => {
     const { body } = await send('GET', '/api/invoicing/invoices', undefined, viewer)
     expect(body.canDraft).toBe(false)
-    const states = body.invoices.map((i: { state: string }) => i.state)
+    const states = body.rows.map((i: ListRow) => i.state)
+    expect(states).not.toContain('closed')
     expect(states.indexOf('open')).toBeGreaterThan(states.lastIndexOf('draft'))
-    expect(states.lastIndexOf('open')).toBeLessThan(states.indexOf('closed'))
+    const due = body.rows.filter((i: ListRow) => i.state === 'open').map((i: ListRow) => i.dueOn)
+    expect(due).toEqual([...due].sort())
+    expect(body.total).toBe(body.rows.length)
+    expect((await list('?view=all')).rows.map(r => r.state)).toContain('closed')
+  })
+
+  it('searches the party, the number and the reference, and filters by production', async () => {
+    const { id, number } = await issued(oneOff({ billToName: 'Wyvern Morris Side', reference: 'Barn dance' }))
+    expect((await list('?q=wyvern')).rows.map(r => r.id)).toEqual([id])
+    expect((await list(`?q=${encodeURIComponent(number)}&view=all`)).rows.map(r => r.id)).toEqual([id])
+    expect((await list('?q=barn+dance')).rows.map(r => r.id)).toEqual([id])
+    expect((await list('?q=nobody+called+this')).rows).toEqual([])
+
+    const show = `prd_${crypto.randomUUID()}`
+    await env.DB.prepare("INSERT INTO core_productions (id, slug, title, kind, credits_public, state, created_at) VALUES (?, ?, 'The Rivals', 'own', 1, 'published', ?)").bind(show, show, NOV_24).run()
+    const forShow = await draft(oneOff({ lines: [line({ productionId: show })] }))
+    expect((await list(`?production=${show}`)).rows.map(r => r.id)).toEqual([forShow])
+  })
+
+  it('says on each row what its menu may offer', async () => {
+    const { id } = await issued()
+    const mine = (await list('', treasurer)).rows.find(r => r.id === id)!
+    expect(mine.canPay).toBe(true)
+    expect((await list()).rows.find(r => r.id === id)!.canPay).toBe(false)
   })
 })
