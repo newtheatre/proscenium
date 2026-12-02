@@ -46,34 +46,7 @@ async function admit(row: Row, count: number) {
   }
 }
 
-// Release unpaid no-shows (Matt, 2026-11-18): every reservation still unpaid, and not marked to
-// keep, lets its seats go now. Undo seats them again, where the seats are still free.
-const { confirm } = useConfirm()
-const { offer } = useUndo()
-const releasing = ref(false)
-async function releaseUnpaid() {
-  if (!await confirm({ verb: t('box-office.door.release.verb'), thing: t('box-office.door.release.thing'), consequence: t('box-office.door.release.consequence'), button: t('box-office.door.release.button') })) return
-  releasing.value = true
-  try {
-    const { released } = await $api<{ released: string[] }>(`${listRoute.value}/release-unpaid`, { method: 'POST', body: {} })
-    await refreshNuxtData(`core:list:${listRoute.value}`)
-    if (!released.length) {
-      toast.add({ title: t('box-office.door.release.none'), color: 'neutral' })
-      return
-    }
-    offer(t('box-office.door.release.done', { count: released.length }), async () => {
-      for (const orderId of released) await $api(`/api/box-office/orders/${encodeURIComponent(orderId)}/reinstate`, { method: 'POST', body: {} })
-      await refreshNuxtData(`core:list:${listRoute.value}`)
-    })
-  }
-  catch (error) {
-    const refusal = toRefusal(error)
-    toast.add({ title: refusal.reason, description: refusal.remedy, color: 'error' })
-  }
-  finally {
-    releasing.value = false
-  }
-}
+const { releasing, releaseUnpaid } = useReleaseUnpaid(() => listRoute.value, () => refreshNuxtData(`core:list:${listRoute.value}`))
 
 // The first is the page's primary action; on a phone the rest fold into one menu.
 const actions = computed(() => [

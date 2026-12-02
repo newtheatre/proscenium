@@ -838,6 +838,8 @@
   "box-office.door.release.done.one": "{count} unpaid reservation released",
   "box-office.door.release.done.other": "{count} unpaid reservations released",
   "box-office.door.release.none": "There are no unpaid reservations to release.",
+  "box-office.door.release.refused.one": "{count} reservation could not be released",
+  "box-office.door.release.refused.other": "{count} reservations could not be released",
   "box-office.report.attendance": "Tickets and admissions",
   "box-office.report.tickets": "Tickets",
   "box-office.report.admitted": "Admitted",
