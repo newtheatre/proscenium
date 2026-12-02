@@ -364,10 +364,14 @@ test('the till in live mode collects a reservation, changed to who came, and tak
   await page.getByRole('button', { name: `Remove ${typeName}` }).click()
   await expect(page.getByText('To pay: £15.00')).toBeVisible()
   const filled = await fillTheHouse(page)
-  await undoToast(page, `${typeName} removed`)
-  await expect(page.getByText('The seat has gone, so the ticket could not be put back.')).toBeVisible()
-  await expect(page.getByText('To pay: £15.00')).toBeVisible()
-  await filled.release()
+  try {
+    await undoToast(page, `${typeName} removed`)
+    await expect(page.getByText('The seat has gone, so the ticket could not be put back.', { exact: true })).toBeVisible()
+    await expect(page.getByText('To pay: £15.00')).toBeVisible()
+  }
+  finally {
+    await filled.release() // later tests sell seats for this performance
+  }
   await expect(payButton(page, '£15.00')).toBeEnabled()
   await noViolations(page)
   await cash(page).click()
