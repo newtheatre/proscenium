@@ -17,6 +17,7 @@ Written on 1 December 2026, from the build and the rulings made while it was bui
 - **The door.** A ticket whose type needs a requirement is checked again at entry, as part 5 says. Staff may admit anyway with a reason from the vocabulary `box-office.override-reason`; the scan records `admitted_by_override`. A reservation not yet paid for shows a Not paid banner with what is owed, and nobody on it is admitted.
 - **Refunds after recognition.** A refund, or a fee kept, debits deferred ticket income only as far as that performance still has some deferred. The rest comes off ticket income, which the daily task has already recognised (`server/cancel.ts`), so deferred income never goes below nothing.
 - **Buyer cancellations** exist but are off by default (`box-office.cancellations.by-buyer`).
+- **Importing from another system** (`server/importing.ts`). Each booking is checked again and written in a unit of its own, in `box-office.import-bookings` jobs. The passes in the file are issued before those jobs are queued, each in a unit of its own, so a file of any number of passes fits the unit's statement limit; one refused as it is written is reported with its reason and the rest are issued. A pass or booking already here is left alone, so the same file may be imported again.
 
 ## Names
 

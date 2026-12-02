@@ -199,6 +199,7 @@ Tested with a stand-in requirement source, so the cases do not wait for the Memb
 - Waiting list: offer, accept, lapse, next offer, stop before curtain.
 - Complimentary tickets: request, approve within cap, refuse over cap, issue.
 - Sessions: one open per person; close blocked by a pending attempt; variance posting.
+- Importing from another system: a file of many passes is issued in full, each pass in a unit of its own, and a pass refused as it is written is reported alone; the same file again issues nothing.
 
 ### End to end
 
