@@ -34,6 +34,14 @@ async function tickets(h: House, quantity: number): Promise<string[]> {
   return done.body.doorCodes
 }
 
+async function seatCap(value: number | null) {
+  await inContext(async () => {
+    const unit = createUnit()
+    await changeSetting(unit.view(), 'box-office.orders.seat-cap', value, { reason: 'test', confirm: true, reset: value === null })
+    await unit.commit()
+  })
+}
+
 const scan = (h: House, code: string, deviceLabel?: string, actor = steward) => req('POST', `/api/box-office/performances/${h.performanceId}/scan`, { code, ...(deviceLabel ? { deviceLabel } : {}) }, actor)
 
 beforeAll(async () => {
@@ -274,6 +282,19 @@ describe('the door list', () => {
     expect((await req('GET', `/api/box-office/performances/${h.performanceId}/door?view=all`, undefined, steward)).body.rows[0]).toMatchObject({ tickets: 3, admitted: 3 })
   })
 
+  it('admits a large group by name in one go', async () => {
+    await seatCap(30)
+    const h = await freeHouse(30)
+    await tickets(h, 30)
+    await seatCap(null)
+    const orderId = (await req('GET', `/api/box-office/performances/${h.performanceId}/door`, undefined, steward)).body.rows[0].id as string
+    const done = await req('POST', `/api/box-office/performances/${h.performanceId}/door/admit`, { orderId, count: 30 }, steward)
+    expect(done.status, JSON.stringify(done.body)).toBe(200)
+    expect(done.body.admitted).toBe(30)
+    expect(await count("SELECT count(*) AS n FROM box_office_scans WHERE performance_id = ? AND result = 'admitted' AND offline = 0", h.performanceId)).toBe(30)
+    expect(await count('SELECT count(*) AS n FROM box_office_tickets WHERE performance_id = ? AND admitted_scan_id IN (SELECT id FROM box_office_scans)', h.performanceId)).toBe(30)
+  })
+
   it('finds a booking by its reference', async () => {
     const h = await freeHouse(4)
     await tickets(h, 1)
@@ -400,6 +421,18 @@ describe('checking a requirement again at entry', () => {
     expect(mine.body).toMatchObject({ result: 'requirement_not_met' })
     expect(mine.body.overridable).toBeUndefined()
     const refused = await req('POST', `/api/box-office/performances/${own.h.performanceId}/door/override`, { ticketId: mine.body.ticketId, reasonTermId: reason }, supervisor)
+    expect(refused.body.code).toBe('box-office.door.override-own')
+  })
+
+  it('does not let a holder of the override admit anyway on a booking made under an account merged into theirs', async () => {
+    const supervisor = person(['box-office.ticket.admit', 'seats.members.look-up', 'box-office.ticket-type.override-requirement'])
+    const reason = (await inContext(() => listTerms('box-office.override-reason'))).find(t => t.slug === 'membership-shown')!.id
+    const { h, code } = await memberTicket({ account: person([]).accountId! })
+    await rows('UPDATE core_accounts SET merged_into_id = ? WHERE id IN (SELECT o.account_id FROM box_office_orders o JOIN box_office_order_lines l ON l.order_id = o.id WHERE l.performance_id = ?)', supervisor.accountId!, h.performanceId)
+    const mine = await scan(h, code, undefined, supervisor)
+    expect(mine.body).toMatchObject({ result: 'requirement_not_met' })
+    expect(mine.body.overridable).toBeUndefined()
+    const refused = await req('POST', `/api/box-office/performances/${h.performanceId}/door/override`, { ticketId: mine.body.ticketId, reasonTermId: reason }, supervisor)
     expect(refused.body.code).toBe('box-office.door.override-own')
   })
 })

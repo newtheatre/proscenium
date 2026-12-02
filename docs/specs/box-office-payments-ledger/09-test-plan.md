@@ -85,6 +85,7 @@ Named cases, filed under the tier that runs them, as Foundations asks. A **never
 | `wrong-performance-refused` | BO-40 | A valid ticket for another performance is refused, naming it |
 | `forged-code-refused` (unit) | BO-40 | A code with a bad signature, or signed by a key the kit no longer keeps, is refused offline. A code signed by a rotated key that is still kept verifies |
 | `offline-scan-syncs-once` | BO-41 | A queued scan sent three times is stored once |
+| `admit-by-name-whole-group` | BO-42 | Admit by name lets in a group of 30 in one request: one stamp and one set of scan rows, whatever the size (`door.test.ts`) |
 | `offline-double-admission-flagged` | BO-41 | Two offline devices admit one ticket: the earlier wins, the later is flagged on the door report |
 
 ### Privacy and permission (integration)
@@ -115,6 +116,7 @@ Named cases, filed under the tier that runs them, as Foundations asks. A **never
 | `reservation-needs-an-account` | R-1 | A reserved order with a null account is refused on every channel |
 | `reservation-limits-hold-under-concurrency` | R-7 | Parallel reservations by one account cannot exceed the per-person limit |
 | `zero-total-never-rests-reserved` | R-1 | An order with nothing to pay is confirmed at once |
+| `seat-again-whole-group` | R-6 | "Seat them again" reseats a released reservation of 30 tickets in one batch, its new lines written set-wise (`no-shows.test.ts`) |
 | `reserved-then-paid-confirms-cleanly` | R-5 | Paying a reserved order settles in one batch: its claims, already confirmed, stay confirmed; the batch asserts that confirmed claims equal live ticket lines; tickets are issued and one posting is sealed |
 | `desk-payment-settles-once` | R-5 | Two desks taking payment for the same reservation produce one confirmed order and one posting |
 | `failed-desk-payment-keeps-the-seats` | R-5 | A failed or cancelled attempt returns the order to reserved with its claims intact |
@@ -150,7 +152,7 @@ Tested with a stand-in requirement source, so the cases do not wait for the Memb
 | `by-reference-ticket-always-rechecked` | BO-45 | A ticket met by evidence is checked again at the scan even when the ticket type has `recheck_at_entry` off |
 | `not-met-at-entry-does-not-admit` | BO-45 | A scan answered not met stores `requirement_not_met`, admits nobody and shows the source's words |
 | `unavailable-at-entry-admits-and-reports` | BO-45 | With the source unreachable or the device offline, the ticket is admitted and listed on the night report as unchecked |
-| `override-never-for-own-ticket` | BO-45 | "Admit anyway" needs the ability and a reason, is stored on the scan row, and is refused for a ticket on the overrider's own order or met by their own account |
+| `override-never-for-own-ticket` | BO-45 | "Admit anyway" needs the ability and a reason, is stored on the scan row, and is refused for a ticket on the overrider's own order, read through the account scope so an order made under an account merged into theirs counts, or met by their own account |
 | `holder-name-is-never-stored-or-cached` | BO-45 | After the door shows the name a card should carry, the name is in no scan row, ticket, offline data, event, job or log |
 
 ### Holds and changes made by the buyer (integration)

@@ -129,12 +129,11 @@ export async function reinstateReservation(unit: UnitView, orderId: string, by: 
   const ids = JSON.stringify(lines.map(l => l.id))
   unit.add(sql`UPDATE box_office_order_lines SET state = 'exchanged', updated_at = ${at}
     WHERE order_id = ${orderId} AND state = 'live' AND id IN (SELECT value FROM json_each(${ids}))`).expect(lines.length, NOT_RELEASED)
-  lines.forEach((line, i) => {
-    // A promo code's use went back with the seat, so the discount stays and the use is not taken again.
-    unit.add(sql`INSERT INTO box_office_order_lines (id, order_id, kind, performance_id, band_id, ticket_type_id, claim_id, price_id, list_minor, discount_minor, amount_minor, pass_redemption_id, comp_request_id, requirement_ref, requirement_account_id, requirement_evidence_id, state, created_at, updated_at)
-      SELECT ${newId('orl')}, order_id, kind, performance_id, band_id, ticket_type_id, ${claimed[i]}, price_id, list_minor, discount_minor, amount_minor, pass_redemption_id, comp_request_id, requirement_ref, requirement_account_id, requirement_evidence_id, 'live', ${at}, ${at}
-        FROM box_office_order_lines WHERE id = ${line.id}`).expect(1, NOT_RELEASED)
-  })
+  // A promo code's use went back with the seat, so the discount stays and the use is not taken again.
+  const copies = JSON.stringify(lines.map((line, i) => ({ id: newId('orl'), from: line.id, claim: claimed[i] })))
+  unit.add(sql`INSERT INTO box_office_order_lines (id, order_id, kind, performance_id, band_id, ticket_type_id, claim_id, price_id, list_minor, discount_minor, amount_minor, pass_redemption_id, comp_request_id, requirement_ref, requirement_account_id, requirement_evidence_id, state, created_at, updated_at)
+    SELECT j.value ->> '$.id', l.order_id, l.kind, l.performance_id, l.band_id, l.ticket_type_id, j.value ->> '$.claim', l.price_id, l.list_minor, l.discount_minor, l.amount_minor, l.pass_redemption_id, l.comp_request_id, l.requirement_ref, l.requirement_account_id, l.requirement_evidence_id, 'live', ${at}, ${at}
+      FROM json_each(${copies}) j JOIN box_office_order_lines l ON l.id = j.value ->> '$.from'`).expect(lines.length, NOT_RELEASED)
   // A pass's entry went back with the seat too; it is taken again, unless the pass has since been used for the show.
   await carryPassEntries(unit, orderId, lines.map((line, i) => ({ lineId: line.id, claimId: claimed[i]! })))
   unit.audit({ action: 'update', record: ['box-office.order', orderId], detail: { reinstated: lines.length, by } })
