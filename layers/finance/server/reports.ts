@@ -5,8 +5,7 @@ import { sql, type SQL } from 'drizzle-orm'
 import { all, first, Refusal, theatreTimeZone, useDb } from '#kit'
 import { instantOfLocal, previousDate } from '#kit/clock'
 import { rangeWhere, type LedgerRange } from './tax'
-
-const SEALED = 'EXISTS (SELECT 1 FROM finance_seals s WHERE s.posting_id = p.id)'
+import { major, SEALED } from './sealed'
 
 export interface StatementLine {
   accountId: string
@@ -35,14 +34,20 @@ export async function productionStatement(productionId: string): Promise<{ lines
   for (const r of rows) {
     const key = `${r.account_id}:${r.currency}`
     const line = lines.get(key) ?? { accountId: r.account_id, code: r.code, name: r.name, kind: r.kind, currency: r.currency, salesMinor: 0, refundsMinor: 0, otherMinor: 0, netMinor: 0 }
-    const credit = -r.amount
-    if (r.posting_kind === 'sale') line.salesMinor += credit
-    else if (r.posting_kind === 'refund') line.refundsMinor += credit
-    else line.otherMinor += credit
-    line.netMinor += credit
-    lines.set(key, line)
+    lines.set(key, addByKind(line, r.posting_kind, -r.amount))
   }
   return { lines: [...lines.values()], performances: await performanceLines(productionId) }
+}
+
+interface ByKind { salesMinor: number, refundsMinor: number, otherMinor: number, netMinor: number }
+
+/** Adds a credit to a statement line under its kind of posting: sales, refunds or everything else. */
+function addByKind<T extends ByKind>(line: T, kind: string, credit: number): T {
+  if (kind === 'sale') line.salesMinor += credit
+  else if (kind === 'refund') line.refundsMinor += credit
+  else line.otherMinor += credit
+  line.netMinor += credit
+  return line
 }
 
 export interface PerformanceLine { performanceId: string, currency: string, salesMinor: number, refundsMinor: number, otherMinor: number, netMinor: number }
@@ -62,12 +67,7 @@ async function performanceLines(productionId: string): Promise<PerformanceLine[]
   for (const r of rows) {
     const key = `${r.performance_id}:${r.currency}`
     const line = lines.get(key) ?? { performanceId: r.performance_id, currency: r.currency, salesMinor: 0, refundsMinor: 0, otherMinor: 0, netMinor: 0 }
-    const credit = -r.amount
-    if (r.posting_kind === 'sale') line.salesMinor += credit
-    else if (r.posting_kind === 'refund') line.refundsMinor += credit
-    else line.otherMinor += credit
-    line.netMinor += credit
-    lines.set(key, line)
+    lines.set(key, addByKind(line, r.posting_kind, -r.amount))
   }
   return [...lines.values()]
 }
@@ -127,10 +127,6 @@ export async function exportRows(range: LedgerRange): Promise<Record<string, str
     `SELECT p.id AS posting_id, p.occurred_at, p.kind, p.source_module, p.source_type, p.source_id, p.reverses_id, a.code, a.name, e.amount_minor, e.currency, e.production_id, e.performance_id
       FROM finance_entries e JOIN finance_postings p ON p.id = e.posting_id JOIN finance_accounts a ON a.id = e.account_id
       WHERE ${where.sql} AND ${SEALED} ORDER BY p.occurred_at, p.id, e.id`, ...where.params)
-  const major = (minor: number, currency: string) => {
-    const digits = new Intl.NumberFormat('en-GB', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2
-    return (minor / 10 ** digits).toFixed(digits) // not-policy: minor units to major
-  }
   return rows.map(r => ({
     posting: r.posting_id,
     date: day.format(r.occurred_at),
