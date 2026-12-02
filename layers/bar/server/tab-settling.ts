@@ -94,7 +94,7 @@ export async function settleTab(unit: UnitView, part: Part): Promise<OwnerEntry[
     sql: "UPDATE bar_tabs SET state = 'settled', part_id = ?, closed_by = ?, closed_at = ?, updated_at = ? WHERE id = ? AND state = 'settling' AND intent_id = ? AND total_minor = ?",
     params: [part.id, useContext().actor.accountId ?? null, at, at, tab!.id, part.intentId, part.amountMinor],
   }).expect(1, NOT_WAITING)
-  for (const s of sales) unit.announce('bar.sale.paid', { saleId: s.id, openingId: s.opening_id }, { record: ['bar.sale', s.id] })
+  unit.announce('bar.sale.paid', sales.map(s => ({ payload: { saleId: s.id, openingId: s.opening_id }, record: ['bar.sale', s.id] as const })))
   unit.audit({ action: 'state', record: ['bar.tab', tab!.id], detail: { to: 'settled', totalMinor: tab!.total_minor } })
   await sendReceipt(unit, tab!.id, at)
   return income

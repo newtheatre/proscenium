@@ -198,19 +198,24 @@ function groupBySource(refs: readonly string[]): Map<string, string[]> {
   return out
 }
 
-/** Whether the actor may ask a source about someone else's account; records the read when so. */
-async function mayAskAbout(ability: string, account: string): Promise<boolean> {
+/** Whether the actor may ask a source about someone else's account; `reads` collects the read to record. */
+async function mayAskAbout(ability: string, account: string, reads: string[]): Promise<boolean> {
   const { actor } = useContext()
   if (actor.accountId === account) return true
   // A job or a task has no person behind it, so it never holds the ability (Formats tab).
   if (!actor.accountId) return false
   const on = useRegistry().abilities.get(ability)?.decl.on
   const decision = await can(actor, ability as any, on === 'core.account' ? ['core.account', account] : undefined)
-  if (!decision.allowed) return false
+  if (decision.allowed) reads.push(account)
+  return decision.allowed
+}
+
+/** One audit unit for every account a check read under the source's checkAbility. */
+async function recordReads(ability: string, accounts: string[]): Promise<void> {
+  if (!accounts.length) return
   const unit = createUnit()
-  unit.audit({ action: 'read', ability, record: ['core.account', account], detail: { purpose: 'requirement-check' } })
+  unit.audit(accounts.map(account => ({ action: 'read', ability, record: ['core.account', account] as const, detail: { purpose: 'requirement-check' } })))
   await unit.commit()
-  return true
 }
 
 /** The rate-limit keys for a check carrying a typed value: the session, and the network address. */
@@ -257,9 +262,8 @@ async function check(request: CheckRequest): Promise<Answer[]> {
   if (typed.size) {
     let within = true
     for (const k of presentedKeys()) if (!(await countAgainstRate('presented-value', k)).allowed) within = false
-    if (!within) {
-      for (const ref of typed) for (const account of accounts) set(account, ref, { verdict: 'not-met', unavailable: false, reason: SLOW_DOWN })
-    }
+    // Only the typed value is withheld; accounts named in the same check are still asked about.
+    if (!within) for (const ref of typed) set(null, ref, { verdict: 'not-met', unavailable: false, reason: SLOW_DOWN })
   }
 
   const all = await sources()
@@ -293,10 +297,12 @@ async function check(request: CheckRequest): Promise<Answer[]> {
 
     // Asking about somebody else needs the source's checkAbility; a refused pair never reaches it.
     const askable: (string | null)[] = []
+    const reads: string[] = []
     for (const account of accounts) {
-      if (account === null || !found.source.checkAbility || await mayAskAbout(found.source.checkAbility, account)) askable.push(account)
+      if (account === null || !found.source.checkAbility || await mayAskAbout(found.source.checkAbility, account, reads)) askable.push(account)
       else for (const ref of refs) if (!answers.has(key(account, ref))) set(account, ref, { verdict: 'not-met', unavailable: false, notAllowed: true, reason: NOT_ALLOWED })
     }
+    if (found.source.checkAbility) await recordReads(found.source.checkAbility, reads)
     const pending = refs.filter(ref => askable.some(account => !answers.has(key(account, ref))))
     if (!askable.length || !pending.length) continue
     const offered = presented.filter(p => pending.includes(p.ref) && !(('value' in p) && answers.has(key(null, p.ref))))

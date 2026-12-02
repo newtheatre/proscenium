@@ -151,7 +151,12 @@ describe('the till', () => {
     const panels = [{ basket: 'tickets', input: { amountMinor: 2400 } }, { basket: 'snacks', input: { amountMinor: 350 } }]
     expect((await post('/api/payments/till/summary', me, { panels })).body).toMatchObject({ amountMinor: 2750, panels: [{ basket: 'tickets', amountMinor: 2400 }, { basket: 'snacks', amountMinor: 350, ranAs: 'snacks' }] })
     expect((await get('/api/payments/methods', me)).body.methods).toContainEqual(expect.objectContaining({ providerAccountId: cash, method: 'cash' }))
-    const sale = await post('/api/payments/till/sale', me, { panels }, true)
+    // The till sends the total it showed: a sale that would cost more than that is refused, quoting both.
+    const changed = await post('/api/payments/till/sale', me, { panels, expectedTotalMinor: 2400 }, true)
+    expect(changed.status).toBe(409)
+    expect(changed.body).toMatchObject({ code: 'payments.till.total-changed', reason: 'This sale comes to £27.50, not the £24.00 shown.' })
+    expect((await get('/api/payments/session', me)).body.openSales).toEqual([])
+    const sale = await post('/api/payments/till/sale', me, { panels, expectedTotalMinor: 2750 }, true)
     expect(sale.body.amountMinor).toBe(2750)
     const paid = await post(`/api/payments/intents/${sale.body.intentId}/attest`, me, { providerAccountId: cash, method: 'cash', tenderedMinor: 3000 }, true)
     expect(paid.body).toMatchObject({ settled: true, changeMinor: 250 })

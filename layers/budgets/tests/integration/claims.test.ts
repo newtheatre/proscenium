@@ -228,6 +228,27 @@ describe('approving (BC-21, BC-22; C1, C3, C5)', () => {
     expect((await req('POST', `/api/budgets/claims/${claimId}/approve`, { version: claim.version, items: decided }, holder)).body.code).toBe('budgets.claim.state')
   })
 
+  it('an item posts to its own category\'s account, or budgets.expenses when that category has none, never the line\'s', async () => {
+    await env.DB.prepare("INSERT INTO finance_accounts (id, code, name, kind, module, active, created_at, updated_at) VALUES ('lac_setcosts', '5010', 'Set costs', 'expense', 'budgets', 1, ?, ?)").bind(NOV_24, NOV_24).run()
+    await env.DB.prepare("INSERT INTO budgets_categories (id, slug, name, description, account_id, sort_order, created_at, updated_at) VALUES ('bct_scenery', 'scenery', 'Scenery', '', 'lac_setcosts', 99, ?, ?)").bind(NOV_24, NOV_24).run()
+    const { budgetId } = await ok('POST', '/api/budgets/budgets', { scope: 'general', name: `Budget ${++n}` }, manager)
+    const { lineId } = await ok('POST', `/api/budgets/budgets/${budgetId}/lines`, { name: 'Scenery', kind: 'expense', categoryId: 'bct_scenery', amountMinor: 10_000 }, manager)
+    await ok('POST', `/api/budgets/budgets/${budgetId}/propose`, {}, manager)
+    await ok('POST', `/api/budgets/budgets/${budgetId}/approve`, {}, treasurer)
+    const holder = await account(`Holder ${n}`)
+    await ok('POST', `/api/budgets/budgets/${budgetId}/holders`, { accountId: holder.accountId }, manager)
+    const travel = (await rows<{ id: string }>("SELECT id FROM budgets_categories WHERE slug = 'travel'"))[0]!.id
+    const { claimId, itemIds } = await claimWith(await member(), [item(lineId, 1_200), item(lineId, 300, { categoryId: travel, description: 'Taxi with the flats' })])
+    const { claim } = await view(claimId, holder)
+    await ok('POST', `/api/budgets/claims/${claimId}/approve`, { version: claim.version, items: whole(itemIds, lineId, [1_200, 300]) }, holder)
+
+    const entries = await rows<{ amount_minor: number, code: string }>(
+      `SELECT e.amount_minor, a.code FROM finance_entries e JOIN finance_accounts a ON a.id = e.account_id
+        WHERE e.posting_id = (SELECT expense_posting_id FROM budgets_claims WHERE id = ?) AND e.amount_minor > 0 ORDER BY e.amount_minor`, claimId)
+    const expenses = (await rows<{ code: string }>("SELECT code FROM finance_accounts WHERE system_key = 'budgets.expenses'"))[0]!.code
+    expect(entries).toEqual([{ amount_minor: 300, code: expenses }, { amount_minor: 1_200, code: '5010' }])
+  })
+
   it('never approves your own claim (C1), and refuses a stale view (C5)', async () => {
     const claimant = await member()
     const { lineId } = await approvedBudget(claimant)
