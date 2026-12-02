@@ -1,9 +1,8 @@
 // Openings (tab 3, "An opening"): an outlet trades from its first sale until it is closed. Closing
 // voids the sales still open or parked, and is refused while one is waiting for its payment, because
 // that payment may still succeed.
-import { all, first, newId, nowMs, refuse, useSetting, type UnitView } from '#kit'
+import { all, first, moneyInWords, newId, nowMs, refuse, useSetting, type UnitView } from '#kit'
 import { notify, operatingDayOf } from '#modules/core'
-import { sayMoney } from './money'
 
 // The day's performance an opening trades for: the first not yet over, else the last; at the outlet's
 // venue when it has a space. Null on a day with none, as for a social.
@@ -36,7 +35,7 @@ async function closeLastNight(unit: UnitView, openingId: string, by: string | nu
   const held = await all<{ name: string, totalMinor: number }>(
     "SELECT holder_name AS name, total_minor AS totalMinor FROM bar_tabs WHERE opening_id = ? AND kind = 'floating' AND state IN ('open', 'settling') ORDER BY opened_at, id", openingId)
   if (held.length) {
-    const named = (await Promise.all(held.map(async t => `${t.name} ${await sayMoney(t.totalMinor)}`))).join(', ')
+    const named = (await Promise.all(held.map(async t => `${t.name} ${await moneyInWords(t.totalMinor)}`))).join(', ')
     refuse('bar.opening.stale', `Settle or write off last night's tabs first: ${named}.`, { status: 409, remedy: 'Settle or write off each tab on the Tabs sheet, then sell again.' })
   }
   await closeOpening(unit, openingId, by)

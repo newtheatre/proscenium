@@ -2,7 +2,8 @@
 // by cheque, on the theatre's card, from petty cash, or the parent body pays it; Payments records
 // it, never sends it. The owner's handler returns its debit (the payable cleared) and Payments posts
 // the credit on the method's account, as one transfer with the purpose disbursement.
-import { all, first, localDate, newId, nowMs, Refusal, runInContext, useContext, usePoint, useSetting, type UnitView } from '#kit'
+import { all, first, localDate, newId, nowMs, Refusal, runInContext, theatreTimeZone, useContext, usePoint, useSetting, type UnitView } from '#kit'
+import { instantOfLocal } from '#kit/clock'
 import { postEntries, reversePosting, type EntryInput } from '#modules/finance'
 import type { DisbursementHandler, DisbursementMethod, DisbursementPart } from './points/disbursement'
 import { payeeFor, touchPayee, type MaskedPayee } from './payees'
@@ -19,8 +20,6 @@ export const FROM: Record<DisbursementMethod, string> = {
   'parent-body': 'payments.parent-body',
 }
 
-// A date entered by hand is placed at noon UTC, which falls on that same date in any theatre's zone.
-const NOON_UTC = 'T12:00:00Z' // not-policy: see above
 const REFERENCE_MAX = 40 // not-policy: the column's own check, as long as a bank's reference field
 
 /** The disbursement handlers of the modules that are on, each run as its own module. */
@@ -76,7 +75,7 @@ export async function recordDisbursement(unit: UnitView, input: DisbursementInpu
     source: { module: 'payments', type: 'payments.disbursement', id },
     kind: 'transfer',
     purpose: 'disbursement',
-    occurredAt: Date.parse(`${input.paidOn}${NOON_UTC}`),
+    occurredAt: instantOfLocal(input.paidOn, '12:00', await theatreTimeZone()), // not-policy: midday, safely inside the day
     currency,
     entries,
   })

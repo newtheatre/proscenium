@@ -1,21 +1,22 @@
 // Telling the payer that a refund succeeded (payments.refund-sent). Payments holds nobody's details,
 // so the owner names who paid; a till sale with nobody named falls back to whoever took its receipt.
-import { first, type UnitView } from '#kit'
+import { first, moneyInWords, wordsFrom, type UnitView } from '#kit'
 import { notify, notifyAddress } from '#modules/core'
 import { settlements, type PartRow } from './intents'
 import type { Payer } from './points/settlement'
+import catalogue from '../i18n/en-GB.json'
 
+const say = wordsFrom(catalogue)
+const CARD = 'payments.refund-sent.how.card'
 const HOW: Record<string, string> = {
-  'card_online': 'to the card you paid with',
-  'card_reader': 'to the card you paid with',
-  'card_attested': 'to the card you paid with',
-  'cash': 'in cash',
-  'bank-transfer': 'by bank transfer',
-  'cheque': 'by cheque',
-  'petty-cash': 'in cash',
+  'card_online': CARD,
+  'card_reader': CARD,
+  'card_attested': CARD,
+  'cash': 'payments.refund-sent.how.cash',
+  'bank-transfer': 'payments.refund-sent.how.bank-transfer',
+  'cheque': 'payments.refund-sent.how.cheque',
+  'petty-cash': 'payments.refund-sent.how.cash',
 }
-
-const money = (minor: number, currency: string) => new Intl.NumberFormat('en-GB', { style: 'currency', currency }).format(minor / 100) // not-policy: minor units to units; every currency sold here has two decimals
 
 interface Refunded { refund: { id: string, attempt_id: string, amount_minor: number }, part: PartRow, currency: string, method: string }
 
@@ -34,7 +35,8 @@ export async function tellPayer(unit: UnitView, refunded: Refunded): Promise<voi
   const { refund, part, currency, method } = refunded
   const handler = (await settlements()).get(part.owner_module)
   const reference = (await Promise.resolve(handler?.describe?.(part.owner_record)).catch(() => null))?.reference
-  const variables = { amount: money(refund.amount_minor, currency), what: reference ? `your payment for ${reference}` : 'your payment', how: HOW[method] ?? 'the way you paid' }
+  const what = reference ? say('payments.refund-sent.what', { reference }) : say('payments.refund-sent.what-unnamed')
+  const variables = { amount: await moneyInWords(refund.amount_minor, currency), what, how: say(HOW[method] ?? 'payments.refund-sent.how.other') }
   const options = { variables, dedupeKey: `refund-sent:${refund.id}` }
   if (payer.accountId) await notify(unit, 'payments.refund-sent', { ...options, to: [{ accountId: payer.accountId, address: payer.address }], subject: ['payments.refund', refund.id] })
   else if (payer.address) await notifyAddress(unit, 'payments.refund-sent', { ...options, address: payer.address, record: ['payments.refund', refund.id] })

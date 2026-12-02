@@ -2,11 +2,10 @@
 // invoice was paid with, through Payments' refunds, or money paid out through Payments' disbursement.
 // Either way Debtors is debited and the credit note closes when nothing is left to give back.
 import { z } from 'zod'
-import { can, first, newId, nowMs, refuse, today, type Actor, type UnitView } from '#kit'
+import { can, first, moneyInWords, newId, nowMs, refuse, today, type Actor, type UnitView } from '#kit'
 import { intentStatus, payeeFor, paymentsOf, recordDisbursement, requestRefund, type DisbursementPart } from '#modules/payments'
 import { billPaymentFields, payMethods, supplierOf } from './bill-payments'
 import { getInvoice, type Invoice } from './invoices'
-import { formatMoney } from './money'
 
 const RECEIVABLE = { key: 'invoicing.receivable' }
 const WAITING = ['requested', 'approved', 'sent']
@@ -45,7 +44,7 @@ async function leftOn(note: Invoice): Promise<{ left: number, cards: Awaited<Ret
 }
 
 async function refuseOver(note: Invoice, amountMinor: number, left: number): Promise<void> {
-  if (amountMinor > left) refuse('invoicing.give-back.over', `Only ${await formatMoney(Math.max(left, 0), note.currency)} is left to give back.`, { status: 409, remedy: 'Give back less.' })
+  if (amountMinor > left) refuse('invoicing.give-back.over', `Only ${await moneyInWords(Math.max(left, 0), note.currency)} is left to give back.`, { status: 409, remedy: 'Give back less.' })
 }
 
 async function checkedLeft(note: Invoice, amountMinor: number) {
@@ -98,7 +97,7 @@ export async function giveBackChoices(actor: Actor, note: Invoice) {
 export async function settleGiveBack(unit: UnitView, part: DisbursementPart) {
   const note = await getInvoice(part.ownerRecord)
   if (!note || !givesBack(note)) refuse('invoicing.give-back.none', 'There is nothing to give back on this credit note.', { status: 409 })
-  const over = { code: 'invoicing.give-back.over', reason: `Only ${await formatMoney(note!.totalMinor - note!.allocatedMinor, part.currency)} is left to give back.`, remedy: 'Give back less.' }
+  const over = { code: 'invoicing.give-back.over', reason: `Only ${await moneyInWords(note!.totalMinor - note!.allocatedMinor, part.currency)} is left to give back.`, remedy: 'Give back less.' }
   allocateGiveBack(unit, note!.id, { amountMinor: part.amountMinor, disbursementId: part.disbursementId, onDate: part.paidOn }, over)
   return [{ account: RECEIVABLE, amountMinor: part.amountMinor }]
 }

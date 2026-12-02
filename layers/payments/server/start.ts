@@ -3,7 +3,7 @@
 // attempt's idempotency key, so a retry after a lost connection asks the provider for money once.
 // Whatever the provider says comes back as an answer like any other, so a payment it reports as
 // already taken settles here, and one it cannot vouch for is left for the reconcile task.
-import { all, createUnit, externalCall, first, isRefusal, log, Refusal } from '#kit'
+import { all, createUnit, externalCall, first, isRefusal, log, moneyInWords, Refusal } from '#kit'
 import { addAttempt, recordAnswer, type AttemptRow } from './answers'
 import { paysForSales, testMoneyTakesSales } from './test-money'
 import { getIntent, intentStatus, type IntentStatus } from './intents'
@@ -120,7 +120,7 @@ export async function startAttempt(intentId: string, input: StartInput): Promise
   }
   const remaining = intent.amount_minor - attempts.filter(a => a.state === 'succeeded').reduce((s, a) => s + a.amount_minor, 0)
   const { amountMinor: amount, split, whole } = await amountFor(intent, remaining, input)
-  if (!Number.isSafeInteger(amount) || amount <= 0 || amount > remaining) throw new Refusal('payments.attempt.bad-amount', `The amount must be above nothing and no more than the ${remaining} still to pay.`, { status: 422 })
+  if (!Number.isSafeInteger(amount) || amount <= 0 || amount > remaining) throw new Refusal('payments.attempt.bad-amount', `The amount must be above nothing and no more than the ${await moneyInWords(remaining, intent.currency)} still to pay.`, { status: 422 })
   if (amount < remaining && intent.channel !== 'desk') throw new Refusal('payments.attempt.split-desk-only', 'Only the desk takes a payment in parts.', { status: 422 })
 
   // The attempt is committed before the provider is asked. The busy-reader index refuses a second

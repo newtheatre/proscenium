@@ -10,6 +10,7 @@ import { declarationFields, declare } from './declarations'
 import { refreshDonor } from './gift-aid'
 import { defaultFund } from './funds'
 import { giftAidOffer, type GiftAidOffer } from './giving'
+import { say } from './say'
 
 const POUND = 100 // not-policy: minor units in a pound
 const STEPS = { 'off': 0, 'pound': POUND, 'five-pounds': 5 * POUND } as const // not-policy: what each round-up setting means
@@ -89,7 +90,7 @@ export async function checkoutSummary(input: unknown, context: CheckoutContext):
   const gift = giftOf(input)
   if (!gift) return null
   const to = await checked(gift, context)
-  return { label: `Gift to ${to.name}`, amountMinor: gift.amountMinor }
+  return { label: say('fundraising.words.gift-to', { name: to.name }), amountMinor: gift.amountMinor }
 }
 
 /** A pending gift that rides with the owner's record, and the buyer's Gift Aid declaration if made. */
@@ -123,5 +124,5 @@ export async function checkoutLine(donationId: string): Promise<{ label: string,
   const row = await first<{ amount: number, fund: string }>(
     `SELECT d.amount_minor AS amount, coalesce(c.title, f.name) AS fund FROM fundraising_donations d JOIN fundraising_funds f ON f.id = d.fund_id
       LEFT JOIN fundraising_campaigns c ON c.id = d.campaign_id WHERE d.id = ? AND d.channel = 'checkout'`, donationId)
-  return row ? { label: `Thank you for your gift to ${row.fund}`, amountMinor: row.amount } : null
+  return row ? { label: say('fundraising.words.thanks-line', { name: row.fund }), amountMinor: row.amount } : null
 }

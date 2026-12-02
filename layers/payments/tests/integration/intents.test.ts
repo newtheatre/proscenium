@@ -154,7 +154,7 @@ describe('posting-splits-by-part', () => {
     const first = await inContext(() => attest({ intentId, providerAccountId: cashAccount, method: 'cash', amountMinor: 600 }))
     expect(first.settled).toBe(false)
     expect(await state('tickets_orders', orderId!)).toBe('held')
-    await expect(inContext(() => attest({ intentId, providerAccountId: cashAccount, method: 'cash', amountMinor: 600 }))).rejects.toMatchObject({ code: 'payments.attempt.bad-amount' })
+    await expect(inContext(() => attest({ intentId, providerAccountId: cashAccount, method: 'cash', amountMinor: 600 }))).rejects.toMatchObject({ code: 'payments.attempt.bad-amount', message: expect.stringContaining('the £4.00 still to pay') })
     const second = await inContext(() => attest({ intentId, providerAccountId: cashAccount, method: 'cash' }))
     expect(second.settled).toBe(true)
     const [posting] = await postings(intentId)

@@ -624,5 +624,7 @@
   "governance.document-record.policy-version": "Policy page version {number}",
   "governance.audiences.body-members": "Everyone on a committee",
   "governance.audiences.post-holders": "Whoever holds a post",
+  "governance.audiences.parameters.body": "Committee",
+  "governance.audiences.parameters.post": "Post",
   "governance.setup-steps.bodies": "Set up who runs your theatre"
 }
