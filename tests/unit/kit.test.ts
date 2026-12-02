@@ -12,7 +12,7 @@ import { ANONYMOUS_ACCOUNT, appendOnlyTriggers, col, columnMeta, defineTable, ta
 import { latestSlot } from '#kit/jobs'
 import { writtenTable } from '#kit/audit-units'
 import { resolveOn } from '#kit/modules-store'
-import { instantOfLocal } from '#kit/clock'
+import { addDays, addMonths, instantOfLocal } from '#kit/clock'
 import { DeclarationError } from '#kit/refusal'
 import { buildRegistry, installRegistry, type ModuleEntry } from '#kit/registry'
 import { withImplied } from '../../layers/core/server/identity/grants'
@@ -640,5 +640,19 @@ describe('the unit record\'s reading of a statement (U10)', () => {
   it('refuses a housekeeping table that does not say why', () => {
     expect(() => defineTable('lost_property_marks', { ok: col.internal(text('ok')) }, { realm: 'system', audit: { housekeeping: '' } })).toThrow(/housekeeping/)
     expect(() => defineTable('lost_property_marks', { ok: col.internal(text('ok')) }, { realm: 'system', audit: { housekeeping: 'a cache rebuilt from other tables' } })).not.toThrow()
+  })
+})
+
+describe('calendar arithmetic on local dates', () => {
+  it('moves a date by whole days either way, across a month, a year and a clock change', () => {
+    expect(addDays('2026-10-24', 2)).toBe('2026-10-26')
+    expect(addDays('2026-12-31', 1)).toBe('2027-01-01')
+    expect(addDays('2028-03-01', -1)).toBe('2028-02-29')
+  })
+
+  it('moves a date by whole months, a day the month lacks running on as the calendar does', () => {
+    expect(addMonths('2026-09-01', 12)).toBe('2027-09-01')
+    expect(addMonths('2027-01-31', 1)).toBe('2027-03-03')
+    expect(addMonths('2027-03-01', -2)).toBe('2027-01-01')
   })
 })

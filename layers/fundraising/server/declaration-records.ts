@@ -3,6 +3,7 @@
 import { z } from 'zod'
 import { all, dayInLanguage, first, nowMs, ownRecordExempt, refuse, today, type Actor, type UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
+import { addDays } from '#kit/clock'
 import { addressDigest, fileUrl, notify, notifyAddress, verifiedAddressDigests } from '#modules/core'
 import { ENDING_REASONS } from './db/schema'
 import { declarationFields, declarationWording, declare } from './declarations'
@@ -75,8 +76,6 @@ export const endFields = z.object({
   endsOn: z.iso.date().optional(),
 }).strict()
 
-const dayAfter = (day: string) => new Date(Date.parse(`${day}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10) // not-policy: one day
-
 // Ruling 11: HMRC has been paid on these, so the declaration cannot be undone as if never made.
 const CLAIMED_GIFT = "SELECT 1 FROM fundraising_donations WHERE declaration_id = ?1 AND gift_aid IN ('claimed', 'adjusted')"
 const CLAIMED = { code: 'fundraising.declaration.claimed', reason: 'Gift Aid has been claimed on gifts this declaration covers, so it cannot be ended as entered in error.' }
@@ -92,7 +91,7 @@ export async function endDeclaration(unit: UnitView, actor: Actor, id: string, i
   if (d!.kind === 'single' && !error) refuse('fundraising.declaration.single', 'A declaration for one gift cannot be cancelled once the gift is given.', { status: 409, fields: { reason: 'fundraising.declaration.single' } }) // not-policy: HTTP status
   if (error && await first(CLAIMED_GIFT, id))
     refuse(CLAIMED.code, CLAIMED.reason, { status: 409, remedy: 'Tell HMRC, and end it from the day it should stop instead.' }) // not-policy: HTTP status
-  const earliest = dayAfter(await today())
+  const earliest = addDays(await today(), 1)
   const endsOn = error ? d!.covers_from : input.endsOn ?? earliest
   if (endsOn < earliest && !error) refuse('fundraising.declaration.ends-too-soon', 'A declaration stops covering gifts from tomorrow at the earliest.', { status: 422, fields: { endsOn: 'fundraising.declaration.ends-too-soon' } }) // not-policy: HTTP status
   const unclaimed = error ? ` AND NOT EXISTS (${CLAIMED_GIFT})` : ''
