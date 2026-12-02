@@ -6,6 +6,9 @@ import { RESPONSES, type CallState, type RoomState } from './states'
 
 export type Response = typeof RESPONSES[number]
 
+/** M1, M2: a room still requested, or lost, is not yet where the person goes. */
+export const roomToConfirm = (state: RoomState) => state === 'requested' || state === 'lost'
+
 export const responseInput = z.object({
   response: z.enum(RESPONSES),
   note: words(300), // not-policy: part 2's bound

@@ -364,12 +364,7 @@ export default defineModule({
     // Bar income, in full on the day the money is taken (tab 3, "What is posted to the ledger").
     'finance.system-account': [{ id: 'income', name: 'Bar income', kind: 'income' }],
     // Setting up the bar (BAR-05): products and an outlet are required; other price lists and who may sell are not.
-    'core.setup-step': [
-      { id: 'bar.first-product', required: true, to: '/admin/modules/bar/products', order: 60 },
-      { id: 'bar.first-outlet', required: true, to: '/admin/modules/bar/outlets', order: 61 },
-      { id: 'bar.price-lists', required: false, to: '/admin/modules/bar/outlets#price-lists', order: 62 },
-      { id: 'bar.sellers', required: false, to: '/console/people/grants', order: 63 },
-    ],
+    'core.setup-step': [{ id: 'bar.first-product', file: 'first-product' }, { id: 'bar.first-outlet', file: 'first-outlet' }, { id: 'bar.price-lists', file: 'price-lists' }, { id: 'bar.sellers', file: 'sellers' }],
     // An unpaid bar tab holds its holder's erasure: a debt is not erased.
     'core.erasure-hold': [{ id: 'bar.tabs', file: 'tabs' }],
     'core.record-resolver': [
@@ -397,7 +392,7 @@ export default defineModule({
     // The console's Bar group for everyday work; set-up screens are tabs of the bar's page in Admin.
     // Sizes on sale whose labels are not all read, as a card on the console home for whoever records allergens.
     // A refusals register not signed within bar.age-check.review-every, as an overdue card for whoever may sign it.
-    'core.count': [{ id: 'bar.allergens-unchecked', file: 'allergens-unchecked' }, { id: 'bar.register-overdue', file: 'register-overdue' }, { id: 'bar.openings-held', file: 'openings-held' }],
+    'core.count': [{ id: 'bar.my-tab-owed', file: 'my-tab-owed' }, { id: 'bar.allergens-unchecked', file: 'allergens-unchecked' }, { id: 'bar.register-overdue', file: 'register-overdue' }, { id: 'bar.openings-held', file: 'openings-held' }],
     // Tonight's bar takings, on the console home's grid.
     'core.home-figure': [{ id: 'bar.takings', file: 'takings' }],
     'core.home-card': [
@@ -414,6 +409,9 @@ export default defineModule({
       { id: 'bar.sell', menu: 'console', group: 'bar', section: 'everyday', to: '/console/bar/sell', icon: 'i-lucide-shopping-basket', ability: 'bar.sale.sell', order: 10 },
       // Bar sales also closes an outlet's opening (S5), so whoever may do either finds it.
       { id: 'bar.sales', menu: 'console', group: 'bar', section: 'everyday', to: '/console/bar/sales', match: '/console/bar/sales', icon: 'i-lucide-receipt', ability: ['bar.sale.view', 'bar.opening.manage'], order: 15 },
+      // Ruling 17: someone whose bar.tab.hold has ended still reaches their open tab to see what they owe.
+      // Declared first, so the address resolves here; the route itself asks for the fact.
+      { id: 'bar.my-tab-owed', menu: 'members', to: '/members/bar/tab', match: '/members/bar/tab', icon: 'i-lucide-notebook-pen', order: 60, count: 'bar.my-tab-owed', hideEmpty: true },
       { id: 'bar.my-tab', menu: 'members', to: '/members/bar/tab', match: '/members/bar/tab', icon: 'i-lucide-notebook-pen', ability: 'bar.tab.hold', order: 60 },
       { id: 'bar.tabs', menu: 'console', group: 'bar', section: 'everyday', to: '/console/bar/tabs', match: '/console/bar/tabs', icon: 'i-lucide-notebook-pen', ability: 'bar.tab.view', order: 17 },
       // Stock is one screen with tabs: levels, deliveries and counts, each for whoever may open it.

@@ -2,7 +2,7 @@
 
 ## How to read this part
 
-Named cases, filed under the tier that runs them, as Foundations asks. A **never-regress** case guards a promise the theatre makes to its audience or its treasurer; it may not be skipped, weakened or deleted without a decision record. Each names the story it proves. There are 97 never-regress cases in the eleven tables below.
+Named cases, filed under the tier that runs them, as Foundations asks. A **never-regress** case guards a promise the theatre makes to its audience or its treasurer; it may not be skipped, weakened or deleted without a decision record. Each names the story it proves. There are 98 never-regress cases in the eleven tables below.
 
 | Tier | Runs on | Used here for |
 | --- | --- | --- |
@@ -62,6 +62,8 @@ Named cases, filed under the tier that runs them, as Foundations asks. A **never
 | `refund-goes-back-the-way-it-came` | BO-50 | A card payment cannot be refunded as cash |
 | `cancel-is-all-or-nothing` | BO-50 | Cancelling releases claims, voids tickets, updates the total, writes the cancellation and requests the refund in one batch; a failure leaves all as it was |
 | `bulk-cancel-survives-one-failure` | BO-52 | 50 orders, the provider refuses one refund: 49 complete, 1 is listed, rerunning touches only that 1 |
+| `change-decision-holds-for-its-kind` | BO-52, BO-53 | Refund everyone is decided for a cancellation that is never made; a later reschedule asks again and carries out its own answer, and the decision is audited with who made it (`change.test.ts`) |
+| `payment-in-flight-on-cancel-refunded` | BO-52 | A card payment open online, and a reservation's payment open at the till, succeed after the performance is cancelled: neither booking is confirmed, no ticket is valid, the money is refunded in full, and the reservation is cancelled and its holder told (`change.test.ts`) |
 | `exchange-never-loses-seats` | BO-54 | The target performance sells out mid-exchange: the buyer keeps the original seats |
 
 ### The ledger (integration)
@@ -69,6 +71,7 @@ Named cases, filed under the tier that runs them, as Foundations asks. A **never
 | Name | Proves | Case |
 | --- | --- | --- |
 | `posting-balances-or-does-not-exist` | FIN-01 | A posting a penny out, with one entry, or in mixed currencies fails its batch and leaves no row |
+| `held-money-on-cancelled-listed` | L2 ruling | A cancelled performance whose paid bookings were kept is warned of at the period close; a performance manager without `finance.period.close` is refused keeping it; keeping moves its deferred money to ticket income, refunding cancels and refunds every booking, each is audited with the amount, and either clears the warning; a stale figure refuses; a performance going ahead refuses both (`held-money.test.ts`) |
 | `ledger-is-append-only` | FIN-03 | UPDATE and DELETE on postings, entries, seals and period closes are refused |
 | `nothing-posts-twice` | FIN-01 | Replaying every job, webhook and settle batch of a scenario adds no posting |
 | `closed-period-refuses-postings` | FIN-02 | A posting into a closed period is refused by trigger; the service routes a late fact to the next open period with its true date |
@@ -85,6 +88,7 @@ Named cases, filed under the tier that runs them, as Foundations asks. A **never
 | `wrong-performance-refused` | BO-40 | A valid ticket for another performance is refused, naming it |
 | `forged-code-refused` (unit) | BO-40 | A code with a bad signature, or signed by a key the kit no longer keeps, is refused offline. A code signed by a rotated key that is still kept verifies |
 | `offline-scan-syncs-once` | BO-41 | A queued scan sent three times is stored once |
+| `admit-by-name-whole-group` | BO-42 | Admit by name lets in a group of 30 in one request: one stamp and one set of scan rows, whatever the size (`door.test.ts`) |
 | `offline-double-admission-flagged` | BO-41 | Two offline devices admit one ticket: the earlier wins, the later is flagged on the door report |
 
 ### Privacy and permission (integration)
@@ -112,13 +116,18 @@ Named cases, filed under the tier that runs them, as Foundations asks. A **never
 | --- | --- | --- |
 | `reservation-claims-like-a-sale` | R-1 | The last-seat cases pass unchanged when the winning order is reserved, not paid |
 | `reservation-posts-nothing` | R-1 | Creating, amending, cancelling and releasing a reservation leave the ledger untouched |
+| `amend-keeps-requirement` | R-4, BO-20 | A member ticket added or retyped on a reservation records who met it, counts towards the holder limit, and a ticket retyped away from it is met by nothing |
+| `amend-paused-no-seats` | R-4 | Changing a reservation cannot add seats while sales are paused; paying for a changed reservation quotes both figures |
+| `amend-fee-only-left` | R-4, BO-15 | A reservation changed to free tickets drops its booking fee and confirms with nothing to pay |
 | `reservation-needs-an-account` | R-1 | A reserved order with a null account is refused on every channel |
 | `reservation-limits-hold-under-concurrency` | R-7 | Parallel reservations by one account cannot exceed the per-person limit |
 | `zero-total-never-rests-reserved` | R-1 | An order with nothing to pay is confirmed at once |
+| `seat-again-whole-group` | R-6 | "Seat them again" reseats a released reservation of 30 tickets in one batch, its new lines written set-wise (`no-shows.test.ts`) |
 | `reserved-then-paid-confirms-cleanly` | R-5 | Paying a reserved order settles in one batch: its claims, already confirmed, stay confirmed; the batch asserts that confirmed claims equal live ticket lines; tickets are issued and one posting is sealed |
 | `desk-payment-settles-once` | R-5 | Two desks taking payment for the same reservation produce one confirmed order and one posting |
 | `failed-desk-payment-keeps-the-seats` | R-5 | A failed or cancelled attempt returns the order to reserved with its claims intact |
 | `release-skips-payment-in-flight` | R-6 | The task `box-office.release-reservations` never releases an order that is awaiting payment or marked keep |
+| `door-release-one-batch-per-order` | R-6 | "Release unpaid no-shows" releases a night of reservations, each in its own batch, and names one it could not release while the rest go (`no-shows.test.ts`) |
 | `release-and-payment-race` | R-6 | Release and Take payment started together end with exactly one of expired or awaiting payment, never both |
 | `desk-code-does-not-admit` | BO-40 | The door refuses a desk code and a reserved order's reference, and writes no scan row |
 
@@ -147,18 +156,24 @@ Tested with a stand-in requirement source, so the cases do not wait for the Memb
 | `unavailable-at-sale-withholds-the-type` | BO-20 | With the source switched off, a ticket type that carries its requirement is not sold to anyone and the on-sale checklist says why |
 | `holder-limit-holds-under-concurrency` | BO-20 | Parallel baskets for one holder cannot take more live tickets of the type than `max_per_holder` for a performance |
 | `one-membership-one-ticket-whichever-route` | BO-20 | A holder met by account in one basket and by typed reference in another is counted once |
+| `exchange-keeps-the-holder` | BO-20, BO-54 | A member ticket exchanged to another night keeps its requirement, holder and evidence, so the door checks it again and it counts towards the holder's limit there |
+| `exchange-holds-to-the-limit` | BO-20, BO-54 | An exchange onto a night where the holder already has as many tickets of the type as they may is refused, and nothing moves |
+| `staff-exchange-checks-the-type` | BO-20, BO-54 | Staff changing a line to a type with requirements: a qualifying buyer gets it in their name; one who does not is refused unless the seller may check by hand, which is audited and keeps the holder with nothing to check at the door |
 | `by-reference-ticket-always-rechecked` | BO-45 | A ticket met by evidence is checked again at the scan even when the ticket type has `recheck_at_entry` off |
 | `not-met-at-entry-does-not-admit` | BO-45 | A scan answered not met stores `requirement_not_met`, admits nobody and shows the source's words |
 | `unavailable-at-entry-admits-and-reports` | BO-45 | With the source unreachable or the device offline, the ticket is admitted and listed on the night report as unchecked |
-| `override-never-for-own-ticket` | BO-45 | "Admit anyway" needs the ability and a reason, is stored on the scan row, and is refused for a ticket on the overrider's own order or met by their own account |
+| `override-never-for-own-ticket` | BO-45 | "Admit anyway" needs the ability and a reason, is stored on the scan row, and is refused for a ticket on the overrider's own order, read through the account scope so an order made under an account merged into theirs counts, or met by their own account |
+| `admit-by-name-rechecks` | BO-42, BO-45 | Admit by name checks each ticket again: a not-met ticket is left out, recorded as `requirement_not_met` and offered Admit anyway to a holder of the override; the booking's other tickets go in first; an unavailable source, or an offline admission by name, admits and marks the scan unchecked (`door.test.ts`) |
 | `holder-name-is-never-stored-or-cached` | BO-45 | After the door shows the name a card should carry, the name is in no scan row, ticket, offline data, event, job or log |
 
 ### Holds and changes made by the buyer (integration)
 
 | Name | Proves | Case |
 | --- | --- | --- |
+| `change-keeps-the-hold` | BO-11 | Change tickets sends the basket it replaces: the new basket keeps the old one's expiry and extension, the old one is let go in the same batch, and a buyer holding the last seats can change their type (`release.test.ts`) |
 | `hold-extends-once-only` | BO-24 | An extension moves the hold's and every claim's expiry in one batch; a second request is refused; with `box-office.baskets.extend-by` at zero none is given |
 | `self-cancel-respects-the-cut-off` | BO-22 | With the setting on, a buyer cancels before the cut-off and is refunded less the stated fee; after it, and with the setting off, the request is refused |
+| `self-cancel-keeps-the-companion-rule` | R-2, BO-18 | A buyer cancelling part of a reservation from its link cannot leave a companion ticket without the ticket it accompanies; cancelling both goes through |
 | `buyer-exchange-charges-the-stated-fee` | BO-55 | A buyer's exchange collects the price difference and the stated fee, or refunds the difference less the fee, and keeps the original seats if the new ones cannot be had |
 | `voided-after-download-is-flagged` | BO-41 | A ticket cancelled after a device loaded its offline data and then admitted offline is flagged on the door report when the scan syncs |
 
@@ -170,6 +185,7 @@ Tested with a stand-in requirement source, so the cases do not wait for the Memb
 | `last-seats-space-or-seat-not-both` | BO-18 | 20 buyers for the last 2 seats race 20 buyers for a space that needs them: either the space is sold or the seats are, never both, and both counters equal their live claims |
 | `displaced-seats-return-with-the-space` | BO-18 | Cancelling, expiring or exchanging a wheelchair space releases its displaced claims in the same batch, and the seats resell |
 | `permanent-space-touches-no-seat` | BO-18 | A space in a band with no displaced band claims one unit of its own pool and leaves every seating counter unchanged |
+| `layout-section-not-found-said` | BO-18 | A layout names a section the show does not have: the performance's wheelchair spaces take their seats from its first section, and the performance set-up says which section was named and which is used (`seating-layouts.test.ts`) |
 | `companion-allowance-holds-under-concurrency` | BO-18 | A holder allowed 1 companion opens two baskets at once for one performance: one companion ticket is issued. An allowance of 0 issues none, and a companion ticket never outlives the ticket it accompanies |
 
 ## Ordinary cases
@@ -184,6 +200,7 @@ Tested with a stand-in requirement source, so the cases do not wait for the Memb
 - Waiting-list order: earliest that fits, skipping parties too large.
 - Period routing: which period a date falls in, across a year end and a daylight-saving change.
 - Reference codes: no ambiguous characters, no offensive words from a block list.
+- The ticket type form: "Check again at the door" starts on, is sent only with requirements, and is read back from a type (`ticket-type-form.test.ts`).
 
 ### Integration
 
@@ -195,7 +212,9 @@ Tested with a stand-in requirement source, so the cases do not wait for the Memb
 - `core.change-guard` refuses cancelling, rescheduling or moving a performance with tickets until a decision is recorded; the refusal carries the question for a person who may answer it and none for anyone else; the core's event then runs that decision.
 - Waiting list: offer, accept, lapse, next offer, stop before curtain.
 - Complimentary tickets: request, approve within cap, refuse over cap, issue.
+- Reserving from the till: with an automatic offer on, or a code the buyer gave, the reservation is made at the total the till showed and the saving's use is recorded on its lines; without the till's code it is refused at list price, quoting both (`desk-reserve.test.ts`).
 - Sessions: one open per person; close blocked by a pending attempt; variance posting.
+- Importing from another system: a file of many passes is issued in full, each pass in a unit of its own, and a pass refused as it is written is reported alone; the same file again issues nothing.
 
 ### End to end
 
@@ -208,6 +227,7 @@ Tested with a stand-in requirement source, so the cases do not wait for the Memb
 | Returning before the provider answers | Waiting screen, then confirmation |
 | Countdown nearly over | One offer of more time, then none |
 | Desk sale by reader, by cash | Session bar, change shown, tickets emailed |
+| Reservation changed at the till | Removing or retyping a ticket offers Undo, which puts it back; with the house full, Undo says the seat has gone |
 | Reader gives no answer | The honest screen and its three choices |
 | Door: admit, already in, wrong night | One word and colour each; counts move |
 | Door: requirement not met | The source's words, Send to the desk, and Admit anyway only for a holder of the ability |

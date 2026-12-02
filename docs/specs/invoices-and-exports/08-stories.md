@@ -88,7 +88,7 @@ Built in layer `layers/invoicing`. Where the build differs from the parts above:
 - The source column is the posting's source record (type and id) and the reference the posting id, rather than a title from `core.record-resolver`: resolving every source of a year's file would take more queries than one Worker request may make.
 - A code is letters and digits joined by dots, dashes or underscores, so it can be written to the audit row (E-14).
 - Taking an export and checking a past run are GET routes, as Finance's own export is: `invoicing.export.take` skips the fresh sign-in, which the kit allows only for reads. The run row is the audited record of the read.
-- Coverage counts entries through Finance's new `entryCounts`; Finance also exports `rangeOf`, `rangeClosed`, `listPeriods` and `ledgerAccounts` for the exports.
+- Coverage counts entries through Finance's new `entryCounts`; Finance also exports `rangeOf`, `ledgerRangeOf` (whole periods read by the period filed in), `rangeClosed`, `listPeriods` and `ledgerAccounts` for the exports.
 - E-07's refusal at 50,000 entries is in place but not exercised by a test, which would need 50,001 entries.
 
 ## As built: invoices out, slice 1 (IE-07 to IE-09, IE-13, IE-14)
@@ -206,6 +206,8 @@ tab. Where the build differs from the parts above:
   entries come through Finance's `taxTotals`, leaving this module out. Under the standard scheme a
   line counts on its invoice's `supplied_on`, else `issue_on`; under cash accounting each payment (and
   reversal) counts on its allocation date for its share of the invoice's lines, rounded per code.
+  A payment's allocation is dated the day it was received or, for a bill paid or money given back
+  through Payments, the day it was paid (the disbursement's `paidOn`), not the day it was recorded.
   Credit allocations are not money, so under cash accounting a credit note changes nothing until
   money moves.
 - Other modules' VAT on Finance's two VAT accounts that no coded entry accounts for (a journal, such
@@ -416,3 +418,8 @@ A documentation check found these names in parts 1 to 9 that the build does not 
 
 - **Daily task `invoicing.sweep-records`** (04:20). An invoice, credit note or bill out of draft whose finance year ended at least `invoicing.records.keep-for` ago has its party's name anonymised ("Former member"), its address and email cleared, and its PDF deleted, in one batch. A sales invoice's PDF is made again from the anonymised row if anyone opens it; a supplier's bill has no PDF after the sweep. Drafts are left to erasure, which deletes them. Nothing is swept while the theatre's time zone is unset.
 - **Erasure screen.** The reason `invoicing.erasure.legal-record` now has its staff and person wording.
+
+## As built: a person party on merge (part 2, Merge; 2 December 2026)
+
+- **Handler `invoicing.parties`** (`core.merge-handler`). A person party and its invoices are found by `party_id`, which holds the account id but is not an account column, so the handler carries it. With one party row, it moves to the survivor. With two, the older row takes the survivor's id, the newer one's terms fill only what the older left empty (days, reference, VAT rate, expense account, address, note), and the newer row is set aside until the undo window closes. Invoices and bills move with it, except a person's bill whose number the survivor already has from them, which keeps its `party_id` (its `party_account_id` still moves).
+- **Undo.** The rows go back to the accounts they came from. Terms the newer row filled into the older stay there.

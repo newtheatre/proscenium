@@ -3,6 +3,7 @@
 // posting happened. `readFigure` also serves Payments, whose figures are keyed by a moment the same way.
 import { all, type Breakdown, type MeasureQuery, type MeasureRow } from '#kit'
 import { dayBounds, dayRule, operatingDayAt } from '#modules/core'
+import { SEALED } from './sealed'
 
 type Answer = Promise<{ rows: MeasureRow[] } | 'unsupported'>
 
@@ -10,7 +11,6 @@ export const ACCOUNT_KEY = 'finance.account-kind'
 /** A key with no value, such as the performance of an entry tagged with its production only. */
 export const NONE = 'none'
 const TIME_KEYS: Breakdown[] = ['day', 'month']
-const SEALED = 'EXISTS (SELECT 1 FROM finance_seals s WHERE s.posting_id = p.id)'
 const ENTRIES = 'FROM finance_entries e JOIN finance_postings p ON p.id = e.posting_id JOIN finance_accounts a ON a.id = e.account_id'
 const TAGS: Partial<Record<Breakdown, string>> = {
   production: 'e.production_id',

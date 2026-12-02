@@ -117,6 +117,15 @@ describe('ending a declaration (G8)', () => {
     expect((await req('POST', `/api/fundraising/declarations/${declaration}/end`, { reason: 'entered-in-error' })).status).toBe(200)
     expect(await gift(id)).toEqual({ gift_aid: 'ineligible', gift_aid_reason: 'no-declaration', declaration_id: null })
   })
+
+  it('is not ended as entered in error once a gift it covers has been claimed, which HMRC must be told of', async () => {
+    const id = await give('jo@example.org', { firstName: 'Jo', scope: 'single' })
+    const declaration = await declarationOf('jo@example.org')
+    await rows("UPDATE fundraising_donations SET gift_aid = 'claimed' WHERE id = ?", id)
+    const ended = await req('POST', `/api/fundraising/declarations/${declaration}/end`, { reason: 'entered-in-error' })
+    expect(ended.body.code).toBe('fundraising.declaration.claimed')
+    expect(await gift(id)).toMatchObject({ gift_aid: 'claimed', declaration_id: declaration })
+  })
 })
 
 describe('a paper declaration (FR-24)', () => {

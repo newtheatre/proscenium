@@ -10,7 +10,7 @@ import { assertTerm, getPerformance, getTerm, notify } from '#modules/core'
 import { balances, defaultTaxCode, postEntries, vatIn, vatRates } from '#modules/finance'
 import type { OwnerEntry } from '#modules/payments'
 import { cancellations } from './db/schema'
-import { liveLines, ORDER, sayMoney, wordsFor, type OrderRow } from './orders'
+import { liveLines, ORDER, say, sayMoney, wordsFor, type OrderRow } from './orders'
 import { refundOrder } from './refunds'
 import { codedLines, uncoded } from './vat'
 import { dropFee, feeEntries, feeLines } from './fees'
@@ -268,7 +268,7 @@ export async function cancelLines(unit: UnitView, orderId: string, input: Cancel
   if (order.account_id && !quiet) {
     const words = await wordsFor(order, lines, totalMinor)
     const left = kept.length ? await wordsFor(order, kept, totalMinor) : null
-    const money = refund ? ` A refund of ${(await wordsFor(order, lines, refundMinor)).amount} will go back the way you paid.` : ''
+    const money = refund ? ` ${say('box-office.email.refund', { amount: (await wordsFor(order, lines, refundMinor)).amount })}` : ''
     if (byPerformance) {
       await notify(unit, 'box-office.performance-cancelled', {
         to: order.account_id,
@@ -276,8 +276,8 @@ export async function cancelLines(unit: UnitView, orderId: string, input: Cancel
           reference: order.reference,
           show: words.show,
           when: words.when,
-          what: input.what ?? 'has been cancelled',
-          money: (paid ? 'Your tickets have been cancelled.' : 'Your reservation has been cancelled, and there is nothing to pay.') + money,
+          what: input.what ?? say('box-office.email.what.cancelled'),
+          money: say(paid ? 'box-office.email.cancelled.paid' : 'box-office.email.cancelled.reserved') + money,
         },
         subject: ['box-office.order', order.id],
         dedupeKey: `performance-cancelled:${order.id}:${chosen[0]!.performance_id}`,
@@ -290,10 +290,10 @@ export async function cancelLines(unit: UnitView, orderId: string, input: Cancel
         reference: order.reference,
         show: words.show,
         when: words.when,
-        cancelled: chosen.length === 1 ? '1 ticket' : `${chosen.length} tickets`,
+        cancelled: say('box-office.email.tickets', { count: chosen.length }),
         remaining: (left
-          ? paid ? `Still booked: ${left.tickets}.` : `Still reserved: ${left.tickets}. To pay on arrival: ${left.amount}.`
-          : paid ? 'Nothing is booked on this reference now.' : 'Nothing is reserved on this booking now, and there is nothing to pay.') + money,
+          ? say(paid ? 'box-office.email.left.paid' : 'box-office.email.left.reserved', { tickets: left.tickets, amount: left.amount })
+          : say(paid ? 'box-office.email.none-left.paid' : 'box-office.email.none-left.reserved')) + money,
       },
       subject: ['box-office.order', order.id],
     })

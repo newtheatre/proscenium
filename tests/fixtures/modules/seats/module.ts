@@ -36,11 +36,12 @@ export default defineModule({
     'seats.count-seats': task({ dailyAt: '02:00' }),
   },
   calls: {
-    'seats.take-payment': call({ reconcileAfter: '1m' }),
+    'seats.take-payment': call({ reconcileAfter: '1m', giveUpAfter: '1h' }),
   },
   signing: [{ purpose: 'seats.door-code', rotateEvery: '90d', keepFor: '365d' }],
   contributes: {
     'core.requirement': [{ id: 'seats' }],
+    'core.setup-step': [{ id: 'seats.first-performance', file: 'first-performance' }],
     'core.record-resolver': [{ id: 'seats.performance', file: 'performance' }],
     'core.record-tab': [{ id: 'seats.sales', record: 'gallery.production', ability: 'seats.orders.sell', component: 'SeatsSalesTab', order: 20 }],
     // A file the server makes for a performance, readable only through core.file-access.

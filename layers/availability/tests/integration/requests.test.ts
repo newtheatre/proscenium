@@ -128,6 +128,17 @@ describe('joiners and leavers (R2, R6, T-AV-14)', () => {
     expect(await told('availability.request-opened', cat)).toBe(1)
     await run(sweepRequests)
     expect(await told('availability.request-opened', cat)).toBe(1)
+
+    // Back in the group, the person the task withdrew is asked and told again; one the organiser withdrew is not (A5).
+    expect((await req(planner, 'POST', `/api/availability/requests/${id}/withdraw`, { accountId: ben.accountId })).status).toBe(200)
+    crews.set('crews:moving', { label: 'Moving', members: [ana.accountId!, ben.accountId!, cat.accountId!], planners: [planner.accountId!] })
+    setClock(on(3, 4))
+    await run(sweepRequests)
+    const back = await rows<{ who: string, state: string }>('SELECT account_id AS who, state FROM availability_request_people WHERE request_id = ? AND account_id IN (?, ?) ORDER BY account_id', id, ana.accountId, ben.accountId)
+    expect(Object.fromEntries(back.map(s => [s.who, s.state]))).toEqual({ [ana.accountId!]: 'asked', [ben.accountId!]: 'withdrawn' })
+    expect(await told('availability.request-opened', ana)).toBe(2)
+    await run(sweepRequests)
+    expect(await told('availability.request-opened', ana)).toBe(2)
   })
 })
 

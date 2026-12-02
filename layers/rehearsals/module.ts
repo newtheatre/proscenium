@@ -111,6 +111,8 @@ export default defineModule({
     // RH-39: published calls on the production's timeline.
     'productions.schedule-entry': [{ id: 'rehearsals.calls', file: 'calls' }],
     'productions.workspace-tab': [{ id: 'rehearsals.rehearsals', ability: 'rehearsals.schedule.view', component: 'RehearsalsWorkspaceTab', order: 30 }],
+    // Setting up Rehearsals (part 5): the call kinds and the room purpose each uses, not required.
+    'core.setup-step': [{ id: 'rehearsals.call-kinds', file: 'call-kinds' }],
     'core.privacy-record': [{ id: 'rehearsals.calls', holds: 'Which rehearsals you were called to, whether you said you could come and whether you came', why: 'To plan rehearsals and, where the production takes attendance, to know who came', basis: 'Our legitimate interests in running rehearsals', keptFor: 'rehearsals.attendance.keep-for', order: 500 }],
     'core.notification-topic': notificationTopics,
     'core.notification-type': notificationTypes,

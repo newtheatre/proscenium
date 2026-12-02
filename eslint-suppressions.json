@@ -219,31 +219,6 @@
       "count": 1
     }
   },
-  "layers/box-office/app/components/BoxOfficeCheckout.vue": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "vue/max-lines-per-block": {
-      "count": 1
-    }
-  },
-  "layers/box-office/app/components/BoxOfficeChooseTickets.vue": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    },
-    "vue/max-lines-per-block": {
-      "count": 2
-    }
-  },
   "layers/box-office/app/components/BoxOfficePassHolders.vue": {
     "vue/max-lines-per-block": {
       "count": 1
@@ -323,20 +298,6 @@
     },
     "vue/max-lines-per-block": {
       "count": 1
-    }
-  },
-  "layers/box-office/app/till-panels/BoxOfficeTillPanel.vue": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    },
-    "vue/max-lines-per-block": {
-      "count": 2
     }
   },
   "layers/box-office/app/utils/passSwaps.ts": {
@@ -455,18 +416,28 @@
       "count": 1
     }
   },
-  "layers/box-office/server/desk.ts": {
+  "layers/box-office/server/desk-holder.ts": {
     "complexity": {
-      "count": 4
+      "count": 1
     },
-    "max-lines": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "layers/box-office/server/desk-reservation.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "layers/box-office/server/desk-sale.ts": {
+    "complexity": {
       "count": 1
     },
     "max-params": {
       "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 2
     }
   },
   "layers/box-office/server/door.ts": {
@@ -2085,14 +2056,6 @@
   },
   "layers/public-site/app/components/PublicSiteDateButtons.vue": {
     "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "layers/public-site/app/components/PublicSiteProduction.vue": {
-    "max-lines": {
-      "count": 1
-    },
-    "vue/max-lines-per-block": {
       "count": 1
     }
   },

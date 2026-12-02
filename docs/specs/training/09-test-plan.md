@@ -85,6 +85,7 @@ Each at phone and laptop width with the accessibility check.
 | Case | Journey |
 | --- | --- |
 | `uploaded-video` | A manager saves a Stream account and token, uploads a short clip to a lesson section, sees it go from processing to ready and publishes; a member watches it on a phone; the token is removed and the member sees the unavailable message and still finishes the lesson |
+| `setup-first-course` | "Add your first course" on Get your theatre ready is done once a course is live, not while it is only drafted |
 
 ## Fixtures, added
 

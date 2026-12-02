@@ -12,6 +12,7 @@ import { markClashes, warningsFor, type CalledPerson } from './warnings'
 import type { CallChange, CallInput, CallAnswer, Lineup } from '../shared/calls'
 import type { CallWarning } from '../shared/warnings'
 import type { CallState, RoomState } from '../shared/states'
+import { rule } from './common'
 
 const FIVE_MINUTES = 300_000 // not-policy: rule C2's boundary
 const SIXTEEN_HOURS = 57_600_000 // not-policy: rule C2's longest call
@@ -49,15 +50,12 @@ export async function requireCall(id: string): Promise<Call> {
   return await getCall(id) ?? refuse('core.not-found', 'There is no such rehearsal call.', { status: 404 })
 }
 
-const rule = (id: string, reason: string, field?: string): never =>
-  refuse('rehearsals.rule', reason, { status: 422, detail: { rule: id }, fields: field ? { [field]: reason } : undefined })
-
 /** C2: start before end, both on a five-minute mark, at most sixteen hours, and starting ahead. */
 function checkTimes(startsAt: number, endsAt: number): void {
-  if (endsAt <= startsAt) rule('C2', 'The call must end after it starts.', 'endsAt')
-  if (startsAt % FIVE_MINUTES || endsAt % FIVE_MINUTES) rule('C2', 'Calls start and end on the five-minute mark.', 'startsAt')
-  if (endsAt - startsAt > SIXTEEN_HOURS) rule('C2', 'A call can be at most sixteen hours long.', 'endsAt')
-  if (startsAt <= nowMs()) rule('C2', 'That time has already started.', 'startsAt')
+  if (endsAt <= startsAt) rule('C2', 'The call must end after it starts.', { field: 'endsAt' })
+  if (startsAt % FIVE_MINUTES || endsAt % FIVE_MINUTES) rule('C2', 'Calls start and end on the five-minute mark.', { field: 'startsAt' })
+  if (endsAt - startsAt > SIXTEEN_HOURS) rule('C2', 'A call can be at most sixteen hours long.', { field: 'endsAt' })
+  if (startsAt <= nowMs()) rule('C2', 'That time has already started.', { field: 'startsAt' })
 }
 
 /** The room booking's title: the call's own, else its kind. */
@@ -137,10 +135,10 @@ async function followChange(unit: UnitView, actor: Actor, call: Call, change: Ca
 }
 
 /** A call that can still change: draft or published, on an active schedule, and not started unless it is being moved ahead. */
-async function assertChangeable(call: Call, change: CallChange): Promise<void> {
+async function assertChangeable(call: Call, to: { startsAt: number, endsAt: number } = call): Promise<void> {
   if (call.state !== 'draft' && call.state !== 'published') refuse('rehearsals.closed', 'This call has ended or been cancelled, so it can no longer be changed.', { status: 409 })
   await activeSchedule(call.productionId)
-  if (touches(call, change).when) checkTimes(change.startsAt, change.endsAt)
+  if (call.startsAt !== to.startsAt || call.endsAt !== to.endsAt) checkTimes(to.startsAt, to.endsAt)
   else if (call.startsAt <= nowMs()) refuse('rehearsals.closed', 'This call has started, so it can no longer be changed.', { status: 409 })
 }
 
@@ -195,9 +193,7 @@ function announceChange(unit: UnitView, call: Call, change: CallChange & { kind:
 
 /** RH-14, U5: a call's lineup alone, with its units' people read afresh; a published call's recast raises its version. */
 export async function changeLineup(unit: UnitView, actor: Actor, call: Call, input: Lineup): Promise<{ added: number, removed: number, warnings: CallWarning[] }> {
-  if (call.state !== 'draft' && call.state !== 'published') refuse('rehearsals.closed', 'This call has ended or been cancelled, so it can no longer be changed.', { status: 409 })
-  if (call.startsAt <= nowMs()) refuse('rehearsals.closed', 'This call has started, so it can no longer be changed.', { status: 409 })
-  await activeSchedule(call.productionId)
+  await assertChangeable(call)
   const current = await currentLineup(call.id)
   const plan = await planLineup(call, { units: input.units ?? current.units, people: input.people ?? current.people, confirmRemoval: input.confirmRemoval })
   const changed = call.state === 'published' && recasts(plan)

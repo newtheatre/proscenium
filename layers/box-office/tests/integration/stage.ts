@@ -1,7 +1,8 @@
 // Shared set-up for the box office tests: a scheduled performance in the core, made through the
 // core's own routes, and a house set up for sale through Box office's.
 import { expect } from 'vitest'
-import { changeSetting, createUnit, newId } from '#kit'
+import { changeSetting, createUnit, newId, wordsFrom } from '#kit'
+import catalogue from '../../i18n/en-GB.json'
 import { resetRateLimits } from '#kit/ratelimit'
 import createProduction from '../../../core/server/api/core/productions/index.post'
 import addPerformance from '../../../core/server/api/core/productions/[id]/performances/index.post'
@@ -96,7 +97,7 @@ import exchangePost from '../../server/api/box-office/orders/[id]/exchange.post'
 import reportsSalesGet from '../../server/api/box-office/reports/sales.get'
 import reportsSalesCsv from '../../server/api/box-office/reports/sales.csv.get'
 import changeGet from '../../server/api/box-office/performances/[id]/change/index.get'
-import changePost from '../../server/api/box-office/performances/[id]/change/index.post'
+import changePost from '../../server/api/box-office/performances/[id]/change/[kind].post'
 import corePerformancePatch from '../../../core/server/api/core/performances/[id]/index.patch'
 import corePerformanceCancel from '../../../core/server/api/core/performances/[id]/cancel.post'
 import corePerformanceImpact from '../../../core/server/api/core/performances/[id]/impact.get'
@@ -125,6 +126,8 @@ import { createBasket, type Basket, type BasketLineInput } from '../../server/ba
 import { call, env, inContext, person, rows, saveKey, server, setModule } from '../../../../tests/integration/helpers'
 
 export const NOV_16 = Date.UTC(2026, 10, 16, 12)
+/** The module's own catalogue, for checking the words a message carries. */
+export const say = wordsFrom(catalogue)
 
 export const handle = server({
   'POST /api/core/productions': createProduction,
@@ -215,7 +218,7 @@ export const handle = server({
   'GET /api/box-office/reports/sales': reportsSalesGet,
   'GET /api/box-office/reports/sales.csv': reportsSalesCsv,
   'GET /api/box-office/performances/:id/change': changeGet,
-  'POST /api/box-office/performances/:id/change': changePost,
+  'POST /api/box-office/performances/:id/change/:kind': changePost,
   'PATCH /api/core/performances/:id': corePerformancePatch,
   'POST /api/core/performances/:id/cancel': corePerformanceCancel,
   'GET /api/core/performances/:id/impact': corePerformanceImpact,
