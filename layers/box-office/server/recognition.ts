@@ -28,10 +28,10 @@ export async function unrecognised(window: { from: number, to?: number } = { fro
 }
 
 /** Posts the move from deferred to income for one performance. Once a day at most, by its key. */
-export async function recognise(unit: UnitView, due: Unrecognised): Promise<string> {
+export async function recognise(unit: UnitView, due: Unrecognised, key?: string): Promise<string> {
   const tags = { performanceId: due.performanceId, productionId: due.productionId }
   return postEntries(unit, {
-    key: `box-office:performance:${due.performanceId}:recognised:${await today()}`,
+    key: key ?? `box-office:performance:${due.performanceId}:recognised:${await today()}`,
     source: { module: 'box-office', type: 'performance', id: due.performanceId },
     kind: 'recognition',
     currency: due.currency,

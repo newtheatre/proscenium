@@ -1565,5 +1565,19 @@
   "box-office.comps.given.why": "Why",
   "box-office.comps.given.how": "How",
   "box-office.comps.given.none": "No complimentary tickets given for performances coming up.",
-  "box-office.comps.given.none-earlier": "No complimentary tickets given for earlier performances."
+  "box-office.comps.given.none-earlier": "No complimentary tickets given for earlier performances.",
+  "box-office.held.title": "{amount} is still held for this cancelled performance",
+  "box-office.held.description-none": "No booking holds tickets for it any more. Keep the money as ticket income; until then it stays owed to the audience and is listed at every period close.",
+  "box-office.held.description.one": "1 booking still holds tickets for it. Refund it, or keep the money as ticket income; until then it stays owed to the audience and is listed at every period close.",
+  "box-office.held.description.other": "{count} bookings still hold tickets for it. Refund them, or keep the money as ticket income; until then it stays owed to the audience and is listed at every period close.",
+  "box-office.held.thing": "{amount} held for this performance",
+  "box-office.held.refund.verb": "Refund",
+  "box-office.held.refund.button": "Refund everyone",
+  "box-office.held.refund.consequence.one": "The booking still holding tickets is cancelled and refunded in full, the way it was paid, and the buyer is told.",
+  "box-office.held.refund.consequence.other": "All {count} bookings still holding tickets are cancelled and refunded in full, the way they were paid, and each buyer is told.",
+  "box-office.held.refund.done": "Refunds of {amount} are on their way",
+  "box-office.held.keep.verb": "Keep",
+  "box-office.held.keep.button": "Keep as ticket income",
+  "box-office.held.keep.consequence": "The money becomes ticket income for this performance. Nobody is told, and the bookings stay as they are; a refund given later comes out of ticket income.",
+  "box-office.held.keep.done": "{amount} kept as ticket income"
 }
