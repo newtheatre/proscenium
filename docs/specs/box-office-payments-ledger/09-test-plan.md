@@ -205,6 +205,7 @@ Tested with a stand-in requirement source, so the cases do not wait for the Memb
 - `core.change-guard` refuses cancelling, rescheduling or moving a performance with tickets until a decision is recorded; the refusal carries the question for a person who may answer it and none for anyone else; the core's event then runs that decision.
 - Waiting list: offer, accept, lapse, next offer, stop before curtain.
 - Complimentary tickets: request, approve within cap, refuse over cap, issue.
+- Reserving from the till: with an automatic offer on, or a code the buyer gave, the reservation is made at the total the till showed and the saving's use is recorded on its lines; without the till's code it is refused at list price, quoting both (`desk-reserve.test.ts`).
 - Sessions: one open per person; close blocked by a pending attempt; variance posting.
 - Importing from another system: a file of many passes is issued in full, each pass in a unit of its own, and a pass refused as it is written is reported alone; the same file again issues nothing.
 
