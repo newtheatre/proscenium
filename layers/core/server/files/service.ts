@@ -176,7 +176,7 @@ export async function detachFile(unit: UnitView, fileId: string): Promise<void> 
 
 export interface DiscardFiles {
   ownerType: string
-  /** Selects owner ids, its parameters numbered from ?1; with `except`, every owner it does not select. */
+  /** Selects owner ids, its parameters numbered from ?1; with `except`, every owner it does not select, so it must never select NULL. */
   owners: { sql: string, params?: unknown[], except?: boolean }
   slot?: string
   id?: string
@@ -184,7 +184,7 @@ export interface DiscardFiles {
   unattachedBefore?: number
 }
 
-/** Removes the files of a set of owners in one statement, with no restore period: the next files sweep takes the bytes. */
+/** Removes a set of owners' files in one statement, with no restore period and no core.file.deleted events; the files sweep takes the bytes. */
 export function discardFiles(unit: UnitView, files: DiscardFiles): UnitView {
   const params = [...files.owners.params ?? []]
   const next = (value: unknown) => `?${params.push(value)}`
