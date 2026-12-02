@@ -127,6 +127,9 @@ describe('returning (INV-23, L13 to L15)', () => {
     expect((await rows('SELECT id, state, condition FROM inventory_items WHERE id IN (?, ?) ORDER BY id = ?', lamp, cane, cane))).toEqual([
       { id: lamp, state: 'out-of-service', condition: 'damaged' }, { id: cane, state: 'missing', condition: 'good' },
     ])
+    const withdrawn = await rows<{ record_id: string, payload: string }>('SELECT record_id, payload FROM core_events WHERE name = \'inventory.item.withdrawn\' AND record_id IN (?, ?)', lamp, cane)
+    expect(Object.fromEntries(withdrawn.map(e => [e.record_id, JSON.parse(e.payload).reason]))).toEqual({ [lamp]: 'out-of-service', [cane]: 'missing' })
+    expect(await rows('SELECT kind FROM inventory_item_events WHERE item_id = ? AND kind = \'out-of-service\'', lamp)).toHaveLength(1)
     expect(await loanState(loanId)).toBe('returned')
   })
 
