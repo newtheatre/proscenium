@@ -7,6 +7,7 @@ import { accountScopeSql } from '#kit/accounts'
 import { accountLabel, holdersOf, notify } from '#modules/core'
 import { postEntries, reversePosting, type EntryInput } from '#modules/finance'
 import { budgetLines, leftAfterPending, requireBudget, requireLine } from './budgets'
+import { say } from './say'
 import { budgetsOf, changed, COLUMNS, heldBudgets, isClaimant, itemsOf, logEvent, marksOf, type Claim, type Item } from './claims'
 import { coverOf, pendingOn } from './pending'
 import { formatMoney } from './money'
@@ -189,7 +190,7 @@ async function settleApproval(unit: UnitView, actor: Actor, claim: Claim, input:
   logEvent(unit, claim.id, { action: 'approved', by: actor.accountId ?? null, at, amountMinor: total, postingId })
   unit.audit({ action: 'state', record: ['budgets.claim', claim.id], detail: { from: 'submitted', to: 'approved', approvedMinor: total } })
   unit.announce('budgets.claim.decided', { claimId: claim.id, decision: 'approved', amountMinor: total }, { record: ['budgets.claim', claim.id] })
-  await tellClaimant(unit, claim, { decision: 'approved', amountMinor: total, note: decided.some(i => i.partReason) ? 'Part of it was approved; the reasons are on the claim.' : 'It will be paid by the route you chose.' })
+  await tellClaimant(unit, claim, { decision: 'approved', amountMinor: total, note: say(decided.some(i => i.partReason) ? 'budgets.told.note.approved-part' : 'budgets.told.note.approved') })
 }
 
 /** Tells the treasurers, other than the first approver and the claimant, that a claim waits on their second approval. */
@@ -270,12 +271,12 @@ function fulfil(unit: UnitView, claim: Claim, amountMinor: number, at: number): 
   })
 }
 
-export async function tellClaimant(unit: UnitView, claim: Claim, told: { decision: string, amountMinor: number, note: string }): Promise<void> {
+export async function tellClaimant(unit: UnitView, claim: Claim, told: { decision: 'approved' | 'paid' | 'declined' | 'returned' | 'voided', amountMinor: number, note: string }): Promise<void> {
   const { decision, amountMinor, note } = told
   if (!claim.claimantId) return
   await notify(unit, 'budgets.claim-decided', {
     to: claim.claimantId,
-    variables: { number: claim.number ?? '', title: claim.title, decision, amount: await formatMoney(amountMinor, claim.currency), note, link: claimLink(claim) },
+    variables: { number: claim.number ?? '', title: claim.title, decision: say(`budgets.told.decision.${decision}`), amount: await formatMoney(amountMinor, claim.currency), note, link: claimLink(claim) },
     subject: ['budgets.claim', claim.id],
   })
 }
@@ -301,7 +302,7 @@ async function reject(unit: UnitView, actor: Actor, claim: Claim, input: { versi
   logEvent(unit, claim.id, { action: state, by: actor.accountId ?? null, at, note: input.note })
   unit.audit({ action: 'state', record: ['budgets.claim', claim.id], detail: { from: 'submitted', to: state } })
   unit.announce('budgets.claim.decided', { claimId: claim.id, decision: state, amountMinor: 0 }, { record: ['budgets.claim', claim.id] })
-  await tellClaimant(unit, claim, { decision: input.decline ? 'declined' : 'sent back to you', amountMinor: claim.totalMinor, note: input.note })
+  await tellClaimant(unit, claim, { decision: input.decline ? 'declined' : 'returned', amountMinor: claim.totalMinor, note: input.note })
 }
 
 /** Voids an approved claim nothing has been paid on (BC-25): the treasurer, never on their own; the expense is reversed. */

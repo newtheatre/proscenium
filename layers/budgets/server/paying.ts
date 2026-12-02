@@ -12,6 +12,7 @@ import { tellClaimant } from './claim-decisions'
 import { closeIfSettled } from './award-claims'
 import { awardCompanyName } from './awards'
 import { major } from './money'
+import { say } from './say'
 
 interface Part { disbursementId: string, ownerRecord: string, amountMinor: number, currency: string }
 
@@ -34,7 +35,7 @@ export async function settlePart(unit: UnitView, part: Part) {
   logEvent(unit, claim!.id, { action: 'paid', by: actor.accountId ?? null, at, amountMinor: part.amountMinor, disbursementId: part.disbursementId })
   const full = claim!.paidMinor + part.amountMinor >= (claim!.approvedMinor ?? 0)
   unit.audit({ action: full ? 'state' : 'update', record: ['budgets.claim', claim!.id], detail: full ? { from: 'approved', to: 'paid' } : { paidMinor: claim!.paidMinor + part.amountMinor } })
-  if (full) await tellClaimant(unit, claim!, { decision: 'paid', amountMinor: claim!.approvedMinor ?? 0, note: 'The money is on its way by the route you chose.' })
+  if (full) await tellClaimant(unit, claim!, { decision: 'paid', amountMinor: claim!.approvedMinor ?? 0, note: say('budgets.told.note.paid') })
   if (full) await closeIfSettled(unit, claim!)
   return [{ account: { key: 'budgets.claims-payable' }, amountMinor: part.amountMinor }]
 }
@@ -75,7 +76,7 @@ export async function markPaidOutside(unit: UnitView, actor: Actor, input: z.inf
     })
     logEvent(unit, claim!.id, { action: 'paid', by: actor.accountId ?? null, at, amountMinor: owed, note: input.reference || null })
     unit.audit({ action: 'state', record: ['budgets.claim', claim!.id], detail: { from: 'approved', to: 'paid', outside: true } })
-    await tellClaimant(unit, claim!, { decision: 'paid', amountMinor: claim!.approvedMinor ?? 0, note: 'The theatre has paid this claim.' })
+    await tellClaimant(unit, claim!, { decision: 'paid', amountMinor: claim!.approvedMinor ?? 0, note: say('budgets.told.note.paid-outside') })
     await closeIfSettled(unit, claim!)
   }
 }
@@ -120,15 +121,8 @@ export async function claimsToPay(actor: Actor, route?: string): Promise<ClaimTo
   return out
 }
 
-const SCHEDULE_COLUMNS = [
-  { key: 'number', label: 'Claim' },
-  { key: 'claimant', label: 'Claimant' },
-  { key: 'approvedOn', label: 'Approved' },
-  { key: 'category', label: 'Category' },
-  { key: 'code', label: 'Nominal code' },
-  { key: 'amount', label: 'Amount' },
-  { key: 'receipts', label: 'Receipts' },
-] as const
+const SCHEDULE_COLUMNS = (['number', 'claimant', 'approvedOn', 'category', 'code', 'amount', 'receipts'] as const)
+  .map(key => ({ key, label: say(`budgets.schedule.${key}`) }))
 
 /**
  * BC-32: the parent body's schedule, one row per approved item of each claim it pays that is still
