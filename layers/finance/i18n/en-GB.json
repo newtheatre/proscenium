@@ -44,5 +44,6 @@
   "finance.measures.deferred-income.help": "Money held for performances, such as tickets sold for a night still to come, as it stood at the end of the period.",
   "finance.report-keys.account-kind": "Account",
   "finance.ready-made.per-show": "Per-show finance",
-  "finance.ready-made.per-show.description": "A production's income and the money still held for its performances, by ledger account."
+  "finance.ready-made.per-show.description": "A production's income and the money still held for its performances, by ledger account.",
+  "finance.setup-steps.year-and-vat": "Check when your financial year starts and whether you are registered for VAT"
 }
