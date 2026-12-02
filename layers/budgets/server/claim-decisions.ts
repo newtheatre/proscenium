@@ -220,7 +220,7 @@ export async function postExpense(unit: UnitView, claim: Pick<Claim, 'id' | 'cur
   for (const item of items) {
     if (!item.approvedMinor) continue
     const line = accounts.find(a => a.lineId === item.lineId)
-    const account = (item.categoryId ? categoryAccounts.get(item.categoryId) : null) ?? line?.accountId ?? null
+    const account = item.categoryId ? (categoryAccounts.get(item.categoryId) ?? null) : (line?.accountId ?? null)
     const vat = approvedVat(item, item.approvedMinor)
     total += item.approvedMinor
     entries.push({ account: account ?? { key: 'budgets.expenses' }, amountMinor: item.approvedMinor - vat, budgetLineId: item.lineId, taxCode: item.taxCode, taxMinor: vat, ...(line?.productionId ? { productionId: line.productionId } : {}) })

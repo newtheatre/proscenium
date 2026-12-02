@@ -511,7 +511,7 @@ longer offered".
 - **Committee page may be out of date** (`governance.committee-out-of-date`) names the listed bodies with no term of the new committee year once the grace has passed (the public notice's rule, GV-05.3, so it is quiet while that notice is switched off).
 - **Empty seats** (`governance.posts-vacant`): posts of live bodies with fewer holders in office today than seats.
 - **Lapsed documents** (`governance.documents-lapsed`): documents in force past their review date. Retired documents and drafts never count.
-- **Holders who no longer meet a requirement** (`governance.holders-unmet`): one line per holder and post, asked through `core.requirement` today. The holder keeps the term; staff decide.
+- **Holders who no longer meet a requirement** (`governance.holders-unmet`): one line per holder and post, asked through `core.requirement` today. The holder keeps the term; staff decide. The check asks as whoever opens the overview, so a holder that person may not ask about (a source's `checkAbility`, such as Membership's card check) is left out of the count rather than counted as not meeting it.
 
 **Home cards** on the console home, each absent while its count is nought:
 

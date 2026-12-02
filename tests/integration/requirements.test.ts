@@ -75,6 +75,16 @@ describe('requirements', () => {
       expect(await rows("SELECT ability, record_type, record_id FROM core_audit WHERE record_id = ? AND action = 'read'", other)).toEqual([{ ability: 'seats.members.look-up', record_type: 'core.account', record_id: other }])
     })
 
+    it('records the reads of one check in one audit unit', async () => {
+      const others = [newId('acc'), newId('acc'), newId('acc')]
+      for (const other of others) members.add(other)
+      const answers = await as(staff(), () => requirements.check({ accounts: others, refs: ['seats:member'], whenUnavailable: 'met' }))
+      expect(answers.map(a => a.verdict)).toEqual(['met', 'met', 'met'])
+      const read = await rows<{ unit_id: string }>("SELECT unit_id FROM core_audit WHERE action = 'read' AND record_id IN (?, ?, ?)", ...others)
+      expect(read).toHaveLength(3)
+      expect(new Set(read.map(r => r.unit_id)).size).toBe(1)
+    })
+
     it('treats a job as not holding the ability', async () => {
       const other = newId('acc')
       members.add(other)
@@ -117,6 +127,17 @@ describe('requirements', () => {
       const [stopped] = await guess(99)
       expect(stopped).toMatchObject({ verdict: 'not-met', unavailable: false, reason: expect.stringMatching(/wait/i) })
       expect(calls.length).toBe(before)
+    })
+
+    it('still answers about an account when only the typed value is over the limit', async () => {
+      const me = person([])
+      members.add(me.accountId!)
+      const guess = (n: number) => as(me, () => requirements.check({ accounts: [me.accountId!, null], refs: ['seats:member'], presented: [{ ref: 'seats:member', value: String(n).padStart(8, '0') }], whenUnavailable: 'not-met' }))
+      for (let n = 0; n < 10; n++) await guess(n)
+      const [mine, typed] = await guess(99)
+      expect(mine).toMatchObject({ verdict: 'met' })
+      expect(typed).toMatchObject({ verdict: 'not-met', reason: expect.stringMatching(/wait/i) })
+      expect(calls.at(-1)!.presented).toBeUndefined()
     })
   })
 
