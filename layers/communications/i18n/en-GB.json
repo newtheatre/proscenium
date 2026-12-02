@@ -321,5 +321,6 @@
   "communications.mine.automatic": "You are on this list because of who you are, not because you joined. Turn it off to stop receiving it.",
   "communications.image.help": "The picture goes at the end of the message as a line of its own. Move that line to put it somewhere else.",
   "communications.image.alt-help": "Read aloud to people who cannot see the picture, and shown when a mail app blocks images. Say what it shows, not that it is a picture.",
-  "communications.problems.image": "A ::image line must name a picture added to this notice with \"Add an image\", ready and described."
+  "communications.problems.image": "A ::image line must name a picture added to this notice with \"Add an image\", ready and described.",
+  "communications.setup-steps.mailing-list": "Create a mailing list and its consent wording"
 }

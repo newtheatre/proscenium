@@ -215,3 +215,7 @@ These first-release stories were built, but no code, commit or note named them o
 | RH-29 | `rehearsals.changes.short-notice` | `notices.test.ts` ("tells everyone of a move at once within short notice…") |
 | RH-41 | Attendance, off by default (`rehearsals.attendance.enabled`) | `attendance.test.ts` |
 | RH-42 | Reports by department, with actions | `reports.test.ts` |
+
+## Get your theatre ready, 2 December 2026
+
+- **Setup step (part 5, `core.setup-step`), 2 December 2026.** "Check the call kinds and the room purpose each uses", optional, opening the call kinds screen; done while there is a call kind in use and every one books its rooms for a purpose Spaces has in use (B7).
