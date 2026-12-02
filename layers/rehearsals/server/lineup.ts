@@ -7,6 +7,7 @@ import { canonicalAccount } from '#modules/core'
 import { listTeam } from '#modules/productions'
 import { callUnits } from './db/schema'
 import type { Lineup } from '../shared/calls'
+import { ids, rule } from './common'
 
 interface Target { id: string, productionId: string, scheduleId: string, startsAt: number, endsAt: number }
 interface Called { accountId: string, source: 'unit' | 'added', fromAt: number | null, untilAt: number | null }
@@ -22,9 +23,6 @@ export interface LineupPlan {
   retimed: string[]
   orderChanged: boolean
 }
-
-const rule = (id: string, reason: string, detail: Record<string, string> = {}): never => refuse('rehearsals.rule', reason, { status: 422, detail: { rule: id, ...detail } })
-const ids = (list: string[]) => JSON.stringify(list)
 
 /** U1: the running order's units, all of this schedule's breakdown; a cut unit may stay where it already was. */
 async function checkUnits(call: Target, units: { unitId: string }[]): Promise<void> {
@@ -43,7 +41,7 @@ function checkTimes(call: Target, people: Called[]): void {
   for (const p of people) {
     const inside = (t: number | null) => t === null || (t >= call.startsAt && t <= call.endsAt)
     if (!inside(p.fromAt) || !inside(p.untilAt) || (p.fromAt !== null && p.untilAt !== null && p.untilAt <= p.fromAt))
-      rule('U4', 'A person\'s own times must sit inside the call, released after they are called.', { accountId: p.accountId })
+      rule('U4', 'A person\'s own times must sit inside the call, released after they are called.', { detail: { accountId: p.accountId } })
   }
 }
 

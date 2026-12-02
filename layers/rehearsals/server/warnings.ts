@@ -7,6 +7,7 @@ import { levels } from '#modules/availability'
 import { ageStatuses } from '#modules/core'
 import { personsBusy } from '#modules/person-busy'
 import type { CallWarning } from '../shared/warnings'
+import { ids, settingMs } from './common'
 
 export interface Reckoned { id: string, productionId: string, startsAt: number, endsAt: number, firstDate: string, lastDate: string }
 export interface CalledPerson { accountId: string, fromAt: number | null, untilAt: number | null }
@@ -15,7 +16,6 @@ interface Context { call: Reckoned, people: CalledPerson[], own: Map<string, Spa
 
 const HOUR = 3_600_000 // not-policy: unit of time
 const overlaps = (a: Span, b: Span) => a.from < b.to && b.from < a.to
-const ids = (list: string[]) => JSON.stringify(list)
 
 /** W1 and W5: the call outside the rehearsal period, or ending after the latest end. */
 async function callTimes({ call, date, zone }: Context): Promise<CallWarning[]> {
@@ -51,7 +51,7 @@ async function elsewhere({ call, people, own }: Context): Promise<CallWarning[]>
 /** W4: a person's own hours across this production's calls that day, this one included. */
 async function longDays({ call, people, own, date, zone }: Context): Promise<CallWarning[]> {
   if (!people.length) return []
-  const most = (await useSetting('rehearsals.calls.max-hours-a-day') as number) * 1000 // not-policy: seconds to milliseconds
+  const most = await settingMs('rehearsals.calls.max-hours-a-day')
   const [dayFrom, dayTo] = [instantOfLocal(date, '00:00', zone), instantOfLocal(previousDate(date, -1), '00:00', zone)]
   const named = sql`p.account_id IN (SELECT value FROM json_each(${ids(people.map(p => p.accountId))}))` // exact-account: ids of the people being called
   const others = await useDb().all<{ account_id: string, from_at: number, until_at: number }>(sql`SELECT p.account_id, coalesce(p.from_at, c.starts_at) AS from_at, coalesce(p.until_at, c.ends_at) AS until_at

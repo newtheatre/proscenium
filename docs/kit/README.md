@@ -961,9 +961,9 @@ in the specification's "As built" list; this guide is the reference from here on
   evaluated and not used: its period is fixed at deploy to 10 or 60 seconds and its counts are
   approximate and kept per location. Call `countAgainstRate(class, who)`; it answers
   `{ allowed, retryAfter }`.
-- Pending migrations are applied automatically only where `PROSCENIUM_AUTO_MIGRATE=1` (dev,
-  preview and tests). It is not a production option and is removed when F-28's maintenance page
-  and Apply button land.
+- Pending migrations are applied automatically only where `PROSCENIUM_AUTO_MIGRATE=1`. Dev,
+  preview and tests set it, and until F-28's maintenance page and Apply button land a live site
+  sets it too, as a Worker secret (the root README's "Setting up a new site"); it goes when they do.
 - In phase 1 `notifyAddress` sends at once, inside the caller's job, so the job's lane is the lane;
   a notification type's `lane` takes effect with the full pipeline in phase 2.
 - An upload is one request carrying the bytes, rather than a begun upload and a second request.
