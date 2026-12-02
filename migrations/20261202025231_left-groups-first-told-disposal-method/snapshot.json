@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "78fd3995-7595-4ee0-804c-f056204c0e82",
+  "id": "0ef57a2a-9431-44e5-a5b9-5025df2c3768",
   "prevIds": [
-    "4ec6f77e-3cb3-4f3a-8b6b-4661b3013ddb"
+    "26db6b8f-920f-4483-bff7-97515e98cddd"
   ],
   "ddl": [
     {
@@ -10651,6 +10651,16 @@
     {
       "table": "budgets_claims",
       "name": "paid_minor",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "fulfilled_minor",
       "type": "integer",
       "notNull": true,
       "autoincrement": false,
