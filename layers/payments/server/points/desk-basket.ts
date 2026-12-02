@@ -41,8 +41,8 @@ export interface DeskBasket {
    * The panel's component, by name: a file in the contributing layer's `app/till-panels/` folder,
    * which Payments registers globally. It takes `modelValue` (the input, or null for nothing in the
    * panel), `locked` (a payment is being taken), `summary` (what `summary` last said, or null) and
-   * `pricing` (the codes and promotions the seller added, if any, for a panel that sends part of the
-   * sale on elsewhere, as Box office's reserve does), and emits `update:modelValue`.
+   * `pricing` (the codes and promotions the seller added, if any, given only to a panel that declares
+   * it, to send part of the sale on elsewhere, as Box office's reserve does), and emits `update:modelValue`.
    */
   panel: string
   /** Its place among the panels; Box office's comes first. */

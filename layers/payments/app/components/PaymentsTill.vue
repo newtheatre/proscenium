@@ -119,7 +119,8 @@ const { vueApp } = useNuxtApp()
 const panels = computed(() => (loaded.value?.panels ?? []).flatMap((p) => {
   if (props.modules && !props.modules.includes(p.module)) return []
   const component = vueApp.component((props.live && p.livePanel) || p.panel)
-  return component ? [{ ...p, component }] : []
+  // Only a panel that declares `pricing` is given it, so it never lands on another's markup.
+  return component ? [{ ...p, component, takesPricing: 'pricing' in ((component as { props?: object }).props ?? {}) }] : []
 }))
 
 const inputs = reactive<Record<string, unknown>>({})
@@ -130,6 +131,7 @@ const filled = computed(() => panels.value.filter(p => inputs[p.id] !== null && 
 // prices every panel together with them; a panel is given them only to send on what it takes elsewhere.
 const pricing = reactive<Pricing>({ codes: [], staff: [] })
 const pricingOf = (p: Pricing) => (p.codes.length || p.staff.length ? { codes: p.codes, staff: p.staff.map(s => ({ promotionId: s.promotionId, ...(s.reason ? { reason: s.reason } : {}) })) } : undefined)
+const pricingFor = (panel: { takesPricing: boolean } | undefined) => (panel?.takesPricing ? pricingOf(pricing) : undefined)
 function emptyPanels() {
   for (const p of panels.value) inputs[p.id] = null
   pricing.codes = []
@@ -1406,7 +1408,7 @@ function ended() {
                   :locked="!!sale || adrift"
                   :summary="summaryOf(item.value)"
                   :settled="settledFor(item.value)"
-                  :pricing="pricingOf(pricing)"
+                  :pricing="pricingFor(panels.find(p => p.id === item.value))"
                   @receipt="(r: PanelReceipt | null) => said(item.value, r)"
                 />
               </template>
@@ -1425,7 +1427,7 @@ function ended() {
                 :locked="!!sale || adrift"
                 :summary="summaryOf(panels[0]!.id)"
                 :settled="settledFor(panels[0]!.id)"
-                :pricing="pricingOf(pricing)"
+                :pricing="pricingFor(panels[0])"
                 @receipt="(r: PanelReceipt | null) => said(panels[0]!.id, r)"
               />
               <template v-else>
@@ -1440,7 +1442,7 @@ function ended() {
                     :locked="!!sale || adrift"
                     :summary="summaryOf(p.id)"
                     :settled="settledFor(p.id)"
-                    :pricing="pricingOf(pricing)"
+                    :pricing="pricingFor(p)"
                     @receipt="(r: PanelReceipt | null) => said(p.id, r)"
                   />
                 </PageSection>
