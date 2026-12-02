@@ -4,7 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createUnit, newId } from '#kit'
 import { resetRateLimits } from '#kit/ratelimit'
 import { call, deliver, inContext, owner, rows, saveKey, sent, server, setModule } from '../../../../tests/integration/helpers'
-import { setSetting } from '../../../core/tests/integration/identity/helpers'
+import { clearSetting, setSetting } from '../../../core/tests/integration/identity/helpers'
 import { setMailer, type OutgoingEmail } from '../../../core/server/notifications/mailer'
 import listsPost from '../../server/api/communications/lists/index.post'
 import wordingPost from '../../server/api/communications/lists/[id]/wordings.post'
@@ -116,6 +116,25 @@ describe('signing up without an account (COM-03)', () => {
     const [mail] = await inbox()
     expect(mail).toMatchObject({ to: email, subject: `You are already on ${news.name}` })
     expect(await actions(news.id, email)).toEqual(['requested:signup', 'granted:link'])
+  })
+
+  it('with double opt-in off, by the list or the setting, joins at once and sends the manage link', async () => {
+    const [byList, bySetting] = [await list(), await list()]
+    await rows('UPDATE communications_lists SET double_opt_in = 0 WHERE id = ?', byList.id)
+    const email = address()
+    expect((await signUp(email, byList.key)).body).toEqual({ state: 'check-email' })
+    expect(await subscription(byList.id, email)).toMatchObject({ state: 'subscribed' })
+    const [mail, ...more] = await inbox()
+    expect(more).toHaveLength(0)
+    expect(mail).toMatchObject({ to: email, subject: `You are on ${byList.name}` })
+    expect((await req('GET', `/api/communications/manage/${linkIn(mail, 'manage')}`)).body).toMatchObject({ list: byList.name, state: 'subscribed' })
+
+    await setSetting('communications.consent.double-opt-in', false)
+    try {
+      expect((await signUp(email, bySetting.key)).body).toEqual({ state: 'check-email' })
+      expect((await inbox()).map(m => m.subject)).toEqual([`You are on ${bySetting.name}`])
+    }
+    finally { await clearSetting('communications.consent.double-opt-in') }
   })
 
   it('refuses a list that cannot be joined from the website', async () => {

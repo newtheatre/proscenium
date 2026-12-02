@@ -4,7 +4,7 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { changeSetting, createUnit, setClock } from '#kit'
 import { resetRateLimits } from '#kit/ratelimit'
-import { call, inContext, person, rows, server } from '../../../../tests/integration/helpers'
+import { call, env, inContext, person, rows, server } from '../../../../tests/integration/helpers'
 import releaseUnpaid from '../../server/api/box-office/performances/[id]/door/release-unpaid.post'
 import reinstatePost from '../../server/api/box-office/orders/[id]/reinstate.post'
 import { findOrders } from '../../server/desk-find'
@@ -83,6 +83,22 @@ describe('releasing no-shows at the door', () => {
     expect((await order(a.orderId)).state).toBe('expired')
     expect((await order(kept.orderId)).state).toBe('reserved')
     expect((await api(`/api/box-office/performances/${h.performanceId}/door/release-unpaid`, person(['box-office.ticket.admit']))).status).toBe(403)
+  })
+
+  it('releases a night of reservations each on its own, and names one that could not be released', async () => {
+    const h = await house(30)
+    const made = []
+    for (let i = 0; i < 8; i++) made.push(await reserved(h, 2))
+    const stuck = made[7]!
+    // Its seats changed under it, so its own release is refused while the rest go.
+    await env.DB.prepare(`UPDATE box_office_claims SET state = 'released', released_at = 1, release_reason = 'staff'
+      WHERE id = (SELECT claim_id FROM box_office_order_lines WHERE order_id = ? ORDER BY id LIMIT 1)`).bind(stuck.orderId).run()
+    const done = await api(`/api/box-office/performances/${h.performanceId}/door/release-unpaid`, door)
+    expect(done.status, JSON.stringify(done.body)).toBe(200)
+    expect([...done.body.released].sort()).toEqual(made.slice(0, 7).map(r => r.orderId).sort())
+    expect(done.body.refused).toEqual([{ orderId: stuck.orderId, reference: stuck.reference, reason: 'This order is not a reservation waiting to be paid for.' }])
+    expect((await order(stuck.orderId)).state).toBe('reserved')
+    expect(await claimed(h)).toBe(1)
   })
 
   it('says a released booking was released when its reference is scanned, so the till can seat them again', async () => {
