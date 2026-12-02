@@ -76,7 +76,7 @@ export interface Change { add?: Covering[], end?: { id: string, endsOn: string }
 
 /**
  * Settles the donor's received gifts that are not yet claimed, given their declarations and the change
- * this unit makes to them. Only gifts whose status changes are written, each predicated on the old one.
+ * this unit makes to them. Only gifts whose status changes are written, in one statement, each predicated on the old one.
  */
 export async function refreshDonor(unit: UnitView, donor: Donor, change: Change = {}): Promise<void> {
   if (!await giftAidOn() || (!donor.accountId && !donor.email)) return
@@ -86,15 +86,20 @@ export async function refreshDonor(unit: UnitView, donor: Donor, change: Change 
     `SELECT g.id, g.received_on AS receivedOn, (g.company_id IS NOT NULL OR g.organisation_name IS NOT NULL) AS organisation, g.has_benefit AS hasBenefit,
        g.gift_aid AS giftAid, g.gift_aid_reason AS reason, g.declaration_id AS declarationId
       FROM fundraising_donations g WHERE g.state = 'received' AND g.gift_aid IN ('none', 'eligible', 'ineligible') AND g.sds_status <> 'claimed' AND ${donorWhere('g')}`, ...donorParams(donor))
+  const changed: [string, string, string | null, string | null, string][] = []
   for (const gift of gifts) {
     const next = await statusOf({ ...gift, organisation: !!gift.organisation, hasBenefit: !!gift.hasBenefit }, declarations)
     const cover = coverOf(gift, declarations)?.id ?? null
-    if (next.status === gift.giftAid && next.reason === gift.reason && cover === gift.declarationId) continue
-    unit.add({
-      // SD2: never both; a gift that Gift Aid now covers leaves the scheme.
-      sql: `UPDATE fundraising_donations SET gift_aid = ?1, gift_aid_reason = ?2, declaration_id = ?3,
-        sds_status = CASE WHEN ?3 IS NOT NULL AND sds_status = 'eligible' THEN 'none' ELSE sds_status END WHERE id = ?4 AND gift_aid = ?5 AND sds_status <> 'claimed'`,
-      params: [next.status, next.reason, cover, gift.id, gift.giftAid],
-    })
+    if (next.status !== gift.giftAid || next.reason !== gift.reason || cover !== gift.declarationId) changed.push([gift.id, next.status, next.reason, cover, gift.giftAid])
   }
+  if (!changed.length) return
+  unit.add({
+    // SD2: never both; a gift that Gift Aid now covers leaves the scheme. Each row is predicated on the status read.
+    sql: `UPDATE fundraising_donations AS g SET gift_aid = c.status, gift_aid_reason = c.reason, declaration_id = c.cover,
+        sds_status = CASE WHEN c.cover IS NOT NULL AND g.sds_status = 'eligible' THEN 'none' ELSE g.sds_status END
+      FROM (SELECT json_extract(value, '$[0]') AS id, json_extract(value, '$[1]') AS status, json_extract(value, '$[2]') AS reason,
+              json_extract(value, '$[3]') AS cover, json_extract(value, '$[4]') AS was FROM json_each(?)) AS c
+      WHERE g.id = c.id AND g.gift_aid = c.was AND g.sds_status <> 'claimed'`,
+    params: [JSON.stringify(changed)],
+  })
 }

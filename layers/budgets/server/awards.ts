@@ -4,6 +4,7 @@
 // The company is an opaque Companies id, named through core.record-resolver so neither module imports the other.
 import { z } from 'zod'
 import { all, can, first, newId, nowMs, refuse, today, usePoint, useSetting, type Actor, type UnitView } from '#kit'
+import { previousDate } from '#kit/clock'
 import { budgetLines, leftAfterPending, requireLine } from './budgets'
 import { lumpSumClaim } from './award-claims'
 import { tellContacts } from './award-contacts'
@@ -147,7 +148,7 @@ const STAMP: Record<AwardStep, string> = {
 /** The date a duration setting's whole days after `on`. */
 async function daysAfter(on: string, key: 'budgets.awards.respond-within' | 'budgets.awards.remind-before'): Promise<string> {
   const within = await useSetting(key) as number
-  return new Date(Date.parse(on) + Math.ceil(within * SECOND / DAY) * DAY).toISOString().slice(0, 10) // not-policy: the date part
+  return previousDate(on, -Math.ceil(within * SECOND / DAY))
 }
 const respondBy = async (): Promise<string> => daysAfter(await today(), 'budgets.awards.respond-within')
 

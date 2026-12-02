@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { createUnit, first, moneyInWords, newId, nowMs, refuse, today, type UnitView } from '#kit'
 import { cancelIntent, openIntentOf, recordReceived, type Part } from '#modules/payments'
 import { allocateGiveBack } from './give-back'
+import { raiseAllocated } from './allocations'
 import { getInvoice, type Invoice } from './invoices'
 
 const RECEIVABLE = { key: 'invoicing.receivable' }
@@ -44,12 +45,7 @@ export async function settlePart(unit: UnitView, part: Part) {
   const over = { code: 'invoicing.payment.over', reason: `This is ${await moneyInWords(part.amountMinor, part.currency)} but only ${await moneyInWords(outstanding, part.currency)} is outstanding.`, remedy: 'Record what is outstanding, and give the rest back.' }
   if (part.amountMinor > outstanding) refuse(over.code, over.reason, { status: 409, remedy: over.remedy })
   const at = nowMs()
-  unit.add({
-    sql: `UPDATE invoicing_invoices SET allocated_minor = allocated_minor + ?1,
-      state = CASE WHEN allocated_minor + ?1 = total_minor THEN 'closed' ELSE state END, updated_at = ?2
-      WHERE id = ?3 AND state = 'open' AND allocated_minor + ?1 <= total_minor`, // not-policy: numbered parameters
-    params: [part.amountMinor, at, invoice!.id],
-  }).expect(1, over)
+  raiseAllocated(unit, invoice!.id, { amountMinor: part.amountMinor, at, guard: 'allocated_minor + ?1 <= total_minor' }, over)
   unit.add({
     sql: "INSERT INTO invoicing_allocations (id, invoice_id, kind, amount_minor, intent_id, on_date, by, created_at) VALUES (?, ?, 'payment', ?, ?, ?, ?, ?)",
     params: [newId('iva'), invoice!.id, part.amountMinor, part.intentId, part.receivedOn ?? await today(), null, at],

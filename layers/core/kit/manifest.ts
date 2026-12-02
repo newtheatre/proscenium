@@ -57,6 +57,8 @@ export interface SigningDecl { purpose: string, rotateEvery: string, keepFor: st
 export interface CallDecl {
   /** After how long an attempt with no outcome is handed to the reconcile handler. Default core.external.reconcile-after. */
   reconcileAfter?: string
+  /** After how long an attempt still unknown is settled as failed, with `data.reason` 'gave-up'. Without it, never. */
+  giveUpAfter?: string
 }
 export interface Contribution { id: string, file?: string, [field: string]: unknown }
 export interface Preset {
@@ -269,6 +271,7 @@ export function validateManifest(m: ModuleManifest): void {
   for (const [name, decl] of Object.entries(m.calls ?? {})) {
     if (!work.test(name)) throw new DeclarationError(`calls.${name}`, 'an external call is <module>.<verb>-<noun>')
     if (decl?.reconcileAfter !== undefined && !isDuration(decl.reconcileAfter)) throw new DeclarationError(`calls.${name}.reconcileAfter`, 'is a duration such as 5m')
+    if (decl?.giveUpAfter !== undefined && !isDuration(decl.giveUpAfter)) throw new DeclarationError(`calls.${name}.giveUpAfter`, 'is a duration such as 1d')
   }
   for (const [name, decl] of Object.entries(m.points ?? {})) {
     const f = `points.${name}`
