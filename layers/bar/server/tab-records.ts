@@ -79,8 +79,12 @@ export async function tabRecord(actor: Actor, tabId: string) {
   )
   const names = await accountLabels([tab!.openedBy].filter((x): x is string => !!x))
   const barred = tab!.state === 'open' ? await barredFrom(actor, tab!) : null
+  // A joined tab is paid or written off only with the tab it joined, so its page says what became of that one.
+  const joinedTo = tab!.state === 'joined'
+    ? await first<{ id: string, name: string | null, state: string, closedAt: number | null }>('SELECT k.id, k.holder_name AS name, k.state, k.closed_at AS closedAt FROM bar_tabs t JOIN bar_tabs k ON k.id = t.joined_to WHERE t.id = ?', tabId)
+    : null
   const { holder: _holder, ...shown } = tab!
-  return { tab: { ...shown, openedBy: tab!.openedBy ? names[tab!.openedBy] ?? null : null }, sales, barred, mayChange: tab!.state === 'open' && barred === null }
+  return { tab: { ...shown, openedBy: tab!.openedBy ? names[tab!.openedBy] ?? null : null, joinedTo }, sales, barred, mayChange: tab!.state === 'open' && barred === null }
 }
 
 export const writeOffInput = z.object({ reasonTermId: id, expectedTotalMinor: z.number().int().min(0) }).strict()
