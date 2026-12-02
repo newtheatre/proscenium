@@ -224,7 +224,8 @@ tab. Where the build differs from the parts above:
   figures as a CSV, amounts in pounds as plain numbers. The screen says so when the theatre is not
   registered rather than hiding the menu entry, since navigation cannot follow a setting.
 - `invoicing.ledger-agrees` compares Debtors with open invoices out less open credit notes' money to
-  give back, and Creditors with open bills; `invoicing.unmapped-accounts` runs each unarchived
+  give back, and Creditors with open bills, quoting a difference in the theatre's currency through the
+  kit's `moneyFormatter` ("£12.50"); `invoicing.unmapped-accounts` runs each unarchived
   profile's coverage over the whole ledger.
 - `invoicing.bill-waiting` (email and inbox) goes on each submission to every holder of
   `bill.approve` for the bill but its logger, deduplicated per submission, so a bill sent back and
