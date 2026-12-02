@@ -31,6 +31,7 @@ const { $api } = useNuxtApp()
 const { money } = await useMoney()
 const { dateTime } = useDates()
 const { toRefusal } = useRefusal()
+const { offer } = useUndo()
 const route = useRoute()
 const router = useRouter()
 
@@ -313,7 +314,7 @@ const compReason = ref<string | undefined>()
 const compReasons = ref<{ value: string, label: string }[]>([])
 const compRefusal = ref<ReturnType<typeof toRefusal> | null>(null)
 async function retype(line: OrderLine, value: string) {
-  if (value !== COMP) return amend({ retype: [{ lineId: line.id, ticketTypeId: value }] })
+  if (value !== COMP) return retypeLine(line, value)
   compLine.value = line
   compReason.value = undefined
   compRefusal.value = null
@@ -578,19 +579,47 @@ async function reinstate() {
   }
 }
 
-async function amend(body: Record<string, unknown>) {
-  if (!order.value) return
+async function amend(body: Record<string, unknown>): Promise<boolean> {
+  if (!order.value) return false
   busy.value = true
   refusal.value = null
   try {
     await $api(`/api/box-office/orders/${order.value.orderId}/amend` as string, { method: 'POST', body })
     await find(order.value.reference)
+    return true
   }
   catch (e) {
     refusal.value = toRefusal(e)
+    return false
   }
   finally {
     busy.value = false
+  }
+}
+// Removing or retyping a ticket offers Undo, through the same amend route. A ticket removed comes
+// back only while its seat is free; a comp or a pass's entry is not sold again by Undo, so it has none.
+async function removeLine(line: OrderLine) {
+  const o = order.value
+  if (!o || !await amend({ remove: [line.id] })) return
+  const putBack = { add: [{ bandId: line.bandId, ticketTypeId: line.ticketTypeId, quantity: 1 }] }
+  offer(t('box-office.screens.panel.undo.removed', { type: line.ticketType }), line.free ? undefined : () => undoAmend(o, putBack))
+}
+async function retypeLine(line: OrderLine, ticketTypeId: string) {
+  const o = order.value
+  if (!o || !await amend({ retype: [{ lineId: line.id, ticketTypeId }] })) return
+  const type = orderRows.value.find(r => r.bandId === line.bandId && r.ticketTypeId === ticketTypeId)?.ticketType ?? ''
+  offer(t('box-office.screens.panel.undo.retyped', { type }), () => undoAmend(o, { retype: [{ lineId: line.id, ticketTypeId: line.ticketTypeId }] }))
+}
+async function undoAmend(o: Order, body: Record<string, unknown>) {
+  try {
+    await $api(`/api/box-office/orders/${o.orderId}/amend` as string, { method: 'POST', body })
+  }
+  catch (e) {
+    if (!toRefusal(e).code.startsWith('box-office.capacity.')) throw e
+    throw Object.assign(new Error('seat gone'), { data: { code: 'box-office.capacity.seat-gone', reason: 'box-office.screens.panel.undo.seat-gone' } })
+  }
+  finally {
+    if (order.value?.orderId === o.orderId) await find(o.reference)
   }
 }
 // A payment started for the booking and never finished, such as at another till or before a reload:
@@ -993,7 +1022,7 @@ function clear() {
               size="xs"
               :label="t('box-office.screens.panel.remove', { type: line.ticketType })"
               :disabled="locked || busy"
-              @click="amend({ remove: [line.id] })"
+              @click="removeLine(line)"
             />
           </span>
         </li>
