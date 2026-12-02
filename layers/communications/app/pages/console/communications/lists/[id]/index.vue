@@ -1,5 +1,5 @@
 <!-- S7 List: who it is for and how many are on it, its details, and its consent wording. Archiving
-     asks first and says what stops; the history panel is the list's activity. -->
+     asks first and says what stops, then offers Undo; an archived list can be unarchived. -->
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
 import type { ListPage } from '../../../../../../shared/views'
@@ -10,27 +10,32 @@ const id = computed(() => String(route.params.id))
 const { $api } = useNuxtApp()
 const { confirm } = useConfirm()
 const { toRefusal } = useRefusal()
-const toast = useToast()
+const { offer } = useUndo()
 const { data, status, error, refresh } = await useAPI<ListPage>(() => `/api/communications/lists/${id.value}`, { key: `communications:list:${id.value}` })
 const list = computed(() => data.value?.list ?? null)
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 
-async function archive() {
+const move = (listId: string, to: 'archive' | 'unarchive') => $api(`/api/communications/lists/${listId}/${to}` as string, { method: 'POST', body: {} })
+
+async function setArchived(archived: boolean) {
   const l = list.value!
-  if (!(await confirm({ verb: t('communications.lists.archive-verb'), thing: l.name, consequence: t('communications.lists.archive-consequence'), button: t('communications.lists.archive') }))) return
+  if (archived && !(await confirm({ verb: t('communications.lists.archive-verb'), thing: l.name, consequence: t('communications.lists.archive-consequence'), button: t('communications.lists.archive') }))) return
   refusal.value = null
   try {
-    await $api(`/api/communications/lists/${l.id}/archive` as string, { method: 'POST', body: {} })
-    toast.add({ title: t('communications.lists.archived-done', { name: l.name }), color: 'success' })
+    await move(l.id, archived ? 'archive' : 'unarchive')
+    offer(t(archived ? 'communications.lists.archived-done' : 'communications.lists.unarchived-done', { name: l.name }), async () => (await move(l.id, archived ? 'unarchive' : 'archive'), await refresh()))
     await refresh()
   }
   catch (e) {
     refusal.value = toRefusal(e)
   }
 }
-const actions = computed<DropdownMenuItem[][]>(() => data.value?.canManage && list.value?.state === 'active'
-  ? [[{ label: t('communications.lists.archive'), icon: 'i-lucide-archive', onSelect: () => { void archive() } }]]
-  : [])
+const actions = computed<DropdownMenuItem[][]>(() => {
+  if (!data.value?.canManage || !list.value) return []
+  return list.value.state === 'active'
+    ? [[{ label: t('communications.lists.archive'), icon: 'i-lucide-archive', onSelect: () => { void setArchived(true) } }]]
+    : [[{ label: t('communications.lists.unarchive'), icon: 'i-lucide-archive-restore', onSelect: () => { void setArchived(false) } }]]
+})
 const summary = computed(() => {
   const l = list.value
   if (!l) return []

@@ -40,6 +40,7 @@ A case or proof marked "later" belongs to the release that adds mailings, or to 
 | consent-append-only | Update and delete on consent records fail by trigger; the erasure update alone succeeds |
 | every-move-records | Each subscription move leaves exactly one consent record |
 | get-never-unsubscribes | A GET of the manage link changes nothing |
+| list-unarchive | An archived list is unarchived once, with an audit entry, and can be joined again; a list that is not archived is refused |
 | one-click-post (later) | A POST with only the token unsubscribes and needs no cookie |
 | unsubscribe-beats-tranche (later) | Someone who leaves after the snapshot and before their tranche is excluded with reason left-list |
 | topic-off-excludes (later) | A person with the topic off is excluded at snapshot; core would also suppress the delivery |

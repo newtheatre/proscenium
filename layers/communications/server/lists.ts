@@ -85,6 +85,13 @@ export function archiveList(unit: UnitView, id: string): void {
   unit.audit({ action: 'state', record: ['communications.list', id], detail: { state: 'archived' } })
 }
 
+/** COM-01: an archived list taken back into use, as it was; also the archive toast's Undo. */
+export function unarchiveList(unit: UnitView, id: string): void {
+  unit.add(sql`UPDATE communications_lists SET state = 'active', updated_at = ${nowMs()} WHERE id = ${id} AND state = 'archived'`)
+    .expect(1, { code: 'communications.list.not-archived', reason: 'This list is not archived.' })
+  unit.audit({ action: 'state', record: ['communications.list', id], detail: { state: 'active' } })
+}
+
 export interface WordingRow { id: string, list_id: string, locale: string, version: number, text: string, created_at: number }
 
 /** COM-02: a new version of the wording for a list and locale, worked out inside the statement. */
