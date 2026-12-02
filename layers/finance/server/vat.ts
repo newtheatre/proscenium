@@ -5,6 +5,7 @@ import { refuse, today, usePoint, useSetting } from '#kit'
 import { listPeriods } from './periods'
 import { ledgerRangeOf, toCsv } from './reports'
 import { listTaxCodes, taxTotals, type TaxTotal } from './tax'
+import { major as majorIn } from './sealed'
 import type { VatFigures, VatLine } from './points/vat-figures'
 
 export interface VatRow extends VatLine { label: string }
@@ -83,7 +84,7 @@ export async function vatReport(from: string, to: string): Promise<VatReport> {
   return { registered, scheme, from, to, sales: rowsOf(sales), purchases: rowsOf(purchases), otherOutputMinor, otherInputMinor, outputMinor, inputMinor, dueMinor: outputMinor - inputMinor, ownFigures }
 }
 
-const major = (minor: number) => (minor / 100).toFixed(2) // not-policy: pence to pounds
+const major = (minor: number) => majorIn(minor, 'GBP') // not-policy: a VAT return is in sterling
 
 export const VAT_CSV_WORDS = ['section', 'code', 'net', 'vat', 'sales', 'purchases', 'other', 'output', 'input', 'due'] as const
 export type VatCsvWords = Record<typeof VAT_CSV_WORDS[number], string>

@@ -343,12 +343,14 @@ export async function submit(unit: UnitView, actor: Actor, claim: Claim, input: 
   }
 }
 
+const numberTaken = { code: 'budgets.claim.number-taken', reason: 'Someone submitted a claim at the same moment. Submit again.' }
+
 /** The finance year's next claim number, "2026-0042"; the counter is raised on the statement, so two submissions never share one. */
 export async function takeNumber(unit: UnitView): Promise<string> {
   const year = await financeYearOf(await today())
   const next = (await first<{ n: number }>('SELECT next_number AS n FROM budgets_counters WHERE year_starts_on = ?', year.startsOn))?.n ?? 1
   unit.add({ sql: 'INSERT INTO budgets_counters (year_starts_on, next_number) VALUES (?, 1) ON CONFLICT (year_starts_on) DO NOTHING', params: [year.startsOn] })
-  unit.add({ sql: 'UPDATE budgets_counters SET next_number = next_number + 1 WHERE year_starts_on = ? AND next_number = ?', params: [year.startsOn, next] }).expect(1, changed())
+  unit.add({ sql: 'UPDATE budgets_counters SET next_number = next_number + 1 WHERE year_starts_on = ? AND next_number = ?', params: [year.startsOn, next] }).expect(1, numberTaken)
   return `${year.startsOn.slice(0, 4)}-${String(next).padStart(4, '0')}` // not-policy: the year of an ISO date and four digits, as the spec's "2026-0042"
 }
 

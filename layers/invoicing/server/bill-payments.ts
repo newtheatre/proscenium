@@ -56,7 +56,7 @@ export async function settleBill(unit: UnitView, part: DisbursementPart) {
   }).expect(1, over)
   unit.add({
     sql: "INSERT INTO invoicing_allocations (id, invoice_id, kind, amount_minor, disbursement_id, on_date, by, created_at) VALUES (?, ?, 'payment', ?, ?, ?, ?, ?)",
-    params: [newId('iva'), bill!.id, part.amountMinor, part.disbursementId, await today(), null, at],
+    params: [newId('iva'), bill!.id, part.amountMinor, part.disbursementId, part.paidOn, null, at],
   })
   unit.audit({ action: 'update', record: ['invoicing.invoice', bill!.id], detail: { paidMinor: part.amountMinor, method: part.method } })
   if (part.amountMinor === owed) unit.announce('invoicing.invoice.paid', { invoiceId: bill!.id, sourceModule: bill!.sourceModule, sourceType: bill!.sourceType, sourceId: bill!.sourceId }, { record: ['invoicing.invoice', bill!.id] })
