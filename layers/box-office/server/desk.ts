@@ -9,7 +9,7 @@ import { and, inArray, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { all, can, createUnit, first, newId, nowMs, refuse, requireAbility, requirements, searchWords, useContext, useDb, useSetting, type Actor, type UnitView } from '#kit'
 import { accountLabel, addressFor, applyAtDesk, canonicalAccount, dayBounds, deskAccessForm, findAccounts, findOrCreateAccount, getPerformance, getProduction, listPerformances, operatingDayOf, placeName, type AccessApplication, type DeskAccessForm } from '#modules/core'
-import type { DeskContext, PricedSale, PricingItem, SummaryLine } from '#modules/payments'
+import { priceAtTill, type DeskContext, type PricedSale, type PricingItem, type SummaryLine, type TillPricing } from '#modules/payments'
 import { owedHere, passOwing, passSalesMinor, passSalesOn } from './pass-sales'
 import { planOrder, pricedLines, writeOrder, type BasketLineInput, type OrderPlan } from './baskets'
 import { entitle, holderVerdict } from './entitlement'
@@ -344,7 +344,7 @@ export interface DeskReservation { orderId: string, accountId: string, madeWith:
  * keeps: the per-person limit, the release before the start, and what a pass still owes riding on
  * it. Written as a basket in a unit of its own; `reserveForBuyer` reserves it in the next.
  */
-export async function prepareDeskReservation(unit: UnitView, input: { sale: unknown, expectedTotalMinor: number, accountId?: string, email?: string }): Promise<DeskReservation> {
+export async function prepareDeskReservation(unit: UnitView, input: { sale: unknown, expectedTotalMinor: number, accountId?: string, email?: string, pricing?: TillPricing }): Promise<DeskReservation> {
   const actor = useContext().actor
   const parsed = panelInput(input.sale)
   if (!('sale' in parsed)) refuse('box-office.desk.bad-input', 'The box office panel was not filled in properly.', { status: 422 })
@@ -353,7 +353,9 @@ export async function prepareDeskReservation(unit: UnitView, input: { sale: unkn
   if (!forPerformance(sale) || sale.collect?.length)
     refuse('box-office.desk.reserve-nothing', 'Only tickets for a performance can be reserved.', { status: 422, remedy: 'Take payment for a pass on its own at the till.' })
   const at = nowMs()
-  const plan = await deskSale(sale, at)
+  // Priced as the till priced it, so a reservation gets the sale's offers and codes; `writeOrder` redeems them.
+  const priced = await priceAtTill(() => deskItems({ input: input.sale }), input.pricing)
+  const plan = await deskSale(sale, at, priced ?? undefined)
   if (plan.totalMinor !== input.expectedTotalMinor) {
     const say = (minor: number) => new Intl.NumberFormat('en-GB', { style: 'currency', currency: plan.currency }).format(minor / 100) // not-policy: minor units to units
     refuse('box-office.order.total-changed', `The reservation comes to ${say(plan.totalMinor)}, not the ${say(input.expectedTotalMinor)} shown.`, { status: 409, remedy: 'Check what is in the sale and reserve again.' })

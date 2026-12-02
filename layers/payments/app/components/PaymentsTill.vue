@@ -127,7 +127,7 @@ const filled = computed(() => panels.value.filter(p => inputs[p.id] !== null && 
 
 // What the seller added to the whole sale (the unified promotions design): codes the customer gave,
 // and discounts picked from the till's list, each with its reason where one is asked for. The server
-// prices every panel together with them; a panel never sees them.
+// prices every panel together with them; a panel is given them only to send on what it takes elsewhere.
 const pricing = reactive<Pricing>({ codes: [], staff: [] })
 const pricingOf = (p: Pricing) => (p.codes.length || p.staff.length ? { codes: p.codes, staff: p.staff.map(s => ({ promotionId: s.promotionId, ...(s.reason ? { reason: s.reason } : {}) })) } : undefined)
 function emptyPanels() {
@@ -1406,6 +1406,7 @@ function ended() {
                   :locked="!!sale || adrift"
                   :summary="summaryOf(item.value)"
                   :settled="settledFor(item.value)"
+                  :pricing="pricingOf(pricing)"
                   @receipt="(r: PanelReceipt | null) => said(item.value, r)"
                 />
               </template>
@@ -1424,6 +1425,7 @@ function ended() {
                 :locked="!!sale || adrift"
                 :summary="summaryOf(panels[0]!.id)"
                 :settled="settledFor(panels[0]!.id)"
+                :pricing="pricingOf(pricing)"
                 @receipt="(r: PanelReceipt | null) => said(panels[0]!.id, r)"
               />
               <template v-else>
@@ -1438,6 +1440,7 @@ function ended() {
                     :locked="!!sale || adrift"
                     :summary="summaryOf(p.id)"
                     :settled="settledFor(p.id)"
+                    :pricing="pricingOf(pricing)"
                     @receipt="(r: PanelReceipt | null) => said(p.id, r)"
                   />
                 </PageSection>
