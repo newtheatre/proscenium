@@ -112,6 +112,9 @@ Named cases, filed under the tier that runs them, as Foundations asks. A **never
 | --- | --- | --- |
 | `reservation-claims-like-a-sale` | R-1 | The last-seat cases pass unchanged when the winning order is reserved, not paid |
 | `reservation-posts-nothing` | R-1 | Creating, amending, cancelling and releasing a reservation leave the ledger untouched |
+| `amend-keeps-requirement` | R-4, BO-20 | A member ticket added or retyped on a reservation records who met it, counts towards the holder limit, and a ticket retyped away from it is met by nothing |
+| `amend-paused-no-seats` | R-4 | Changing a reservation cannot add seats while sales are paused; paying for a changed reservation quotes both figures |
+| `amend-fee-only-left` | R-4, BO-15 | A reservation changed to free tickets drops its booking fee and confirms with nothing to pay |
 | `reservation-needs-an-account` | R-1 | A reserved order with a null account is refused on every channel |
 | `reservation-limits-hold-under-concurrency` | R-7 | Parallel reservations by one account cannot exceed the per-person limit |
 | `zero-total-never-rests-reserved` | R-1 | An order with nothing to pay is confirmed at once |
