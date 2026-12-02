@@ -58,13 +58,14 @@ A case or proof marked "later" belongs to the release that adds mailings, or to 
 | scoped-grant | A grant on one list shows that list's subscribers and campaigns and no other |
 | erasure | Subscriptions gone, account cleared from records and recipients, counts unchanged |
 | merge | The handler step settles every shared list by the unit rules before the move, setting the other row aside with one merge consent record per list, so the move never meets the unique rule; a merge with the step left out fails on that rule; running either stage twice changes nothing more; every other account column is left as an alias and is still found through the account scope. Undone: each set-aside row returns to its account, an unsubscribe carried across or made since stands on both, no consent record is removed, the count of what stood is returned, and a second undo changes nothing. A set-aside row is deleted once the undo window has closed |
+| consent-retention | A subject's consent records go once their subscription has been over for `communications.consent.record-retention`; those of a merged-away account stay while the survivor's subscription on that list runs |
 | download | The export contributor returns the person's subscriptions and consent history |
 | import-keeps-unsubscribes (later) | An imported address already unsubscribed stays unsubscribed |
 | checkout-consent-once (later) | The record contribution returns statements only, subscribes once for an order, and a throw fails the checkout |
 | module-off | No campaign starts, routes answer not found, data remains |
 | source-module-off | A campaign using a missing source fails the content checks and stays in draft |
 | events-carry-no-person | No announced payload holds an address, a name or free text; the subscription event is internal |
-| export-carries-evidence | An exported file holds, for each subscribed row and no other, the address, the source, the date, the wording version and the manage link, and the export writes a read audit entry |
+| export-carries-evidence | An exported file holds, for each subscribed row and no other, the address, the source, the date, the wording version (a merged-away account's, on the survivor's row) and the manage link, and the export writes a read audit entry |
 
 ## End to end
 
