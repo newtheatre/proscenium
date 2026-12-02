@@ -3,7 +3,7 @@
 // line's expense account its net with its VAT code, Dr Finance's input VAT the VAT, Cr Creditors the
 // gross. An approver may send it back with a note instead.
 import { and, count, eq, sql } from 'drizzle-orm'
-import { can, first, isEnabled, newId, nowMs, refuse, useDb, useSetting, type Actor, type ListRead, type UnitView } from '#kit'
+import { can, first, isEnabled, moneyInWords, newId, nowMs, refuse, useDb, useSetting, type Actor, type ListRead, type UnitView } from '#kit'
 import { accountScopeSql, inAccountScope } from '#kit/accounts'
 import { attachFile, holdersOf, notify } from '#modules/core'
 import { listTaxCodes, postEntries, type EntryInput } from '#modules/finance'
@@ -11,7 +11,6 @@ import { billFields, type BillInput } from '../shared/invoices'
 import { COLUMNS, dueFrom, lineRules, linesOf, partyOf, workedOf, workLine, writeLines, type Invoice, type Worked } from './invoices'
 import { checkCoding, fulfilRequests } from './cost-coding'
 import { expenseAccounts } from './expense-accounts'
-import { formatMoney } from './money'
 import { invoices as invoicesTable } from './db/schema'
 import { ownerEntries, refuseWithdrawn } from './owners'
 
@@ -148,7 +147,7 @@ export async function submitBill(unit: UnitView, actor: Actor, bill: Invoice, ve
 async function tellApprovers(unit: UnitView, bill: Invoice, version: number): Promise<void> {
   const to = (await holdersOf('invoicing.bill.approve', ['invoicing.invoice', bill.id])).filter(id => id !== bill.createdBy)
   if (!to.length) return
-  const variables = { supplier: bill.billToName, amount: await formatMoney(bill.totalMinor, bill.currency) }
+  const variables = { supplier: bill.billToName, amount: await moneyInWords(bill.totalMinor, bill.currency) }
   await notify(unit, 'invoicing.bill-waiting', { to, variables, dedupeKey: `${bill.id}:${version}`, subject: ['invoicing.invoice', bill.id] })
 }
 
@@ -164,7 +163,7 @@ export async function approveBill(unit: UnitView, actor: Actor, bill: Invoice, i
   if (bill.state !== 'submitted') refuse('invoicing.bill.not-submitted', 'Only a submitted bill can be approved.', { status: 409 })
   await requireSecondPerson(actor, bill)
   if (input.expectedTotalMinor !== bill.totalMinor)
-    refuse('invoicing.bill.total-differs', `The total shown was ${await formatMoney(input.expectedTotalMinor, bill.currency)} but the bill comes to ${await formatMoney(bill.totalMinor, bill.currency)}.`, { status: 409, remedy: 'Reload it and check the total.' })
+    refuse('invoicing.bill.total-differs', `The total shown was ${await moneyInWords(input.expectedTotalMinor, bill.currency)} but the bill comes to ${await moneyInWords(bill.totalMinor, bill.currency)}.`, { status: 409, remedy: 'Reload it and check the total.' })
   await refuseWithdrawn(bill)
   const lines = await linesOf(bill.id)
   const entries: EntryInput[] = await ownerEntries(unit, bill, lines, 'approve')

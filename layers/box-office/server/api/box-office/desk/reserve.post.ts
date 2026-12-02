@@ -3,7 +3,7 @@
 import { z } from 'zod'
 import { createUnit, defineRoute, isRefusal, nowMs } from '#kit'
 import { tillPricing } from '#modules/payments'
-import { prepareDeskReservation, reserveForBuyer } from '../../../desk'
+import { prepareDeskReservation, reserveForBuyer } from '../../../desk-reservation'
 import { fromRequest } from '../../../links'
 import { letGoBasket } from '../../../release'
 

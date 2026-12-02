@@ -41,3 +41,10 @@ export function dayInWords(date: string): string {
   const [y, m, d] = date.split('-').map(Number) as [number, number, number]
   return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(Date.UTC(y, m - 1, d))
 }
+
+/** A local date in words in the theatre's language, for a message or a document: "14 March 2027". */
+export async function dayInLanguage(date: string): Promise<string> {
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number]
+  const language = (await useSetting('core.locale.language') as string | null) ?? 'en-GB'
+  return new Intl.DateTimeFormat(language, { dateStyle: 'long', timeZone: 'UTC' }).format(Date.UTC(y, m - 1, d))
+}

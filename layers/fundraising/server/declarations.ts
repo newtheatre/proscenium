@@ -2,10 +2,9 @@
 // afterwards from the thanks page or the emailed Add Gift Aid link. A declaration is never edited; a
 // new enduring one supersedes the one in force, which ends the day the new one is made.
 import { z } from 'zod'
-import { first, linkTokens, newId, nowMs, refuse, siteUrl, today, useSetting, type UnitView } from '#kit'
+import { first, linkTokens, moneyInWords, newId, nowMs, refuse, siteUrl, today, useSetting, type UnitView } from '#kit'
 import { currentPolicyVersion, notify, notifyAddress } from '#modules/core'
 import { declarationById, declarationsOf, giftAidOn, onReceipt, pastFourYears, refreshDonor, type Change, type Covering, type Donor, type Reason } from './gift-aid'
-import { amountWords } from './words'
 
 export const declarationFields = z.object({
   title: z.string().trim().max(4).optional(), // not-policy: HMRC's schedule limit
@@ -149,5 +148,5 @@ export async function settleGiftAid(unit: UnitView, gift: GiftForGiftAid, receiv
 /** What Gift Aid adds to a gift, as the thanks email and the Give page say it. */
 export async function giftAidWorth(amountMinor: number, currency: string): Promise<string> {
   const rate = await useSetting('fundraising.gift-aid.rate-percent') as number
-  return amountWords(Math.floor(amountMinor * rate / 100), currency) // not-policy: a percentage
+  return moneyInWords(Math.floor(amountMinor * rate / 100), currency) // not-policy: a percentage
 }

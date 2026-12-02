@@ -402,7 +402,8 @@ export const disposals = defineTable('inventory_disposals', {
   realm: 'operational',
   subject: 'none',
   extra: t => [
-    uniqueIndex('inventory_disposals_open').on(t.itemId).where(sql`state IN ('proposed', 'approved')`),
+    // One open disposal an item for each method, so a loss is recorded while a disposal of another kind waits (D1).
+    uniqueIndex('inventory_disposals_open_method').on(t.itemId, t.method).where(sql`state IN ('proposed', 'approved')`),
     check('inventory_disposals_quantity', sql`${t.quantity} >= 1`),
     check('inventory_disposals_state', sql`${t.state} IN (${inList(DISPOSAL_STATES)})`),
     check('inventory_disposals_method', sql`${t.method} IN (${inList(DISPOSAL_METHODS)})`),

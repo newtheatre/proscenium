@@ -1,8 +1,7 @@
 // Budgets' answer to companies.settlement-note (BC-41): each award offered, accepted or closed for the
 // engagement's company and production, with what has been claimed against it (BC-39), shown on its
 // settlement for information and never posted.
-import { all } from '#kit'
-import { formatMoney } from '../../money'
+import { all, moneyInWords } from '#kit'
 
 export default {
   async lines(engagement: { companyId: string, productionId: string | null }) {
@@ -14,7 +13,7 @@ export default {
       engagement.companyId, engagement.productionId)
     const out = []
     for (const a of awards) {
-      const claimed = a.claimedMinor ? `, ${await formatMoney(a.claimedMinor, a.currency)} claimed` : ''
+      const claimed = a.claimedMinor ? `, ${await moneyInWords(a.claimedMinor, a.currency)} claimed` : ''
       out.push({ label: `${a.title}, ${a.state}${claimed}`, amountMinor: a.amountMinor, currency: a.currency, link: `/console/budgets/awards/${a.id}` })
     }
     return out

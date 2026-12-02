@@ -2,11 +2,10 @@
 // next number, the frozen document and its posting in one batch. Dr Debtors the gross; Cr each line's
 // account its net, carrying its VAT code and VAT; Cr Finance's output VAT account the VAT.
 import { z } from 'zod'
-import { nowMs, refuse, theatreTimeZone, today, useSetting, type Actor, type UnitView } from '#kit'
+import { moneyInWords, nowMs, refuse, theatreTimeZone, today, useSetting, type Actor, type UnitView } from '#kit'
 import { instantOfLocal, previousDate } from '#kit/clock'
 import { postEntries, type EntryInput } from '#modules/finance'
 import { dueFrom, linesOf, type Invoice } from './invoices'
-import { formatMoney } from './money'
 import { ownerEntries, refuseWithdrawn } from './owners'
 import { takeNumber } from './series'
 
@@ -28,10 +27,10 @@ async function checkIssue(actor: Actor, invoice: Invoice, input: z.infer<typeof 
   if (!invoice.billToName || !lines.length) refuse('invoicing.invoice.incomplete', 'An invoice needs who it is to and at least one line before it is issued.', { status: 422 })
   if (invoice.totalMinor <= 0) refuse('invoicing.invoice.zero', 'An invoice for nothing cannot be issued.', { status: 422 })
   if (input.expectedTotalMinor !== invoice.totalMinor)
-    refuse('invoicing.invoice.total-differs', `The total shown was ${await formatMoney(input.expectedTotalMinor, invoice.currency)} but the invoice comes to ${await formatMoney(invoice.totalMinor, invoice.currency)}.`, { status: 409, remedy: 'Reload it and check the total.' })
+    refuse('invoicing.invoice.total-differs', `The total shown was ${await moneyInWords(input.expectedTotalMinor, invoice.currency)} but the invoice comes to ${await moneyInWords(invoice.totalMinor, invoice.currency)}.`, { status: 409, remedy: 'Reload it and check the total.' })
   const over = await useSetting('invoicing.issue.second-person-over') as number | null
   if (over !== null && invoice.totalMinor > over && invoice.createdBy && invoice.createdBy === actor.accountId)
-    refuse('invoicing.invoice.second-person', `An invoice over ${await formatMoney(over, invoice.currency)} is issued by someone other than whoever wrote it.`, { status: 403, remedy: 'Ask another treasurer to issue it.' })
+    refuse('invoicing.invoice.second-person', `An invoice over ${await moneyInWords(over, invoice.currency)} is issued by someone other than whoever wrote it.`, { status: 403, remedy: 'Ask another treasurer to issue it.' })
   if (await useSetting('finance.tax.registered') === true && typeof await useSetting('finance.tax.number') !== 'string')
     refuse('invoicing.tax-number-missing', 'A VAT invoice needs the theatre\'s VAT number.', { status: 409, remedy: 'Set it in Finance\'s settings.' })
   const on = await today()

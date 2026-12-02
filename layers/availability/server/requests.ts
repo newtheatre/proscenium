@@ -154,7 +154,8 @@ async function sweepOldRequests(unit: UnitView): Promise<void> {
 
 /**
  * R2 and R6, daily: people who joined a chosen group are asked and told; people asked who are in
- * none of the groups any more, and were not named, are withdrawn. A group whose module is off is left alone.
+ * none of the groups any more, and were not named, are withdrawn, and asked and told again if they come
+ * back. An organiser's own withdrawal stays. A group whose module is off is left alone.
  */
 export async function followGroups(unit: UnitView): Promise<void> {
   const open = await useDb().all<RequestRow>(sql`SELECT * FROM availability_requests WHERE state = 'open' AND group_refs <> '[]'`)
@@ -173,9 +174,21 @@ export async function followGroups(unit: UnitView): Promise<void> {
       const variables = await words({ title: r.title, from: r.from_date, to: r.to_date, dueOn: r.due_on })
       await notify(unit, 'availability.request-opened', { to: joiners.map(accountId => ({ accountId, variables, dedupeKey: `request:${r.id}` })) })
     }
-    unit.add(sql`UPDATE availability_request_people SET state = 'withdrawn', updated_at = ${at}
+    await askAgain(unit, r, current, at)
+    unit.add(sql`UPDATE availability_request_people SET state = 'withdrawn', left_groups = 1, updated_at = ${at}
       WHERE request_id = ${r.id} AND state IN ('asked', 'lapsed') AND account_id NOT IN (${current})`) // exact-account: both sides are survivors
   }
+}
+
+/** R6: someone the daily task withdrew for leaving every chosen group is asked again, and told, once back in one. */
+async function askAgain(unit: UnitView, r: RequestRow, current: SQL, at: number): Promise<void> {
+  const back = await useDb().all<{ account_id: string, updated_at: number }>(sql`SELECT account_id, updated_at FROM availability_request_people
+    WHERE request_id = ${r.id} AND state = 'withdrawn' AND left_groups = 1 AND account_id IN (${current})`) // exact-account: both sides are survivors
+  if (!back.length) return
+  unit.add(sql`UPDATE availability_request_people SET state = 'asked', left_groups = 0, reminders_sent = 0, updated_at = ${at}
+    WHERE request_id = ${r.id} AND state = 'withdrawn' AND left_groups = 1 AND account_id IN (${current})`) // exact-account: both sides are survivors
+  const variables = await words({ title: r.title, from: r.from_date, to: r.to_date, dueOn: r.due_on })
+  await notify(unit, 'availability.request-opened', { to: back.map(p => ({ accountId: p.account_id, variables, dedupeKey: `request-again:${r.id}:${p.updated_at}` })) })
 }
 
 /** How many reminders a person still asked should have had by today: one per setting passed (R3). */
@@ -223,7 +236,7 @@ export async function remindNow(unit: UnitView, id: string, actor: Actor): Promi
 /** R6 by hand: the organiser stops asking one person. */
 export async function withdraw(unit: UnitView, id: string, accountId: string, actor: Actor): Promise<void> {
   await organised(id, actor)
-  unit.add(sql`UPDATE availability_request_people SET state = 'withdrawn', updated_at = ${nowMs()} WHERE request_id = ${id} AND ${inAccountScope('account_id', accountId)} AND state <> 'withdrawn' AND ${inUse('rowid')}`)
+  unit.add(sql`UPDATE availability_request_people SET state = 'withdrawn', left_groups = 0, updated_at = ${nowMs()} WHERE request_id = ${id} AND ${inAccountScope('account_id', accountId)} AND state <> 'withdrawn' AND ${inUse('rowid')}`)
     .expect(1, { code: 'availability.request.not-asked', reason: 'This person is not asked by this request.' })
   unit.audit({ action: 'update', record: ['availability.request', id], subject: accountId, detail: { withdrawn: true } })
 }

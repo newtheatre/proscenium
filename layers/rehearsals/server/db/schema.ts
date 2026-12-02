@@ -194,6 +194,8 @@ export const callPeople = defineTable('rehearsals_call_people', {
   attendance: col.personal(text('attendance', { enum: ATTENDANCE }), { erase: 'clear' }),
   attendanceNote: col.freeText(text('attendance_note')),
   toldVersion: col.internal(integer('told_version').notNull().default(-1)),
+  // The version a person was first told about, so a call changed only before they were added is not Changed to them (M1).
+  firstToldVersion: col.internal(integer('first_told_version').notNull().default(0)),
   clash: col.internal(integer('clash', { mode: 'boolean' }).notNull().default(false)),
   createdAt: col.createdAt(),
   updatedAt: col.updatedAt(),
