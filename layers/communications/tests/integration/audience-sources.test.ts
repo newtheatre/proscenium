@@ -11,6 +11,9 @@ import { listTerms } from '../../../core/server/vocabularies/service'
 import { inContext, person, rows, server, setModule, testAccess } from '../../../../tests/integration/helpers'
 import { audienceSource, audienceSources, checkParams } from '../../server/services'
 import { pageOfAccounts } from '../../server/sources'
+import donors from '../../../fundraising/server/contributions/communications.audience-source/donors'
+import bodyMembers from '../../../governance/server/contributions/communications.audience-source/body-members'
+import postHolders from '../../../governance/server/contributions/communications.audience-source/post-holders'
 
 const handle = server({ 'POST /api/core/productions': createProduction, 'POST /api/core/productions/:id/credits': addCredit })
 const editor = person(['core.production.create', 'core.production.edit', 'core.production.view'])
@@ -84,6 +87,16 @@ describe('the audience-source point (COM-19)', () => {
     expect(await refusal('communications.ability-holders', { ability: 'nobody.can' })).toBe('communications.source.parameter')
     expect(await refusal('communications.ability-holders', { ability: 'core.production.view', recordType: 'core.production' })).toBe('communications.source.parameter')
     expect(await refusal('nobody.source', {})).toBe('communications.source.unavailable')
+  })
+
+  it('asks for an ability from the list, and other modules name their own parameters (review U2, U3)', async () => {
+    const holders = await inContext(() => audienceSource('communications.ability-holders'))
+    expect(holders.parameters.ability).toMatchObject({ kind: 'ability' })
+    expect(await inContext(() => checkParams(holders, { ability: 'core.production.view' }))).toEqual({ ability: 'core.production.view' })
+    const labels = (source: { parameters: Record<string, { label?: string }> }) => Object.values(source.parameters).map(p => p.label)
+    expect(labels(donors)).toEqual(['fundraising.audience.parameters.fund', 'fundraising.audience.parameters.campaign', 'fundraising.audience.parameters.months'])
+    expect(labels(bodyMembers)).toEqual(['governance.audiences.parameters.body'])
+    expect(labels(postHolders)).toEqual(['governance.audiences.parameters.post'])
   })
 
   it('pages account ids in id order, each page after the cursor', () => {

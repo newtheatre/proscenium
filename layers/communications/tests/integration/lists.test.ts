@@ -81,6 +81,13 @@ describe('lists and wordings (COM-01, COM-02)', () => {
     expect(all.find(l => l.id === id)).toMatchObject({ counts: { pending: 0, subscribed: 0, unsubscribed: 0 } })
   })
 
+  it('answers the languages a wording may be in: the site\'s, and any a wording is in already', async () => {
+    const id = await list()
+    expect((await req('GET', `/api/communications/lists/${id}`)).body.languages).toEqual(['en-GB'])
+    expect((await req('POST', `/api/communications/lists/${id}/wordings`, { text: 'Anfon newyddion.', locale: 'cy' })).status).toBe(200)
+    expect((await req('GET', `/api/communications/lists/${id}`)).body.languages).toEqual(['en-GB', 'cy'])
+  })
+
   it('says whether the viewer may make a list, so New list shows only to them', async () => {
     expect((await req('GET', '/api/communications/lists')).body.canManage).toBe(true)
     const reader = await call(handle, 'GET', '/api/communications/lists', { actor: owner(['communications.list.read']) })

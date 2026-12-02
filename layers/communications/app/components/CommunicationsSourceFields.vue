@@ -24,7 +24,8 @@ const picked = computed({
   },
 })
 const setParam = (name: string, value: string | number | null | undefined) => { params.value = { ...params.value, [name]: value ?? '' } }
-const label = (name: string) => te(`communications.sources.parameters.${name}`) ? t(`communications.sources.parameters.${name}`) : name
+// A parameter is named by the module that declares it, else by Communications' own words for its name.
+const label = (name: string, p: { label?: string }) => p.label && te(p.label) ? t(p.label) : te(`communications.sources.parameters.${name}`) ? t(`communications.sources.parameters.${name}`) : name
 </script>
 
 <template>
@@ -46,7 +47,7 @@ const label = (name: string) => te(`communications.sources.parameters.${name}`) 
       v-for="(p, name) in chosen.parameters"
       :key="name"
       :name="`sourceParams.${name}`"
-      :label="label(String(name))"
+      :label="label(String(name), p)"
       :required="!p.optional"
     >
       <FieldRecord
@@ -61,6 +62,11 @@ const label = (name: string) => te(`communications.sources.parameters.${name}`) 
         :min="p.min"
         :max="p.max"
         @update:model-value="(v: string | number | null | undefined) => setParam(String(name), v)"
+      />
+      <CommunicationsAbilityField
+        v-else-if="p.kind === 'ability'"
+        :model-value="(params[name] as string | undefined) ?? null"
+        @update:model-value="(v: string | null) => setParam(String(name), v)"
       />
       <UInput
         v-else

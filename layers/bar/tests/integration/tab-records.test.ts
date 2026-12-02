@@ -120,8 +120,13 @@ describe('raising a limit and writing off (BAR-26)', () => {
     const opening = (await tab(s.tab)).opening_id!
     expect((await send('POST', `/api/bar/openings/${opening}/close`, {})).body.code).toBe('bar.opening.tabs-open')
     expect((await send('POST', `/api/bar/tabs/${s.tab}/write-off`, { reasonTermId: s.reason, expectedTotalMinor: 300 }, seller)).body.code).toBe('bar.tab.opened-it')
-    expect((await send('POST', `/api/bar/tabs/${s.tab}/write-off`, { reasonTermId: 'trm_nope', expectedTotalMinor: 300 })).body.code).toBe('bar.tab.write-off-changed')
-    expect((await send('POST', `/api/bar/tabs/${s.tab}/write-off`, { reasonTermId: s.reason, expectedTotalMinor: 200 })).body.code).toBe('bar.tab.write-off-changed')
+    expect((await send('POST', `/api/bar/tabs/${s.tab}/write-off`, { reasonTermId: 'trm_nope', expectedTotalMinor: 300 })).body.code).toBe('bar.tab.reason-unknown')
+    const retired = (await rows<{ id: string }>("SELECT id FROM core_terms WHERE vocabulary_key = 'bar.write-off-reason' AND slug = 'mistake'"))[0]!.id
+    await env.DB.prepare('UPDATE core_terms SET retired_at = ? WHERE id = ?').bind(NOW, retired).run()
+    expect((await send('POST', `/api/bar/tabs/${s.tab}/write-off`, { reasonTermId: retired, expectedTotalMinor: 300 })).body.code).toBe('bar.tab.reason-unknown')
+    await env.DB.prepare('UPDATE core_terms SET retired_at = NULL WHERE id = ?').bind(retired).run()
+    const stale = (await send('POST', `/api/bar/tabs/${s.tab}/write-off`, { reasonTermId: s.reason, expectedTotalMinor: 200 })).body
+    expect([stale.code, stale.reason]).toEqual(['bar.tab.total-changed', 'The tab owes £3.00 now, not £2.00.'])
 
     const before = await entries()
     expect((await send('POST', `/api/bar/tabs/${s.tab}/write-off`, { reasonTermId: s.reason, expectedTotalMinor: 300 })).status).toBe(200)

@@ -6,6 +6,7 @@ import { newId, nowMs, refuse, requireAbility, useContext, useSetting, type Unit
 import type { DeskContext } from '#modules/payments'
 import { offeredFunds, type OfferedFund } from './giving'
 import { defaultFund } from './funds'
+import { say } from './say'
 
 const input = z.object({
   amountMinor: z.number().int().min(1),
@@ -53,7 +54,7 @@ async function checked(gift: DeskGift): Promise<{ fundId: string, fund: string }
 export async function deskSummary(context: Pick<DeskContext, 'input'>): Promise<{ lines: { label: string, amountMinor: number }[], amountMinor: number }> {
   const gift = panelInput(context.input)
   const { fund } = await checked(gift)
-  return { lines: [{ label: `Gift to ${fund}`, amountMinor: gift.amountMinor }], amountMinor: gift.amountMinor }
+  return { lines: [{ label: say('fundraising.words.gift-to', { name: fund }), amountMinor: gift.amountMinor }], amountMinor: gift.amountMinor }
 }
 
 /** A pending gift through the till channel; Payments' settle receives it. */

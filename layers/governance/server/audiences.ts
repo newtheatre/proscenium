@@ -11,7 +11,7 @@ export function officeAudience(label: string, param: 'body' | 'post') {
   return {
     label,
     side: 'members' as const,
-    parameters: { [param]: { kind: 'record' as const, type: `governance.${param}` } },
+    parameters: { [param]: { kind: 'record' as const, type: `governance.${param}`, label: `governance.audiences.parameters.${param}` } },
     notices: false,
     ability: 'governance.term.view',
     abilityOn: param,

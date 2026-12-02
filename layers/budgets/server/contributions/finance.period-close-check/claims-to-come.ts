@@ -2,6 +2,7 @@
 // spent in the period. A warning only; the treasurer may close the period regardless.
 import { first, nowMs, useSetting } from '#kit'
 import type { PeriodCloseCheck } from '#modules/finance'
+import { say } from '../../say'
 
 const SECOND = 1000 // not-policy: settings are whole seconds
 
@@ -15,9 +16,7 @@ export default {
     const n = row?.n ?? 0
     if (!n) return []
     return [{
-      sentence: n === 1
-        ? 'One expense claim with spending in this period has waited a while for a decision. Its costs are not in the ledger yet.'
-        : `${n} expense claims with spending in this period have waited a while for a decision. Their costs are not in the ledger yet.`,
+      sentence: say('budgets.told.claims-to-come', { count: n }),
       to: '/console/budgets/approvals',
     }]
   },

@@ -2,10 +2,11 @@
 // the line the owner's confirmation thanks the buyer with.
 import type { CheckoutExtra } from '#modules/payments'
 import { checkoutAttach, checkoutLine, checkoutOptions, checkoutPrepare, checkoutSummary } from '../../checkout'
+import { say } from '../../say'
 
 export default {
   async offer() {
-    return await checkoutOptions(0) ? { label: 'Add a gift to support the theatre', panel: 'FundraisingCheckoutGift', order: 10 } : null // not-policy: its place among extras
+    return await checkoutOptions(0) ? { label: say('fundraising.words.checkout-offer'), panel: 'FundraisingCheckoutGift', order: 10 } : null // not-policy: its place among extras
   },
   summary: checkoutSummary,
   prepare: checkoutPrepare,
