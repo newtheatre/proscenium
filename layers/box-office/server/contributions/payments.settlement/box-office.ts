@@ -31,8 +31,9 @@ const handler = {
     const order = await first<OrderRow>(`${ORDER} WHERE id = ?`, part.record)
     if (!order) throw new Error(`No order ${part.record} for payment part ${part.id}`)
     const lines = await liveLines(order.id)
-    // The cancel jobs pass over an order being paid for, so a cancellation before the batch runs refuses it.
-    unit.add({ sql: `UPDATE box_office_orders SET updated_at = updated_at WHERE id = ? AND NOT EXISTS (SELECT 1 ${CANCELLED_LINES})`, params: [order.id, order.id] }).expect(1, CANCELLED)
+    // The cancel jobs pass over an order being paid for, so its payment is refused here; confirmOrder's
+    // guard refuses one cancelled between this read and the batch.
+    if (await first(`SELECT 1 AS one ${CANCELLED_LINES}`, order.id)) refuse(CANCELLED.code, CANCELLED.reason, { status: 409 })
     // The batch refuses unless the order is still waiting for this payment and its total is the part's.
     // In a sale split between people, a pass goes to whoever paid for it.
     const passHolders = await passPayers(unit, order.id, await payersOf(part.intentId, { module: 'box-office', record: order.id }))
