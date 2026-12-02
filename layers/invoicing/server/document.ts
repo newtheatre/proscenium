@@ -1,10 +1,10 @@
 // Making and keeping an issued invoice's PDF (rule I-16): built from the frozen row and its lines,
 // stored as a core file in the invoice's slot, and its id kept on the invoice. Safe to repeat: an
 // invoice that has its PDF is left alone.
-import { first, nowMs, useSetting, wordsFrom, type UnitView } from '#kit'
+import { first, moneyInWords, nowMs, useSetting, wordsFrom, type UnitView } from '#kit'
 import { storeFile } from '#modules/core'
 import { linesOf, requireInvoice, type Invoice, type Line } from './invoices'
-import { formatDay, formatMoney } from './money'
+import { formatDay } from './money'
 import { renderInvoicePdf, type PdfInvoice } from './pdf'
 import catalogue from '../i18n/en-GB/documents.json'
 
@@ -17,7 +17,7 @@ const rateOf = (bp: number) => `${bp / PERCENT}%`
 
 /** The totals block: net, VAT by rate and VAT total while registered, then the total. */
 async function totalsOf(invoice: Invoice, lines: Line[], vat: boolean, credit: boolean): Promise<PdfInvoice['totals']> {
-  const money = (minor: number) => formatMoney(minor, invoice.currency)
+  const money = (minor: number) => moneyInWords(minor, invoice.currency)
   const totals: PdfInvoice['totals'] = []
   if (vat) {
     totals.push({ label: say('invoicing.pdf.net-total'), value: await money(invoice.netMinor) })
@@ -45,7 +45,7 @@ export async function documentOf(invoice: Invoice, lines: Line[]): Promise<PdfIn
   const vat = invoice.sellerTaxNumber !== null
   const credit = invoice.kind === 'credit_note'
   const against = credit ? (await first<{ number: string | null }>('SELECT number FROM invoicing_invoices WHERE id = ?', invoice.creditsId))?.number ?? null : null
-  const money = (minor: number) => formatMoney(minor, invoice.currency)
+  const money = (minor: number) => moneyInWords(minor, invoice.currency)
   return {
     title: say(credit ? 'invoicing.pdf.credit-note' : vat ? 'invoicing.pdf.vat-invoice' : 'invoicing.pdf.invoice'),
     number: invoice.number!,

@@ -1,10 +1,9 @@
 // A sponsorship's money (FR-32, S3): with Invoices on, its invoice is drafted from these lines and
 // issue credits sponsorship income; without it, a payment is recorded into the bank through Payments.
 import { z } from 'zod'
-import { first, isEnabled, nowMs, refuse, type Actor, type UnitView } from '#kit'
+import { first, isEnabled, moneyInWords, nowMs, refuse, type Actor, type UnitView } from '#kit'
 import { recordReceived, type OwnerEntry, type Part } from '#modules/payments'
 import { requireSponsorship, type Sponsorship } from './sponsorships'
-import { amountWords } from './words'
 
 export const SPONSORSHIP_INCOME = { key: 'fundraising.sponsorship-income' }
 export const isSponsorship = (record: string) => record.startsWith('gsp_')
@@ -46,7 +45,7 @@ export async function recordSponsorshipPayment(unit: UnitView, actor: Actor, s: 
   if (!INVOICED.includes(s.state)) refuse('fundraising.sponsorship.not-agreed', 'Only an agreed sponsorship takes payments.', { status: 409 })
   const total = s.receivedMinor + input.receivedMinor
   if (total > s.amountMinor) {
-    const [agreed, received] = [await amountWords(s.amountMinor, s.currency), await amountWords(total, s.currency)]
+    const [agreed, received] = [await moneyInWords(s.amountMinor, s.currency), await moneyInWords(total, s.currency)]
     refuse('fundraising.sponsorship.over-amount', `The sponsorship is for ${agreed} and this would make ${received} received.`, { status: 409, detail: { agreed, received }, fields: { receivedMinor: 'fundraising.sponsorship.over-amount' } })
   }
   unit.add({

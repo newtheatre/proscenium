@@ -1,11 +1,10 @@
 // Spending requests (BC-15 to BC-17, spec part 3, "The spending request"): a member asks to spend on a
 // line of an approved budget; a holder of that budget, never the requester, approves or declines;
 // approved, it counts as committed until claims or bills fulfil it or it lapses.
-import { all, can, first, localDate, newId, nowMs, refuse, today, useSetting, type Actor, type UnitView } from '#kit'
+import { all, can, first, localDate, moneyInWords, newId, nowMs, refuse, today, useSetting, type Actor, type UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
 import { accountLabel, holdersOf, notify } from '#modules/core'
 import { budgetLines, leftAfterPending, requireLine } from './budgets'
-import { formatMoney } from './money'
 
 const SECOND = 1000 // not-policy: settings are whole seconds
 
@@ -77,7 +76,7 @@ export async function makeRequest(unit: UnitView, actor: Actor, input: { lineId:
   if (holders.length) {
     await notify(unit, 'budgets.request-to-approve', {
       to: holders,
-      variables: { person: actor.accountId ? await accountLabel(actor.accountId) : '', amount: await formatMoney(input.amountMinor, budget.currency), line: line.name, budget: budget.name, link: '/console/budgets/approvals' },
+      variables: { person: actor.accountId ? await accountLabel(actor.accountId) : '', amount: await moneyInWords(input.amountMinor, budget.currency), line: line.name, budget: budget.name, link: '/console/budgets/approvals' },
       subject: ['budgets.request', id],
     })
   }
@@ -119,7 +118,7 @@ export async function decide(unit: UnitView, actor: Actor, request: Request, dec
   if (request.requestedBy) {
     await notify(unit, 'budgets.request-decided', {
       to: request.requestedBy,
-      variables: { amount: await formatMoney(request.amountMinor, request.currency), line: request.lineName, decision: decision.approve ? 'approved' : 'declined', note: decision.note || await lapseWords(lapsesOn!), link: '/members/expenses' },
+      variables: { amount: await moneyInWords(request.amountMinor, request.currency), line: request.lineName, decision: decision.approve ? 'approved' : 'declined', note: decision.note || await lapseWords(lapsesOn!), link: '/members/expenses' },
       subject: ['budgets.request', request.id],
     })
   }

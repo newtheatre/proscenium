@@ -2,14 +2,13 @@
 // items on the budgets they hold, and the approval that leaves no item undecided posts the expense in
 // the same unit, unless the claim is above the second-approval threshold and still needs a second
 // person. Returning, declining and voiding each carry a note the claimant sees.
-import { all, can, first, nowMs, refuse, useSetting, type Actor, type UnitView } from '#kit'
+import { all, can, first, moneyInWords, nowMs, refuse, useSetting, type Actor, type UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
 import { accountLabel, holdersOf, notify } from '#modules/core'
 import { postEntries, reversePosting, type EntryInput } from '#modules/finance'
 import { budgetLines, leftAfterPending, requireBudget, requireLine } from './budgets'
 import { budgetsOf, changed, COLUMNS, heldBudgets, isClaimant, itemsOf, logEvent, marksOf, type Claim, type Item } from './claims'
 import { coverOf, pendingOn } from './pending'
-import { formatMoney } from './money'
 import { approvedVat } from './claim-vat'
 
 /** Where a claimant opens their claim: the members' area, or My account for a claim against an award (BC-39). */
@@ -200,7 +199,7 @@ async function askSecond(unit: UnitView, claim: Claim, first: Actor, total: numb
   if (!to.length) return
   await notify(unit, 'budgets.claim-to-approve', {
     to,
-    variables: { person: claim.claimantId ? await accountLabel(claim.claimantId) : '', amount: await formatMoney(total, claim.currency), number: claim.number ?? '', title: claim.title, link: `/console/budgets/claims/${claim.id}` },
+    variables: { person: claim.claimantId ? await accountLabel(claim.claimantId) : '', amount: await moneyInWords(total, claim.currency), number: claim.number ?? '', title: claim.title, link: `/console/budgets/claims/${claim.id}` },
     subject: ['budgets.claim', claim.id],
   })
 }
@@ -275,7 +274,7 @@ export async function tellClaimant(unit: UnitView, claim: Claim, told: { decisio
   if (!claim.claimantId) return
   await notify(unit, 'budgets.claim-decided', {
     to: claim.claimantId,
-    variables: { number: claim.number ?? '', title: claim.title, decision, amount: await formatMoney(amountMinor, claim.currency), note, link: claimLink(claim) },
+    variables: { number: claim.number ?? '', title: claim.title, decision, amount: await moneyInWords(amountMinor, claim.currency), note, link: claimLink(claim) },
     subject: ['budgets.claim', claim.id],
   })
 }

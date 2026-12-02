@@ -105,7 +105,7 @@ beforeAll(async () => {
 describe('refund-stays-inside-its-part', () => {
   it('refuses more than the part, even when the payment as a whole has room', async () => {
     const paid = await paidInCash(1000, 500)
-    await expect(commit(unit => requestRefund(unit.view(), { partId: paid.snacksPart!, amountMinor: 600, requestedBy: 'acc_a' }))).rejects.toMatchObject({ code: 'payments.refund.too-much' })
+    await expect(commit(unit => requestRefund(unit.view(), { partId: paid.snacksPart!, amountMinor: 600, requestedBy: 'acc_a' }))).rejects.toMatchObject({ code: 'payments.refund.too-much', message: expect.stringContaining('At most £5.00 of this part can be refunded.') })
   })
 })
 

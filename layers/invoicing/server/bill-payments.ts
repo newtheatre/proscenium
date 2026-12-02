@@ -2,9 +2,8 @@
 // which credits the bank, petty cash or what the parent body holds; this module allocates it against
 // the bill's gross, debits Creditors and closes the bill when nothing is left, all in Payments' batch.
 import { z } from 'zod'
-import { first, newId, nowMs, refuse, today, useSetting, type UnitView } from '#kit'
+import { first, moneyInWords, newId, nowMs, refuse, today, useSetting, type UnitView } from '#kit'
 import { DISBURSEMENT_METHODS, payeeFor, recordDisbursement, type DisbursementMethod, type DisbursementPart } from '#modules/payments'
-import { formatMoney } from './money'
 import { getBill } from './bills'
 import type { Invoice } from './invoices'
 
@@ -46,7 +45,7 @@ export async function settleBill(unit: UnitView, part: DisbursementPart) {
   const bill = await getBill(part.ownerRecord)
   if (!bill || bill.kind !== 'invoice' || bill.state !== 'open') refuse('invoicing.bill.not-open', 'This bill is not waiting to be paid.', { status: 409 })
   const owed = bill!.totalMinor - bill!.allocatedMinor
-  const over = { code: 'invoicing.bill.over', reason: `This is ${await formatMoney(part.amountMinor, part.currency)} but only ${await formatMoney(owed, part.currency)} is owed.`, remedy: 'Record what is owed.' }
+  const over = { code: 'invoicing.bill.over', reason: `This is ${await moneyInWords(part.amountMinor, part.currency)} but only ${await moneyInWords(owed, part.currency)} is owed.`, remedy: 'Record what is owed.' }
   if (part.amountMinor > owed) refuse(over.code, over.reason, { status: 409, remedy: over.remedy })
   const at = nowMs()
   unit.add({

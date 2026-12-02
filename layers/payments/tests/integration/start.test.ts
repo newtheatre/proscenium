@@ -89,7 +89,7 @@ describe('startAttempt', () => {
     await inContext(() => startAttempt(intentId, { providerAccountId: live, method: 'card_online' }))
     await expect(inContext(() => startAttempt(intentId, { providerAccountId: live, method: 'card_online' }))).rejects.toMatchObject({ code: 'payments.attempt.in-flight' })
     const other = await order(1000)
-    await expect(inContext(() => startAttempt(other.intentId, { providerAccountId: live, method: 'card_online', amountMinor: 1001 }))).rejects.toMatchObject({ code: 'payments.attempt.bad-amount' })
+    await expect(inContext(() => startAttempt(other.intentId, { providerAccountId: live, method: 'card_online', amountMinor: 1001 }))).rejects.toMatchObject({ code: 'payments.attempt.bad-amount', message: expect.stringContaining('the £10.00 still to pay') })
     await expect(inContext(() => startAttempt(other.intentId, { providerAccountId: live, method: 'card_online', amountMinor: 500 }))).rejects.toMatchObject({ code: 'payments.attempt.split-desk-only' })
     await expect(inContext(() => startAttempt(other.intentId, { providerAccountId: live, method: 'card_reader' }))).rejects.toMatchObject({ code: 'payments.attempt.method-unavailable' })
   })
