@@ -79,7 +79,7 @@ Approval is the one moment every line is promised under the check below; after i
 The gate of this module (part 8, the lending proof). It is one predicate on the statement that moves a line to Promised, or changes a promised or out line's window, followed by `.expect(n)`.
 
 - **C1. An individual item is promised to one loan at a time.** No other line for the item in Promised or Out has a window overlapping this one. A window runs from `starts_at` to the close of `due_back_on`'s operating day.
-- **C2. A counted item is never over-promised.** The quantities of overlapping Promised and Out lines, plus this one, are at most the item's quantity.
+- **C2. A counted item is never over-promised.** The quantities of overlapping Promised and Out lines, plus this one, are at most the item's quantity. The same holds from the other side: a counted item's quantity is never lowered, by editing it or by finishing part of a disposal, below the most of it promised or out at any one time from now on.
 - **C3. An out item is busy until it is back.** An Out line past its due date counts as open-ended, so an overdue item cannot be promised for a window that starts before it returns.
 - **C4. Only usable items are promised.** The item is active, lendable, not proposed for disposal, and not blocked by an inspection due before the window starts (N7).
 - **C5. A bookable item is also free in Spaces.** The statement carries the predicate every `inventory.diary` contributor supplies for the item and the window (B3).
