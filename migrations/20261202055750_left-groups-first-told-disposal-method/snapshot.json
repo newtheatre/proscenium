@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "0ef57a2a-9431-44e5-a5b9-5025df2c3768",
+  "id": "22163c78-7269-4fbe-a9b7-11a9c30bf87b",
   "prevIds": [
-    "26db6b8f-920f-4483-bff7-97515e98cddd"
+    "16b55290-048c-49aa-bd4a-8d7d174c2d1c"
   ],
   "ddl": [
     {
@@ -8771,6 +8771,16 @@
     {
       "table": "box_office_performance_sales",
       "name": "change_decision",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "box_office_performance_sales",
+      "name": "change_decision_kind",
       "type": "text",
       "notNull": false,
       "autoincrement": false,
