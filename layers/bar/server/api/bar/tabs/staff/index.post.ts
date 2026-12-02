@@ -3,4 +3,4 @@ import { defineRoute } from '#kit'
 import { staffTabInput } from '../../../../input'
 import { staffTabOf } from '../../../../tabs'
 
-export default defineRoute({ ability: 'bar.tab.open', rateLimit: 'write', input: staffTabInput }, async (_event, { unit, input }) => ({ id: await staffTabOf(unit, input.accountId) }))
+export default defineRoute({ ability: 'bar.tab.open', rateLimit: 'write', input: staffTabInput }, async (_event, { unit, input }) => ({ id: (await staffTabOf(unit, input.accountId)).id }))
