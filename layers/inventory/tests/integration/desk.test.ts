@@ -74,6 +74,36 @@ describe('checking out (INV-22, L11, K2 to K5)', () => {
     expect((await outAll(loanId, {}, person(['inventory.loan.view']))).status).toBe(403)
   })
 
+  it('refuses a container whose contents went out of service after the promise, naming the content (I5)', async () => {
+    const s = await shelf()
+    const crate = await item(s)
+    const [lamp, cable] = [await item(s, { containerId: crate }), await item(s, { containerId: crate })]
+    const loanId = await lend(s, [crate])
+    expect((await lines(loanId)).map(l => l.state)).toEqual(['promised', 'promised', 'promised'])
+    await rows('UPDATE inventory_items SET state = \'out-of-service\', out_of_service_reason = \'by-hand\' WHERE id = ?', lamp)
+    const top = (await lines(loanId)).filter(l => l.item_id === crate)
+    const refused = await req('POST', `/api/inventory/desk/loans/${loanId}/check-out`, { lines: top.map(l => ({ lineId: l.id, condition: 'good' })) })
+    const [{ tag }] = await rows<{ tag: string }>('SELECT tag FROM inventory_items WHERE id = ?', lamp) as [{ tag: string }]
+    expect([refused.status, code(refused)]).toEqual([409, 'inventory.desk.not-usable'])
+    expect(refused.body.message ?? refused.body.data?.reason ?? JSON.stringify(refused.body)).toContain(tag)
+    expect((await lines(loanId)).map(l => l.state)).toEqual(['promised', 'promised', 'promised'])
+    await rows('UPDATE inventory_items SET state = \'active\', out_of_service_reason = NULL WHERE id = ?', lamp)
+    ok(await req('POST', `/api/inventory/desk/loans/${loanId}/check-out`, { lines: top.map(l => ({ lineId: l.id, condition: 'good' })) }))
+    expect((await lines(loanId)).map(l => l.state)).toEqual(['out', 'out', 'out'])
+    expect((await rows('SELECT count(*) AS n FROM inventory_item_events WHERE loan_id = ? AND kind = \'checked-out\' AND item_id IN (?, ?)', loanId, lamp, cable))[0]).toEqual({ n: 2 })
+  })
+
+  it('refuses the same line twice in one check-out or return as a bad request (I7)', async () => {
+    const s = await shelf()
+    const loanId = await lend(s, [await item(s)])
+    const [line] = await lines(loanId)
+    const twice = await req('POST', `/api/inventory/desk/loans/${loanId}/check-out`, { lines: [{ lineId: line!.id, condition: 'good' }, { lineId: line!.id, condition: 'good' }] })
+    expect(twice.status).toBe(422)
+    ok(await outAll(loanId))
+    const back = await req('POST', `/api/inventory/desk/loans/${loanId}/return`, { lines: [{ lineId: line!.id, condition: 'good' }, { lineId: line!.id, condition: 'good' }] })
+    expect(back.status).toBe(422)
+  })
+
   it('checks what the kit needs of whoever collects, and lets it go only with a named override', async () => {
     const s = await shelf()
     const hazer = await item(s)

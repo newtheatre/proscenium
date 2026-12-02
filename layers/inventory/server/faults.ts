@@ -5,10 +5,10 @@ import { can, first, newId, nowMs, refuse, type Actor, type UnitView } from '#ki
 import type { CloseInput, CloseResult, ReportInput, ReportResult } from '../shared/faults'
 import { restorableSql, stillOut } from './inspections'
 import { itemEvent } from './item-events'
+import { ITEM_MOVED as MOVED } from './moved'
 
 interface Fault { id: string, item_id: string, state: string, takes_out: number, item_state: string, reason: string | null, quantity: number, value: number | null, department_id: string }
 
-const MOVED = { code: 'inventory.item.moved', reason: 'Something else has just changed this item.', remedy: 'Look at the item again.' }
 const CHANGED = { code: 'inventory.fault.state-changed', reason: 'Someone has just changed this fault.', remedy: 'Look at it again.' }
 
 async function faultOrRefuse(id: string): Promise<Fault> {

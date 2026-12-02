@@ -33,23 +33,35 @@ export function useKitDesk() {
     for (const l of loan.value.lines) choices[l.id] = choices[l.id] ?? reset(l)
   }
 
+  const matches = (l: DeskLine, typed: string) => l.tag.toLowerCase() === typed.toLowerCase() || typed.endsWith(`/console/inventory/items/${l.itemId}`)
+
+  // I6: a line of the open loan in the other mode says so; a scan that opens another loan names it.
+  function wrongMode(typed: string): boolean {
+    const other = loan.value?.lines.find(l => !l.withLineId && matches(l, typed) && l.state === (mode.value === 'out' ? 'out' : 'promised'))
+    if (other) toast.add({ title: t(mode.value === 'out' ? 'inventory.desk.already-out' : 'inventory.desk.not-out-yet'), color: 'warning' })
+    return !!other
+  }
+
   // A tag or label on the open loan ticks its line; anything else opens the loan it belongs to.
   async function scan() {
     const typed = code.value.trim()
     if (!typed) return
     refusal.value = null
-    const line = waiting.value.find(l => l.tag.toLowerCase() === typed.toLowerCase() || typed.endsWith(`/console/inventory/items/${l.itemId}`))
+    const line = waiting.value.find(l => matches(l, typed))
     try {
       if (line) choices[line.id]!.on = true
-      else {
-        collector.value = undefined
-        await load((await $api<{ loanId: string }>('/api/inventory/desk/scan', { query: { code: typed } })).loanId)
-      }
+      else if (!wrongMode(typed)) await open(typed)
       code.value = ''
     }
     catch (e) {
       refusal.value = toRefusal(e)
     }
+  }
+  async function open(typed: string) {
+    const before = loan.value?.id
+    collector.value = undefined
+    await load((await $api<{ loanId: string }>('/api/inventory/desk/scan', { query: { code: typed } })).loanId)
+    if (before && loan.value && loan.value.id !== before) toast.add({ title: t('inventory.desk.opened', { borrower: loan.value.borrower }) })
   }
   watch(collector, () => { if (loan.value) void load(loan.value.id) })
 

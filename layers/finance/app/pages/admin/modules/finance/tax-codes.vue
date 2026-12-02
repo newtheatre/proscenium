@@ -10,8 +10,7 @@ const { toRefusal } = useRefusal()
 const toast = useToast()
 const { data, status, error, refresh } = await useAPI<{ codes: TaxCode[] }>('/api/finance/tax-codes', { key: 'finance:tax-codes' })
 
-const { language } = useDates()
-const percent = (bp: number) => new Intl.NumberFormat(language.value, { style: 'percent', maximumFractionDigits: 2 }).format(bp / 10000) // not-policy: basis points to a fraction
+const { rate: percent } = useFinanceWords()
 
 const editing = ref<TaxCode | null>(null)
 const open = ref(false)

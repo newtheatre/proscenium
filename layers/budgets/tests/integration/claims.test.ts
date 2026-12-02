@@ -23,6 +23,7 @@ import requestsPost from '../../server/api/budgets/requests/index.post'
 import requestApprove from '../../server/api/budgets/requests/[id]/approve.post'
 import expensesGet from '../../server/api/budgets/expenses.get'
 import approvalsGet from '../../server/api/budgets/approvals.get'
+import approvalsCount from '../../server/contributions/core.count/approvals'
 import claimsPost from '../../server/api/budgets/claims/index.post'
 import claimGet from '../../server/api/budgets/claims/[id].get'
 import claimPatch from '../../server/api/budgets/claims/[id].patch'
@@ -279,6 +280,12 @@ describe('approving (BC-21, BC-22; C1, C3, C5)', () => {
     expect((await req('POST', `/api/budgets/claims/${claimId}/approve`, { version: claim.version, items: whole(itemIds, one.lineId, [400, 600]) }, one.holder)).body.code).toBe('budgets.claim.not-approver')
     expect((await ok('POST', `/api/budgets/claims/${claimId}/approve`, { version: claim.version, items: [{ id: itemIds[0], lineId: one.lineId, approvedMinor: 400 }] }, one.holder)).state).toBe('submitted')
     expect((await ok('GET', '/api/budgets/approvals', undefined, one.holder)).claims).toEqual([])
+    // The menu's count reads what waits without reviewing each claim, and agrees with the page.
+    for (const who of [one.holder, two.holder, treasurer]) {
+      const page = await ok('GET', '/api/budgets/approvals', undefined, who)
+      expect(await inContext(() => approvalsCount.value(who))).toBe(page.claims.length + page.requests.length)
+    }
+    expect(await inContext(() => approvalsCount.value(two.holder))).toBeGreaterThan(0)
     claim = (await view(claimId, two.holder)).claim
     expect((await ok('POST', `/api/budgets/claims/${claimId}/approve`, { version: claim.version, items: [{ id: itemIds[1], lineId: two.lineId, approvedMinor: 600 }] }, two.holder)).state).toBe('approved')
     expect((await view(claimId, two.holder)).claim.approvedMinor).toBe(1_000)

@@ -25,6 +25,7 @@ Every service that writes takes the caller's unit of work and adds statements to
 | `accountFor(systemKey, scope?)` | read | The account id behind a system key, such as the clearing account of a provider account |
 | `balances(filter)` | read | Totals by account, period, production or performance. The only way another module reads the ledger |
 | `isPeriodOpen(date)` | read | For screens that warn before a late posting |
+| `accountsOf(module, kind?)`, `incomeSources()`, `accountCodes(ids)` | read | Accounts given to a module; the system-keyed income accounts a budget line may read; account codes by id. Other modules read no `finance_` table |
 
 ### `#modules/payments`
 
@@ -138,7 +139,7 @@ Matt chose the first providers (part 9, question 2): cash and attested card, the
 | `core.home-card` | Payments | "4 refunds awaiting approval" and "2 payments need attention", each to holders of the matching ability |
 | `core.account-section` | Box office | "Tickets and orders", target `account`, on the audience side |
 | `core.notification-type` | Box office, Payments | The message types listed under Events below |
-| `core.setup-step` | all three | Finance: confirm currency and accounts. Payments: add a provider. Box office: first ticket types and prices |
+| `core.setup-step` | all three | Finance: check the financial year and VAT registration (optional). Payments: add a live provider account. Box office: first ticket types and prices |
 | `core.health-check` | all three | Unsealed postings (expect zero); attempts unknown for more than an hour; intents unfulfilled without a refund; pool counters that differ from a count of live claims (expect zero); when each task last ran; each provider answered today |
 | `core.erasure-handler` | Box office, Payments | Clears the columns part 2 marks, deletes waiting-list rows, and asks each integrated provider to delete its customer record where it holds one |
 | `core.erasure-hold` | Box office, Payments | Erasure of an account waits while it has a ticket for a performance still to come, a payment that is pending or unknown, or a refund not yet completed, and says which |
@@ -325,7 +326,7 @@ Payments makes one intent with one part per owner. Undoing `prepare` is not the 
 
 An account belongs to one module (`finance_accounts.module`): set by Finance for a declared account, and chosen by the administrator for an account they add to the chart, such as a snacks income account given to the bar. So a treasurer shapes the chart, a module offers only its own accounts in its pickers, and no module can post into another's.
 
-**`finance.period-close-check` (code point).** Finance requires no other module, so it cannot look in their tables to see what should hold up a close. A contribution is given a period and returns blockers, each `{ sentence, link }`; it reads only and never commits. Payments contributes two: a till session opened in the period and still open, and an intent from the period that is unfulfilled without a refund. Box office contributes one: a performance completed in the period whose income the task `box-office.recognise-income` has not yet moved. The close screen lists every blocker and the close is refused while any remains.
+**`finance.period-close-check` (code point).** Finance requires no other module, so it cannot look in their tables to see what should hold up a close. A contribution is given a period and returns blockers, each `{ sentence, link }`; it reads only and never commits. Payments contributes two: a till session opened in the period and still open, and money taken in the period for an intent that could not complete (unfulfilled, cancelled or expired) whose refund has not yet succeeded, including one that failed or is still with the provider. Box office contributes one: a performance completed in the period whose income the task `box-office.recognise-income` has not yet moved. The close screen lists every blocker and the close is refused while any remains.
 
 **When income counts is the owner's choice, not Finance's.** Finance has no recognition rule. An owner that returns entries crediting its income account at settlement has recognised the income when paid. An owner that credits a liability account it declared, and later posts the move to income itself, has deferred it. "At the performance" is Box office's rule for tickets and binds nobody else.
 

@@ -920,5 +920,6 @@
   "fundraising.records.donation": "Gifts",
   "fundraising.records.campaign": "Campaigns",
   "fundraising.records.sponsorship": "Sponsorships",
-  "fundraising.records.grant": "Grant applications"
+  "fundraising.records.grant": "Grant applications",
+  "fundraising.setup-steps.gift-aid": "Set up Gift Aid"
 }

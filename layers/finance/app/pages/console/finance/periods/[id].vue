@@ -8,6 +8,7 @@ interface Held { accountId: string, code: string, name: string, currency: string
 interface Movement { accountId: string, code: string, name: string, kind: 'income' | 'expense', currency: string, amountMinor: number }
 
 const { t } = useT()
+const words = useFinanceWords()
 const { $api } = useNuxtApp()
 const route = useRoute()
 const { money, currency } = await useMoney()
@@ -32,13 +33,13 @@ const busy = ref(false)
 async function close() {
   const p = data.value?.period
   if (!p) return
-  const ok = await confirm({ verb: t('finance.screens.period.close-verb'), thing: p.label, consequence: t('finance.screens.period.close-consequence'), button: t('finance.screens.period.close-button') })
+  const ok = await confirm({ verb: t('finance.screens.period.close-verb'), thing: words.period(p), consequence: t('finance.screens.period.close-consequence'), button: t('finance.screens.period.close-button') })
   if (!ok) return
   busy.value = true
   refusal.value = null
   try {
     await $api(`/api/finance/periods/${p.id}/close` as string, { method: 'POST', body: {} })
-    toast.add({ title: t('finance.screens.period.closed', { period: p.label }), color: 'success' })
+    toast.add({ title: t('finance.screens.period.closed', { period: words.period(p) }), color: 'success' })
     await refresh()
   }
   catch (e) {
@@ -67,7 +68,7 @@ async function reopen() {
   try {
     await $api(`/api/finance/periods/${p.id}/reopen` as string, { method: 'POST', body: { reasonTermId: reason.value } })
     reopening.value = false
-    toast.add({ title: t('finance.screens.period.reopened', { period: p.label }), color: 'success' })
+    toast.add({ title: t('finance.screens.period.reopened', { period: words.period(p) }), color: 'success' })
     await refresh()
   }
   catch (e) {
@@ -81,7 +82,7 @@ async function reopen() {
 
 <template>
   <PageFrame
-    :title="data?.period.label ?? t('finance.navigation.periods.label')"
+    :title="data ? words.period(data.period) : t('finance.navigation.periods.label')"
     width="reading"
   >
     <template
@@ -215,7 +216,7 @@ async function reopen() {
 
     <UModal
       v-model:open="reopening"
-      :title="t('finance.screens.period.reopen-title', { period: data?.period.label ?? '' })"
+      :title="t('finance.screens.period.reopen-title', { period: data ? words.period(data.period) : '' })"
       :description="t('finance.screens.period.reopen-help')"
     >
       <template #body>

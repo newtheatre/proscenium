@@ -62,6 +62,7 @@ Named cases, filed under the tier that runs them, as Foundations asks. A **never
 | `refund-goes-back-the-way-it-came` | BO-50 | A card payment cannot be refunded as cash |
 | `cancel-is-all-or-nothing` | BO-50 | Cancelling releases claims, voids tickets, updates the total, writes the cancellation and requests the refund in one batch; a failure leaves all as it was |
 | `bulk-cancel-survives-one-failure` | BO-52 | 50 orders, the provider refuses one refund: 49 complete, 1 is listed, rerunning touches only that 1 |
+| `change-decision-holds-for-its-kind` | BO-52, BO-53 | Refund everyone is decided for a cancellation that is never made; a later reschedule asks again and carries out its own answer, and the decision is audited with who made it (`change.test.ts`) |
 | `payment-in-flight-on-cancel-refunded` | BO-52 | A card payment open online, and a reservation's payment open at the till, succeed after the performance is cancelled: neither booking is confirmed, no ticket is valid, the money is refunded in full, and the reservation is cancelled and its holder told (`change.test.ts`) |
 | `exchange-never-loses-seats` | BO-54 | The target performance sells out mid-exchange: the buyer keeps the original seats |
 
@@ -156,6 +157,8 @@ Tested with a stand-in requirement source, so the cases do not wait for the Memb
 | `holder-limit-holds-under-concurrency` | BO-20 | Parallel baskets for one holder cannot take more live tickets of the type than `max_per_holder` for a performance |
 | `one-membership-one-ticket-whichever-route` | BO-20 | A holder met by account in one basket and by typed reference in another is counted once |
 | `exchange-keeps-the-holder` | BO-20, BO-54 | A member ticket exchanged to another night keeps its requirement, holder and evidence, so the door checks it again and it counts towards the holder's limit there |
+| `exchange-holds-to-the-limit` | BO-20, BO-54 | An exchange onto a night where the holder already has as many tickets of the type as they may is refused, and nothing moves |
+| `staff-exchange-checks-the-type` | BO-20, BO-54 | Staff changing a line to a type with requirements: a qualifying buyer gets it in their name; one who does not is refused unless the seller may check by hand, which is audited and keeps the holder with nothing to check at the door |
 | `by-reference-ticket-always-rechecked` | BO-45 | A ticket met by evidence is checked again at the scan even when the ticket type has `recheck_at_entry` off |
 | `not-met-at-entry-does-not-admit` | BO-45 | A scan answered not met stores `requirement_not_met`, admits nobody and shows the source's words |
 | `unavailable-at-entry-admits-and-reports` | BO-45 | With the source unreachable or the device offline, the ticket is admitted and listed on the night report as unchecked |
@@ -170,6 +173,7 @@ Tested with a stand-in requirement source, so the cases do not wait for the Memb
 | `change-keeps-the-hold` | BO-11 | Change tickets sends the basket it replaces: the new basket keeps the old one's expiry and extension, the old one is let go in the same batch, and a buyer holding the last seats can change their type (`release.test.ts`) |
 | `hold-extends-once-only` | BO-24 | An extension moves the hold's and every claim's expiry in one batch; a second request is refused; with `box-office.baskets.extend-by` at zero none is given |
 | `self-cancel-respects-the-cut-off` | BO-22 | With the setting on, a buyer cancels before the cut-off and is refunded less the stated fee; after it, and with the setting off, the request is refused |
+| `self-cancel-keeps-the-companion-rule` | R-2, BO-18 | A buyer cancelling part of a reservation from its link cannot leave a companion ticket without the ticket it accompanies; cancelling both goes through |
 | `buyer-exchange-charges-the-stated-fee` | BO-55 | A buyer's exchange collects the price difference and the stated fee, or refunds the difference less the fee, and keeps the original seats if the new ones cannot be had |
 | `voided-after-download-is-flagged` | BO-41 | A ticket cancelled after a device loaded its offline data and then admitted offline is flagged on the door report when the scan syncs |
 
@@ -222,6 +226,7 @@ Tested with a stand-in requirement source, so the cases do not wait for the Memb
 | Returning before the provider answers | Waiting screen, then confirmation |
 | Countdown nearly over | One offer of more time, then none |
 | Desk sale by reader, by cash | Session bar, change shown, tickets emailed |
+| Reservation changed at the till | Removing or retyping a ticket offers Undo, which puts it back; with the house full, Undo says the seat has gone |
 | Reader gives no answer | The honest screen and its three choices |
 | Door: admit, already in, wrong night | One word and colour each; counts move |
 | Door: requirement not met | The source's words, Send to the desk, and Admit anyway only for a holder of the ability |
