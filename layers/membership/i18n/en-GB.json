@@ -76,5 +76,7 @@
   "membership.facts.scheme-holder.label": "Holds a membership of this scheme",
   "membership.welcome.gives": "Your account shows what your membership includes.",
   "membership.welcome.until": "It runs until {date}.",
-  "membership.welcome.no-end": "It has no end date."
+  "membership.welcome.no-end": "It has no end date.",
+  "membership.setup-steps.first-scheme": "Open the first membership scheme",
+  "membership.setup-steps.verification-list": "Choose how members are verified"
 }
