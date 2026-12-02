@@ -29,12 +29,11 @@ bun run preview    # the built Worker under wrangler: real queues and the cron t
 ## Setting up a new site
 
 Deploy the fork to Cloudflare (the Deploy to Cloudflare button, or Workers Builds from your branch).
-The Worker needs three secrets, each listed in `.dev.vars.example` and asked for by the button:
-`CORE_ENCRYPTION_KEY` and `CORE_SESSION_KEY` (long random strings, kept in your password manager)
-and `CORE_SETUP_CODE`, any phrase you choose. Open the site's `/setup`, type the setup code, and make
-the first Owner. The code is read only until an Owner exists, so you may delete it afterwards. Until
-it is set, `/setup` says where to set it and does nothing else. Locally, put the same three in
-`.dev.vars`.
+The button asks for the two secrets every site needs, `CORE_ENCRYPTION_KEY` and `CORE_SESSION_KEY`
+(long random strings, kept in your password manager). Then add a third Worker secret,
+`CORE_SETUP_CODE`, with any phrase you choose, open the site's `/setup`, type the phrase and make the
+first Owner. Until it is set, `/setup` says where to set it and does nothing else. The code is read
+only until an Owner exists, so you may delete it afterwards. Locally, put all three in `.dev.vars`.
 
 How modules, routes, the unit of work, jobs and settings fit together is in
 [docs/kit/README.md](docs/kit/README.md).

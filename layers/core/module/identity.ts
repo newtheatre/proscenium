@@ -237,7 +237,8 @@ export const identityTasks = {
 export const identitySecrets = {
   CORE_SESSION_KEY: secret({ needed: 'always' }),
   CORE_OWNER_RECOVERY: secret({ needed: 'optional' }),
-  CORE_SETUP_CODE: secret({ needed: 'when-used' }),
+  // Optional so a site with its Owner is never asked for it; /setup says where to set it.
+  CORE_SETUP_CODE: secret({ needed: 'optional' }),
 }
 
 // Keys typed on Admin > Sign-in (Matt, 17 November), never read from the Worker: Google's client

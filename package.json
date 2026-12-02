@@ -40,9 +40,6 @@
       },
       "CORE_SESSION_KEY": {
         "description": "Signs sign-in links, codes and sessions. Any long random string, different from the one above: generate one with `openssl rand -hex 32`. Changing it later signs everyone out."
-      },
-      "CORE_SETUP_CODE": {
-        "description": "Proves you are the person who deployed: the first-run setup page asks for it before it makes the first Owner. Any phrase you will remember for a few minutes. Once the site is set up it is never read again, and you may delete it."
       }
     }
   },
