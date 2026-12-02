@@ -381,6 +381,7 @@ export default defineModule({
       { id: 'training.teaching', home: 'members', ability: 'training.teaching.view', component: 'TrainingTeachingCard', urgency: 'info', count: 'training.teaching-waiting' },
     ],
     // Part 5, "Navigation entries": each is added with its screens.
+    'core.setup-step': [{ id: 'training.first-course', file: 'first-course' }],
     'core.navigation': [
       { id: 'training.home', menu: 'members', to: '/members/training', icon: 'i-lucide-graduation-cap', ability: 'training.course.view', order: 50 },
       { id: 'training.teach', menu: 'members', to: '/members/training/teaching', icon: 'i-lucide-presentation', ability: 'training.teaching.view', order: 51 },

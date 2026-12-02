@@ -52,7 +52,7 @@ A case or proof marked "later" belongs to the release that adds mailings, or to 
 | unreachable-counted | An unreachable account is excluded and counted, and no address is revealed. A person subscribed both by account and by a verified address is sent one copy |
 | side-never-crossed | A campaign on one side cannot name a list or a source of the other side |
 | notice-needs-flag | A source without `notices: true` cannot receive a notice |
-| notice-two-abilities | A notice needs this module's ability and the source's own |
+| notice-two-abilities | A notice needs this module's ability and the source's own, asked again of whoever changes, tests or schedules it, so someone holding only this module's ability cannot use another person's draft |
 | staff-cannot-resubscribe | The service refuses to move an audience subscription from unsubscribed to subscribed for a staff actor |
 | read-is-audited | Loading subscribers or recipients writes a read audit entry naming the list |
 | scoped-grant | A grant on one list shows that list's subscribers and campaigns and no other |

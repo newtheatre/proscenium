@@ -1,6 +1,6 @@
 // My rehearsals (screens M1 and M2; rules V1, A1): the person's calls grouped by day, their own time
 // first, and their answer: Seen at once with Undo, or Can't make it with a note that tells the managers.
-import type { MyCall, Response } from '../../shared/mine'
+import { roomToConfirm, type MyCall, type Response } from '../../shared/mine'
 
 export function useMyRehearsals() {
   const { t } = useT()
@@ -26,7 +26,7 @@ export function useMyRehearsals() {
   /** "19:30 to 22:00": the person's own time leads, not the call's start. */
   const when = (c: MyCall) => t('rehearsals.mine.when', { from: time(calledAt(c)), to: time(c.untilAt ?? c.endsAt) })
   const name = (c: MyCall) => t('rehearsals.mine.name', { call: c.title ?? c.kind, production: c.production })
-  const place = (c: MyCall) => c.roomState === 'requested' ? t('rehearsals.mine.room-to-confirm') : c.place
+  const place = (c: MyCall) => roomToConfirm(c.roomState) ? t('rehearsals.mine.room-to-confirm') : c.place
   const order = (c: MyCall) => c.order.map(u => [u.atLocal, u.label, u.name].filter(Boolean).join(' ')).join('; ')
 
   async function send(c: MyCall, response: Response, note: string | null = null): Promise<boolean> {
