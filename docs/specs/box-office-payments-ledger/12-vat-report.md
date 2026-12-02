@@ -37,8 +37,10 @@ therefore exactly the movement on the two accounts for the modules read from the
 contributors' own figures.
 
 **The range** opens on the last closed accounting period, else this month so far, and may be any days
-(a VAT quarter need not match the periods). Days are the theatre's own (`rangeOf`). A range whose last
-day is before its first is refused (`finance.vat.backwards`).
+(a VAT quarter need not match the periods). Days are the theatre's own (`rangeOf`). A range of whole
+periods reads the ledger by the period each posting was filed in (`ledgerRangeOf`), so a posting dated
+into a period already closed counts once, in the return for the period it was filed in. A range whose
+last day is before its first is refused (`finance.vat.backwards`).
 
 ## What Invoices keeps
 
