@@ -18,7 +18,7 @@ import { hashOf, randomToken } from './codes'
 import { cancellations, orderLines } from './db/schema'
 import { siteUrl } from './links'
 import { movePassEntries } from './pass-entries'
-import { liveLines, ORDER, sayMoney, wordsFor, type LineRow, type OrderRow } from './orders'
+import { liveLines, ORDER, say, sayMoney, wordsFor, type LineRow, type OrderRow } from './orders'
 import { pricesFor } from './prices'
 import { refundOrder, type OrderRefund } from './refunds'
 import { poolsOf } from './setup'
@@ -227,12 +227,13 @@ async function makeExchange(unit: UnitView, x: { order: OrderRow, chosen: LineRo
       to: order.account_id,
       variables: {
         reference: order.reference,
-        was: `${was.tickets} for ${was.show}, ${was.when}`,
-        now: `${now.tickets} for ${now.show}, ${now.when}`,
-        money: [refund ? `A refund of ${now.amount} will go back the way you paid.` : x.extraMinor > 0 ? `You paid ${now.amount} more for these.` : 'There is nothing more to pay.', x.fee.minor > 0 ? `This includes a swap fee of ${(await wordsFor(order, newLines, x.fee.minor)).amount}.` : ''].filter(Boolean).join(' '),
-        next: paid
-          ? 'The old tickets no longer work. Your new tickets, each with its own code to be scanned at the door, are on your booking\'s page. Anyone with the link can use them, so only pass this email on to the people you are bringing.'
-          : 'You pay for these at the box office when you arrive, as before.',
+        was: say('box-office.email.exchange.tickets', { tickets: was.tickets, show: was.show, when: was.when }),
+        now: say('box-office.email.exchange.tickets', { tickets: now.tickets, show: now.show, when: now.when }),
+        money: [
+          say(refund ? 'box-office.email.refund' : x.extraMinor > 0 ? 'box-office.email.exchange.more' : 'box-office.email.exchange.nothing-more', { amount: now.amount }),
+          x.fee.minor > 0 ? say('box-office.email.exchange.fee', { amount: (await wordsFor(order, newLines, x.fee.minor)).amount }) : '',
+        ].filter(Boolean).join(' '),
+        next: say(paid ? 'box-office.email.exchange.paid' : 'box-office.email.exchange.unpaid'),
         link: await siteUrl(`/book/order/${token}`),
       },
       subject: ['box-office.order', order.id],

@@ -9,6 +9,7 @@ import { identityAccess } from '../../../core/server/identity/access'
 import { ensureSystemAccounts } from '../../../finance/server/services'
 import { ensureVocabularies } from '../../../core/server/vocabularies/service'
 import { ensureModuleDefaults } from '../../../core/server/identity/defaults'
+import { settlePart } from '../../server/paying'
 import seed from '../../server/listeners/categories'
 import budgetsPost from '../../server/api/budgets/budgets/index.post'
 import proposePost from '../../server/api/budgets/budgets/[id]/propose.post'
@@ -249,6 +250,20 @@ describe('paying approved claims (BC-29 to BC-32)', () => {
     await ok('POST', `/api/payments/disbursements/${first.disbursementIds[0]}/reverse`, {}, payer)
     expect(await claimRow(claimId)).toMatchObject({ state: 'approved', paid_minor: 500 })
     expect((await rows<{ action: string }>("SELECT action FROM budgets_claim_events WHERE claim_id = ? AND action = 'payment-reversed'", claimId)).length).toBe(1)
+  })
+
+  it('refuses the later of two payments made at once on one claim, so the one that pays it off is told so', async () => {
+    const payer = await member(PAY)
+    const claimId = await approved(await member(), 2_000)
+    const part = (amountMinor: number) => ({ disbursementId: newId('dis'), ownerRecord: claimId, amountMinor, currency: 'GBP' })
+    const [one, two] = [createUnit(), createUnit()]
+    await inContext(async () => {
+      await settlePart(one.view(), part(1_000))
+      await settlePart(two.view(), part(1_000))
+      await one.commit()
+      await expect(two.commit()).rejects.toMatchObject({ code: 'budgets.claim.overpaid' })
+    }, payer)
+    expect(await claimRow(claimId)).toMatchObject({ state: 'approved', paid_minor: 1_000 })
   })
 
   it.skipIf(keptOff('payments'))('refuses a payment of one\'s own claim, and from someone who records payments but does not pay claims', async () => {

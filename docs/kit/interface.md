@@ -216,7 +216,8 @@ app's words, and says what the server would say for the same value.
   message, and the server's, land on it.
 - **Show what the server refuses beside the field.** On a failed save,
   `form.value?.setErrors(fieldErrors(refusal))` (`useRefusal()`); `RefusalNotice` keeps the summary.
-  `PageForm` does all of this itself.
+  `PageForm` does all of this itself. A field's problem is a catalogue key or a sentence; anything
+  else (a bare code such as `invalid`, or a key with no message) shows the refusal's reason instead.
 - **Field errors always; a summary only on a long form.** Every problem shows beside its field. A
   form long enough to be a page adds a "Please check" summary at the top that links to each; a short
   form in a panel or a dialogue shows the field errors alone.

@@ -16,7 +16,7 @@ import { say } from './say'
 
 interface Part { disbursementId: string, ownerRecord: string, amountMinor: number, currency: string }
 
-const overpaid = { code: 'budgets.claim.overpaid', reason: 'That is more than is still owed on this claim, or the claim is no longer approved.' }
+const overpaid = { code: 'budgets.claim.overpaid', reason: 'That is more than is still owed on this claim, or the claim changed meanwhile. Open it again to see what is owed.' }
 
 /** BC-30: a payment for one claim, by someone who may pay claims and is not its claimant (C1). */
 export async function settlePart(unit: UnitView, part: Part) {
@@ -29,10 +29,11 @@ export async function settlePart(unit: UnitView, part: Part) {
   const at = nowMs()
   unit.add({
     sql: `UPDATE budgets_claims SET paid_minor = paid_minor + ?1, state = CASE WHEN paid_minor + ?1 >= approved_minor THEN 'paid' ELSE state END, version = version + 1, updated_at = ?2
-          WHERE id = ?3 AND state = 'approved' AND paid_minor + ?1 <= approved_minor`, // not-policy: numbered parameters
-    params: [part.amountMinor, at, claim!.id],
+          WHERE id = ?3 AND state = 'approved' AND paid_minor = ?4 AND paid_minor + ?1 <= approved_minor`, // not-policy: numbered parameters
+    params: [part.amountMinor, at, claim!.id, claim!.paidMinor],
   }).expect(1, overpaid)
   logEvent(unit, claim!.id, { action: 'paid', by: actor.accountId ?? null, at, amountMinor: part.amountMinor, disbursementId: part.disbursementId })
+  // The predicate on what was paid when read makes a payment made at the same time refuse, so `full` holds.
   const full = claim!.paidMinor + part.amountMinor >= (claim!.approvedMinor ?? 0)
   unit.audit({ action: full ? 'state' : 'update', record: ['budgets.claim', claim!.id], detail: full ? { from: 'approved', to: 'paid' } : { paidMinor: claim!.paidMinor + part.amountMinor } })
   if (full) await tellClaimant(unit, claim!, { decision: 'paid', amountMinor: claim!.approvedMinor ?? 0, note: say('budgets.told.note.paid') })
