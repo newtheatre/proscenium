@@ -112,7 +112,8 @@ One row per performance the box office sells. It is the box office's own view of
 | `hold_minutes` | integer | null means the setting; CHECK > 0 | Internal | keep |
 | `payment_timing` | text | `pay-now`, `reserve`, `buyer-chooses`; null means the setting | Public | keep |
 | `change_decision` | text | null, `refund_all`, `offer_exchange` or `keep`: what happens to tickets when the core cancels, reschedules or moves this performance (part 3) | Internal | keep |
-| `change_decided_by`, `change_decided_at` | account (actor), integer | set with `change_decision` | Personal | keep reference |
+| `change_decision_kind` | text | null, `cancel`, `reschedule` or `move`: the change `change_decision` was made for. It holds only for a change of the same kind, rescheduling and moving counting as one (one edit can do both); any other change asks again | Internal | keep |
+| `change_decided_by`, `change_decided_at` | account (actor), integer | set with `change_decision`; who decided is also kept in the audit, since the next decision overwrites these | Personal | keep reference |
 
 The time doors open is the core's `doors_at`, read through the performance service whenever scanning needs it. No copy is kept here, so a rescheduled performance cannot leave a stale one.
 
