@@ -222,6 +222,7 @@ Tested with a stand-in requirement source, so the cases do not wait for the Memb
 | Returning before the provider answers | Waiting screen, then confirmation |
 | Countdown nearly over | One offer of more time, then none |
 | Desk sale by reader, by cash | Session bar, change shown, tickets emailed |
+| Reservation changed at the till | Removing or retyping a ticket offers Undo, which puts it back; with the house full, Undo says the seat has gone |
 | Reader gives no answer | The honest screen and its three choices |
 | Door: admit, already in, wrong night | One word and colour each; counts move |
 | Door: requirement not met | The source's words, Send to the desk, and Admit anyway only for a holder of the ability |
