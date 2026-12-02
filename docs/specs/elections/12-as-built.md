@@ -292,7 +292,7 @@ A seat contest may name what it fills, its **subject**, as `subject_ref` (`<kind
 
 - after `elections.retention.ballots`, its ballots are deleted, logged as `ballots-pruned` with how many;
 - after `elections.retention.register`, each register row's account is replaced by a random id that names no account, and `added_by` is cleared, so the rows still count but no longer say who voted;
-- after `elections.retention.manifestos`, the manifestos and photos of nominees not elected in a final result are cleared (a photo is deleted, its bytes removed by core's next files sweep).
+- after `elections.retention.manifestos`, the manifestos and photos of nominees not elected in a final result are cleared (every photo, a turned-down one too, is discarded through core's `discardFiles`, its bytes removed by core's next files sweep).
 
 Each election is pruned in a unit of its own with an audit entry naming what went; a part already done is not done again.
 
