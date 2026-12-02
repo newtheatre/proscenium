@@ -113,8 +113,9 @@ export default defineModule({
   },
 
   calls: {
-    // Asking a provider to start a payment. The reconcile task asks after one with no answer as well.
-    'payments.start-payment': call({ reconcileAfter: '3m' }),
+    // Asking a provider to start a payment. One with no answer is asked after for a day, then given
+    // up; the attempt itself stays for Payments' own reconcile task and the attention list.
+    'payments.start-payment': call({ reconcileAfter: '3m', giveUpAfter: '1d' }),
   },
 
   jobs: {
