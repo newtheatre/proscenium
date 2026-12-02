@@ -750,7 +750,8 @@ defineSettings('box-office', {
 
 Read with `await useSetting('box-office.holds.length')` on the server (seconds for a duration);
 components use `usePublicSettings()`, which sees only public settings. A value outside the limits
-cannot be saved. A quotable public setting can be quoted in content as
+cannot be saved, and a stored value an update has since narrowed reads as the default (the health
+check `core.settings` names it). A quotable public setting can be quoted in content as
 `:setting{name="box-office.fees.booking"}`. `onChange: 'reason'` makes a change need a written
 reason and `onChange: 'confirm'` a second confirmation; the `change` ability still decides who may.
 A confirmed choice or duration may name `confirmNotes`, a GET route asked with `?value=` (the new value,

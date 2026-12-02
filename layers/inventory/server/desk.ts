@@ -98,9 +98,15 @@ function markLost(unit: UnitView, line: DeskLine, at: number, by: string | null)
   }
   const lost = line.quantity - line.returnedQuantity
   if (lost < 1 || !by) return
+  const share = sql`CASE WHEN i.replacement_value IS NULL THEN NULL ELSE i.replacement_value * ${lost} / max(i.quantity, 1) END`
+  // I2: a second loss joins the open loss, which goes back to proposed so its new size is decided again.
+  unit.add(sql`UPDATE inventory_disposals SET quantity = quantity + ${lost}, state = 'proposed', decided_by = NULL, decided_at = NULL, updated_at = ${at},
+      value_at_disposal = (SELECT CASE WHEN inventory_disposals.value_at_disposal IS NULL THEN NULL ELSE inventory_disposals.value_at_disposal + coalesce(${share}, 0) END FROM inventory_items i WHERE i.id = ${line.itemId})
+    WHERE item_id = ${line.itemId} AND method = 'lost' AND state IN ('proposed', 'approved')`)
   unit.add(sql`INSERT OR IGNORE INTO inventory_disposals (id, item_id, quantity, state, method, value_at_disposal, proposed_by, created_at, updated_at)
-    SELECT ${newId('kdis')}, i.id, ${lost}, 'proposed', 'lost', CASE WHEN i.replacement_value IS NULL THEN NULL ELSE i.replacement_value * ${lost} / max(i.quantity, 1) END, ${by}, ${at}, ${at}
-    FROM inventory_items i WHERE i.id = ${line.itemId}`)
+    SELECT ${newId('kdis')}, i.id, ${lost}, 'proposed', 'lost', ${share}, ${by}, ${at}, ${at}
+    FROM inventory_items i WHERE i.id = ${line.itemId}
+      AND NOT EXISTS (SELECT 1 FROM inventory_disposals d WHERE d.item_id = i.id AND d.method = 'lost' AND d.state IN ('proposed', 'approved'))`)
 }
 
 /** L13: so many come back; the line is Returned once all have, its contents with it. */
