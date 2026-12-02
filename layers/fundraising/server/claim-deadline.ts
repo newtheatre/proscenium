@@ -1,10 +1,9 @@
 // C6, FR-29, SD6: gifts that can be claimed but are close to HMRC's deadline: four years after the
 // accounting year for Gift Aid, two after the tax year for small donations. A health check says so, and a weekly email tells those who prepare claims.
-import { all, localDate, nowMs, today, useSetting, type UnitView } from '#kit'
+import { all, dayInLanguage, localDate, nowMs, today, useSetting, type UnitView } from '#kit'
 import { holdersOf, notify } from '#modules/core'
 import { claimDeadline, giftAidOn } from './gift-aid'
 import { smallDeadline } from './small-donation-years'
-import { dayWords } from './words'
 
 export interface NearDeadline { count: number, deadline: string | null }
 
@@ -49,6 +48,6 @@ export async function warnOfDeadline(unit: UnitView): Promise<void> {
   if (!near.count) return
   const to = await holdersOf('fundraising.claim.prepare')
   if (!to.length) return
-  const variables = { count: String(near.count), date: await dayWords(near.deadline!) }
+  const variables = { count: String(near.count), date: await dayInLanguage(near.deadline!) }
   await notify(unit, 'fundraising.claim-deadline-near', { to, variables, dedupeKey: `claim-deadline:${await today()}` })
 }

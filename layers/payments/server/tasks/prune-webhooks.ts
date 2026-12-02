@@ -1,7 +1,5 @@
 // Deletes webhook receipts older than payments.retention.webhooks. Only ids and types were kept.
-import { defineTask, nowMs, useSetting } from '#kit'
-
-const SECOND = 1000 // not-policy: milliseconds in a second
+import { defineTask, nowMs, SECOND, useSetting } from '#kit'
 
 export default defineTask(async (unit) => {
   const keep = await useSetting('payments.retention.webhooks') as number

@@ -1,10 +1,9 @@
 // Money from a funder against an award (FR-50, GR5, M7): Payments' bank receipt service posts the bank
 // side and Fundraising credits the fund's grant income, with the production. Never a donation.
 import { z } from 'zod'
-import { refuse, nowMs, type Actor, type UnitView } from '#kit'
+import { moneyInWords, nowMs, refuse, type Actor, type UnitView } from '#kit'
 import { recordReceived, type OwnerEntry, type Part } from '#modules/payments'
 import { requireGrant, type Grant } from './grants'
-import { amountWords } from './words'
 
 export const grantPaymentFields = z.object({
   receivedMinor: z.number().int().min(1),
@@ -22,7 +21,7 @@ async function checkOver(g: Grant, input: z.infer<typeof grantPaymentFields>): P
   const total = g.receivedMinor + input.receivedMinor
   if (total <= (g.awardedMinor ?? 0)) return
   if (!input.confirm) {
-    const [awarded, received] = [await amountWords(g.awardedMinor ?? 0, g.currency), await amountWords(total, g.currency)]
+    const [awarded, received] = [await moneyInWords(g.awardedMinor ?? 0, g.currency), await moneyInWords(total, g.currency)]
     refuse('fundraising.grant.over-award', `The award was ${awarded} and this would make ${received} received. Confirm it, with the reason.`, { status: 409, detail: { awarded, received } })
   }
   if (!input.reason) refuse('fundraising.grant.over-reason', 'Say why more than the award was received.', { status: 422, fields: { reason: 'fundraising.grant.over-reason' } })

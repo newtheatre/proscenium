@@ -2,11 +2,10 @@
 // target. A draft is published to open at its opening time; the task opens and closes campaigns
 // by their times. Raised is computed from the module's own rows each time it is read.
 import { z } from 'zod'
-import { all, first, newId, nowMs, refuse, useSetting, type Actor, type UnitView } from '#kit'
+import { all, first, moneyInWords, newId, nowMs, refuse, useSetting, type Actor, type UnitView } from '#kit'
 import { holdersOf, notify } from '#modules/core'
 import { LIST_AMOUNTS } from './db/schema'
 import { getFund } from './funds'
-import { amountWords } from './words'
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/ // not-policy: the shape of one part of an address
 // The Support pages' own addresses, which a campaign's page would hide.
@@ -227,7 +226,7 @@ export async function markTargetReached(unit: UnitView, campaignId: string): Pro
     .expect(1, { code: 'fundraising.campaign.target-marked', reason: 'The target was already marked as reached.' })
   unit.announce('fundraising.campaign.target-reached', { campaignId }, { record: ['fundraising.campaign', campaignId] })
   const to = [...new Set([c.createdBy, ...await holdersOf('fundraising.campaign.manage')])]
-  const variables = { campaign: c.title, target: await amountWords(c.target, c.currency) }
+  const variables = { campaign: c.title, target: await moneyInWords(c.target, c.currency) }
   await notify(unit, 'fundraising.campaign-target-reached', { to, variables, dedupeKey: campaignId, subject: ['fundraising.campaign', campaignId] })
 }
 

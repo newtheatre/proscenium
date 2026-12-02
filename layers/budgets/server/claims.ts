@@ -1,12 +1,11 @@
 // Expense claims (BC-19 to BC-28, spec part 3, "The claim"): a member records what they bought, with
 // a receipt for each item, and submits it; holders of the lines it touches approve it. Its content is
 // fixed once submitted. Deciding a claim is in claim-decisions.ts.
-import { all, can, first, localDate, newId, nowMs, refuse, today, useSetting, type Actor, type UnitView } from '#kit'
+import { all, can, first, localDate, moneyInWords, newId, nowMs, refuse, today, useSetting, type Actor, type UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
-import { accountLabel, holdersOf, notify, stageUpload } from '#modules/core'
+import { accountLabel, discardFiles, holdersOf, notify, stageUpload } from '#modules/core'
 import { financeYearOf } from '#modules/finance'
 import { requireLine, theatreCurrency } from './budgets'
-import { formatMoney } from './money'
 import { lockedTo, withinAward } from './award-limits'
 import { itemTax } from './claim-vat'
 
@@ -253,11 +252,7 @@ export async function updateItem(unit: UnitView, actor: Actor, on: { claim: Clai
 /** Removes an item and its receipts. */
 export async function removeItem(unit: UnitView, actor: Actor, claim: Claim, item: Item): Promise<void> {
   await requireOwnEditable(actor, claim)
-  const at = nowMs()
-  unit.add({
-    sql: "UPDATE core_files SET state = 'deleted', deleted_at = ?1, purge_after = ?1 WHERE owner_type = ?2 AND owner_id = ?3 AND slot = ?4 AND state IN ('pending', 'ready', 'rejected')", // not-policy: numbered parameters
-    params: [at, ITEM_OWNER, item.id, RECEIPT_SLOT],
-  })
+  discardFiles(unit, { ownerType: ITEM_OWNER, slot: RECEIPT_SLOT, owners: { sql: '?1', params: [item.id] } })
   unit.add({ sql: `DELETE FROM budgets_claim_items WHERE id = ? AND ${whileEditable}`, params: [item.id, claim.id] }).expect(1, changed())
   retotal(unit, claim.id)
   unit.audit({ action: 'update', record: ['budgets.claim', claim.id], detail: { itemRemoved: item.id } })
@@ -283,11 +278,7 @@ export async function removeReceipt(unit: UnitView, actor: Actor, on: { claim: C
   const { claim, item } = on
   await requireOwnEditable(actor, claim)
   if (!item.receipts.some(r => r.id === fileId)) refuse('core.not-found', 'There is no such receipt.', { status: 404 })
-  const at = nowMs()
-  unit.add({
-    sql: "UPDATE core_files SET state = 'deleted', deleted_at = ?1, purge_after = ?1 WHERE id = ?2 AND owner_type = ?3 AND owner_id = ?4", // not-policy: numbered parameters
-    params: [at, fileId, ITEM_OWNER, item.id],
-  }).expect(1, changed())
+  discardFiles(unit, { ownerType: ITEM_OWNER, owners: { sql: '?1', params: [item.id] }, id: fileId }).expect(1, changed())
 }
 
 /** What stops a claim being submitted, item by item, as field errors. */
@@ -338,7 +329,7 @@ export async function submit(unit: UnitView, actor: Actor, claim: Claim, input: 
   if (to.length) {
     await notify(unit, 'budgets.claim-to-approve', {
       to,
-      variables: { person: claim.claimantId ? await accountLabel(claim.claimantId) : '', amount: await formatMoney(claim.totalMinor, claim.currency), number, title: claim.title, link: `/console/budgets/claims/${claim.id}` },
+      variables: { person: claim.claimantId ? await accountLabel(claim.claimantId) : '', amount: await moneyInWords(claim.totalMinor, claim.currency), number, title: claim.title, link: `/console/budgets/claims/${claim.id}` },
       subject: ['budgets.claim', claim.id],
     })
   }

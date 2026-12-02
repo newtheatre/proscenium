@@ -6,11 +6,15 @@ export type AudienceSide = 'audience' | 'members'
 /** One person a source chooses: an account, or an address that subscribed without one. */
 export type AudienceSubject = { accountId: string } | { email: string }
 
-/** A parameter the composer asks for: a record of a type, a number in a range, or a code. */
+/**
+ * A parameter the composer asks for: a record of a type, a number in a range, an ability chosen from
+ * the site's, or a code. `label` is the i18n key the composer names it by, in the contributing module.
+ */
 export type AudienceParameter
-  = | { kind: 'record', type: string, optional?: boolean }
-    | { kind: 'number', min: number, max: number, optional?: boolean }
-    | { kind: 'code', optional?: boolean }
+  = | { kind: 'record', type: string, optional?: boolean, label?: string }
+    | { kind: 'number', min: number, max: number, optional?: boolean, label?: string }
+    | { kind: 'ability', optional?: boolean, label?: string }
+    | { kind: 'code', optional?: boolean, label?: string }
 
 export type AudienceParams = Record<string, string | number | undefined>
 

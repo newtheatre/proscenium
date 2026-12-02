@@ -174,6 +174,28 @@ export async function detachFile(unit: UnitView, fileId: string): Promise<void> 
   if (row) unit.announce('core.file.deleted', { fileId, slot: row.slot }, { record: ['core.file', fileId] })
 }
 
+export interface DiscardFiles {
+  ownerType: string
+  /** Selects owner ids, its parameters numbered from ?1; with `except`, every owner it does not select, so it must never select NULL. */
+  owners: { sql: string, params?: unknown[], except?: boolean }
+  slot?: string
+  id?: string
+  /** Only files never attached and uploaded before this time. */
+  unattachedBefore?: number
+}
+
+/** Removes a set of owners' files in one statement, with no restore period and no core.file.deleted events; the files sweep takes the bytes. */
+export function discardFiles(unit: UnitView, files: DiscardFiles): UnitView {
+  const params = [...files.owners.params ?? []]
+  const next = (value: unknown) => `?${params.push(value)}`
+  const at = next(nowMs())
+  const where = [`owner_type = ${next(files.ownerType)}`, "state IN ('pending', 'ready', 'rejected')", `owner_id ${files.owners.except ? 'NOT IN' : 'IN'} (${files.owners.sql})`]
+  if (files.slot) where.push(`slot = ${next(files.slot)}`)
+  if (files.id) where.push(`id = ${next(files.id)}`)
+  if (files.unattachedBefore !== undefined) where.push(`attached_at IS NULL AND created_at < ${next(files.unattachedBefore)}`)
+  return unit.add({ sql: `UPDATE core_files SET state = 'deleted', deleted_at = ${at}, purge_after = ${at} WHERE ${where.join(' AND ')}`, params })
+}
+
 /**
  * Stores a file the server made itself, such as a data download, and attaches it to its owner in
  * the caller's unit, ready at once: it is the module's own output, so it is not checked as an

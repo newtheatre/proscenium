@@ -5,16 +5,15 @@
 // ever done by whoever issued the invoice, an Owner included (ruling R3-17).
 import { sql } from 'drizzle-orm'
 import { z } from 'zod'
-import { all, can, first, newId, nowMs, refuse, today, useSetting, type Actor, type UnitView } from '#kit'
-import { accountScopeSql } from '#kit/accounts'
+import { all, can, first, moneyInWords, newId, nowMs, refuse, today, useSetting, type Actor, type UnitView } from '#kit'
 import { previousDate } from '#kit/clock'
 import { assertTerm } from '#modules/core'
 import { postEntries, type EntryInput } from '#modules/finance'
 import { lineTax } from '../shared/invoices'
 import { linesOf, writeLines, type Invoice, type Worked } from './invoices'
-import { formatMoney } from './money'
 import { ownerEntries } from './owners'
 import { defaultSeries, takeNumber } from './series'
+import { raiseAllocated, sameAccount } from './allocations'
 
 const REASONS = 'invoicing.write-off-reason'
 const DAY = 86_400 // not-policy: seconds in a day
@@ -37,8 +36,7 @@ export const writeOffFields = z.object({
 
 /** Refuses whoever issued the invoice, under any of their merged accounts. */
 async function refuseIssuer(actor: Actor, invoice: Invoice, code: string, reason: string): Promise<void> {
-  if (!actor.accountId || !invoice.issuedBy) return
-  if (await first(`SELECT 1 AS same WHERE ? IN (${accountScopeSql('?2')})`, invoice.issuedBy, actor.accountId)) refuse(code, reason, { status: 403, remedy: 'Ask someone else who may.' })
+  if (await sameAccount(invoice.issuedBy, actor.accountId)) refuse(code, reason, { status: 403, remedy: 'Ask someone else who may.' })
 }
 
 /** Ruling 3: crediting a written-off debt would leave money to give back that was never received. */
@@ -55,7 +53,7 @@ export async function creditable(invoice: Invoice): Promise<number> {
 /** The credit's total, refused when it differs from what was shown or is more than is left to credit (I-27). */
 export async function checkedCredit(original: Invoice, worked: Worked, expectedTotalMinor: number, what: 'invoice' | 'bill') {
   const total = worked.netMinor + worked.taxMinor
-  const money = (minor: number) => formatMoney(minor, original.currency)
+  const money = (minor: number) => moneyInWords(minor, original.currency)
   if (total !== expectedTotalMinor)
     refuse('invoicing.credit.total-differs', `The credit shown was ${await money(expectedTotalMinor)} but it comes to ${await money(total)}.`, { status: 409, remedy: 'Reload it and check the total.' })
   const left = await creditable(original)
@@ -160,11 +158,7 @@ function creditEntries(worked: Worked, total: number): EntryInput[] {
 
 /** Raises what is allocated, predicated on what was read, closing the invoice when nothing is left. */
 export function allocate(unit: UnitView, invoice: Invoice, a: { kind: 'credit' | 'write_off', amountMinor: number, on: string, at: number, by: string | null, creditNoteId?: string, postingId?: string, reasonTermId?: string }): void {
-  unit.add({
-    sql: `UPDATE invoicing_invoices SET allocated_minor = allocated_minor + ?1, state = CASE WHEN allocated_minor + ?1 = total_minor THEN 'closed' ELSE state END, updated_at = ?2
-      WHERE id = ?3 AND state = 'open' AND allocated_minor = ?4`, // not-policy: numbered parameters
-    params: [a.amountMinor, a.at, invoice.id, invoice.allocatedMinor],
-  }).expect(1, changed)
+  raiseAllocated(unit, invoice.id, { amountMinor: a.amountMinor, at: a.at, guard: 'allocated_minor = ?4', params: [invoice.allocatedMinor] }, changed)
   const id = newId('iva')
   if (a.reasonTermId) {
     unit.add(sql`INSERT INTO invoicing_allocations (id, invoice_id, kind, amount_minor, posting_id, reason_term, on_date, by, created_at)
@@ -179,7 +173,7 @@ export function allocate(unit: UnitView, invoice: Invoice, a: { kind: 'credit' |
 }
 
 /** Whether an invoice is overdue long enough to write off, judged on `on` (I-26). */
-export async function writeOffAllowedOn(invoice: Pick<Invoice, 'dueOn'>, on: string): Promise<boolean> {
+async function writeOffAllowedOn(invoice: Pick<Invoice, 'dueOn'>, on: string): Promise<boolean> {
   const wait = await useSetting('invoicing.write-off.min-overdue') as number
   return !!invoice.dueOn && previousDate(invoice.dueOn, -Math.floor(wait / DAY)) <= on && invoice.dueOn < on
 }
@@ -192,7 +186,7 @@ export async function writeOff(unit: UnitView, actor: Actor, invoice: Invoice, i
   if (!(await writeOffAllowedOn(invoice, on))) refuse('invoicing.write-off.too-soon', 'This invoice has not been overdue long enough to write off.', { status: 409 })
   const outstanding = invoice.totalMinor - invoice.allocatedMinor
   if (input.expectedOutstandingMinor !== outstanding)
-    refuse('invoicing.write-off.differs', `The amount shown was ${await formatMoney(input.expectedOutstandingMinor, invoice.currency)} but ${await formatMoney(outstanding, invoice.currency)} is outstanding.`, { status: 409, remedy: 'Reload it and check the amount.' })
+    refuse('invoicing.write-off.differs', `The amount shown was ${await moneyInWords(input.expectedOutstandingMinor, invoice.currency)} but ${await moneyInWords(outstanding, invoice.currency)} is outstanding.`, { status: 409, remedy: 'Reload it and check the amount.' })
   const at = nowMs()
   const postingId = await postEntries(unit, {
     key: `invoicing:write-off:${invoice.id}:${invoice.allocatedMinor}`,
@@ -213,7 +207,7 @@ export async function writeOff(unit: UnitView, actor: Actor, invoice: Invoice, i
 export async function creditPowers(actor: Actor, invoice: Invoice) {
   const on = { type: 'invoicing.invoice', id: invoice.id }
   const issued = invoice.direction === 'out' && invoice.kind === 'invoice' && (invoice.state === 'open' || invoice.state === 'closed')
-  const issuer = !!actor.accountId && !!invoice.issuedBy && !!(await first(`SELECT 1 AS same WHERE ? IN (${accountScopeSql('?2')})`, invoice.issuedBy, actor.accountId))
+  const issuer = await sameAccount(invoice.issuedBy, actor.accountId)
   const left = issued ? await creditable(invoice) : 0
   return {
     creditableMinor: left,

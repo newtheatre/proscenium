@@ -36,7 +36,8 @@ export async function requireClaim(id: string, states?: readonly Claim['state'][
 // A line no longer true of its gift: refunded, no longer eligible, or covered by another declaration.
 export const STALE = `SELECT 1 FROM fundraising_claim_lines l JOIN fundraising_donations d ON d.id = l.donation_id WHERE l.claim_id = fundraising_claims.id AND (
   (l.kind = 'claim' AND (d.gift_aid <> 'eligible' OR d.state <> 'received' OR d.amount_minor - d.refunded_minor <> l.amount_minor OR d.declaration_id IS NOT l.declaration_id))
-  OR (l.kind = 'adjustment' AND (d.gift_aid <> 'claimed' OR d.amount_minor - d.refunded_minor - (SELECT o.amount_minor FROM fundraising_claim_lines o WHERE o.donation_id = d.id AND o.kind = 'claim') <> l.amount_minor)))`
+  OR (l.kind = 'adjustment' AND (d.gift_aid NOT IN ('claimed', 'adjusted') OR d.amount_minor - d.refunded_minor - (SELECT sum(o.amount_minor) FROM fundraising_claim_lines o
+    JOIN fundraising_claims k ON k.id = o.claim_id AND k.state IN ('submitted', 'paid') WHERE o.donation_id = d.id) <> l.amount_minor)))`
 const STALE_REFUSAL = { code: 'fundraising.claim.stale', reason: 'Some gifts have changed since the claim was gathered.', remedy: 'Refresh the claim, then check it again.' }
 
 /** The accounting period of each day, asked of Finance once a day. */
@@ -57,13 +58,14 @@ async function eligibleUpTo(claimId: string, upTo: string): Promise<Eligible[]> 
   return gifts.filter(g => !expired.has(g.receivedOn)).map(g => ({ ...g, period: periods.get(g.receivedOn)! }))
 }
 
-// FR-28: claimed gifts refunded since, not yet adjusted by another claim.
-const refundedSince = (claimId: string) => all<Refunded>(
-  `SELECT d.id, d.amount_minor - d.refunded_minor AS nowMinor, l.amount_minor AS claimedMinor, l.tax_minor AS claimedTaxMinor, c.rate_percent AS ratePercent, l.declaration_id AS declarationId
+// FR-28: claimed gifts now worth less than every submitted line for them (the claim and earlier
+// adjustments) adds up to, so a gift refunded twice is adjusted twice. Money put back is not re-claimed.
+const refundedSince = () => all<Refunded>(
+  `SELECT d.id, d.amount_minor - d.refunded_minor AS nowMinor, s.amount AS claimedMinor, s.tax AS claimedTaxMinor, c.rate_percent AS ratePercent, l.declaration_id AS declarationId
     FROM fundraising_donations d JOIN fundraising_claim_lines l ON l.donation_id = d.id AND l.kind = 'claim' JOIN fundraising_claims c ON c.id = l.claim_id AND c.state IN ('submitted', 'paid')
-    WHERE d.gift_aid = 'claimed' AND d.amount_minor - d.refunded_minor < l.amount_minor
-      AND NOT EXISTS (SELECT 1 FROM fundraising_claim_lines a WHERE a.donation_id = d.id AND a.kind = 'adjustment' AND a.claim_id <> ?)
-    ORDER BY d.received_on, d.id`, claimId)
+    JOIN (SELECT x.donation_id, sum(x.amount_minor) AS amount, sum(x.tax_minor) AS tax FROM fundraising_claim_lines x JOIN fundraising_claims k ON k.id = x.claim_id AND k.state IN ('submitted', 'paid') GROUP BY x.donation_id) s ON s.donation_id = d.id
+    WHERE d.gift_aid IN ('claimed', 'adjusted') AND d.amount_minor - d.refunded_minor < s.amount
+    ORDER BY d.received_on, d.id`)
 
 /** Gathers the claim's lines afresh at the current rate, writing them and its totals in the unit. */
 async function fill(unit: UnitView, claimId: string, upTo: string): Promise<void> {
@@ -71,7 +73,7 @@ async function fill(unit: UnitView, claimId: string, upTo: string): Promise<void
   const gifts = await eligibleUpTo(claimId, upTo)
   const { lines, rows } = gather(gifts, rate, await useSetting('fundraising.gift-aid.aggregate') as boolean)
   const small = await smallDonationsFor(claimId, upTo, gifts, rate)
-  const held = [...lines, ...adjustments(await refundedSince(claimId))]
+  const held = [...lines, ...adjustments(await refundedSince())]
   const sum = (key: 'amountMinor' | 'taxMinor') => held.reduce((s, l) => s + l[key], 0)
   const at = nowMs()
   unit.add({

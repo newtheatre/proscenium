@@ -250,6 +250,13 @@ Any module may import core's services without listing core: `import { notifyAddr
 - `attachFile(unit, fileId, { slot, ownerType, ownerId })` and `detachFile(unit, fileId)`. Declare
   where your records hold files as contributions to `core.file-slot`; uploads go to
   `POST /api/core/files?slot=<id>&owner=<record id>` and are checked and cleaned by a job.
+- `discardFiles(unit, { ownerType, owners: { sql, params?, except? }, slot?, id?, unattachedBefore? })`
+  removes, in one statement and with no restore period, the files of every owner `owners.sql`
+  selects (its parameters numbered from `?1`; with `except`, every owner it does not select, so that
+  subquery must never select NULL, or `NOT IN` matches nothing and no file goes). Use it for erasure,
+  retention sweeps and a draft's own uploads instead of writing `core_files`; it returns the unit, so
+  `.expect(n)` can guard a single file. Unlike `detachFile` it announces no `core.file.deleted` per
+  file. The next files sweep takes the bytes.
 - `storeFile(unit, { slot, ownerType, ownerId, bytes, mediaType, title?, expiresAt? })` for a file
   your module makes itself, such as a download: it is ready and attached in your unit, with no
   upload check. The kit audits both the pending row it commits first and the attach in your unit. Its slot says `source: 'server'` (and only such a slot may accept `json`, `zip` or
@@ -621,7 +628,10 @@ other than the UK.
 `externalCall(name, { reference, call })` records the attempt, makes the call with an idempotency
 key, then records the outcome and applies it through the module's `outcome` handler. A call that
 throws or times out leaves the attempt with no outcome; the `reconcile` handler asks the provider
-later. Nothing is shown as done before its outcome commits.
+later. Nothing is shown as done before its outcome commits. Each "unknown" from `reconcile` is
+recorded, and the attempts asked least recently go first, so a few that never settle hold up no
+others. Declare `call({ giveUpAfter: '1d' })` to have an attempt still unknown after that long settled
+as failed, with `data.reason` `'gave-up'`; without it, reconciling never gives up.
 
 ## Realtime
 
@@ -821,6 +831,15 @@ The core's locale settings are `core.site.name` and `core.locale.time-zone` (bot
 setup), `core.locale.currency` (GBP), `core.locale.language` (en-GB) and `core.locale.day-start`
 (04:00). Until the time zone is set, scheduled tasks run on UTC and `today()` and `localDate()`
 refuse rather than give a date in the wrong zone.
+
+A server that quotes money in a refusal, an email or a document uses `moneyInWords(minor, currency?)`
+from `#kit` ("£12.50"), or `moneyFormatter(currency?)` for a loop of figures. Both read
+`core.locale.language`, take the theatre's currency when none is given and use that currency's own
+minor digits; never write `Intl.NumberFormat` over `/ 100` by hand. `dayInLanguage(date)` writes a local date the same way ("14 March 2027"). `SECOND` from `#kit` turns a
+duration setting, held in seconds, into milliseconds.
+`addDays(date, n)` and `addMonths(date, n)` from `#kit/clock` move a local `YYYY-MM-DD` date by
+calendar days or months, either way, beside `previousDate`; never add `86_400_000` to an instant to
+reach the next day.
 
 ## The interface
 
