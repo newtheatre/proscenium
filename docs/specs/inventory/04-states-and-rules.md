@@ -113,7 +113,7 @@ A pass sets the next date; a fail takes the item out and opens a fault in the sa
 - **N6. A fail takes the item out at once.** The same unit sets the item out of service (`inspection-failed`), clears the due's next date, opens a fault with source `inspection`, and announces `inventory.item.withdrawn`.
 - **N7. Overdue blocks where the kind says so.** For a kind with `blocks_when_overdue`, an item whose next due date has passed may not be promised for a window starting after that date, checked out, or booked. Overdue is worked out from the date, never stored.
 - **N8. A pass after a fail brings it back.** A passing inspection of the failed kind returns the item to service, unless another reason remains (F4).
-- **N9. Corrections supersede.** A wrong result is corrected by a new inspection naming the one it replaces; the due is recomputed from the newest unsuperseded inspection. Nothing is edited or deleted.
+- **N9. Corrections supersede.** A wrong result is corrected by a new inspection naming the one it replaces; the due is recomputed from the newest unsuperseded inspection. Nothing is edited or deleted. A pass that corrects a fail closes the fault that fail opened, as repaired with "Result corrected.", so it no longer holds the item out.
 - **N10. A new interval moves future dates only.** Changing a kind's interval recomputes the next due date of every applying due from its last pass, in one statement. Inspections already recorded keep the date they set.
 
 ## Faults
