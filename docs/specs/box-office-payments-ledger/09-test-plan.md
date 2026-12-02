@@ -62,6 +62,7 @@ Named cases, filed under the tier that runs them, as Foundations asks. A **never
 | `refund-goes-back-the-way-it-came` | BO-50 | A card payment cannot be refunded as cash |
 | `cancel-is-all-or-nothing` | BO-50 | Cancelling releases claims, voids tickets, updates the total, writes the cancellation and requests the refund in one batch; a failure leaves all as it was |
 | `bulk-cancel-survives-one-failure` | BO-52 | 50 orders, the provider refuses one refund: 49 complete, 1 is listed, rerunning touches only that 1 |
+| `payment-in-flight-on-cancel-refunded` | BO-52 | A card payment open online, and a reservation's payment open at the till, succeed after the performance is cancelled: neither booking is confirmed, no ticket is valid, the money is refunded in full, and the reservation is cancelled and its holder told (`change.test.ts`) |
 | `exchange-never-loses-seats` | BO-54 | The target performance sells out mid-exchange: the buyer keeps the original seats |
 
 ### The ledger (integration)
@@ -69,6 +70,7 @@ Named cases, filed under the tier that runs them, as Foundations asks. A **never
 | Name | Proves | Case |
 | --- | --- | --- |
 | `posting-balances-or-does-not-exist` | FIN-01 | A posting a penny out, with one entry, or in mixed currencies fails its batch and leaves no row |
+| `held-money-on-cancelled-listed` | L2 ruling | A cancelled performance whose paid bookings were kept is warned of at the period close; a performance manager without `finance.period.close` is refused keeping it; keeping moves its deferred money to ticket income, refunding cancels and refunds every booking, each is audited with the amount, and either clears the warning; a stale figure refuses; a performance going ahead refuses both (`held-money.test.ts`) |
 | `ledger-is-append-only` | FIN-03 | UPDATE and DELETE on postings, entries, seals and period closes are refused |
 | `nothing-posts-twice` | FIN-01 | Replaying every job, webhook and settle batch of a scenario adds no posting |
 | `closed-period-refuses-postings` | FIN-02 | A posting into a closed period is refused by trigger; the service routes a late fact to the next open period with its true date |
@@ -124,6 +126,7 @@ Named cases, filed under the tier that runs them, as Foundations asks. A **never
 | `desk-payment-settles-once` | R-5 | Two desks taking payment for the same reservation produce one confirmed order and one posting |
 | `failed-desk-payment-keeps-the-seats` | R-5 | A failed or cancelled attempt returns the order to reserved with its claims intact |
 | `release-skips-payment-in-flight` | R-6 | The task `box-office.release-reservations` never releases an order that is awaiting payment or marked keep |
+| `door-release-one-batch-per-order` | R-6 | "Release unpaid no-shows" releases a night of reservations, each in its own batch, and names one it could not release while the rest go (`no-shows.test.ts`) |
 | `release-and-payment-race` | R-6 | Release and Take payment started together end with exactly one of expired or awaiting payment, never both |
 | `desk-code-does-not-admit` | BO-40 | The door refuses a desk code and a reserved order's reference, and writes no scan row |
 
@@ -194,6 +197,7 @@ Tested with a stand-in requirement source, so the cases do not wait for the Memb
 - Waiting-list order: earliest that fits, skipping parties too large.
 - Period routing: which period a date falls in, across a year end and a daylight-saving change.
 - Reference codes: no ambiguous characters, no offensive words from a block list.
+- The ticket type form: "Check again at the door" starts on, is sent only with requirements, and is read back from a type (`ticket-type-form.test.ts`).
 
 ### Integration
 

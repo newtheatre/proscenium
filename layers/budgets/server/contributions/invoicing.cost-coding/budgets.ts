@@ -1,7 +1,7 @@
 // Budgets' answer to invoicing.cost-coding (IE-24): spending lines of approved budgets for a bill line,
 // what charging one would leave, and an approved spending request fulfilled when the bill is approved.
 import { all, first, nowMs, type UnitView } from '#kit'
-import { budgetLines, requireBudget, requireLine } from '../../budgets'
+import { budgetLines, leftAfterPending, requireBudget, requireLine } from '../../budgets'
 import { offeredLines } from '../../requests'
 
 const OFFERED = "FROM budgets_lines l JOIN budgets_budgets b ON b.id = l.budget_id WHERE b.state = 'approved' AND l.kind = 'expense' AND l.archived_at IS NULL"
@@ -20,7 +20,7 @@ export default {
     const offered = await offeredLines()
     const left = new Map<string, number>()
     for (const budgetId of new Set(offered.map(l => l.budgetId))) {
-      for (const l of (await budgetLines(await requireBudget(budgetId))).lines) left.set(l.id, l.figures.remainingMinor)
+      for (const l of (await budgetLines(await requireBudget(budgetId))).lines) left.set(l.id, leftAfterPending(l.figures))
     }
     return offered.map(l => ({
       id: l.id, name: l.name, budgetName: l.budgetName, remainingMinor: left.get(l.id) ?? 0,
@@ -37,7 +37,7 @@ export default {
     const adds = spend.amountMinor - Math.min(spend.amountMinor, held ?? 0)
     return {
       offered: true as const, requestOpen: held !== null, lineName: line.name, budgetName: budget.name,
-      remainingMinor: figures?.remainingMinor ?? 0, overByMinor: Math.max(0, adds - (figures?.remainingMinor ?? 0)),
+      remainingMinor: figures ? leftAfterPending(figures) : 0, overByMinor: Math.max(0, adds - (figures ? leftAfterPending(figures) : 0)),
     }
   },
 

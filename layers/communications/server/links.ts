@@ -64,8 +64,17 @@ export async function sendConfirmation(unit: UnitView, row: { id: string, list_i
 export async function sendAlreadySubscribed(unit: UnitView, row: SubscriptionRow): Promise<void> {
   const address = await addressOf(row)
   if (!address) return
+  await sendWithManageLink(unit, 'communications.subscription.already', { address, row })
+}
+
+/** COM-03 with double opt-in off: the address joined at once, so it is told so and given its manage link. */
+export async function sendJoined(unit: UnitView, row: { id: string, list_id: string, email: string, locale: string }): Promise<void> {
+  await sendWithManageLink(unit, 'communications.subscription.joined', { address: row.email, row })
+}
+
+async function sendWithManageLink(unit: UnitView, type: string, { address, row }: { address: string, row: { id: string, list_id: string, locale: string } }): Promise<void> {
   const list = await listById(row.list_id)
-  await notifyAddress(unit, 'communications.subscription.already', { address, locale: row.locale, variables: { list: list.name, manage: await manageLink(row.id) }, record: ['communications.list', list.id] })
+  await notifyAddress(unit, type, { address, locale: row.locale, variables: { list: list.name, manage: await manageLink(row.id) }, record: ['communications.list', list.id] })
 }
 
 const confirmWindowMs = async () => Number(await useSetting('communications.consent.confirm-window')) * 1000 // not-policy: seconds to milliseconds

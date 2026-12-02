@@ -229,7 +229,8 @@ export function validateSettingValue(entry: SettingEntry, raw: unknown): Validat
     case 'colour':
       return typeof raw === 'string' && COLOUR.test(raw) ? { ok: true, value: raw.toLowerCase() } : { ok: false, reason: 'must be a colour such as #1d4ed8' }
     case 'rate': {
-      const r = raw as { count?: unknown, per?: unknown }
+      // A value saved before F-36 is a whole number a minute, and still reads as one.
+      const r = (Number.isInteger(raw) ? { count: raw, per: 60 } : raw) as { count?: unknown, per?: unknown } // not-policy: the old settings were per minute
       if (!r || typeof r !== 'object' || typeof r.count !== 'number' || !Number.isInteger(r.count)) return { ok: false, reason: 'must be a whole number of times in a period, such as 10 in 10m' }
       if (r.count < RATE_COUNT.min || r.count > RATE_COUNT.max) return { ok: false, reason: `must be between ${RATE_COUNT.min} and ${RATE_COUNT.max.toLocaleString('en-GB')} times`, limit: 'count' }
       let per: number
