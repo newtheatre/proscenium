@@ -165,6 +165,7 @@
   "communications.subscribers.statement": "How did they give their consent?",
   "communications.subscribers.statement-help": "Kept as the evidence of their consent, for example \"Asked at the box office on 30 November\".",
   "communications.subscribers.added": "{name} is now on {list}",
+  "communications.subscribers.already": "{name} was already on {list}, so nothing changed",
   "communications.subscribers.remove": "Take off the list",
   "communications.subscribers.remove-verb": "Take off the list",
   "communications.subscribers.remove-consequence": "Nothing more from this list will be sent to them. Only they can join it again.",

@@ -13,7 +13,7 @@ import { issuePass } from '../../server/pass-holding'
 import { listPassTypes } from '../../server/passes'
 import { ensureManagedTicketTypes } from '../../server/ticket-types'
 import { createPromotion } from '../../../promotions/server/promotions'
-import { deskHolder } from '../../server/desk'
+import { deskHolder } from '../../server/desk-holder'
 import { members } from '../../../../tests/fixtures/modules/seats/server/contributions/core.requirement/seats'
 import { house, NOV_16, ready, req, type House } from './stage'
 

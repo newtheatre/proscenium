@@ -2,7 +2,7 @@
 import { z } from 'zod'
 import { getRouterParam } from 'h3'
 import { defineRoute } from '#kit'
-import { confirmFreeReservation } from '../../../../desk'
+import { confirmFreeReservation } from '../../../../desk-reservation'
 import { fromRequest } from '../../../../links'
 
 export default defineRoute({
