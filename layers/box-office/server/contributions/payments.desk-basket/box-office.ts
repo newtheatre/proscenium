@@ -2,7 +2,7 @@
 // owners"): a reservation to take payment for, or tickets to sell to somebody at the desk. What it
 // prepares is undone by the settlement handler's release.
 import type { DeskBasket } from '#modules/payments'
-import { deskAttach, deskItems, deskPrepare, deskSpace, deskSummary } from '../../desk'
+import { deskAttach, deskItems, deskPrepare, deskSpace, deskSummary } from '../../desk-sale'
 
 export default {
   label: 'box-office.desk.label',
