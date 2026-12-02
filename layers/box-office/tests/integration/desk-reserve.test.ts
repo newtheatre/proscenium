@@ -1,11 +1,13 @@
 // Reserving for somebody at the desk or by phone (BO-34, cut to the reservation path): the booking is
 // reserved for the person named, emailed to them, released unpaid before the start like one made
 // online, and paid for at the till later; what a pass still owes rides on it as it does online.
+// It gets the offers and codes the till sale it came from got (Box office review, C2).
 import { beforeAll, describe, expect, it } from 'vitest'
 import { changeSetting, createUnit, setClock } from '#kit'
 import { findOrCreateAccount } from '#modules/core'
 import { resetRateLimits } from '#kit/ratelimit'
 import { openSession } from '../../../payments/server/services'
+import { createPromotion } from '../../../promotions/server/promotions'
 import { issuePass } from '../../server/pass-holding'
 import { listPassTypes } from '../../server/passes'
 import { ensureManagedTicketTypes } from '../../server/ticket-types'
@@ -78,6 +80,47 @@ describe('a reservation made by staff', () => {
     expect((await reserve({ sale: tickets(2), expectedTotalMinor: each * 2, email: 'limit@example.org' })).status).toBe(200)
     expect((await reserve({ sale: tickets(1), expectedTotalMinor: each, email: 'limit@example.org' })).body.code).toBe('box-office.reservation.person-limit')
     await commit(unit => changeSetting(unit.view(), 'box-office.reservations.max-tickets-per-person', 8, { reason: 'test', confirm: true }))
+  })
+})
+
+describe('a reservation with a promotion', () => {
+  type Pricing = { codes?: string[], staff?: { promotionId: string, reason?: string }[] }
+  const shown = async (sale: Record<string, unknown>, pricing?: Pricing) => {
+    const summary = await req('POST', '/api/payments/till/summary', { panels: [{ basket: 'box-office', input: sale }], ...(pricing ? { pricing } : {}) }, seller)
+    expect(summary.status, JSON.stringify(summary.body)).toBe(200)
+    return summary.body.amountMinor as number
+  }
+  const offer = (fields: Record<string, unknown>) => commit(unit => createPromotion(unit.view(), { effect: 'percent_off', value: 1000, codes: [], targets: [{ role: 'applies', kind: 'box-office.ticket' }], ...fields } as Parameters<typeof createPromotion>[1], null))
+  const saved = (orderId: string) => rows<{ discount_minor: number, live: number }>(`SELECT l.discount_minor, r.state = 'live' AND r.ref = l.claim_id AS live
+    FROM box_office_order_lines l JOIN promotions_redemptions r ON r.id = l.promo_redemption_id WHERE l.order_id = ? AND l.state = 'live'`, orderId)
+  const sale = (on: House, n: number) => ({ performanceId: on.performanceId, lines: [{ bandId: on.bandId, ticketTypeId: on.fullId, quantity: n }] })
+
+  it('takes an automatic offer at the total the till showed, and redeems it', async () => {
+    const on = await house(30)
+    await offer({ name: 'Phone early bird', label: 'Early bird', trigger: 'automatic', targets: [{ role: 'applies', kind: 'box-office.ticket', scope: { productionId: on.productionId } }] })
+    const total = await shown(sale(on, 2))
+    expect(total).toBe(2 * 1080)
+    const done = await reserve({ sale: sale(on, 2), expectedTotalMinor: total, email: 'early@example.org' })
+    expect(done.status, JSON.stringify(done.body)).toBe(200)
+    expect(done.body).toMatchObject({ state: 'reserved', amountDueMinor: total })
+    expect(await saved(done.body.orderId)).toEqual([{ discount_minor: 120, live: 1 }, { discount_minor: 120, live: 1 }])
+  })
+
+  it('takes a code the buyer gave, sent with the till\'s pricing, and uses it', async () => {
+    const on = await house(30)
+    const code = `PHONE${on.performanceId.slice(-6).toUpperCase()}`
+    await offer({ name: code, label: code, trigger: 'code', codes: [{ code }], value: 2500, maxUses: 1 })
+    const pricing = { codes: [code.toLowerCase()] }
+    const total = await shown(sale(on, 1), pricing)
+    expect(total).toBe(900)
+    // Without the code, the reservation is at list price and the total shown is refused.
+    expect((await reserve({ sale: sale(on, 1), expectedTotalMinor: total, email: 'coded@example.org' })).body.code).toBe('box-office.order.total-changed')
+    const done = await reserve({ sale: sale(on, 1), expectedTotalMinor: total, email: 'coded@example.org', pricing })
+    expect(done.status, JSON.stringify(done.body)).toBe(200)
+    expect(await saved(done.body.orderId)).toEqual([{ discount_minor: 300, live: 1 }])
+    expect((await rows<{ used: number }>('SELECT used FROM promotions_codes WHERE code = ?', code))[0]!.used).toBe(1)
+    // Its one use is taken, so a second reservation cannot have it.
+    expect((await reserve({ sale: sale(on, 1), expectedTotalMinor: total, email: 'coded2@example.org', pricing })).body.code).toBe('promotions.code.used-up')
   })
 })
 

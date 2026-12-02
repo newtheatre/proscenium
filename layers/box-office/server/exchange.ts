@@ -177,9 +177,11 @@ async function makeExchange(unit: UnitView, x: { order: OrderRow, chosen: LineRo
     unit.add(sql`UPDATE box_office_tickets SET state = 'void', void_reason = 'exchanged', updated_at = ${at}
       WHERE state = 'valid' AND admitted_at IS NULL AND order_line_id IN (SELECT value FROM json_each(${ids}))`).expect(chosen.length, CHANGED)
   }
+  const held = await heldBy(chosen)
   const newIds = unit.insertSet(orderLines, moves.map((m, i) => ({
     orderId: order.id, kind: 'ticket', performanceId: input.performanceId, bandId: m.bandId, ticketTypeId: m.ticketTypeId, claimId: claimed[i],
     priceId: m.priceId, listMinor: m.priceMinor, discountMinor: 0, amountMinor: m.priceMinor, passRedemptionId: passEntries.get(m.line.id) ?? null, replacesLineId: m.line.id, state: 'live',
+    ...(m.ticketTypeId === m.line.ticket_type_id ? held.get(m.line.id) ?? UNHELD : UNHELD),
   })))
   unit.expect(chosen.length)
   // The message carries a new link to the booking, where the new tickets are; it replaces the old one.
@@ -232,6 +234,15 @@ async function makeExchange(unit: UnitView, x: { order: OrderRow, chosen: LineRo
     })
   }
   return { orderId: order.id, cancellationId: cancellationId!, totalMinor, refund, doorCodes, token, feeMinor: x.fee.minor }
+}
+
+const UNHELD = { requirementRef: null, requirementAccountId: null, requirementEvidenceId: null }
+
+/** Who each line's ticket type was met by, kept on its new line while the type is kept, so the door and the holder's limit still see it. */
+async function heldBy(lines: LineRow[]): Promise<Map<string, Record<keyof typeof UNHELD, string | null>>> {
+  const rows = await all<{ id: string, requirement_ref: string | null, requirement_account_id: string | null, requirement_evidence_id: string | null }>(
+    'SELECT id, requirement_ref, requirement_account_id, requirement_evidence_id FROM box_office_order_lines WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(lines.map(l => l.id)))
+  return new Map(rows.map(r => [r.id, { requirementRef: r.requirement_ref, requirementAccountId: r.requirement_account_id, requirementEvidenceId: r.requirement_evidence_id }]))
 }
 
 async function typeNames(ids: string[]): Promise<Map<string, string>> {

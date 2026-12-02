@@ -13,6 +13,7 @@ import listArchive from '../../server/api/communications/lists/[id]/archive.post
 import listUnarchive from '../../server/api/communications/lists/[id]/unarchive.post'
 import wordingPost from '../../server/api/communications/lists/[id]/wordings.post'
 import settle from '../../server/contributions/core.merge-handler/settle'
+import mailingListStep from '../../server/contributions/core.setup-step/mailing-list'
 import { audienceSource } from '../../server/services'
 import { subscribe, unsubscribe, type SubscribeInput, type UnsubscribeInput } from '../../server/subscriptions'
 
@@ -68,6 +69,10 @@ beforeAll(async () => {
 describe('lists and wordings (COM-01, COM-02)', () => {
   it('makes a list, refuses a key twice and an open audience list on any basis but consent', async () => {
     const id = await list({}, false)
+    // "Get your theatre ready" counts the list once it has its consent wording.
+    expect(await inContext(() => mailingListStep.done())).toBe(false)
+    expect((await req('POST', `/api/communications/lists/${id}/wordings`, { text: 'Send me news of shows.' })).status).toBe(200)
+    expect(await inContext(() => mailingListStep.done())).toBe(true)
     expect((await req('POST', '/api/communications/lists', { key: `list-${n}`, name: 'Again', side: 'audience', joinMode: 'open' })).body.code).toBe('communications.list.key-taken')
     expect((await req('POST', '/api/communications/lists', { key: 'not ok', name: 'Bad', side: 'audience', joinMode: 'open' })).status).toBe(422)
     expect((await req('POST', '/api/communications/lists', { key: 'no-basis', name: 'Bad', side: 'audience', joinMode: 'open', basis: 'existing-customer' })).body.code).toBe('communications.list.basis')
