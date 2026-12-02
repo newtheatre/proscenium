@@ -25,12 +25,7 @@ async function download() {
   refusal.value = null
   try {
     const csv = await $api<string>(href.value, { responseType: 'text' })
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `ledger-${form.from}-to-${form.to}.csv`
-    a.click()
-    URL.revokeObjectURL(url)
+    saveTextFile(csv, `ledger-${form.from}-to-${form.to}.csv`, 'text/csv')
   }
   catch (e) {
     refusal.value = toRefusal(e)

@@ -19,7 +19,7 @@ const { day, dateTime } = useDates()
 const { confirm } = useConfirm()
 const { toRefusal } = useRefusal()
 const toast = useToast()
-const { data: accounts } = await useAPI<{ accounts: { id: string, code: string, name: string }[] }>('/api/finance/accounts', { key: 'finance:accounts' })
+const { data: accounts } = await useAPI<{ accounts: { id: string, code: string, name: string }[] }>('/api/finance/accounts?only=choices', { key: 'finance:account-choices' })
 const { data: periods } = await useAPI<{ periods: { id: string, label: string, startsOn: string, endsOn: string }[], canExport?: boolean }>('/api/finance/periods', { key: 'finance:periods' })
 const { data: productions } = await useAPI<{ productions: { productionId: string, title: string }[] }>('/api/finance/productions', { key: 'finance:productions' })
 

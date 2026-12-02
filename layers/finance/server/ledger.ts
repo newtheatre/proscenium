@@ -140,27 +140,15 @@ function checkShape(posting: PostingInput) {
   if (posting.kind !== 'transfer' && !(posting.kind === 'correction' && posting.reversesId)) throw new Error(`Posting ${posting.key} has a purpose, which only a transfer (or its reversal) carries`)
 }
 
-/**
- * Adds a posting, its entries and its seal to the unit, and returns the posting's id. The period is
- * the one the fact's local date falls in, or the earliest open one after it when that is closed.
- * The batch fails if the entries do not balance, an account belongs to another module, or the
- * idempotency key has been posted before.
- */
-export async function postEntries(unit: UnitView, posting: PostingInput): Promise<string> {
-  checkShape(posting)
-  const context = useContext()
-  const currency = posting.currency ?? await useSetting('core.locale.currency') as string
-  const occurredAt = posting.occurredAt ?? nowMs()
-  const date = await localDate(occurredAt)
-
-  // Resolve every account, making a missing declared one (of a module that is on) in this unit.
+/** Every entry's account, by id or by key; a declared account not yet made is made in this unit (of a module that is on). */
+async function resolveAccounts(unit: UnitView, entries: EntryInput[]): Promise<{ resolved: { id: string, module: string }[], toMake: Parameters<typeof addAccounts>[1] }> {
   const declared = await declaredAccounts()
-  const ids = posting.entries.filter(e => typeof e.account === 'string').map(e => e.account as string)
+  const ids = entries.filter(e => typeof e.account === 'string').map(e => e.account as string)
   const known = new Map<string, AccountRow>()
   if (ids.length) for (const row of await all<AccountRow>('SELECT id, module, system_key, scope, active FROM finance_accounts WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(ids))) known.set(row.id, row)
   const toMake: Parameters<typeof addAccounts>[1] = []
   const resolved: { id: string, module: string }[] = []
-  for (const entry of posting.entries) {
+  for (const entry of entries) {
     if (!isKey(entry.account)) {
       const row = known.get(entry.account)
       if (!row) throw new Refusal('finance.account.missing', `There is no ledger account ${entry.account}.`, { status: 409 })
@@ -184,6 +172,23 @@ export async function postEntries(unit: UnitView, posting: PostingInput): Promis
     toMake.push(made)
     resolved.push({ id: made.id, module: made.module })
   }
+  return { resolved, toMake }
+}
+
+/**
+ * Adds a posting, its entries and its seal to the unit, and returns the posting's id. The period is
+ * the one the fact's local date falls in, or the earliest open one after it when that is closed.
+ * The batch fails if the entries do not balance, an account belongs to another module, or the
+ * idempotency key has been posted before.
+ */
+export async function postEntries(unit: UnitView, posting: PostingInput): Promise<string> {
+  checkShape(posting)
+  const context = useContext()
+  const currency = posting.currency ?? await useSetting('core.locale.currency') as string
+  const occurredAt = posting.occurredAt ?? nowMs()
+  const date = await localDate(occurredAt)
+
+  const { resolved, toMake } = await resolveAccounts(unit, posting.entries)
 
   // The same rule the trigger enforces, said clearly before the batch is built.
   posting.entries.forEach((entry, i) => {
