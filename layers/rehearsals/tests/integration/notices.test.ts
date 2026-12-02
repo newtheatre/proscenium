@@ -141,4 +141,15 @@ describe('change notices (I-6; N1 to N3)', () => {
     expect((await variables('rehearsals.call.cancelled', cast[1]!))!.note).toBe('The director is unwell.')
     setClock(NOV_24)
   })
+
+  it('does not tell someone of a cancellation before they were told of the call', async () => {
+    setClock(NOV_24)
+    const { productionId, cast, kindId } = await company()
+    const { callId } = ok(await req(sm, 'POST', '/api/rehearsals/calls', { ...callBody(productionId, kindId, 14), people: named(cast[0]!) }))
+    ok(await req(sm, 'POST', `/api/rehearsals/calls/${callId}/publish`, {}))
+    ok(await m('PUT', `/api/rehearsals/calls/${callId}/lineup`, { people: named(cast[0]!, cast[2]!) }))
+    ok(await req(sm, 'POST', `/api/rehearsals/calls/${callId}/cancel`, { note: 'The hall flooded.' }))
+    expect(await told('rehearsals.call.cancelled', cast[0])).toEqual([{ account_id: cast[0], n: 1 }])
+    expect(await told('rehearsals.call.cancelled', cast[2])).toEqual([])
+  })
 })

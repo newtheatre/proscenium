@@ -56,6 +56,8 @@ export interface ProviderRefund {
    * with no idempotency key of its own compares it with its records, so asking twice refunds once.
    */
   refundedBeforeMinor: number
+  /** The provider's own reference once it has answered, so asking again reads that refund instead of making another. */
+  providerRef: string | null
   attempt: ProviderAttempt
 }
 
