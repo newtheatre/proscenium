@@ -1,14 +1,15 @@
 // Invoices out (IE-08, IE-09, IE-31): a draft with a party and lines, worked out on the server, then
 // issued in one batch that takes the series' number, freezes the document and posts it (I-12, I-13).
 // Every change to a draft is predicated on state = 'draft' and the draft's version (I-14).
-import { all, can, first, isEnabled, newId, nowMs, refuse, today, useSetting, type Actor, type UnitView } from '#kit'
+import { and, count, eq, sql } from 'drizzle-orm'
+import { all, can, first, isEnabled, newId, nowMs, refuse, today, useDb, useSetting, type Actor, type ListRead, type UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
 import { previousDate } from '#kit/clock'
 import { accountLabel } from '#modules/core'
 import { accountsOf, listTaxCodes } from '#modules/finance'
 import { draftFields, lineNet, lineTax, type DraftInput } from '../shared/invoices'
 import { contributed } from './contributed'
-import { lines as lineTable } from './db/schema'
+import { invoices as invoicesTable, lines as lineTable } from './db/schema'
 import { partyTerms } from './parties'
 import type { Counterparty } from './points/counterparty'
 import { defaultSeries } from './series'
@@ -251,18 +252,41 @@ export function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS)
 }
 
-export interface InvoiceRow extends Pick<Invoice, 'id' | 'number' | 'billToName' | 'issueOn' | 'dueOn' | 'totalMinor' | 'allocatedMinor' | 'state' | 'currency' | 'createdAt'> { shown: string, overdueDays: number }
+export interface InvoiceRow extends Pick<Invoice, 'id' | 'number' | 'billToName' | 'issueOn' | 'dueOn' | 'totalMinor' | 'allocatedMinor' | 'state' | 'currency'> {
+  shown: string
+  overdueDays: number
+  canSend: boolean
+  canPay: boolean
+  canCredit: boolean
+}
 
-/** S1: drafts first, then open ones by due date, then closed, newest first. */
-export async function listInvoices(filter: { state?: InvoiceState } = {}): Promise<InvoiceRow[]> {
-  const rows = await all<Invoice>(
-    `SELECT ${COLUMNS} FROM invoicing_invoices i WHERE i.direction = 'out' AND i.kind = 'invoice' ${filter.state ? 'AND i.state = ?' : ''}
-      ORDER BY CASE i.state WHEN 'draft' THEN 0 WHEN 'open' THEN 1 ELSE 2 END, coalesce(i.due_on, ''), i.created_at DESC`, ...(filter.state ? [filter.state] : []))
+/** S1: one page of invoices out for the list's address, each word found in the number, party or reference. */
+export async function listInvoices(read: ListRead, words: string[], may: { send: boolean, pay: boolean, credit: boolean }): Promise<{ rows: InvoiceRow[], total: number }> {
+  const i = invoicesTable
+  const found = words.map(w => sql`(instr(lower(coalesce(${i.number}, '')), ${w}) > 0 OR instr(lower(${i.billToName}), ${w}) > 0 OR instr(lower(${i.reference}), ${w}) > 0)`)
+  const where = and(read.where(), eq(i.direction, 'out'), eq(i.kind, 'invoice'), ...found)
+  const db = useDb()
+  const rows = await db.select({
+    id: i.id, kind: i.kind, number: i.number, billToName: i.billToName, billToEmail: i.billToEmail, issueOn: i.issueOn, dueOn: i.dueOn, totalMinor: i.totalMinor,
+    allocatedMinor: i.allocatedMinor, state: i.state, currency: i.currency,
+    settledBy: sql<Invoice['settledBy']>`(SELECT a.kind FROM invoicing_allocations a WHERE a.invoice_id = ${i.id} AND a.kind <> 'reversal' ORDER BY a.created_at DESC, a.id DESC LIMIT 1)`,
+  }).from(i).where(where).orderBy(...read.orderBy()).limit(read.limit).offset(read.offset)
+  const [{ n: total }] = await db.select({ n: count() }).from(i).where(where) as [{ n: number }]
   const on = await today()
-  return rows.map((r) => {
-    const shown = shownState(r, on)
-    return { id: r.id, number: r.number, billToName: r.billToName, issueOn: r.issueOn, dueOn: r.dueOn, totalMinor: r.totalMinor, allocatedMinor: r.allocatedMinor, state: r.state, currency: r.currency, createdAt: r.createdAt, shown: shown.label, overdueDays: shown.overdueDays }
-  })
+  return {
+    total,
+    rows: rows.map(({ kind: _kind, billToEmail, settledBy, ...r }) => {
+      const shown = shownState({ ...r, kind: 'invoice', settledBy }, on)
+      return {
+        ...r,
+        shown: shown.label,
+        overdueDays: shown.overdueDays,
+        canSend: may.send && r.state !== 'draft' && !!billToEmail,
+        canPay: may.pay && r.state === 'open',
+        canCredit: may.credit && r.state !== 'draft',
+      }
+    }),
+  }
 }
 
 /** What the viewer may do with one invoice, so the screen offers only that. */
