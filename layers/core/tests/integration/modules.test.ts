@@ -6,7 +6,7 @@ import putModule from '../../server/api/core/modules/[id].put'
 import { createUnit } from '#kit'
 import { setModuleEnabled } from '#kit/modules-store'
 import { resetRateLimits } from '#kit/ratelimit'
-import { call, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
+import { call, env, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
 
 const handle = server({
   'GET /api/core/modules': list,
@@ -110,5 +110,11 @@ describe('two switches at once (Foundations review 3.2 and 3.3)', () => {
     const before = [await audits(), await events()]
     expect(await switchModule('finance', { on: true }).then(r => r.json())).toMatchObject({ moduleId: 'finance', on: true, switched: [] })
     expect([await audits(), await events()]).toEqual(before)
+  })
+
+  it('still records a switch off for a module nobody has switched yet, which maintenance mode reads as a choice', async () => {
+    await env.DB.prepare('DELETE FROM core_modules WHERE module_id = ?').bind('snacks').run()
+    expect(await switchModule('snacks', { on: false }).then(r => r.json())).toMatchObject({ switched: ['snacks'] })
+    expect(await rows('SELECT enabled FROM core_modules WHERE module_id = ?', 'snacks')).toEqual([{ enabled: 0 }])
   })
 })

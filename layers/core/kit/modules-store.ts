@@ -142,7 +142,8 @@ export async function setModuleEnabled(unit: UnitView, id: string, on: boolean, 
   if (alwaysOn(id)) throw new Refusal('core.module.always-on', `${id} is always on.`, { status: 409 })
   if (isSupport(id)) throw new Refusal('core.module.support', `${id} has no switch: it is on while a module that needs it is on.`, { status: 409 })
   const enabled = await enabledModules()
-  if (enabled.has(id) === on) return []
+  // A first switch off is still written: a module nobody has switched yet (maintenance mode) reads it as a choice.
+  if (enabled.has(id) === on && await everSwitched(id)) return []
   let switching = [id]
   if (on) {
     const missing = await requiredOff(id)
