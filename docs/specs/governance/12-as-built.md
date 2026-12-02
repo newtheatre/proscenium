@@ -513,6 +513,8 @@ longer offered".
 - **Lapsed documents** (`governance.documents-lapsed`): documents in force past their review date. Retired documents and drafts never count.
 - **Holders who no longer meet a requirement** (`governance.holders-unmet`): one line per holder and post, asked through `core.requirement` today. The holder keeps the term; staff decide. The check asks as whoever opens the overview, so a holder that person may not ask about (a source's `checkAbility`, such as Membership's card check) is left out of the count rather than counted as not meeting it.
 
+**Setup step** on "Get your theatre ready": `governance.bodies` ("Set up who runs your theatre", optional, `/console/governance`), done once a body that is not archived has a post that is not archived.
+
 **Home cards** on the console home, each absent while its count is nought:
 
 - "Your handover" (`governance.handover`, for `governance.handover.write`): packs still open for their outgoing holder, and packs marked ready for someone holding a term of the post from the pack's year.

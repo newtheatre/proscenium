@@ -11,9 +11,8 @@ const manager = { kind: 'person', accountId: 'acc_e2eowner', name: 'Browser Test
 const cast = { kind: 'person', accountId: `acc_cast${stamp}`, name: 'Cass Cast', assurance: 'strong', reassertedAt: Date.now(), grants: [] }
 const output = fileURLToPath(new URL('../../.output', import.meta.url))
 const as = (actor: object) => ({ extraHTTPHeaders: { 'x-test-actor': JSON.stringify(actor) } })
-let writes = 0
 const write = async (api: APIRequestContext, method: 'post' | 'put', path: string, data: object) => {
-  const response = await api[method](path, { data, headers: { 'idempotency-key': `e2e-${stamp}-${++writes}` } })
+  const response = await api[method](path, { data, headers: { 'idempotency-key': crypto.randomUUID() } })
   expect(response.ok(), await response.text()).toBe(true)
   return response.json()
 }

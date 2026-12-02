@@ -337,6 +337,23 @@ describe('a claim fulfils its request (BC-27), and the marks (BC-28)', () => {
     expect(await rows('SELECT state, fulfilled_minor FROM budgets_spending_requests WHERE id = ?', requestId)).toEqual([{ state: 'fulfilled', fulfilled_minor: 1_000 }])
   })
 
+  it('a voided claim gives back only what it fulfilled, so another claim on the request still counts', async () => {
+    const { lineId, holder } = await approvedBudget()
+    const claimant = await member()
+    const { requestId } = await ok('POST', '/api/budgets/requests', { lineId, amountMinor: 1_000, description: 'Timber' }, claimant)
+    await ok('POST', `/api/budgets/requests/${requestId}/approve`, {}, holder)
+    const approve = async (amount: number) => {
+      const { claimId, itemIds } = await claimWith(claimant, [item(lineId, amount)], { requestId })
+      await ok('POST', `/api/budgets/claims/${claimId}/approve`, { version: (await view(claimId, holder)).claim.version, items: whole(itemIds, lineId, [amount]) }, holder)
+      return claimId
+    }
+    await approve(300)
+    const big = await approve(1_500)
+    expect(await rows('SELECT state, fulfilled_minor FROM budgets_spending_requests WHERE id = ?', requestId)).toEqual([{ state: 'fulfilled', fulfilled_minor: 1_000 }])
+    await ok('POST', `/api/budgets/claims/${big}/void`, { version: (await view(big, treasurer)).claim.version, note: 'Wrong request' }, treasurer)
+    expect(await rows('SELECT state, fulfilled_minor FROM budgets_spending_requests WHERE id = ?', requestId)).toEqual([{ state: 'approved', fulfilled_minor: 300 }])
+  })
+
   it('counts a request\'s money once, so a claim spending it is not over budget', async () => {
     const { budgetId, lineId, holder } = await approvedBudget()
     const claimant = await member()

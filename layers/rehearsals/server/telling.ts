@@ -56,9 +56,9 @@ export async function tellPublished(unit: UnitView, callId: string, version: num
   await tellAbout(unit, 'rehearsals.call.yours', { callId, people: await peopleOf(callId), version })
 }
 
-/** A cancelled call tells everyone called to it, with the manager's note. */
+/** A cancelled call tells everyone called to it who had been told of it, with the manager's note. */
 export async function tellCancelled(unit: UnitView, callId: string, note: string): Promise<void> {
-  const people = await peopleOf(callId)
+  const people = await peopleOf(callId, sql`AND told_version >= 0`)
   if (!people.length) return
   const { words } = (await callTexts([callId])).get(callId)!
   await notify(unit, 'rehearsals.call.cancelled', { to: people.map(p => p.accountId), variables: { ...about(callId, words), note }, dedupeKey: `cancelled:${callId}`, subject: ['rehearsals.call', callId] })
