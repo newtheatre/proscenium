@@ -3,9 +3,9 @@
 // may read them and asks for them.
 import { getRouterParam, setResponseHeader } from 'h3'
 import { z } from 'zod'
-import { defineRoute, refuse, requireAbility, siteUrl, theatreTimeZone, useSetting } from '#kit'
+import { csvFile, defineRoute, refuse, requireAbility, siteUrl, theatreTimeZone, useSetting } from '#kit'
 import { getFields, getVersion, requireForm } from '../../../../../forms'
-import { cells, columnsOf, figureColumns, listResponses, readAnswers, storedFigures, toCsv } from '../../../../../responses'
+import { cells, columnsOf, figureColumns, listResponses, readAnswers, storedFigures } from '../../../../../responses'
 import { figureCell } from '../../../../../../shared/figures'
 import type { Definition } from '../../../../../../shared/engine'
 import { hasStages, stageOf } from '../../../../../../shared/engine'
@@ -59,5 +59,5 @@ export default defineRoute({ ability: 'forms.response.export', record: event => 
   unit.audit({ action: 'export', record: ['forms.form', form.id], detail: { responses: lines.length, special } })
   setResponseHeader(event, 'content-type', 'text/csv; charset=utf-8')
   setResponseHeader(event, 'content-disposition', `attachment; filename="${form.slug}-responses.csv"`)
-  return toCsv(['Reference', 'Sent', 'Version', 'From', ...(staged ? ['Stage'] : []), ...columns.map(c => c.retired ? `${c.key} (removed)` : c.key), ...figures.map(c => c.key)], lines)
+  return csvFile([['Reference', 'Sent', 'Version', 'From', ...(staged ? ['Stage'] : []), ...columns.map(c => c.retired ? `${c.key} (removed)` : c.key), ...figures.map(c => c.key)], ...lines])
 })

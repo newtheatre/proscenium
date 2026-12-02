@@ -27,13 +27,13 @@ import { DOOR_CODE_PURPOSE, doorCodesForOrder, issueTickets, signedPart, TICKET_
 import { doorCodeKind } from './door-codes'
 import { cancellations, orderLines, orders } from './db/schema'
 import { attachExchange, exchangeDifference, isExchangeRecord, prepareExchange } from './exchange'
-import { liveLines, ORDER, type LineRow, type OrderRow } from './orders'
+import { liveLines, ORDER, sayMoney, type LineRow, type OrderRow } from './orders'
 import { withSections } from './line-names'
 import { pricesFor } from './prices'
 import { moveTicketSavings, passItems, pricedTickets, ticketItems, unpriced, type PricedTickets } from './promotions'
 import { availability } from './availability'
 import { salesOf } from './setup'
-import { feeMinorOf } from './fees'
+import { dropFee, feeMinorOf } from './fees'
 
 const DESK_HOLD = 30 * 60_000 // not-policy: as long as the till keeps a payment open; Payments ends the hold, not this time
 
@@ -102,16 +102,21 @@ async function reservation(orderId: string): Promise<{ order: OrderRow, lines: L
 /** Whether a sale holds anything for its performance, rather than only passes sold or paid for on their own. */
 const forPerformance = (input: SaleInput) => input.lines.length > 0 || !!input.passes?.length || !!input.buy?.some(b => b.entry !== false)
 
+/** Refuses unless the desk may sell new seats for the performance now. */
+async function sellingAtDesk(performanceId: string, at: number): Promise<void> {
+  const sales = await salesOf(performanceId)
+  if (!sales || sales.state === 'draft') refuse('box-office.sales.none', 'This performance is not set up for sale.', { status: 404 })
+  // Paused stops new sales at the desk as it does online. Closed is only online sales having ended.
+  if (sales.state === 'paused') refuse('box-office.sales.paused', 'Sales are paused for this performance.', { status: 409 })
+  const performance = await getPerformance(performanceId)
+  const until = performance.startsAt + (await useSetting('box-office.sales.desk-until-after') as number) * 1000 // not-policy: seconds to milliseconds
+  if (performance.state !== 'scheduled' || at >= until) refuse('box-office.sales.closed', 'Sales have closed for this performance.', { status: 409 })
+}
+
 /** The desk sale planned: its tickets, its passes' entries, and what is paid for passes. Reads only. */
 async function deskSale(input: SaleInput, at: number, priced?: PricedSale): Promise<OrderPlan> {
   if (forPerformance(input)) {
-    const sales = await salesOf(input.performanceId)
-    if (!sales || sales.state === 'draft') refuse('box-office.sales.none', 'This performance is not set up for sale.', { status: 404 })
-    // Paused stops new sales at the desk as it does online. Closed is only online sales having ended.
-    if (sales.state === 'paused') refuse('box-office.sales.paused', 'Sales are paused for this performance.', { status: 409 })
-    const performance = await getPerformance(input.performanceId)
-    const until = performance.startsAt + (await useSetting('box-office.sales.desk-until-after') as number) * 1000 // not-policy: seconds to milliseconds
-    if (performance.state !== 'scheduled' || at >= until) refuse('box-office.sales.closed', 'Sales have closed for this performance.', { status: 409 })
+    await sellingAtDesk(input.performanceId, at)
     const quantity = input.lines.reduce((sum, l) => sum + l.quantity, 0) + (input.passes?.length ?? 0) + (input.buy ?? []).filter(b => b.entry !== false).length
     const cap = await useSetting('box-office.orders.desk-seat-cap') as number
     if (quantity > cap) refuse('box-office.order.too-many', `At most ${cap} tickets in one desk order.`, { status: 422 })
@@ -217,7 +222,7 @@ export async function deskPrepare(unit: UnitView, context: DeskContext): Promise
     const { order, lines } = await reservation(input.reservation.orderId)
     await requireAbility(actor, 'box-office.order.take-payment', ['box-office.order', order.id])
     if (order.total_minor !== input.reservation.expectedTotalMinor)
-      refuse('box-office.order.total-changed', 'The amount due on this reservation has changed.', { status: 409, remedy: 'Find it again and check what is due.' })
+      refuse('box-office.order.total-changed', `The amount due on this reservation is now ${await sayMoney(order.total_minor, order.currency)}, not the ${await sayMoney(input.reservation.expectedTotalMinor, order.currency)} shown.`, { status: 409, remedy: 'Find it again and check what is due.' })
     if (!lines.length || order.total_minor <= 0) refuse('box-office.desk.nothing-to-pay', 'There is nothing to pay on this reservation.', { status: 409 })
     // The seats stay as they are, confirmed under the reservation's hold: only the order moves.
     unit.add(sql`UPDATE box_office_orders SET state = 'awaiting_payment', session_id = ${context.sessionId}, sold_by = ${actor.accountId ?? null}, admit_on_payment = ${input.reservation.admit ? 1 : 0}, updated_at = ${at}
@@ -548,6 +553,16 @@ export async function amendReservation(unit: UnitView, orderId: string, input: A
   const prices = new Map((retype.length ? await pricesFor(performanceId, at) : []).map(p => [priceKey(p), p]))
   if (retype.length && reservedAt < at) for (const p of await pricesFor(performanceId, reservedAt)) prices.set(priceKey(p), p)
 
+  // A change to a type with requirements is a desk sale of it: the seller must be able to check by hand.
+  const sellable = await sellableTypes()
+  if (retype.some(r => sellable.get(r.ticketTypeId)?.kind === 'complimentary' || !sellable.has(r.ticketTypeId)))
+    refuse('box-office.price.none', 'That kind of ticket is not sold for this part of the house.', { status: 422 })
+  // A ticket that needs its holder named is the booking's buyer's.
+  const holder = order.account_id ? await canonicalAccount(order.account_id) : null
+  const retyped = retype.length ? await entitle(performanceId, retype.map(r => ({ ticketTypeId: r.ticketTypeId })), sellable, { channel: 'desk', account: holder }) : null
+  retyped?.guard(unit)
+  const metBy = new Map(retype.map((r, i) => [r.lineId, retyped?.requirements[i] ?? null]))
+
   const kept: { typeId: string, amountMinor: number }[] = []
   for (const l of lines) {
     if (remove.includes(l.id)) continue
@@ -560,17 +575,12 @@ export async function amendReservation(unit: UnitView, orderId: string, input: A
     if (!price) refuse('box-office.price.none', 'That kind of ticket is not sold for this part of the house.', { status: 422 })
     const amountMinor = price.amountMinor
     kept.push({ typeId: change.ticketTypeId, amountMinor })
-    unit.add(sql`UPDATE box_office_order_lines SET ticket_type_id = ${change.ticketTypeId}, price_id = ${price.id}, list_minor = ${amountMinor}, discount_minor = 0, amount_minor = ${amountMinor}, updated_at = ${at}
+    const met = metBy.get(l.id) ?? null
+    const metBySql = sql`requirement_ref = ${met?.ref ?? null}, requirement_account_id = ${met?.accountId ?? null}, requirement_evidence_id = ${met?.evidence ?? null}` // exact-account: sets the column, reads nothing
+    unit.add(sql`UPDATE box_office_order_lines SET ticket_type_id = ${change.ticketTypeId}, price_id = ${price.id}, list_minor = ${amountMinor}, discount_minor = 0, amount_minor = ${amountMinor}, ${metBySql}, updated_at = ${at}
       WHERE id = ${l.id} AND order_id = ${order.id} AND state = 'live'`).expect(1, CHANGED)
   }
-  // A change to a type with requirements is a desk sale of it: the seller must be able to check by hand.
-  const sellable = await sellableTypes()
-  if (retype.some(r => sellable.get(r.ticketTypeId)?.kind === 'complimentary' || !sellable.has(r.ticketTypeId)))
-    refuse('box-office.price.none', 'That kind of ticket is not sold for this part of the house.', { status: 422 })
-  // A ticket that needs its holder named is the booking's buyer's.
-  const holder = order.account_id ? await canonicalAccount(order.account_id) : null
-  const retyped = retype.length ? await entitle(performanceId, retype.map(r => ({ ticketTypeId: r.ticketTypeId })), sellable, { channel: 'desk', account: holder }) : null
-  retyped?.guard(unit)
+  if (add.length) await sellingAtDesk(performanceId, at)
   const added = add.length ? await pricedLines(performanceId, add, at, { channel: 'desk', account: holder }) : null
   added?.guard(unit)
   const after = [...kept, ...(added?.lines ?? []).map(l => ({ typeId: l.ticketTypeId, amountMinor: l.amountMinor }))]
@@ -595,10 +605,15 @@ export async function amendReservation(unit: UnitView, orderId: string, input: A
     const claimed = (await claimSeats(unit, { holdId: hold.id, requests: add.map(l => ({ poolId: added.pool.get(l.bandId)!.id, quantity: l.quantity })), state: 'confirmed', expiresAt: null })).flat()
     unit.insertSet(orderLines, added.lines.map((l, i) => ({
       orderId: order.id, kind: 'ticket', performanceId, bandId: l.bandId, ticketTypeId: l.ticketTypeId, claimId: claimed[i], priceId: l.priceId, listMinor: l.amountMinor, discountMinor: 0, amountMinor: l.amountMinor, state: 'live',
+      requirementRef: l.requirement?.ref ?? null, requirementAccountId: l.requirement?.accountId ?? null, requirementEvidenceId: l.requirement?.evidence ?? null,
     })))
     unit.expect(added.lines.length)
   }
-  const totalMinor = after.reduce((sum, l) => sum + l.amountMinor, 0) + await passSalesMinor(order.id) + await feeMinorOf(order.id)
+  // Only the fee left to pay is nothing to pay, as when tickets are taken off (owedAfter).
+  const owedMinor = after.reduce((sum, l) => sum + l.amountMinor, 0) + await passSalesMinor(order.id)
+  const feeMinor = owedMinor ? await feeMinorOf(order.id) : 0
+  if (!owedMinor) dropFee(unit, order.id, at)
+  const totalMinor = owedMinor + feeMinor
   unit.add(sql`UPDATE box_office_orders SET total_minor = ${totalMinor}, updated_at = ${at} WHERE id = ${order.id} AND state = 'reserved' AND total_minor = ${order.total_minor}`).expect(1, CHANGED)
   unit.audit({ action: 'update', record: ['box-office.order', order.id], detail: { totalMinor } })
   return { orderId: order.id, totalMinor, amountDueMinor: totalMinor }

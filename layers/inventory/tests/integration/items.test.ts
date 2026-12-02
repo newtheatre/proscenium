@@ -169,6 +169,21 @@ describe('changing an item (I4, I12)', () => {
   })
 })
 
+describe('lowering counted stock (lane B\'s review, I3)', () => {
+  it('refuses a quantity below the most promised at one time, naming those loans', async () => {
+    const s = await shelf()
+    const [chairs] = ok(await req('POST', `/api/inventory/categories/${s.categoryId}/items`, { ...details(s), name: 'Chairs', tracking: 'counted', quantity: 10 })).itemIds as string[]
+    const loan = await request(s, 3, 5, [{ itemId: chairs!, quantity: 6 }])
+    await rows('UPDATE inventory_loan_lines SET state = \'promised\' WHERE loan_id = ?', loan.id)
+    const lower = (quantity: number) => req('PUT', `/api/inventory/items/${chairs}`, { ...details(s), name: 'Chairs', categoryId: s.categoryId, tracking: 'counted', quantity })
+    const refused = await lower(5)
+    expect(code(refused)).toBe('inventory.item.below-held')
+    expect(JSON.stringify(refused.body)).toContain(loan.id)
+    ok(await lower(6))
+    expect((await rows<{ quantity: number }>('SELECT quantity FROM inventory_items WHERE id = ?', chairs))[0]!.quantity).toBe(6)
+  })
+})
+
 describe('moving items (INV-14, I5, I6)', () => {
   it('moves a container with its contents, records where each is, and moving home clears it', async () => {
     const s = await shelf()
