@@ -6,7 +6,7 @@ import { all, can, localDate, nowMs, refuse, useContext, type Actor, type UnitVi
 import { accountScopeSql } from '#kit/accounts'
 import { enabledModules } from '#kit/modules-store'
 import { accountLabel } from '#modules/core'
-import { postEntries, toCsv } from '#modules/finance'
+import { accountCodes, postEntries, toCsv } from '#modules/finance'
 import { getClaim, isClaimant, logEvent } from './claims'
 import { tellClaimant } from './claim-decisions'
 import { closeIfSettled } from './award-claims'
@@ -132,17 +132,18 @@ export async function parentBodySchedule(actor: Actor): Promise<{ csv: string, c
   const claims = await claimsToPay(actor, 'parent-body')
   const ids = claims.map(c => c.id)
   const items = ids.length
-    ? await all<{ claimId: string, approvedMinor: number, category: string | null, code: string | null, receipts: number }>(
-        `SELECT i.claim_id AS claimId, i.approved_minor AS approvedMinor, k.name AS category, a.code,
+    ? await all<{ claimId: string, approvedMinor: number, category: string | null, accountId: string | null, receipts: number }>(
+        `SELECT i.claim_id AS claimId, i.approved_minor AS approvedMinor, k.name AS category, k.account_id AS accountId,
           (SELECT count(*) FROM core_files f WHERE f.owner_type = 'budgets.claim-item' AND f.owner_id = i.id AND f.state = 'ready') AS receipts
-        FROM budgets_claim_items i LEFT JOIN budgets_categories k ON k.id = i.category_id LEFT JOIN finance_accounts a ON a.id = k.account_id
+        FROM budgets_claim_items i LEFT JOIN budgets_categories k ON k.id = i.category_id
         WHERE i.claim_id IN (SELECT value FROM json_each(?)) AND i.approved_minor > 0 ORDER BY i.claim_id, i.sort_order, i.id`, JSON.stringify(ids))
     : []
+  const codes = await accountCodes(items.flatMap(i => (i.accountId ? [i.accountId] : [])))
   const rows = []
   for (const claim of claims) {
     const approvedOn = claim.decidedAt ? await localDate(claim.decidedAt) : ''
     for (const item of items.filter(i => i.claimId === claim.id)) {
-      rows.push({ number: claim.number, claimant: claim.claimant, approvedOn, category: item.category ?? '', code: item.code ?? '', amount: major(item.approvedMinor, claim.currency), receipts: item.receipts })
+      rows.push({ number: claim.number, claimant: claim.claimant, approvedOn, category: item.category ?? '', code: (item.accountId && codes.get(item.accountId)) || '', amount: major(item.approvedMinor, claim.currency), receipts: item.receipts })
     }
   }
   return { csv: toCsv(rows, SCHEDULE_COLUMNS), claims: claims.length }

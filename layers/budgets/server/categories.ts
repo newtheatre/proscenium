@@ -2,6 +2,7 @@
 // when its spending posts to budgets.expenses. The presets are seeded when the module is switched on.
 import { z } from 'zod'
 import { all, first, newId, nowMs, refuse, type UnitView } from '#kit'
+import { accountsOf } from '#modules/finance'
 
 export interface Category {
   id: string
@@ -39,8 +40,7 @@ export const categoryFields = z.object({
 /** The account must be an active expense account given to Budgets. */
 export async function checkAccount(accountId: string | null | undefined): Promise<void> {
   if (!accountId) return
-  const row = await first("SELECT 1 FROM finance_accounts WHERE id = ? AND module = 'budgets' AND kind = 'expense' AND active = 1", accountId)
-  if (!row) refuse('budgets.category.account', 'Choose an expense account given to Budgets.', { status: 422, fields: { accountId: 'budgets.category.account' } })
+  if (!(await accountsOf('budgets', 'expense')).some(a => a.id === accountId)) refuse('budgets.category.account', 'Choose an expense account given to Budgets.', { status: 422, fields: { accountId: 'budgets.category.account' } })
 }
 
 export function slugOf(name: string): string {

@@ -334,16 +334,40 @@ export async function voidClaim(unit: UnitView, actor: Actor, claim: Claim, inpu
 
 export interface WaitingClaim { id: string, number: string | null, title: string, claimantId: string | null, currency: string, totalMinor: number, submittedAt: number | null, overMinor: number, late: boolean, notAskedFirst: boolean }
 
-/** Claims waiting on this person (BC-21): submitted, not their own, with items still to decide on budgets they hold; oldest first. */
-export async function claimsWaitingOn(actor: Actor): Promise<WaitingClaim[]> {
+/**
+ * Which submitted claims, not this person's own, wait on them: an undecided item on a budget they
+ * hold (an award's, for whoever manages awards), or a second approval they may give. Oldest first.
+ */
+export async function claimsFor(actor: Actor): Promise<Claim[]> {
   if (!actor.accountId) return []
   const rows = await all<Claim>(
     `SELECT ${COLUMNS} FROM budgets_claims c WHERE c.state = 'submitted' AND (c.claimant_id IS NULL OR c.claimant_id NOT IN (${accountScopeSql('?1')}))
       ORDER BY c.submitted_at`, actor.accountId)
-  const out: WaitingClaim[] = []
+  if (!rows.length) return []
+  const open = await all<{ claimId: string, budgetId: string }>(`SELECT DISTINCT i.claim_id AS claimId, l.budget_id AS budgetId FROM budgets_claim_items i JOIN budgets_lines l ON l.id = i.line_id
+    WHERE i.approved_minor IS NULL AND i.claim_id IN (SELECT id FROM budgets_claims WHERE state = 'submitted')`)
+  const any = (await can(actor, 'budgets.claim.approve-any')).allowed
+  const awards = (await can(actor, 'budgets.award.manage')).allowed
+  const holds = new Map<string, boolean>()
+  const held = async (budgetId: string) => {
+    if (!holds.has(budgetId)) holds.set(budgetId, any || (await can(actor, 'budgets.budget.hold', ['budgets.budget', budgetId])).allowed)
+    return holds.get(budgetId)!
+  }
+  const out: Claim[] = []
   for (const claim of rows) {
+    const budgets = open.filter(o => o.claimId === claim.id).map(o => o.budgetId)
+    let mine = false
+    for (const b of budgets) mine ||= claim.awardId ? awards : await held(b)
+    if (mine || await maySecond(actor, claim, any)) out.push(claim)
+  }
+  return out
+}
+
+/** Claims waiting on this person (BC-21), with what the Approvals page shows of each; oldest first. */
+export async function claimsWaitingOn(actor: Actor): Promise<WaitingClaim[]> {
+  const out: WaitingClaim[] = []
+  for (const claim of await claimsFor(actor)) {
     const review = await reviewOf(actor, claim)
-    if (!review.yours.length && !review.mayApproveSecond) continue
     out.push({
       id: claim.id, number: claim.number, title: claim.title, claimantId: claim.claimantId, currency: claim.currency, totalMinor: claim.totalMinor,
       submittedAt: claim.submittedAt, overMinor: review.overMinor, late: review.marks.lateItems.length > 0, notAskedFirst: review.marks.notAskedFirst,
