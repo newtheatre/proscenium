@@ -1,5 +1,5 @@
 // Who is called to a call (part 3, "Units and who is called"; rules C5, U1, U2, U4, N2): the running
-// order's units call their people, others are named directly, and everyone is on the production's team.
+// order's units call their people, others are named directly (a naming outlasts a unit), all on the team.
 // The whole lineup is planned first, then written set-wise, so a refusal writes nothing.
 import { sql } from 'drizzle-orm'
 import { all, newId, nowMs, refuse, type UnitView } from '#kit'
@@ -58,7 +58,7 @@ export async function planLineup(call: Target, lineup: { units: NonNullable<Line
   for (const p of lineup.people) named.set(await canonicalAccount(p.accountId), { fromAt: p.fromAt, untilAt: p.untilAt, timesOnly: p.timesOnly })
   const direct = [...named].filter(([a, n]) => !n.timesOnly || fromUnits.has(a)).map(([a]) => a)
   const people: Called[] = [...new Set([...fromUnits, ...direct])].map(accountId => ({
-    accountId, source: fromUnits.has(accountId) ? 'unit' : 'added', fromAt: named.get(accountId)?.fromAt ?? null, untilAt: named.get(accountId)?.untilAt ?? null,
+    accountId, source: fromUnits.has(accountId) && (!named.has(accountId) || named.get(accountId)!.timesOnly) ? 'unit' : 'added', fromAt: named.get(accountId)?.fromAt ?? null, untilAt: named.get(accountId)?.untilAt ?? null,
   }))
   checkTimes(call, people)
 
@@ -118,7 +118,7 @@ export async function followUnit(unit: UnitView, unitId: string, change: { added
     unit.add(sql`INSERT INTO rehearsals_call_people (id, call_id, account_id, source, created_at, updated_at)
       SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]'), 'unit', ${at}, ${at} FROM json_each(${rows})
       WHERE json_extract(value, '$[1]') IN (SELECT id FROM rehearsals_calls WHERE state = 'draft')
-      ON CONFLICT (call_id, account_id) DO UPDATE SET source = 'unit', updated_at = excluded.updated_at`)
+      ON CONFLICT (call_id, account_id) DO NOTHING`)
   }
   if (drafts.length && change.removed.length) {
     const gone = sql`account_id IN (SELECT value FROM json_each(${ids(change.removed)}))` // exact-account: ids read from the unit's rows

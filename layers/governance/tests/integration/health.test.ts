@@ -15,6 +15,7 @@ import outOfDate from '../../server/contributions/core.health-check/committee-ou
 import vacantHealth from '../../server/contributions/core.health-check/posts-vacant'
 import lapsedHealth from '../../server/contributions/core.health-check/documents-lapsed'
 import unmetHealth from '../../server/contributions/core.health-check/holders-unmet'
+import bodiesStep from '../../server/contributions/core.setup-step/bodies'
 import handoverCount from '../../server/contributions/core.count/my-handover'
 import documentsCount from '../../server/contributions/core.count/documents-due'
 import feedbackCount from '../../server/contributions/core.count/feedback-waiting'
@@ -162,6 +163,22 @@ describe('health (GV-20)', () => {
     await env.DB.prepare('UPDATE governance_posts SET requirements = ? WHERE id = ?').bind(JSON.stringify(['seats:member']), seat).run()
     expect(await counted(unmetHealth, looker)).toBe(lookerBefore + 1)
     expect(await counted(unmetHealth, other)).toBe(otherBefore)
+  })
+})
+
+describe('setup step', () => {
+  it('"Who runs your theatre" is done once a body that is not archived has a post', async () => {
+    const posts = await env.DB.prepare('SELECT id FROM governance_posts WHERE archived_at IS NULL').all<{ id: string }>()
+    await env.DB.prepare('UPDATE governance_posts SET archived_at = ? WHERE archived_at IS NULL').bind(AUG_1).run()
+    try {
+      const empty = await body()
+      expect(await inContext(() => bodiesStep.done())).toBe(false)
+      await post(empty)
+      expect(await inContext(() => bodiesStep.done())).toBe(true)
+    }
+    finally {
+      for (const p of posts.results) await env.DB.prepare('UPDATE governance_posts SET archived_at = NULL WHERE id = ?').bind(p.id).run()
+    }
   })
 })
 

@@ -2,7 +2,7 @@
 
 ## How to read this part
 
-Named cases, filed under the tier that runs them, as Foundations asks. A **never-regress** case guards a promise the theatre makes to its audience or its treasurer; it may not be skipped, weakened or deleted without a decision record. Each names the story it proves. There are 97 never-regress cases in the eleven tables below.
+Named cases, filed under the tier that runs them, as Foundations asks. A **never-regress** case guards a promise the theatre makes to its audience or its treasurer; it may not be skipped, weakened or deleted without a decision record. Each names the story it proves. There are 98 never-regress cases in the eleven tables below.
 
 | Tier | Runs on | Used here for |
 | --- | --- | --- |
@@ -86,6 +86,7 @@ Named cases, filed under the tier that runs them, as Foundations asks. A **never
 | `wrong-performance-refused` | BO-40 | A valid ticket for another performance is refused, naming it |
 | `forged-code-refused` (unit) | BO-40 | A code with a bad signature, or signed by a key the kit no longer keeps, is refused offline. A code signed by a rotated key that is still kept verifies |
 | `offline-scan-syncs-once` | BO-41 | A queued scan sent three times is stored once |
+| `admit-by-name-whole-group` | BO-42 | Admit by name lets in a group of 30 in one request: one stamp and one set of scan rows, whatever the size (`door.test.ts`) |
 | `offline-double-admission-flagged` | BO-41 | Two offline devices admit one ticket: the earlier wins, the later is flagged on the door report |
 
 ### Privacy and permission (integration)
@@ -119,6 +120,7 @@ Named cases, filed under the tier that runs them, as Foundations asks. A **never
 | `reservation-needs-an-account` | R-1 | A reserved order with a null account is refused on every channel |
 | `reservation-limits-hold-under-concurrency` | R-7 | Parallel reservations by one account cannot exceed the per-person limit |
 | `zero-total-never-rests-reserved` | R-1 | An order with nothing to pay is confirmed at once |
+| `seat-again-whole-group` | R-6 | "Seat them again" reseats a released reservation of 30 tickets in one batch, its new lines written set-wise (`no-shows.test.ts`) |
 | `reserved-then-paid-confirms-cleanly` | R-5 | Paying a reserved order settles in one batch: its claims, already confirmed, stay confirmed; the batch asserts that confirmed claims equal live ticket lines; tickets are issued and one posting is sealed |
 | `desk-payment-settles-once` | R-5 | Two desks taking payment for the same reservation produce one confirmed order and one posting |
 | `failed-desk-payment-keeps-the-seats` | R-5 | A failed or cancelled attempt returns the order to reserved with its claims intact |
@@ -154,13 +156,15 @@ Tested with a stand-in requirement source, so the cases do not wait for the Memb
 | `by-reference-ticket-always-rechecked` | BO-45 | A ticket met by evidence is checked again at the scan even when the ticket type has `recheck_at_entry` off |
 | `not-met-at-entry-does-not-admit` | BO-45 | A scan answered not met stores `requirement_not_met`, admits nobody and shows the source's words |
 | `unavailable-at-entry-admits-and-reports` | BO-45 | With the source unreachable or the device offline, the ticket is admitted and listed on the night report as unchecked |
-| `override-never-for-own-ticket` | BO-45 | "Admit anyway" needs the ability and a reason, is stored on the scan row, and is refused for a ticket on the overrider's own order or met by their own account |
+| `override-never-for-own-ticket` | BO-45 | "Admit anyway" needs the ability and a reason, is stored on the scan row, and is refused for a ticket on the overrider's own order, read through the account scope so an order made under an account merged into theirs counts, or met by their own account |
+| `admit-by-name-rechecks` | BO-42, BO-45 | Admit by name checks each ticket again: a not-met ticket is left out, recorded as `requirement_not_met` and offered Admit anyway to a holder of the override; the booking's other tickets go in first; an unavailable source, or an offline admission by name, admits and marks the scan unchecked (`door.test.ts`) |
 | `holder-name-is-never-stored-or-cached` | BO-45 | After the door shows the name a card should carry, the name is in no scan row, ticket, offline data, event, job or log |
 
 ### Holds and changes made by the buyer (integration)
 
 | Name | Proves | Case |
 | --- | --- | --- |
+| `change-keeps-the-hold` | BO-11 | Change tickets sends the basket it replaces: the new basket keeps the old one's expiry and extension, the old one is let go in the same batch, and a buyer holding the last seats can change their type (`release.test.ts`) |
 | `hold-extends-once-only` | BO-24 | An extension moves the hold's and every claim's expiry in one batch; a second request is refused; with `box-office.baskets.extend-by` at zero none is given |
 | `self-cancel-respects-the-cut-off` | BO-22 | With the setting on, a buyer cancels before the cut-off and is refunded less the stated fee; after it, and with the setting off, the request is refused |
 | `buyer-exchange-charges-the-stated-fee` | BO-55 | A buyer's exchange collects the price difference and the stated fee, or refunds the difference less the fee, and keeps the original seats if the new ones cannot be had |
@@ -200,6 +204,7 @@ Tested with a stand-in requirement source, so the cases do not wait for the Memb
 - Waiting list: offer, accept, lapse, next offer, stop before curtain.
 - Complimentary tickets: request, approve within cap, refuse over cap, issue.
 - Sessions: one open per person; close blocked by a pending attempt; variance posting.
+- Importing from another system: a file of many passes is issued in full, each pass in a unit of its own, and a pass refused as it is written is reported alone; the same file again issues nothing.
 
 ### End to end
 

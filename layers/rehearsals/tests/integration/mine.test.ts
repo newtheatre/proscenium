@@ -132,13 +132,15 @@ describe('the sweep (part 3; N4, A2)', () => {
   it('finishes past calls, deletes long-past drafts, and reminds and nudges each person once', async () => {
     setClock(NOV_24)
     const { productionId } = await production()
-    const [ann, ben] = [await castMember(productionId, 'Ann'), await castMember(productionId, 'Ben')]
+    const [ann, ben, cal] = [await castMember(productionId, 'Ann'), await castMember(productionId, 'Ben'), await castMember(productionId, 'Cal')]
     const kindId = await kind()
-    const soon = ok(await req(sm, 'POST', '/api/rehearsals/calls', { ...callBody(productionId, kindId, 6), people: [{ accountId: ann, fromAt: at(6, 20), untilAt: null }, ...named(ben)] })).callId
+    const soon = ok(await req(sm, 'POST', '/api/rehearsals/calls', { ...callBody(productionId, kindId, 6), people: [{ accountId: ann, fromAt: at(6, 20), untilAt: null }, ...named(ben, cal)] })).callId
     ok(await req(sm, 'POST', `/api/rehearsals/calls/${soon}/publish`, {}))
     const stale = ok(await req(sm, 'POST', '/api/rehearsals/calls', { ...callBody(productionId, kindId, 6), people: named(ann) })).callId
     await setting('rehearsals.calls.ask-to-confirm', true)
     ok(await me(ann, 'POST', `/api/rehearsals/me/calls/${soon}/response`, { response: 'seen' }))
+    // Someone who said they cannot come is neither reminded nor nudged (R10, ruled 2 December 2026).
+    ok(await me(cal, 'POST', `/api/rehearsals/me/calls/${soon}/response`, { response: 'cannot', note: 'Away' }))
 
     setClock(at(6, 17))
     expect(await sweepNow()).toMatchObject({ reminded: 2, nudged: 1 })
