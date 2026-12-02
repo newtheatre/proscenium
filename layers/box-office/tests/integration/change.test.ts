@@ -1,19 +1,22 @@
 // Cancelling, rescheduling or moving a performance with bookings (BO-52, BO-53; R-11): the core's
 // change is refused until a decision is recorded, asked for in the window making the change; the
 // change's event then carries the decision out, one job per booking, and every ticket holder is told. A decision is used once. A capacity below the seats taken is refused.
+// A payment in flight when the performance is cancelled is refunded, never confirmed.
 import { beforeAll, describe, expect, it } from 'vitest'
 import { changeSetting, createUnit, newId, setClock } from '#kit'
 import { resetRateLimits } from '#kit/ratelimit'
 import { listTerms } from '#modules/core'
 import { addAttempt } from '../../../payments/server/answers'
-import { recordAnswer } from '../../../payments/server/services'
+import { openSession, recordAnswer } from '../../../payments/server/services'
 import { world } from '../../../../tests/fixtures/modules/cardco/server/contributions/payments.provider/cardco'
 import { deliver, env, inContext, person, rows, setModule } from '../../../../tests/integration/helpers'
 import { buy, house, NOV_16, ready, req, type House } from './stage'
 
 const manager = person(['box-office.performance.manage'])
+const seller = person(['payments.session.open', 'payments.attempt.attest', 'box-office.order.view', 'box-office.order.sell', 'box-office.order.take-payment'])
 const programmer = person(['core.performance.cancel', 'core.performance.schedule'])
 let card: string
+let cash: string
 let illness: string
 let guests = 0
 
@@ -26,15 +29,23 @@ function commit<T>(fn: (unit: ReturnType<typeof createUnit>) => Promise<T>): Pro
   })
 }
 
-async function paid(h: House, quantity: number) {
+/** A card payment started online and not yet answered. */
+async function paying(h: House, quantity: number) {
   const made = await buy(h, quantity)
   if (!made.ok) throw new Error(made.code)
   const b = made.basket
   const started = await req('POST', `/api/box-office/baskets/${b.orderId}/checkout`, { expectedTotalMinor: b.totalMinor, email: `change${++guests}@example.org`, name: 'Changed Guest' }, null, { 'x-basket-token': b.token })
   expect(started.body.state, JSON.stringify(started.body)).toBe('awaiting_payment')
   const attemptId = await commit(async unit => addAttempt(unit.view(), { intentId: started.body.intentId, providerAccountId: card, method: 'card_online', amountMinor: b.totalMinor }).id)
-  expect(await inContext(() => recordAnswer(attemptId, { state: 'succeeded', providerRef: `cc_${attemptId}` }, { kind: 'poll' }))).toMatchObject({ settled: true })
-  return b.orderId
+  return { orderId: b.orderId as string, attemptId }
+}
+
+const succeeded = (attemptId: string) => inContext(() => recordAnswer(attemptId, { state: 'succeeded', providerRef: `cc_${attemptId}` }, { kind: 'poll' }))
+
+async function paid(h: House, quantity: number) {
+  const { orderId, attemptId } = await paying(h, quantity)
+  expect(await succeeded(attemptId)).toMatchObject({ settled: true })
+  return orderId
 }
 
 async function reserved(h: House, quantity: number) {
@@ -57,6 +68,9 @@ beforeAll(async () => {
   await setModule('cardco', true)
   card = newId('ppa')
   await env.DB.prepare("INSERT INTO payments_provider_accounts (id, provider, label, channels, mode, active, created_at, updated_at) VALUES (?, 'cardco', 'CardCo', '[\"online\"]', 'live', 1, ?, ?)").bind(card, NOV_16, NOV_16).run()
+  await env.DB.prepare("UPDATE payments_provider_accounts SET active = 1 WHERE provider = 'cash'").run()
+  cash = (await rows<{ id: string }>("SELECT id FROM payments_provider_accounts WHERE provider = 'cash'"))[0]!.id
+  await commit(unit => openSession(unit.view(), { accountId: seller.accountId!, pointLabel: 'Desk', floatMinor: 0 }))
   await commit(async (unit) => {
     await changeSetting(unit.view(), 'box-office.reservations.confirm-email', false, { reason: 'test', confirm: true })
     await changeSetting(unit.view(), 'box-office.checkout.payment-timing', 'buyer-chooses', { reason: 'test', confirm: true })
@@ -130,6 +144,41 @@ describe('a performance with bookings', () => {
     expect(await state(bought)).toBe('confirmed')
     expect(await told('box-office.performance-changed', bought)).toBe(1)
     expect(await state(kept)).toBe('cancelled')
+  })
+
+  it('refunds a card payment that was in flight when the performance was cancelled, and issues no tickets', async () => {
+    const h = await house(10)
+    const { orderId, attemptId } = await paying(h, 2)
+    await decide(h, 'refund_all')
+    expect((await cancel(h)).status).toBe(200)
+    await deliver()
+    expect(await state(orderId)).toBe('awaiting_payment')
+
+    expect(await succeeded(attemptId)).toMatchObject({ settled: false, unfulfilled: true })
+    await deliver()
+    expect(await state(orderId)).toBe('expired')
+    expect(await rows('SELECT t.id FROM box_office_tickets t JOIN box_office_order_lines l ON l.id = t.order_line_id WHERE l.order_id = ?', orderId)).toHaveLength(0)
+    const [refund] = await rows<{ amount_minor: number, state: string }>('SELECT r.amount_minor, r.state FROM payments_refunds r JOIN payments_intent_parts p ON p.id = r.part_id WHERE p.owner_record = ?', orderId)
+    expect(refund).toMatchObject({ amount_minor: 2400, state: 'succeeded' })
+  })
+
+  it('refunds a reservation being paid at the desk when the performance was cancelled, and cancels the reservation', async () => {
+    const h = await house(10)
+    const orderId = await reserved(h, 1)
+    const sale = await req('POST', '/api/payments/till/sale', { panels: [{ basket: 'box-office', input: { orderId, expectedTotalMinor: 1200 } }] }, seller)
+    expect(sale.status, JSON.stringify(sale.body)).toBe(200)
+    const attemptId = await commit(async unit => addAttempt(unit.view(), { intentId: sale.body.intentId, providerAccountId: cash, method: 'cash', amountMinor: 1200 }).id)
+    await decide(h, 'refund_all')
+    expect((await cancel(h)).status).toBe(200)
+    await deliver()
+    expect(await state(orderId)).toBe('awaiting_payment')
+
+    expect(await inContext(() => recordAnswer(attemptId, { state: 'succeeded' }, { kind: 'person' }))).toMatchObject({ settled: false, unfulfilled: true })
+    await deliver()
+    expect(await state(orderId)).toBe('cancelled')
+    expect(await rows("SELECT t.id FROM box_office_tickets t JOIN box_office_order_lines l ON l.id = t.order_line_id WHERE l.order_id = ? AND t.state = 'valid'", orderId)).toHaveLength(0)
+    expect(await rows("SELECT c.id FROM box_office_claims c JOIN box_office_holds h ON h.id = c.hold_id WHERE h.order_id = ? AND c.state IN ('held', 'confirmed')", orderId)).toHaveLength(0)
+    expect(await told('box-office.performance-cancelled', orderId)).toBe(1)
   })
 
   it('lets a performance with no bookings change freely, but never below the seats taken', async () => {
