@@ -1,12 +1,13 @@
 <!-- Bar tabs in the till's bar panel (BAR-24, BAR-25): the tabs open at this outlet, each with what it
      owes. With drinks in the sale, "Add to tab" instead of taking payment, and a tab can be opened under
      a name and charged at once; with none, "Settle", which puts the tab on the till's receipt to pay
-     whole. Shown while tabs are on, to anyone who may sell here; adding and opening need bar.tab.open. -->
+     whole. Shown while tabs are on, to anyone who may sell here; adding and opening need bar.tab.open.
+     With tabs switched off, shown to settle the tabs still open while the sale is empty (ruling 15). -->
 <script setup lang="ts">
 import { openTabInput } from '../../server/input'
 import type { TillTab as Tab } from './BarTabRow.vue'
 
-interface Tabs { enabled: boolean, mayOpen: boolean, mayPick: boolean, tabs: Tab[] }
+interface Tabs { enabled: boolean, settleOnly: boolean, mayOpen: boolean, mayPick: boolean, tabs: Tab[] }
 
 const props = defineProps<{ outletId: string, basket: Record<string, unknown> | null, totalMinor: number, locked: boolean, needsAge: boolean, large?: boolean }>()
 const emit = defineEmits<{
@@ -48,8 +49,8 @@ watch(open, (v) => {
   if (v) void load()
 })
 
-const shown = computed(() => !!data.value?.enabled)
 const adding = computed(() => !!props.basket && props.totalMinor > 0)
+const shown = computed(() => !!data.value?.enabled || (!!data.value?.settleOnly && !adding.value))
 
 async function charge(tab: { id: string, name: string | null }) {
   if (props.needsAge) {
@@ -125,7 +126,7 @@ const closeEmpty = (tab: Tab) => run(async () => {
   <UModal
     v-model:open="open"
     :title="t('bar.tabs.title')"
-    :description="adding ? t('bar.tabs.add-help', { total: money(totalMinor) }) : t('bar.tabs.browse-help')"
+    :description="data?.settleOnly ? t('bar.tabs.settle-only-help') : adding ? t('bar.tabs.add-help', { total: money(totalMinor) }) : t('bar.tabs.browse-help')"
   >
     <template #body>
       <div class="space-y-4">

@@ -78,4 +78,13 @@ describe('importing passes with the bookings', () => {
     expect(again.body.refused[0].reason).toContain('does not cover')
     expect((await inContext(() => passByCode(OLD_PASS('p1'))))!.usesTaken).toBe(1)
   })
+
+  it('issues a file of many passes, each in a unit of its own, and a second time finds them all here', async () => {
+    const many = Array.from({ length: 30 }, (_, i) => pass(`many${i}z`, i % 2 === 0))
+    const made = await post({ passes: many })
+    expect(made.status, JSON.stringify(made.body)).toBe(200)
+    expect(made.body).toMatchObject({ queued: 0, passes: { issue: 30, already: 0, refused: [] } })
+    expect((await one<{ n: number }>('SELECT count(*) AS n FROM box_office_passes WHERE account_id IN (SELECT account_id FROM core_account_emails WHERE address LIKE ?)', 'many%@example.org')).n).toBe(30)
+    expect((await post({ dryRun: true, passes: many })).body).toMatchObject({ passes: { issue: 0, already: 30 } })
+  })
 })

@@ -2,7 +2,7 @@
 // and the export for the theatre's own newsletter tool. Account rows are searched through identity's
 // findAccounts; rows joined signed out only by their whole address.
 import { and, count, eq, isNull, or, sql } from 'drizzle-orm'
-import { readListQuery, searchWords, useDb, type Actor, type UnitView } from '#kit'
+import { inAccountScope, readListQuery, searchWords, useDb, type Actor, type UnitView } from '#kit'
 import { accountLabels, addressesFor, findAccounts } from '#modules/core'
 import { subscriptions } from './db/schema'
 import source from './lists/subscribers'
@@ -62,10 +62,10 @@ export async function exportSubscribers(listId: string): Promise<ExportRow[]> {
   const rows = await useDb().all<{ id: string, account_id: string | null, email: string | null, source: string, since: number, version: number | null }>(sql`
     SELECT s.id, s.account_id, s.email, s.source, coalesce(s.subscribed_at, s.updated_at) AS since,
       (SELECT w.version FROM communications_consent_records r JOIN communications_consent_wordings w ON w.id = r.wording_id
-        WHERE r.list_id = s.list_id AND (r.account_id = s.account_id OR (s.account_id IS NULL AND r.email = s.email)) AND r.action IN ('granted', 'requested')
+        WHERE r.list_id = s.list_id AND (${inAccountScope('r.account_id', sql`s.account_id`)} OR (s.account_id IS NULL AND r.email = s.email)) AND r.action IN ('granted', 'requested')
         ORDER BY r.created_at DESC LIMIT 1) AS version
     FROM communications_subscriptions s
-    WHERE s.list_id = ${list.id} AND s.state = 'subscribed' AND s.set_aside_merge_id IS NULL ORDER BY s.id LIMIT ${EXPORT_LIMIT}`) // exact-account: a row's own records, matched by its account
+    WHERE s.list_id = ${list.id} AND s.state = 'subscribed' AND s.set_aside_merge_id IS NULL ORDER BY s.id LIMIT ${EXPORT_LIMIT}`)
   const addresses = await addressesFor(rows.flatMap(r => r.account_id ? [r.account_id] : []), list.side)
   const out: ExportRow[] = []
   for (const r of rows) {

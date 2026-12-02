@@ -1,7 +1,7 @@
 // The kit desk's writes (INV-22, INV-23): checking promised lines out to whoever collects, with their
 // training checked at that moment, and taking them back, in part, lost or damaged (L11 to L15, K2 to K5).
 import { sql } from 'drizzle-orm'
-import { newId, nowMs, refuse, requireAbility, type Actor, type UnitView } from '#kit'
+import { all, newId, nowMs, refuse, requireAbility, type Actor, type UnitView } from '#kit'
 import { operatingDayOf } from '#modules/core'
 import type { CheckOutInput, DeskLine, ReturnInput } from '../shared/desk'
 import { deskLines } from './desk-reading'
@@ -10,12 +10,12 @@ import { usableSql } from './promise'
 
 const MOVED = { code: 'inventory.loan.moved', reason: 'Someone else has just changed this loan.', remedy: 'Look at the loan again.' }
 
-function itemEvents(unit: UnitView, rows: { itemId: string, kind: string, condition?: string | null, faultId?: string | null }[], loanId: string, actorId: string | null): void {
+function itemEvents(unit: UnitView, rows: { itemId: string, kind: string, condition?: string | null, faultId?: string | null, reason?: string }[], loanId: string, actorId: string | null): void {
   if (!rows.length) return
   unit.add({
-    sql: `INSERT INTO inventory_item_events (id, item_id, kind, loan_id, fault_id, condition, actor, at)
-          SELECT json_extract(value, '$.id'), json_extract(value, '$.itemId'), json_extract(value, '$.kind'), ?, json_extract(value, '$.faultId'), json_extract(value, '$.condition'), ?, ? FROM json_each(?)`,
-    params: [loanId, actorId, nowMs(), JSON.stringify(rows.map(r => ({ id: newId('kev'), condition: null, faultId: null, ...r })))],
+    sql: `INSERT INTO inventory_item_events (id, item_id, kind, loan_id, fault_id, reason, condition, actor, at)
+          SELECT json_extract(value, '$.id'), json_extract(value, '$.itemId'), json_extract(value, '$.kind'), ?, json_extract(value, '$.faultId'), json_extract(value, '$.reason'), json_extract(value, '$.condition'), ?, ? FROM json_each(?)`,
+    params: [loanId, actorId, nowMs(), JSON.stringify(rows.map(r => ({ id: newId('kev'), condition: null, faultId: null, reason: null, ...r })))],
   })
 }
 
@@ -66,6 +66,16 @@ export async function checkOut(unit: UnitView, actor: Actor, loan: Loan, input: 
   return lines.length
 }
 
+/** B4: items a return takes out of use leave other modules' diaries, as a fault or a failed inspection does. */
+function withdraw(unit: UnitView, itemIds: string[], reason: 'out-of-service' | 'missing'): void {
+  for (const itemId of itemIds) unit.announce('inventory.item.withdrawn', { itemId, reason }, { record: ['inventory.item', itemId] })
+}
+
+/** The items a line's return can take out of use: its item and, for a container, what is in it, while still active. */
+async function activeOf(line: DeskLine): Promise<string[]> {
+  return (await all<{ id: string }>('SELECT id FROM inventory_items WHERE (id = ? OR container_id = ?) AND state = \'active\' ORDER BY id', line.itemId, line.itemId)).map(r => r.id)
+}
+
 /** L14: damage opens a fault from the return, taking the item out of service, in the same unit. */
 function openFault(unit: UnitView, loan: Loan, line: DeskLine, fault: { description: string, actorId: string | null }): string {
   const id = newId('kft')
@@ -107,24 +117,37 @@ function takeBack(unit: UnitView, line: DeskLine, r: Returned, by: string | null
   unit.add(sql`UPDATE inventory_items SET condition = ${r.condition}, updated_at = ${at} WHERE id = ${line.itemId} OR container_id = ${line.itemId}`)
 }
 
+type Event = Parameters<typeof itemEvents>[1][number]
+
+/** L13: a lost line; an individual item and its contents go missing and leave the diary (B4). */
+async function returnLost(unit: UnitView, line: DeskLine, at: number, actorId: string | null): Promise<Event[]> {
+  if (line.tracking === 'individual') withdraw(unit, await activeOf(line), 'missing')
+  markLost(unit, line, at, actorId)
+  return line.tracking === 'individual' ? [{ itemId: line.itemId, kind: 'marked-missing' }] : []
+}
+
+/** L13, L14: a line back in part or whole; damage opens a fault that takes an item in use out of service. */
+async function returnOne(unit: UnitView, loan: Loan, { line, r }: { line: DeskLine, r: Returned }, actorId: string | null): Promise<Event[]> {
+  takeBack(unit, line, r, actorId)
+  if (r.condition !== 'damaged') return [{ itemId: line.itemId, kind: 'returned', condition: r.condition }]
+  const active = (await activeOf(line)).includes(line.itemId)
+  const faultId = openFault(unit, loan, line, { description: r.fault!, actorId })
+  unit.add(sql`UPDATE inventory_loan_lines SET fault_id = ${faultId} WHERE id = ${line.id}`)
+  const events: Event[] = [{ itemId: line.itemId, kind: 'returned', condition: r.condition, faultId }, { itemId: line.itemId, kind: 'fault-reported', faultId }]
+  if (!active) return events
+  withdraw(unit, [line.itemId], 'out-of-service')
+  return [...events, { itemId: line.itemId, kind: 'out-of-service', faultId, reason: 'fault' }]
+}
+
 export async function returnLines(unit: UnitView, actorId: string | null, loan: Loan, input: ReturnInput): Promise<void> {
   if (loan.state !== 'out') refuse('inventory.loan.wrong-state', 'Only a loan that is out can come back.', { status: 409 })
   const all = await deskLines(loan.id, null)
   const lines = chosen(all, input.lines.map(l => l.lineId), ['out'])
   const at = nowMs()
-  const events: Parameters<typeof itemEvents>[1] = []
+  const events: Event[] = []
   for (const [i, line] of lines.entries()) {
     const r = input.lines[i]!
-    if (r.lost) {
-      markLost(unit, line, at, actorId)
-      if (line.tracking === 'individual') events.push({ itemId: line.itemId, kind: 'marked-missing' })
-      continue
-    }
-    takeBack(unit, line, r, actorId)
-    const faultId = r.condition === 'damaged' ? openFault(unit, loan, line, { description: r.fault!, actorId }) : null
-    if (faultId) unit.add(sql`UPDATE inventory_loan_lines SET fault_id = ${faultId} WHERE id = ${line.id}`)
-    events.push({ itemId: line.itemId, kind: 'returned', condition: r.condition, faultId })
-    if (faultId) events.push({ itemId: line.itemId, kind: 'fault-reported', faultId })
+    events.push(...(r.lost ? await returnLost(unit, line, at, actorId) : await returnOne(unit, loan, { line, r }, actorId)))
   }
   itemEvents(unit, events, loan.id, actorId)
   // L15: the loan is Returned by the unit that clears its last promised or out line.

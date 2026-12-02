@@ -133,6 +133,26 @@ describe('done (INV-39; D3, D4)', () => {
     expect(await itemOf(chairs)).toMatchObject({ state: 'disposed', quantity: 0 })
   })
 
+  it('lets part of counted stock go while some is lent, only if what is left covers the most held at once (lane B\'s review, I3)', async () => {
+    const s = await shelf()
+    const chairs = await item(s, { quantity: 10 })
+    const first = await request(s, 3, 5, [{ itemId: chairs, quantity: 4 }])
+    const second = await request(s, 4, 6, [{ itemId: chairs, quantity: 4 }])
+    const out = await request(s, 10, 12, [{ itemId: chairs, quantity: 1 }])
+    await rows('UPDATE inventory_loan_lines SET state = \'promised\' WHERE loan_id IN (?, ?)', first.id, second.id)
+    await rows('UPDATE inventory_loan_lines SET state = \'out\' WHERE loan_id = ?', out.id)
+    const three = ok(await propose(chairs, { quantity: 3, method: 'recycled' })).disposalId
+    ok(await decide(three, 'approved'))
+    const refused = await done(three)
+    expect(code(refused)).toBe('inventory.item.below-held')
+    expect(refused.body.detail?.loanIds ?? refused.body.data?.detail?.loanIds).toBe([first.id, second.id].sort().join(','))
+    await rows('UPDATE inventory_disposals SET state = \'declined\' WHERE id = ?', three)
+    const two = ok(await propose(chairs, { quantity: 2, method: 'recycled' })).disposalId
+    ok(await decide(two, 'approved'))
+    ok(await done(two))
+    expect(await itemOf(chairs)).toMatchObject({ state: 'active', quantity: 8 })
+  })
+
   it('refuses while the item is out on a loan', async () => {
     const s = await shelf()
     const lamp = await item(s)
