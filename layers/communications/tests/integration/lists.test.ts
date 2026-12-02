@@ -10,6 +10,7 @@ import listsPost from '../../server/api/communications/lists/index.post'
 import listGet from '../../server/api/communications/lists/[id].get'
 import listPatch from '../../server/api/communications/lists/[id].patch'
 import listArchive from '../../server/api/communications/lists/[id]/archive.post'
+import listUnarchive from '../../server/api/communications/lists/[id]/unarchive.post'
 import wordingPost from '../../server/api/communications/lists/[id]/wordings.post'
 import settle from '../../server/contributions/core.merge-handler/settle'
 import { audienceSource } from '../../server/services'
@@ -21,6 +22,7 @@ const handle = server({
   'GET /api/communications/lists/:id': listGet,
   'PATCH /api/communications/lists/:id': listPatch,
   'POST /api/communications/lists/:id/archive': listArchive,
+  'POST /api/communications/lists/:id/unarchive': listUnarchive,
   'POST /api/communications/lists/:id/wordings': wordingPost,
 })
 const staff = owner(['communications.list.manage', 'communications.subscriber.manage'])
@@ -98,6 +100,17 @@ describe('lists and wordings (COM-01, COM-02)', () => {
     expect((await req('POST', `/api/communications/lists/${id}/archive`)).status).toBe(200)
     expect((await req('POST', `/api/communications/lists/${id}/archive`)).body.code).toBe('communications.list.not-active')
     expect(await code(join({ listId: id, subject: { accountId: await account('Ben Late') }, source: 'account' }))).toBe('communications.list.not-active')
+  })
+
+  it('unarchives an archived list once, so people can join it again (COM-01)', async () => {
+    const id = await list()
+    expect((await req('POST', `/api/communications/lists/${id}/unarchive`)).body.code).toBe('communications.list.not-archived')
+    expect((await req('POST', `/api/communications/lists/${id}/archive`)).status).toBe(200)
+    expect((await req('POST', `/api/communications/lists/${id}/unarchive`)).status).toBe(200)
+    expect((await req('POST', `/api/communications/lists/${id}/unarchive`)).body.code).toBe('communications.list.not-archived')
+    expect(((await req('GET', `/api/communications/lists/${id}`)).body.list as { state: string }).state).toBe('active')
+    expect(await rows('SELECT action FROM core_audit WHERE record_type = \'communications.list\' AND record_id = ? AND action = \'state\' ORDER BY rowid', id)).toHaveLength(2)
+    await join({ listId: id, subject: { accountId: await account('Cleo Back') }, source: 'account' })
   })
 })
 
