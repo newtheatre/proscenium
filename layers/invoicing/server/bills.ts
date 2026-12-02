@@ -4,7 +4,7 @@
 // gross. An approver may send it back with a note instead.
 import { and, count, eq, sql } from 'drizzle-orm'
 import { can, first, isEnabled, moneyInWords, newId, nowMs, refuse, useDb, useSetting, type Actor, type ListRead, type UnitView } from '#kit'
-import { accountScopeSql, inAccountScope } from '#kit/accounts'
+import { inAccountScope } from '#kit/accounts'
 import { attachFile, holdersOf, notify } from '#modules/core'
 import { listTaxCodes, postEntries, type EntryInput } from '#modules/finance'
 import { billFields, type BillInput } from '../shared/invoices'
