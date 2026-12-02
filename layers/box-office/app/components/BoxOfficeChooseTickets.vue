@@ -299,21 +299,30 @@ onBeforeUnmount(() => clearInterval(timer))
 const heldLeft = computed(() => held.value ? Math.max(0, Math.floor((held.value.expiresAt - now.value) / 1000)) : 0)
 const heldClock = computed(() => `${Math.floor(heldLeft.value / 60)}:${String(heldLeft.value % 60).padStart(2, '0')}`)
 
+// Changing tickets: the basket held next takes the old one's place and its time, and the server lets it go (BO-11).
+function changingFrom(before: ReturnType<typeof recallBasket>): { orderId: string, token: string } | null {
+  return (props.changing || route.query.change) && before ? { orderId: before.orderId, token: before.token } : null
+}
+// Another basket left from earlier is let go once new tickets are held.
+function letGoEarlier(before: ReturnType<typeof recallBasket>, held: string) {
+  if (before && before.orderId !== held)
+    void $api(`/api/box-office/baskets/${encodeURIComponent(before.orderId)}/release`, { method: 'POST', body: {}, headers: { 'x-basket-token': before.token } }).catch(() => undefined)
+}
+
 async function hold() {
   pressed.value = true
   if (!ready.value) return
   refusal.value = null
   busy.value = true
+  const before = recallBasket()
+  const replaces = changingFrom(before)
   try {
     const basket = await $api<{ orderId: string, token: string, expiresAt: number }>('/api/box-office/baskets', {
       method: 'POST',
-      body: { performanceId: performanceId.value, lines: asked.value.lines.filter(c => c.quantity > 0).map(c => ({ bandId: c.band.bandId, ticketTypeId: c.type.ticketTypeId, quantity: c.quantity, ...(takesReferences(c.type) && c.quantity > firstTyped(c.type) ? { references: referencesOf(c.band.bandId, c.type.ticketTypeId, c.quantity) } : {}) })), promoCode: promo.value?.code, ...(passes.value.length ? { passes: passes.value.map(p => ({ code: p.code, ...(p.wheelchair ? { wheelchair: true } : {}) })) } : {}), ...(buying.value.length || asked.value.buys.length ? { buy: [...buying.value.map(b => ({ passTypeId: b.passTypeId, passPriceId: b.passPriceId, ...(b.wheelchair ? { wheelchair: true } : {}) })), ...asked.value.buys] } : {}), ...(covered.value.length && asked.value.buys.length ? { cover: covered.value } : {}) },
+      body: { performanceId: performanceId.value, lines: asked.value.lines.filter(c => c.quantity > 0).map(c => ({ bandId: c.band.bandId, ticketTypeId: c.type.ticketTypeId, quantity: c.quantity, ...(takesReferences(c.type) && c.quantity > firstTyped(c.type) ? { references: referencesOf(c.band.bandId, c.type.ticketTypeId, c.quantity) } : {}) })), promoCode: promo.value?.code, ...(passes.value.length ? { passes: passes.value.map(p => ({ code: p.code, ...(p.wheelchair ? { wheelchair: true } : {}) })) } : {}), ...(buying.value.length || asked.value.buys.length ? { buy: [...buying.value.map(b => ({ passTypeId: b.passTypeId, passPriceId: b.passPriceId, ...(b.wheelchair ? { wheelchair: true } : {}) })), ...asked.value.buys] } : {}), ...(covered.value.length && asked.value.buys.length ? { cover: covered.value } : {}), ...(replaces ? { replaces } : {}) },
       headers: challenge.value ? { 'cf-turnstile-response': challenge.value } : {},
     })
-    // Changing tickets: the new ones are held, so the old basket is let go.
-    const before = recallBasket()
-    if (before && before.orderId !== basket.orderId)
-      void $api(`/api/box-office/baskets/${encodeURIComponent(before.orderId)}/release`, { method: 'POST', body: {}, headers: { 'x-basket-token': before.token } }).catch(() => undefined)
+    if (!replaces) letGoEarlier(before, basket.orderId)
     rememberBasket({ orderId: basket.orderId, token: basket.token, back: here.value, choices: chosen.value.map(c => ({ bandId: c.band.bandId, ticketTypeId: c.type.ticketTypeId, quantity: c.quantity })), promoCode: promo.value?.code, passes: passes.value, buying: buying.value, swaps: swaps.value })
     if (props.drawer) emit('held')
     else await navigateTo('/book/basket')

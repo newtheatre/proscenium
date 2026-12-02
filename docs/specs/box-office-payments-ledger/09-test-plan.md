@@ -2,7 +2,7 @@
 
 ## How to read this part
 
-Named cases, filed under the tier that runs them, as Foundations asks. A **never-regress** case guards a promise the theatre makes to its audience or its treasurer; it may not be skipped, weakened or deleted without a decision record. Each names the story it proves. There are 97 never-regress cases in the eleven tables below.
+Named cases, filed under the tier that runs them, as Foundations asks. A **never-regress** case guards a promise the theatre makes to its audience or its treasurer; it may not be skipped, weakened or deleted without a decision record. Each names the story it proves. There are 98 never-regress cases in the eleven tables below.
 
 | Tier | Runs on | Used here for |
 | --- | --- | --- |
@@ -160,6 +160,7 @@ Tested with a stand-in requirement source, so the cases do not wait for the Memb
 
 | Name | Proves | Case |
 | --- | --- | --- |
+| `change-keeps-the-hold` | BO-11 | Change tickets sends the basket it replaces: the new basket keeps the old one's expiry and extension, the old one is let go in the same batch, and a buyer holding the last seats can change their type (`release.test.ts`) |
 | `hold-extends-once-only` | BO-24 | An extension moves the hold's and every claim's expiry in one batch; a second request is refused; with `box-office.baskets.extend-by` at zero none is given |
 | `self-cancel-respects-the-cut-off` | BO-22 | With the setting on, a buyer cancels before the cut-off and is refunded less the stated fee; after it, and with the setting off, the request is refused |
 | `buyer-exchange-charges-the-stated-fee` | BO-55 | A buyer's exchange collects the price difference and the stated fee, or refunds the difference less the fee, and keeps the original seats if the new ones cannot be had |
@@ -199,6 +200,7 @@ Tested with a stand-in requirement source, so the cases do not wait for the Memb
 - Waiting list: offer, accept, lapse, next offer, stop before curtain.
 - Complimentary tickets: request, approve within cap, refuse over cap, issue.
 - Sessions: one open per person; close blocked by a pending attempt; variance posting.
+- Importing from another system: a file of many passes is issued in full, each pass in a unit of its own, and a pass refused as it is written is reported alone; the same file again issues nothing.
 
 ### End to end
 
