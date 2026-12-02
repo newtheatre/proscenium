@@ -62,6 +62,7 @@ Named cases, filed under the tier that runs them, as Foundations asks. A **never
 | `refund-goes-back-the-way-it-came` | BO-50 | A card payment cannot be refunded as cash |
 | `cancel-is-all-or-nothing` | BO-50 | Cancelling releases claims, voids tickets, updates the total, writes the cancellation and requests the refund in one batch; a failure leaves all as it was |
 | `bulk-cancel-survives-one-failure` | BO-52 | 50 orders, the provider refuses one refund: 49 complete, 1 is listed, rerunning touches only that 1 |
+| `payment-in-flight-on-cancel-refunded` | BO-52 | A card payment open online, and a reservation's payment open at the till, succeed after the performance is cancelled: neither booking is confirmed, no ticket is valid, the money is refunded in full, and the reservation is cancelled and its holder told (`change.test.ts`) |
 | `exchange-never-loses-seats` | BO-54 | The target performance sells out mid-exchange: the buyer keeps the original seats |
 
 ### The ledger (integration)
