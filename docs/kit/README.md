@@ -827,6 +827,9 @@ from `#kit` ("£12.50"), or `moneyFormatter(currency?)` for a loop of figures. B
 `core.locale.language`, take the theatre's currency when none is given and use that currency's own
 minor digits; never write `Intl.NumberFormat` over `/ 100` by hand. `dayInLanguage(date)` writes a local date the same way ("14 March 2027"). `SECOND` from `#kit` turns a
 duration setting, held in seconds, into milliseconds.
+`addDays(date, n)` and `addMonths(date, n)` from `#kit/clock` move a local `YYYY-MM-DD` date by
+calendar days or months, either way, beside `previousDate`; never add `86_400_000` to an instant to
+reach the next day.
 
 ## The interface
 
