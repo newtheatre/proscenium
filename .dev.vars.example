@@ -2,3 +2,4 @@
 # description in package.json. Generate each value with `openssl rand -hex 32`.
 CORE_ENCRYPTION_KEY=
 CORE_SESSION_KEY=
+CORE_SETUP_CODE=

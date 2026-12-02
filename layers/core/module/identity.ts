@@ -232,11 +232,12 @@ export const identityTasks = {
   'core.module-defaults': task({ every: '1h' }),
 }
 
-// CORE_SESSION_KEY protects every session, and CORE_OWNER_RECOVERY is for when no Owner can sign
-// in to the app at all, so both stay Worker secrets.
+// CORE_SESSION_KEY protects every session, CORE_OWNER_RECOVERY is for when no Owner can sign in to
+// the app at all, and CORE_SETUP_CODE proves who deployed before any site exists: all Worker secrets.
 export const identitySecrets = {
   CORE_SESSION_KEY: secret({ needed: 'always' }),
   CORE_OWNER_RECOVERY: secret({ needed: 'optional' }),
+  CORE_SETUP_CODE: secret({ needed: 'when-used' }),
 }
 
 // Keys typed on Admin > Sign-in (Matt, 17 November), never read from the Worker: Google's client
