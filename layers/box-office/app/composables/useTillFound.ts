@@ -1,0 +1,146 @@
+// A booking found at the till by what the buyer shows (R-3, R-4, R-5, BO-30): changed to who came,
+// split so one of a group pays now, confirmed when nothing is left to pay. Shared by injection.
+import type { InjectionKey, Ref } from 'vue'
+import type { TillPass } from '../components/BoxOfficeTillPasses.vue'
+import { typesInSeveralSections } from '../../shared/sections'
+import { keyOf, type DeskPerformance } from './useTillCounter'
+import type { TillRefusal } from './useTillPasses'
+
+export interface OrderLine { id: string, performanceId: string, bandId: string, ticketTypeId: string, ticketType: string, amountMinor: number, admittedAt: number | null, free?: 'comp' | 'pass' | null }
+export interface FoundOrder { orderId: string, reference: string, state: 'reserved' | 'awaiting_payment' | 'confirmed' | 'cancelled' | 'expired', released: boolean, currency: string, totalMinor: number, amountDueMinor: number, intentId: string | null, buyer: string | null, accountId?: string | null, scannedLineId?: string | null, performance: { title: string, startsAt: number } | null, lines: OrderLine[] }
+
+export const COMP = 'complimentary'
+
+interface Options {
+  refusal: Ref<TillRefusal | null>
+  performances: Ref<DeskPerformance[]>
+  admit: Ref<boolean>
+  /** No booking by what was typed: it may be a pass, whose entry joins the walk-up sale. */
+  pass: { look: (text: string) => Promise<TillPass | null>, found: (pass: TillPass) => void }
+  /** Each search puts away what the last free booking said. */
+  onSearch: () => void
+  /** The site's money, awaited by the panel (Finance's useMoney). */
+  money: (minor: number, currency?: string) => string
+}
+
+/** Splitting: one of a group pays for their own tickets now, and the rest stay reserved. */
+function useTillSplit(order: Ref<FoundOrder | null>, act: (fn: () => Promise<unknown>, again?: boolean) => Promise<void>, find: (text: string) => Promise<void>) {
+  const { $api } = useNuxtApp()
+  const splitting = ref(false)
+  const picked = ref<string[]>([])
+  const rest = ref<{ reference: string, amountMinor: number, currency: string } | null>(null)
+  function togglePicked(lineId: string, on: boolean | 'indeterminate') {
+    picked.value = on === true ? [...picked.value, lineId] : picked.value.filter(id => id !== lineId)
+  }
+  function stopSplitting() {
+    splitting.value = false
+    picked.value = []
+  }
+  async function split() {
+    const from = order.value
+    if (!from || !picked.value.length) return
+    await act(async () => {
+      const made = await $api<{ reference: string, remainingMinor: number }>(`/api/box-office/orders/${from.orderId}/split` as string, { method: 'POST', body: { lineIds: picked.value } })
+      rest.value = { reference: from.reference, amountMinor: made.remainingMinor, currency: from.currency }
+      stopSplitting()
+      await find(made.reference)
+    }, false)
+  }
+  return { splitting, picked, rest, togglePicked, stopSplitting, split }
+}
+
+export function useTillFound(o: Options) {
+  const { t } = useT()
+  const { $api } = useNuxtApp()
+  const { money } = o
+  const { dateTime } = useDates()
+  const { toRefusal } = useRefusal()
+  const query = ref('')
+  const order = ref<FoundOrder | null>(null)
+  // Several bookings found under one name: the seller picks the right one.
+  const matches = ref<FoundOrder[]>([])
+  const searched = ref(false)
+  const busy = ref(false)
+  const about = (f: FoundOrder) => [f.buyer, f.performance ? `${f.performance.title}, ${dateTime(f.performance.startsAt)}` : null].filter(Boolean).join(' · ')
+  const rows = computed(() => o.performances.value.find(p => p.performanceId === order.value?.lines[0]?.performanceId)?.rows ?? [])
+
+  async function find(text = query.value) {
+    if (!text.trim()) return
+    await act(async () => {
+      const found = await $api<{ orders: FoundOrder[] }>('/api/box-office/desk/orders', { query: { q: text } })
+      o.onSearch()
+      const pass = found.orders.length ? null : await o.pass.look(text)
+      if (pass) {
+        clear()
+        o.pass.found(pass)
+        return
+      }
+      matches.value = found.orders.length > 1 ? found.orders : []
+      order.value = found.orders.length === 1 ? found.orders[0]! : null
+      searched.value = true
+    }, false)
+  }
+  /** One change to the booking found, which is then found again to show what it is now. */
+  async function act(fn: () => Promise<unknown>, again = true) {
+    const reference = order.value?.reference
+    busy.value = true
+    o.refusal.value = null
+    try {
+      await fn()
+      if (again && reference) await find(reference)
+    }
+    catch (e) {
+      o.refusal.value = toRefusal(e)
+    }
+    finally {
+      busy.value = false
+    }
+  }
+  const post = (path: string, body: Record<string, unknown> = {}) => act(() => $api(`/api/box-office/orders/${order.value!.orderId}/${path}` as string, { method: 'POST', body }))
+  const amend = (body: Record<string, unknown>) => post('amend', body)
+  // A reservation released unpaid, whose buyer has come after all: reserved again if seats are free.
+  const reinstate = () => post('reinstate')
+  // A reservation left with nothing to pay is confirmed here: the till's ways to pay need an amount.
+  const confirmFree = () => post('confirm-free', { admit: o.admit.value })
+  // A payment started elsewhere and never finished: cancelling it puts the reservation back, to pay here.
+  const cancelPending = () => act(() => $api(`/api/payments/intents/${order.value!.intentId}/cancel` as string, { method: 'POST', body: {} }))
+
+  // The price shows under each choice in the list; the box shows the name, with the line's price beside it.
+  const typesFor = (line: OrderLine) => [
+    ...rows.value.filter(r => r.bandId === line.bandId).map(r => ({ value: r.ticketTypeId, label: r.ticketType, description: money(r.amountMinor) })),
+    { value: COMP, label: t('box-office.screens.panel.comp.option'), description: money(0) },
+  ]
+  // A swap to Complimentary asks why, as every comp does, then makes that ticket free on the same seat.
+  const compLine = ref<OrderLine | null>(null)
+  function retype(line: OrderLine, value: string) {
+    if (value === COMP) compLine.value = line
+    else void amend({ retype: [{ lineId: line.id, ticketTypeId: value }] })
+  }
+  const sections = computed(() => typesInSeveralSections(rows.value))
+  const addChoices = computed(() => rows.value.map(r => ({ value: keyOf(r), label: !sections.value.has(r.ticketTypeId)
+    ? t('box-office.screens.panel.row-whole', { type: r.ticketType, price: money(r.amountMinor) })
+    : t('box-office.screens.panel.row', { band: r.band, type: r.ticketType, price: money(r.amountMinor) }) })))
+  const adding = ref<string | undefined>(undefined)
+  function addTicket() {
+    const row = rows.value.find(r => keyOf(r) === adding.value)
+    if (row) void amend({ add: [{ bandId: row.bandId, ticketTypeId: row.ticketTypeId, quantity: 1 }] })
+  }
+
+  const splitter = useTillSplit(order, act, find)
+  const { rest, stopSplitting } = splitter
+
+  function clear() {
+    stopSplitting()
+    rest.value = null
+    order.value = null
+    matches.value = []
+    searched.value = false
+    query.value = ''
+  }
+
+  return { query, order, matches, searched, busy, rows, about, find, amend, reinstate, confirmFree, cancelPending, typesFor, compLine, retype, addChoices, adding, addTicket, ...splitter, clear }
+}
+
+export type TillFound = ReturnType<typeof useTillFound>
+export const TILL_FOUND: InjectionKey<TillFound> = Symbol('box-office.till-found')
+export const useFound = (): TillFound => inject(TILL_FOUND)!
