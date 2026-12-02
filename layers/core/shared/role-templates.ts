@@ -57,7 +57,7 @@ export const ROLE_TEMPLATES: RoleTemplate[] = [
       'reports.report.view', 'reports.run.export',
       'budgets.budget.view', 'budgets.budget.manage', 'budgets.budget.approve', 'budgets.budget.hold', 'budgets.category.manage', 'budgets.settings.manage', 'budgets.claim.approve-any', 'budgets.claim.pay',
       'invoicing.export.manage', 'invoicing.settings.manage', 'invoicing.invoice.issue', 'invoicing.payment.record', 'invoicing.invoice.credit', 'invoicing.vat.claim',
-      'fundraising.donation.view', 'fundraising.donation.record', 'fundraising.declaration.view', 'fundraising.declaration.manage', 'fundraising.claim.submit', 'fundraising.fund.manage', 'fundraising.campaign.manage', 'fundraising.settings.manage',
+      'fundraising.donation.view', 'fundraising.donation.record', 'fundraising.donation.export', 'fundraising.declaration.view', 'fundraising.declaration.manage', 'fundraising.claim.submit', 'fundraising.fund.manage', 'fundraising.campaign.manage', 'fundraising.settings.manage',
       'invoicing.bill.log', 'invoicing.bill.approve',
     ],
   },

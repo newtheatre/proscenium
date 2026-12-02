@@ -208,8 +208,9 @@ describe('giving to a campaign (D4, K1, K2, K3)', () => {
   it('keeps the fund once a gift is received, and lists the campaign\'s gifts in the console', async () => {
     const moved = await req('PATCH', `/api/fundraising/campaigns/${campaignId}`, { ...fields(), fundId: general, offsetMinor: 1000, offsetNote: 'Raffle at the summer party' })
     expect(moved.body.code).toBe('fundraising.campaign.fund-fixed')
-    const list = await req('GET', `/api/fundraising/donations?campaignId=${campaignId}`)
-    expect(list.body.donations).toHaveLength(4)
+    const list = await req('GET', `/api/fundraising/donations?campaign=${campaignId}&size=100`)
+    expect(list.body).toMatchObject({ total: 4 })
+    expect(list.body.rows).toHaveLength(4)
     const all = await req('GET', '/api/fundraising/campaigns')
     expect(all.body.campaigns[0]).toMatchObject({ slug: 'mend-the-roof', state: 'open', raisedMinor: 53500, targetMinor: 50000 })
   })
