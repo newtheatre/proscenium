@@ -91,6 +91,8 @@ export default defineModule({
       { id: 'communications.production-messages', record: 'core.production', ability: 'communications.campaign.read', component: 'CommunicationsProductionMessagesTab', order: 70 },
       { id: 'communications.performance-messages', record: 'core.performance', ability: 'communications.campaign.read', component: 'CommunicationsPerformanceMessagesTab', order: 70 },
     ],
+    // Setting up Communications (part 5): a mailing list and its consent wording, not required.
+    'core.setup-step': [{ id: 'communications.mailing-list', file: 'mailing-list' }],
     'core.quick-action': [{ id: 'communications.new-notice', to: '/console/communications/notices?new=1', icon: 'i-lucide-megaphone', ability: 'communications.notice.send', keywords: 'communications.quick-actions.new-notice.keywords', order: 40 }],
     // Notices scheduled or going out, on the console home of whoever may read them.
     'core.home-card': [{ id: 'communications.going-out', home: 'console', ability: 'communications.campaign.read', component: 'CommunicationsGoingOutCard', urgency: 'info', count: 'communications.going-out' }],

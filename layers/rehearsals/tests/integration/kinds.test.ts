@@ -2,9 +2,10 @@
 // theatre may change, and a call made afterwards books for the new one.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { newId, setClock } from '#kit'
-import { call, person, rows, server } from '../../../../tests/integration/helpers'
+import { call, inContext, person, rows, server } from '../../../../tests/integration/helpers'
 import listKinds from '../../server/api/rehearsals/kinds/index.get'
 import setKind from '../../server/api/rehearsals/kinds/[id].put'
+import callKindsStep from '../../server/contributions/core.setup-step/call-kinds'
 import { at, code, kind, manager, ok, production, ready, req, room } from './stage'
 
 const app = server({ 'GET /api/rehearsals/kinds': listKinds, 'PUT /api/rehearsals/kinds/:id': setKind })
@@ -42,5 +43,15 @@ describe('call kinds and their rooms (RH-06)', () => {
     const music = await kind('music')
     expect(code(await k('PUT', `/${music}`, { purposeSlug: 'jousting' }))).toBe('rehearsals.room')
     expect((await k('PUT', `/${newId('trm')}`, { purposeSlug: 'technical' })).status).toBe(404)
+  })
+})
+
+describe('the setup step (Rehearsals part 5)', () => {
+  it('is done while every call kind in use books for a purpose Spaces has in use', async () => {
+    const odd = await kind('fitting')
+    expect(await inContext(() => callKindsStep.done())).toBe(true)
+    await rows('INSERT INTO rehearsals_kind_purposes (term_id, purpose_slug, updated_at) VALUES (?, \'no-such-purpose\', 0)', odd)
+    expect(await inContext(() => callKindsStep.done())).toBe(false)
+    await rows('DELETE FROM rehearsals_kind_purposes WHERE term_id = ?', odd)
   })
 })

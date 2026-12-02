@@ -94,7 +94,7 @@ S6 columns: name, side, join mode, basis, subscribers, pending, last mailing. S7
 | Subscribers | S8 |
 | Activity | The audit entries for the list |
 
-Side and basis cannot be edited after the first subscriber. Archiving a list asks for confirmation and says what stops: sign-up, checkout offer, new mailings.
+Side and basis cannot be edited after the first subscriber. Archiving a list asks for confirmation and says what stops: sign-up, checkout offer, new mailings. Its toast offers Undo, and an archived list can be unarchived from its page.
 
 ### S8 Subscribers
 
