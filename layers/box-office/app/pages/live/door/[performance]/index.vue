@@ -308,30 +308,10 @@ async function submitQuery() {
   await scan(code)
 }
 
-// Release unpaid no-shows (Matt, 2026-11-18), from the door itself: the seats of every reservation
-// still unpaid go to people waiting. Undo seats them again where the seats are still free.
-const { confirm } = useConfirm()
-const { offer } = useUndo()
-async function releaseUnpaid() {
-  if (!await confirm({ verb: t('box-office.door.release.verb'), thing: t('box-office.door.release.thing'), consequence: t('box-office.door.release.consequence'), button: t('box-office.door.release.button') })) return
-  try {
-    const { released } = await $api<{ released: string[] }>(`${base.value}/door/release-unpaid`, { method: 'POST', body: {} })
-    await refresh()
-    if (found.value) await search()
-    if (!released.length) {
-      toast.add({ title: t('box-office.door.release.none'), color: 'neutral' })
-      return
-    }
-    offer(t('box-office.door.release.done', { count: released.length }), async () => {
-      for (const orderId of released) await $api(`/api/box-office/orders/${encodeURIComponent(orderId)}/reinstate`, { method: 'POST', body: {} })
-      await refresh()
-    })
-  }
-  catch (e) {
-    const refusal = toRefusal(e)
-    toast.add({ title: refusal.reason, description: refusal.remedy, color: 'error' })
-  }
-}
+const { releaseUnpaid } = useReleaseUnpaid(() => `${base.value}/door`, async () => {
+  await refresh()
+  if (found.value) await search()
+})
 
 // Let in by name, a ticket whose requirement is not met is left out and offered Admit anyway, as for a scan (ruling 6).
 function notMetShown(notMet: NotMet[], admitted: number, who: string): Shown {
