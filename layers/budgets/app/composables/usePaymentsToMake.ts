@@ -9,7 +9,7 @@ interface Payee { held: boolean, initial: string | null, lastDigits: string | nu
 
 export async function usePaymentsToMake() {
   const { $api } = useNuxtApp()
-  const request = await useAPI<{ claims: ClaimToPay[], routes: PayRoute[] }>('/api/budgets/to-pay', { key: 'budgets:to-pay' })
+  const request = await useAPI<{ claims: ClaimToPay[], routes: PayRoute[], paymentsOn: boolean }>('/api/budgets/to-pay', { key: 'budgets:to-pay' })
   const groups = computed<PayGroup[]>(() => {
     const out = new Map<string, PayGroup>()
     for (const c of request.data.value?.claims ?? []) {
@@ -25,6 +25,7 @@ export async function usePaymentsToMake() {
   // Masked bank details for the claims paid by transfer; unknown while Payments does not answer.
   const payees = ref<Record<string, Payee | null>>({})
   watch(() => request.data.value?.claims, async (claims) => {
+    if (!request.data.value?.paymentsOn) return
     const records = (claims ?? []).filter(c => c.payRoute === 'bank-transfer').map(c => c.id)
     if (!records.length) return
     try {

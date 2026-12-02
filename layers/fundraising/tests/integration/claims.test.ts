@@ -209,6 +209,17 @@ describe('the claim deadline (FR-29, C6)', () => {
     expect(near.sentence).toBe('One gift with Gift Aid must be claimed by 31 July 2027, or HMRC will not pay it.')
   })
 
+  it('leaves a gift past its deadline out of a claim, and the weekly task marks it too late (G1)', async () => {
+    const late = await gift(5000, '2022-03-01', ada)
+    const [open] = await rows<{ id: string }>("SELECT id FROM fundraising_claims WHERE state = 'draft'")
+    expect((await step(open!.id, 'refresh')).status).toBe(200)
+    const gathered = (await req('GET', `/api/fundraising/claims/${open!.id}`)).body.schedule.rows.map((r: { donationId: string }) => r.donationId)
+    expect(gathered).not.toContain(late)
+    expect((await inContext(() => deadlineCheck.check())).sentence).toBe('One gift with Gift Aid must be claimed by 31 July 2027, or HMRC will not pay it.')
+    await commit(unit => deadlineTask(unit))
+    expect(await rows('SELECT gift_aid, gift_aid_reason FROM fundraising_donations WHERE id = ?', late)).toEqual([{ gift_aid: 'ineligible', gift_aid_reason: 'too-late' }])
+  })
+
   it('emails those who prepare claims once a week while a gift is near its deadline', async () => {
     const holder = await preparer()
     setAccessProvider({ ...testAccess, grants: async actor => (actor.accountId === holder ? [{ ability: 'fundraising.claim.prepare', via: 'role' }] : actor.grants ?? []) as never })

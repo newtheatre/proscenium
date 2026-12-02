@@ -109,7 +109,7 @@ A donation's money record lives in Payments and Finance; this row is what a char
 
 ## Gift Aid declarations
 
-**`fundraising_declarations`**: id prefix `gdc`; realm audience; subject `account_id`, or `contact_email` where there is no account, unlinked rows for staff (`unlinked: 'staff'`: staff find them by search); retention `fundraising.retention.gift-aid`, counted from the last claimed donation it covers (rule E2); append-only.
+**`fundraising_declarations`**: id prefix `gdc`; realm audience; subject `account_id`, or `contact_email` where there is no account, unlinked rows for staff (`unlinked: 'staff'`: staff find them by search); retention `fundraising.retention.gift-aid`, counted from the end of the accounting year of the last claimed donation it covers, or from its ending where it covered none; swept once ended (rule E2, ruling 13); append-only.
 
 | Column | Type | Constraints | Class | On erasure | Notes |
 | --- | --- | --- | --- | --- | --- |
