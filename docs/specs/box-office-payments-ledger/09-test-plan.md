@@ -152,6 +152,7 @@ Tested with a stand-in requirement source, so the cases do not wait for the Memb
 | `unavailable-at-sale-withholds-the-type` | BO-20 | With the source switched off, a ticket type that carries its requirement is not sold to anyone and the on-sale checklist says why |
 | `holder-limit-holds-under-concurrency` | BO-20 | Parallel baskets for one holder cannot take more live tickets of the type than `max_per_holder` for a performance |
 | `one-membership-one-ticket-whichever-route` | BO-20 | A holder met by account in one basket and by typed reference in another is counted once |
+| `exchange-keeps-the-holder` | BO-20, BO-54 | A member ticket exchanged to another night keeps its requirement, holder and evidence, so the door checks it again and it counts towards the holder's limit there |
 | `by-reference-ticket-always-rechecked` | BO-45 | A ticket met by evidence is checked again at the scan even when the ticket type has `recheck_at_entry` off |
 | `not-met-at-entry-does-not-admit` | BO-45 | A scan answered not met stores `requirement_not_met`, admits nobody and shows the source's words |
 | `unavailable-at-entry-admits-and-reports` | BO-45 | With the source unreachable or the device offline, the ticket is admitted and listed on the night report as unchecked |
