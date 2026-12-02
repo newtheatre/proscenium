@@ -16,7 +16,7 @@ const props = defineProps<{
 }>()
 const { t } = useT()
 const planner = await usePlanner(() => props.productionId, () => props.kinds, () => props.canManage)
-const { data, status, error, refresh, days, heading, step, items, drafts, open, editing, newDay, startNew, close, show } = planner
+const { data, status, error, refresh, days, heading, step, thisWeek, inWeek, items, drafts, open, editing, newDay, startNew, close, show } = planner
 const { move } = useMoveCall({ calls: () => data.value?.calls ?? [], moved: () => refresh() })
 const away = useAwayStrip(() => props.productionId, () => days.value[0]!)
 const roomUses = useRoomUses(() => props.productionId, () => days.value[0]!)
@@ -44,14 +44,23 @@ function onDay(day: string) {
         :label="t('rehearsals.planner.previous')"
         @click="step(-1)"
       />
-      <h3 class="text-sm font-semibold">
-        {{ heading }}
-      </h3>
+      <UButton
+        :label="t('rehearsals.planner.this-week')"
+        color="neutral"
+        variant="outline"
+        @click="thisWeek()"
+      />
       <IconButton
         icon="i-lucide-chevron-right"
         :label="t('rehearsals.planner.next')"
         @click="step(1)"
       />
+      <h3
+        class="text-sm font-semibold"
+        aria-live="polite"
+      >
+        {{ heading }}
+      </h3>
       <div
         v-if="canManage"
         class="ms-auto flex flex-wrap gap-2"
@@ -69,7 +78,7 @@ function onDay(day: string) {
           icon="i-lucide-copy"
           :label="t('rehearsals.planner.copy-week')"
           :loading="copying.busy.value"
-          @click="copying.copy(days[0]!)"
+          @click="copying.copy(days[0]!, inWeek)"
         />
         <UButton
           icon="i-lucide-send"

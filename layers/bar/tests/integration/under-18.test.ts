@@ -1,9 +1,10 @@
 // Under 18s at the bar (BAR-61, BAR-62; T-I37): drinks that need an age check never go on the staff
 // tab of a holder under 18, and the till tells a seller under 18 that such a sale needs approval.
 import { env } from 'cloudflare:test'
-import { beforeAll, describe, expect, it } from 'vitest'
-import { changeSetting, createUnit, newId, setClock, type Actor } from '#kit'
-import { call, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { changeSetting, createUnit, newId, setAccessProvider, setClock, type Actor } from '#kit'
+import { call, inContext, person, rows, server, setModule, testAccess } from '../../../../tests/integration/helpers'
+import { kitGrantsOf } from '../../../core/server/identity/grants'
 import menuGet from '../../server/api/bar/my-tab/menu.get'
 import selfPost from '../../server/api/bar/my-tab/charge.post'
 import staffPost from '../../server/api/bar/tabs/staff/index.post'
@@ -53,7 +54,10 @@ const basket = (lines: [string, number][], expectedTotalMinor: number, ageCheck?
   ({ outletId: s.bar, clientKey: newId('key'), lines: lines.map(([variantId, quantity]) => ({ variantId, quantity })), expectedTotalMinor, ageCheck })
 const tabTotal = async () => (await rows<{ total_minor: number }>("SELECT total_minor FROM bar_tabs WHERE kind = 'staff' AND holder_account = ?", young.accountId))[0]?.total_minor
 
+afterAll(() => setAccessProvider(testAccess))
 beforeAll(async () => {
+  // Whether someone still holds bar.tab.hold is read from their roles, as in the running site.
+  setAccessProvider({ ...testAccess, grants: async actor => actor.grants?.length ? actor.grants : actor.accountId ? await kitGrantsOf(actor.accountId) : [] })
   setClock(NOW)
   for (const id of ['finance', 'payments', 'bar']) await setModule(id, true)
   await commit(async unit => standardListener({ payload: { moduleId: 'bar' } } as any, unit.view()))

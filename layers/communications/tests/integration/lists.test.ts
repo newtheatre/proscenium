@@ -10,8 +10,10 @@ import listsPost from '../../server/api/communications/lists/index.post'
 import listGet from '../../server/api/communications/lists/[id].get'
 import listPatch from '../../server/api/communications/lists/[id].patch'
 import listArchive from '../../server/api/communications/lists/[id]/archive.post'
+import listUnarchive from '../../server/api/communications/lists/[id]/unarchive.post'
 import wordingPost from '../../server/api/communications/lists/[id]/wordings.post'
 import settle from '../../server/contributions/core.merge-handler/settle'
+import mailingListStep from '../../server/contributions/core.setup-step/mailing-list'
 import { audienceSource } from '../../server/services'
 import { subscribe, unsubscribe, type SubscribeInput, type UnsubscribeInput } from '../../server/subscriptions'
 
@@ -21,6 +23,7 @@ const handle = server({
   'GET /api/communications/lists/:id': listGet,
   'PATCH /api/communications/lists/:id': listPatch,
   'POST /api/communications/lists/:id/archive': listArchive,
+  'POST /api/communications/lists/:id/unarchive': listUnarchive,
   'POST /api/communications/lists/:id/wordings': wordingPost,
 })
 const staff = owner(['communications.list.manage', 'communications.subscriber.manage'])
@@ -66,6 +69,10 @@ beforeAll(async () => {
 describe('lists and wordings (COM-01, COM-02)', () => {
   it('makes a list, refuses a key twice and an open audience list on any basis but consent', async () => {
     const id = await list({}, false)
+    // "Get your theatre ready" counts the list once it has its consent wording.
+    expect(await inContext(() => mailingListStep.done())).toBe(false)
+    expect((await req('POST', `/api/communications/lists/${id}/wordings`, { text: 'Send me news of shows.' })).status).toBe(200)
+    expect(await inContext(() => mailingListStep.done())).toBe(true)
     expect((await req('POST', '/api/communications/lists', { key: `list-${n}`, name: 'Again', side: 'audience', joinMode: 'open' })).body.code).toBe('communications.list.key-taken')
     expect((await req('POST', '/api/communications/lists', { key: 'not ok', name: 'Bad', side: 'audience', joinMode: 'open' })).status).toBe(422)
     expect((await req('POST', '/api/communications/lists', { key: 'no-basis', name: 'Bad', side: 'audience', joinMode: 'open', basis: 'existing-customer' })).body.code).toBe('communications.list.basis')
@@ -98,6 +105,17 @@ describe('lists and wordings (COM-01, COM-02)', () => {
     expect((await req('POST', `/api/communications/lists/${id}/archive`)).status).toBe(200)
     expect((await req('POST', `/api/communications/lists/${id}/archive`)).body.code).toBe('communications.list.not-active')
     expect(await code(join({ listId: id, subject: { accountId: await account('Ben Late') }, source: 'account' }))).toBe('communications.list.not-active')
+  })
+
+  it('unarchives an archived list once, so people can join it again (COM-01)', async () => {
+    const id = await list()
+    expect((await req('POST', `/api/communications/lists/${id}/unarchive`)).body.code).toBe('communications.list.not-archived')
+    expect((await req('POST', `/api/communications/lists/${id}/archive`)).status).toBe(200)
+    expect((await req('POST', `/api/communications/lists/${id}/unarchive`)).status).toBe(200)
+    expect((await req('POST', `/api/communications/lists/${id}/unarchive`)).body.code).toBe('communications.list.not-archived')
+    expect(((await req('GET', `/api/communications/lists/${id}`)).body.list as { state: string }).state).toBe('active')
+    expect(await rows('SELECT action FROM core_audit WHERE record_type = \'communications.list\' AND record_id = ? AND action = \'state\' ORDER BY rowid', id)).toHaveLength(2)
+    await join({ listId: id, subject: { accountId: await account('Cleo Back') }, source: 'account' })
   })
 })
 

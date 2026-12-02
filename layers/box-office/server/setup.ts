@@ -244,6 +244,12 @@ export async function openSales(unit: UnitView, performanceId: string): Promise<
   unit.audit({ action: 'state', record: ['core.performance', performanceId], detail: { to: 'on_sale' } })
 }
 
+/** Drafts whose on-sale time has come, for the task that opens them (part 4, draft to on sale). */
+export async function dueDrafts(at: number): Promise<string[]> {
+  return (await all<{ performance_id: string }>(`SELECT s.performance_id FROM box_office_performance_sales s JOIN core_performances p ON p.id = s.performance_id
+    WHERE s.state = 'draft' AND s.on_sale_at <= ?1 AND p.state = 'scheduled' AND p.starts_at > ?1`, at)).map(r => r.performance_id)
+}
+
 /** On sale to paused. New baskets are refused; baskets already open can still be paid. */
 export function pauseSales(unit: UnitView, performanceId: string): void {
   unit.add({ sql: "UPDATE box_office_performance_sales SET state = 'paused', updated_at = ? WHERE performance_id = ? AND state = 'on_sale'", params: [nowMs(), performanceId] })

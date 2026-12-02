@@ -4,12 +4,14 @@ import { z } from 'zod'
 import { CONDITIONS, OVERRIDE_REASONS, type Condition, type LineState, type LoanKind, type LoanState, type Tracking } from './states'
 
 const id = z.string().min(1).max(40) // not-policy: shape bound
+const eachOnce = (lines: { lineId: string }[]) => new Set(lines.map(l => l.lineId)).size === lines.length
+const ONCE = { message: 'Each line once.', path: ['lines'] }
 
 export const checkOutInput = z.object({
   lines: z.array(z.object({ lineId: id, condition: z.enum(CONDITIONS) }).strict()).min(1).max(200), // not-policy: shape bound
   collectorAccountId: id.nullish().transform(v => v ?? null),
   overrideReason: z.enum(OVERRIDE_REASONS).nullish().transform(v => v ?? null),
-}).strict()
+}).strict().refine(v => eachOnce(v.lines), ONCE)
 export type CheckOutInput = z.infer<typeof checkOutInput>
 
 export const returnInput = z.object({
@@ -20,7 +22,7 @@ export const returnInput = z.object({
     lost: z.boolean().default(false),
     fault: z.string().trim().max(2000).nullish().transform(v => v || null), // not-policy: as the fault's CHECK
   }).strict().refine(l => l.lost || l.condition !== 'damaged' || !!l.fault, { message: 'Say what is wrong with it.', path: ['fault'] })).min(1).max(200), // not-policy: shape bound
-}).strict()
+}).strict().refine(v => eachOnce(v.lines), ONCE)
 export type ReturnInput = z.infer<typeof returnInput>
 
 export interface DeskNeed { ref: string, label: string, met: boolean, checked: boolean }

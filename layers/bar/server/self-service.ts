@@ -42,7 +42,8 @@ export async function myTab(actor: Actor) {
         tab.id,
       )
     : []
-  return { enabled: !!await useSetting('bar.tabs.enabled'), tab, sales, outlets: await selfOutlets(), history: await receiptHistory(actor.accountId!) }
+  const serves = (await can(actor, 'bar.tab.hold')).allowed
+  return { enabled: !!await useSetting('bar.tabs.enabled'), tab, sales, outlets: serves ? await selfOutlets() : [], history: await receiptHistory(actor.accountId!) }
 }
 
 /** What a self-service outlet offers the holder, at a list they may use; restricted drinks only if the setting allows and the holder is not under 18 (BAR-61). */

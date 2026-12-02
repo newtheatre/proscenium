@@ -40,12 +40,7 @@ const sides = computed(() => report.value
 async function download() {
   try {
     const csv = await $api<string>('/api/finance/vat/report.csv', { query: { from: form.from, to: form.to }, responseType: 'text' })
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `VAT ${form.from} to ${form.to}.csv`
-    a.click()
-    URL.revokeObjectURL(url)
+    saveTextFile(csv, `VAT ${form.from} to ${form.to}.csv`, 'text/csv')
   }
   catch (e) {
     toast.add({ title: toRefusal(e).reason, color: 'error' })

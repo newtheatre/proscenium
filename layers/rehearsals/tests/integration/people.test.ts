@@ -112,6 +112,19 @@ describe('changing a unit\'s people (I-3; U5)', () => {
   })
 })
 
+describe('named directly and through a unit (lane B\'s review, R8)', () => {
+  it('keeps someone named on the call when they leave the unit', async () => {
+    const { productionId, cast, unitId, kindId } = await company()
+    const draft = ok(await req(sm, 'POST', '/api/rehearsals/calls', { ...callBody(productionId, kindId, 3), units: [{ unitId, atLocal: null }], people: [{ accountId: cast[0], fromAt: null, untilAt: null }] })).callId
+    expect((await called(draft)).find(p => p.account_id === cast[0])?.source).toBe('added')
+    ok(await m('PUT', `/api/rehearsals/productions/${productionId}/units/${unitId}/people`, { people: cast.slice(1).map(accountId => ({ accountId, part: null })) }))
+    ok(await m('PUT', `/api/rehearsals/productions/${productionId}/units/${unitId}/people`, { people: cast.map(accountId => ({ accountId, part: null })) }))
+    expect((await called(draft)).find(p => p.account_id === cast[0])?.source).toBe('added')
+    ok(await m('PUT', `/api/rehearsals/productions/${productionId}/units/${unitId}/people`, { people: cast.slice(1).map(accountId => ({ accountId, part: null })) }))
+    expect((await called(draft)).map(p => p.account_id)).toEqual(cast)
+  })
+})
+
 describe('who sees what (I-13; V1 to V3)', () => {
   it('shows the team published calls only, their own under own, and private notes to viewers', async () => {
     const { productionId, cast, extra, unitId, kindId } = await company()

@@ -6,6 +6,7 @@ import { newId, nowMs, refuse, useDb, type UnitView } from '#kit'
 import { dayBounds, operatingDayOf } from '#modules/core'
 import { canMove, LINE_MOVES, LOAN_MOVES, movesInto, type CancelReason, type LineState, type LoanKind, type LoanState } from '../shared/states'
 import { diaries } from './diaries'
+import { LOAN_MOVED as MOVED } from './moved'
 import { CLASH, freeSql, whyNotFree, type Taken, type Window } from './promise'
 
 export interface Loan {
@@ -21,8 +22,6 @@ export interface Loan {
 }
 
 export interface Line { id: string, loanId: string, itemId: string | null, quantity: number, state: LineState }
-
-const MOVED = { code: 'inventory.loan.moved', reason: 'Someone else has just changed this loan.', remedy: 'Look at the loan again.' }
 
 /** The loan's window: from its start to the close of the due-back date's operating day (L8). */
 export async function windowFor(startsAt: number, dueBackOn: string): Promise<Window> {

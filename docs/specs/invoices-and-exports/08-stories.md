@@ -88,7 +88,7 @@ Built in layer `layers/invoicing`. Where the build differs from the parts above:
 - The source column is the posting's source record (type and id) and the reference the posting id, rather than a title from `core.record-resolver`: resolving every source of a year's file would take more queries than one Worker request may make.
 - A code is letters and digits joined by dots, dashes or underscores, so it can be written to the audit row (E-14).
 - Taking an export and checking a past run are GET routes, as Finance's own export is: `invoicing.export.take` skips the fresh sign-in, which the kit allows only for reads. The run row is the audited record of the read.
-- Coverage counts entries through Finance's new `entryCounts`; Finance also exports `rangeOf`, `rangeClosed`, `listPeriods` and `ledgerAccounts` for the exports.
+- Coverage counts entries through Finance's new `entryCounts`; Finance also exports `rangeOf`, `ledgerRangeOf` (whole periods read by the period filed in), `rangeClosed`, `listPeriods` and `ledgerAccounts` for the exports.
 - E-07's refusal at 50,000 entries is in place but not exercised by a test, which would need 50,001 entries.
 
 ## As built: invoices out, slice 1 (IE-07 to IE-09, IE-13, IE-14)
@@ -181,7 +181,10 @@ Credit notes out and writing off a debt. Where the build differs from the parts 
   it and allocates it in one batch. Its lines name the original's lines, each whole or for part of
   its net; a part takes VAT at the rate copied onto the original line (a code's rate cannot change
   once used, so the original rate and today's are the same). A predicate on the insert keeps credit
-  notes together within the original's total.
+  notes together within the original's total, and another keeps each line within its net, for
+  credit notes out and from suppliers alike. A request names each line once. A credit note's line
+  keeps no link to the line it credits, so lines alike in description, account, owner, VAT code and
+  rate, production and budget line count as one line.
 - The posting is the reverse of issue with purpose `credit_note`. What is allocated is the least of
   the credit and what is outstanding; a credit note with money left over stays `open`, shown "To give
   back", and is given back as IE-16's section below says. Its PDF is made
@@ -203,6 +206,8 @@ tab. Where the build differs from the parts above:
   entries come through Finance's `taxTotals`, leaving this module out. Under the standard scheme a
   line counts on its invoice's `supplied_on`, else `issue_on`; under cash accounting each payment (and
   reversal) counts on its allocation date for its share of the invoice's lines, rounded per code.
+  A payment's allocation is dated the day it was received or, for a bill paid or money given back
+  through Payments, the day it was paid (the disbursement's `paidOn`), not the day it was recorded.
   Credit allocations are not money, so under cash accounting a credit note changes nothing until
   money moves.
 - Other modules' VAT on Finance's two VAT accounts that no coded entry accounts for (a journal, such

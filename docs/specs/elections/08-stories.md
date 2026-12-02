@@ -36,7 +36,7 @@ Forty-six stories, EL-01 to EL-46: 11 gate, 23 first release, 12 later. The new 
 | EL-16 | As a returning officer, I put a motion with a threshold | Yes, no and abstain; carried by the threshold of yes and no; abstentions shown but not counted | EL-09 |
 | EL-17 | As a returning officer, I use approval voting for a contest | Voters mark any number; most marks win; ties go to EL-10 | EL-09 |
 | EL-18 | As a voter, I see every contest on one paper and may skip any | One ballot per contest per paper, blank where skipped; ballots per contest equal papers cast | EL-08 |
-| EL-19 | As a returning officer, I use an electorate that is not a membership fact | Any requirement reference works for voting; at least one fact with holders is needed so turnout has a base (E4) | EL-08 |
+| EL-19 | As a returning officer, I use an electorate that is not a membership fact | Any fact whose holders can be counted works for voting; other requirements are refused at publishing, so the electorate and turnout are exact (E4, E1 of lane C's review) | EL-08 |
 | EL-20 | As a returning officer, I let in someone the electorate misses, or strike someone off, with a reason | Refused once they have voted or voting has closed; logged with numbers only | EL-07 |
 | EL-21 | As a voter, I keep a receipt and check it later | The code shows once; the check page confirms which contests hold it and shows no choices; the code is never emailed or logged | EL-08 |
 | EL-22 | As a member, I am told about the election at each stage | Notices for notice of election, nominations open, support and acceptance requests, decisions, voting open, a reminder to those not yet voted, a cast confirmation without choices, results, cancellation | EL-04, core notify |
