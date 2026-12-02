@@ -4,14 +4,15 @@
 // module posts only to its own accounts. The stand-in owners are the fixtures tickets and snacks.
 import { beforeAll, describe, expect, it } from 'vitest'
 import { changeSetting, createUnit, newId, setClock } from '#kit'
-import { postEntries, reversePosting, balances, accountFor, ensureSystemAccounts, ensureScopedAccount, isPeriodOpen } from '../../server/services'
-import { closePeriod, reopenPeriod, closeBlockers } from '../../server/close'
-import { listPeriods, getPeriod } from '../../server/periods'
+import { postEntries, reversePosting, balances, accountFor, ensureSystemAccounts, ensureScopedAccount } from '../../server/services'
+import { closePeriod, reopenPeriod, closeBlockers, periodTotals } from '../../server/close'
+import { getPeriod, isPeriodOpen, listPeriods } from '../../server/periods'
 import closeRoute from '../../server/api/finance/periods/[id]/close.post'
 import periodRoute from '../../server/api/finance/periods/[id].get'
 import reverseRoute from '../../server/api/finance/postings/[id]/reverse.post'
 import postingsRoute from '../../server/api/finance/postings.get'
 import accountsRoute from '../../server/api/finance/accounts.get'
+import periodsRoute from '../../server/api/finance/periods.get'
 import reasonsRoute from '../../server/api/finance/periods/reopen-reasons.get'
 import { call, env, inContext, person, rows, server, setModule } from '../../../../tests/integration/helpers'
 
@@ -248,6 +249,7 @@ describe('the routes', () => {
     'POST /api/finance/postings/:id/reverse': reverseRoute,
     'GET /api/finance/postings': postingsRoute,
     'GET /api/finance/accounts': accountsRoute,
+    'GET /api/finance/periods': periodsRoute,
     'GET /api/finance/periods/reopen-reasons': reasonsRoute,
   })
 
@@ -316,6 +318,11 @@ describe('the routes', () => {
     type Page = { rows: { id: string, kind: string, occurredAt: number, source: { id: string }, entries: { accountId: string, code: string }[] }[], total: number, searchTooShort: boolean }
     const viewer = { actor: person(['finance.ledger.view']) }
     const get = async (query: string) => await (await call(handle, 'GET', `/api/finance/postings${query}`, viewer)).json() as Page
+    const tagged = { ...sale('order-tonight', 700), entries: [{ account: { key: 'tickets.cash' }, amountMinor: 700 }, { account: { key: 'tickets.income' }, amountMinor: -700, productionId: 'prod_ledger', performanceId: 'perf_tonight' }] }
+    await commit(unit => postEntries(unit.view(), tagged))
+    const byPerformance = await get('?performance=perf_tonight&size=100')
+    expect(byPerformance.rows.map(r => r.source.id)).toEqual(['order-tonight'])
+    expect((await get('?performance=perf_another&size=100')).total).toBe(0)
     const every = await get('?size=100')
     expect(every.total).toBe(await count('SELECT count(*) AS n FROM finance_postings p WHERE EXISTS (SELECT 1 FROM finance_seals s WHERE s.posting_id = p.id)'))
     expect(every.rows.map(r => r.occurredAt)).toEqual([...every.rows.map(r => r.occurredAt)].sort((a, b) => b - a))
@@ -332,6 +339,16 @@ describe('the routes', () => {
     expect((await get(`?q=${encodeURIComponent(cash!.code)}&size=100`)).total).toBe(byAccount.total)
     expect((await get('?q=nothing-matches-this')).total).toBe(0)
     expect((await get('?q=a')).searchTooShort).toBe(true)
+  })
+
+  it('give the Ledger its choices without summing the ledger, and each period its own totals', async () => {
+    const viewer = person(['finance.ledger.view'])
+    const choices = await (await call(handle, 'GET', '/api/finance/accounts?only=choices', { actor: viewer })).json() as { accounts: { id: string, code: string, balances?: unknown }[] }
+    expect(choices.accounts.length).toBeGreaterThan(0)
+    expect(choices.accounts.every(a => a.balances === undefined)).toBe(true)
+    const listed = await (await call(handle, 'GET', '/api/finance/periods', { actor: viewer })).json() as { periods: { id: string, debitsMinor: number, creditsMinor: number }[] }
+    for (const p of listed.periods) expect({ debitsMinor: p.debitsMinor, creditsMinor: p.creditsMinor }).toEqual(await inContext(() => periodTotals(p.id)))
+    expect(listed.periods.some(p => p.debitsMinor > 0)).toBe(true)
   })
 
   it('list the modules an account may be given to, and the reasons for reopening', async () => {

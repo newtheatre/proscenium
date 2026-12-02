@@ -3,7 +3,7 @@
 // recorded as a run with the map digest and the file's SHA-256, so a closed range taken twice is
 // shown to be the same file (E-09).
 import { all, first, newId, nowMs, refuse, theatreTimeZone, today, useSetting, type UnitView } from '#kit'
-import { entryCounts, entryRows, ledgerAccounts, listPeriods, rangeClosed, rangeOf, ENTRY_PAGE_MAX, type EntryRow } from '#modules/finance'
+import { entryCounts, entryRows, ledgerAccounts, ledgerRangeOf, listPeriods, rangeClosed, ENTRY_PAGE_MAX, type EntryRow } from '#modules/finance'
 import { previousDate } from '#kit/clock'
 import { storeFile } from '#modules/core'
 import { AMOUNT_COLUMNS, type ColumnKey, type ExportColumn } from '../shared/exports'
@@ -62,7 +62,7 @@ export async function openingRange(profile: Profile): Promise<{ from: string, to
 /** What a file would hold, before it is taken (E-05, E-07, E-08). */
 export async function coverage(profile: Profile, from: string, to: string): Promise<Coverage> {
   refuseBackwards(from, to)
-  const [counts, codes, accounts, closed] = await Promise.all([entryCounts(await rangeOf(from, to)), codesOf(profile.id), ledgerAccounts(), rangeClosed(from, to)])
+  const [counts, codes, accounts, closed] = await Promise.all([entryCounts(await ledgerRangeOf(from, to)), codesOf(profile.id), ledgerAccounts(), rangeClosed(from, to)])
   const lookup = lookupOf(codes)
   const byId = new Map(accounts.map(a => [a.id, a]))
   const unmapped = new Map<string, number>()
@@ -84,7 +84,7 @@ function refuseCeiling(lines: number): void {
 }
 
 async function readEntries(from: string, to: string): Promise<EntryRow[]> {
-  const range = await rangeOf(from, to)
+  const range = await ledgerRangeOf(from, to)
   const out: EntryRow[] = []
   for (;;) {
     const page = await entryRows(range, { afterId: out.at(-1)?.entryId, limit: ENTRY_PAGE_MAX })
@@ -140,7 +140,7 @@ export interface BuiltFile {
 /** The file: one line per entry or per day, account, code and tag set, then the total line (E-02 to E-04, E-11, E-15). */
 export async function buildFile(profile: Profile, from: string, to: string): Promise<BuiltFile> {
   refuseBackwards(from, to)
-  const counted = (await entryCounts(await rangeOf(from, to))).reduce((n, c) => n + c.entries, 0)
+  const counted = (await entryCounts(await ledgerRangeOf(from, to))).reduce((n, c) => n + c.entries, 0)
   refuseCeiling(counted)
   const [entries, codes, accounts, zone] = await Promise.all([readEntries(from, to), codesOf(profile.id), ledgerAccounts(), theatreTimeZone()])
   const lookup = lookupOf(codes)

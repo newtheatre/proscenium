@@ -21,5 +21,7 @@ export default defineRoute({
     buy: z.array(z.object({ passTypeId: idSchema('pty'), passPriceId: idSchema('ppr'), bandId: idSchema('band').optional(), wheelchair: z.boolean().optional(), reference: z.string().trim().min(1).max(64).optional() }).strict()).max(20).optional(), // not-policy: shape bounds
     // Tickets the signed-in buyer already has for other shows, for the passes bought here to cover.
     cover: z.array(idSchema('orl')).max(50).optional(), // not-policy: shape bound
+    // Change tickets: the basket this one takes the place of, which is let go in the same batch and whose time it keeps (BO-11).
+    replaces: z.object({ orderId: idSchema('ord'), token: z.string().min(1).max(100) }).strict().optional(), // not-policy: longer than any basket token
   }).strict().refine(v => v.lines.length + (v.passes?.length ?? 0) + (v.buy?.length ?? 0) > 0, 'Choose at least one ticket.'),
 }, (_event, { input, unit }) => createBasket(unit.view(), input))

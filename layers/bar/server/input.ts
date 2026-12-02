@@ -117,7 +117,8 @@ export type SetupInput = z.infer<typeof setupInput>
 export const receiptEmail = z.string().trim().max(254).pipe(z.email()) // not-policy: the longest address mail allows
 
 /** Opening a floating bar tab under a name at an outlet (BAR-24), with an address for its receipt. */
-export const openTabInput = z.object({ outletId: id, name, email: receiptEmail.optional() }).strict()
+// With a basket, the till's "Open and add": the basket is checked as the bar panel's own input when it is written.
+export const openTabInput = z.object({ outletId: id, name, email: receiptEmail.optional(), basket: z.unknown().optional() }).strict()
 
 /** A staff tab for a person picked with the core's person picker, opened if they have none. */
 export const staffTabInput = z.object({ accountId: id }).strict()

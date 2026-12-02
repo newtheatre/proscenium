@@ -3,8 +3,8 @@
 // the company's answer is recorded; accepted, it counts as committed on its line until it is closed.
 // The company is an opaque Companies id, named through core.record-resolver so neither module imports the other.
 import { z } from 'zod'
-import { all, first, newId, nowMs, refuse, today, usePoint, useSetting, type Actor, type UnitView } from '#kit'
-import { requireLine } from './budgets'
+import { all, can, first, newId, nowMs, refuse, today, usePoint, useSetting, type Actor, type UnitView } from '#kit'
+import { budgetLines, leftAfterPending, requireLine } from './budgets'
 import { lumpSumClaim } from './award-claims'
 import { tellContacts } from './award-contacts'
 import { PAID_AS, type AWARD_STATES } from './db/schema'
@@ -152,6 +152,19 @@ async function daysAfter(on: string, key: 'budgets.awards.respond-within' | 'bud
 const respondBy = async (): Promise<string> => daysAfter(await today(), 'budgets.awards.respond-within')
 
 /**
+ * Ruling 10, C3 at the offer: an award that would take its line over, counting pending claims and the
+ * line's other offers, is offered only by a holder of claim.approve-any.
+ */
+async function checkWithinBudget(actor: Actor, award: Award): Promise<void> {
+  const { budget } = await requireLine(award.lineId)
+  const line = (await budgetLines(budget)).lines.find(l => l.id === award.lineId)
+  const offered = await first<{ total: number }>("SELECT coalesce(sum(amount_minor), 0) AS total FROM budgets_awards WHERE line_id = ? AND state = 'offered' AND id <> ?", award.lineId, award.id)
+  const overMinor = award.amountMinor - ((line ? leftAfterPending(line.figures) : 0) - (offered?.total ?? 0))
+  if (overMinor > 0 && !(await can(actor, 'budgets.claim.approve-any')).allowed)
+    refuse('budgets.award.over-budget', 'Offering this would take the line over budget, so the treasurer offers it.', { status: 409, detail: { overMinor: String(overMinor) }, remedy: 'Ask the treasurer to offer it, or lower the amount.' })
+}
+
+/**
  * Part 3 by hand. Offering needs the line still live; withdrawing needs a note. Accepting or declining
  * records the company's answer, given to whoever looks after awards; a lump sum accepted is claimed at once (BC-40).
  */
@@ -159,7 +172,10 @@ export async function moveAward(unit: UnitView, actor: Actor, award: Award, { st
   const move = MOVES[step]
   if (!move.from.includes(award.state)) refuse('budgets.award.wrong-state', 'This award cannot do that now.', { status: 409, detail: { state: award.state } })
   if (step === 'withdraw' && !note) field('note', 'budgets.award.note-needed', 'Say why the award is withdrawn.')
-  if (step === 'offer') await checkFields(award)
+  if (step === 'offer') {
+    await checkFields(award)
+    await checkWithinBudget(actor, award)
+  }
   const answerBy = step === 'offer' ? await respondBy() : null
   unit.add({
     sql: `UPDATE budgets_awards SET state = ?1, ${STAMP[step]}, note = coalesce(?6, note), updated_at = ?4 WHERE id = ?7 AND state = ?2`,
@@ -177,8 +193,10 @@ export async function moveAward(unit: UnitView, actor: Actor, award: Award, { st
 /** The daily task: an accepted award past its last day to claim closes, so it stops counting as committed. */
 export async function closeLapsedAwards(unit: UnitView, on: string): Promise<void> {
   const at = nowMs()
-  for (const { id } of await all<{ id: string }>("SELECT id FROM budgets_awards WHERE state = 'accepted' AND claim_by IS NOT NULL AND claim_by < ?", on)) {
-    unit.add({ sql: "UPDATE budgets_awards SET state = 'closed', closed_at = ?, updated_at = ? WHERE id = ? AND state = 'accepted'", params: [at, at, id] })
+  // A claim made in time but not yet decided keeps its award open, so it can still be approved.
+  const undecided = "NOT EXISTS (SELECT 1 FROM budgets_claims c WHERE c.award_id = budgets_awards.id AND c.state IN ('submitted', 'returned'))"
+  for (const { id } of await all<{ id: string }>(`SELECT id FROM budgets_awards WHERE state = 'accepted' AND claim_by IS NOT NULL AND claim_by < ? AND ${undecided}`, on)) {
+    unit.add({ sql: `UPDATE budgets_awards SET state = 'closed', closed_at = ?, updated_at = ? WHERE id = ? AND state = 'accepted' AND ${undecided}`, params: [at, at, id] })
     unit.audit({ action: 'state', record: ['budgets.award', id], detail: { from: 'accepted', to: 'closed' } })
   }
 }

@@ -1,6 +1,7 @@
 <!-- Payments to make (BC-29 to BC-32): approved claims still owed, grouped by claimant and route,
      never the payer's own. Bank details show as on file or missing, never the details. Choosing claims
-     of one group and recording the payment marks them paid; the parent body's schedule downloads. -->
+     of one group and recording the payment marks them paid; the parent body's schedule downloads.
+     While Payments is off, the chosen claims are marked paid outside the app instead (ruling 8). -->
 <script setup lang="ts">
 import type { PayGroup } from '../../../composables/usePaymentsToMake'
 
@@ -22,7 +23,7 @@ async function recorded() {
   await refresh()
 }
 const actions = computed(() => [
-  ...(chosen.value.length ? [{ label: t('budgets.screens.to-pay.record-some', { amount: text.money(chosenMinor.value, selectedGroup.value!.currency) }), icon: 'i-lucide-banknote-arrow-up', onSelect: () => { recording.value = true } }] : []),
+  ...(chosen.value.length ? [{ label: t(data.value?.paymentsOn ? 'budgets.screens.to-pay.record-some' : 'budgets.screens.to-pay.outside-some', { amount: text.money(chosenMinor.value, selectedGroup.value!.currency) }), icon: 'i-lucide-banknote-arrow-up', onSelect: () => { recording.value = true } }] : []),
 ])
 const menu = computed(() => data.value?.routes.includes('parent-body') ? [{ label: t('budgets.screens.to-pay.schedule'), icon: 'i-lucide-download', to: '/api/budgets/to-pay/schedule.csv', external: true }] : [])
 </script>
@@ -84,6 +85,7 @@ const menu = computed(() => data.value?.routes.includes('parent-body') ? [{ labe
       v-model:open="recording"
       :group="selectedGroup"
       :claims="chosen"
+      :outside="data?.paymentsOn === false"
       @recorded="recorded"
     />
   </PageFrame>

@@ -151,5 +151,14 @@ describe('a room still unconfirmed close to the day (I-10; B6)', () => {
     expect(await told()).toEqual([{ account_id: lead }])
     const seen = ok(await m('GET', `/api/rehearsals/productions/${productionId}/schedule`))
     expect(seen.calls.find((c: { id: string }) => c.id === callId)).toMatchObject({ roomState: 'requested', roomUnconfirmed: true })
+
+    // Moved a day on with its room asked for again, its managers are warned again (lane B's review, R9).
+    setClock(startsAt - 3 * DAY)
+    ok(await req(booker, 'PATCH', `/api/rehearsals/calls/${callId}`, { kindTermId: kindId, title: null, startsAt: startsAt + DAY, endsAt: startsAt + DAY + 3 * HOUR, bookableId, place: null, notes: null, privateNotes: null }))
+    await rows('UPDATE rehearsals_calls SET room_state = \'requested\' WHERE id = ?', callId)
+    setClock(startsAt + DAY - 40 * HOUR)
+    await sweepNow()
+    await sweepNow()
+    expect(await told()).toEqual([{ account_id: lead }, { account_id: lead }])
   })
 })

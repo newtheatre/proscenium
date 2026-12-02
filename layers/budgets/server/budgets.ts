@@ -2,7 +2,7 @@
 // purpose. Figures are read, never stored: spent from Finance, committed from sub-budgets and requests.
 import { z } from 'zod'
 import { all, first, localDate, newId, nowMs, refuse, today, useSetting, type UnitView } from '#kit'
-import { balances, budgetLineTotals, financeYearOf, rangeOf } from '#modules/finance'
+import { balances, budgetLineTotals, financeYearOf, incomeSources, rangeOf } from '#modules/finance'
 import { listTerms } from '#modules/core'
 import { pendingOn } from './pending'
 
@@ -38,9 +38,13 @@ export interface Figures {
   pendingMinor: number
   /** Expense lines: what the ledger says was spent. Income lines: what has come in. */
   actualMinor: number
+  /** Budgeted less committed and spent; pending is shown beside it, not taken from it (02-scope). */
   remainingMinor: number
   over: boolean
 }
+
+/** What would be left once every pending claim is approved: what over-budget checks (C3) go by. */
+export const leftAfterPending = (f: Figures): number => f.remainingMinor - f.pendingMinor
 
 export interface Line {
   id: string
@@ -158,20 +162,21 @@ export async function budgetLines(budget: Budget): Promise<{ lines: Line[], subB
     const committedMinor = committed.get(row.id) ?? 0
     const pendingMinor = pending.get(row.id) ?? 0
     const actualMinor = tagged.get(row.id) ?? 0
-    const remainingMinor = budgetedMinor - committedMinor - pendingMinor - actualMinor
+    const remainingMinor = budgetedMinor - committedMinor - actualMinor
     lines.push({ ...row, figures: { budgetedMinor, committedMinor, pendingMinor, actualMinor, remainingMinor, over: remainingMinor < 0 } })
   }
   return { lines, subBudgets: subs }
 }
 
-export interface Totals { budgetedMinor: number, committedMinor: number, actualMinor: number, remainingMinor: number, incomeBudgetedMinor: number, incomeActualMinor: number }
+export interface Totals { budgetedMinor: number, committedMinor: number, pendingMinor: number, actualMinor: number, remainingMinor: number, incomeBudgetedMinor: number, incomeActualMinor: number }
 
 export function totalsOf(lines: readonly Line[]): Totals {
-  const live = lines.filter(l => !l.archivedAt || l.figures.actualMinor || l.figures.committedMinor)
+  const live = lines.filter(l => !l.archivedAt || l.figures.actualMinor || l.figures.committedMinor || l.figures.pendingMinor)
   const sum = (kind: LineKind, key: keyof Figures) => live.filter(l => l.kind === kind).reduce((n, l) => n + (l.figures[key] as number), 0)
   return {
     budgetedMinor: sum('expense', 'budgetedMinor'),
-    committedMinor: sum('expense', 'committedMinor') + sum('expense', 'pendingMinor'),
+    committedMinor: sum('expense', 'committedMinor'),
+    pendingMinor: sum('expense', 'pendingMinor'),
     actualMinor: sum('expense', 'actualMinor'),
     remainingMinor: sum('expense', 'remainingMinor'),
     incomeBudgetedMinor: sum('income', 'budgetedMinor'),
@@ -281,8 +286,8 @@ export const changed = () => ({ code: 'budgets.budget.changed', reason: 'Someone
 /** Income lines read Finance's income accounts by system key. */
 export async function checkSources(sources: readonly string[]): Promise<void> {
   if (!sources.length) return
-  const rows = await all<{ key: string }>("SELECT system_key AS key FROM finance_accounts WHERE kind = 'income' AND system_key IN (SELECT value FROM json_each(?))", JSON.stringify(sources))
-  if (rows.length !== new Set(sources).size) refuse('budgets.line.sources', 'Choose income accounts from the ledger.', { status: 422, fields: { sources: 'budgets.line.sources' } })
+  const known = new Set((await incomeSources()).map(s => s.key))
+  if (!sources.every(s => known.has(s))) refuse('budgets.line.sources', 'Choose income accounts from the ledger.', { status: 422, fields: { sources: 'budgets.line.sources' } })
 }
 
 /** Writes an income line's sources afresh. */

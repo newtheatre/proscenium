@@ -224,6 +224,7 @@ flowchart LR
   started -->|"sent"| pending
   pending -->|"paid"| succeeded
   pending -->|"timed out"| unknown
+  started -->|"start never answered"| unknown
   pending -->|"declined"| failed
   unknown -->|"reconciled as paid"| succeeded
   unknown -->|"reconciled as not paid"| failed
@@ -240,7 +241,7 @@ flowchart LR
 | Intent transition | Guard |
 | --- | --- |
 | open to succeeded | Succeeded attempts sum to exactly the intent amount. In the same batch every part's settle handler runs (below) |
-| open to cancelled | No attempt is pending, unknown or succeeded |
+| open to cancelled | No attempt has succeeded. Attempts still started, pending or unknown are returned to the caller to stop; one that succeeds after all is handled as a late success |
 | open to expired | `expires_at` passed and no attempt is pending or unknown |
 | open to unfulfilled | An attempt succeeded but an owner could not settle its part (below) |
 
@@ -423,9 +424,11 @@ Positive is a debit, negative a credit. Account keys are `<module>.<key>`, decla
 
 | Transition | Guard |
 | --- | --- |
-| open to closed | `finance.period.close`. Finance checks what it owns: the period has ended, every earlier period is closed, no posting in it is unsealed, and its entries sum to zero. Everything else that should hold a close comes from other modules through the point `finance.period-close-check` (part 4), since Finance requires nothing and reads no other module's tables: Payments reports a till session opened in the period and still open, and an intent from the period unfulfilled without a refund; Box office reports a performance completed in the period whose income is not yet recognised. Any blocker refuses the close and is listed with a link. The close row records the period's debit and credit totals |
+| open to closed | `finance.period.close`. Finance checks what it owns: the period has ended, every earlier period is closed, no posting in it is unsealed, and its entries sum to zero. Everything else that should hold a close comes from other modules through the point `finance.period-close-check` (part 4), since Finance requires nothing and reads no other module's tables: Payments reports a till session opened in the period and still open, and money taken in the period for an intent that could not complete (unfulfilled, cancelled or expired) and is not back with the payer yet; Box office reports a performance completed in the period whose income is not yet recognised. Any blocker refuses the close and is listed with a link. The close row records the period's debit and credit totals |
 | closed to open | `finance.period.reopen`, a privileged ability, with a reason code. A new row; the old close stays in the history |
 
 A posting whose `occurred_at` falls in a closed period is written into the earliest open period instead, keeping its true `occurred_at`, so late facts (a provider fee, a refund) never reopen the books.
+
+A range that is whole periods (its first day starts a period and its last day ends one) is read by the period each posting was filed in, not by `occurred_at`: Finance's export, the VAT return and Invoices' exports all do this (`ledgerRangeOf`), so a late fact goes out once, in the period it was filed in, still showing its true date. Any other range is read by `occurred_at`.
 
 Periods are made as they are needed. When a posting is written, Finance adds any missing periods up to today's, by month or quarter from `finance.year.starts`, and chooses the posting's period inside the same batch: the earliest period not closed whose end is on or after the fact's local date. A close racing a posting therefore cannot let the posting into a closed period. A period can be closed only after it has ended, so today's period is always open.

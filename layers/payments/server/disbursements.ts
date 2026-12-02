@@ -62,7 +62,7 @@ export async function recordDisbursement(unit: UnitView, input: DisbursementInpu
 
   const id = newId('pdb')
   const currency = await useSetting('core.locale.currency') as string
-  const part: DisbursementPart = { disbursementId: id, ownerRecord: input.owner.record, amountMinor: input.amountMinor, currency, method: input.method }
+  const part: DisbursementPart = { disbursementId: id, ownerRecord: input.owner.record, amountMinor: input.amountMinor, currency, method: input.method, paidOn: input.paidOn }
   const owned = await handler.settle(unit, part)
   const total = owned.reduce((sum, e) => sum + e.amountMinor, 0)
   if (total !== input.amountMinor) throw new Refusal('payments.disbursement.owner-entries', `${input.owner.module} returned entries for ${total}, not the ${input.amountMinor} paid.`, { status: 500 })
@@ -138,7 +138,7 @@ export async function reverseDisbursement(unit: UnitView, disbursementId: string
   const handler = (await disbursementHandlers()).get(row.owner_module)
   if (!handler) throw new Refusal('payments.disbursement.no-owner', `${row.owner_module} is switched off, so its payment cannot be reversed now.`, { status: 409 })
   const id = newId('pdb')
-  await handler.reversed(unit, { disbursementId: row.id, ownerRecord: row.owner_record, amountMinor: row.amount_minor, currency: row.currency, method: row.method })
+  await handler.reversed(unit, { disbursementId: row.id, ownerRecord: row.owner_record, amountMinor: row.amount_minor, currency: row.currency, method: row.method, paidOn: row.paid_on })
   const postingId = await reversePosting(unit, row.posting_id)
   const { actor } = useContext()
   unit.add({

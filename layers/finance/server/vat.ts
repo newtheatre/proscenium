@@ -3,8 +3,9 @@
 import { z } from 'zod'
 import { refuse, today, usePoint, useSetting } from '#kit'
 import { listPeriods } from './periods'
-import { rangeOf, toCsv } from './reports'
+import { ledgerRangeOf, toCsv } from './reports'
 import { listTaxCodes, taxTotals, type TaxTotal } from './tax'
+import { major as majorIn } from './sealed'
 import type { VatFigures, VatLine } from './points/vat-figures'
 
 export interface VatRow extends VatLine { label: string }
@@ -66,7 +67,7 @@ export async function vatReport(from: string, to: string): Promise<VatReport> {
   const purchases: Sums = new Map()
   const own = await usePoint<VatFigures>('finance.vat-figures')
   const ownFigures = own.map(c => c.module)
-  const other = fromLedger(await taxTotals(await rangeOf(from, to), { exceptModules: ownFigures }), sales, purchases)
+  const other = fromLedger(await taxTotals(await ledgerRangeOf(from, to), { exceptModules: ownFigures }), sales, purchases)
   for (const { value } of own) {
     const figures = await value.figures({ from, to, scheme })
     for (const r of figures.sales) add(sales, r.code, r.netMinor, r.taxMinor)
@@ -83,7 +84,7 @@ export async function vatReport(from: string, to: string): Promise<VatReport> {
   return { registered, scheme, from, to, sales: rowsOf(sales), purchases: rowsOf(purchases), otherOutputMinor, otherInputMinor, outputMinor, inputMinor, dueMinor: outputMinor - inputMinor, ownFigures }
 }
 
-const major = (minor: number) => (minor / 100).toFixed(2) // not-policy: pence to pounds
+const major = (minor: number) => majorIn(minor, 'GBP') // not-policy: a VAT return is in sterling
 
 export const VAT_CSV_WORDS = ['section', 'code', 'net', 'vat', 'sales', 'purchases', 'other', 'output', 'input', 'due'] as const
 export type VatCsvWords = Record<typeof VAT_CSV_WORDS[number], string>

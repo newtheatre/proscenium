@@ -6,6 +6,7 @@ import { ageStatuses, placeOf } from '#modules/core'
 import { getSchedule, type Schedule } from './schedules'
 import { sheetsOf } from './sheet-view'
 import type { ATTENDANCE, CallState, RoomState } from '../shared/states'
+import { settingMs } from './common'
 
 type Attendance = typeof ATTENDANCE[number]
 
@@ -69,7 +70,7 @@ export async function scheduleFor(actor: Actor, productionId: string): Promise<S
     sql`SELECT call_id, account_id, source, from_at, until_at, clash, attendance FROM rehearsals_call_people WHERE ${ofSchedule} ${everyone ? sql`` : sql`AND ${inAccountScope('account_id', me)}`} ORDER BY call_id, account_id`)
   const runs = !!(await can(actor, 'rehearsals.schedule.manage', ['core.production', productionId])).allowed
   const young = runs ? await underEighteen(rows, people) : null
-  const warnBefore = (await useSetting('rehearsals.rooms.warn-before') as number) * 1000 // not-policy: seconds to milliseconds
+  const warnBefore = await settingMs('rehearsals.rooms.warn-before')
   const seenPerson = (p: PersonRow): SeenPerson => ({
     accountId: p.account_id, source: p.source, fromAt: p.from_at, untilAt: p.until_at,
     ...(young ? { clash: !!p.clash, underEighteen: young.has(`${p.call_id}:${p.account_id}`), attendance: p.attendance } : {}),

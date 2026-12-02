@@ -112,7 +112,8 @@ One row per performance the box office sells. It is the box office's own view of
 | `hold_minutes` | integer | null means the setting; CHECK > 0 | Internal | keep |
 | `payment_timing` | text | `pay-now`, `reserve`, `buyer-chooses`; null means the setting | Public | keep |
 | `change_decision` | text | null, `refund_all`, `offer_exchange` or `keep`: what happens to tickets when the core cancels, reschedules or moves this performance (part 3) | Internal | keep |
-| `change_decided_by`, `change_decided_at` | account (actor), integer | set with `change_decision` | Personal | keep reference |
+| `change_decision_kind` | text | null, `cancel`, `reschedule` or `move`: the change `change_decision` was made for. It holds only for a change of the same kind, rescheduling and moving counting as one (one edit can do both); any other change asks again | Internal | keep |
+| `change_decided_by`, `change_decided_at` | account (actor), integer | set with `change_decision`; who decided is also kept in the audit, since the next decision overwrites these | Personal | keep reference |
 
 The time doors open is the core's `doors_at`, read through the performance service whenever scanning needs it. No copy is kept here, so a rescheduled performance cannot leave a stale one.
 
@@ -519,7 +520,7 @@ One person's turn at a till, from opening to cashing up.
 | `variance_note` | text | required when counted differs from expected; max 200 | Personal free text | blank |
 | `currency` | text |  | Internal | keep |
 
-Unique index on `opened_by` where state is not `closed`: a person has one open session.
+Unique index on `opened_by` where state is `open`: a person has one open session. A session being counted does not block the next one, so cashing up after the show never holds up the next show's till.
 
 ### `payments_intents` (guarded)
 
@@ -581,7 +582,7 @@ One try at collecting an intent by one method. A split payment is several attemp
 Enforced in the database:
 
 - Unique index on `reader_id` where state is `started` or `pending`: a reader runs one payment at a time.
-- Trigger on state: `started` may move to `pending`, `succeeded`, `failed` or `cancelled`; `pending` to `succeeded`, `failed`, `cancelled` or `unknown`; `unknown` to `succeeded` or `failed` only. `succeeded`, `failed` and `cancelled` are final. A `pending` attempt becomes `cancelled` only on the provider's word that it stopped (part 3).
+- Trigger on state: `started` may move to `pending`, `succeeded`, `failed`, `cancelled` or `unknown` (a start the provider never answered is genuinely unknown); `pending` to `succeeded`, `failed`, `cancelled` or `unknown`; `unknown` to `succeeded` or `failed` only. `succeeded`, `failed` and `cancelled` are final. A `pending` attempt becomes `cancelled` only on the provider's word that it stopped (part 3).
 - Trigger on the intent: the sum of succeeded attempts never exceeds the intent's amount.
 
 ### `payments_attempt_events` (append-only)
