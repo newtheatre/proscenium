@@ -98,6 +98,8 @@ export async function finishDisposal(unit: UnitView, actor: Actor, disposalId: s
     .expect(1, { code: 'inventory.item.moved', reason: 'Something else has just changed this item.', remedy: 'Look at the item again.' })
   itemEvent(unit, { itemId: d.item_id, kind: 'disposed', reason: whole ? d.method : 'part', actorId })
   if (whole) {
+    // Another disposal still open for the item, such as a loss recorded meanwhile, has nothing left to dispose of.
+    unit.add(sql`UPDATE inventory_disposals SET state = 'declined', decided_at = ${at}, updated_at = ${at} WHERE item_id = ${d.item_id} AND id <> ${disposalId} AND state IN ('proposed', 'approved')`)
     unit.add(sql`UPDATE inventory_items SET container_id = NULL, updated_at = ${at} WHERE container_id = ${d.item_id}`)
     unit.add(sql`UPDATE inventory_inspection_dues SET applies = 0, next_due_on = NULL WHERE item_id = ${d.item_id}`)
     await withdrawPromises(unit, d)

@@ -65,11 +65,12 @@ export async function reportFault(unit: UnitView, actor: Actor, input: ReportInp
   return { faultId, canManage: (await can(actor, 'inventory.fault.manage', ['inventory.department', item.department_id])).allowed }
 }
 
-/** F3: writing off proposes the item's disposal, scrapped by default, unless one is already open. */
+/** F3: writing off proposes the item's disposal, scrapped by default, unless one of any kind is already open. */
 function proposeDisposal(unit: UnitView, f: Fault, actorId: string | null): void {
   const at = nowMs()
-  unit.add(sql`INSERT OR IGNORE INTO inventory_disposals (id, item_id, quantity, state, method, value_at_disposal, proposed_by, created_at, updated_at)
-    VALUES (${newId('kdis')}, ${f.item_id}, ${f.quantity}, 'proposed', 'scrapped', ${f.value}, ${actorId}, ${at}, ${at})`)
+  unit.add(sql`INSERT INTO inventory_disposals (id, item_id, quantity, state, method, value_at_disposal, proposed_by, created_at, updated_at)
+    SELECT ${newId('kdis')}, ${f.item_id}, ${f.quantity}, 'proposed', 'scrapped', ${f.value}, ${actorId}, ${at}, ${at}
+    WHERE NOT EXISTS (SELECT 1 FROM inventory_disposals WHERE item_id = ${f.item_id} AND state IN ('proposed', 'approved'))`)
 }
 
 /** F2, F3, INV-37: repaired brings the item back if nothing else holds it; written off proposes its disposal. */

@@ -42,7 +42,8 @@ async function tellAbout(unit: UnitView, type: 'rehearsals.call.yours' | 'rehear
   const named = sql`account_id IN (SELECT value FROM json_each(${ids(people.map(p => p.accountId))}))` // exact-account: ids read from these rows
   // M1: a change shows as changed until it is seen again; a "cannot come" stands.
   const unseen = type === 'rehearsals.call.changed' ? sql`, response = CASE WHEN response = 'seen' THEN 'none' ELSE response END` : sql``
-  unit.add(sql`UPDATE rehearsals_call_people SET told_version = ${version}${unseen}, updated_at = ${nowMs()} WHERE call_id = ${callId} AND told_version < ${version} AND ${named}`)
+  const first = sql`first_told_version = CASE WHEN told_version < 0 THEN ${version} ELSE first_told_version END`
+  unit.add(sql`UPDATE rehearsals_call_people SET ${first}, told_version = ${version}${unseen}, updated_at = ${nowMs()} WHERE call_id = ${callId} AND told_version < ${version} AND ${named}`)
 }
 
 async function peopleOf(callId: string, where = sql``): Promise<(Person & { toldVersion: number })[]> {
