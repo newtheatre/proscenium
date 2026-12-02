@@ -175,6 +175,25 @@ describe('the moves a person makes (part 3)', () => {
     expect(mails.filter(m => m.subject.includes('Rehearsal'))).toHaveLength(0)
     expect((await req('GET', `/api/communications/campaigns/${campaign}`)).body).toMatchObject({ state: 'cancelled', excludedCount: 2 })
   })
+
+  it('stops a tranche whose hand-over was under way when the cancel landed', async () => {
+    const campaign = await draft(await team(await account('Pat', `pat${AT}@example.org`), await account('Quin', `quin${AT}@example.org`)))
+    await req('PATCH', `/api/communications/campaigns/${campaign}`, words)
+    expect((await req('POST', `/api/communications/campaigns/${campaign}/schedule`, { confirmed: true })).status).toBe(200)
+    sent.length = 0
+    await inJob(unit => startCampaign(unit.view(), campaign))
+    await inJob(unit => prepareCampaign(unit.view(), { campaignId: campaign, cursor: null, seen: 0 }))
+    await rows('UPDATE communications_campaign_recipients SET tranche_no = 1 WHERE id = (SELECT max(id) FROM communications_campaign_recipients WHERE campaign_id = ?)', campaign)
+    await inContext(async () => {
+      const unit = createUnit()
+      await handOver(unit.view(), { campaignId: campaign, tranche: 0 })
+      expect((await req('POST', `/api/communications/campaigns/${campaign}/cancel`, {})).status).toBe(200)
+      await expect(unit.commit()).rejects.toThrow()
+    }, { kind: 'job' })
+    await runJobs()
+    expect(mails.filter(m => m.subject.includes('Rehearsal'))).toHaveLength(0)
+    expect((await req('GET', `/api/communications/campaigns/${campaign}`)).body).toMatchObject({ state: 'cancelled', handedCount: 0, excludedCount: 2 })
+  })
 })
 
 describe('a test send (COM-13)', () => {

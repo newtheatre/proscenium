@@ -47,6 +47,7 @@ A case or proof marked "later" belongs to the release that adds mailings, or to 
 | tranche-idempotent | Running the same tranche job twice creates each notification once |
 | start-claimed-once | Two runs of the start task cannot both start a campaign: the guard passes for the first and fails for the second |
 | dead-tranche-requeued | A tranche whose job died is re-queued by the sweep and finishes |
+| cancel-during-hand-over | A cancel that commits after a hand-over has read its tranche and before it commits stops that tranche: nothing in it is sent, and the campaign shows none handed and all excluded as cancelled |
 | pause-and-cancel (later) | Pause stops new tranches; cancel excludes all pending; a tranche in flight completes |
 | results-outlive-log | Final counts are on the campaign after core's deliveries are purged |
 | unreachable-counted | An unreachable account is excluded and counted, and no address is revealed. A person subscribed both by account and by a verified address is sent one copy |
