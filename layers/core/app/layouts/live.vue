@@ -1,4 +1,4 @@
-<!-- Live mode (UI-05): a layout, not a shell. Full screen, dark unless the person chose otherwise
+<!-- Live mode (UI-05): a layout, not a shell. Full screen, dark unless the theatre or the person chose otherwise
      (middleware/appearance.global.ts), no navigation of its own, every control at least 48 pixels
      (main.css). Each page draws its own status strip through PageLive, which says what the screen is,
      which performance, whether the device is online, and the way out. -->

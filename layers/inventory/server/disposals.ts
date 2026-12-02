@@ -5,6 +5,7 @@ import { all, first, newId, nowMs, refuse, useSetting, type Actor, type UnitView
 import type { ProposeInput } from '../shared/disposals'
 import { itemEvent } from './item-events'
 import { tellDepartment } from './messages'
+import { BELOW_HELD, peakHeldSql, refuseBelowHeld } from './promise'
 import { oneLoan } from './telling'
 
 interface Disposal { id: string, item_id: string, tag: string, name: string, state: string, quantity: number, method: string, value: number | null, proposed_by: string, decided_by: string | null, tracking: string, item_quantity: number }
@@ -86,16 +87,19 @@ export async function finishDisposal(unit: UnitView, actor: Actor, disposalId: s
   const d = await disposalOrRefuse(disposalId)
   if (d.state !== 'proposed' && d.state !== 'approved') refuse(CHANGED.code, 'This disposal is already closed.', { status: 409 })
   if (!await mayFinish(actor, d)) refuse('inventory.disposal.needs-approval', 'Someone else must approve this disposal first.', { status: 409, remedy: 'Ask a holder of the approval to look at it.' })
-  if (await first('SELECT 1 FROM inventory_loan_lines WHERE item_id = ? AND state = \'out\'', d.item_id))
+  const whole = d.tracking === 'individual' || d.quantity >= d.item_quantity
+  // Part of counted stock may go while the rest is lent, so long as what is left covers what is held at once.
+  if (!whole) await refuseBelowHeld(d.item_id, d.item_quantity - d.quantity)
+  else if (await first('SELECT 1 FROM inventory_loan_lines WHERE item_id = ? AND state = \'out\'', d.item_id))
     refuse('inventory.item.in-use', 'This item is out on a loan.', { status: 409, remedy: 'Take it back at the kit desk first.' })
   const at = nowMs()
   const actorId = actor.accountId ?? null
-  const whole = d.tracking === 'individual' || d.quantity >= d.item_quantity
   unit.add(sql`UPDATE inventory_disposals SET state = 'done', done_at = ${at}, updated_at = ${at} WHERE id = ${disposalId} AND state = ${d.state}`).expect(1, CHANGED)
   unit.add(sql`UPDATE inventory_items SET quantity = CASE WHEN tracking = 'counted' THEN quantity - ${d.quantity} ELSE quantity END,
       state = ${whole ? 'disposed' : sql`state`}, out_of_service_reason = ${whole ? null : sql`out_of_service_reason`}, container_id = ${whole ? null : sql`container_id`}, updated_at = ${at}
     WHERE id = ${d.item_id} AND state <> 'disposed' AND quantity >= ${d.quantity}`)
     .expect(1, { code: 'inventory.item.moved', reason: 'Something else has just changed this item.', remedy: 'Look at the item again.' })
+  if (!whole) unit.add(sql`UPDATE inventory_items SET updated_at = updated_at WHERE id = ${d.item_id} AND quantity >= ${peakHeldSql(d.item_id, at)}`).expect(1, BELOW_HELD)
   itemEvent(unit, { itemId: d.item_id, kind: 'disposed', reason: whole ? d.method : 'part', actorId })
   if (whole) {
     unit.add(sql`UPDATE inventory_items SET container_id = NULL, updated_at = ${at} WHERE container_id = ${d.item_id}`)

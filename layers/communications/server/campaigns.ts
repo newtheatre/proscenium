@@ -11,7 +11,7 @@ import type { CampaignView, NoticeLine, NoticePreview, NoticesAbout } from '../s
 import type { CampaignChangeInput, NoticeInput } from './inputs'
 import { withImages } from './images'
 import { audienceSource, audienceSources, checkParams, sideOfSource } from './sources'
-import type { AudienceParams } from './points/audience-source'
+import type { AudienceParams, AudienceSource } from './points/audience-source'
 
 export type CampaignState = 'draft' | 'in-review' | 'scheduled' | 'preparing' | 'sending' | 'paused' | 'sent' | 'cancelled'
 
@@ -58,15 +58,26 @@ function aboutOf(parameters: Record<string, { kind: string, type?: string }>, pa
   return named ? { type: named[1].type!, id: String(params[named[0]]) } : null
 }
 
-/** COM-20: a notice may use a source only if the sender may use the source on its record too (part 6, "Scope"). */
+/** The source's own ability, on the record its parameters name when it names one (part 6, "Scope"). */
+async function requireSourceAbility(actor: Actor, source: AudienceSource, params: AudienceParams): Promise<void> {
+  const on = source.abilityOn ? params[source.abilityOn] : undefined
+  const type = source.abilityOn ? source.parameters[source.abilityOn] : undefined
+  await requireAbility(actor, source.ability as never, on !== undefined && type?.kind === 'record' ? [type.type, String(on)] : undefined)
+}
+
+/** COM-20: a notice may use a source only if the sender may use the source on its record too. */
 async function noticeSource(actor: Actor, key: string, given: AudienceParams) {
   const source = await audienceSource(key)
   if (!source.notices) refuse('communications.notice.source', 'A notice goes only to people who booked or signed up for something.', { status: 422 })
   const params = checkParams(source, given)
-  const on = source.abilityOn ? params[source.abilityOn] : undefined
-  const type = source.abilityOn ? source.parameters[source.abilityOn] : undefined
-  await requireAbility(actor, source.ability as never, on !== undefined && type?.kind === 'record' ? [type.type, String(on)] : undefined)
+  await requireSourceAbility(actor, source, params)
   return { source, params }
+}
+
+/** Whoever changes, tests or schedules a notice needs its sources' abilities too, not only the person who made it. */
+export async function requireNoticeSource(actor: Actor, row: CampaignRow): Promise<void> {
+  if (row.kind !== 'notice') return
+  for (const { source, params } of audienceOf(row).include) await requireSourceAbility(actor, await audienceSource(source), params)
 }
 
 /** S5's first step: a draft notice to one source. */
@@ -84,8 +95,9 @@ export async function createNotice(unit: UnitView, actor: Actor, input: NoticeIn
 }
 
 /** A draft's words. Anything but a draft is frozen, so a typo after sending is fixed by a second notice. */
-export async function changeDraft(unit: UnitView, id: string, input: CampaignChangeInput): Promise<void> {
+export async function changeDraft(unit: UnitView, actor: Actor, id: string, input: CampaignChangeInput): Promise<void> {
   const row = await campaignById(id)
+  await requireNoticeSource(actor, row)
   const next = { name: row.name, subject: row.subject, preheader: row.preheader, body: row.body, reason: row.reason, ...input }
   unit.add(sql`UPDATE communications_campaigns SET name = ${next.name}, subject = ${next.subject || null}, preheader = ${next.preheader || null}, body = ${next.body || null}, reason = ${next.reason}, updated_at = ${nowMs()}
     WHERE id = ${id} AND state = 'draft'`)
@@ -124,6 +136,7 @@ export async function scheduleCampaign(unit: UnitView, actor: Actor, id: string,
   const row = await campaignById(id)
   const problems = await campaignProblems(row)
   if (problems.length) refuse('communications.campaign.not-ready', 'This notice is not ready to send.', { status: 422, detail: { problems: problems.join(' ') } })
+  await requireNoticeSource(actor, row)
   if (!await canSendEmail()) refuse('core.notifications.domain-unverified', 'No email can be sent until the sending domain is set and verified.', { status: 409 })
   const now = nowMs()
   if (at !== null && at < now) refuse('communications.campaign.in-the-past', 'That time has passed.', { status: 422 })
@@ -236,6 +249,7 @@ export async function audienceCount(id: string): Promise<number> {
 export async function sendTest(unit: UnitView, actor: Actor, id: string): Promise<void> {
   const row = await campaignById(id)
   if (!actor.accountId) refuse('core.access.signed-out', 'Sign in to send yourself a test.', { status: 401 })
+  await requireNoticeSource(actor, row)
   if ((await wordsProblems(row.id, row.subject, row.body)).length) refuse('communications.campaign.not-ready', 'Write a subject and a body that pass the checks first.', { status: 422 })
   // No subject record, so a test never counts in the campaign's results.
   await notify(unit, 'communications.campaign.test', { to: actor.accountId, variables: { campaign: id } })

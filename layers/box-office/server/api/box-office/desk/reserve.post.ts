@@ -1,10 +1,10 @@
 // A booking taken for somebody at the desk or by phone, reserved to pay later (BO-34): the basket
 // is written in a unit of its own, then reserved under the buyer's own rules; refused, it lets go at once.
 import { z } from 'zod'
-import { createUnit, defineRoute, isRefusal } from '#kit'
+import { createUnit, defineRoute, isRefusal, nowMs } from '#kit'
 import { prepareDeskReservation, reserveForBuyer } from '../../../desk'
 import { fromRequest } from '../../../links'
-import { letBasketGo } from '../../../release'
+import { letGoBasket } from '../../../release'
 
 export default defineRoute({
   // Selling is asked of the performance named, inside.
@@ -32,7 +32,7 @@ export default defineRoute({
   catch (error) {
     if (isRefusal(error)) {
       const undo = createUnit()
-      letBasketGo(undo.view(), prepared.orderId)
+      letGoBasket(undo.view(), prepared.orderId, nowMs())
       await undo.commit()
     }
     throw error

@@ -41,20 +41,23 @@ export async function abandonBasket(unit: UnitView, orderId: string, token: stri
   if (!order) refuse('box-office.basket.not-found', 'There is no such basket.', { status: 404 })
   if (order.state === 'expired') return { state: 'expired' }
   if (order.state !== 'basket') refuse('box-office.basket.not-a-basket', 'These tickets are no longer in a basket.', { status: 409, remedy: 'Your booking\'s own page says what you can change.' })
-  letBasketGo(unit, orderId, at)
+  letGoBasket(unit, orderId, at)
   return { state: 'expired' }
 }
 
-/** A basket given up before it lapses: it reads as expired and its seats go back on sale now. */
-export function letBasketGo(unit: UnitView, orderId: string, at = nowMs()): void {
+/**
+ * Lets a basket go in the unit: it reads as expired and its seats go back on sale. `unexpired` also
+ * guards that it has not lapsed, for a new basket that takes over its time (Change tickets, BO-11).
+ */
+export function letGoBasket(unit: UnitView, orderId: string, at: number, how: { unexpired?: boolean, replaced?: boolean } = {}): void {
   unit.add(sql`UPDATE box_office_orders SET state = 'expired', expires_at = ${at}, updated_at = ${at},
       confirm_token_hash = NULL, confirm_expires_at = NULL, confirm_email = NULL, confirm_name = NULL
-    WHERE id = ${orderId} AND state = 'basket'`)
+    WHERE id = ${orderId} AND state = 'basket' ${how.unexpired ? sql`AND expires_at > ${at}` : sql``}`)
     .expect(1, { code: 'box-office.basket.not-a-basket', reason: 'These tickets are no longer in a basket.' })
   unit.add(sql`UPDATE box_office_claims SET state = 'released', released_at = ${at}, release_reason = 'abandoned'
     WHERE state = 'held' AND hold_id IN (SELECT id FROM box_office_holds WHERE order_id = ${orderId} AND kind = 'basket')`)
   unit.announce('box-office.order.expired', { orderId }, { record: ['box-office.order', orderId] })
-  unit.audit({ action: 'state', record: ['box-office.order', orderId], detail: { to: 'expired' } })
+  unit.audit({ action: 'state', record: ['box-office.order', orderId], detail: { to: 'expired', ...(how.replaced ? { replaced: true } : {}) } })
 }
 
 /** Reservations whose release time has come: not marked to keep, and not being paid for now. */
