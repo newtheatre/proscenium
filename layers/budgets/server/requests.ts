@@ -1,10 +1,11 @@
 // Spending requests (BC-15 to BC-17, spec part 3, "The spending request"): a member asks to spend on a
 // line of an approved budget; a holder of that budget, never the requester, approves or declines;
 // approved, it counts as committed until claims or bills fulfil it or it lapses.
-import { all, can, first, localDate, moneyInWords, newId, nowMs, refuse, today, useSetting, type Actor, type UnitView } from '#kit'
+import { all, can, dayInLanguage, first, localDate, moneyInWords, newId, nowMs, refuse, today, useSetting, type Actor, type UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
 import { accountLabel, holdersOf, notify } from '#modules/core'
 import { budgetLines, leftAfterPending, requireLine } from './budgets'
+import { say } from './say'
 
 const SECOND = 1000 // not-policy: settings are whole seconds
 
@@ -118,17 +119,10 @@ export async function decide(unit: UnitView, actor: Actor, request: Request, dec
   if (request.requestedBy) {
     await notify(unit, 'budgets.request-decided', {
       to: request.requestedBy,
-      variables: { amount: await moneyInWords(request.amountMinor, request.currency), line: request.lineName, decision: decision.approve ? 'approved' : 'declined', note: decision.note || await lapseWords(lapsesOn!), link: '/members/expenses' },
+      variables: { amount: await moneyInWords(request.amountMinor, request.currency), line: request.lineName, decision: say(decision.approve ? 'budgets.told.request.approved' : 'budgets.told.request.declined'), note: decision.note || say('budgets.told.request.set-aside', { day: await dayInLanguage(lapsesOn!) }), link: '/members/expenses' },
       subject: ['budgets.request', request.id],
     })
   }
-}
-
-/** What an approval tells the requester: until when the money is set aside. */
-async function lapseWords(on: string): Promise<string> {
-  const locale = (await useSetting('core.locale.language') as string | null) ?? 'en-GB'
-  const day = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(`${on}T12:00:00Z`))
-  return `The money is set aside until ${day}; claim it before then.`
 }
 
 /** Withdraws a request nothing has been spent against: its requester, a holder, or the treasurer. */
