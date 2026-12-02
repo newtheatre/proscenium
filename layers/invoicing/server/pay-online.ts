@@ -1,9 +1,8 @@
 // Paying an invoice by card from its public page (IE-12, rule I-22): what is owed, as one payment through
 // Payments' online provider. A payment that lands after the invoice is settled another way is refused by
 // the settle handler, so Payments holds it as unfulfilled and gives it back.
-import { createUnit, nowMs, refuse } from '#kit'
+import { createUnit, moneyInWords, nowMs, refuse } from '#kit'
 import { collect, intentStatus, methodsFor, openIntentOf, refreshIntent, startAttempt, type StartResult } from '#modules/payments'
-import { formatMoney } from './money'
 import { byLink, cardOffered } from './public'
 
 const PAY_WITHIN = 30 * 60_000 // not-policy: long enough to type a card's details
@@ -22,7 +21,7 @@ export async function payByCard(token: string, origin: string, expectedOwedMinor
   if (invoice.state !== 'open' || invoice.kind !== 'invoice' || owed <= 0) refuse('invoicing.invoice.not-open', 'Nothing is owed on this invoice.', { status: 409 })
   // Decision 0004: the payer pays the figure the page showed, or is told what is owed now.
   if (owed !== expectedOwedMinor)
-    refuse('invoicing.pay.owed-changed', `${await formatMoney(owed, invoice.currency)} is owed now, not the ${await formatMoney(expectedOwedMinor, invoice.currency)} shown.`, { status: 409, remedy: 'Reload the invoice and pay what it shows.' })
+    refuse('invoicing.pay.owed-changed', `${await moneyInWords(owed, invoice.currency)} is owed now, not the ${await moneyInWords(expectedOwedMinor, invoice.currency)} shown.`, { status: 409, remedy: 'Reload the invoice and pay what it shows.' })
   const owner = { module: 'invoicing', record: invoice.id }
   let intentId = await openIntentOf(owner)
   if (!intentId) {

@@ -54,6 +54,8 @@ export function localDateOf(ms: number, timeZone: string): string {
 }
 
 const MINUTE = 60_000 // not-policy: unit of time
+/** Milliseconds in a second: settings hold durations in seconds, instants are milliseconds. */
+export const SECOND = 1000 // not-policy: unit of time
 
 /** Instants whose wall-clock reading in the time zone is `wall` (a UTC-encoded wall time). */
 function instantsShowing(wall: number, timeZone: string): number[] {

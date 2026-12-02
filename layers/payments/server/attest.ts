@@ -1,6 +1,6 @@
 // A cash or standalone-card payment, recorded by the person who took it. The attempt is written when
 // they confirm it, then answered in their name; if that answer completes the intent, it settles.
-import { all, createUnit, first, Refusal } from '#kit'
+import { all, createUnit, first, moneyInWords, Refusal } from '#kit'
 import { addAttempt, recordAnswer } from './answers'
 import { getIntent } from './intents'
 import { asksContactless, providerAccount, providers } from './providers'
@@ -45,7 +45,7 @@ export async function attest(input: AttestInput): Promise<{ attemptId: string, s
   if (attempts.some(a => ['started', 'pending', 'unknown'].includes(a.state))) throw new Refusal('payments.attempt.in-flight', 'Another payment for this is still waiting for its answer.', { status: 409 })
   const remaining = intent.amount_minor - attempts.filter(a => a.state === 'succeeded').reduce((s, a) => s + a.amount_minor, 0)
   const { amountMinor: amount, split, whole } = await amountFor(intent, remaining, input)
-  if (!Number.isSafeInteger(amount) || amount <= 0 || amount > remaining) throw new Refusal('payments.attempt.bad-amount', `The amount must be above nothing and no more than the ${remaining} still to pay.`, { status: 422, fields: { amountMinor: 'payments.attempt.bad-amount' } })
+  if (!Number.isSafeInteger(amount) || amount <= 0 || amount > remaining) throw new Refusal('payments.attempt.bad-amount', `The amount must be above nothing and no more than the ${await moneyInWords(remaining, intent.currency)} still to pay.`, { status: 422, fields: { amountMinor: 'payments.attempt.bad-amount' } })
   const tendered = input.method === 'cash' ? input.tenderedMinor ?? amount : null
   if (tendered !== null && tendered < amount) throw new Refusal('payments.attempt.short', 'Less cash was handed over than the amount.', { status: 422, fields: { tenderedMinor: 'payments.attempt.short' } })
 

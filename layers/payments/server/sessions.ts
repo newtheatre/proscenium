@@ -10,7 +10,7 @@
 // space the device used last, else payments.sessions.default-space, else unknown. A session with no
 // cash and nothing waiting closes itself after payments.sessions.close-when-quiet; one with cash
 // stops instead and awaits its count, which no longer stops the seller opening the next.
-import { all, first, newId, nowMs, Refusal, useSetting, type UnitView } from '#kit'
+import { all, first, newId, nowMs, Refusal, SECOND, useSetting, type UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
 import { accountRoom, publish } from '#kit/realtime'
 import { getSpace, listSpaces, placeName } from '#modules/core'
@@ -235,8 +235,6 @@ export async function describeSessions(ids: string[]): Promise<SessionSummary[]>
   return Promise.all(rows.map(r => summarise(r, names, cash)))
 }
 
-const SECOND = 1000 // not-policy: settings hold seconds, times are milliseconds
-
 export interface WaitingAttempt { id: string, method: string, amountMinor: number, currency: string, state: string, provider: string, startedAt: number, unknownAt: number | null }
 
 /**
@@ -251,12 +249,6 @@ export async function waitingIn(sessionId: string): Promise<WaitingAttempt[]> {
       JOIN payments_intents i ON i.id = a.intent_id JOIN payments_provider_accounts p ON p.id = a.provider_account_id
       WHERE i.session_id = ? AND a.state IN ('started', 'pending', 'unknown') ORDER BY a.started_at`, sessionId)
   return rows.map(r => ({ id: r.id, method: r.method, amountMinor: r.amount_minor, currency: r.currency, state: r.state, provider: r.label, startedAt: r.started_at, unknownAt: r.state === 'unknown' ? null : r.started_at + answerWithin * SECOND }))
-}
-
-/** The newest sale in a session that is still open: started, and neither paid nor cancelled. */
-export async function unfinishedIn(sessionId: string): Promise<{ intentId: string, amountMinor: number } | null> {
-  const row = await first<{ id: string, amount_minor: number }>("SELECT id, amount_minor FROM payments_intents WHERE session_id = ? AND state = 'open' ORDER BY created_at DESC LIMIT 1", sessionId)
-  return row ? { intentId: row.id, amountMinor: row.amount_minor } : null
 }
 
 /** Every sale still open in the session, newest first: a seller's devices share it, and each picks up only its own. */

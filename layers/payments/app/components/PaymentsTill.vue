@@ -626,7 +626,7 @@ onMounted(() => {
   }
   // A sale this device left open, such as by a reload, is picked up again; another device's is left to it.
   const mine = keptSale()
-  const left = mine === undefined ? session.value?.unfinished : session.value?.openSales?.find(s => s.intentId === mine)
+  const left = mine === undefined ? session.value?.openSales?.[0] : session.value?.openSales?.find(s => s.intentId === mine)
   if (left) void resume(left.intentId, 'reload')
   else if (mine) forget()
 })

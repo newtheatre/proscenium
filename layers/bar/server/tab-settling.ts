@@ -3,14 +3,13 @@
 // one intent with one part pays it. The money marks every sale on it, and on tabs joined to it, paid
 // and returns their income in Payments' batch; a payment that ends without the money opens it again.
 import { z } from 'zod'
-import { all, dayInWords, first, localDate, nowMs, refuse, requireAbility, useContext, type UnitView } from '#kit'
+import { all, dayInWords, first, localDate, moneyFormatter, moneyInWords, nowMs, refuse, requireAbility, useContext, type UnitView } from '#kit'
 import { notifyAddress } from '#modules/core'
 import type { OwnerEntry, Part, SummaryLine } from '#modules/payments'
 import { incomeOf } from './income'
 import { receiptEmail } from './input'
-import { sayMoney } from './money'
 import { refunded } from './refunds'
-import { receiptAddress, say } from './tabs'
+import { receiptAddress } from './tabs'
 
 const id = z.string().min(1).max(64) // not-policy: an id's length
 
@@ -41,7 +40,7 @@ export async function prepareSettle(unit: UnitView, value: unknown): Promise<{ o
   if (tab!.kind === 'floating' && tab!.outlet_id !== input.outletId) refuse('bar.tab.other-outlet', 'That tab belongs to another outlet.', { status: 409, remedy: 'Settle it at its own outlet.' })
   if (tab!.state !== 'open') refuse(NOT_OPEN.code, NOT_OPEN.reason, { status: 409, remedy: NOT_OPEN.remedy })
   if (tab!.total_minor !== input.expectedTotalMinor)
-    refuse('bar.tab.total-changed', `The tab owes ${await sayMoney(tab!.total_minor)} now, not ${await sayMoney(input.expectedTotalMinor)}.`, { status: 409, remedy: 'Look at the tab again and settle it.' })
+    refuse('bar.tab.total-changed', `The tab owes ${await moneyInWords(tab!.total_minor)} now, not ${await moneyInWords(input.expectedTotalMinor)}.`, { status: 409, remedy: 'Look at the tab again and settle it.' })
   if (input.email && tab!.kind !== 'floating') refuse('bar.tab.staff-receipt', 'A staff tab\'s receipt is the holder\'s own "My bar tab".', { status: 422, fields: { email: 'not-for-staff' } })
   const email = await receiptAddress(input.email)
   unit.add({
@@ -112,13 +111,14 @@ async function sendReceipt(unit: UnitView, tabId: string, at: number): Promise<v
   )
   if (!tab?.email) return
   const { lines, amountMinor } = await linesOf(tabId)
+  const say = await moneyFormatter(tab.currency)
   await notifyAddress(unit, 'bar.tab-receipt', {
     address: tab.email,
     variables: {
       outlet: tab.outlet,
       day: dayInWords(await localDate(at)),
-      items: lines.map(l => `${l.label}: ${say(l.amountMinor, tab.currency)}`).join('\n'),
-      total: say(amountMinor, tab.currency),
+      items: lines.map(l => `${l.label}: ${say(l.amountMinor)}`).join('\n'),
+      total: say(amountMinor),
     },
     dedupeKey: `bar.tab-receipt:${tabId}`,
     record: ['bar.tab', tabId],
