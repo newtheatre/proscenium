@@ -3,7 +3,7 @@
 // next buyer.
 import { all, nowMs } from '#kit'
 import { getPerformance } from '#modules/core'
-import { offSaleAt } from './sales-close'
+import { offSaleAt, openOnline } from './sales-close'
 import { displacementsFor } from './layouts'
 import { pricesFor } from './prices'
 import { salesOf, type SaleState } from './setup'
@@ -42,7 +42,8 @@ export async function availability(performanceId: string): Promise<Availability>
   const over = performance.state !== 'scheduled' || at >= await offSaleAt(sales, performance.startsAt)
   return {
     performanceId,
-    state: over && sales.state !== 'draft' ? 'closed' : sales.state,
+    // On sale with an on-sale time still to come reads as not yet open, as a draft does.
+    state: over && sales.state !== 'draft' ? 'closed' : sales.state === 'on_sale' && !openOnline(sales, at) ? 'draft' : sales.state,
     onSaleAt: sales.onSaleAt,
     currency: prices[0]?.currency ?? null,
     // A layout with no wheelchair spaces leaves an empty wheelchair pool, which is not offered.

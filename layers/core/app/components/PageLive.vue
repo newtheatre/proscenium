@@ -2,7 +2,8 @@
      is, which performance, whether the device can reach the server, and the way out; the page's own
      task fills the rest. Leaving a screen goes back to the Tonight hub; leaving the hub (a worded
      "Leave" button) goes back to where the person works sitting down. A screen that works offline keeps a device copy of its data
-     (useLiveData) and queues its writes (useLiveQueue); the strip says how many are waiting to be sent.
+     (useLiveData) and queues its writes (useLiveQueue); the strip says how many are waiting to be sent,
+     and any the server refused stand below it with a Dismiss.
      To someone a training course opens it to, the strip offers "Practise this screen" (PM-12). -->
 <script setup lang="ts">
 import { useOnline } from '@vueuse/core'
@@ -20,6 +21,7 @@ const { t } = useT()
 const { has } = useViewer()
 const online = useOnline()
 const waiting = useLiveWaiting()
+const refused = useLiveRefused()
 useHead({ title: () => props.context ? `${props.title}: ${props.context}` : props.title })
 
 // In practice the hub is the framed one, and leaving is the panel's Leave practice, so the hub has no exit of its own.
@@ -102,6 +104,18 @@ const out = computed(() => {
       icon="i-lucide-wifi-off"
       :title="t('core.live.offline-title')"
       :description="t('core.live.offline-description')"
+      class="rounded-none"
+    />
+    <UAlert
+      v-for="queue in refused"
+      :key="queue.key"
+      color="error"
+      variant="subtle"
+      icon="i-lucide-circle-alert"
+      :title="t('core.live.refused', { count: queue.count })"
+      :description="[...queue.reasons, t('core.live.refused-help')].join(' ')"
+      :actions="[{ label: t('core.live.dismiss'), color: 'neutral', variant: 'outline', onClick: queue.dismiss }]"
+      role="alert"
       class="rounded-none"
     />
     <div class="flex-1 p-4 sm:p-6">

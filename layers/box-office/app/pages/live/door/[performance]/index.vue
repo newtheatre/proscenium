@@ -35,6 +35,7 @@ interface Scan {
   pass?: { reason: string, remedy: string | null }
   viaPass?: { booked: boolean }
 }
+interface NotMet { ticketId: string, requirement: { reason: string | null, ticketType: string }, overridable?: boolean }
 interface Row { id: string, reference: string, buyer: string | null, channel?: string, at?: number, tickets: number, admitted: number, unpaid?: { amountDueMinor: number, currency: string }, access?: true }
 type Tone = 'success' | 'warning' | 'info' | 'error'
 // `who` names the booking a result was about, for Last scans; `collect` is a reservation to send to the till.
@@ -312,6 +313,18 @@ const { releaseUnpaid } = useReleaseUnpaid(() => `${base.value}/door`, async () 
   if (found.value) await search()
 })
 
+// Let in by name, a ticket whose requirement is not met is left out and offered Admit anyway, as for a scan (ruling 6).
+function notMetShown(notMet: NotMet[], admitted: number, who: string): Shown {
+  const [first] = notMet
+  const said = describe({ result: 'requirement_not_met', ...first })
+  const line = [
+    admitted ? t('box-office.live-door.line.not-met-admitted', { count: admitted }) : null,
+    said.line,
+    notMet.length > 1 ? t('box-office.live-door.line.not-met-more', { count: notMet.length - 1 }) : null,
+  ].filter(Boolean).join(' ')
+  return { ...said, line, who }
+}
+
 async function admit(row: Row, count: number): Promise<number> {
   if (!online.value) {
     const admitted = door.admit(row.id, count)
@@ -321,9 +334,12 @@ async function admit(row: Row, count: number): Promise<number> {
   }
   admitting.value = row.id
   try {
-    const { admitted } = await $api<{ admitted: number }>(`${base.value}/door/admit`, { method: 'POST', body: { orderId: row.id, count } })
+    const { admitted, notMet } = await $api<{ admitted: number, notMet: NotMet[] }>(`${base.value}/door/admit`, { method: 'POST', body: { orderId: row.id, count } })
     door.noteAdmitted(row.id, admitted)
-    show({ tone: admitted ? 'success' : 'warning', icon: ICONS[admitted ? 'success' : 'warning'], headline: t(admitted ? 'box-office.live-door.result.admitted' : 'box-office.live-door.result.already_admitted'), line: t('box-office.door.admitted-now', { count: admitted }), at: Date.now(), who: `${nameOf(row)} · ${row.reference}` })
+    const who = `${nameOf(row)} · ${row.reference}`
+    show(notMet[0]
+      ? notMetShown(notMet, admitted, who)
+      : { tone: admitted ? 'success' : 'warning', icon: ICONS[admitted ? 'success' : 'warning'], headline: t(admitted ? 'box-office.live-door.result.admitted' : 'box-office.live-door.result.already_admitted'), line: t('box-office.door.admitted-now', { count: admitted }), at: Date.now(), who })
     await refresh()
     await search()
     return admitted

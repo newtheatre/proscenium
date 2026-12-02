@@ -61,6 +61,19 @@ describe('consent records (part 4, retention)', () => {
     expect(await records(listId, still)).toBe(1)
   })
 
+  it('keeps the records a merged-away account made while the survivor\'s subscription still runs', async () => {
+    const listId = await list()
+    const [survivor, merged] = [newId('acc'), newId('acc')]
+    for (const id of [survivor, merged])
+      await rows('INSERT INTO core_accounts (id, name, origin, created_at) VALUES (?, \'Merged\', \'self\', ?)', id, ago(3000))
+    await rows('UPDATE core_accounts SET merged_into_id = ? WHERE id = ?', survivor, merged)
+    await rows('INSERT INTO communications_consent_records (id, list_id, account_id, side, action, source, created_at) VALUES (?, ?, ?, \'audience\', \'granted\', \'account\', ?)', newId('ccon'), listId, merged, ago(3000))
+    await rows('INSERT INTO communications_subscriptions (id, list_id, account_id, locale, side, state, source, subscribed_at, created_at, updated_at) VALUES (?, ?, ?, \'en-GB\', \'audience\', \'subscribed\', \'account\', ?, ?, ?)',
+      newId('csub'), listId, survivor, ago(3000), ago(3000), ago(3000))
+    await purge()
+    expect(await count('SELECT count(*) AS n FROM communications_consent_records WHERE list_id = ? AND account_id = ?', listId, merged)).toBe(1)
+  })
+
   it('cannot delete a record younger than the shortest retention, whatever the sweep asks', async () => {
     const listId = await list()
     await consent(listId, 'young@example.org', 'granted', ago(10))

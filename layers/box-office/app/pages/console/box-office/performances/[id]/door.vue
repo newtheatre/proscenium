@@ -33,8 +33,15 @@ const nameOf = useDoorName()
 async function admit(row: Row, count: number) {
   admitting.value = row.id
   try {
-    const { admitted } = await $api<{ admitted: number }>(`${listRoute.value}/admit`, { method: 'POST', body: { orderId: row.id, count } })
+    const { admitted, notMet } = await $api<{ admitted: number, notMet: { requirement: { reason: string | null, ticketType: string } }[] }>(`${listRoute.value}/admit`, { method: 'POST', body: { orderId: row.id, count } })
     toast.add({ title: t('box-office.door.admitted-now', { count: admitted }), color: admitted ? 'success' : 'neutral' })
+    // Admit anyway is on the door scanner, where the steward has the person in front of them.
+    if (notMet.length) toast.add({
+      title: t('box-office.door.not-met', { count: notMet.length }),
+      description: notMet.map(n => [n.requirement.ticketType, n.requirement.reason].filter(Boolean).join(': ')).join('. '),
+      color: 'warning',
+      actions: [{ label: t('box-office.door.open-live'), to: `/live/door/${encodeURIComponent(id.value)}` }],
+    })
     await refreshNuxtData(`core:list:${listRoute.value}`)
   }
   catch (error) {
