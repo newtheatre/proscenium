@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "9db182ea-1c2f-4ee8-a0fa-dd4dad6b19e1",
+  "id": "78667a10-32d2-4764-93de-48ad2834cad3",
   "prevIds": [
-    "4ec6f77e-3cb3-4f3a-8b6b-4661b3013ddb"
+    "6eb62c2d-8da1-4e35-9c8b-fb28524c607a"
   ],
   "ddl": [
     {
@@ -2715,6 +2715,16 @@
       "notNull": true,
       "autoincrement": false,
       "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "availability_request_people",
+      "name": "left_groups",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "false",
       "generated": null,
       "entityType": "columns"
     },
@@ -8770,6 +8780,16 @@
     },
     {
       "table": "box_office_performance_sales",
+      "name": "change_decision_kind",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "box_office_performance_sales",
       "name": "change_decided_by",
       "type": "text",
       "notNull": false,
@@ -9960,6 +9980,16 @@
     },
     {
       "table": "budgets_awards",
+      "name": "created_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_awards",
       "name": "offered_by",
       "type": "text",
       "notNull": false,
@@ -10641,6 +10671,16 @@
     {
       "table": "budgets_claims",
       "name": "paid_minor",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "budgets_claims",
+      "name": "fulfilled_minor",
       "type": "integer",
       "notNull": true,
       "autoincrement": false,
@@ -28930,6 +28970,16 @@
     },
     {
       "table": "fundraising_donations",
+      "name": "gift_aid_declaring",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "fundraising_donations",
       "name": "recorded_by",
       "type": "text",
       "notNull": false,
@@ -37140,6 +37190,26 @@
     },
     {
       "table": "payments_refunds",
+      "name": "retry_of",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "payments_refunds",
+      "name": "paid_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "payments_refunds",
       "name": "created_at",
       "type": "integer",
       "notNull": true,
@@ -40975,6 +41045,16 @@
       "notNull": true,
       "autoincrement": false,
       "default": "-1",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "rehearsals_call_people",
+      "name": "first_told_version",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
       "generated": null,
       "entityType": "columns"
     },
@@ -52242,8 +52322,26 @@
     },
     {
       "table": "fundraising_claim_lines",
-      "name": "fundraising_claim_lines_once",
+      "name": "fundraising_claim_lines_claimed_once",
       "columns": [
+        {
+          "value": "donation_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": "kind = 'claim'",
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "fundraising_claim_lines",
+      "name": "fundraising_claim_lines_once_per_claim",
+      "columns": [
+        {
+          "value": "claim_id",
+          "isExpression": false
+        },
         {
           "value": "donation_id",
           "isExpression": false
@@ -53194,10 +53292,14 @@
     },
     {
       "table": "inventory_disposals",
-      "name": "inventory_disposals_open",
+      "name": "inventory_disposals_open_method",
       "columns": [
         {
           "value": "item_id",
+          "isExpression": false
+        },
+        {
+          "value": "method",
           "isExpression": false
         }
       ],
@@ -54373,6 +54475,20 @@
       ],
       "isUnique": false,
       "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "payments_refunds",
+      "name": "payments_refunds_retried_once",
+      "columns": [
+        {
+          "value": "retry_of",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": "retry_of IS NOT NULL",
       "origin": "manual",
       "entityType": "indexes"
     },
@@ -62718,6 +62834,21 @@
         "session_id"
       ],
       "tableTo": "payments_sessions",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "payments_refunds",
+      "name": "fk_payments_refunds_retry_of_payments_refunds_id_fk",
+      "columns": [
+        "retry_of"
+      ],
+      "tableTo": "payments_refunds",
       "columnsTo": [
         "id"
       ],
