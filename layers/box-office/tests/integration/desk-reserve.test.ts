@@ -76,7 +76,12 @@ describe('a reservation made by staff', () => {
     const each = await priceOf()
     await commit(unit => changeSetting(unit.view(), 'box-office.reservations.max-tickets-per-person', 2, { reason: 'test', confirm: true }))
     expect((await reserve({ sale: tickets(2), expectedTotalMinor: each * 2, email: 'limit@example.org' })).status).toBe(200)
+    const claimed = async () => (await rows<{ claimed: number }>('SELECT sum(claimed) AS claimed FROM box_office_pools WHERE performance_id = ?', h.performanceId))[0]!.claimed
+    const before = await claimed()
     expect((await reserve({ sale: tickets(1), expectedTotalMinor: each, email: 'limit@example.org' })).body.code).toBe('box-office.reservation.person-limit')
+    // The refused reservation's basket lets its seat go at once rather than holding it (lane D's review, selling C9).
+    expect(await claimed()).toBe(before)
+    expect(await rows('SELECT state FROM box_office_orders WHERE channel = \'phone\' AND state = \'basket\'')).toEqual([])
     await commit(unit => changeSetting(unit.view(), 'box-office.reservations.max-tickets-per-person', 8, { reason: 'test', confirm: true }))
   })
 })
