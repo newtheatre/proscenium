@@ -69,6 +69,7 @@ Named cases, filed under the tier that runs them, as Foundations asks. A **never
 | Name | Proves | Case |
 | --- | --- | --- |
 | `posting-balances-or-does-not-exist` | FIN-01 | A posting a penny out, with one entry, or in mixed currencies fails its batch and leaves no row |
+| `held-money-on-cancelled-listed` | L2 ruling | A cancelled performance whose paid bookings were kept is warned of at the period close; a performance manager without `finance.period.close` is refused keeping it; keeping moves its deferred money to ticket income, refunding cancels and refunds every booking, each is audited with the amount, and either clears the warning; a stale figure refuses; a performance going ahead refuses both (`held-money.test.ts`) |
 | `ledger-is-append-only` | FIN-03 | UPDATE and DELETE on postings, entries, seals and period closes are refused |
 | `nothing-posts-twice` | FIN-01 | Replaying every job, webhook and settle batch of a scenario adds no posting |
 | `closed-period-refuses-postings` | FIN-02 | A posting into a closed period is refused by trigger; the service routes a late fact to the next open period with its true date |
@@ -152,6 +153,7 @@ Tested with a stand-in requirement source, so the cases do not wait for the Memb
 | `unavailable-at-sale-withholds-the-type` | BO-20 | With the source switched off, a ticket type that carries its requirement is not sold to anyone and the on-sale checklist says why |
 | `holder-limit-holds-under-concurrency` | BO-20 | Parallel baskets for one holder cannot take more live tickets of the type than `max_per_holder` for a performance |
 | `one-membership-one-ticket-whichever-route` | BO-20 | A holder met by account in one basket and by typed reference in another is counted once |
+| `exchange-keeps-the-holder` | BO-20, BO-54 | A member ticket exchanged to another night keeps its requirement, holder and evidence, so the door checks it again and it counts towards the holder's limit there |
 | `by-reference-ticket-always-rechecked` | BO-45 | A ticket met by evidence is checked again at the scan even when the ticket type has `recheck_at_entry` off |
 | `not-met-at-entry-does-not-admit` | BO-45 | A scan answered not met stores `requirement_not_met`, admits nobody and shows the source's words |
 | `unavailable-at-entry-admits-and-reports` | BO-45 | With the source unreachable or the device offline, the ticket is admitted and listed on the night report as unchecked |
@@ -192,6 +194,7 @@ Tested with a stand-in requirement source, so the cases do not wait for the Memb
 - Waiting-list order: earliest that fits, skipping parties too large.
 - Period routing: which period a date falls in, across a year end and a daylight-saving change.
 - Reference codes: no ambiguous characters, no offensive words from a block list.
+- The ticket type form: "Check again at the door" starts on, is sent only with requirements, and is read back from a type (`ticket-type-form.test.ts`).
 
 ### Integration
 
@@ -203,6 +206,7 @@ Tested with a stand-in requirement source, so the cases do not wait for the Memb
 - `core.change-guard` refuses cancelling, rescheduling or moving a performance with tickets until a decision is recorded; the refusal carries the question for a person who may answer it and none for anyone else; the core's event then runs that decision.
 - Waiting list: offer, accept, lapse, next offer, stop before curtain.
 - Complimentary tickets: request, approve within cap, refuse over cap, issue.
+- Reserving from the till: with an automatic offer on, or a code the buyer gave, the reservation is made at the total the till showed and the saving's use is recorded on its lines; without the till's code it is refused at list price, quoting both (`desk-reserve.test.ts`).
 - Sessions: one open per person; close blocked by a pending attempt; variance posting.
 - Importing from another system: a file of many passes is issued in full, each pass in a unit of its own, and a pass refused as it is written is reported alone; the same file again issues nothing.
 

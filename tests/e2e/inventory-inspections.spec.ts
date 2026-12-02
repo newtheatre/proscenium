@@ -76,6 +76,6 @@ test('the item page shows the failed result and corrects it to a pass', async ({
   await expect(dialog.getByRole('heading', { name: `Correct a ${kindName} result` })).toBeVisible()
   await noViolations(page)
   await dialog.getByRole('button', { name: 'Save result' }).click()
-  await expect(page.getByText('Passed, but still out of service', { exact: true })).toBeVisible()
+  await expect(page.getByText('Passed, and back in service', { exact: true })).toBeVisible()
   await expect(page.getByText('Corrected')).toBeVisible()
 })

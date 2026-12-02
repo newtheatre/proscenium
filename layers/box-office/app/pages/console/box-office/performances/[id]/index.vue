@@ -328,6 +328,10 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
             :description="t('box-office.setup.unpublished.description')"
             :actions="[{ label: t('box-office.setup.unpublished.link'), to: `/console/programme/productions/${encodeURIComponent(d.performance.productionId)}`, color: 'neutral', variant: 'outline' }]"
           />
+          <BoxOfficeHeldMoney
+            v-if="d.performance.state === 'cancelled'"
+            :performance-id="d.performance.id"
+          />
           <div class="flex flex-wrap gap-4">
             <ULink
               :to="runUrl"
