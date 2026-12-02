@@ -142,6 +142,7 @@ export async function setModuleEnabled(unit: UnitView, id: string, on: boolean, 
   if (alwaysOn(id)) throw new Refusal('core.module.always-on', `${id} is always on.`, { status: 409 })
   if (isSupport(id)) throw new Refusal('core.module.support', `${id} has no switch: it is on while a module that needs it is on.`, { status: 409 })
   const enabled = await enabledModules()
+  if (enabled.has(id) === on) return []
   let switching = [id]
   if (on) {
     const missing = await requiredOff(id)
@@ -168,11 +169,12 @@ export async function setModuleEnabled(unit: UnitView, id: string, on: boolean, 
   const context = useContext()
   const at = nowMs()
   for (const moduleId of switching) {
+    const guard = switchGuard(moduleId, on)
     unit.add({
-      sql: `INSERT INTO core_modules (module_id, enabled, enabled_at, disabled_at, changed_by, manifest_seen) VALUES (?, ?, ?, ?, ?, ?)
+      sql: `INSERT INTO core_modules (module_id, enabled, enabled_at, disabled_at, changed_by, manifest_seen) SELECT ?, ?, ?, ?, ?, ? WHERE ${guard.sql}
         ON CONFLICT (module_id) DO UPDATE SET enabled = excluded.enabled, enabled_at = coalesce(excluded.enabled_at, core_modules.enabled_at), disabled_at = coalesce(excluded.disabled_at, core_modules.disabled_at), changed_by = excluded.changed_by, manifest_seen = excluded.manifest_seen`,
-      params: [moduleId, on ? 1 : 0, on ? at : null, on ? null : at, context.actor.accountId ?? null, registry.modules.get(moduleId)!.manifest.since],
-    })
+      params: [moduleId, on ? 1 : 0, on ? at : null, on ? null : at, context.actor.accountId ?? null, registry.modules.get(moduleId)!.manifest.since, ...guard.params],
+    }).expect(1, { code: 'core.module.changed', reason: 'Someone else switched a module at the same moment, so this switch was not made.', remedy: 'Reload the Modules page and try again.' })
     unit.audit({ action: 'state', ability: 'core.modules.manage', record: ['core.module', moduleId], detail: moduleId === id ? { on } : { on, with: id } })
     unit.announce(on ? 'core.module.enabled' : 'core.module.disabled', { moduleId })
   }
@@ -202,6 +204,21 @@ export async function goingOffWith(id: string): Promise<string[]> {
   }
   const after = resolveOn([...registry.modules.values()].map(e => e.manifest), other => !off.has(other) && map.get(other) === true)
   return [...enabled].filter(other => !after.has(other))
+}
+
+/**
+ * The predicate a switch is written under, so the check made from a read still holds when the
+ * batch commits: on, every switchable module it needs is on; off, none that needs it is on.
+ */
+function switchGuard(id: string, on: boolean): { sql: string, params: string[] } {
+  const ids = [...useRegistry().modules.keys()].filter(other => other !== id && !isSupport(other) && !alwaysOn(other))
+  if (on) {
+    const needed = ids.filter(other => keptBy(id, other))
+    return { sql: needed.map(() => 'EXISTS (SELECT 1 FROM core_modules WHERE module_id = ? AND enabled = 1)').join(' AND ') || '1', params: needed }
+  }
+  const needing = ids.filter(other => keptBy(other, id))
+  if (!needing.length) return { sql: '1', params: [] }
+  return { sql: `NOT EXISTS (SELECT 1 FROM core_modules WHERE enabled = 1 AND module_id IN (${needing.map(() => '?').join(', ')}))`, params: needing }
 }
 
 /** Whether `id` needs `needed`, directly or through support modules it requires. */
