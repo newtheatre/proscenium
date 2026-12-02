@@ -173,6 +173,20 @@ export default defineModule({
           },
         },
       }, {
+      // A sign-up joined at once because double opt-in is off: told so, with the manage link it would otherwise never get.
+        id: 'communications.subscription.joined',
+        category: 'transactional' as const,
+        side: 'audience' as const,
+        channels: ['email' as const],
+        lane: 'prompt' as const,
+        variables: { list: 'text' as const, manage: 'sealed' as const },
+        wording: {
+          'en-GB': {
+            subject: 'You are on {{ list }}',
+            body: 'Someone, we hope you, asked for **{{ list }}** from {{ theatre }} to be sent to this address, so it will be from now on.\n\nIf it was not you, or you change your mind, you can leave at any time.\n\n[Manage what you get]({{ manage }})',
+          },
+        },
+      }, {
       // "Email me a link to my lists" from the manage page: works once, for 24 hours.
         id: 'communications.subscription.preferences',
         category: 'transactional' as const,

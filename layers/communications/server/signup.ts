@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm'
 import { refuse, useDb, type UnitView } from '#kit'
 import type { SignupInput } from './inputs'
 import type { ListRow } from './lists'
-import { sendAlreadySubscribed, sendConfirmation } from './links'
+import { sendAlreadySubscribed, sendConfirmation, sendJoined } from './links'
 import { currentWording } from './lists'
 import { subscribe, subscriptionOf } from './subscriptions'
 import type { SignupList } from '../shared/views'
@@ -28,8 +28,10 @@ export async function signUp(unit: UnitView, input: SignupInput, accountId: stri
   const email = input.email.trim().toLowerCase()
   for (const list of lists.filter(l => l.side === 'audience')) {
     const result = await subscribe(unit, { listId: list.id, subject: { email }, locale: input.locale, source: 'signup' })
-    if (result.confirmToken) await sendConfirmation(unit, { id: result.subscriptionId, list_id: list.id, email, locale: input.locale }, result.confirmToken)
-    else if (!result.moved) await sendAlreadySubscribed(unit, (await subscriptionOf(list.id, { email }))!)
+    const row = { id: result.subscriptionId, list_id: list.id, email, locale: input.locale }
+    if (result.confirmToken) await sendConfirmation(unit, row, result.confirmToken)
+    else if (result.moved) await sendJoined(unit, row)
+    else await sendAlreadySubscribed(unit, (await subscriptionOf(list.id, { email }))!)
   }
   return { state: 'check-email' }
 }

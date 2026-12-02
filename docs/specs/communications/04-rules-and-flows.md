@@ -54,7 +54,7 @@ The table gives each move with its trigger and its guard.
 Rules:
 
 - **Every move writes a consent record** in the same batch: requested, granted, withdrawn or expired, with the source and the wording.
-- **Double opt-in applies** to any route where the address has not been proved to this system: public sign-up, a form filled in signed out, an import marked reconfirm. It follows `communications.consent.double-opt-in` unless the list overrides it.
+- **Double opt-in applies** to any route where the address has not been proved to this system: public sign-up, a form filled in signed out, an import marked reconfirm. It follows `communications.consent.double-opt-in` unless the list overrides it. Where it is off, a signed-out sign-up is subscribed at once and the address is sent a short "you are on" message carrying its manage link.
 - **A sign-up never reveals whether an address is known.** The public route always answers "check your email". If the address is already subscribed, the email says so and offers the manage link.
 - **Signed out, the subscriber is an address. Signed in, an account.** This module never creates an account. A signed-out subscription is an email-subject row; when its owner later proves that address, identity finds the row and nothing moves (identity's ruling of 16 November 2026).
 - **Confirming does not verify the address for identity.** It shows that someone with the inbox agreed to receive mail, and nothing more. Only identity's own proof links accounts or signs anyone in.
