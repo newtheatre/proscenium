@@ -66,22 +66,23 @@ describe('someone leaving the team (RH-37; U3)', () => {
 })
 
 describe('a cancelled production (RH-38; L1)', () => {
-  it('cancels every call not yet started with its room, and tells each person once with their calls', async () => {
+  it('cancels every published call not yet started and deletes the drafts, with their rooms, telling each person once', async () => {
     setClock(NOV_24)
     const { productionId } = await production()
     const cat = await member(productionId, 'Cat Cast')
     const { bookableId } = await room()
     const first = await makeCall(productionId, 2, [cat.accountId], { bookableId, place: null })
     const second = await makeCall(productionId, 5, [cat.accountId])
-    const draft = await makeCall(productionId, 6, [cat.accountId])
+    const draft = await makeCall(productionId, 6, [cat.accountId], { bookableId, place: null })
     for (const id of [first, second]) ok(await req(sm, 'POST', `/api/rehearsals/calls/${id}/publish`, {}))
     await rows('UPDATE core_productions SET state = \'published\' WHERE id = ?', productionId)
     const [reason] = await rows<{ id: string }>('SELECT id FROM core_terms WHERE vocabulary_key = \'core.cancel-reason\' AND retired_at IS NULL LIMIT 1')
 
     await send(`/api/core/productions/${productionId}/cancel`, { reasonTermId: reason!.id })
     await deliver()
-    expect(await rows('SELECT state, cancel_note FROM rehearsals_calls WHERE id IN (?, ?, ?)', first, second, draft)).toEqual(Array(3).fill({ state: 'cancelled', cancel_note: PRODUCTION_CANCELLED }))
-    expect(await rows('SELECT state FROM spaces_bookings WHERE origin_id = ?', first)).toEqual([{ state: 'cancelled' }])
+    expect(await rows('SELECT state, cancel_note FROM rehearsals_calls WHERE id IN (?, ?, ?)', first, second, draft)).toEqual(Array(2).fill({ state: 'cancelled', cancel_note: PRODUCTION_CANCELLED }))
+    expect(await calledTo(draft)).toEqual([])
+    for (const id of [first, draft]) expect(await rows('SELECT state FROM spaces_bookings WHERE origin_id = ?', id)).toEqual([{ state: 'cancelled' }])
     const messages = await told('rehearsals.production.cancelled', cat.accountId)
     expect(messages).toHaveLength(1)
     expect(JSON.parse(messages[0]!.payload).calls).toContain('Day 2')
