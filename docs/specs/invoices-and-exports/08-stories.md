@@ -416,3 +416,8 @@ A documentation check found these names in parts 1 to 9 that the build does not 
 
 - **Daily task `invoicing.sweep-records`** (04:20). An invoice, credit note or bill out of draft whose finance year ended at least `invoicing.records.keep-for` ago has its party's name anonymised ("Former member"), its address and email cleared, and its PDF deleted, in one batch. A sales invoice's PDF is made again from the anonymised row if anyone opens it; a supplier's bill has no PDF after the sweep. Drafts are left to erasure, which deletes them. Nothing is swept while the theatre's time zone is unset.
 - **Erasure screen.** The reason `invoicing.erasure.legal-record` now has its staff and person wording.
+
+## As built: a person party on merge (part 2, Merge; 2 December 2026)
+
+- **Handler `invoicing.parties`** (`core.merge-handler`). A person party and its invoices are found by `party_id`, which holds the account id but is not an account column, so the handler carries it. With one party row, it moves to the survivor. With two, the older row takes the survivor's id, the newer one's terms fill only what the older left empty (days, reference, VAT rate, expense account, address, note), and the newer row is set aside until the undo window closes. Invoices and bills move with it, except a person's bill whose number the survivor already has from them, which keeps its `party_id` (its `party_account_id` still moves).
+- **Undo.** The rows go back to the accounts they came from. Terms the newer row filled into the older stay there.
