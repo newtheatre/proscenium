@@ -1,7 +1,8 @@
 // Shared set-up for the box office tests: a scheduled performance in the core, made through the
 // core's own routes, and a house set up for sale through Box office's.
 import { expect } from 'vitest'
-import { changeSetting, createUnit, newId } from '#kit'
+import { changeSetting, createUnit, newId, wordsFrom } from '#kit'
+import catalogue from '../../i18n/en-GB.json'
 import { resetRateLimits } from '#kit/ratelimit'
 import createProduction from '../../../core/server/api/core/productions/index.post'
 import addPerformance from '../../../core/server/api/core/productions/[id]/performances/index.post'
@@ -125,6 +126,8 @@ import { createBasket, type Basket, type BasketLineInput } from '../../server/ba
 import { call, env, inContext, person, rows, saveKey, server, setModule } from '../../../../tests/integration/helpers'
 
 export const NOV_16 = Date.UTC(2026, 10, 16, 12)
+/** The module's own catalogue, for checking the words a message carries. */
+export const say = wordsFrom(catalogue)
 
 export const handle = server({
   'POST /api/core/productions': createProduction,

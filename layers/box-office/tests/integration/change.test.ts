@@ -10,7 +10,7 @@ import { addAttempt } from '../../../payments/server/answers'
 import { openSession, recordAnswer } from '../../../payments/server/services'
 import { world } from '../../../../tests/fixtures/modules/cardco/server/contributions/payments.provider/cardco'
 import { deliver, env, inContext, person, rows, setModule } from '../../../../tests/integration/helpers'
-import { buy, house, NOV_16, ready, req, type House } from './stage'
+import { buy, house, NOV_16, ready, req, say, type House } from './stage'
 
 const manager = person(['box-office.performance.manage'])
 const seller = person(['payments.session.open', 'payments.attempt.attest', 'box-office.order.view', 'box-office.order.sell', 'box-office.order.take-payment'])
@@ -58,6 +58,7 @@ async function reserved(h: House, quantity: number) {
 
 const state = async (orderId: string) => (await rows<{ state: string }>('SELECT state FROM box_office_orders WHERE id = ?', orderId))[0]!.state
 const told = async (type: string, orderId: string) => (await rows('SELECT id FROM core_notifications WHERE type_key = ? AND subject_id = ?', type, orderId)).length
+const sent = async (type: string, orderId: string) => JSON.parse((await rows<{ payload: string }>('SELECT payload FROM core_notifications WHERE type_key = ? AND subject_id = ?', type, orderId))[0]!.payload)
 const cancel = (h: House) => req('POST', `/api/core/performances/${h.performanceId}/cancel`, { reasonTermId: illness }, programmer)
 const decide = (h: House, decision: string) => req('POST', `/api/box-office/performances/${h.performanceId}/change`, { decision }, manager)
 
@@ -116,6 +117,8 @@ describe('a performance with bookings', () => {
     expect(refund).toMatchObject({ amount_minor: 2400, state: 'succeeded', requested_by: null })
     expect(await told('box-office.performance-cancelled', bought)).toBe(1)
     expect(await told('box-office.performance-cancelled', kept)).toBe(1)
+    expect(await sent('box-office.performance-cancelled', bought)).toMatchObject({ what: say('box-office.email.what.cancelled'), money: expect.stringMatching(new RegExp(`^${say('box-office.email.cancelled.paid')} `)) })
+    expect(await sent('box-office.performance-cancelled', kept)).toMatchObject({ money: say('box-office.email.cancelled.reserved') })
     expect((await rows<{ state: string, change_decision: string | null }>('SELECT state, change_decision FROM box_office_performance_sales WHERE performance_id = ?', h.performanceId))[0]).toMatchObject({ state: 'closed', change_decision: null })
   })
 
@@ -131,6 +134,11 @@ describe('a performance with bookings', () => {
     await deliver()
     expect(await state(bought)).toBe('confirmed')
     expect(await told('box-office.performance-changed', bought)).toBe(1)
+    expect(await sent('box-office.performance-changed', bought)).toMatchObject({
+      what: say('box-office.email.what.rescheduled'),
+      now: expect.stringMatching(new RegExp(`^${say('box-office.email.change.now', { when: '.+', place: '.+' })}$`)),
+      next: say('box-office.email.change.keep'),
+    })
     expect((await req('PATCH', `/api/core/performances/${h.performanceId}`, { startsAt: later.startsAt + 3_600_000, endsAt: later.endsAt + 3_600_000 })).body.code).toBe('box-office.change.decision-needed')
   })
 
@@ -143,6 +151,11 @@ describe('a performance with bookings', () => {
     await deliver()
     expect(await state(bought)).toBe('confirmed')
     expect(await told('box-office.performance-changed', bought)).toBe(1)
+    expect(await sent('box-office.performance-changed', bought)).toMatchObject({
+      what: say('box-office.email.what.cancelled'),
+      now: expect.stringMatching(new RegExp(`^${say('box-office.email.change.was', { when: '.+', place: '.+' })}$`)),
+      next: say('box-office.email.change.offer-cancelled'),
+    })
     expect(await state(kept)).toBe('cancelled')
   })
 
