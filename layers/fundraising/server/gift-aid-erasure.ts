@@ -1,5 +1,5 @@
 // E2: a declaration that covered a claimed gift is kept for HMRC until the Gift Aid retention has
-// passed after the accounting year of the last such gift; one that never did is anonymised at once.
+// passed after the accounting year of the last such gift; one that never did is anonymised at erasure.
 import { first, nowMs, today, useSetting, type UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
 import { financeYearOf } from '#modules/finance'
@@ -22,14 +22,25 @@ export async function eraseDeclarations(unit: UnitView, subject: { accountId?: s
   unit.add({ sql: `UPDATE fundraising_declarations SET ${ANONYMISE} WHERE id IN (${UNCLAIMED})`, params })
 }
 
-/** Daily: anonymises each kept declaration once the Gift Aid retention has passed. */
+// The last day of the accounting year the declaration's last claimed gift was received in (finance.year.starts as ?1).
+function claimedYearEnd(declarationId: string): string {
+  const last = `(SELECT max(g.received_on) FROM fundraising_donations g WHERE g.declaration_id = ${declarationId} AND g.gift_aid IN ('claimed', 'adjusted'))`
+  return `date((CAST(substr(${last}, 1, 4) AS INTEGER) + (substr(${last}, 6) >= ?1)) || '-' || ?1, '-1 day')`
+}
+const past = (day: string) => `date(${day}, '+' || ?2 || ' days') < ?3`
+// Ruling 13: an ended declaration nobody erased, once the retention has passed after its last claimed gift's
+// year, or after its ending where it covered none; never while a gift on it may still be claimed.
+const ENDED = `SELECT n.declaration_id FROM fundraising_declaration_ends n JOIN fundraising_declarations d ON d.id = n.declaration_id
+  WHERE n.ends_on <= ?3 AND ${past(`coalesce(${claimedYearEnd('n.declaration_id')}, n.ends_on)`)}
+    AND coalesce(d.contact_email, d.title, d.first_name, d.last_name, d.house, d.postcode, d.address) IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM fundraising_donations g WHERE g.declaration_id = d.id AND g.gift_aid = 'eligible')`
+
+/** Daily: anonymises each kept or ended declaration once the Gift Aid retention has passed. */
 export async function sweepDeclarations(unit: UnitView): Promise<void> {
   const days = Math.floor(await useSetting('fundraising.retention.gift-aid') as number / 86400) // not-policy: seconds in a day
   const starts = (await financeYearOf(await today())).startsOn.slice(5) // not-policy: the month and day of an ISO date
-  const last = "(SELECT max(g.received_on) FROM fundraising_donations g WHERE g.declaration_id = e.declaration_id AND g.gift_aid IN ('claimed', 'adjusted'))"
-  // The last day of the accounting year the last claimed gift was received in (finance.year.starts).
-  const yearEnd = `date((CAST(substr(${last}, 1, 4) AS INTEGER) + (substr(${last}, 6) >= ?1)) || '-' || ?1, '-1 day')`
-  const due = `SELECT e.declaration_id FROM fundraising_declaration_erasures e WHERE coalesce(date(${yearEnd}, '+' || ?2 || ' days') < ?3, 1)`
+  const kept = `SELECT e.declaration_id FROM fundraising_declaration_erasures e WHERE coalesce(${past(claimedYearEnd('e.declaration_id'))}, 1)`
+  const due = `${kept} UNION ${ENDED}`
   const params = [starts, days, await today()]
   const count = (await first<{ n: number }>(`SELECT count(*) AS n FROM (${due})`, ...params))?.n ?? 0
   if (!count) return

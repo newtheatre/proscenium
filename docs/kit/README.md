@@ -133,7 +133,7 @@ the reverse.
 export default defineRoute({
   ability: 'lost-property.items.record',   // or public: true, or 'signed-in'
   rateLimit: 'write',
-  idempotent: true,                        // needs an Idempotency-Key header; repeats replay
+  idempotent: true,                        // needs an Idempotency-Key header; the same account's repeats replay
   input: z.object({ description: z.string().max(500) }),
 }, async (event, { input, actor, unit }) => {
   unit.add(insertStatement).expect(1)
@@ -467,9 +467,11 @@ evidence?, help?, quantity? }`. `whenUnavailable` is required: `'met'` where the
 restricts who may do something, `'not-met'` where it grants a benefit. A source that is off, absent
 or fails answers unavailable. `quantity` (a whole number, nought or more) is kept only on a met
 verdict. With `checkAbility`, a check about any account but the actor's own reaches the source only
-if the actor holds that ability, and the read is audited against the account; a job or task never
-holds it. A check carrying a typed value counts against the `presented-value` rate-limit class, by
-session and by address; past it, those pairs answer not met and the source is not called.
+if the actor holds that ability, and the read is audited against the account (one audit unit for
+all the accounts one check reads); a job or task never holds it. A check carrying a typed value
+counts against the `presented-value` rate-limit class, by session and by address; past it, the typed
+value's pair (account `null`) answers not met and the value never reaches the source, while the
+accounts named in the same check are still asked about.
 `requirements.holder(ref, evidence)` gives staff with the source's `holderAbility` a display name,
 and audits the read. A met answer may also carry `holderAccountId`, the account a source knows a
 presented value belongs to (R-34). It is for the host's server code only: the property is not
