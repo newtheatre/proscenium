@@ -64,6 +64,39 @@ export async function openFloatingTab(unit: UnitView, input: z.infer<typeof open
   return id
 }
 
+/**
+ * Ruling 16: "Open and add" opens a floating tab and charges the basket to it in one batch, so a
+ * refused charge opens nothing.
+ */
+export async function openAndCharge(unit: UnitView, input: z.infer<typeof openTabInput>): Promise<{ id: string, totalMinor?: number }> {
+  const id = await openFloatingTab(unit, input)
+  if (input.basket === undefined) return { id }
+  const basket = await writeBasket(unit, input.basket, { channel: 'till' })
+  if (basket.outletId !== input.outletId) refuse('bar.tab.other-outlet', 'That tab belongs to another outlet.', { status: 409, remedy: 'Choose a tab opened here.' })
+  const tab: TabState = { id, kind: 'floating', state: 'open', outlet_id: input.outletId, holder_account: null, total_minor: 0, limit_minor: await limitFor('floating'), currency: await useSetting('core.locale.currency') as string }
+  return { id, totalMinor: (await putOnTab(unit, tab, basket, false)).totalMinor }
+}
+
+const NOT_EMPTY = { code: 'bar.tab.not-empty', reason: 'This tab owes something, or has closed.', remedy: 'Settle it, or ask a bar manager to write it off.' }
+
+/** Ruling 16: a floating tab that owes nothing, such as one whose drinks were all taken off, is closed by whoever may open tabs there. */
+export async function closeEmptyTab(unit: UnitView, tabId: string): Promise<void> {
+  await requireTabs()
+  const { actor } = useContext()
+  const tab = await first<{ outletId: string | null }>("SELECT outlet_id AS outletId FROM bar_tabs WHERE id = ? AND kind = 'floating'", tabId)
+  if (!tab) refuse('core.not-found', 'There is no such tab.', { status: 404 })
+  await requireAbility(actor, 'bar.tab.open', ['bar.outlet', tab!.outletId!])
+  const at = nowMs()
+  // The life cycle reaches settled through settling, so the tab passes through it in the same batch.
+  unit.add({
+    sql: `UPDATE bar_tabs SET state = 'settling', updated_at = ? WHERE id = ? AND state = 'open' AND total_minor = 0
+            AND NOT EXISTS (SELECT 1 FROM bar_sales WHERE tab_id = ? AND state = 'awaiting_payment')`,
+    params: [at, tabId, tabId],
+  }).expect(1, NOT_EMPTY)
+  unit.add({ sql: "UPDATE bar_tabs SET state = 'settled', closed_by = ?, closed_at = ?, updated_at = ? WHERE id = ? AND state = 'settling' AND total_minor = 0", params: [actor.accountId ?? null, at, at, tabId] })
+  unit.audit({ action: 'state', record: ['bar.tab', tabId], detail: { to: 'settled', totalMinor: 0 } })
+}
+
 /** Settling pays every sale on a tab in one set, so a tab takes no more sales than one set may hold (part 3). */
 export async function refuseFull(tabId: string): Promise<void> {
   const cap = await useSetting('core.units.set-rows-limit') as number

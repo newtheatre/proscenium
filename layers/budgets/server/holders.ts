@@ -1,14 +1,26 @@
 // A budget's holders (BC-14): people whoever manages budgets names on it. Holding is the fact
 // budgets.holder-of, read from budgets_holders at each request, which the theatre maps to
 // budgets.budget.hold (by default). Removing a holder takes effect on their next request.
-import { all, first, nowMs, refuse, type Actor, type UnitView } from '#kit'
+import { all, first, nowMs, refuse, theatreTimeZone, useSetting, type Actor, type UnitView } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
+import { instantOfLocal, localDateOf, previousDate } from '#kit/clock'
 import { accountLabel, canonicalAccount } from '#modules/core'
 
 export interface Holder { accountId: string, name: string, addedAt: number }
 
+/** When the committee year now running began (0 while the year end is unset): holding names before it have ended (0009). */
+export async function holdingSince(): Promise<number> {
+  const yearEnd = await useSetting('core.organisation.year-end') as string | null
+  if (!yearEnd) return 0
+  const timeZone = await theatreTimeZone()
+  const today = localDateOf(nowMs(), timeZone)
+  const year = Number(today.slice(0, 4)) // not-policy: the year of a YYYY-MM-DD date
+  const ended = `${year}-${yearEnd}` < today ? `${year}-${yearEnd}` : `${year - 1}-${yearEnd}`
+  return instantOfLocal(previousDate(ended, -1), '00:00', timeZone)
+}
+
 export async function holdersOn(budgetId: string): Promise<Holder[]> {
-  const rows = await all<{ accountId: string, addedAt: number }>('SELECT account_id AS accountId, added_at AS addedAt FROM budgets_holders WHERE budget_id = ? ORDER BY added_at', budgetId)
+  const rows = await all<{ accountId: string, addedAt: number }>('SELECT account_id AS accountId, added_at AS addedAt FROM budgets_holders WHERE budget_id = ? AND added_at >= ? ORDER BY added_at', budgetId, await holdingSince())
   const out: Holder[] = []
   for (const r of rows) out.push({ accountId: await canonicalAccount(r.accountId), name: await accountLabel(r.accountId), addedAt: r.addedAt })
   return out.sort((a, b) => a.name.localeCompare(b.name))
@@ -16,12 +28,12 @@ export async function holdersOn(budgetId: string): Promise<Holder[]> {
 
 /** Whether the person behind this account holds the budget, whichever of their merged ids it names. */
 export async function holds(accountId: string, budgetId: string): Promise<boolean> {
-  return !!(await first(`SELECT 1 FROM budgets_holders WHERE budget_id = ?1 AND account_id IN (${accountScopeSql('?2')})`, budgetId, accountId))
+  return !!(await first(`SELECT 1 FROM budgets_holders WHERE budget_id = ?1 AND added_at >= ?3 AND account_id IN (${accountScopeSql('?2')})`, budgetId, accountId, await holdingSince()))
 }
 
 /** Every holder of a budget, as surviving account ids, for the fact's holders(). */
 export async function holderIds(budgetId: string): Promise<string[]> {
-  return [...new Set(await Promise.all((await all<{ id: string }>('SELECT account_id AS id FROM budgets_holders WHERE budget_id = ?', budgetId)).map(r => canonicalAccount(r.id))))].sort()
+  return [...new Set(await Promise.all((await all<{ id: string }>('SELECT account_id AS id FROM budgets_holders WHERE budget_id = ? AND added_at >= ?', budgetId, await holdingSince())).map(r => canonicalAccount(r.id))))].sort()
 }
 
 /** Names a holder. Not oneself: whoever manages budgets does not hand themselves approval of spending. */
@@ -30,7 +42,12 @@ export async function addHolder(unit: UnitView, actor: Actor, budgetId: string, 
   if (actor.accountId && person === await canonicalAccount(actor.accountId))
     refuse('budgets.holder.self', 'You cannot make yourself a holder of a budget.', { status: 403, remedy: 'Ask someone else who manages budgets.' })
   if (await holds(person, budgetId)) refuse('budgets.holder.already', 'They already hold this budget.', { status: 409 })
-  unit.add({ sql: 'INSERT OR IGNORE INTO budgets_holders (budget_id, account_id, added_by, added_at) VALUES (?, ?, ?, ?)', params: [budgetId, person, actor.accountId ?? null, nowMs()] })
+  // A name from an earlier committee year is renewed rather than added twice.
+  unit.add({
+    sql: `INSERT INTO budgets_holders (budget_id, account_id, added_by, added_at) VALUES (?1, ?2, ?3, ?4)
+      ON CONFLICT (budget_id, account_id) DO UPDATE SET added_by = excluded.added_by, added_at = excluded.added_at WHERE budgets_holders.added_at < ?5`,
+    params: [budgetId, person, actor.accountId ?? null, nowMs(), await holdingSince()],
+  })
     .expect(1, { code: 'budgets.holder.already', reason: 'They already hold this budget.' })
   unit.audit({ action: 'update', record: ['budgets.budget', budgetId], detail: { holderAdded: person } })
 }

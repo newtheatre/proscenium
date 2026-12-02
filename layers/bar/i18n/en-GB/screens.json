@@ -864,6 +864,8 @@
   "bar.tabs.new.open-and-add": "Open and add {total}",
   "bar.tabs.added": "Added to the tab for {name}. It now owes {total}.",
   "bar.tabs.opened": "Tab opened for {name}.",
+  "bar.tabs.close": "Close tab",
+  "bar.tabs.closed": "Tab closed for {name}.",
   "bar.desk.stock.low": "Low",
   "bar.desk.stock.out": "Out",
   "bar.screens.sale.take-off.verb": "Take off",

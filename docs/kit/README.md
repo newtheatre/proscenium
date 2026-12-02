@@ -702,8 +702,8 @@ const keys = await signing.publicKeys('box-office.door-code') // for the device'
 ## Secrets and keys
 
 A module declares what it reads under `secrets` (Worker secrets, set in the Cloudflare dashboard) or
-`credentials` (keys typed into the app). Only `CORE_ENCRYPTION_KEY`, `CORE_SESSION_KEY` and the
-break-glass `CORE_OWNER_RECOVERY` are secrets; every other key is a credential (Matt, 17 November),
+`credentials` (keys typed into the app). Only `CORE_ENCRYPTION_KEY`, `CORE_SESSION_KEY`, `CORE_SETUP_CODE`
+(read by first-run setup until an Owner exists) and the break-glass `CORE_OWNER_RECOVERY` are secrets; every other key is a credential (Matt, 17 November),
 and nothing the site can hold is set on the Worker (Matt, 19 November). A new module declares no
 secret unless the app cannot run, or cannot be recovered, without it.
 
