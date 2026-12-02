@@ -70,7 +70,7 @@ export async function openFloatingTab(unit: UnitView, input: z.infer<typeof open
 export async function openAndCharge(unit: UnitView, input: z.infer<typeof openTabInput>): Promise<{ id: string, totalMinor?: number }> {
   const tab = await openFloatingTab(unit, input)
   if (input.basket === undefined) return { id: tab.id }
-  const basket = await writeBasket(unit, input.basket, { channel: 'till' })
+  const basket = await writeBasket(unit, input.basket)
   if (basket.outletId !== input.outletId) refuse('bar.tab.other-outlet', 'That tab belongs to another outlet.', { status: 409, remedy: 'Choose a tab opened here.' })
   return { id: tab.id, totalMinor: (await putOnTab(unit, tab, basket, false)).totalMinor }
 }
@@ -138,7 +138,7 @@ export async function chargeToTab(unit: UnitView, tabId: string, value: unknown)
   if (tab!.state !== 'open') refuse(TAB_NOT_OPEN.code, TAB_NOT_OPEN.reason, { status: 409, remedy: TAB_NOT_OPEN.remedy })
   await refuseFull(tabId)
   const { actor } = useContext()
-  const basket = await writeBasket(unit, value, { channel: 'till' })
+  const basket = await writeBasket(unit, value)
   await requireAbility(actor, 'bar.tab.open', ['bar.outlet', basket.outletId])
   // A staff tab is charged at any bar till; a floating one only where it was opened, never at the desk.
   if (tab!.kind === 'floating' && tab!.outlet_id !== basket.outletId)
