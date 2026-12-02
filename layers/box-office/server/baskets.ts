@@ -18,7 +18,7 @@ import { addPassSales, carryOwed, owedHere, passSalesOn, planPassBuys, type Owed
 import { holdCovers, planCovers, type PlannedCover } from './pass-covers'
 import { judgePasses, letGoBaskets, passEntryTypeId, redeemPasses, type JudgedPass, type PassAsk } from './pass-entries'
 import { WHEELCHAIR_TYPE } from './prices'
-import { offSaleAt } from './sales-close'
+import { offSaleAt, openOnline } from './sales-close'
 import { extrasOn, type ExtraLine } from './extras'
 import { extensionOffered } from './basket-extension'
 import { addFeeLine, bookingFee, feeMinorOf } from './fees'
@@ -259,7 +259,9 @@ export async function onSaleOnline(performanceId: string, at = nowMs()): Promise
   const closes = await offSaleAt(sales, performance.startsAt)
   if (performance.state !== 'scheduled' || at >= closes) refuse(NOT_ON_SALE.closed!.code, NOT_ON_SALE.closed!.reason)
   if (sales.state !== 'on_sale') refuse(NOT_ON_SALE[sales.state]!.code, NOT_ON_SALE[sales.state]!.reason)
-  const guard = (unit: UnitView) => unit.add({ sql: "UPDATE box_office_performance_sales SET updated_at = updated_at WHERE id = ? AND state = 'on_sale' AND (off_sale_at IS NULL OR off_sale_at > ?)", params: [sales.id, at] })
+  if (!openOnline(sales, at)) refuse(NOT_ON_SALE.draft!.code, NOT_ON_SALE.draft!.reason)
+  const guard = (unit: UnitView) => unit.add({ sql: `UPDATE box_office_performance_sales SET updated_at = updated_at WHERE id = ?1 AND state = 'on_sale'
+    AND (on_sale_at IS NULL OR on_sale_at <= ?2) AND (off_sale_at IS NULL OR off_sale_at > ?2)`, params: [sales.id, at] })
     .expect(1, NOT_ON_SALE.paused)
   return { sales, performance, guard }
 }
