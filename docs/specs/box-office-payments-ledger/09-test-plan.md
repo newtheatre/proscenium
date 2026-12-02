@@ -126,6 +126,7 @@ Named cases, filed under the tier that runs them, as Foundations asks. A **never
 | `desk-payment-settles-once` | R-5 | Two desks taking payment for the same reservation produce one confirmed order and one posting |
 | `failed-desk-payment-keeps-the-seats` | R-5 | A failed or cancelled attempt returns the order to reserved with its claims intact |
 | `release-skips-payment-in-flight` | R-6 | The task `box-office.release-reservations` never releases an order that is awaiting payment or marked keep |
+| `door-release-one-batch-per-order` | R-6 | "Release unpaid no-shows" releases a night of reservations, each in its own batch, and names one it could not release while the rest go (`no-shows.test.ts`) |
 | `release-and-payment-race` | R-6 | Release and Take payment started together end with exactly one of expired or awaiting payment, never both |
 | `desk-code-does-not-admit` | BO-40 | The door refuses a desk code and a reserved order's reference, and writes no scan row |
 

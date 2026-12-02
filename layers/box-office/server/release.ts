@@ -4,7 +4,7 @@
 // time the theatre set before the start, or by hand, unless staff marked it to keep; one being paid
 // at that moment is not reserved, so it is never touched. Each order is its own batch.
 import { sql } from 'drizzle-orm'
-import { all, first, newId, nowMs, refuse, useSetting, type UnitView } from '#kit'
+import { all, createUnit, first, isRefusal, log, newId, nowMs, refuse, useSetting, type UnitView } from '#kit'
 import { getPerformance, notify } from '#modules/core'
 import { claimSeats } from './capacity'
 import { carryPassEntries } from './pass-entries'
@@ -105,6 +105,27 @@ export function keepReservation(unit: UnitView, orderId: string, keep: boolean):
 export async function unpaidFor(performanceId: string): Promise<string[]> {
   return (await all<{ id: string }>(`SELECT DISTINCT o.id FROM box_office_orders o JOIN box_office_order_lines l ON l.order_id = o.id
     WHERE o.state = 'reserved' AND o.keep = 0 AND l.performance_id = ? AND l.kind = 'ticket' AND l.state = 'live' ORDER BY o.id`, performanceId)).map(r => r.id)
+}
+
+export interface UnpaidReleased { released: string[], refused: { orderId: string, reference: string, reason: string }[] }
+
+/** Releases each of these reservations by hand in a unit of its own, so one that cannot go leaves the rest. */
+export async function releaseUnpaid(orderIds: readonly string[]): Promise<UnpaidReleased> {
+  const done: UnpaidReleased = { released: [], refused: [] }
+  for (const orderId of orderIds) {
+    try {
+      const unit = createUnit()
+      await releaseReservation(unit.view(), orderId, 'staff')
+      await unit.commit()
+      done.released.push(orderId)
+    }
+    catch (error) {
+      if (!isRefusal(error)) log.warn('box-office.release-failed', { orderId, error: String((error as Error)?.message ?? error) })
+      const reference = (await first<{ reference: string }>('SELECT reference FROM box_office_orders WHERE id = ?', orderId))?.reference ?? ''
+      done.refused.push({ orderId, reference, reason: isRefusal(error) ? error.reason : 'This booking could not be released.' })
+    }
+  }
+  return done
 }
 
 const NOT_RELEASED = { code: 'box-office.order.not-released', reason: 'This booking was not a reservation released unpaid.', remedy: 'Reload to see what became of it.' }
