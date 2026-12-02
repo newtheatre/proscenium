@@ -154,15 +154,22 @@ export async function myRequests(accountId: string): Promise<Request[]> {
 
 /** Requests waiting on this person (BC-16): on budgets they hold, or all for the treasurer; not their own; oldest first. */
 export async function waitingOn(actor: Actor): Promise<(Request & { overMinor: number })[]> {
+  const out: (Request & { overMinor: number })[] = []
+  for (const row of await requestsFor(actor)) out.push({ ...row, overMinor: await overBy(row) })
+  return out
+}
+
+/** Which requests wait on this person, without how far over each would go: what the count needs. */
+export async function requestsFor(actor: Actor): Promise<Request[]> {
   if (!actor.accountId) return []
   const rows = await all<Request>(
     `SELECT ${COLUMNS} ${FROM} WHERE r.state = 'requested' AND (r.requested_by IS NULL OR r.requested_by NOT IN (${accountScopeSql('?1')}))
       ORDER BY r.created_at`, actor.accountId)
   const allowed = new Map<string, boolean>()
-  const out: (Request & { overMinor: number })[] = []
+  const out: Request[] = []
   for (const row of rows) {
     if (!allowed.has(row.budgetId)) allowed.set(row.budgetId, (await authority(actor, row.budgetId)).holds)
-    if (allowed.get(row.budgetId)) out.push({ ...row, overMinor: await overBy(row) })
+    if (allowed.get(row.budgetId)) out.push(row)
   }
   return out
 }
