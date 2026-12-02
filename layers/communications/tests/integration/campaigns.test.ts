@@ -149,6 +149,19 @@ describe('a notice to a production\'s team (COM-20, COM-15)', () => {
     const outsider = owner(['communications.notice.send'], { accountId: sender })
     expect((await req('POST', '/api/communications/campaigns', { name: 'Not mine', source: 'communications.production-team', params: { production }, reason: 'other' }, outsider)).status).toBe(403)
   })
+
+  it('asks the source\'s own ability again of whoever changes, tests or schedules someone else\'s draft', async () => {
+    const campaign = await draft(await team(await account('Gil', `gil${AT}@example.org`)))
+    await req('PATCH', `/api/communications/campaigns/${campaign}`, words)
+    const outsider = owner(['communications.notice.send'], { accountId: sender })
+    expect((await req('PATCH', `/api/communications/campaigns/${campaign}`, { subject: 'Rewritten' }, outsider)).status).toBe(403)
+    expect((await req('POST', `/api/communications/campaigns/${campaign}/images`, { fileId: newId('fil') }, outsider)).status).toBe(403)
+    expect((await req('POST', `/api/communications/campaigns/${campaign}/test`, {}, outsider)).status).toBe(403)
+    expect((await req('POST', `/api/communications/campaigns/${campaign}/schedule`, { confirmed: true }, outsider)).status).toBe(403)
+    expect((await req('GET', `/api/communications/campaigns/${campaign}`)).body).toMatchObject({ state: 'draft', subject: words.subject })
+    await runJobs()
+    expect(mails.filter(m => m.subject.startsWith('Test:'))).toHaveLength(0)
+  })
 })
 
 describe('the moves a person makes (part 3)', () => {
@@ -174,6 +187,25 @@ describe('the moves a person makes (part 3)', () => {
     await runJobs()
     expect(mails.filter(m => m.subject.includes('Rehearsal'))).toHaveLength(0)
     expect((await req('GET', `/api/communications/campaigns/${campaign}`)).body).toMatchObject({ state: 'cancelled', excludedCount: 2 })
+  })
+
+  it('stops a tranche whose hand-over was under way when the cancel landed', async () => {
+    const campaign = await draft(await team(await account('Pat', `pat${AT}@example.org`), await account('Quin', `quin${AT}@example.org`)))
+    await req('PATCH', `/api/communications/campaigns/${campaign}`, words)
+    expect((await req('POST', `/api/communications/campaigns/${campaign}/schedule`, { confirmed: true })).status).toBe(200)
+    sent.length = 0
+    await inJob(unit => startCampaign(unit.view(), campaign))
+    await inJob(unit => prepareCampaign(unit.view(), { campaignId: campaign, cursor: null, seen: 0 }))
+    await rows('UPDATE communications_campaign_recipients SET tranche_no = 1 WHERE id = (SELECT max(id) FROM communications_campaign_recipients WHERE campaign_id = ?)', campaign)
+    await inContext(async () => {
+      const unit = createUnit()
+      await handOver(unit.view(), { campaignId: campaign, tranche: 0 })
+      expect((await req('POST', `/api/communications/campaigns/${campaign}/cancel`, {})).status).toBe(200)
+      await expect(unit.commit()).rejects.toThrow()
+    }, { kind: 'job' })
+    await runJobs()
+    expect(mails.filter(m => m.subject.includes('Rehearsal'))).toHaveLength(0)
+    expect((await req('GET', `/api/communications/campaigns/${campaign}`)).body).toMatchObject({ state: 'cancelled', handedCount: 0, excludedCount: 2 })
   })
 })
 

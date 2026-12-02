@@ -31,6 +31,8 @@ export interface Claim {
   totalMinor: number
   approvedMinor: number | null
   paidMinor: number
+  /** What its approval added to its request's fulfilled amount (budgets 3). */
+  fulfilledMinor: number
   payRoute: string
   declaredAt: number | null
   submittedAt: number | null
@@ -66,7 +68,7 @@ export interface Item {
 }
 
 export const COLUMNS = `c.id, c.number, c.claimant_id AS claimantId, c.request_id AS requestId, c.award_id AS awardId, c.title, c.state, c.currency,
-  c.total_minor AS totalMinor, c.approved_minor AS approvedMinor, c.paid_minor AS paidMinor, c.pay_route AS payRoute,
+  c.total_minor AS totalMinor, c.approved_minor AS approvedMinor, c.paid_minor AS paidMinor, c.fulfilled_minor AS fulfilledMinor, c.pay_route AS payRoute,
   c.declared_at AS declaredAt, c.submitted_at AS submittedAt, c.decided_at AS decidedAt, c.first_approved_by AS firstApprovedBy,
   c.expense_posting_id AS expensePostingId, c.version, c.created_at AS createdAt`
 

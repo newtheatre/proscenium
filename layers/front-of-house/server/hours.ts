@@ -2,7 +2,7 @@
 // Read under hours.view, which is audited on read. Front of house never reads the accounts table:
 // names come from the core's accountLabel. A merge moves assignments to the survivor, so each person
 // is one row.
-import { all, theatreTimeZone } from '#kit'
+import { all, csvFile, theatreTimeZone } from '#kit'
 import { instantOfLocal, previousDate } from '#kit/clock'
 import { accountScopeSql } from '#kit/accounts'
 import { accountLabel } from '#modules/core'
@@ -33,7 +33,5 @@ export async function hoursWorked(filter: HoursFilter): Promise<{ rows: HoursRow
 
 /** The same as a CSV file, for the export. */
 export function hoursCsv(rows: HoursRow[]): string {
-  const cell = (v: string | number) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v))
-  const lines = [['Name', 'Shifts worked', 'Hours', 'No-shows'], ...rows.map(r => [r.name, r.shiftsWorked, (r.minutes / 60).toFixed(2), r.noShows])] // not-policy: minutes to hours
-  return lines.map(l => l.map(cell).join(',')).join('\n') + '\n'
+  return csvFile([['Name', 'Shifts worked', 'Hours', 'No-shows'], ...rows.map(r => [r.name, r.shiftsWorked, (r.minutes / 60).toFixed(2), r.noShows])]) // not-policy: minutes to hours
 }

@@ -713,8 +713,11 @@ a layout, not a shell, and it has no navigation of its own.
   done offline. Copies older than a day are dropped. Writes go through `useLiveQueue(key, send)`:
   `add(item)` keeps the item on the device and `send(items)` is called with everything waiting when
   online, oldest first; a batch whose answer was lost is sent again unchanged, so give each item an
-  id the server recognises (the door's scans carry ids made on the device). The strip shows how many
-  writes are waiting on every queue. The door (`useOfflineDoor`) is the first user: it checks signed
+  id the server recognises (the door's scans carry ids made on the device). A batch the server
+  refuses for good (a 4xx other than 408 and 429) leaves the queue with its reason and stands under
+  the strip with a Dismiss (`useLiveRefused`), so later writes still go; a failure to reach the site
+  is tried again every 30 seconds. A write older than `core.idempotency.keep-for` is never sent and is
+  shown as refused (part 2). The strip shows how many writes are waiting on every queue. The door (`useOfflineDoor`) is the first user: it checks signed
   door codes against the public keys on the device. A screen without them still cannot send changes
   offline and should disable its writes rather than lose them. Pages are not cached for offline
   loading, so a screen must be open before the connection goes.

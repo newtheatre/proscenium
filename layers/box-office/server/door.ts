@@ -11,6 +11,7 @@
 // steward may not ask admits them and marks the scan unchecked, so a source being down never holds
 // the queue.
 import { all, can, createUnit, first, isRefusal, newId, nowMs, refuse, requirements, useContext } from '#kit'
+import { accountScopeSql } from '#kit/accounts'
 import { signing } from '#kit/signing'
 import { accountLabel, getTerm } from '#modules/core'
 import { hashOf } from './codes'
@@ -62,12 +63,13 @@ export interface ScanOutcome {
 export const OVERRIDE_REASONS = 'box-office.override-reason'
 const OVERRIDE = 'box-office.ticket-type.override-requirement'
 
-/** Whether the actor may admit this ticket anyway: they hold the override, and it is not on their own order. */
+/** Whether the actor may admit this ticket anyway: they hold the override, and it is not on an order of theirs (R-34's account scope). */
 async function mayOverride(ticketId: string, performanceId: string): Promise<boolean> {
   const actor = useContext().actor
   if (!(await can(actor, OVERRIDE as never, ['core.performance', performanceId])).allowed) return false
-  const order = await first<{ account_id: string | null }>('SELECT o.account_id FROM box_office_tickets t JOIN box_office_order_lines l ON l.id = t.order_line_id JOIN box_office_orders o ON o.id = l.order_id WHERE t.id = ?', ticketId)
-  return !!order && (!actor.accountId || order.account_id !== actor.accountId)
+  const order = await first<{ own: number | null }>(`SELECT o.account_id IN (${accountScopeSql('?2')}) AS own
+    FROM box_office_tickets t JOIN box_office_order_lines l ON l.id = t.order_line_id JOIN box_office_orders o ON o.id = l.order_id WHERE t.id = ?1`, ticketId, actor.accountId ?? null)
+  return !!order && (!actor.accountId || !order.own)
 }
 
 // Sources checked once, when the ticket is sold, and never at the door, whatever the ticket type's
@@ -303,39 +305,75 @@ export async function admitAnyway(input: AdmitAnywayInput): Promise<ScanOutcome>
 /** `offline`: admitted on a device that was offline, with an id for each ticket it let in and the device's time. */
 export interface AdmitByNameInput { performanceId: string, orderId: string, count: number, deviceLabel?: string | null, offline?: { ids: string[], scannedAt: number } }
 
+/** A ticket left out of an admission by name because its requirement was not met: the door offers Admit anyway, as for a scan. */
+export interface NotMetByName { ticketId: string, requirement: { reason: string | null, ticketType: string }, overridable?: true }
+
+export interface AdmittedByName { admitted: number, scanIds: string[], notMet: NotMetByName[] }
+
+// Checks waiting tickets until `count` pass (ruling 6): one not met is left out, named only if the count needs it.
+// Offline the person is already in, so not met is marked unchecked, as a scan is.
+async function checkByName(waiting: readonly { id: string }[], input: AdmitByNameInput): Promise<{ pass: { id: string, unchecked: number }[], notMet: NotMetByName[] }> {
+  const pass: { id: string, unchecked: number }[] = []
+  const failed: NotMetByName[] = []
+  for (const ticket of waiting) {
+    if (pass.length >= input.count) break
+    const checked = await recheck(ticket.id, input.performanceId)
+    if (checked.verdict === 'not-met' && !input.offline) failed.push({ ticketId: ticket.id, requirement: { reason: checked.reason, ticketType: checked.ticketType } })
+    else pass.push({ id: ticket.id, unchecked: checked.verdict === 'met' ? 0 : 1 })
+  }
+  const notMet = failed.slice(0, Math.max(0, input.count - pass.length))
+  for (const n of notMet) if (await mayOverride(n.ticketId, input.performanceId)) n.overridable = true
+  return { pass, notMet }
+}
+
 /**
  * Admits tickets of one order from the door list, for a buyer with no phone and no printout (part 6,
  * "The door", find by name). Up to `count` of the order's valid tickets for this performance not
- * yet in are admitted, each with its own scan row, by the same conditional stamp as a scan, so a
- * ticket scanned on another device at the same moment is admitted once. Says how many went in.
+ * yet in are checked again and admitted as a scan admits them, so a ticket scanned on another device
+ * at the same moment is admitted once. Says how many went in, and which were left out as not met.
  */
-export async function admitByName(input: AdmitByNameInput): Promise<{ admitted: number, scanIds: string[] }> {
+export async function admitByName(input: AdmitByNameInput): Promise<AdmittedByName> {
   const waiting = await all<{ id: string }>(
     `SELECT k.id FROM box_office_tickets k JOIN box_office_order_lines l ON l.id = k.order_line_id
-      WHERE l.order_id = ? AND k.performance_id = ? AND k.state = 'valid' AND k.admitted_at IS NULL ORDER BY k.id LIMIT ?`,
-    input.orderId, input.performanceId, input.count,
+      WHERE l.order_id = ? AND k.performance_id = ? AND k.state = 'valid' AND k.admitted_at IS NULL ORDER BY k.id`,
+    input.orderId, input.performanceId,
   )
-  if (!waiting.length) return { admitted: 0, scanIds: [] }
+  const { pass, notMet } = await checkByName(waiting, input)
+  if (!pass.length && !notMet.length) return { admitted: 0, scanIds: [], notMet: [] }
   const received = nowMs()
   const at = input.offline ? Math.min(input.offline.scannedAt, received) : received
   const offline = input.offline ? 1 : 0
   const actor = useContext().actor.accountId ?? null
+  const admits = pass.map((p, n) => ({ t: p.id, s: input.offline?.ids[n] ?? newId('scan'), u: p.unchecked }))
+  const scanIds = admits.map(a => a.s)
   const unit = createUnit()
-  const scanIds: string[] = []
-  for (const [n, ticket] of waiting.entries()) {
-    const scanId = input.offline?.ids[n] ?? newId('scan')
-    scanIds.push(scanId)
-    unit.view().add({ sql: "UPDATE box_office_tickets SET admitted_at = ?, admitted_scan_id = ?, updated_at = ? WHERE id = ? AND state = 'valid' AND admitted_at IS NULL AND performance_id = ?", params: [at, scanId, received, ticket.id, input.performanceId] })
+  // One stamp and one set of scan rows, whatever the size of the group.
+  if (admits.length) {
+    const set = JSON.stringify(admits)
+    unit.view().add({
+      sql: `UPDATE box_office_tickets SET admitted_at = ?1, admitted_scan_id = (SELECT j.value ->> '$.s' FROM json_each(?2) j WHERE j.value ->> '$.t' = box_office_tickets.id), updated_at = ?3
+        WHERE id IN (SELECT value ->> '$.t' FROM json_each(?2)) AND state = 'valid' AND admitted_at IS NULL AND performance_id = ?4`, // not-policy: numbered parameters
+      params: [at, set, received, input.performanceId],
+    })
     unit.view().add({
       sql: `INSERT INTO box_office_scans (id, ticket_id, performance_id, result, unchecked, scanned_by, device_label, scanned_at, received_at, offline)
-        SELECT ?1, t.id, ?2, CASE WHEN t.admitted_scan_id = ?1 THEN 'admitted' ELSE 'already_admitted' END, 0, ?3, ?4, ?5, ?7, ?8 FROM box_office_tickets t WHERE t.id = ?6`, // not-policy: numbered parameters
-      params: [scanId, input.performanceId, actor, input.deviceLabel ?? null, at, ticket.id, received, offline],
+        SELECT j.value ->> '$.s', t.id, ?2, CASE WHEN t.admitted_scan_id = j.value ->> '$.s' THEN 'admitted' ELSE 'already_admitted' END,
+          CASE WHEN t.admitted_scan_id = j.value ->> '$.s' THEN j.value ->> '$.u' ELSE 0 END, ?3, ?4, ?5, ?6, ?7
+          FROM json_each(?1) j JOIN box_office_tickets t ON t.id = j.value ->> '$.t'`, // not-policy: numbered parameters
+      params: [set, input.performanceId, actor, input.deviceLabel ?? null, at, received, offline],
     })
   }
-  unit.view().audit({ action: 'update', record: ['core.performance', input.performanceId], detail: { tickets: scanIds.length, byName: true, offline: !!offline } })
+  if (notMet.length) {
+    unit.view().add({
+      sql: `INSERT INTO box_office_scans (id, ticket_id, performance_id, result, unchecked, scanned_by, device_label, scanned_at, received_at, offline)
+        SELECT j.value ->> '$.s', j.value ->> '$.t', ?2, 'requirement_not_met', 0, ?3, ?4, ?5, ?5, 0 FROM json_each(?1) j`, // not-policy: numbered parameters
+      params: [JSON.stringify(notMet.map(n => ({ t: n.ticketId, s: newId('scan') }))), input.performanceId, actor, input.deviceLabel ?? null, at],
+    })
+  }
+  unit.view().audit({ action: 'update', record: ['core.performance', input.performanceId], detail: { tickets: scanIds.length, notMet: notMet.length, byName: true, offline: !!offline } })
   await unit.commit()
-  const written = await all<{ id: string }>(`SELECT id FROM box_office_scans WHERE result = 'admitted' AND id IN (${scanIds.map(() => '?').join(', ')})`, ...scanIds)
-  return { admitted: written.length, scanIds: written.map(r => r.id) }
+  const written = new Set((await all<{ id: string }>("SELECT id FROM box_office_scans WHERE result = 'admitted' AND id IN (SELECT value FROM json_each(?))", JSON.stringify(scanIds))).map(r => r.id))
+  return { admitted: written.size, scanIds: scanIds.filter(id => written.has(id)), notMet }
 }
 
 /** Tickets issued and how many are in; `unpaid` is tickets reserved and not yet paid for, who may still come to the desk. */
