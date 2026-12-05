@@ -147,7 +147,9 @@ export default defineModule({
     'core.account-section': [
       { id: 'companies.mine', target: 'account' as const, side: 'audience' as const, ability: 'signed-in', component: 'CompaniesMine', order: 38, to: '/account/companies', icon: 'i-lucide-building-2', count: 'companies.mine', hideEmpty: true },
     ],
-    'core.count': [{ id: 'companies.mine', file: 'mine' }],
+    'core.count': [{ id: 'companies.mine', file: 'mine' }, { id: 'companies.waiting', file: 'waiting' }],
+    // Part 5: "Waiting on companies" on the console home, absent while nothing waits.
+    'core.home-card': [{ id: 'companies.waiting', home: 'console', ability: 'companies.engagement.view', component: 'CompaniesWaitingHomeCard', urgency: 'today', count: 'companies.waiting' }],
     // BC-39: Budgets asks who acts for a funding award's company.
     'budgets.award-company': [{ id: 'companies' }],
     // G2: a new contact is told who added them, for which company; one who has never signed in gets the claim link.

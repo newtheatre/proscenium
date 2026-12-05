@@ -85,7 +85,11 @@ export interface EngagementListRow {
   company: string
   firstDate: number | null
   lastDate: number | null
+  waiting: Waiting | null
 }
+
+/** What a live engagement waits on: staff answer a query, approve or prepare a settlement; the company names guests or answers terms. */
+export type Waiting = 'query' | 'approve' | 'settle' | 'guests' | 'agreement'
 
 export interface EngagementDetail {
   id: string
