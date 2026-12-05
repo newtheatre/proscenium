@@ -2,7 +2,7 @@
 // blocking closure refuses a performance scheduled inside it; a public holiday (C-19, imported
 // later from core.holiday-feed) only warns. An all-day closure runs over whole operating days, so
 // a show that ends at 00:30 belongs to the evening it started, as everywhere else.
-// Listing the performances a new closure covers, as a warning, arrives with the programme slice.
+// A new blocking closure lists the performances already scheduled inside it, which it leaves alone.
 import { sql, type SQL } from 'drizzle-orm'
 import { all, first, newId, nowMs, refuse, TIME_ZONE_REMEDY, useDb } from '#kit'
 import type { UnitView } from '#kit'
@@ -100,12 +100,34 @@ export async function closureSpaceIds(closureId: string): Promise<string[]> {
   return (await useDb().all<{ id: string }>(closureSpaces(closureId))).map(r => r.id)
 }
 
-export async function createClosure(unit: UnitView, input: ClosureInput, actorId: string | null): Promise<string> {
+async function scope(input: ClosureInput): Promise<{ venueId: string | null, spaceId: string | null }> {
   const venueId = input.venueId ?? null
   const spaceId = input.spaceId ?? null
   if (spaceId && !venueId) refuse('core.closure.scope', 'Choose the venue the space is in.', { status: 422 })
   if (venueId && !await first('SELECT 1 FROM core_venues WHERE id = ?', venueId)) refuse('core.venue.not-found', 'There is no such venue.', { status: 404 })
   if (spaceId && !await first('SELECT 1 FROM core_spaces WHERE id = ? AND venue_id = ?', spaceId, venueId)) refuse('core.space.not-found', 'There is no such space in this venue.', { status: 404 })
+  return { venueId, spaceId }
+}
+
+export interface CoveredPerformance { id: string, productionId: string, title: string, startsAt: number, spaceName: string, venueName: string }
+
+const COVERS_LISTED = 20 // not-policy: how many a warning lists before "and n more"
+
+/** The scheduled performances a closure would block, for the warning before it is saved (C-18). Saving changes none of them. */
+export async function closureCovers(input: ClosureInput): Promise<{ performances: CoveredPerformance[], more: number }> {
+  const { venueId, spaceId } = await scope(input)
+  const { startsAt, endsAt } = await period(input)
+  if (input.blocksPerformances === false) return { performances: [], more: 0 }
+  const reach = spaceId ? sql`p.space_id = ${spaceId}` : venueId ? sql`p.venue_id = ${venueId}` : sql`1`
+  const found = await useDb().all<CoveredPerformance & { total: number }>(sql`SELECT p.id, p.production_id AS productionId, pr.title, p.starts_at AS startsAt, s.name AS spaceName, v.name AS venueName, count(*) OVER () AS total
+    FROM core_performances p JOIN core_productions pr ON pr.id = p.production_id JOIN core_spaces s ON s.id = p.space_id JOIN core_venues v ON v.id = p.venue_id
+    WHERE p.state = 'scheduled' AND p.starts_at < ${endsAt} AND p.ends_at > ${startsAt} AND ${reach}
+    ORDER BY p.starts_at, p.id LIMIT ${COVERS_LISTED}`)
+  return { performances: found.map(({ total: _total, ...p }) => p), more: Math.max(0, (found[0]?.total ?? 0) - found.length) }
+}
+
+export async function createClosure(unit: UnitView, input: ClosureInput, actorId: string | null): Promise<string> {
+  const { venueId, spaceId } = await scope(input)
   const { startsAt, endsAt } = await period(input)
   const id = newId('clo')
   const blocks = input.blocksPerformances ?? true
