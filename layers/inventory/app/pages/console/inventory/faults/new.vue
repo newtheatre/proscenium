@@ -84,6 +84,7 @@ const { state, found, refusal, productionId, find, validate, submit } = useFault
         </UFormField>
         <UButton
           type="submit"
+          loading-auto
           :label="t('inventory.fault.report')"
         />
       </UForm>
