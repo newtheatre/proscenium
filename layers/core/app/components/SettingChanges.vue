@@ -65,15 +65,16 @@ async function load(append = false) {
 onMounted(() => load())
 watch(() => props.query, () => load(), { deep: true })
 
-const { dateTime: when } = useDates()
+const { dateTime: when, dayLong } = useDates()
 const who = (c: SettingChange) => c.by ? (c.by.name ?? t('core.settings-history.someone')) : t('core.settings-history.system')
 const name = (c: SettingChange) => c.labelKey && te(c.labelKey) ? t(c.labelKey) : c.key
 
-/** A stored value as words. Durations and rates are stored in seconds. */
+/** A stored value as words. Durations and rates are stored in seconds; a date reads as a day. */
 function valueText(value: unknown, kind?: string): string {
   if (value === null || value === undefined) return t('core.settings-history.unset')
   if (typeof value === 'boolean') return value ? t('core.settings-page.on') : t('core.settings-page.off')
   if (kind === 'duration' && typeof value === 'number') return formatDuration(value)
+  if (kind === 'date' && typeof value === 'string') return dayLong(value)
   if (kind === 'rate' && typeof value === 'object') {
     const { count, per } = value as { count: number, per: number }
     return t('core.settings-page.rate', { count, period: formatDuration(per) })

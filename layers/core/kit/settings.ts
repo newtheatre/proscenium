@@ -58,7 +58,7 @@ export interface SettingEntry<V = unknown, K extends string = string> extends Co
   readonly __value?: V
 }
 
-const KINDS = ['boolean', 'integer', 'money', 'duration', 'time', 'text', 'choice', 'list', 'reference', 'custom', 'colour', 'rate'] as const
+const KINDS = ['boolean', 'integer', 'money', 'duration', 'time', 'date', 'text', 'choice', 'list', 'reference', 'custom', 'colour', 'rate'] as const
 
 /** A rate as written: a count in a period, `{ count: 10, per: '10m' }`. Read with `per` in seconds. */
 export interface RateInput { count: number, per: string }
@@ -90,6 +90,8 @@ export const setting = {
   duration: <const O extends Common & WithDefault<string> & { min?: string, max?: string, units?: readonly DurationUnit[] }>(o: O) => ({ kind: 'duration', ...o }) as SettingEntry<Value<number, O>, 'duration'> & O,
   /** HH:MM in the theatre's time zone; limits written the same way. */
   time: <const O extends Common & WithDefault<string> & { min?: string, max?: string }>(o: O) => ({ kind: 'time', ...o }) as SettingEntry<Value<string, O>, 'time'> & O,
+  /** A day, YYYY-MM-DD, such as the archive's first day; limits written the same way. */
+  date: <const O extends Common & WithDefault<string> & { min?: string, max?: string }>(o: O) => ({ kind: 'date', ...o }) as SettingEntry<Value<string, O>, 'date'> & O,
   text: <const O extends Common & WithDefault<string> & { maxLength: number, minLength?: number, multiline?: boolean }>(o: O) => ({ kind: 'text', ...o }) as SettingEntry<Value<string, O>, 'text'> & O,
   choice,
   list: <const O extends Common & WithDefault<readonly string[]> & { of: 'text' | 'choice', options?: readonly string[], catalogue?: Catalogue, maxLength?: number, choices?: string }>(o: O) => ({ kind: 'list', ...o }) as SettingEntry<Value<string[], O>, 'list'> & O,
@@ -107,6 +109,9 @@ const KEBAB = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/
 /** A choice's option may also be a number, such as a page size of 25. */
 const OPTION = /^[a-z0-9]+(-[a-z0-9]+)*$/
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/
+const DATE = /^\d{4}-\d{2}-\d{2}$/
+/** A real day written YYYY-MM-DD: 2027-02-30 is not one. */
+const isDay = (v: unknown): v is string => typeof v === 'string' && DATE.test(v) && new Date(`${v}T00:00:00Z`).toISOString().startsWith(v)
 const COLOUR = /^#[0-9a-f]{6}$/i
 const SCREEN = /^\/(admin|console)(\/[a-z0-9-]+)+$/
 
@@ -170,6 +175,9 @@ function checkEntry(key: string, entry: SettingEntry) {
   if (entry.kind === 'time') {
     for (const limit of ['min', 'max'] as const) if (entry[limit] !== undefined && !(typeof entry[limit] === 'string' && TIME.test(entry[limit]))) throw new DeclarationError(f(limit), 'a time limit is written like 08:00')
   }
+  if (entry.kind === 'date') {
+    for (const limit of ['min', 'max'] as const) if (entry[limit] !== undefined && !isDay(entry[limit])) throw new DeclarationError(f(limit), 'a date limit is written like 2027-09-01')
+  }
   if (entry.kind === 'duration') {
     for (const limit of ['min', 'max'] as const) if (entry[limit] !== undefined && !isDuration(entry[limit])) throw new DeclarationError(f(limit), 'a duration limit is written like 30m, 2h or 14d')
     if (entry.units !== undefined && !(entry.units.length && entry.units.every(u => DURATION_UNITS.some(([unit]) => unit === u)))) throw new DeclarationError(f('units'), 'one or more units of time, such as day and week')
@@ -209,6 +217,12 @@ export function validateSettingValue(entry: SettingEntry, raw: unknown): Validat
     case 'time':
       if (!(typeof raw === 'string' && TIME.test(raw))) return { ok: false, reason: 'must be a time such as 09:30' }
       // HH:MM strings sort as times do.
+      if (typeof entry.min === 'string' && raw < entry.min) return { ok: false, reason: `must be ${entry.min} or later`, limit: 'min' }
+      if (typeof entry.max === 'string' && raw > entry.max) return { ok: false, reason: `must be ${entry.max} or earlier`, limit: 'max' }
+      return { ok: true, value: raw }
+    case 'date':
+      if (!isDay(raw)) return { ok: false, reason: 'must be a date such as 2027-09-01' }
+      // YYYY-MM-DD strings sort as days do.
       if (typeof entry.min === 'string' && raw < entry.min) return { ok: false, reason: `must be ${entry.min} or later`, limit: 'min' }
       if (typeof entry.max === 'string' && raw > entry.max) return { ok: false, reason: `must be ${entry.max} or earlier`, limit: 'max' }
       return { ok: true, value: raw }
@@ -275,6 +289,7 @@ export function formatSetting(entry: SettingEntry, value: unknown, options: { un
       const [h, m] = (value as string).split(':').map(Number) as [number, number]
       return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}` // not-policy: a twelve-hour clock
     }
+    case 'date': return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${value as string}T00:00:00Z`))
     case 'list': return (value as string[]).join(', ')
     case 'rate': {
       const { count, per } = value as Rate
