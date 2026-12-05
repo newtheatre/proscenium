@@ -95,12 +95,13 @@ test.describe('an audience account', () => {
 test.describe('someone in the console without the ability for one screen', () => {
   test.use(as(reader))
 
-  test('is told why and what would let them through', async ({ page }) => {
+  test('is told why and what would let them through, inside the console with its menu', async ({ page }) => {
     const response = await visit(page, '/console/gallery/denied')
     expect(response?.status()).toBe(403)
     await expect(page.getByRole('heading', { level: 1, name: 'You cannot open this page' })).toBeVisible()
     await expect(page.getByRole('alert')).toContainText('You do not have permission to do this.')
-    await expect(page.getByRole('alert')).toContainText('Ask an administrator for this permission.')
+    await expect(page.getByRole('alert')).toContainText('It needs the permission “Administer the gallery”. Ask an administrator for it.')
+    await expect(page.getByRole('navigation', { name: 'Console' })).toBeVisible()
     await noViolations(page)
   })
 

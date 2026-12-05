@@ -243,6 +243,7 @@
   "core.two-step.banner.confirm-button": "Confirm it is you",
   "core.two-step.banner.dismiss": "Hide this",
   "core.refused.title": "You cannot open this page",
+  "core.refused.ask-for": "It needs the permission “{ability}”. Ask an administrator for it.",
   "core.access.no-admin.reason": "You don't have access to this.",
   "core.access.no-admin.remedy": "Ask an Owner to give you a role that includes it.",
   "core.refused.sign-in": "Sign in",
