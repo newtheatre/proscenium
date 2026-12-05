@@ -1,6 +1,7 @@
 // Reading loans (S4, S5): the loans of the departments a person may see, and one loan with its lines,
 // each line saying whether its item is free over the window as the promise would ask it.
 import { all, first, refuse, useSetting } from '#kit'
+import type { ItemLoan } from '../shared/items'
 import type { LoanDetail, LoanLine, LoanRow } from '../shared/loans'
 import { windowFor } from './loans'
 import { whyNotFree } from './promise'
@@ -44,11 +45,18 @@ async function linesWithFreedom(loan: Row): Promise<LoanLine[]> {
 }
 
 export async function loanDetail(id: string, can: LoanDetail['can']): Promise<LoanDetail> {
-  const r = await first<Row & { production_id: string | null, purpose: string | null, borrower_email: string | null, decline_note: string | null, more_time_on: string | null, hire_fee_minor: number }>(
-    `SELECT x.*, o.production_id, o.purpose, o.borrower_email, o.decline_note, o.more_time_on, o.hire_fee_minor FROM (${LOAN_SELECT} WHERE o.id = ?) x JOIN inventory_loans o ON o.id = x.id`, id)
+  const r = await first<Row & { production_id: string | null, purpose: string | null, borrower_email: string | null, decline_note: string | null, more_time_on: string | null, hire_fee_minor: number, guidance: string | null, contact: string | null }>(
+    `SELECT x.*, o.production_id, o.purpose, o.borrower_email, o.decline_note, o.more_time_on, o.hire_fee_minor, d.guidance, d.contact FROM (${LOAN_SELECT} WHERE o.id = ?) x
+      JOIN inventory_loans o ON o.id = x.id JOIN inventory_departments d ON d.id = o.department_id`, id)
   if (!r) return refuse('inventory.loan.not-found', 'There is no such loan.', { status: 404 })
   return {
     ...toRow(r), productionId: r.production_id, purpose: r.purpose, borrowerEmail: r.borrower_email, declineNote: r.decline_note, moreTimeOn: r.more_time_on,
-    hireFeeMinor: r.hire_fee_minor, currency: await useSetting('core.locale.currency') as string, lineList: await linesWithFreedom(r), can,
+    hireFeeMinor: r.hire_fee_minor, guidance: r.guidance, contact: r.contact, currency: await useSetting('core.locale.currency') as string, lineList: await linesWithFreedom(r), can,
   }
+}
+
+// The loan an item is out on now (S2: who has it), the earliest due back first for a counted item.
+export async function itemLoan(itemId: string): Promise<ItemLoan | null> {
+  const r = await first<Row>(`${LOAN_SELECT} WHERE o.id IN (SELECT l.loan_id FROM inventory_loan_lines l WHERE l.item_id = ? AND l.state = 'out') ORDER BY o.due_back_at LIMIT 1`, itemId)
+  return r ? { id: r.id, borrower: r.borrower, dueBackOn: r.due_back_on, dueBackAt: r.due_back_at } : null
 }
