@@ -13,7 +13,12 @@ export async function useGive() {
   const route = useRoute()
   const param = (name: string) => typeof route.query[name] === 'string' ? route.query[name] as string : undefined
   const query = computed(() => ({ campaign: param('campaign'), fund: param('fund') }))
-  const options = await useAPI<GiveOptions>('/api/fundraising/give/options', { key: 'fundraising:give:options', query })
+  // Both start before either is awaited: a composable called after an await has lost the Nuxt context.
+  const [options, mine] = await Promise.all([
+    useAPI<GiveOptions>('/api/fundraising/give/options', { key: 'fundraising:give:options', query }),
+    // A signed-in donor whose enduring declaration is in force has Gift Aid on this gift already.
+    useAPI<{ declarations: { kind: string, endsOn: string | null }[], today: string }>('/api/fundraising/mine', { key: 'fundraising:mine', immediate: viewer.value.signedIn }),
+  ])
   const campaign = computed(() => options.data.value?.campaign ?? null)
   const fund = computed(() => campaign.value?.fund ?? options.data.value?.funds.find(f => f.id === form.fundId) ?? options.data.value?.funds.find(f => f.isDefault))
   const purpose = computed(() => options.data.value?.funds.find(f => f.id === fund.value?.id)?.purpose ?? null)
@@ -21,8 +26,6 @@ export async function useGive() {
   const mayShowAmount = computed(() => !!campaign.value?.listNames && campaign.value.listAmounts !== 'none' && !!form.acknowledgeAs.trim())
   // A public name is only ever shown on a campaign that lists its donors, so it is asked for only there.
   const thanksInPublic = computed(() => !!campaign.value?.listNames)
-  // A signed-in donor whose enduring declaration is in force has Gift Aid on this gift already.
-  const mine = await useAPI<{ declarations: { kind: string, endsOn: string | null }[], today: string }>('/api/fundraising/mine', { key: 'fundraising:mine', immediate: viewer.value.signedIn })
   const giftAidCovered = computed(() => viewer.value.signedIn && (mine.data.value?.declarations ?? []).some(d => d.kind === 'enduring' && (!d.endsOn || d.endsOn > mine.data.value!.today)))
 
   const form = reactive({ amountMinor: null as number | null, other: false, fundId: param('fund'), name: '', email: '', acknowledgeAs: '', message: '', showAmount: false })
