@@ -86,11 +86,15 @@ const to = (d: DocumentRow) => `/console/governance/documents/${encodeURICompone
             :description="labels.line(d)"
           >
             <StatusBadge v-bind="labels.state(d)" />
-            <RowActions
+            <template
               v-if="actions.items(d).length"
-              :items="actions.items(d)"
-              :label="t('governance.documents.actions-for', { title: d.title })"
-            />
+              #trailing
+            >
+              <RowActions
+                :items="actions.items(d)"
+                :label="t('governance.documents.actions-for', { title: d.title })"
+              />
+            </template>
           </RecordListItem>
         </RecordList>
         <CollapsibleDivider
