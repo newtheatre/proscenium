@@ -71,6 +71,7 @@ const shown = computed(() => data.value?.preparing
                 :description="t('training.course-record.no-steps-description')"
               />
             </PageSection>
+            <TrainingFirstCoursesEditor :course-id="d.course.id" />
           </div>
         </template>
         <template #tab-versions>

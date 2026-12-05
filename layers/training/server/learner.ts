@@ -5,6 +5,7 @@ import { all, first, nowMs, refuse, useSetting } from '#kit'
 import { accountScopeSql } from '#kit/accounts'
 import { waysToLearn, type PlaceState, type StepKind, type Way } from '../shared/states'
 import { getCourse, stepsOf, type Course, type Step } from './courses'
+import { firstCoursesFor, type FirstCourseHeld } from './first'
 import { lessonFor, lessonReached } from './lessons'
 import { progressOn, recordsOf, type RecordView, type StepProgress } from './progress'
 import { quizState } from './quizzes'
@@ -133,6 +134,7 @@ export interface LearnerCourse {
   steps: MyStep[]
   sessions: (Session & { placesLeft: number })[]
   changes: { number: number, publishedAt: number | null, changeKind: string | null, changeNote: string | null }[]
+  first: FirstCourseHeld[]
 }
 
 /** M3: one live course by its address, with the person's progress and an action on each step. */
@@ -159,6 +161,7 @@ export async function learnerCourse(actor: Actor, slug: string): Promise<Learner
     steps: out,
     sessions,
     changes,
+    first: await firstCoursesFor(course.id, actor.accountId),
   }
 }
 

@@ -365,3 +365,17 @@ for before signing anyone off. They are Markdown, up to 20,000 characters, in `t
   version. The audit records that the notes changed, not what they say.
 - **Where they show.** K2 has a "Notes for trainers" tab for a manager or a trainer, where a manager
   edits them. M8 (marking attendance) shows them folded above the people, for whoever runs the session.
+
+## Courses to take first, 5 December 2026
+
+A course can name up to ten other courses worth holding before it, in order (`training_course_first`).
+This replaces the old system's prerequisites, but as advice only: nothing is refused for want of them.
+
+- **Choosing them.** K2's Steps tab has a "Courses to take first" section; a manager changes it with
+  `PUT /api/training/courses/:id/first` and `{ courseIds }`. Each id must name another course, or the
+  change is refused with `training.course.bad-first` and nothing changes. `GET` on the same address
+  lists them; a draft course is listed only to managers.
+- **Learners (M3)** see them above the tabs, each marked held or not yet taken (a current record of
+  that course), with a link to it. `GET /api/training/me/courses/:slug` carries them as `first`.
+- **Trainers (M8)** see who on the register has not taken which, from
+  `GET /api/training/sessions/:id/first` (for those who run or manage the session only).

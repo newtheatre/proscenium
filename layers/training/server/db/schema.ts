@@ -518,7 +518,23 @@ export const records = defineTable('training_records', {
   ],
 })
 
+// Courses to take first: advisory, shown to learners and trainers, never a refusal.
+export const courseFirst = defineTable('training_course_first', {
+  courseId: col.ref('training_courses'),
+  firstCourseId: col.ref('training_courses'),
+  position: col.internal(integer('position').notNull()),
+}, {
+  realm: 'operational',
+  subject: 'none',
+  extra: t => [
+    primaryKey({ columns: [t.courseId, t.firstCourseId] }),
+    index('training_course_first_first').on(t.firstCourseId),
+    check('training_course_first_not_itself', sql`${t.courseId} != ${t.firstCourseId}`),
+    check('training_course_first_position', sql`${t.position} BETWEEN 1 AND 10`),
+  ],
+})
+
 export const tables = {
-  courses, versions, steps, videos, sections, competencies, routes, routeItems, courseTrainers,
+  courses, versions, steps, videos, sections, competencies, routes, routeItems, courseTrainers, courseFirst,
   sessions, sessionTrainers, places, evidence, lessonProgress, attempts, signOffs, records,
 }

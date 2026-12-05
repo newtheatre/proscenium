@@ -93,6 +93,9 @@ import deleteVideo from '../../server/api/training/courses/[id]/videos/[video]/d
 import personTraining from '../../server/api/training/people/[id]/training.get'
 import getNotes from '../../server/api/training/courses/[id]/notes.get'
 import putNotes from '../../server/api/training/courses/[id]/notes.put'
+import getFirst from '../../server/api/training/courses/[id]/first.get'
+import putFirst from '../../server/api/training/courses/[id]/first.put'
+import sessionFirst from '../../server/api/training/sessions/[id]/first.get'
 
 export const training = server({
   'GET /api/training/courses': listCourses,
@@ -184,6 +187,9 @@ export const training = server({
   'POST /api/training/courses/:id/videos/:video/delete': deleteVideo,
   'GET /api/training/courses/:id/notes': getNotes,
   'PUT /api/training/courses/:id/notes': putNotes,
+  'GET /api/training/courses/:id/first': getFirst,
+  'PUT /api/training/courses/:id/first': putFirst,
+  'GET /api/training/sessions/:id/first': sessionFirst,
 })
 
 /** 24 November 2026, 10:00 in London. */

@@ -92,6 +92,7 @@ const trail = computed(() => [{ label: t('training.navigation.home.label'), to: 
         </template>
         <div class="space-y-6">
           <FactStrip :facts="summary" />
+          <TrainingFirstCourses :courses="c.first" />
           <UTabs
             v-model="tab"
             :items="tabs"
