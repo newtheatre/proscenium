@@ -366,6 +366,8 @@ export default defineModule({
     'payments.desk-basket': [{ id: 'box-office' }],
     // BO-75: a company's named guests get complimentary tickets.
     'companies.guest-issuer': [{ id: 'box-office', file: 'box-office' }],
+    // Companies part 13: a company's asks are complimentary ticket requests like any other.
+    'companies.comp-issuer': [{ id: 'box-office', file: 'box-office' }],
     // A performance with bookings is not cancelled, rescheduled or moved until someone decides what happens to them.
     'core.change-guard': [{ id: 'box-office' }],
     // N7: who booked, for a notice from Communications about a performance or a production.

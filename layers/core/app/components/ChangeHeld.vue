@@ -6,11 +6,13 @@ export interface HeldRefusal { code: string, reason: string, link: string | null
 
 defineProps<{ refusal: HeldRefusal | null }>()
 const answer = defineModel<string | undefined>('answer')
+const { t } = useT()
 </script>
 
 <template>
   <template v-if="refusal">
     <UAlert
+      role="alert"
       :color="refusal.question ? 'warning' : 'error'"
       :variant="refusal.question ? 'subtle' : undefined"
       :icon="refusal.question ? 'i-lucide-triangle-alert' : 'i-lucide-circle-x'"
@@ -21,7 +23,7 @@ const answer = defineModel<string | undefined>('answer')
         #description
       >
         <ULink :to="refusal.link">
-          See what is holding it
+          {{ t('core.change-held.holding') }}
         </ULink>
       </template>
     </UAlert>

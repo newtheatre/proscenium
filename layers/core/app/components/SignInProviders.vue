@@ -168,11 +168,6 @@ async function setOn(p: Provider, on: boolean, undoable = true) {
     switching.value = false
   }
 }
-
-async function copy(text: string) {
-  await navigator.clipboard.writeText(text)
-  toast.add({ title: t('core.sign-in-providers.copied'), color: 'success', icon: 'i-lucide-clipboard-check' })
-}
 </script>
 
 <template>
@@ -250,42 +245,20 @@ async function copy(text: string) {
               {{ t(`core.sign-in-providers.register.${p.id}`) }}
             </p>
             <UFormField :label="t('core.sign-in-providers.redirect')">
-              <div class="flex gap-2">
-                <UInput
-                  :model-value="p.callbackUrl"
-                  readonly
-                  class="min-w-0 flex-1"
-                  :ui="{ base: 'font-mono text-xs' }"
-                />
-                <UButton
-                  :label="t('core.sign-in-providers.copy')"
-                  icon="i-lucide-copy"
-                  color="neutral"
-                  variant="outline"
-                  @click="copy(p.callbackUrl)"
-                />
-              </div>
+              <CopyField
+                :value="p.callbackUrl"
+                mono
+              />
             </UFormField>
             <UFormField
               v-if="p.calendarCallbackUrl"
               :label="t('core.sign-in-providers.calendar-redirect')"
               :help="t('core.sign-in-providers.calendar-redirect.help', { provider: p.label })"
             >
-              <div class="flex gap-2">
-                <UInput
-                  :model-value="p.calendarCallbackUrl"
-                  readonly
-                  class="min-w-0 flex-1"
-                  :ui="{ base: 'font-mono text-xs' }"
-                />
-                <UButton
-                  :label="t('core.sign-in-providers.copy')"
-                  icon="i-lucide-copy"
-                  color="neutral"
-                  variant="outline"
-                  @click="copy(p.calendarCallbackUrl)"
-                />
-              </div>
+              <CopyField
+                :value="p.calendarCallbackUrl"
+                mono
+              />
             </UFormField>
           </section>
 

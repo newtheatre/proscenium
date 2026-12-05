@@ -61,7 +61,7 @@ async function askMoreTime(dueBackOn: string) {
             @click="cancel"
           />
           <UButton
-            v-else
+            v-else-if="!d.loan.moreTimeOn"
             icon="i-lucide-calendar-clock"
             :label="t('inventory.borrow.ask-more-time')"
             @click="asking = true"
@@ -89,6 +89,21 @@ async function askMoreTime(dueBackOn: string) {
             :title="t('inventory.loan.decline-note')"
             :description="d.loan.declineNote"
           />
+          <PageSection
+            v-if="(d.loan.guidance || d.loan.contact) && ['requested', 'approved', 'out'].includes(d.loan.state)"
+            :title="t('inventory.borrow.collecting')"
+          >
+            <MarkdownText
+              v-if="d.loan.guidance"
+              :text="d.loan.guidance"
+            />
+            <p
+              v-if="d.loan.contact"
+              class="text-sm text-muted"
+            >
+              {{ t('inventory.borrow.ask', { contact: d.loan.contact }) }}
+            </p>
+          </PageSection>
           <RecordList :label="t('inventory.loan.lines')">
             <RecordListItem
               v-for="l in d.loan.lineList"

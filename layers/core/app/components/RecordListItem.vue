@@ -8,7 +8,7 @@
 import { NuxtLink } from '#components'
 
 defineOptions({ inheritAttrs: false })
-const props = defineProps<{ to?: string, icon?: string, name?: string, description?: string, muted?: boolean, /** A fuller accessible name for the row's link than its visible words. */ label?: string, /** Where what the row ends with sits when the description runs to several lines: beside its middle, or level with the name. */ align?: 'center' | 'start' }>()
+const props = defineProps<{ to?: string, icon?: string, name?: string, description?: string, muted?: boolean, /** A fuller accessible name for the row's link than its visible words. */ label?: string, /** Where what the row ends with sits when the description runs to several lines: beside its middle, or level with the name. */ align?: 'center' | 'start', /** `@select`: the row is a button rather than a link, for a list of choices on one screen. */ onSelect?: () => void }>()
 const slots = defineSlots<{ default?: () => unknown, leading?: () => unknown, name?: () => unknown, description?: () => unknown, below?: () => unknown, /** Beside the row's link and not inside it: a second link or a button on a row that is itself a link. */ trailing?: () => unknown }>()
 const { t } = useT()
 // What the row's own RowActions offers, said once there and read here.
@@ -37,15 +37,17 @@ const touch = useScreenQuery('(hover: none)')
     >
       <div
         class="flex"
-        :class="[align === 'start' ? 'items-start' : 'items-center', to && 'hover:bg-elevated/50', muted && 'text-muted']"
+        :class="[align === 'start' ? 'items-start' : 'items-center', (to || onSelect) && 'hover:bg-elevated/50', muted && 'text-muted']"
         @contextmenu.capture="asked++"
       >
         <component
-          :is="to ? NuxtLink : 'div'"
+          :is="to ? NuxtLink : onSelect ? 'button' : 'div'"
           :to="to"
-          :aria-label="to ? label : undefined"
+          :type="!to && onSelect ? 'button' : undefined"
+          :aria-label="to || onSelect ? label : undefined"
           class="flex min-w-0 flex-1 gap-x-3 py-3 ps-4"
-          :class="[align === 'start' ? 'items-start' : 'items-center', slots.trailing ? 'pe-2' : 'pe-4']"
+          :class="[align === 'start' ? 'items-start' : 'items-center', slots.trailing ? 'pe-2' : 'pe-4', !to && onSelect && 'cursor-pointer text-start']"
+          @click="!to && onSelect?.()"
         >
           <!-- What the row ends with wraps under the name on a narrow screen; the chevron never does. -->
           <div
