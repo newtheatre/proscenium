@@ -501,5 +501,9 @@
   "invoicing.screens.party.account-none": "None",
   "invoicing.screens.vat.return": "VAT return",
   "invoicing.screens.vat.no-relief": "No relief to claim",
-  "invoicing.screens.vat.no-relief-cash": "Under cash accounting VAT is only due once you are paid, so there is no bad debt relief to claim."
+  "invoicing.screens.vat.no-relief-cash": "Under cash accounting VAT is only due once you are paid, so there is no bad debt relief to claim.",
+  "invoicing.screens.exports.file-name": "{profile} {from} to {to}",
+  "invoicing.screens.exports.file-name-open": "{profile} {from} to {to} (open)",
+  "invoicing.screens.exports.to-before-from": "The last day is before the first.",
+  "invoicing.screens.owed.band-amount": "{band} {amount}"
 }

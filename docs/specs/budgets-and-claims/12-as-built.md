@@ -157,3 +157,12 @@ A documentation check found these names in parts 1 to 10 that the build does not
 - **Events and notices not built.** `budgets.claim.submitted` (approvers learn of a claim from `budgets.claim-to-approve`) and `budgets.claim-paid` (the claimant sees the paid state on My claims).
 - **Abilities.** There is no `budgets.export`: the spreadsheet needs `budgets.budget.view` (BC-37, above). There is no `budgets.award.claim` or `budgets.award.respond`: a company's contacts answer and claim through the point `budgets.award-company` (BC-39, above).
 - **Later.** The point `budgets.commitment-source` (BC-44) waits for a second module that commits money; licence fees commit through Productions' event (BC-18).
+
+## Screens after the interface pass (5 December 2026)
+
+- **Adding an item.** The dialog leads with "Photograph the receipt" (the camera on a phone), then amount and date, shop, what it was, the line, the category and VAT. The photos upload once the item is saved, so one dialog does what took two steps; "Why is there no receipt?" shows only while there is no photo. A new claim opens straight into its first item.
+- **Submitting.** The button is never disabled. An unticked declaration is said inline, and a refusal naming an item (no receipt or reason, no line) is shown under that item. Removing an item and withdrawing a claim or a request ask first.
+- **Expenses.** Claims and requests are one list; paid, declined, withdrawn and voided claims, and requests no longer waiting or approved, sit below "Settled".
+- **Approvals.** A claim row's menu (also on right-click) opens it or approves in full the items the viewer decides, unless it is over budget. After approving, returning or declining, the reviewer goes back to Approvals. A holder is offered only the lines of budgets they decide; a claim against an award, only the award's line.
+- **Payments to make.** Each group has "Pay" (or "Mark paid" while Payments is off) for everything in it, beside choosing claims one by one.
+- **Budgets.** A search beside New and a choice of kind filter the list in the page.

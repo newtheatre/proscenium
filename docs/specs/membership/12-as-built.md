@@ -33,3 +33,8 @@ Renamed in the text above: the job `membership.build-export` is `membership.expo
 - **Fees** on the join form and the join page are written with `useMoneyText()`, in the theatre's language and with the currency's own decimal places.
 - **Applications waiting** show the day applied in the theatre's time zone (it was the UTC date, a day early just after midnight in summer).
 - **J4 holds under a race.** Joining read whether the person already held the scheme and then wrote the active membership, so two joins at once made two. The active insert now carries the same test on the statement (an active membership of the scheme, for any of the person's merged accounts, current on the start day) and refuses the loser with `membership.join.already-held`. Only joining asks for this: a renewal starts while the old term is still in its grace days, and staff may add a membership with dates of their choosing.
+
+## Membership fees, interface pass (5 December 2026)
+
+- **Paying a fee.** The pay page shows the day its link lasts until in the theatre's time zone (it was the UTC date, a day early just after midnight in summer), and its state (to pay, checking, paid, closed) as a badge beside the scheme's name.
+- **At the desk.** The fee being paid is a one-row list with Remove; the Add buttons in the results are outline.
