@@ -59,7 +59,7 @@ const actions = computed(() => {
 const menu = computed(() => {
   if (!plan.value) return []
   const open = plan.value.state !== 'closed'
-  const adding = data.value?.may.manageEntries && open
+  const add = data.value?.may.manageEntries && open
     ? [
         { label: t('programme-planning.entry.add'), icon: 'i-lucide-plus', onSelect: () => { adding.value = true } },
         { label: t('programme-planning.entry.bring'), icon: 'i-lucide-drama', onSelect: () => { bringing.value = true } },
@@ -72,7 +72,7 @@ const menu = computed(() => {
     : open
       ? [{ label: t('programme-planning.plan.close'), icon: 'i-lucide-lock', onSelect: () => { void setClosed(true) } }]
       : [{ label: t('programme-planning.plan.reopen'), icon: 'i-lucide-lock-open', onSelect: () => { void setClosed(false) } }]
-  return [[...adding, ...tell], closing]
+  return [[...add, ...tell], closing]
 })
 
 async function setClosed(closed: boolean, undoing = false) {
