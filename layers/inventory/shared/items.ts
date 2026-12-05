@@ -24,6 +24,8 @@ export interface ItemRow {
   away: boolean
   nextDueOn: string | null
   onLoan: boolean
+  // Where its first photo is served from, so a list shows what the thing looks like.
+  photo: string | null
 }
 
 export interface ItemDetail extends ItemRow {
