@@ -173,10 +173,16 @@ first, and an `actions` slot beside the heading. **FilterPanel** (`count`, `v-mo
 a PageList: a popover on a laptop, a drawer on a phone, ending in "Clear all" and "Done", with the
 screen's own fields in its slot. **TabStrip** wraps a row of tabs that scrolls sideways and fades the
 edge that has more. **EmptyState** takes one `action` (`label`, `to` or `onClick`, `icon`) for the usual
-single button, or the `actions` slot for more.
+single button, or the `actions` slot for more. The action is solid primary unless it says otherwise:
+`color: 'neutral', variant: 'outline'` for a quieter one (where the page's primary action already sits
+in its header), `external` for an address outside the app's pages (sign-in, a file), and an `onClick`
+that returns a promise keeps the button spinning.
 
 A first load that fails shows the reason and "Try again"; when the answer is one a retry cannot change
 (not found, not allowed, gone) it shows the way back instead: the page's parent, or the address one step up.
+A page whose only content is one record does the same: it wraps the record in `DataBoundary` (or
+shows `PageFailed` from the load's `error`) rather than throwing `createError` from a failed load,
+which turns a dropped connection into a full-page "not found".
 
 A list the user puts in order is a **SortableList** of **SortableRow** (`id`, `index`, and RecordListItem's props), built on
 `@dnd-kit/vue`. A row's handle is the element with `data-drag-handle` in its `leading` slot; the list emits
@@ -438,7 +444,11 @@ One language and one time zone, set once: `UApp` takes its `locale` from `core.l
   one "More actions" menu (`more-label` names it), so the bar never overflows. Use it in place of
   hiding buttons by hand with `max-sm:hidden` and a second menu. `menu` takes lesser items that
   always sit behind an ellipsis; on a phone they share the one menu with the folded buttons, so a
-  page never shows two. An `onSelect` that returns a promise keeps its button spinning.
+  page never shows two. An `onSelect` that returns a promise keeps its button spinning. An action
+  that opens a window (an export, a licence form) sets a ref the page owns, `onSelect: () => {
+  exportOpen.value = true }`, and the window's component sits in the page with
+  `v-model:open="exportOpen"`, so a window that used to bring its own button can still sit among
+  the page's actions and fold into the phone's menu.
 - `TableOrList`: rows as a `UTable` from 640 pixels and a `RecordList` on a phone, chosen after
   hydration so only one is drawn. It takes `rows`, `columns`, a `label` (the caption and the list's
   name) and `to` (where a row leads, in both forms); the table's cells are UTable's slots

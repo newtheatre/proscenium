@@ -1,6 +1,7 @@
 <!-- Empty says what belongs here, why it might be empty, and offers the action that fills it. -->
 <script setup lang="ts">
 import { Comment, Fragment, Text, type VNode } from 'vue'
+import type { ButtonProps } from '@nuxt/ui'
 
 const props = defineProps<{
   title: string
@@ -8,8 +9,9 @@ const props = defineProps<{
   icon?: string
   /** The screen's documentation page. */
   help?: string
-  /** The one thing that fills it, when a button needs no slot of its own. */
-  action?: { label: string, to?: string, icon?: string, onClick?: () => void }
+  /** The one thing that fills it, when a button needs no slot of its own. A quieter one takes
+      `color="neutral"` and `variant="outline"`; a sign-in or a download takes `external`. */
+  action?: { label: string, to?: string, icon?: string, onClick?: () => unknown } & Pick<ButtonProps, 'color' | 'variant' | 'external' | 'target' | 'trailingIcon'>
 }>()
 const { t } = useT()
 const slots = defineSlots<{ actions?: () => VNode[] }>()
@@ -36,6 +38,7 @@ const hasActions = () => !!props.help || !!props.action || (!!slots.actions && f
     >
       <UButton
         v-if="action"
+        loading-auto
         v-bind="action"
       />
       <slot name="actions" />
