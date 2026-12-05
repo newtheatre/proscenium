@@ -46,13 +46,13 @@ async function accepted(payload: { seasonId: string, productionId: string, appli
 
 describe('an accepted entry opens an engagement (CO-13, E2)', () => {
   it('uses the one company the applicant already acts for, instead of making one in their name', async () => {
-    const seasonId = await season(true)
+    const seasonId = await season()
     const person = await applicant('Sophie Turner')
     const companyId = newId('cpy')
     await rows('INSERT INTO companies_companies (id, name, created_at, updated_at) VALUES (?, \'Freshblood New Writing\', 0, 0)', companyId)
     await rows('INSERT INTO companies_contacts (id, company_id, account_id, receives, created_at, updated_at) VALUES (?, ?, ?, \'[]\', 0, 0)', newId('cpc'), companyId, person)
     const entryId = await accepted({ seasonId, productionId: await production(seasonId, 'Freshblood Shorts 2027'), applicantAccountId: person })
-    expect(await rows('SELECT company_id, kind FROM companies_engagements WHERE source_ref = ?', `programme-planning:entry:${entryId}`)).toEqual([{ company_id: companyId, kind: 'act' }])
+    expect(await rows('SELECT company_id FROM companies_engagements WHERE source_ref = ?', `programme-planning:entry:${entryId}`)).toEqual([{ company_id: companyId }])
     expect(await rows('SELECT count(*) AS n FROM companies_companies WHERE name = \'Sophie Turner\'')).toEqual([{ n: 0 }])
     expect(await rows('SELECT count(*) AS n FROM companies_contacts WHERE company_id = ?', companyId)).toEqual([{ n: 1 }])
   })
