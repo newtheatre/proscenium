@@ -144,9 +144,8 @@ const items = computed<CalendarItem[]>(() => [
       >
         {{ heading }}
       </h2>
-      <USelectMenu
+      <USelect
         :model-value="where"
-        value-key="value"
         :items="places"
         :aria-label="t('core.calendar.where')"
         class="w-56"
