@@ -314,6 +314,8 @@ const steps: Record<string, () => Promise<void>> = {
         state.dry[`${show.title} published`] = true
         save()
       }
+      // Publishing a production leaves its dates as drafts; each is scheduled on its own (C-05).
+      for (const perf of ids) await api(client, 'POST', `/api/core/performances/${perf}/schedule`, {}).catch(e => console.log(e.message.slice(0, 200)))
       show.perfs.forEach(([, space, from, to], i) => out.push({ id: ids[i], productionId: id, title: show.title, space, startsAt: Date.parse(`${day}T${from}:00Z`), endsAt: Date.parse(`${day}T${to}:00Z`), ticketed: show.ticketed, category: 'Theatre' }))
     }
     writeFileSync('sim/out/performances-dryrun.json', JSON.stringify(out, null, 1))
