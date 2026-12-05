@@ -30,6 +30,7 @@ const total = (kind: Movement['kind']) => moved.value.filter(m => m.kind === kin
 
 const refusal = ref<ReturnType<typeof toRefusal> | null>(null)
 const busy = ref(false)
+const reopenForm = useFormRef('reopenForm')
 async function close() {
   const p = data.value?.period
   if (!p) return
@@ -63,7 +64,6 @@ async function openReopen() {
 async function reopen() {
   const p = data.value?.period
   if (!p || !reason.value) return
-  busy.value = true
   refusal.value = null
   try {
     await $api(`/api/finance/periods/${p.id}/reopen` as string, { method: 'POST', body: { reasonTermId: reason.value } })
@@ -73,9 +73,6 @@ async function reopen() {
   }
   catch (e) {
     refusal.value = toRefusal(e)
-  }
-  finally {
-    busy.value = false
   }
 }
 </script>
@@ -170,7 +167,10 @@ async function reopen() {
             :title="t('finance.screens.period.held')"
             :description="t('finance.screens.period.held-help')"
           >
-            <RecordList :label="t('finance.screens.period.held')">
+            <RecordList
+              :label="t('finance.screens.period.held')"
+              flush
+            >
               <RecordListItem
                 v-for="h in held"
                 :key="h.accountId"
@@ -198,7 +198,7 @@ async function reopen() {
                 :format="(value: number) => money(value)"
                 stacked
               />
-              <RecordList>
+              <RecordList :label="t('finance.screens.period.movement')">
                 <RecordListItem
                   v-for="m in loaded.movement"
                   :key="`${m.accountId}:${m.currency}`"
@@ -222,6 +222,7 @@ async function reopen() {
       <template #body>
         <UForm
           id="reopen-period"
+          ref="reopenForm"
           :state="{ reason }"
           :validate="() => needs({ reason })"
           class="space-y-4"
@@ -246,7 +247,7 @@ async function reopen() {
         <UButton
           type="submit"
           form="reopen-period"
-          :loading="busy"
+          :loading="reopenForm?.loading"
           :label="t('finance.screens.period.reopen-button')"
         />
       </template>
