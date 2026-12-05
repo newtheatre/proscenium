@@ -41,11 +41,13 @@ test.describe('an administrator checking a practice', () => {
     await page.getByRole('link', { name: 'Sample door' }).click()
     await expect(page).toHaveURL(/\/practice\/live\/gallery$/)
 
-    // A page outside the scenario is not opened (PM-S5).
+    // A page outside the scenario is not opened (PM-S5), and the live page keeps its dark mode.
+    await expect(page.locator('html')).toHaveClass(/\bdark\b/)
     await page.evaluate(() => (window as unknown as { useNuxtApp: () => { $router: { push: (to: string) => Promise<unknown> } } }).useNuxtApp().$router.push('/console'))
     await expect(page.getByRole('dialog', { name: 'Not part of this practice' })).toBeVisible()
     await expect(page).toHaveURL(/\/practice\/live\/gallery$/)
     await page.getByRole('button', { name: 'Stay here' }).click()
+    await expect(page.locator('html')).toHaveClass(/\bdark\b/)
 
     // The panel lists the tasks and the outbox, and leaving ends practice and goes back to live mode.
     await page.getByRole('button', { name: 'Practice panel' }).click()

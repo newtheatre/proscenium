@@ -3,7 +3,8 @@
 // the company's answer is recorded; accepted, it counts as committed on its line until it is closed.
 // The company is an opaque Companies id, named through core.record-resolver so neither module imports the other.
 import { z } from 'zod'
-import { all, can, first, newId, nowMs, refuse, today, usePoint, useSetting, type Actor, type UnitView } from '#kit'
+import { sql } from 'drizzle-orm'
+import { all, can, first, inAccountScope, newId, nowMs, refuse, today, usePoint, useSetting, type Actor, type UnitView } from '#kit'
 import { previousDate } from '#kit/clock'
 import { budgetLines, leftAfterPending, requireLine } from './budgets'
 import { lumpSumClaim } from './award-claims'
@@ -102,24 +103,24 @@ async function checkFields(input: AwardFields): Promise<void> {
 const VALUES = (i: AwardFields) => [i.productionId, i.companyId, i.lineId, i.title, i.amountMinor, i.paidAs, i.conditions || null, i.claimBy]
 const SETS = 'production_id = ?, company_id = ?, line_id = ?, title = ?, amount_minor = ?, paid_as = ?, conditions = ?, claim_by = ?'
 
-export async function createAward(unit: UnitView, input: AwardFields): Promise<string> {
+export async function createAward(unit: UnitView, actor: Actor, input: AwardFields): Promise<string> {
   await checkFields(input)
   const id = newId('bfa')
   const at = nowMs()
   unit.add({
-    sql: `INSERT INTO budgets_awards (id, production_id, company_id, line_id, title, amount_minor, paid_as, conditions, claim_by, state, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?)`,
-    params: [id, ...VALUES(input), at, at],
+    sql: `INSERT INTO budgets_awards (id, production_id, company_id, line_id, title, amount_minor, paid_as, conditions, claim_by, state, created_by, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?)`,
+    params: [id, ...VALUES(input), actor.accountId ?? null, at, at],
   })
   unit.audit({ action: 'create', record: ['budgets.award', id], detail: { amountMinor: input.amountMinor } })
   return id
 }
 
-/** A draft changes freely; once offered, its terms are what the company was offered. */
-export async function updateAward(unit: UnitView, award: Award, input: AwardFields): Promise<void> {
+/** A draft changes freely, and whoever changes it drafted it (C4); once offered, its terms are what the company was offered. */
+export async function updateAward(unit: UnitView, actor: Actor, award: Award, input: AwardFields): Promise<void> {
   if (award.state !== 'draft') refuse('budgets.award.offered', 'This award has been offered, so its terms stay as they are. Withdraw it and offer another.', { status: 409 })
   await checkFields(input)
-  unit.add({ sql: `UPDATE budgets_awards SET ${SETS}, updated_at = ? WHERE id = ? AND state = 'draft'`, params: [...VALUES(input), nowMs(), award.id] }).expect(1, CHANGED)
+  unit.add({ sql: `UPDATE budgets_awards SET ${SETS}, created_by = ?, updated_at = ? WHERE id = ? AND state = 'draft'`, params: [...VALUES(input), actor.accountId ?? null, nowMs(), award.id] }).expect(1, CHANGED)
   unit.audit({ action: 'update', record: ['budgets.award', award.id] })
 }
 
@@ -165,6 +166,21 @@ async function checkWithinBudget(actor: Actor, award: Award): Promise<void> {
     refuse('budgets.award.over-budget', 'Offering this would take the line over budget, so the treasurer offers it.', { status: 409, detail: { overMinor: String(overMinor) }, remedy: 'Ask the treasurer to offer it, or lower the amount.' })
 }
 
+const SECOND_PERSON = {
+  code: 'budgets.award.second',
+  reason: 'This award is more than one person may commit alone, so a treasurer other than whoever drafted it offers it.',
+  remedy: 'Ask the treasurer to offer it, or lower the amount.',
+}
+
+/** Ruling 10, C4 at the offer: above the threshold, a holder of claim.approve-any who did not draft the terms. */
+async function checkSecondPerson(unit: UnitView, actor: Actor, award: Award): Promise<void> {
+  const above = await useSetting('budgets.claims.second-approval-above') as number | null
+  if (above === null || award.amountMinor <= above) return
+  if (!actor.accountId || !(await can(actor, 'budgets.claim.approve-any')).allowed) refuse(SECOND_PERSON.code, SECOND_PERSON.reason, { status: 403, remedy: SECOND_PERSON.remedy })
+  unit.add(sql`UPDATE budgets_awards SET updated_at = updated_at WHERE id = ${award.id} AND state = 'draft' AND amount_minor = ${award.amountMinor}
+    AND (created_by IS NULL OR NOT ${inAccountScope('created_by', actor.accountId!)})`).expect(1, SECOND_PERSON)
+}
+
 /**
  * Part 3 by hand. Offering needs the line still live; withdrawing needs a note. Accepting or declining
  * records the company's answer, given to whoever looks after awards; a lump sum accepted is claimed at once (BC-40).
@@ -176,6 +192,7 @@ export async function moveAward(unit: UnitView, actor: Actor, award: Award, { st
   if (step === 'offer') {
     await checkFields(award)
     await checkWithinBudget(actor, award)
+    await checkSecondPerson(unit, actor, award)
   }
   const answerBy = step === 'offer' ? await respondBy() : null
   unit.add({
