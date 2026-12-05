@@ -20,3 +20,11 @@ Where the build departs from parts 1 to 12. Written in the documentation correct
 
 - **A code is matched to its own browser first.** A sign-in code was checked against the newest unused token for the address, so a link asked for from another browser (by anyone who knows the address) made the person's own code fail and spent their tries. The code now picks the token this browser asked for, and falls back to the newest only when the browser asked for none; a code from the wrong browser still fails and still counts as a try.
 - **Arming the sweeps is refused** while ID-36 is not built (above, under "Not built").
+
+## Cross-module review corrections (5 December 2026)
+
+- **A merge waits for an erasure.** A merge is refused while either account has an erasure asked for, confirmed, held or running (`core.merge.erasure-asked`, ruling R9), so the person who asked for one account to go is never silently widened to two.
+- **Erasure runs on the whole person.** A stage resolves the request's account to its survivor, so a request made before the account was merged away (from before R9) locks the account the person now signs in with, ends its sessions, and reaches every verified address across the account scope.
+- **Erasure handlers see the merged-away account.** During a merge's undo window the merged-away account keeps its own name and files: the mentions handler now redacts every name in the scope from other people's messages, and the files handler discards every `core.account` file in the scope.
+- **An email waiting for no account.** A notification sent to one of the person's addresses with no account (`notifyAddress`) loses its address and words at erasure, and its deliveries still to go are skipped with the reason `erased`, so a retry never sends to the erased person.
+- **The erasure scan** records the name of every account in the scope, so it checks the merged-away account's name too.
