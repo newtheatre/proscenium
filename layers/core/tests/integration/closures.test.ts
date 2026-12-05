@@ -5,6 +5,7 @@ import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import listClosures from '../../server/api/core/closures/index.get'
 import createClosure from '../../server/api/core/closures/index.post'
+import closureCovers from '../../server/api/core/closures/covers.post'
 import deleteClosure from '../../server/api/core/closures/[id]/index.delete'
 import createVenue from '../../server/api/core/venues/index.post'
 import addSpace from '../../server/api/core/venues/[id]/spaces/index.post'
@@ -16,6 +17,7 @@ import { call, env, inContext, person, rows, server } from '../../../../tests/in
 const handle = server({
   'GET /api/core/closures': listClosures,
   'POST /api/core/closures': createClosure,
+  'POST /api/core/closures/covers': closureCovers,
   'DELETE /api/core/closures/:id': deleteClosure,
   'POST /api/core/venues': createVenue,
   'POST /api/core/venues/:id/spaces': addSpace,
@@ -53,6 +55,7 @@ beforeEach(async () => {
 afterEach(async () => {
   await env.DB.batch([
     env.DB.prepare('DELETE FROM core_closures'),
+    env.DB.prepare("DELETE FROM core_performances WHERE id LIKE 'prf_covers%'"),
     env.DB.prepare("DELETE FROM core_settings WHERE key = 'core.locale.time-zone'"),
   ])
 })
@@ -119,5 +122,45 @@ describe('closures', () => {
 
     await env.DB.prepare("INSERT INTO core_closures (id, kind, title, starts_at, ends_at, all_day, blocks_performances, source, feed_ref, created_at) VALUES ('clo_holiday', 'public_holiday', 'Bank holiday', 1, 2, 1, 0, 'feed', 'gb:2027-05-03', 0)").run()
     expect((await json(call(handle, 'DELETE', '/api/core/closures/clo_holiday', { actor: admin }))).body.code).toBe('core.closure.from-feed')
+  })
+})
+
+describe('a closure over performances already scheduled (C-18)', () => {
+  const covers = (body: object, actor = admin) => json<{ performances: { id: string, title: string, startsAt: number, spaceName: string, venueName: string }[], more: number }>(call(handle, 'POST', '/api/core/closures/covers', { actor, body }))
+  const ids = async (body: object) => (await covers(body)).body.performances.map(p => p.id)
+  let k = 0
+  async function performance(production: string, venueId: string, spaceId: string, startsAt: string, state = 'scheduled'): Promise<string> {
+    const id = `prf_covers${++k}`
+    const at = Date.parse(startsAt)
+    await env.DB.prepare('INSERT INTO core_performances (id, production_id, venue_id, space_id, starts_at, ends_at, operating_day, state, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)')
+      .bind(id, production, venueId, spaceId, at, at + 7_200_000, startsAt.slice(0, 10), state).run()
+    return id
+  }
+
+  it('lists the scheduled ones it reaches, soonest first, and saving it leaves them scheduled', async () => {
+    const { venueId, main, studio } = await venueWithTwoSpaces()
+    const production = `prd_covers${n}`
+    await env.DB.prepare("INSERT INTO core_productions (id, slug, title, kind, state, listed, credits_public, interval_count, advisories_confirmed_none, created_at) VALUES (?, ?, 'The Covered Play', 'own', 'published', 1, 1, 0, 0, 0)").bind(production, production).run()
+    const late = await performance(production, venueId, main, '2027-03-01T21:00:00Z')
+    const early = await performance(production, venueId, studio, '2027-03-01T14:00:00Z')
+    await performance(production, venueId, main, '2027-03-01T19:30:00Z', 'draft')
+    await performance(production, venueId, main, '2027-03-05T19:30:00Z')
+    const days = { allDay: true, from: '2027-03-01', to: '2027-03-02' }
+
+    expect(await ids({ title: 'Theatre', ...days })).toEqual([early, late])
+    expect(await ids({ venueId, title: 'Venue', ...days })).toEqual([early, late])
+    expect(await ids({ venueId, spaceId: main, title: 'Main', ...days })).toEqual([late])
+    expect(await ids({ venueId, spaceId: main, title: 'Evening', allDay: false, from: '2027-03-01T18:00', to: '2027-03-01T20:00' })).toEqual([])
+    expect(await ids({ venueId, title: 'Warning only', ...days, blocksPerformances: false })).toEqual([])
+    const shown = (await covers({ venueId, spaceId: main, title: 'Main', ...days })).body
+    expect(shown).toMatchObject({ more: 0, performances: [{ title: 'The Covered Play', spaceName: expect.any(String), venueName: `Closure venue ${n}` }] })
+
+    expect((await post({ venueId, title: 'Venue', ...days })).status).toBe(200)
+    expect(await rows('SELECT state FROM core_performances WHERE id IN (?, ?)', early, late)).toEqual([{ state: 'scheduled' }, { state: 'scheduled' }])
+  })
+
+  it('needs the ability, and refuses what saving would refuse', async () => {
+    expect((await covers({ title: 'Theatre', allDay: true, from: '2027-03-01', to: '2027-03-01' }, member)).status).toBe(403)
+    expect((await covers({ title: 'Backwards', allDay: true, from: '2027-03-02', to: '2027-03-01' })).body.code).toBe('core.closure.period')
   })
 })

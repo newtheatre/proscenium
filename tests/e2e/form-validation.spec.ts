@@ -89,3 +89,21 @@ test('a form built from fields clears a field\'s error as it is put right', asyn
   await expect(title).toBeFocused()
   await expect(panel.getByText('This is needed.')).toBeHidden()
 })
+
+test('a form being saved locks its fields until the answer comes (interface review 3.4)', async ({ page }) => {
+  await visit(page, `/console/programme/productions/${productionId}?tab=details`)
+  let release = () => {}
+  const held = new Promise<void>((resolve) => { release = resolve })
+  await page.route(url => url.pathname === `/api/core/productions/${productionId}`, async (route) => {
+    if (route.request().method() !== 'PATCH') return route.continue()
+    await held
+    await route.continue()
+  })
+  const title = page.getByRole('textbox', { name: /^Title/ })
+  await title.fill('The Locked Play')
+  await page.getByRole('button', { name: 'Save production' }).click()
+  await expect(title).toBeDisabled()
+  release()
+  await expect(page.getByText('Production saved', { exact: true })).toBeVisible()
+  await expect(title).toBeEnabled()
+})

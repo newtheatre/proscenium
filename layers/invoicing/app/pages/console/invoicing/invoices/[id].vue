@@ -87,6 +87,16 @@ const crediting = ref(false)
 const writingOff = ref(false)
 const amending = ref(false)
 const givingBack = ref(false)
+// The list's row menu sends ?then= to open the payment or credit note dialog once the invoice is here.
+function openAsked() {
+  const then = route.query.then
+  if (!data.value || !then) return
+  paying.value = then === 'payment' && data.value.canRecordPayment
+  crediting.value = then === 'credit' && data.value.canCredit
+  void navigateTo({ query: {} }, { replace: true })
+}
+onMounted(openAsked)
+watch(data, openAsked)
 const back = computed(() => data.value?.giveBack?.leftMinor ? data.value.giveBack : null)
 const card = computed(() => back.value?.cards[0] ?? null)
 
