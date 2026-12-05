@@ -98,7 +98,7 @@ test.describe('a list with views and rows that open', () => {
     await visit(page, '/console/gallery/shows?view=all')
     await expect(page.getByRole('columnheader', { name: 'Seats' })).toHaveClass(/text-end/)
     await expect(page.getByRole('cell', { name: '180', exact: true }).first()).toHaveClass(/tabular-nums/)
-    await expect(page.getByRole('columnheader', { name: 'Show' })).not.toHaveClass(/text-end/)
+    await expect(page.getByRole('columnheader', { name: 'Show', exact: true })).not.toHaveClass(/text-end/)
   })
 
   test('a record page has a trail to its list, which returns the list as it was left', async ({ page }) => {
